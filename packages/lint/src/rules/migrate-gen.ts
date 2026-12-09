@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { asNode, asRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -27,22 +27,20 @@ import { printRef } from './migrate-gen/typed-inline.ts';
 import { messagesOf } from '../catalogue.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { descendantsOf } from './migrate-services/edits.ts';
+import { declaredVariablesAt, isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
-type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 type Options = readonly [
   { readonly memoExports: RuleHints['memoExports']; readonly opImports?: readonly string[] },
 ];
 const DEFAULT_OPTIONS: Options = Object.freeze([Object.freeze({ memoExports: Object.freeze([]) })]);
 
-/** `Cache` members that construct a cache. */
 const CACHE_CONSTRUCTORS: ReadonlySet<string> = new Set(['make', 'makeWith']);
 
-/** Names declared in the file as `const name = Cache.make(...)` / `Cache.makeWith(...)` (T-887, T-1261). */
 function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly string[] {
   return descendantsOf(program).flatMap((node) => {
     const bound = calledDeclarator(node);
-    if (bound === undefined || bound.callee['type'] !== 'MemberExpression') return [];
+    if (bound?.callee['type'] !== 'MemberExpression') return [];
     const used = effectMemberOf(bound.callee, bindings);
     return used?.module === 'Cache' && CACHE_CONSTRUCTORS.has(used.member) ? [bound.name] : [];
   });
@@ -64,13 +62,11 @@ function needsParens(call: NodeRecord): boolean {
   );
 }
 
-/** The message of a site that waits for another rewrite. */
 const WAITING_MESSAGES = Object.freeze({
   pending: 'pendingInner',
   pendingSpec: 'pendingCalleeSpec',
 } as const);
 
-/** Rewrites `Effect.gen` / `Effect.fn` generators into `op('name')(async (...) => ...)`. */
 export const migrateGenRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'migrate-gen',
@@ -117,11 +113,9 @@ export const migrateGenRule: YagniRule = Object.freeze(
           return context.sourceCode;
         },
         referencesOf: (declarator) =>
-          context.sourceCode
-            .getDeclaredVariables(declarator as unknown as DeclaredNode)
-            .flatMap((variable) =>
-              variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
-            ),
+          declaredVariablesAt(context.sourceCode, declarator).flatMap((variable) =>
+            variable.references.map((reference) => asRecord(reference.identifier)),
+          ),
         get bindings() {
           return bindings;
         },
@@ -260,12 +254,7 @@ export const migrateGenRule: YagniRule = Object.freeze(
       const checkType = (node: Node): void => {
         const record = asRecord(node);
         const parent = parentOf(record);
-        if (
-          parent === undefined ||
-          parent['type'] !== 'TSTypeReference' ||
-          parent['typeName'] !== record
-        )
-          return;
+        if (parent?.['type'] !== 'TSTypeReference' || parent['typeName'] !== record) return;
         const used = resolveEffectMember(node, bindings);
         if (used?.module !== 'Effect') return;
         const replacement = TYPE_NAMES[used.member];
@@ -278,10 +267,9 @@ export const migrateGenRule: YagniRule = Object.freeze(
         });
       };
 
-      /** Reports the op context parameters that destructure an unread member or hide an outer name (T-1391). */
       const checkContexts = (programNode: Node): void => {
-        const env = { sourceCode: context.sourceCode, bindings, names: coreNames(programNode) };
-        for (const tidy of opContextTidies(asRecord(programNode), env)) {
+        const bodyEnv = { sourceCode: context.sourceCode, bindings, names: coreNames(programNode) };
+        for (const tidy of opContextTidies(asRecord(programNode), bodyEnv)) {
           context.report({
             node: asNode(tidy.node),
             messageId: 'autoOpContext',
@@ -300,15 +288,13 @@ export const migrateGenRule: YagniRule = Object.freeze(
           opImports = options.opImports === undefined ? undefined : new Set(options.opImports);
         },
         Program(programNode: Node): void {
+          if (!isProgramNode(programNode)) return;
           memos = undefined;
           lookups = new WeakMap();
           analyses = new WeakMap();
           syncTexts = undefined;
           program = asRecord(programNode);
-          bindings = collectBindingsWithGlobals(
-            context.sourceCode,
-            programNode as unknown as ESTree.Program,
-          );
+          bindings = collectBindingsWithGlobals(context.sourceCode, programNode);
           checkContexts(programNode);
         },
         CallExpression: checkCall,

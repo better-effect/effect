@@ -1,5 +1,5 @@
-import type { ESTree, Fixer, Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import type { Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isRecord, parentOf, rangeOf, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -49,18 +49,15 @@ import {
   isParameterAnnotation,
   returnedExpression,
 } from './migrate-services/returns.ts';
+import { childOf, isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 type Options = readonly [
   {
     readonly providedDepsExports: RuleHints['providedDepsExports'];
-    /** `"<local name>:<Service>"` per imported plain deps factory this file merges (T-1270). */
     readonly plainDepsImports: readonly string[];
-    /** `"<local>.<member>:<Class>"` per static layer of an imported service class that this file uses (T-1310). */
     readonly staticLayerImports: readonly string[];
-    /** Local names of the imported service classes (T-1310). */
     readonly serviceImports: readonly string[];
-    /** Exported factories that build a runtime over their layer parameter and are called beside a clock layer (T-1360). */
     readonly clockRuntimeExports: readonly string[];
   },
 ];
@@ -74,13 +71,11 @@ const DEFAULT_OPTIONS: Options = Object.freeze([
   }),
 ]);
 
-/** What the rule replaces a service class by: the message id and the replacement text. */
 interface ClassRewrite {
   readonly messageId: 'autoServiceInterface' | 'autoServiceFactory';
   readonly text: string;
 }
 
-/** True when a service class cannot be rewritten: it implements an interface, or a reference misses its default value or has members. */
 function isUnrewritableClass(
   record: NodeRecord,
   service: ServiceClass,
@@ -91,7 +86,6 @@ function isUnrewritableClass(
   return service.kind === 'reference' && (service.defaultValue === undefined || members.length > 0);
 }
 
-/** The rewrite of a service class into an interface (plus its default or factory constants), or undefined for a fallback. */
 function classRewrite(
   sourceCode: SourceCode,
   record: NodeRecord,
@@ -99,7 +93,7 @@ function classRewrite(
   name: string,
   bindings: Bindings,
 ): ClassRewrite | undefined {
-  const members = (asRecord(record['body'] as Node)['body'] ?? []) as readonly NodeRecord[];
+  const members = nodesOf(childOf(record, 'body')?.['body']);
   const declaration =
     service.shape === undefined ? undefined : declarationText(sourceCode, record, service.shape);
   if (declaration === undefined || isUnrewritableClass(record, service, members)) return undefined;
@@ -116,7 +110,6 @@ function classRewrite(
     : { messageId: 'autoServiceFactory', text: `${declaration}\n${factories}` };
 }
 
-/** Rewrites Effect services and layers (Context.Service, Layer.*, ManagedRuntime) into interfaces, factories and `wire`. */
 export const migrateServicesRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'migrate-services',
@@ -162,7 +155,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         context.report({ node, messageId, fix: replacing(range, text) });
       };
 
-      /** Fix of a layer call that stands for a factory map; a map that is the expression body of an arrow gets parentheses. */
       const fixedLayer = (node: Node, messageId: string, call: NodeRecord, text: string): void => {
         const range = rangeOf(call);
         const body = bodyReplacement(context.sourceCode.text, call, range, text);
@@ -222,7 +214,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         else context.report({ node, messageId: 'fallbackLayer' });
       };
 
-      /** True when the layer of a `ManagedRuntime.make` call still holds an inner use that another rule must rewrite first. */
       const managedLayerPending = (node: Node, layer: NodeRecord | undefined): boolean => {
         if (layer === undefined) return false;
         if (layerCallMember(layer, bindings) !== undefined) return pending(node, layer);
@@ -239,7 +230,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           plain,
           clockRuntimeExports,
         );
-        const layer = (record['arguments'] as readonly NodeRecord[])[0];
+        const layer = nodesOf(record['arguments'])[0];
         if (fix === undefined) context.report({ node, messageId: 'fallbackLayer' });
         else if (!managedLayerPending(node, layer)) {
           fixed(node, 'autoManagedRuntime', fix.range, fix.text);
@@ -255,7 +246,7 @@ export const migrateServicesRule: YagniRule = Object.freeze(
       const checkPlainLayerCall = (node: Node, record: NodeRecord): void => {
         const member = layerCallMember(record, bindings);
         if (member === undefined) return;
-        const args = record['arguments'] as readonly NodeRecord[];
+        const args = nodesOf(record['arguments']);
         if (args[0]?.['type'] === 'ThisExpression' || isCurriedHead(record, bindings)) return;
         checkLayerCall(node, record, member);
       };
@@ -292,7 +283,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         } else if (callee['type'] === 'MemberExpression') checkMemberCall(node, record, callee);
       };
 
-      /** True when `call` is a merge or entry layer call that this rule rewrites into a factory map. */
       const isRewritableLayer = (call: unknown): boolean => {
         if (!isRecord(call)) return false;
         const member = layerCallMember(call, bindings);
@@ -308,7 +298,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         );
       };
 
-      /** Edit that drops `: Layer.Layer<X, E>` from the function whose result is a rewritable layer call, or undefined. */
       const droppedReturnType = (ref: NodeRecord): readonly [number, number] | undefined => {
         const annotation = parentOf(ref);
         const fn = annotation === undefined ? undefined : asFunction(parentOf(annotation));
@@ -320,7 +309,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         return colon === null ? undefined : [colon.index, refEnd];
       };
 
-      /** The type reference whose type name is `node`, or undefined. */
       const referenceOf = (node: Node): NodeRecord | undefined => {
         const parent = parentOf(asRecord(node));
         return parent?.['type'] === 'TSTypeReference' && parent['typeName'] === asRecord(node)
@@ -328,7 +316,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           : undefined;
       };
 
-      /** True when `ref` is a `Layer.Layer` type reference. */
       const isLayerRef = (ref: NodeRecord): boolean => {
         const name = ref['typeName'];
         if (!isRecord(name) || name['type'] !== 'TSQualifiedName') return false;
@@ -336,7 +323,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         return use?.module === 'Layer' && use.member === 'Layer';
       };
 
-      /** True when this rule removes the layer type `ref` from its signature: a dropped return type or a parameter type. */
       const disappears = (ref: NodeRecord): boolean => {
         if (!isLayerRef(ref)) return false;
         if (droppedReturnType(ref) !== undefined) return true;
@@ -344,7 +330,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         return fix === undefined && isParameterAnnotation(ref);
       };
 
-      /** Reports a signature edit of `ref` together with the drop of the type parameters it leaves unread (T-1391). */
       const fixedSignature = (
         node: Node,
         messageId: string,
@@ -361,7 +346,6 @@ export const migrateServicesRule: YagniRule = Object.freeze(
         });
       };
 
-      /** Rewrites the `Layer.Layer` type reference `ref`: a dropped return type, a deps type, a factory map parameter. */
       const checkLayerRef = (node: Node, ref: NodeRecord): void => {
         const dropped = droppedReturnType(ref);
         if (dropped !== undefined) {
@@ -400,10 +384,8 @@ export const migrateServicesRule: YagniRule = Object.freeze(
           staticHints = staticHintsOf(options.staticLayerImports, options.serviceImports);
         },
         Program(program: Node): void {
-          bindings = collectBindingsWithGlobals(
-            context.sourceCode,
-            program as unknown as ESTree.Program,
-          );
+          if (!isProgramNode(program)) return;
+          bindings = collectBindingsWithGlobals(context.sourceCode, program);
           for (const fix of staticFixes(
             context.sourceCode,
             asRecord(program),

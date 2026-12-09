@@ -1,4 +1,4 @@
-import type { Context, ESTree, Node } from '@oxlint/plugins';
+import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -10,6 +10,7 @@ import { messagesOf } from '../catalogue.ts';
 import type { Bindings, CacheFile } from './migrate-cache/cache-file.ts';
 import { migrateMake } from './migrate-cache/construction.ts';
 import { checkAwait, checkYield, migrateCall } from './migrate-cache/cache-use.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 
 export { DEFAULT_KEY_PARAM } from './migrate-cache/memo-call.ts';
 
@@ -28,7 +29,6 @@ function checkCall(context: Context, file: CacheFile, node: Node): void {
   else migrateCall(context, file, record, use.member);
 }
 
-/** Rewrites Effect `Cache.make`, `Cache.makeWith`, `Cache.get` and the maintenance members into `memo` forms. */
 export const migrateCacheRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'migrate-cache',
@@ -65,10 +65,8 @@ export const migrateCacheRule: YagniRule = Object.freeze(
           checkAwait(context, file(), node);
         },
         Program(program: Node): void {
-          bindings = collectBindingsWithGlobals(
-            context.sourceCode,
-            program as unknown as ESTree.Program,
-          );
+          if (!isProgramNode(program)) return;
+          bindings = collectBindingsWithGlobals(context.sourceCode, program);
         },
         CallExpression(node: Node): void {
           checkCall(context, file(), node);

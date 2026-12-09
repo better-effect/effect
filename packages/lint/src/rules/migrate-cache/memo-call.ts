@@ -1,21 +1,19 @@
 import { emittedName } from '../../kit/emitted-names.ts';
-import { isRecord } from '../../kit/ast.ts';
+import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { lookupKeyType } from './lookup-key.ts';
 import { ttlText } from './ttl.ts';
 import { isFunctionExpression, propertyName, textOf } from './cache-file.ts';
 import type { CacheFile, MakeMember } from './cache-file.ts';
 
-/** Parameter name of the generated `key` function when the lookup does not name one. */
 export const DEFAULT_KEY_PARAM = 'k';
 
-/** Lookup text for `memo` (function references are wrapped, their key typed from the referenced function) and its key option, or undefined when no key can be built. */
 function lookupParts(
   lookup: NodeRecord,
   file: CacheFile,
 ): { readonly lookup: string; readonly key: string | undefined } | undefined {
   if (isFunctionExpression(lookup)) {
-    const params = lookup['params'] as readonly NodeRecord[];
+    const params = nodesOf(lookup['params']);
     const only = params[0];
     if (params.length === 0) return { lookup: textOf(file, lookup), key: undefined };
     if (params.length !== 1 || only?.['type'] !== 'Identifier') return undefined;
@@ -30,22 +28,18 @@ function lookupParts(
   };
 }
 
-/** Why a construction cannot become `memo`: its shape, or a time to live that cannot be read (reported on `value`). */
 export type MakeProblem =
   | { readonly kind: 'shape' }
   | { readonly kind: 'ttl'; readonly value: NodeRecord };
 
-/** The problem of a construction whose shape has no `memo` form. */
 export const SHAPE_PROBLEM: MakeProblem = Object.freeze({ kind: 'shape' });
 
-/** What one option entry contributes: the lookup, an option part, nothing, or a problem. */
 type OptionEntry =
   | MakeProblem
   | { readonly kind: 'lookup'; readonly value: NodeRecord }
   | { readonly kind: 'part'; readonly text: string }
   | { readonly kind: 'skip' };
 
-/** The options object of `Cache.make(options)` / `Cache.makeWith(lookup, options)`; undefined for any other shape. */
 function makeOptions(args: readonly NodeRecord[], member: MakeMember): NodeRecord | undefined {
   const isMake = member === 'make';
   const options = isMake ? args[0] : args[1];
@@ -68,7 +62,6 @@ function optionEntry(property: NodeRecord, member: MakeMember, file: CacheFile):
   return name === 'requireServicesAt' ? { kind: 'skip' } : SHAPE_PROBLEM;
 }
 
-/** The lookup and `memo` option parts of a construction's options, in source order, or the first problem. */
 function optionParts(
   options: NodeRecord,
   member: MakeMember,
@@ -77,7 +70,7 @@ function optionParts(
 ): { readonly lookup: NodeRecord | undefined; readonly parts: readonly string[] } | MakeProblem {
   let found = lookup;
   const parts: string[] = [];
-  for (const property of options['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(options['properties'])) {
     const entry = optionEntry(property, member, file);
     if (entry.kind === 'shape' || entry.kind === 'ttl') return entry;
     if (entry.kind === 'lookup') found = entry.value;
@@ -86,20 +79,18 @@ function optionParts(
   return { lookup: found, parts };
 }
 
-/** The pieces of the `memo(...)` call a construction becomes. */
 interface MemoCall {
   readonly lookup: string;
   readonly parts: readonly string[];
   readonly multiline: boolean;
 }
 
-/** The `memo` call a construction becomes, or why it cannot become one. */
 export function memoCallOf(
   node: NodeRecord,
   member: MakeMember,
   file: CacheFile,
 ): MemoCall | MakeProblem {
-  const args = node['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(node['arguments']);
   const options = makeOptions(args, member);
   if (options === undefined) return SHAPE_PROBLEM;
   const read = optionParts(options, member, member === 'make' ? undefined : args[0], file);
@@ -110,7 +101,6 @@ export function memoCallOf(
   return { lookup: converted.lookup, parts, multiline: textOf(file, options).includes('\n') };
 }
 
-/** Text of the `memo(...)` call, with one option per line at `indent` when the old options spanned lines. */
 export function memoText(file: CacheFile, call: MemoCall, indent: string): string {
   const body = call.multiline
     ? `{\n${call.parts.map((part) => `${indent}  ${part},\n`).join('')}${indent}}`

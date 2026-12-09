@@ -1,14 +1,14 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
+import { listOf } from '../kit/node-guards.ts';
 
 type Mode = 'abort' | 'join';
 
-/** The two exits a suggestion can state, in the order the suggestions are offered. */
 const MODES: readonly { readonly mode: Mode; readonly messageId: string }[] = Object.freeze([
   Object.freeze({ mode: 'abort', messageId: 'addOnExitAbort' }),
   Object.freeze({ mode: 'join', messageId: 'addOnExitJoin' }),
@@ -21,7 +21,6 @@ function keyName(property: NodeRecord): string | undefined {
   return typeof name === 'string' ? name : undefined;
 }
 
-/** Requires every core `scope(...)` call to state `onExit`. */
 export const explicitScopeExitRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'explicit-scope-exit',
@@ -38,7 +37,6 @@ export const explicitScopeExitRule: YagniRule = Object.freeze(
     createOnce: (context) => {
       const core = createCoreImports(context);
 
-      /** Fix inserting the exit into an options literal that has no `onExit` and no spread. */
       const fixObject = (
         options: NodeRecord,
         mode: Mode,
@@ -46,7 +44,7 @@ export const explicitScopeExitRule: YagniRule = Object.freeze(
       ): ReturnType<Fixer['insertTextAfterRange']> => {
         const text = context.sourceCode.text;
         const [start, end] = rangeOf(options);
-        const properties = options['properties'] as readonly NodeRecord[];
+        const properties = nodesOf(options['properties']);
         const first = properties[0];
         const entry = `onExit: '${mode}'`;
         if (first === undefined) return fixer.replaceTextRange([start, end], `{ ${entry} }`);
@@ -67,9 +65,7 @@ export const explicitScopeExitRule: YagniRule = Object.freeze(
         CallExpression(node: Node): void {
           const call = asRecord(node);
           if (core.memberOf(call['callee']) !== 'scope') return;
-          const args = Array.isArray(call['arguments'])
-            ? (call['arguments'] as readonly unknown[])
-            : [];
+          const args = listOf(call['arguments']);
           const body = args[0];
           const options = args[1];
           if (!isRecord(body)) {
@@ -90,7 +86,7 @@ export const explicitScopeExitRule: YagniRule = Object.freeze(
             return;
           }
           if (!isRecord(options) || options['type'] !== 'ObjectExpression') return;
-          const properties = options['properties'] as readonly NodeRecord[];
+          const properties = nodesOf(options['properties']);
           const decided = properties.some(
             (property) => property['type'] === 'SpreadElement' || keyName(property) === 'onExit',
           );

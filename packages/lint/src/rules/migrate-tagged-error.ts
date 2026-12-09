@@ -1,4 +1,4 @@
-import type { ESTree, Fixer, Node } from '@oxlint/plugins';
+import type { Fixer, Node } from '@oxlint/plugins';
 import { emittedName } from '../kit/emitted-names.ts';
 import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -24,16 +24,14 @@ import {
   tagUniverse,
 } from './migrate-tagged-error/switch-default.ts';
 import type { TagUniverse } from './migrate-tagged-error/switch-default.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Options of `migrate-tagged-error`. */
 export interface MigrateTaggedErrorOptions {
-  /** Close a rewritten tag switch that covers every failure class of its union with `default: return x satisfies never;` (T-1598). */
   readonly closeTagSwitch: boolean;
 }
 
-/** Default options: the rule alone leaves a switch as it is. */
 export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = Object.freeze({
   closeTagSwitch: false,
 });
@@ -50,19 +48,17 @@ function className(klass: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-/** Name that a class gets as tag: its own name, or the const it is assigned to. */
 function tagName(klass: NodeRecord): string | undefined {
   const own = className(klass);
   if (own !== undefined) return own;
   const parent = parentOf(klass);
-  if (parent === undefined || parent['type'] !== 'VariableDeclarator') return undefined;
+  if (parent?.['type'] !== 'VariableDeclarator') return undefined;
   const id = parent['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
     ? id['name']
     : undefined;
 }
 
-/** True for the callee `JSON.stringify`. */
 function isJsonStringify(callee: unknown): boolean {
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression' || callee['computed'] === true) {
     return false;
@@ -77,19 +73,16 @@ function isJsonStringify(callee: unknown): boolean {
   );
 }
 
-/** True when `used` is `Data.<member>`. */
 function isDataMember(used: EffectMember | undefined, member: string): boolean {
   return used?.module === 'Data' && used.member === member;
 }
 
-/** True for a heritage callee that is itself a call of `Schema.TaggedError`. */
 function isSchemaTaggedError(callee: unknown, bindings: Bindings): boolean {
   if (!isRecord(callee) || callee['type'] !== 'CallExpression') return false;
   const inner = resolve(callee['callee'], bindings);
   return inner?.module === 'Schema' && inner.member === 'TaggedError';
 }
 
-/** Rewrites Effect tagged errors and data classes into `NamedError(tag)` classes and plain classes. */
 export const migrateTaggedErrorRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'migrate-tagged-error',
@@ -214,10 +207,8 @@ export const migrateTaggedErrorRule: YagniRule = Object.freeze(
           closeTagSwitch = options.closeTagSwitch;
         },
         Program(program: Node): void {
-          bindings = collectBindingsWithGlobals(
-            context.sourceCode,
-            program as unknown as ESTree.Program,
-          );
+          if (!isProgramNode(program)) return;
+          bindings = collectBindingsWithGlobals(context.sourceCode, program);
           const names = coreNames(program);
           const classes = failureClassNames(program, bindings, names);
           scope = { classes, types: failureTypeNames(program, classes), bindings, names };

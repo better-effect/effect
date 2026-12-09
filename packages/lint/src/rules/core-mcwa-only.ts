@@ -1,13 +1,13 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { MCWA_GLOBALS } from './core-mcwa-only/mcwa-globals.ts';
 import { isNodeModule } from './core-mcwa-only/node-modules.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Node types in which an identifier is a type, not a value, reference. */
 const TYPE_POSITIONS: ReadonlySet<string> = new Set([
   'TSTypeReference',
   'TSTypeQuery',
@@ -42,7 +42,6 @@ function isTypeofOperand(identifier: NodeRecord): boolean {
   );
 }
 
-/** Source literal of an import-like node that must be judged, or undefined. */
 function judgedSource(node: NodeRecord): NodeRecord | undefined {
   const source = node['source'];
   if (!isRecord(source) || typeof source['value'] !== 'string') return undefined;
@@ -52,7 +51,7 @@ function judgedSource(node: NodeRecord): NodeRecord | undefined {
     node['type'] === 'ImportDeclaration' &&
     Array.isArray(specifiers) &&
     specifiers.length > 0 &&
-    (specifiers as readonly unknown[]).every(
+    listOf(specifiers).every(
       (specifier) => isRecord(specifier) && specifier['importKind'] === 'type',
     )
   ) {
@@ -61,21 +60,16 @@ function judgedSource(node: NodeRecord): NodeRecord | undefined {
   return source;
 }
 
-/** Extra global names allowed in addition to the MCWA allow-list; empty by default. */
 export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
 
-/** Options of `core-mcwa-only`. */
 export interface CoreMcwaOnlyOptions {
-  /** Extra global names allowed in addition to the allow-list. */
   readonly allow: readonly string[];
 }
 
-/** Default options (stub: the visitor is empty until GREEN, T-981). */
 export const DEFAULT_CORE_MCWA_ONLY_OPTIONS: CoreMcwaOnlyOptions = Object.freeze({
   allow: DEFAULT_ALLOW,
 });
 
-/** Reports a global outside the WinterTC Minimum Common Web API and imports of Node modules. */
 export const coreMcwaOnlyRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'core-mcwa-only',
@@ -117,7 +111,7 @@ export const coreMcwaOnlyRule: YagniRule = Object.freeze(
           const through = context.sourceCode.scopeManager.globalScope?.through ?? [];
           const seen = new Set<unknown>();
           for (const reference of through) {
-            const identifier = reference.identifier as unknown as NodeRecord;
+            const identifier = asRecord(reference.identifier);
             const name = String(identifier['name']);
             if (seen.has(identifier) || allowed.has(name)) continue;
             seen.add(identifier);

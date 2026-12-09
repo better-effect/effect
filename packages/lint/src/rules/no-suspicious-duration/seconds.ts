@@ -1,6 +1,5 @@
 const PLAIN_NUMBER = Object.freeze(/^(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i);
 
-/** Source number text for `raw * 1000` computed on the decimal text, or undefined when the product is not whole. */
 export function thousandfold(raw: string): string | undefined {
   const match = PLAIN_NUMBER.exec(raw.replaceAll('_', ''));
   if (match === null) return undefined;

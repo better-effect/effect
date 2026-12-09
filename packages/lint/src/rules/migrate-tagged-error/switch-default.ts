@@ -2,26 +2,19 @@ import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import { endsInExit, isSideEffectFree, newClauseText } from '../no-nonexhaustive-switch/clauses.ts';
 
-/** What the exhaustive default needs to know about the file: which tag each failure class carries and what each alias stands for. */
 export interface TagUniverse {
-  /** Failure class name to the tag string its instances carry. */
   readonly tags: ReadonlyMap<string, string>;
-  /** Same-file `type X = ...` declarations without type parameters, by name. */
   readonly aliases: ReadonlyMap<string, unknown>;
 }
 
-/** The empty universe, before a file is read. */
 const NO_TAGS: ReadonlyMap<string, string> = new Map();
 
 const NO_ALIASES: ReadonlyMap<string, unknown> = new Map();
 
 export const EMPTY_UNIVERSE: TagUniverse = Object.freeze({ tags: NO_TAGS, aliases: NO_ALIASES });
-
-function listOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? (value as readonly unknown[]) : [];
-}
 
 function stringLiteral(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Literal' && typeof node['value'] === 'string'
@@ -42,7 +35,6 @@ function declared(statement: unknown): NodeRecord | undefined {
   return statement;
 }
 
-/** The tag a heritage clause names: the first string argument of `Tagged('A')` / `Data.TaggedError('A')`, else undefined. */
 function heritageTag(base: unknown): string | undefined {
   let current = base;
   while (isRecord(current) && current['type'] === 'CallExpression') {
@@ -53,13 +45,11 @@ function heritageTag(base: unknown): string | undefined {
   return undefined;
 }
 
-/** The tag of a failure class: the one its heritage names, or the class name for a bare `Data.Error`. */
 function classTag(declaration: NodeRecord, name: string): string | undefined {
   const base = declaration['superClass'];
   return isRecord(base) && base['type'] === 'CallExpression' ? heritageTag(base) : name;
 }
 
-/** Tags of the top-level failure classes and the plain type aliases of the program. */
 export function tagUniverse(program: Node, classes: ReadonlySet<string>): TagUniverse {
   const tags = new Map<string, string>();
   const aliases = new Map<string, unknown>();
@@ -77,7 +67,6 @@ export function tagUniverse(program: Node, classes: ReadonlySet<string>): TagUni
   return { tags, aliases };
 }
 
-/** Union of the tag sets of `parts`, or undefined when any part is unknown. */
 function unionOf(
   parts: readonly unknown[],
   universe: TagUniverse,
@@ -92,7 +81,6 @@ function unionOf(
   return found.size > 0 ? found : undefined;
 }
 
-/** The tags of every class a type stands for, or undefined when any part is not a known failure class (or alias of them). */
 function tagsOfType(
   type: unknown,
   universe: TagUniverse,
@@ -128,7 +116,6 @@ function typeNamesOf(type: unknown): readonly string[] {
   return name === undefined ? [] : [name];
 }
 
-/** The annotation of the parameter called `name` of `fn`: undefined when there is none, null when `fn` has no such parameter. */
 function annotationIn(fn: NodeRecord, name: string): unknown {
   const param = listOf(fn['params']).find((item) => isRecord(item) && item['name'] === name);
   if (!isRecord(param)) return null;
@@ -136,7 +123,6 @@ function annotationIn(fn: NodeRecord, name: string): unknown {
   return isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
 }
 
-/** Every name a binding pattern (`x`, `{ a, b: c }`, `[d, ...e]`, `f = 1`) introduces. */
 function patternNames(pattern: unknown): readonly string[] {
   if (!isRecord(pattern)) return [];
   switch (pattern['type']) {
@@ -159,7 +145,6 @@ function patternNames(pattern: unknown): readonly string[] {
   }
 }
 
-/** Names a statement declares in its own scope: `const`/`let`/`var`, functions and classes. */
 function declaredNames(statement: unknown): readonly string[] {
   const inner = declared(statement);
   if (inner === undefined) return [];
@@ -173,7 +158,6 @@ function declaredNames(statement: unknown): readonly string[] {
     : [];
 }
 
-/** Value names that `scope` (a block, switch, catch clause or loop) binds for the code inside it. */
 function scopeBinds(scope: NodeRecord): readonly string[] {
   switch (scope['type']) {
     case 'BlockStatement':
@@ -196,7 +180,6 @@ function scopeBinds(scope: NodeRecord): readonly string[] {
   }
 }
 
-/** The annotation of the nearest enclosing parameter called `name`; undefined when a local binding of that name comes first. */
 function paramAnnotation(node: NodeRecord, name: string): unknown {
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
     const found = isFunctionNode(up) ? annotationIn(up, name) : null;
@@ -206,7 +189,6 @@ function paramAnnotation(node: NodeRecord, name: string): unknown {
   return undefined;
 }
 
-/** True when a type parameter or a local declaration around `node` takes one of `names`. */
 function hidden(node: NodeRecord, names: readonly string[]): boolean {
   for (let up = parentOf(node); up !== undefined && up['type'] !== 'Program'; up = parentOf(up)) {
     const scope = up;
@@ -217,7 +199,6 @@ function hidden(node: NodeRecord, names: readonly string[]): boolean {
   return false;
 }
 
-/** Tags of every class of the type of the parameter `object` reads, or undefined when that cannot be known. */
 function memberTags(object: NodeRecord, universe: TagUniverse): ReadonlySet<string> | undefined {
   const name = nameOf(object);
   const annotation = name === undefined ? undefined : paramAnnotation(object, name);
@@ -225,7 +206,6 @@ function memberTags(object: NodeRecord, universe: TagUniverse): ReadonlySet<stri
   return tagsOfType(annotation, universe, new Set());
 }
 
-/** The string labels of every `case`; undefined when a clause has a test that is not a string literal or a default exists. */
 function caseLabels(clauses: readonly NodeRecord[]): ReadonlySet<string> | undefined {
   const labels = new Set<string>();
   for (const clause of clauses) {
@@ -236,7 +216,6 @@ function caseLabels(clauses: readonly NodeRecord[]): ReadonlySet<string> | undef
   return labels;
 }
 
-/** The switch statement that `member` is the discriminant of, with the object it reads. */
 function switchOf(member: NodeRecord): { statement: NodeRecord; object: NodeRecord } | undefined {
   const chain = parentOf(member);
   const statement = parentOf(chain?.['type'] === 'ChainExpression' ? chain : member);
@@ -246,7 +225,6 @@ function switchOf(member: NodeRecord): { statement: NodeRecord; object: NodeReco
     : undefined;
 }
 
-/** True when `fn` is the value of a setter (`set v(x) {}`, in a class or an object literal), which cannot return a value. */
 function isSetter(fn: NodeRecord): boolean {
   const owner = parentOf(fn);
   return (
@@ -256,7 +234,6 @@ function isSetter(fn: NodeRecord): boolean {
   );
 }
 
-/** True when a `return <value>` placed at `node` is legal: inside a function that is not a setter, with no `static { }` block in between. */
 function canReturnValue(node: NodeRecord): boolean {
   for (let up = parentOf(node); up !== undefined; up = parentOf(up)) {
     if (up['type'] === 'StaticBlock') return false;
@@ -265,7 +242,6 @@ function canReturnValue(node: NodeRecord): boolean {
   return false;
 }
 
-/** True when every tag of the union has a label and the last clause exits inside a function. */
 function closable(
   switched: { statement: NodeRecord; object: NodeRecord },
   last: NodeRecord,
@@ -281,7 +257,6 @@ function closable(
   );
 }
 
-/** The offset after the last clause and a comment that trails it on the same line (`return 3; // last`), so the comment stays on its line. */
 function afterTrailingComment(source: string, end: number): number {
   const newline = source.indexOf('\n', end);
   const lineEnd = newline === -1 ? source.length : newline;
@@ -289,11 +264,6 @@ function afterTrailingComment(source: string, end: number): number {
   return /^[ \t]*(?:\/\/.*|\/\*.*\*\/[ \t]*)$/.test(rest) ? end + rest.length : end;
 }
 
-/**
- * Where and what to insert so that the switch read by `member` (its `_tag` discriminant) ends in `default: return x satisfies never;`:
- * only when the object is a parameter annotated with failure classes of the file, every class has a `case`, no default exists,
- * and the last clause exits (so the new clause is not reached by fall-through).
- */
 export function closingInsertion(
   member: NodeRecord,
   universe: TagUniverse,

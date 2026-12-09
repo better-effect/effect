@@ -1,5 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, rangeOf, nodesOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames, enclosingFunction, isOpBody, accessOfParam } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
@@ -7,22 +7,18 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 
-/** Options of `loop-checks-signal`. */
 export interface LoopChecksSignalOptions {
-  /** Also check `for...of` and `for...in` loops. */
   readonly includeForOf: boolean;
 }
 
-/** Default of `includeForOf`: those loops are bounded by their collection. */
 export const DEFAULT_INCLUDE_FOR_OF = false;
 
-/** Default options. */
 export const DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS: LoopChecksSignalOptions = Object.freeze({
   includeForOf: DEFAULT_INCLUDE_FOR_OF,
 });
 
-/** Reports a loop in an op that never awaits and never reads the signal (stub: the visitor is empty until GREEN, T-925). */
 export const loopChecksSignalRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'loop-checks-signal',
@@ -44,7 +40,6 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
       let names: CoreNames = new Map();
       let includeForOf = DEFAULT_INCLUDE_FOR_OF;
 
-      /** True when the loop awaits or reads the run signal, outside nested functions. */
       const isChecked = (loop: NodeRecord, signal: OpContextAccess | undefined): boolean =>
         someOutsideFunctions(loop, (node) => {
           if (node['type'] === 'AwaitExpression') return true;
@@ -61,6 +56,7 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
 
       const suggestionFor = (
         loop: NodeRecord,
+        body: NodeRecord,
         signal: OpContextAccess,
       ): {
         readonly messageId: string;
@@ -68,8 +64,7 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
       } => {
         const check = `${signal.text}.throwIfAborted();`;
         const text = context.sourceCode.text;
-        const body = loop['body'] as NodeRecord;
-        const [bodyStart, bodyEnd] = rangeOf(body) as [number, number];
+        const [bodyStart, bodyEnd] = span(body);
         if (body['type'] !== 'BlockStatement') {
           const [loopStart] = rangeOf(loop);
           const lineStart = text.lastIndexOf('\n', loopStart - 1) + 1;
@@ -84,7 +79,7 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
               ),
           };
         }
-        const first = (body['body'] as readonly NodeRecord[])[0];
+        const first = nodesOf(body['body'])[0];
         if (first === undefined) {
           return {
             messageId: 'throwIfAborted',
@@ -105,13 +100,16 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
         const loop = asRecord(node);
         const fn = enclosingFunction(loop);
         if (fn === undefined || !isOpBody(fn, names)) return;
-        const first = (fn['params'] as readonly unknown[])[0];
+        const first = listOf(fn['params'])[0];
         const signal = isRecord(first) ? accessOfParam(first, 'signal') : undefined;
         if (isChecked(loop, signal)) return;
+        const body = childOf(loop, 'body');
         context.report({
           node,
           messageId: 'loopIgnoresSignal',
-          ...(signal === undefined ? {} : { suggest: [suggestionFor(loop, signal)] }),
+          ...(signal === undefined || body === undefined
+            ? {}
+            : { suggest: [suggestionFor(loop, body, signal)] }),
         });
       };
 

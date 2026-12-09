@@ -2,27 +2,23 @@ import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames } from '../../kit/imports.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 
-/** Route function names recognised as recipe calls; a given list replaces this one. */
 export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = Object.freeze(['opRoute', 'opHandler']);
 
-/** Directory names whose modules export recipe functions; a given list replaces this one. */
 export const DEFAULT_RECIPE_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
-/** Recipe recognition options shared by `no-unmapped-failure` and `no-leaky-failure-body`. */
 export interface RecipeOptions {
   readonly routeFunctions: readonly string[];
   readonly recipeDirs: readonly string[];
 }
 
-/** Default recipe options. */
 export const DEFAULT_RECIPE_OPTIONS: RecipeOptions = Object.freeze({
   routeFunctions: DEFAULT_ROUTE_FUNCTIONS,
   recipeDirs: DEFAULT_RECIPE_DIRS,
 });
 
-/** Schema fragment of the two recipe options. */
 export const RECIPE_OPTION_PROPERTIES = Object.freeze({
   routeFunctions: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
   recipeDirs: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
@@ -34,7 +30,6 @@ function programOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-/** True when `call` is a recipe call: its callee is named in `routeFunctions`, or is imported from a module under one of `recipeDirs`. */
 export function isRecipeCall(call: Node, options: RecipeOptions): boolean {
   const record = asRecord(call);
   if (record['type'] !== 'CallExpression') return false;
@@ -49,12 +44,11 @@ export function isRecipeCall(call: Node, options: RecipeOptions): boolean {
   return imported.source.split('/').some((segment) => options.recipeDirs.includes(segment));
 }
 
-/** The `failures` properties of the object-literal arguments of a recipe call (identifier or string key, shorthand included). */
 export function failuresProperties(call: Node): readonly NodeRecord[] {
   const args = asRecord(call)['arguments'];
   const found: NodeRecord[] = [];
   if (!Array.isArray(args)) return found;
-  for (const argument of args as readonly unknown[]) {
+  for (const argument of listOf(args)) {
     if (!isRecord(argument) || argument['type'] !== 'ObjectExpression') continue;
     const property = objectProperty(argument, 'failures');
     if (property !== undefined) found.push(property);
