@@ -93,21 +93,20 @@
       }
     },
     {
+      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
       "files": ["packages/core/src/**/*.ts", "packages/kernel/src/**/*.ts"],
       "rules": {
         "complexity": ["error", { "max": 8 }]
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts", "tools/scripts/**/*.ts"],
-      "rules": {
-        "local/no-guard-copy": "error"
-      }
-    },
-    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
-        "local/no-guard-copy": "off",
         "@better-effect/no-floating-op": "off",
         "@better-effect/forward-signal": "off",
         "@better-effect/no-nonexhaustive-switch": "off",
@@ -157,6 +156,18 @@
       "files": ["packages/core/test/unreachable.spec.ts"],
       "rules": {
         "import/no-namespace": "off"
+      }
+    },
+    {
+      "files": ["tools/scripts/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": ["tools/scripts/test/**"],
+      "rules": {
+        "local/no-guard-copy": "off"
       }
     }
   ],

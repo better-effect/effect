@@ -11,6 +11,7 @@ import {
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
+  TOOL_SCRIPTS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
@@ -56,6 +57,8 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const GUARD_COPY_TESTS_REASON =
+  'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -175,6 +178,15 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [
         { ...on(TS), hosts: OXLINT },
         { ...CHANGED_ON, hosts: ESLINT },
+      ],
+    },
+    {
+      id: 'local/no-guard-copy',
+      host: OXLINT,
+      internal: [
+        on(CHANGED_SOURCES),
+        on(TOOL_SCRIPTS),
+        rootOff(TOOL_SCRIPT_TESTS, GUARD_COPY_TESTS_REASON),
       ],
     },
     {
