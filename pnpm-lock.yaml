@@ -256,6 +256,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-lint-api':
+        specifier: workspace:*
+        version: link:packages/tools/lint-api
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
@@ -483,6 +486,15 @@ importers:
       jscpd:
         specifier: 'catalog:'
         version: 5.4.3
+
+  packages/tools/lint-api:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
   packages/tools/release-version:
     devDependencies:

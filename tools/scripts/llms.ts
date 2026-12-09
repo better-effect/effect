@@ -1,18 +1,33 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import { isTypeOnly, publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type { ApiEntry } from '@better-effect/tools-lint-api';
 import ts from 'typescript';
-import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api.ts';
-import { isTypeOnly } from './lint-api-symbols.ts';
-import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
+import { makeFolder, readBytes, readText, writeOutput } from './airlocks/llms-io.ts';
 import {
+  isArrayLiteralExpression,
+  isAsExpression,
   isCallExpression,
+  isIdentifier,
+  isNewExpression,
+  isNoSubstitutionTemplateLiteral,
   isNumericLiteral,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPrefixUnaryExpression,
   isPropertyAccessExpression,
   isPropertyAssignment,
-} from './airlocks/ts-syntax.ts';
+  isSatisfiesExpression,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isSpreadElement,
+  isStringLiteral,
+  isTypeAssertionExpression,
+  isVariableDeclaration,
+  nodeFlagsOf,
+  textOf,
+} from './airlocks/llms-ts.ts';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
@@ -96,10 +111,10 @@ function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
 
 function stripWrappers(node: ts.Expression): ts.Expression {
   if (
-    ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isTypeAssertionExpression(node)
+    isParenthesizedExpression(node) ||
+    isAsExpression(node) ||
+    isSatisfiesExpression(node) ||
+    isTypeAssertionExpression(node)
   ) {
     return stripWrappers(node.expression);
   }
@@ -130,19 +145,19 @@ function isBuiltIn(context: Context, node: ts.Expression, name: string): boolean
 
 function constInitializer(symbol: ts.Symbol | undefined): ts.VariableDeclaration | undefined {
   const declaration = symbol?.valueDeclaration;
-  if (declaration === undefined || !ts.isVariableDeclaration(declaration)) return undefined;
-  const isConst = (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
+  if (declaration === undefined || !isVariableDeclaration(declaration)) return undefined;
+  const isConst = (nodeFlagsOf(declaration) & ts.NodeFlags.Const) !== 0;
   return isConst && declaration.initializer !== undefined ? declaration : undefined;
 }
 
 function readLiteral(node: ts.Expression): Static {
-  if (isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) return node.text;
   if (isNumericLiteral(node)) return Number(node.text);
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
   if (
-    ts.isPrefixUnaryExpression(node) &&
+    isPrefixUnaryExpression(node) &&
     node.operator === ts.SyntaxKind.MinusToken &&
     isNumericLiteral(node.operand)
   ) {
@@ -154,7 +169,7 @@ function readLiteral(node: ts.Expression): Static {
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
   const items: JsonValue[] = [];
   for (const element of elements) {
-    const spread = ts.isSpreadElement(element);
+    const spread = isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
@@ -173,7 +188,7 @@ function propertyName(name: ts.PropertyName): string | undefined {
 
 function readMember(context: Context, member: ts.ObjectLiteralElementLike): Static {
   if (isPropertyAssignment(member)) return readStatic(context, member.initializer);
-  if (!ts.isShorthandPropertyAssignment(member)) return NOT_STATIC;
+  if (!isShorthandPropertyAssignment(member)) return NOT_STATIC;
   return readDeclaration(
     context,
     unaliased(context, context.checker.getShorthandAssignmentValueSymbol(member)),
@@ -183,7 +198,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
   const entries: [string, JsonValue][] = [];
   for (const member of node.properties) {
-    const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
+    const key = isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
     if (key === undefined || value === NOT_STATIC) return NOT_STATIC;
     entries.push([key, value]);
@@ -217,9 +232,9 @@ function writesOnly(context: Context, handler: ts.Expression): boolean {
     ? constInitializer(resolvedSymbol(context, target))?.initializer
     : target;
   const literal = resolved === undefined ? undefined : stripWrappers(resolved);
-  if (literal === undefined || !ts.isObjectLiteralExpression(literal)) return false;
+  if (literal === undefined || !isObjectLiteralExpression(literal)) return false;
   return literal.properties.every((member) => {
-    if (ts.isSpreadAssignment(member)) return false;
+    if (isSpreadAssignment(member)) return false;
     const key = propertyName(member.name);
     return key !== undefined && WRITE_TRAPS.includes(key);
   });
@@ -250,12 +265,12 @@ function readNew(context: Context, node: ts.NewExpression): Static {
 
 function readStatic(context: Context, expression: ts.Expression): Static {
   const node = stripWrappers(expression);
-  if (ts.isArrayLiteralExpression(node)) return readElements(context, node.elements);
-  if (ts.isObjectLiteralExpression(node)) return readObject(context, node);
+  if (isArrayLiteralExpression(node)) return readElements(context, node.elements);
+  if (isObjectLiteralExpression(node)) return readObject(context, node);
   if (isIdentifier(node)) return readDeclaration(context, resolvedSymbol(context, node));
   if (isPropertyAccessExpression(node)) return readProperty(context, node);
   if (isCallExpression(node)) return readCall(context, node);
-  if (ts.isNewExpression(node)) return readNew(context, node);
+  if (isNewExpression(node)) return readNew(context, node);
   return readLiteral(node);
 }
 
@@ -273,7 +288,7 @@ function kindOf(symbol: ts.Symbol, typeOnly: boolean): ExportKind {
 }
 
 function summaryOf(context: Context, symbol: ts.Symbol): string {
-  const text = ts.displayPartsToString(symbol.getDocumentationComment(context.checker)).trim();
+  const text = textOf(symbol.getDocumentationComment(context.checker)).trim();
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
@@ -309,9 +324,7 @@ function entryOf(context: Context, entry: ApiEntry): ManifestEntry {
 function readManifestJson(root: string, entry: ApiEntry): Readonly<Record<string, unknown>> {
   const packages = path.join(root, 'packages');
   const [folder = ''] = path.relative(packages, entry.file).split(path.sep);
-  const parsed: unknown = JSON.parse(
-    readFileSync(path.join(packages, folder, 'package.json'), 'utf8'),
-  );
+  const parsed: unknown = JSON.parse(readText(path.join(packages, folder, 'package.json')));
   return isRecord(parsed) ? parsed : {};
 }
 
@@ -426,10 +439,11 @@ function defaultNotes(manifest: ApiManifest): readonly string[] {
 }
 
 function readGuide(root: string): Buffer {
-  const read = settleSync(() => readFileSync(path.join(root, MIGRATION_GUIDE)));
-  return read.kind === 'ok'
-    ? read.value
-    : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
+  const read = readBytes(path.join(root, MIGRATION_GUIDE));
+  return (
+    read ??
+    panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }))
+  );
 }
 
 function generate(args: readonly string[], root: string): void {
@@ -440,14 +454,14 @@ function generate(args: readonly string[], root: string): void {
     out === undefined ? path.join(root, DEFAULT_OUT_DIR) : path.resolve(out),
     manifest.release,
   );
-  mkdirSync(folder, { recursive: true });
+  makeFolder(folder);
   const files: readonly (readonly [string, string | Buffer])[] = [
     [MANIFEST_FILE, `${JSON.stringify(manifest, null, 2)}\n`],
     [LLMS_FILE, renderLlms(manifest)],
     [path.basename(MIGRATION_GUIDE), guide],
   ];
   for (const [file, content] of files) {
-    writeFileSync(path.join(folder, file), content);
+    writeOutput(path.join(folder, file), content);
     console.log(path.join(folder, file));
   }
   for (const note of defaultNotes(manifest)) console.log(note);

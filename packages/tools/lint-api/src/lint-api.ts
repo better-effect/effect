@@ -4,8 +4,10 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
 import {
+  compilerOptionsFromJson,
   isComputedPropertyName,
   isMethodDeclaration,
+  isMethodSignature,
   isPrivateIdentifier,
   isTypeAliasDeclaration,
   modifierFlagsOf,
@@ -207,7 +209,7 @@ function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError
   );
   const config: unknown = read.config;
   const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
-  const converted = isRecord(raw) ? ts.convertCompilerOptionsFromJson(raw, root) : undefined;
+  const converted = isRecord(raw) ? compilerOptionsFromJson(raw, root) : undefined;
   if (converted === undefined || converted.errors.length > 0) {
     return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
@@ -311,7 +313,7 @@ function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
+  if (!isMethodSignature(node) && !isMethodDeclaration(node)) return false;
   return owners.has(node.parent) && !isHidden(node) && !isPrivateIdentifier(node.name);
 }
 

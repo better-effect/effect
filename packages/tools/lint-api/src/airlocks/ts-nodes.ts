@@ -1,7 +1,18 @@
 import ts from 'typescript';
 
+export function compilerOptionsFromJson(
+  raw: Record<string, unknown>,
+  root: string,
+): ReturnType<typeof ts.convertCompilerOptionsFromJson> {
+  return ts.convertCompilerOptionsFromJson(raw, root);
+}
+
 export function isMethodDeclaration(node: ts.Node): node is ts.MethodDeclaration {
   return ts.isMethodDeclaration(node);
+}
+
+export function isMethodSignature(node: ts.Node): node is ts.MethodSignature {
+  return ts.isMethodSignature(node);
 }
 
 export function isConstructorDeclaration(node: ts.Node): node is ts.ConstructorDeclaration {

@@ -1,0 +1,29 @@
+{
+  "name": "tools-lint-api",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/lint-api/src",
+  "tags": ["scope:tooling", "type:tool"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "lint-api": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/lint-api/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

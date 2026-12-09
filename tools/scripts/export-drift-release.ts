@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import { isStringLiteral } from './airlocks/ts-nodes.ts';
+import { isStringLiteral } from '@better-effect/tools-lint-api';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
 export interface ModuleExports {

@@ -5,6 +5,7 @@ import {
   isConstructorDeclaration,
   isFunctionLike,
   isInterfaceDeclaration,
+  isTypeLiteralNode,
   isTypeReferenceNode,
   isVariableDeclaration,
   nameOfDeclaration,
@@ -218,11 +219,11 @@ function memberName(owner: string, member: ts.ClassElement | ts.TypeElement): st
 type Container = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeLiteralNode;
 
 function isContainer(node: ts.Node): node is Container {
-  return isClassDeclaration(node) || isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node);
+  return isClassDeclaration(node) || isInterfaceDeclaration(node) || isTypeLiteralNode(node);
 }
 
 function visitContainer(walk: Walk, place: Place, node: Container): void {
-  if (!ts.isTypeLiteralNode(node)) {
+  if (!isTypeLiteralNode(node)) {
     for (const parameter of node.typeParameters ?? []) visit(walk, place, parameter);
     for (const clause of node.heritageClauses ?? []) visit(walk, place, clause);
   }

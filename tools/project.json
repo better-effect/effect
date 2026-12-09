@@ -69,7 +69,11 @@
     "boundaries": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/check-boundaries.ts"
+        "commands": [
+          "node tools/scripts/check-boundaries.ts",
+          "node tools/scripts/tool-package-imports.ts"
+        ],
+        "parallel": false
       }
     },
     "pack": {

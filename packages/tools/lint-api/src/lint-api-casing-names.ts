@@ -7,9 +7,11 @@ import {
   isFunctionLike,
   isIdentifier,
   isInterfaceDeclaration,
+  isPrivateIdentifier,
   isTypeAliasDeclaration,
   isTypeReferenceNode,
   isVariableDeclaration,
+  nameOfDeclaration,
 } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
@@ -25,7 +27,7 @@ export interface PublicName extends Binding {
   readonly line: number;
 }
 
-const IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
+const IDENTIFIER = Object.freeze(/^[$A-Z_a-z][$\w]*$/);
 
 const SOURCE_PREFIX = 'packages/';
 const DEPENDENCY_SEGMENT = '/node_modules/';
@@ -60,7 +62,7 @@ function listedAt(
   named: Omit<PublicName, 'file' | 'line'>,
 ): Listed {
   const source = declaration.getSourceFile();
-  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
   const owner = identity.getSourceFile();
   return {
     key: `${owner.fileName}:${String(identity.getStart(owner))}:${named.name}`,
@@ -185,8 +187,8 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
 
 function isJudged(root: string, declaration: ts.Declaration): boolean {
   if (!isOurs(root, declaration) || isHidden(declaration)) return false;
-  const name = ts.getNameOfDeclaration(declaration);
-  return name === undefined || !(ts.isPrivateIdentifier(name) || isComputedPropertyName(name));
+  const name = nameOfDeclaration(declaration);
+  return name === undefined || !(isPrivateIdentifier(name) || isComputedPropertyName(name));
 }
 
 function memberNames(reader: Reader, member: ts.Symbol, binding: Binding): readonly Listed[] {
