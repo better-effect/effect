@@ -6,7 +6,7 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-01',
     file: 'export-all.ts',
-    title: 'export-star re-export is reported by every host',
+    title: '[regression] export-star re-export is reported by oxlint and eslint',
     rules: {
       oxlint: 'local(no-export-all)',
       eslint: 'no-restricted-syntax',
@@ -15,7 +15,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-02',
     file: 'namespace-import.ts',
-    title: 'namespace import is reported by every host',
+    title: 'namespace import is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'import(no-namespace)',
       eslint: 'no-restricted-syntax',
@@ -24,7 +25,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-03',
     file: 'inline-type-specifier.ts',
-    title: 'inline type specifier is reported by every host',
+    title: 'inline type specifier is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'import(consistent-type-specifier-style)',
       eslint: 'no-restricted-syntax',

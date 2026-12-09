@@ -57,15 +57,14 @@ describe('catalogue row attributes', () => {
     }
   });
 
-  it('[catalogue] a type-aware row is hosted by ESLint only, and other plugin rows use both tools', () => {
+  it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
     for (const found of CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built',
     )) {
-      const expected = found.needs === 'types' ? ['eslint'] : HOSTS;
-      expect({ id: found.id, host: fieldOf(found, 'host') }).toStrictEqual({
-        id: found.id,
-        host: expected,
-      });
+      const hosts = listOf(fieldOf(found, 'host'));
+      expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
+      if (found.needs === 'types')
+        expect({ id: found.id, hosts }).toStrictEqual({ id: found.id, hosts: ['eslint'] });
     }
   });
 

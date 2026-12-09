@@ -16,8 +16,26 @@ type Pair = readonly [what: string, fix: string];
 
 type Letter = 'R' | 'RS' | 'S' | 'M' | 'flag' | 'none';
 
-const ALL_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
+const SYNTAX_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
+
+const TYPE_READERS: ReadonlySet<string> = Object.freeze(
+  new Set([
+    'explicit-return-type',
+    'forward-signal',
+    'migrate-concurrency',
+    'migrate-gen',
+    'migrate-promise-interop',
+    'no-floating-op',
+    'no-leaky-failure-body',
+    'no-orphan-promise',
+    'no-raw-library-call',
+    'no-retry-if',
+    'no-tag-on-data',
+    'no-undeclared-use',
+    'no-unmapped-failure',
+  ]),
+);
 
 const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freeze({
   R: Object.freeze<PresetName[]>(['recommended', 'strict', 'migrate-from-effect']),
@@ -68,6 +86,11 @@ function requirementsOf(input: RowInput): Partial<Pick<CatalogueRow, 'requires'>
   return { requires: deepFreeze(input.requires) };
 }
 
+function hostOf({ id, kind, needs }: RowInput): readonly LintHost[] {
+  const typed = kind === 'borrowed' || needs === 'types' || TYPE_READERS.has(id);
+  return typed ? TYPED_HOSTS : SYNTAX_HOSTS;
+}
+
 function toRow(input: RowInput): CatalogueRow {
   const presets: readonly PresetName[] =
     input.needs === 'types' && input.letter !== 'flag'
@@ -82,7 +105,7 @@ function toRow(input: RowInput): CatalogueRow {
     fix: input.fix,
     engine: input.engine,
     presets: Object.freeze(input.letter === 'none' ? [] : presets),
-    host: input.needs === 'types' ? TYPED_HOSTS : ALL_HOSTS,
+    host: hostOf(input),
     internal: deepFreeze([...defaultSettings(input, presets), ...(input.internal ?? [])]),
     ...requirementsOf(input),
     messages: messagesOfPairs(input.messages),

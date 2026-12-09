@@ -71,7 +71,8 @@ function entryOf({ level, options = [] }: InternalSetting): RuleEntry {
 }
 
 function settingsFor(row: RuleRow, host: LintHost, gate: InternalGate): readonly InternalSetting[] {
-  if (!row.host.includes(host)) return [];
+  const everyRow = gate === 'changed' && host === 'eslint';
+  if (!everyRow && !row.host.includes(host)) return [];
   return row.internal.filter(
     (setting) => setting.gate === gate && (setting.hosts?.includes(host) ?? true),
   );
