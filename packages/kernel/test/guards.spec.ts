@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '../src/panic.ts';
 import {
   errorCode,
   errorMessage,
@@ -65,7 +66,7 @@ describe('isRecord', () => {
 
   it('[KG-03] isRecord narrows unknown to a read-only record of unknown values', () => {
     const value: unknown = { a: 1 };
-    if (!isRecord(value)) throw new Error('expected a record');
+    if (!isRecord(value)) return panic(new Error('expected a record'));
     expectEqual<typeof value, UnknownRecord>();
     expect(value['a']).toBe(1);
   });
@@ -95,7 +96,7 @@ describe('isArray', () => {
 
   it('[KG-06] isArray narrows unknown to a read-only list of unknown items, not to any[]', () => {
     const value: unknown = [1, 'two'];
-    if (!isArray(value)) throw new Error('expected an array');
+    if (!isArray(value)) return panic(new Error('expected an array'));
     expectEqual<typeof value, readonly unknown[]>();
     expect(value).toHaveLength(2);
   });
@@ -130,7 +131,7 @@ describe('isFunction', () => {
       [],
     );
     const value: unknown = () => 3;
-    if (!isFunction(value)) throw new Error('expected a function');
+    if (!isFunction(value)) return panic(new Error('expected a function'));
     expectEqual<typeof value, UnknownFunction>();
   });
 });
@@ -225,7 +226,7 @@ describe('propertyOf', () => {
     const boom = new Error('getter failed');
     const value = Object.defineProperty({}, 'bad', {
       get(): never {
-        throw boom;
+        return panic(boom);
       },
     });
     expect(() => propertyOf(value, 'bad')).toThrow(boom);

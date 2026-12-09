@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '../src/panic.ts';
 import { retryAfterOf } from '../src/internal/retry-after.ts';
 
 describe('retryAfterOf', () => {
@@ -32,7 +33,7 @@ describe('retryAfterOf', () => {
     const boom = new Error('getter failed');
     const failure = Object.defineProperty({}, 'retryAfter', {
       get(): never {
-        throw boom;
+        return panic(boom);
       },
     });
     expect(() => retryAfterOf(failure)).toThrow(boom);
