@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { airlock, err, ok, run } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import type { Airlock, Result } from '@better-effect/kernel';
 import { LintParityError } from '../errors.ts';
 import { MAX_OUTPUT } from '../model.ts';
@@ -18,20 +19,16 @@ export interface ExecOutput {
 
 type Answer<A> = Promise<Result<A, LintParityError>>;
 
-function reasonOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
 function outcomeMessage(result: Result<unknown, LintParityError>): string {
   if (result.kind === 'failure') return result.error.message;
-  if (result.kind === 'defect') return reasonOf(result.defect);
-  if (result.kind === 'aborted') return reasonOf(result.reason);
+  if (result.kind === 'defect') return errorMessage(result.defect);
+  if (result.kind === 'aborted') return errorMessage(result.reason);
   return '';
 }
 
 const door: Airlock<LintParityError> = Object.freeze(
   airlock({
-    classify: (thrown) => new LintParityError({ message: reasonOf(thrown) }),
+    classify: (thrown) => new LintParityError({ message: errorMessage(thrown) }),
     retryOnError: false,
   }),
 );
