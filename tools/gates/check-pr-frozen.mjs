@@ -809,24 +809,19 @@ async function ownFrozenChanges(endpoints, isInherited) {
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
 
-// tools/scripts/frozen-rename.ts
+// tools/scripts/rename-text.ts
 var RENAME_TRAILER_KEY = "Rename-only";
 var LINE_ADDED = "line added";
 var LINE_REMOVED = "line removed";
 var FINAL_NEWLINE = "final newline";
-var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
-var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
 var ARROW = "->";
 var IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
-var SHORT_SHA_LENGTH = 7;
 var NO_TOKEN = "";
-function parseRenameTrailer(text) {
+function renameOf(text) {
   const parts = text.split(ARROW).map((part) => part.trim());
   const [oldName = NO_TOKEN, newName = NO_TOKEN] = parts;
   const valid = parts.length === 2 && IDENTIFIER.test(oldName) && IDENTIFIER.test(newName) && oldName !== newName;
-  return valid ? ok({ oldName, newName }) : refuse(
-    `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`
-  );
+  return valid ? { oldName, newName } : void 0;
 }
 function applyRenames(text, renames) {
   if (renames.length === 0) return text;
@@ -863,6 +858,17 @@ function firstUnexplained(expected, actual) {
 }
 function explainChange(before, after, renames) {
   return firstUnexplained(applyRenames(before, renames), after);
+}
+
+// tools/scripts/frozen-rename.ts
+var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
+var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
+var SHORT_SHA_LENGTH = 7;
+function parseRenameTrailer(text) {
+  const rename = renameOf(text);
+  return rename === void 0 ? refuse(
+    `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`
+  ) : ok(rename);
 }
 var shortOf = (sha) => sha.slice(0, SHORT_SHA_LENGTH);
 async function trailersOf(cwd, sha) {

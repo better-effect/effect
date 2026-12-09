@@ -33,7 +33,7 @@ interface GitOutput {
   readonly stdout: Buffer;
 }
 
-interface Change {
+export interface Change {
   readonly status: string;
   readonly path: string;
 }
@@ -140,14 +140,14 @@ export function generatedAmong(
   return succeed(new Set([...atBase.value].filter((changed) => atHead.value.has(changed))));
 }
 
-function isClaimed(context: Context, sha: string): boolean {
+export function isClaimed(context: Context, sha: string): boolean {
   const format = `--format=%(trailers:key=${FORMATTER_ONLY_TRAILER},valueonly,separator=%x0A)`;
   return text(git(context, ['log', '-1', format, sha]))
     .split('\n')
     .some((line) => line.trim() === 'true');
 }
 
-function changesOf(listing: string): readonly Change[] {
+export function changesOf(listing: string): readonly Change[] {
   const tokens = listing.split('\0');
   const changes: Change[] = [];
   let index = 0;
