@@ -3,6 +3,7 @@ import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import { depKey } from '../../kit/names.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import {
   callbackBody,
   filterBody,
@@ -17,7 +18,6 @@ export interface FailureInfo {
   readonly text: string;
 }
 
-/** What `migrate-combinators` should do with one recognised `Effect.<member>(...)` call. */
 export type Plan =
   | { readonly kind: 'fallback' }
   | { readonly kind: 'rename'; readonly member: string }
@@ -45,7 +45,6 @@ function report(messageId: string, source: string, parts?: readonly NodeRecord[]
     : { kind: 'report', messageId, source, parts };
 }
 
-/** Wraps expressions that would read as a block or a comma list when used as an arrow body. */
 export function bodyText(text: string, node: NodeRecord): string {
   const type = node['type'];
   return type === 'ObjectExpression' ||
@@ -55,7 +54,6 @@ export function bodyText(text: string, node: NodeRecord): string {
     : text;
 }
 
-/** Planner for members taking exactly one argument. */
 function unary(build: (code: SourceCode, arg: NodeRecord) => Plan): Planner {
   return ({ code, args }) => {
     const [a] = args;
@@ -101,10 +99,9 @@ function isReferenceNode(node: NodeRecord): boolean {
   return node['type'] === 'Identifier' || node['type'] === 'MemberExpression';
 }
 
-/** Body text of an `Effect.sync` thunk: inlined for zero-parameter arrows, otherwise a call of the thunk. */
 function syncText(code: SourceCode, thunk: NodeRecord): string {
   const body = isFunctionNode(thunk) ? thunk['body'] : undefined;
-  const params = isFunctionNode(thunk) ? (thunk['params'] as readonly unknown[]) : [];
+  const params = isFunctionNode(thunk) ? listOf(thunk['params']) : [];
   if (thunk['type'] === 'ArrowFunctionExpression' && params.length === 0 && isRecord(body)) {
     return body['type'] === 'BlockStatement'
       ? textOf(code, body)
@@ -182,7 +179,7 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
     unary((code, a) =>
       report(
         'autoCombinator',
-        `${emittedName(code, 'orElse')}(${textOf(code, a)}, () => undefined)`,
+        `${emittedName(code, 'orElse')}(${textOf(code, a)}, () => ${emittedName(code, 'op')}()(async () => undefined))`,
       ),
     ),
   ],
@@ -191,7 +188,7 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
     unary((code, a) =>
       report(
         'autoCombinator',
-        `${emittedName(code, 'orElse')}(${textOf(code, a)}, (e) => { throw e; })`,
+        `${emittedName(code, 'orElse')}(${textOf(code, a)}, (e) => ${emittedName(code, 'op')}()(async () => { throw e; }))`,
       ),
     ),
   ],
@@ -208,7 +205,6 @@ const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
   ['filterOrFail', planFilterOrFail],
 ]);
 
-/** Plans the rewrite of `Effect.<member>(...args)`; undefined when the call shape is left alone. */
 export function planCombinator(input: PlanInput): Plan | undefined {
   return PLANNERS.get(input.member)?.(input);
 }

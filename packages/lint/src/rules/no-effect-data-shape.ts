@@ -7,17 +7,17 @@ import { messagesOf } from '../catalogue.ts';
 import { isTagKey, keyName } from '../kit/failure-provenance.ts';
 
 /** The `_tag` values that name an Effect data shape (Option, Either, Exit). */
-export const EFFECT_SHAPE_TAGS: readonly string[] = Object.freeze([
+export const EFFECT_SHAPE_TAGS: readonly string[] = [
   'Some',
   'None',
   'Left',
   'Right',
   'Success',
   'Failure',
-]);
+];
 
 /** Default of the `allowTags` option: no tag value is exempt. */
-export const DEFAULT_ALLOW_TAGS: readonly string[] = Object.freeze([]);
+export const DEFAULT_ALLOW_TAGS: readonly string[] = [];
 
 const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
 

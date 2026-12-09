@@ -109,6 +109,18 @@ export const borrowed: Borrowed = Object.freeze({
       note: 'A string is never turned into a function: write the function in the source and pass it, or pick one from a map.',
     }),
     Object.freeze({
+      id: 'no-unsafe-finally',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `return` or `throw` in `finally` replaces the outcome of the `try`: move it out and keep `finally` for cleanup.',
+    }),
+    Object.freeze({
+      id: 'no-async-promise-executor',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A throw in an `async` promise executor is not a rejection and the promise stays pending: remove `async` from the executor.',
+    }),
+    Object.freeze({
       id: '@typescript-eslint/no-namespace',
       level: 'warn',
       options: Object.freeze([]),

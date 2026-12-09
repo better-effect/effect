@@ -5,9 +5,9 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `aliases` option: no extra specifier is treated as Effect. */
-export const DEFAULT_ALIASES: readonly string[] = Object.freeze([]);
+export const DEFAULT_ALIASES: readonly string[] = [];
 
-const REGISTRY_PREFIXES: readonly string[] = Object.freeze(['npm:', 'jsr:']);
+const REGISTRY_PREFIXES: readonly string[] = ['npm:', 'jsr:'];
 
 function withoutRegistry(specifier: string): string {
   const prefix = REGISTRY_PREFIXES.find((candidate) => specifier.startsWith(candidate));

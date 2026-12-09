@@ -33,7 +33,7 @@ type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 type Options = readonly [
   { readonly memoExports: RuleHints['memoExports']; readonly opImports?: readonly string[] },
 ];
-const DEFAULT_OPTIONS: Options = Object.freeze([Object.freeze({ memoExports: Object.freeze([]) })]);
+const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
 /** `Cache` members that construct a cache. */
 const CACHE_CONSTRUCTORS: ReadonlySet<string> = new Set(['make', 'makeWith']);
@@ -48,12 +48,12 @@ function cacheConstructions(program: NodeRecord, bindings: Bindings): readonly s
   });
 }
 
-const TYPE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+const TYPE_NAMES: Readonly<Record<string, string>> = {
   Effect: 'Op',
   Success: 'ValueOf',
   Error: 'ErrorOf',
   Services: 'Deps',
-});
+};
 
 function needsParens(call: NodeRecord): boolean {
   const parent = parentOf(call);
@@ -65,10 +65,7 @@ function needsParens(call: NodeRecord): boolean {
 }
 
 /** The message of a site that waits for another rewrite. */
-const WAITING_MESSAGES = Object.freeze({
-  pending: 'pendingInner',
-  pendingSpec: 'pendingCalleeSpec',
-} as const);
+const WAITING_MESSAGES = { pending: 'pendingInner', pendingSpec: 'pendingCalleeSpec' } as const;
 
 /** Rewrites `Effect.gen` / `Effect.fn` generators into `op('name')(async (...) => ...)`. */
 export const migrateGenRule: YagniRule = defineYagniRule({

@@ -11,8 +11,8 @@ export type Insertion =
   | { readonly kind: 'none' }
   | { readonly kind: 'fix'; readonly edit: (fixer: Fixer) => readonly Fix[] };
 
-const VALID: Insertion = Object.freeze({ kind: 'valid' });
-const NONE: Insertion = Object.freeze({ kind: 'none' });
+const VALID: Insertion = { kind: 'valid' };
+const NONE: Insertion = { kind: 'none' };
 
 function keyName(property: NodeRecord): string | undefined {
   const key = property['key'];

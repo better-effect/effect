@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -69,7 +70,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(modulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
@@ -80,7 +81,7 @@ function targetsOf(file: string): readonly string[] {
 function splitTargets(file: string): readonly string[] {
   return targetsOf(file)
     .flatMap((target) => SPLIT_PATHS.get(target) ?? [])
-    .sort();
+    .toSorted();
 }
 
 function hasCycle(graph: Readonly<Record<string, readonly string[]>>): boolean {
@@ -101,14 +102,14 @@ function hasCycle(graph: Readonly<Record<string, readonly string[]>>): boolean {
 describe('lint/migrate-services-layers-modules', () => {
   it('[SL-01] the entry exports exactly the eleven names of the layer entry code (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(entry).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[SL-02] each of the three modules exists and exports exactly its own names (valid)', async () => {
     expect(missingFiles()).toEqual([]);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
     }
   });
 
@@ -133,7 +134,7 @@ describe('lint/migrate-services-layers-modules', () => {
       SPLIT_NAMES.map((name) => [name, splitTargets(modulePath(name))]),
     );
     const expected = Object.fromEntries(
-      Object.entries(MODULE_DEPENDS_ON).map(([name, targets]) => [name, [...targets].sort()]),
+      Object.entries(MODULE_DEPENDS_ON).map(([name, targets]) => [name, [...targets].toSorted()]),
     );
     expect(found).toEqual(expected);
     expect(hasCycle(found)).toBe(false);
@@ -147,7 +148,7 @@ describe('lint/migrate-services-layers-modules', () => {
   it('[SL-05] the callers depend on exactly the split files they use (valid)', () => {
     expect(missingFiles()).toEqual([]);
     for (const [caller, expected] of Object.entries(CALLERS_DEPEND_ON)) {
-      expect(splitTargets(caller), caller).toEqual([...expected].sort());
+      expect(splitTargets(caller), caller).toEqual([...expected].toSorted());
     }
   });
 });

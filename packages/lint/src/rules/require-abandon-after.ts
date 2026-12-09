@@ -9,7 +9,7 @@ import { messagesOf } from '../catalogue.ts';
 
 type Edit = ReturnType<Fixer['replaceTextRange']>;
 
-const SOURCE_EXTENSION = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
+const SOURCE_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 /** True when the project-relative path (extension and a final `index` ignored) ends with an edge entry at a segment boundary. */
 export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean {
@@ -42,20 +42,20 @@ export interface RequireAbandonAfterOptions {
 }
 
 /** Default hard-deadline edge files (Q-P3-17, LB-11). */
-export const DEFAULT_EDGE_FILES: readonly string[] = Object.freeze([
+export const DEFAULT_EDGE_FILES: readonly string[] = [
   'airlocks/lambda',
   'airlocks/workers',
   'airlocks/main',
-]);
+];
 
 /** Default bound the suggestion writes, in milliseconds. */
 export const DEFAULT_SUGGEST_MS = 5000;
 
 /** Default options. */
-export const DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS: RequireAbandonAfterOptions = Object.freeze({
+export const DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS: RequireAbandonAfterOptions = {
   edgeFiles: DEFAULT_EDGE_FILES,
   suggestMs: DEFAULT_SUGGEST_MS,
-});
+};
 
 /** Reports a `scope` at a hard-deadline edge without `abandonAfter` . */
 export const requireAbandonAfterRule: YagniRule = defineYagniRule({

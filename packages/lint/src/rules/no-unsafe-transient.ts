@@ -12,7 +12,7 @@ import { messagesOf } from '../catalogue.ts';
 const WRAPPERS: ReadonlySet<string> = new Set(['TSAsExpression', 'TSSatisfiesExpression']);
 
 /** Entry names that denote a deadlock or a serialization failure (one statement of a lost transaction). */
-const DEADLOCK_NAME = Object.freeze(/deadlock|serializ/i);
+const DEADLOCK_NAME = /deadlock|serializ/i;
 
 function unwrap(node: NodeRecord): NodeRecord {
   let current = node;

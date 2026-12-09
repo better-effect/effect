@@ -8,7 +8,7 @@ import { setsNoneOf } from '../kit/options.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Option keys of `repeat` that end it. */
-export const REPEAT_BOUND_KEYS: readonly string[] = Object.freeze(['times', 'until', 'while']);
+export const REPEAT_BOUND_KEYS: readonly string[] = ['times', 'until', 'while'];
 
 export const RUN_SIGNAL_KEY = 'signal';
 

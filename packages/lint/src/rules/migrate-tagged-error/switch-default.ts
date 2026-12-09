@@ -12,11 +12,8 @@ export interface TagUniverse {
   readonly aliases: ReadonlyMap<string, unknown>;
 }
 
-const NO_TAGS: ReadonlyMap<string, string> = new Map();
-const NO_ALIASES: ReadonlyMap<string, unknown> = new Map();
-
 /** The empty universe, before a file is read. */
-export const EMPTY_UNIVERSE: TagUniverse = Object.freeze({ tags: NO_TAGS, aliases: NO_ALIASES });
+export const EMPTY_UNIVERSE: TagUniverse = { tags: new Map(), aliases: new Map() };
 
 function listOf(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? (value as readonly unknown[]) : [];

@@ -1,14 +1,6 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
-// packages/kernel/src/result.ts
-function ok(value) {
-  return { kind: "ok", value };
-}
-function err(error) {
-  return { kind: "failure", error };
-}
-
 // packages/kernel/src/named-error.ts
 var messageHooks = /* @__PURE__ */ new WeakMap();
 function NamedError(tag) {
@@ -50,6 +42,21 @@ messageHooks.set(
   (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
 );
 
+// packages/kernel/src/panic.ts
+function panic(thrown) {
+  throw thrown;
+}
+
+// packages/kernel/src/result.ts
+function ok(value) {
+  return { kind: "ok", value };
+}
+function err(error) {
+  return { kind: "failure", error };
+}
+var UnwrapError = class extends NamedError("UnwrapError") {
+};
+
 // packages/kernel/src/internal/context.ts
 var NEVER_ABORTED_SIGNAL = new AbortController().signal;
 function abortReason(signal) {
@@ -57,7 +64,9 @@ function abortReason(signal) {
 }
 var HOST_TIMER_LIMIT = 2147483647;
 function restOfWait(ms, elapsed) {
-  return BigInt(Math.ceil(ms)) - BigInt(Math.floor(elapsed));
+  const wholeMs = BigInt(Math.ceil(ms));
+  const wholeElapsed = BigInt(Math.floor(elapsed));
+  return wholeMs - wholeElapsed;
 }
 function monotonicReading() {
   return performance.now();
@@ -102,7 +111,7 @@ var DEFAULT_RANDOM = () => Math.random();
 function wholeAttempt(ctx) {
   const attempt = ctx?.attempt ?? 1;
   if (!Number.isInteger(attempt) || attempt < 1) {
-    throw new RangeError("attempt must be a whole number of 1 or more");
+    return panic(new RangeError("attempt must be a whole number of 1 or more"));
   }
   return attempt;
 }
@@ -124,30 +133,42 @@ function isAborted(signal) {
 
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
+var ENDING_LISTENERS = /* @__PURE__ */ Symbol.for("@better-effect/kernel/ending-listeners");
 function reportEnding(ctx, record) {
-  const sink = ctx?.[ENDING_SINK];
+  const ending = ctx;
+  const sink = ending?.[ENDING_SINK];
   sink?.(record);
 }
-var DISPATCHERS = /* @__PURE__ */ new WeakMap();
+function isListeners(value) {
+  return value instanceof Set;
+}
+function listenersOf(ctx) {
+  const held = Object.hasOwn(ctx, ENDING_LISTENERS) ? Reflect.get(ctx, ENDING_LISTENERS) : void 0;
+  if (isListeners(held)) {
+    return held;
+  }
+  const fresh = /* @__PURE__ */ new Set();
+  Object.defineProperty(ctx, ENDING_LISTENERS, {
+    value: fresh,
+    writable: false,
+    configurable: false,
+    enumerable: false
+  });
+  Object.defineProperty(ctx, ENDING_SINK, {
+    value: (record) => {
+      for (const each of fresh) {
+        each(record);
+      }
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
+  return fresh;
+}
 function attach(ctx, listener) {
   if (ctx !== void 0 && Object.isExtensible(ctx)) {
-    let listeners = DISPATCHERS.get(ctx);
-    if (listeners === void 0) {
-      const fresh = /* @__PURE__ */ new Set();
-      listeners = fresh;
-      DISPATCHERS.set(ctx, fresh);
-      Object.defineProperty(ctx, ENDING_SINK, {
-        value: (record) => {
-          for (const each of fresh) {
-            each(record);
-          }
-        },
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
-    const active = listeners;
+    const active = listenersOf(ctx);
     active.add(listener);
     return {
       ctx,
@@ -196,7 +217,7 @@ function invoke(op, deps, ctx) {
 }
 function direct(result) {
   if (result.kind === "ok" || result.kind === "failure") return result;
-  throw result.kind === "defect" ? result.defect : result.reason;
+  return panic(result.kind === "defect" ? result.defect : result.reason);
 }
 function rejectWith(reason) {
   return new Promise((_resolve, reject) => {
@@ -219,7 +240,7 @@ function joinOf(ctx) {
 function checkedGrace(ctx) {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
-    throw new RangeError("detachGraceMs must be 0 or more (Infinity waits)");
+    return panic(new RangeError("detachGraceMs must be 0 or more (Infinity waits)"));
   }
   return grace;
 }
@@ -341,8 +362,7 @@ function settle(target) {
 }
 
 // packages/kernel/src/run.ts
-async function run(target, ...args) {
-  const [deps, ctx] = args;
+async function run(target, deps, ctx) {
   const joined = joinable(ctx);
   try {
     const result = await settle(target)(deps ?? {}, joined.ctx);
@@ -375,16 +395,16 @@ function isAbortEcho(thrown, signal) {
 }
 function checkTimes(times) {
   if (!Number.isSafeInteger(times) || times < 0) {
-    throw new RangeError(TIMES_MESSAGE);
+    return panic(new RangeError(TIMES_MESSAGE));
   }
 }
 function checkSpacing(delay, policy) {
   if (delay === void 0) return;
   if (policy !== void 0) {
-    throw new RangeError(SPACING_MESSAGE);
+    return panic(new RangeError(SPACING_MESSAGE));
   }
   if (!Number.isInteger(delay) || delay < 0) {
-    throw new RangeError(DELAY_MESSAGE);
+    return panic(new RangeError(DELAY_MESSAGE));
   }
 }
 function selects(choice, error) {
@@ -404,7 +424,7 @@ function plannedWait(rules, info) {
   if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
   if (asked !== void 0 && !(Number.isFinite(asked) && asked >= 0)) {
-    throw new RangeError(POLICY_MESSAGE);
+    return panic(new RangeError(POLICY_MESSAGE));
   }
   return asked;
 }
@@ -461,7 +481,7 @@ function airlock(options) {
         value = await call(signal);
       } catch (thrown) {
         if (isAbortEcho(thrown, signal)) {
-          throw signal.reason;
+          return panic(signal.reason);
         }
         const error = classify(thrown);
         if (await waitedForRetry(rules, current, attempt, error)) continue;
@@ -478,21 +498,17 @@ function airlock(options) {
 
 // tools/scripts/airlocks/git.ts
 import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { lstatSync, readlinkSync, realpathSync } from "node:fs";
 var GitError = class extends NamedError("GitError") {
 };
 var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
-var MERGE_TEMP_PREFIX = "pr-frozen-";
 var STATUS_YES = 0;
 var STATUS_NO = 1;
-var MERGE_NAMES = ["ours", "base", "theirs"];
 var failing = () => airlock({
   classify: (thrown) => new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
   retryOnError: false
 });
-function git(cwd, args, input) {
+async function git(cwd, args, input) {
   const call = failing();
   return run(
     call(
@@ -506,7 +522,7 @@ function git(cwd, args, input) {
     )
   );
 }
-function statusOf(cwd, args) {
+async function statusOf(cwd, args) {
   const probe = failing();
   return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
 }
@@ -518,55 +534,33 @@ async function gitSucceeds(cwd, args) {
   const message = `git ${args.join(" ")}: ended with status ${String(status.value)}`;
   return err(new GitError({ message }));
 }
-function gitBlob(cwd, id) {
+async function mergeTree(cwd, commits) {
+  const args = [
+    "merge-tree",
+    "--write-tree",
+    "--name-only",
+    "-z",
+    `--merge-base=${commits.base}`,
+    commits.ours,
+    commits.theirs
+  ];
   const call = failing();
-  return run(
-    call(
-      () => execFileSync("git", ["cat-file", "blob", id], {
-        cwd,
-        stdio: ["ignore", "pipe", "pipe"],
-        maxBuffer: GIT_OUTPUT_LIMIT
-      })
-    )
+  const merged = await run(
+    call(() => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: GIT_OUTPUT_LIMIT }))
   );
+  if (merged.kind !== "ok") return merged;
+  const { status, stdout, stderr } = merged.value;
+  if (status !== STATUS_YES && status !== STATUS_NO) {
+    const detail = stderr.trim();
+    const reason = detail === "" ? `ended with status ${String(status)}` : detail;
+    return err(new GitError({ message: `git merge-tree: ${reason}` }));
+  }
+  const [tree = "", ...names] = stdout.split("\0");
+  const firstBreak = names.indexOf("");
+  const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
+  return ok({ tree, conflicted });
 }
-function hashBytes(cwd, content) {
-  const call = failing();
-  return run(
-    call(
-      () => execFileSync("git", ["hash-object", "--stdin"], {
-        cwd,
-        input: content,
-        encoding: "utf8",
-        maxBuffer: GIT_OUTPUT_LIMIT
-      }).trim()
-    )
-  );
-}
-function mergeFile(cwd, versions) {
-  const call = failing();
-  return run(
-    call(() => {
-      const folder = mkdtempSync(path.join(tmpdir(), MERGE_TEMP_PREFIX));
-      try {
-        const files = MERGE_NAMES.map((name) => path.join(folder, name));
-        const contents = [versions.ours, versions.base, versions.theirs];
-        files.forEach((file, index) => {
-          writeFileSync(file, contents[index] ?? Buffer.alloc(0));
-        });
-        const merged = spawnSync("git", ["merge-file", "-p", ...files], {
-          cwd,
-          stdio: ["ignore", "pipe", "pipe"],
-          maxBuffer: GIT_OUTPUT_LIMIT
-        });
-        return merged.status === STATUS_YES ? merged.stdout : void 0;
-      } finally {
-        rmSync(folder, { recursive: true, force: true });
-      }
-    })
-  );
-}
-function realPath(file) {
+async function realPath(file) {
   const resolve = failing();
   return run(resolve(() => realpathSync(file)));
 }
@@ -659,7 +653,7 @@ async function readDiffEndpoints(cwd, revisions) {
 function groupByKey(endpoints) {
   const groups = /* @__PURE__ */ new Map();
   for (const { path: file, key } of endpoints) {
-    groups.set(key, [...groups.get(key) ?? [], file].sort());
+    groups.set(key, [...groups.get(key) ?? [], file].toSorted());
   }
   return groups;
 }
@@ -684,7 +678,7 @@ function filterEndpoints(endpoints, keep) {
 function frozenChanges(endpoints) {
   const listed = endpoints.listed.filter(isFrozenPath);
   const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
-  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].sort();
+  return [.../* @__PURE__ */ new Set([...listed, ...unpaired])].toSorted();
 }
 function frozenFiles(endpoints) {
   const files = [
@@ -727,7 +721,7 @@ async function runAsEntry(script, own, start) {
   }
   return entry.value === own ? start() : void 0;
 }
-function knowsCommit(cwd, sha) {
+async function knowsCommit(cwd, sha) {
   return gitSucceeds(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]);
 }
 async function isAncestor(cwd, ancestor, descendant) {
@@ -780,32 +774,30 @@ function isRegularFile(entry) {
 function keepsBaseEntry({ red, fork, base, head }) {
   return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
 }
-async function cleanMergeId(cwd, ids) {
-  const ours = await gitBlob(cwd, ids.red);
-  if (ours.kind !== "ok") return ours;
-  const base = await gitBlob(cwd, ids.fork);
-  if (base.kind !== "ok") return base;
-  const theirs = await gitBlob(cwd, ids.base);
-  if (theirs.kind !== "ok") return theirs;
-  const merged = await mergeFile(cwd, { ours: ours.value, base: base.value, theirs: theirs.value });
-  if (merged.kind !== "ok" || merged.value === void 0)
-    return merged.kind === "ok" ? ok(void 0) : merged;
-  return hashBytes(cwd, merged.value);
-}
-async function isCleanMergeOfBase(cwd, { red, fork, base, head }) {
+function isMergeCandidate({ red, fork, base, head }) {
   if (!isRegularFile(red) || !isRegularFile(fork) || !isRegularFile(base) || !isRegularFile(head)) {
-    return ok(false);
+    return false;
   }
   const sameMode = [fork, base, head].every((entry) => entry.mode === red.mode);
-  if (!sameMode || sameEntry(red, fork) || sameEntry(fork, base)) return ok(false);
-  const merged = await cleanMergeId(cwd, { red: red.id, fork: fork.id, base: base.id });
-  return merged.kind === "ok" ? ok(merged.value === head.id) : merged;
+  return sameMode && !sameEntry(red, fork) && !sameEntry(fork, base);
+}
+async function isCleanMergeOfBase(cwd, file, history, versions) {
+  if (!isMergeCandidate(versions)) return ok(false);
+  const merged = await mergeTree(cwd, {
+    ours: history.red,
+    base: history.redFork,
+    theirs: history.mergedBase
+  });
+  if (merged.kind !== "ok") return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === "ok" ? ok(sameEntry(entry.value, versions.head)) : entry;
 }
 async function isInheritedFromBase(cwd, file, history) {
   const versions = await versionsOf(cwd, file, history);
   if (versions.kind !== "ok") return versions;
   if (keepsBaseEntry(versions.value)) return ok(true);
-  return isCleanMergeOfBase(cwd, versions.value);
+  return isCleanMergeOfBase(cwd, file, history, versions.value);
 }
 async function ownFrozenChanges(endpoints, isInherited) {
   const inherited = /* @__PURE__ */ new Set();
@@ -817,6 +809,255 @@ async function ownFrozenChanges(endpoints, isInherited) {
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
 
+// tools/scripts/frozen-rename.ts
+var RENAME_TRAILER_KEY = "Rename-only";
+var LINE_ADDED = "line added";
+var LINE_REMOVED = "line removed";
+var FINAL_NEWLINE = "final newline";
+var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
+var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
+var ARROW = "->";
+var IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
+var SHORT_SHA_LENGTH = 7;
+var NO_TOKEN = "";
+function parseRenameTrailer(text) {
+  const parts = text.split(ARROW).map((part) => part.trim());
+  const [oldName = NO_TOKEN, newName = NO_TOKEN] = parts;
+  const valid = parts.length === 2 && IDENTIFIER.test(oldName) && IDENTIFIER.test(newName) && oldName !== newName;
+  return valid ? ok({ oldName, newName }) : refuse(
+    `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`
+  );
+}
+function applyRenames(text, renames) {
+  if (renames.length === 0) return text;
+  const replacement = new Map(renames.map((rename) => [rename.oldName, rename.newName]));
+  const names = [...replacement.keys()].toSorted((left, right) => right.length - left.length).map((name) => name.replaceAll("$", String.raw`\$`));
+  const pattern = new RegExp(`(?<![\\w$])(?:${names.join("|")})(?![\\w$])`, "gu");
+  return text.replace(pattern, (name) => replacement.get(name) ?? name);
+}
+function linesOf(text) {
+  const lines = text.split("\n");
+  return lines.at(-1) === "" ? lines.slice(0, -1) : lines;
+}
+function tokensOf(line) {
+  return line.match(/[\w$]+|[^\s\w$]/gu) ?? [];
+}
+function tokenOf(expected, actual) {
+  const known = new Set(tokensOf(expected));
+  const found = tokensOf(actual).find((token) => !known.has(token));
+  return found ?? (actual.trim() === "" ? LINE_REMOVED : actual.trim());
+}
+function lengthDifference(want, got) {
+  const common = Math.min(want, got);
+  if (got > want) return { line: common + 1, token: LINE_ADDED };
+  return want > got ? { line: common + 1, token: LINE_REMOVED } : void 0;
+}
+function firstUnexplained(expected, actual) {
+  const want = linesOf(expected);
+  const got = linesOf(actual);
+  const at = want.findIndex((line, index) => line !== got[index] && index < got.length);
+  if (at !== -1) return { line: at + 1, token: tokenOf(want[at] ?? "", got[at] ?? "") };
+  const counted = lengthDifference(want.length, got.length);
+  if (counted !== void 0 || expected === actual) return counted;
+  return { line: got.length, token: FINAL_NEWLINE };
+}
+function explainChange(before, after, renames) {
+  return firstUnexplained(applyRenames(before, renames), after);
+}
+var shortOf = (sha) => sha.slice(0, SHORT_SHA_LENGTH);
+async function trailersOf(cwd, sha) {
+  const format = `--format=%(trailers:key=${RENAME_TRAILER_KEY},valueonly,unfold)`;
+  const output = await git(cwd, ["show", "-s", format, sha]);
+  if (output.kind !== "ok") return output;
+  return ok(output.value.split("\n").filter((trailer) => trailer.trim() !== ""));
+}
+async function stepsOf(cwd, from) {
+  const listed = await git(cwd, [
+    "rev-list",
+    "--reverse",
+    "--topo-order",
+    "--parents",
+    `${from}..HEAD`
+  ]);
+  if (listed.kind !== "ok") return listed;
+  const steps = [];
+  for (const line of listed.value.split("\n").filter((entry) => entry !== "")) {
+    const [sha = "", ...parents] = line.split(" ");
+    const trailers = await trailersOf(cwd, sha);
+    if (trailers.kind !== "ok") return trailers;
+    steps.push({ sha, parents, trailers: trailers.value.map((trailer) => trailer.trim()) });
+  }
+  return ok(steps);
+}
+function clashes(renames, rename) {
+  return renames.some(
+    (other) => other !== rename && (other.oldName === rename.oldName || other.oldName === rename.newName || other.newName === rename.oldName)
+  );
+}
+function renamesOf(step) {
+  const parsed = step.trailers.map((text) => ({ text, outcome: parseRenameTrailer(text) }));
+  const short = shortOf(step.sha);
+  const refused = parsed.flatMap(
+    ({ outcome }) => outcome.kind === "failure" ? [`${outcome.error.message} (${short})`] : []
+  );
+  if (refused.length > 0) return { renames: [], problems: refused };
+  const renames = parsed.flatMap(({ outcome }) => outcome.kind === "ok" ? [outcome.value] : []);
+  const clashing = parsed.filter(
+    ({ outcome }) => outcome.kind === "ok" && clashes(renames, outcome.value)
+  );
+  const quoted = clashing.map(({ text }) => `"${text}"`).join(" and ");
+  const message = `${quoted} name one token twice or chain: write each name once (${short})`;
+  return { renames, problems: clashing.length === 0 ? [] : [message] };
+}
+async function changedFrozen(cwd, from, to) {
+  const endpoints = await readDiffEndpoints(cwd, [from, to]);
+  return endpoints.kind === "ok" ? ok(frozenChanges(endpoints.value)) : endpoints;
+}
+async function textOf(cwd, entry) {
+  return git(cwd, ["cat-file", "blob", entry.id]);
+}
+async function proveFile(cwd, edge, file, renames) {
+  const before = await entryOf(cwd, edge.parent, file);
+  if (before.kind !== "ok") return before;
+  const after = await entryOf(cwd, edge.sha, file);
+  if (after.kind !== "ok") return after;
+  if (before.value === void 0) return ok(`${file}: file added`);
+  if (after.value === void 0) return ok(`${file}: file removed`);
+  if (before.value.mode !== after.value.mode) return ok(`${file}: mode changed`);
+  const old = await textOf(cwd, before.value);
+  if (old.kind !== "ok") return old;
+  const now = await textOf(cwd, after.value);
+  if (now.kind !== "ok") return now;
+  const bad = explainChange(old.value, now.value, renames);
+  return ok(bad === void 0 ? void 0 : `${file}:${String(bad.line)}:${bad.token}`);
+}
+async function proveStep(cwd, step) {
+  const [parent] = step.parents;
+  const files = parent === void 0 ? ok([]) : await changedFrozen(cwd, parent, step.sha);
+  if (files.kind !== "ok") return files;
+  const short = shortOf(step.sha);
+  const named = renamesOf(step);
+  const none = { names: named.renames.length, problems: named.problems, touched: /* @__PURE__ */ new Map() };
+  if (files.value.length === 0 || parent === void 0 || named.problems.length > 0) {
+    return ok(none);
+  }
+  if (step.trailers.length === 0) {
+    const lines = files.value.map(
+      (file) => `${file}: changed without a ${RENAME_TRAILER_KEY} trailer (${short})`
+    );
+    return ok({ ...none, problems: lines });
+  }
+  const problems = [];
+  for (const file of files.value) {
+    const found = await proveFile(cwd, { parent, sha: step.sha }, file, named.renames);
+    if (found.kind !== "ok") return found;
+    if (found.value !== void 0) problems.push(`${found.value} (${short})`);
+  }
+  const touched = new Map(files.value.map((file) => [file, [named.renames]]));
+  return ok({ ...none, problems, touched });
+}
+async function equalsParent(cwd, others, file, here) {
+  for (const other of others) {
+    const there = await entryOf(cwd, other, file);
+    if (there.kind !== "ok") return there;
+    if (there.value?.id === here.id) return ok(true);
+  }
+  return ok(false);
+}
+async function isCleanMerge(cwd, parents, file, here) {
+  const [first, second] = parents;
+  const fork = await mergeBase(cwd, first, second);
+  if (fork.kind !== "ok") return fork;
+  const trio = await Promise.all(
+    [first, fork.value, second].map(async (rev) => entryOf(cwd, rev, file))
+  );
+  const onEverySide = trio.every((entry2) => entry2.kind === "ok" && entry2.value !== void 0);
+  if (!onEverySide) return ok(false);
+  const merged = await mergeTree(cwd, { ours: first, base: fork.value, theirs: second });
+  if (merged.kind !== "ok") return merged;
+  if (merged.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged.value.tree, file);
+  return entry.kind === "ok" ? ok(sameEntry(entry.value, here)) : entry;
+}
+async function mergeExplains(cwd, step, file) {
+  const here = await entryOf(cwd, step.sha, file);
+  if (here.kind !== "ok") return here;
+  if (here.value === void 0) return ok(false);
+  const [first = "", ...others] = step.parents;
+  const same = await equalsParent(cwd, others, file, here.value);
+  if (same.kind !== "ok" || same.value) return same;
+  const [second] = others;
+  if (second === void 0 || others.length > 1) return ok(false);
+  return isCleanMerge(cwd, [first, second], file, here.value);
+}
+async function proveMerge(cwd, step) {
+  const [first] = step.parents;
+  if (first === void 0) return ok([]);
+  const files = await changedFrozen(cwd, first, step.sha);
+  if (files.kind !== "ok") return files;
+  const problems = [];
+  for (const file of files.value) {
+    const explained = await mergeExplains(cwd, step, file);
+    if (explained.kind !== "ok") return explained;
+    if (!explained.value) problems.push(`${file}: changed by the merge ${shortOf(step.sha)}`);
+  }
+  return ok(problems);
+}
+async function chainProblem(cwd, from, file, groups) {
+  const start = await entryOf(cwd, from, file);
+  if (start.kind !== "ok") return start;
+  const end = await entryOf(cwd, "HEAD", file);
+  if (end.kind !== "ok") return end;
+  if (start.value === void 0 || end.value === void 0) return ok(void 0);
+  const old = await textOf(cwd, start.value);
+  if (old.kind !== "ok") return old;
+  const now = await textOf(cwd, end.value);
+  if (now.kind !== "ok") return now;
+  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  const bad = firstUnexplained(expected, now.value);
+  return ok(bad === void 0 ? void 0 : `${file}:${String(bad.line)}:${bad.token}`);
+}
+async function proveChain(cwd, from, touched) {
+  const files = await changedFrozen(cwd, from, "HEAD");
+  if (files.kind !== "ok") return files;
+  const problems = [];
+  for (const file of files.value) {
+    const found = await chainProblem(cwd, from, file, touched.get(file) ?? []);
+    if (found.kind !== "ok") return found;
+    if (found.value !== void 0) problems.push(found.value);
+  }
+  return ok(problems);
+}
+async function proveAll(cwd, steps) {
+  let names = 0;
+  const problems = [];
+  const touched = /* @__PURE__ */ new Map();
+  for (const step of steps) {
+    const merged = step.parents.length > 1;
+    const proof = merged ? ok({ names: 0, problems: [], touched: /* @__PURE__ */ new Map() }) : await proveStep(cwd, step);
+    if (proof.kind !== "ok") return proof;
+    const own = merged ? await proveMerge(cwd, step) : ok(proof.value.problems);
+    if (own.kind !== "ok") return own;
+    names += proof.value.names;
+    problems.push(...own.value);
+    for (const [file, groups] of proof.value.touched) {
+      touched.set(file, [...touched.get(file) ?? [], ...groups]);
+    }
+  }
+  return ok({ names, problems, touched });
+}
+async function renameRepair(cwd, from) {
+  const steps = await stepsOf(cwd, from);
+  if (steps.kind !== "ok") return steps;
+  const walked = steps.value.filter((step) => step.parents.length < 2);
+  if (!walked.some((step) => step.trailers.length > 0)) return ok(void 0);
+  const proof = await proveAll(cwd, steps.value);
+  if (proof.kind !== "ok") return proof;
+  const chain = proof.value.problems.length === 0 ? await proveChain(cwd, from, proof.value.touched) : ok([]);
+  if (chain.kind !== "ok") return chain;
+  return ok({ names: proof.value.names, problems: [...proof.value.problems, ...chain.value] });
+}
+
 // tools/scripts/check-pr-frozen.ts
 var RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 var ENV_BODY = "PR_BODY";
@@ -824,7 +1065,7 @@ var ENV_DRAFT = "PR_DRAFT";
 var ENV_BASE = "BASE_SHA";
 var EXIT_PASS = 0;
 var EXIT_VIOLATION = 1;
-var SHORT_SHA_LENGTH = 7;
+var SHORT_SHA_LENGTH2 = 7;
 var DRAFT_NOTICE = "draft pull request without RED-SHA: frozen paths are not locked yet";
 var NOT_NEEDED_NOTICE = "no frozen path changed; no RED-SHA needed";
 var NEEDS_BASELINE = "a ready pull request that changes frozen paths needs a RED-SHA line from RED review";
@@ -842,7 +1083,7 @@ function readBaseline(body) {
 }
 function report(heading, files) {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;
@@ -856,7 +1097,19 @@ async function checkWithoutBaseline(cwd, baseSha, isDraft) {
   const endpoints = await readDiffEndpoints(cwd, [`${baseSha}...HEAD`]);
   if (endpoints.kind !== "ok") return endpoints;
   const prFrozen = frozenChanges(endpoints.value);
-  return ok(prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report(NEEDS_BASELINE, prFrozen));
+  if (prFrozen.length === 0) return ok(pass(NOT_NEEDED_NOTICE));
+  return checkRenameRepair(cwd, baseSha, prFrozen);
+}
+async function checkRenameRepair(cwd, baseSha, prFrozen) {
+  const from = await mergeBase(cwd, baseSha, "HEAD");
+  if (from.kind !== "ok") return from;
+  const verdict = await renameRepair(cwd, from.value);
+  if (verdict.kind !== "ok") return verdict;
+  if (verdict.value === void 0) return ok(report(NEEDS_BASELINE, prFrozen));
+  const { names, problems } = verdict.value;
+  return ok(
+    problems.length === 0 ? pass(`${RENAME_PASS_NOTICE} (${String(names)} names)`) : report(RENAME_FAIL_HEADING, problems)
+  );
 }
 async function verifyBaseline(cwd, redSha, baseSha) {
   const known = await knowsCommit(cwd, redSha);
@@ -890,7 +1143,7 @@ async function checkAgainstBaseline(cwd, redSha, baseSha) {
     async (file) => isInheritedFromBase(cwd, file, history.value)
   );
   if (violations.kind !== "ok") return violations;
-  const short = redSha.slice(0, SHORT_SHA_LENGTH);
+  const short = redSha.slice(0, SHORT_SHA_LENGTH2);
   return ok(
     violations.value.length === 0 ? pass(`frozen paths unchanged since ${short}`) : report(`frozen paths changed since ${short}:`, violations.value)
   );

@@ -1,16 +1,9 @@
-/*
-How to add a fixture (no shared table to edit, so parallel PRs do not conflict):
-  1. add `tools/fixtures/lint-parity/<migrate|recommended>/src/<name>.ts` and its fixed text `expected/<name>.ts`;
-  2. if a rule reports on it, add `tools/fixtures/lint-parity/<migrate|recommended>/findings/<name>.json`, an array of
-     `{ "rule": "@better-effect/<rule>", "file": "src/<name>.ts", "line": N, "col": N }` that every host must report;
-  3. report-only or clean sources need no findings file. This spec discovers the files; it needs no edit.
-*/
-
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
 import {
   ALLOW_LIST_FILE,
   FIXTURE_ROOT,
@@ -27,13 +20,69 @@ const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_NODE_MODULES = path.resolve(import.meta.dirname, '../../../node_modules');
 const SLOW_MS = 240_000;
 
-/** Findings that every host must report on the fixtures: the union of `<fixture>/findings/*.json` (sorted by file name). */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isStrings = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
+
+const isFinding = (value: unknown): value is ParityFinding =>
+  isRecord(value) &&
+  typeof value['rule'] === 'string' &&
+  typeof value['file'] === 'string' &&
+  typeof value['line'] === 'number' &&
+  typeof value['col'] === 'number';
+
+function listedFindingsOf(text: string, file: string): readonly ParityFinding[] {
+  const parsed: unknown = JSON.parse(text);
+  if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
+    return unreachable(`${file} is not a list of findings`);
+  }
+  return parsed;
+}
+
+interface AllowList {
+  readonly typedOnly: {
+    readonly note: string;
+    readonly absentIn: readonly string[];
+    readonly rules: readonly string[];
+  };
+  readonly hostSpecificIds: readonly { readonly rule: string; readonly note: string }[];
+}
+
+const isIdEntry = (value: unknown): value is { readonly rule: string; readonly note: string } =>
+  isRecord(value) && typeof value['rule'] === 'string' && typeof value['note'] === 'string';
+
+function allowListOf(text: string): AllowList {
+  const parsed: unknown = JSON.parse(text);
+  const typedOnly = isRecord(parsed) ? parsed['typedOnly'] : undefined;
+  const ids = isRecord(parsed) ? parsed['hostSpecificIds'] : undefined;
+  if (
+    !isRecord(typedOnly) ||
+    typeof typedOnly['note'] !== 'string' ||
+    !isStrings(typedOnly['absentIn']) ||
+    !isStrings(typedOnly['rules']) ||
+    !Array.isArray(ids) ||
+    !ids.every(isIdEntry)
+  ) {
+    return unreachable(`${ALLOW_LIST_FILE} has an unexpected shape`);
+  }
+  return {
+    typedOnly: {
+      note: typedOnly['note'],
+      absentIn: typedOnly['absentIn'],
+      rules: typedOnly['rules'],
+    },
+    hostSpecificIds: ids,
+  };
+}
+
 function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
   const dir = path.join(FIXTURE_ROOT, fixture, 'findings');
   return readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
-    .sort()
-    .flatMap((name) => JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as ParityFinding[]);
+    .toSorted()
+    .flatMap((name) => listedFindingsOf(readFileSync(path.join(dir, name), 'utf8'), name));
 }
 
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
@@ -113,8 +162,8 @@ describe('[lint-host-parity] compareHosts', () => {
     expect(report.differences).toHaveLength(1);
     const [difference] = report.differences;
     expect(difference === undefined ? undefined : same(difference.finding, extra)).toBe(true);
-    expect(difference?.presentIn).toEqual(['rslint', 'eslint']);
-    expect(difference?.missingIn).toEqual(['oxlint']);
+    expect(difference?.presentIn).toStrictEqual(['rslint', 'eslint']);
+    expect(difference?.missingIn).toStrictEqual(['oxlint']);
   });
 
   it('[lint-host-parity] compareHosts ignores the order of findings', () => {
@@ -125,21 +174,19 @@ describe('[lint-host-parity] compareHosts', () => {
       eslint: [two, one],
       oxlint: [two, one],
     });
-    expect(report).toEqual({ identical: true, differences: [] });
+    expect(report).toStrictEqual({ identical: true, differences: [] });
   });
 
   it('[lint-host-parity] exceptional: no findings anywhere is identical', () => {
-    expect(compareHosts(everyHost([]))).toEqual({
+    expect(compareHosts(everyHost([]))).toStrictEqual({
       identical: true,
       differences: [],
     });
   });
 
   it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
-    const allow = JSON.parse(await readFile(ALLOW_LIST_FILE, 'utf8')) as {
-      typedOnly: { rules: string[] };
-    };
-    expect([...allow.typedOnly.rules].sort()).toEqual([
+    const allow = allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
+    expect([...allow.typedOnly.rules].toSorted()).toStrictEqual([
       '@better-effect/no-leaky-failure-body',
       '@better-effect/no-orphan-promise',
       '@better-effect/no-tag-on-data',
@@ -148,12 +195,7 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 
   it('[lint-host-parity] typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)', async () => {
-    const allow: unknown = JSON.parse(await readFile(ALLOW_LIST_FILE, 'utf8'));
-    expect(typeof allow === 'object' && allow !== null).toBe(true);
-    const { typedOnly, hostSpecificIds } = allow as {
-      typedOnly: { note: string; absentIn: string[]; rules: string[] };
-      hostSpecificIds: { rule: string; note: string }[];
-    };
+    const { typedOnly, hostSpecificIds } = allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
     expect(typedOnly.absentIn).toContain('oxlint');
     expect(typedOnly.note.length).toBeGreaterThan(0);
     expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
@@ -166,10 +208,9 @@ describe('[lint-host-parity] compareHosts', () => {
       oxlint: [],
     });
     expect(report.identical).toBe(false);
-    expect(report.differences[0]?.missingIn).toEqual(['oxlint']);
+    expect(report.differences[0]?.missingIn).toStrictEqual(['oxlint']);
     for (const difference of report.differences) {
       const listed = typedOnly.rules.includes(difference.finding.rule);
-      // a typed-only finding is an expected difference only when the allow-list names its rule
       expect(listed || difference.finding.rule === typedRule).toBe(true);
     }
   });
@@ -203,7 +244,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
 
     it('[lint-host-parity] every syntax rule reports the same findings in the three hosts on its fixture', () => {
       const report = compareHosts(before);
-      expect(report.differences).toEqual([]);
+      expect(report.differences).toStrictEqual([]);
       expect(report.identical).toBe(true);
       for (const wanted of EXPECTED[fixture]) {
         for (const host of HOSTS) {
@@ -222,7 +263,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
         const trees = await treesOf(dirs);
         const expected = await readTree(path.join(FIXTURE_ROOT, fixture, 'expected'));
         expect(Object.keys(expected).length).toBeGreaterThan(0);
-        for (const host of HOSTS) expect(trees[host], host).toEqual(expected);
+        for (const host of HOSTS) expect(trees[host], host).toStrictEqual(expected);
       },
       SLOW_MS,
     );
@@ -232,7 +273,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         const first = await treesOf(dirs);
         const remaining = await findingsOf(dirs, 'fix');
-        expect(await treesOf(dirs)).toEqual(first);
+        expect(await treesOf(dirs)).toStrictEqual(first);
         expect(compareHosts(remaining).identical).toBe(true);
       },
       SLOW_MS,

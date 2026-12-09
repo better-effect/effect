@@ -1,5 +1,5 @@
 /** Names of the Node built-in modules (sub-paths such as `fs/promises` are matched by their first segment). */
-export const NODE_BUILTIN_MODULES: readonly string[] = Object.freeze([
+export const NODE_BUILTIN_MODULES: readonly string[] = [
   'assert',
   'async_hooks',
   'buffer',
@@ -45,7 +45,7 @@ export const NODE_BUILTIN_MODULES: readonly string[] = Object.freeze([
   'wasi',
   'worker_threads',
   'zlib',
-]);
+];
 
 /** True for `node:*` and for a bare built-in module name or one of its sub-paths. */
 export function isNodeModule(source: string): boolean {

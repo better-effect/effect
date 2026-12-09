@@ -15,7 +15,7 @@ export type CombinatorSite =
   | { readonly kind: 'map' | 'flatMap'; readonly call: NodeRecord; readonly fn: NodeRecord }
   | { readonly kind: 'fallback' };
 
-const FALLBACK: CombinatorSite = Object.freeze({ kind: 'fallback' });
+const FALLBACK: CombinatorSite = { kind: 'fallback' };
 
 /** Effect combinators the rule looks at; only `map` and `flatMap` have a rewrite. */
 const COMBINATORS: ReadonlySet<string> = new Set(['map', 'flatMap', 'andThen', 'tap']);

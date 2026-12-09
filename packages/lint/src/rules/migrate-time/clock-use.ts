@@ -18,10 +18,7 @@ const RUN_NAME = 'run';
 const USE_MEMBER = 'use';
 
 /** Mover of the fake clock for each `TestClock` member. */
-const MOVER_OF: Readonly<Record<string, string>> = Object.freeze({
-  adjust: 'advance',
-  setTime: 'set',
-});
+const MOVER_OF: Readonly<Record<string, string>> = { adjust: 'advance', setTime: 'set' };
 
 function isEffectRunner(node: NodeRecord, context: ClockContext): boolean {
   const use = memberOf(node['callee'], context.bindings);
@@ -314,7 +311,7 @@ function groupFixes(
   const result = new Map<NodeRecord, Fix | undefined>();
   const rewritable = sites
     .filter((site) => site.rewritable)
-    .sort((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
+    .toSorted((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
   for (const site of sites) result.set(site.call, undefined);
   const first = rewritable[0];
   const shared = fn === undefined ? undefined : sharedMoverFix(context, fn, rewritable);

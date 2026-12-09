@@ -21,9 +21,9 @@ export type SiteLookup =
   | { readonly kind: 'manual'; readonly messageId: 'fallbackGenShape' | 'fallbackYield' }
   | { readonly kind: 'site'; readonly site: GenSite };
 
-const NONE: SiteLookup = Object.freeze({ kind: 'none' });
-const SHAPE: SiteLookup = Object.freeze({ kind: 'manual', messageId: 'fallbackGenShape' });
-const YIELD: SiteLookup = Object.freeze({ kind: 'manual', messageId: 'fallbackYield' });
+const NONE: SiteLookup = { kind: 'none' };
+const SHAPE: SiteLookup = { kind: 'manual', messageId: 'fallbackGenShape' };
+const YIELD: SiteLookup = { kind: 'manual', messageId: 'fallbackYield' };
 
 function generatorName(fn: NodeRecord): string | undefined {
   const id = fn['id'];

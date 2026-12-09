@@ -1,4 +1,4 @@
-const PLAIN_NUMBER = Object.freeze(/^(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i);
+const PLAIN_NUMBER = /^(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i;
 
 /** Source number text for `raw * 1000` computed on the decimal text, or undefined when the product is not whole. */
 export function thousandfold(raw: string): string | undefined {

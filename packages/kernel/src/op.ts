@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
+/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; a body that throws synchronously rejects with the thrown value as-is by design */
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
@@ -6,6 +6,7 @@ import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
 import { settle } from './outcome.ts';
+import { panic } from './panic.ts';
 import { err, ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 
@@ -21,6 +22,14 @@ import type {
 } from './types.ts';
 
 type Settled = Result<unknown, unknown>;
+
+interface Raised<E> {
+  readonly error: E;
+}
+
+function isOp<A, E, R>(value: unknown): value is Op<A, E, R> {
+  return typeof value === 'function';
+}
 
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   if (!lost.includes(reason)) {
@@ -38,7 +47,7 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
 
 function boundaryDefect(
   thrown: unknown,
-  failed: FailSignal | undefined,
+  failed: Raised<unknown> | undefined,
   ctx: ResolvedContext,
 ): unknown {
   const { signal } = ctx;
@@ -72,7 +81,7 @@ export function op<Spec extends OpSpec = {}>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
   if (name === '') {
-    throw new RangeError('op name must not be empty');
+    return panic(new RangeError('op name must not be empty'));
   }
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
@@ -80,10 +89,18 @@ export function op<Spec extends OpSpec = {}>(
     const run = async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);
       if (resolved.signal.aborted) {
-        throw resolved.signal.reason;
+        return panic(resolved.signal.reason);
       }
       const { attempt } = resolved;
-      let failed: FailSignal | undefined;
+      let failed: Raised<E> | undefined;
+      const raised = new Map<FailSignal, Raised<E>>();
+      const raise = (error: E): never => {
+        const signal = new FailSignal(error);
+        const typed: Raised<E> = { error };
+        raised.set(signal, typed);
+        failed = typed;
+        return panic(signal);
+      };
       let settled = false;
       const bodyCtx: OpContext<E, R> = {
         deps,
@@ -91,10 +108,10 @@ export function op<Spec extends OpSpec = {}>(
         attempt,
         waitUntil(detached: Op<unknown, unknown, R>): void {
           if (settled) {
-            throw new TypeError('waitUntil was called after the op had settled');
+            return panic(new TypeError('waitUntil was called after the op had settled'));
           }
           if (resolved.signal.aborted) {
-            throw resolved.signal.reason;
+            return panic(resolved.signal.reason);
           }
           const detachedSignal = detachedSignalOf(resolved);
           let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
@@ -105,30 +122,31 @@ export function op<Spec extends OpSpec = {}>(
           );
           start(
             invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
-              (r) => (r as { readonly value: Settled }).value,
+              (r): Settled => (r.kind === 'ok' ? r.value : r.error),
             ),
           );
         },
         async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
-            throw resolved.signal.reason;
+            return panic(resolved.signal.reason);
           }
-          const result = await invoke(sub as unknown as Op<B, E, R>, deps, { ...resolved });
+          if (!isOp<B, E, R>(sub)) {
+            return panic(new TypeError('use needs an op'));
+          }
+          const result = await invoke(sub, deps, { ...resolved });
           if (result.kind === 'ok') {
             return result.value;
           }
-          failed = new FailSignal(result.error);
-          throw failed;
+          return raise(result.error);
         },
         fail(error: E): never {
-          failed = new FailSignal(error);
-          throw failed;
+          return raise(error);
         },
         now: () => resolved.clock.now(),
-        sleep(ms: number, options?: SleepOptions): Promise<void> {
+        async sleep(ms: number, options?: SleepOptions): Promise<void> {
           const signal =
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
-          return resolved.clock.sleep(ms, { signal });
+          await resolved.clock.sleep(ms, { signal });
         },
         random: () => resolved.random(),
       };
@@ -154,13 +172,14 @@ export function op<Spec extends OpSpec = {}>(
         settled = true;
       } catch (thrown) {
         settled = true;
-        if (isFailSignal(thrown)) {
-          return failure(thrown.error as E);
+        const own = isFailSignal(thrown) ? raised.get(thrown) : undefined;
+        if (own !== undefined) {
+          return failure(own.error);
         }
-        throw boundaryDefect(thrown, failed, resolved);
+        return panic(boundaryDefect(thrown, failed, resolved));
       }
       if (failed !== undefined) {
-        return failure(failed.error as E);
+        return failure(failed.error);
       }
       return ok(value);
     };

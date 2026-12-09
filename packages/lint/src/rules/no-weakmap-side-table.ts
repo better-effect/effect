@@ -20,10 +20,8 @@ const CLIMBED: ReadonlySet<string> = new Set([
   'ChainExpression',
   'ParenthesizedExpression',
 ]);
-const DISABLE_NEXT_LINE: RegExp = Object.freeze(
-  /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u,
-);
-const DECISION_ID: RegExp = Object.freeze(/\bDL-[1-9]\d*\b/u);
+const DISABLE_NEXT_LINE: RegExp = /^(?:eslint|oxlint|rslint)-disable-next-line(?:\s|$)/u;
+const DECISION_ID: RegExp = /\bDL-[1-9]\d*\b/u;
 
 type ScopeVariable = Scope['variables'][number];
 type ScopeReference = ScopeVariable['references'][number];

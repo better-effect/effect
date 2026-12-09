@@ -16,7 +16,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         s.spawn(watcher('tidy', log));
         return Promise.resolve(1);
@@ -28,7 +28,7 @@ describe('core/scope', () => {
     expect(state.isDone()).toBe(false);
     await clock.advance(1);
     const abandoned = abandonedOf(await pending);
-    expect(abandoned.names).toEqual(['stuck']);
+    expect(abandoned.names).toStrictEqual(['stuck']);
     expect(abandoned.ms).toBe(100);
     gate.resolve(undefined);
     await flushAll();
@@ -38,16 +38,16 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(watcher('tidy', []));
-        s.spawn(() => gate.promise.then(() => ok(1)));
+        s.spawn(async () => gate.promise.then(() => ok(1)));
         return Promise.resolve(1);
       },
       { abandonAfter: 100 },
     );
     const { pending } = await started(target, { clock });
     await clock.advance(100);
-    expect(abandonedOf(await pending).names).toEqual(['1']);
+    expect(abandonedOf(await pending).names).toStrictEqual(['1']);
     gate.resolve(undefined);
   });
 
@@ -55,7 +55,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('a', gate));
         s.spawn(stubborn('b', gate));
         return Promise.resolve(1);
@@ -64,7 +64,7 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(100);
-    expect(abandonedOf(await pending).names).toEqual(['a', 'b']);
+    expect(abandonedOf(await pending).names).toStrictEqual(['a', 'b']);
     gate.resolve(undefined);
   });
 
@@ -72,7 +72,7 @@ describe('core/scope', () => {
     const log: string[] = [];
     const clock = manualClock();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(sleeper('healthy', 500, log, 'healthy done'));
         return Promise.resolve(1);
       },
@@ -80,8 +80,8 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(500);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual(['healthy done']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['healthy done']);
   });
 
   it('[DL-17] children that stop in time end the scope normally and the timer is cancelled', async () => {
@@ -92,7 +92,7 @@ describe('core/scope', () => {
       return throwNow(thrown);
     });
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(slowCleanup);
         return Promise.resolve(1);
       },
@@ -100,7 +100,7 @@ describe('core/scope', () => {
     );
     const { pending } = await started(target, { clock });
     await clock.advance(50);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
     expect(clock.pending()).toBe(0);
   });
 
@@ -108,7 +108,7 @@ describe('core/scope', () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const target = scope<number, string>(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         s.spawn(failingAs('boom', 'boom'));
         return Promise.resolve(1);
@@ -118,7 +118,7 @@ describe('core/scope', () => {
     const { pending } = await started(target, { clock });
     await clock.advance(100);
     const outcome = await pending;
-    expect(abandonedOf(outcome).names).toEqual(['stuck']);
+    expect(abandonedOf(outcome).names).toStrictEqual(['stuck']);
     expect(outcome).toMatchObject({ errors: ['boom'] });
     gate.resolve(undefined);
   });
@@ -128,7 +128,7 @@ describe('core/scope', () => {
     const clock = manualClock();
     const controller = abortController();
     const target = scope(
-      (s) => {
+      async (s) => {
         s.spawn(stubborn('stuck', gate));
         return Promise.resolve(1);
       },
@@ -141,7 +141,7 @@ describe('core/scope', () => {
     controller.abort('halt');
     await clock.advance(100);
     const outcome = await pending;
-    expect(abandonedOf(outcome).names).toEqual(['stuck']);
+    expect(abandonedOf(outcome).names).toStrictEqual(['stuck']);
     expect(outcome).toMatchObject({ errors: ['halt'] });
     gate.resolve(undefined);
   });
@@ -149,7 +149,7 @@ describe('core/scope', () => {
   it('[DL-17] without abandonAfter the scope waits for a stubborn child as long as it takes', async () => {
     const gate = deferred<undefined>();
     const clock = manualClock();
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(stubborn('stuck', gate));
       return Promise.resolve(1);
     });
@@ -157,16 +157,16 @@ describe('core/scope', () => {
     await clock.advance(1_000_000);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   const STUBBORN_WAIT_MS = 1_000_000_000;
 
-  async function waitsWithoutLimit(options: ScopeOptions): Promise<void> {
+  async function expectWaitsWithoutLimit(options: ScopeOptions): Promise<void> {
     const gate = deferred<undefined>();
     const clock = manualClock();
     const seen: AbortSignal[] = [];
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(
         op('stuck')(async ({ signal }) => {
           seen.push(signal);
@@ -183,28 +183,28 @@ describe('core/scope', () => {
     await clock.advance(STUBBORN_WAIT_MS);
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 1 });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 1 });
   }
 
   it('[SD-01] abandonAfter Infinity waits for a stubborn child as long as it takes', async () => {
-    await waitsWithoutLimit({ abandonAfter: Number.POSITIVE_INFINITY });
+    await expectWaitsWithoutLimit({ abandonAfter: Number.POSITIVE_INFINITY });
   });
 
   it('[SD-02] the scope defaults are named, and passing them equals leaving them out', async () => {
     const source: Record<string, unknown> = { ...(await import('../../kernel/src/scope.ts')) };
     expect(source['DEFAULT_ON_EXIT']).toBe('abort');
     expect(source['DEFAULT_ABANDON_AFTER']).toBe(Number.POSITIVE_INFINITY);
-    await waitsWithoutLimit({
-      onExit: source['DEFAULT_ON_EXIT'] as 'abort',
-      abandonAfter: source['DEFAULT_ABANDON_AFTER'] as number,
-    });
+    const { DEFAULT_ON_EXIT: onExit, DEFAULT_ABANDON_AFTER: abandonAfter } = source;
+    if (onExit === 'abort' && typeof abandonAfter === 'number') {
+      await expectWaitsWithoutLimit({ onExit, abandonAfter });
+    }
   });
 
   it('[DL-17] AbandonedWork is a defect class carrying its facts', () => {
     const abandoned = new AbandonedWork({ names: ['a', 'b'], ms: 250 });
     expect(abandoned).toBeInstanceOf(Error);
     expect(abandoned.name).toBe('AbandonedWork');
-    expect(abandoned.names).toEqual(['a', 'b']);
+    expect(abandoned.names).toStrictEqual(['a', 'b']);
     expect(abandoned.ms).toBe(250);
     expect(abandoned.message).toContain('a');
     expect(abandoned.message).toContain('b');

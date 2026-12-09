@@ -1,5 +1,4 @@
-import { op } from '@better-effect/core';
-import { refuseDelay, refusePolicyResult, refuseTimes } from './airlocks/retry.ts';
+import { op, panic } from '@better-effect/core';
 import type {
   AnyOp,
   Deps,
@@ -9,9 +8,14 @@ import type {
   OpContext,
   Result,
   RunContext,
-  TagOf,
+  NameOf,
   ValueOf,
 } from '@better-effect/core';
+
+const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
+const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const INVALID_POLICY_RESULT_MESSAGE =
+  'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
 export interface PolicyInfo<E = unknown, A = unknown> {
   readonly attempt: number;
@@ -25,8 +29,8 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
 export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
+  | NameOf<E>
+  | readonly NameOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
 interface RetryBase<A, E> {
@@ -56,7 +60,7 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       ? []
       : [markTheOpIdempotent: never];
 
-const environment = Object.freeze(
+const readEnvironment = Object.freeze(
   op('environment')(async function environment(c) {
     return await Promise.resolve(c);
   }),
@@ -66,18 +70,22 @@ function wholeNumber(n: number | undefined): boolean {
   return n === undefined || (Number.isInteger(n) && n >= 0);
 }
 
+function safeCount(n: number | undefined): boolean {
+  return n === undefined || (Number.isSafeInteger(n) && n >= 0);
+}
+
 function usableWait(ms: number): boolean {
   return Number.isFinite(ms) && ms >= 0;
 }
 
-function tagOf(error: unknown): unknown {
+function nameOf(error: unknown): unknown {
   return typeof error === 'object' && error !== null ? Reflect.get(error, 'name') : undefined;
 }
 
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  const seen = tagOf(error);
+  const seen = nameOf(error);
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 
@@ -112,7 +120,7 @@ function waitOf<A, E>(
   const planned = policy === undefined ? (delay ?? 0) : policy(info);
   if (planned === undefined) return undefined;
   if (policy !== undefined && !usableWait(planned)) {
-    return refusePolicyResult();
+    return panic(new RangeError(INVALID_POLICY_RESULT_MESSAGE));
   }
   const asked = result.kind === 'ok' ? undefined : hint(result.error);
   return Math.max(asked ?? 0, Math.ceil(planned));
@@ -133,10 +141,10 @@ export function retry<O extends AnyOp>(
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
   const { times, delay, onAttempt } = options;
-  if (!wholeNumber(times)) return refuseTimes();
-  if (!wholeNumber(delay)) return refuseDelay();
+  if (!safeCount(times)) return panic(new RangeError(INVALID_TIMES_MESSAGE));
+  if (!wholeNumber(delay)) return panic(new RangeError(INVALID_DELAY_MESSAGE));
   return async (deps: R, ctx?: RunContext) => {
-    const seen = await environment({}, ctx);
+    const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;
     const rc = seen.value;
     const start = rc.now();

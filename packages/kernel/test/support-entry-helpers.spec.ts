@@ -132,7 +132,7 @@ describe('kernel/support-entry-helpers', () => {
     writeFileSync(join(dir, 'a.ts'), '');
     writeFileSync(join(dir, 'a.json'), '');
     writeFileSync(join(dir, 'inner', 'b.ts'), '');
-    expect(typescriptFilesUnder(dir).sort()).toEqual([
+    expect(typescriptFilesUnder(dir).toSorted()).toEqual([
       join(dir, 'a.ts'),
       join(dir, 'inner', 'b.ts'),
     ]);

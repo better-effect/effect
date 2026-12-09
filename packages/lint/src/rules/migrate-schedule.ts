@@ -29,8 +29,8 @@ type RetriedMember = 'retry' | 'repeat';
 type Part = { readonly slot: 'times' | 'delay' | 'policy' | 'filter'; readonly text: string };
 type Problem = { readonly problem: 'schedule' | 'duration' };
 
-const SCHEDULE_PROBLEM: Problem = Object.freeze({ problem: 'schedule' });
-const DURATION_PROBLEM: Problem = Object.freeze({ problem: 'duration' });
+const SCHEDULE_PROBLEM: Problem = { problem: 'schedule' };
+const DURATION_PROBLEM: Problem = { problem: 'duration' };
 
 /** Filter written on every migrated `retry`: Effect retries every typed failure when no filter is given. */
 export const RETRY_ALL_FAILURES = 'retryOnError: () => true';
@@ -41,7 +41,7 @@ export const UNBOUNDED_NO_WAIT_POLICY = 'policy: () => 0';
 /** Unit comment written after a small number that was written in milliseconds (read by `no-suspicious-duration`). */
 const MS_UNIT_COMMENT = ' /* ms */';
 
-const MILLIS_STRING = Object.freeze(/^\d+ millis$/);
+const MILLIS_STRING = /^\d+ millis$/;
 
 /** Core combinators that keep the error type of the op they wrap, so a deadline inside them still reaches `retry`. */
 const KEEPS_ERRORS: ReadonlySet<string> = new Set(['map', 'tap', 'provide', 'shield']);

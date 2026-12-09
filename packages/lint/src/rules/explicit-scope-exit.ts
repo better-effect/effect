@@ -9,10 +9,10 @@ import { messagesOf } from '../catalogue.ts';
 type Mode = 'abort' | 'join';
 
 /** The two exits a suggestion can state, in the order the suggestions are offered. */
-const MODES: readonly { readonly mode: Mode; readonly messageId: string }[] = Object.freeze([
-  Object.freeze({ mode: 'abort', messageId: 'addOnExitAbort' }),
-  Object.freeze({ mode: 'join', messageId: 'addOnExitJoin' }),
-]);
+const MODES: readonly { readonly mode: Mode; readonly messageId: string }[] = [
+  { mode: 'abort', messageId: 'addOnExitAbort' },
+  { mode: 'join', messageId: 'addOnExitJoin' },
+];
 
 function keyName(property: NodeRecord): string | undefined {
   const key = property['key'];

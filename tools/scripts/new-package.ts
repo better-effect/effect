@@ -6,14 +6,17 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readText } from './airlocks/script-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
 import {
+  kitRslibConfig,
   RSLIB_CONFIG,
   RSTEST_CONFIG,
+  SCHEMA_PEER,
+  schemaOptionalPeer,
   toJson,
   TSCONFIG,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
 
-export type PackageKind = 'core' | 'package' | 'plugin';
+export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
 export interface PackageOptions {
   readonly name: string;
@@ -36,7 +39,7 @@ export const ROOT_CONFIG_FILE = 'tsconfig.json';
 
 const SCAFFOLD_VERSION = '0.1.0-alpha.0';
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
-const KINDS: readonly string[] = ['core', 'package', 'plugin'];
+const KINDS: readonly string[] = ['core', 'package', 'plugin', 'kit'];
 
 function isKind(value: string): value is PackageKind {
   return KINDS.includes(value);
@@ -55,8 +58,37 @@ function entryExports(subpath: string, withSource: boolean): Readonly<Record<str
   return withSource ? { '@better-effect/source': `./src/${subpath}.ts`, ...base } : base;
 }
 
+function kitManifest(options: PackageOptions): string {
+  const peers = [...options.peers].toSorted();
+  const subpaths = (withSource: boolean): Readonly<Record<string, unknown>> => ({
+    ...Object.fromEntries(peers.map((peer) => [`./${peer}`, entryExports(peer, withSource)])),
+    './package.json': './package.json',
+  });
+  return toJson(
+    {
+      name: npmName(options),
+      version: SCAFFOLD_VERSION,
+      description: options.description,
+      license: 'MIT',
+      files: ['dist', 'README.md'],
+      type: 'module',
+      sideEffects: false,
+      private: true,
+      exports: subpaths(true),
+      publishConfig: { exports: subpaths(false) },
+      dependencies: Object.fromEntries(
+        peers.map((peer) => [`@better-effect/${peer}`, 'workspace:^']),
+      ),
+      ...(peers.includes(SCHEMA_PEER) ? schemaOptionalPeer() : {}),
+      engines: { node: '>=24' },
+    },
+    false,
+  );
+}
+
 function manifest(options: PackageOptions): string {
-  const peers = [...options.peers].sort();
+  if (options.kind === 'kit') return kitManifest(options);
+  const peers = [...options.peers].toSorted();
   const peerEntries = (range: string): Readonly<Record<string, string>> =>
     Object.fromEntries(peers.map((peer) => [`@better-effect/${peer}`, range]));
   return toJson(
@@ -92,7 +124,12 @@ function manifest(options: PackageOptions): string {
 
 function project(options: PackageOptions): string {
   const plugin = options.kind === 'plugin';
-  const tags = plugin ? ['scope:tooling', 'type:plugin'] : ['scope:lib', `type:${options.kind}`];
+  const kit = options.kind === 'kit';
+  const tags = plugin
+    ? ['scope:tooling', 'type:plugin']
+    : kit
+      ? ['scope:kit', 'type:kit']
+      : ['scope:lib', `type:${options.kind}`];
   const base = {
     build: {
       executor: 'nx:run-commands',
@@ -105,22 +142,27 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: [
-          'oxlint --deny-warnings {projectRoot}',
-          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
-          'eslint --max-warnings 0 {projectRoot}',
-        ],
+        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
         parallel: false,
       },
     },
   };
-  const size = {
-    executor: 'nx:run-commands',
-    options: {
-      command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
-    },
-  };
-  const apiReport = `node tools/scripts/api-report.ts ${options.name}`;
+  const size = kit
+    ? {
+        executor: 'nx:run-commands',
+        options: {
+          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+        },
+        dependsOn: ['build', '^build'],
+        inputs: ['production', '^production'],
+      }
+    : {
+        executor: 'nx:run-commands',
+        options: {
+          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+        },
+      };
+  const apiReport = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${options.name}`;
   const reportTargets = {
     'api-report': { executor: 'nx:run-commands', options: { command: apiReport } },
     'api-report-write': {
@@ -138,7 +180,13 @@ function project(options: PackageOptions): string {
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
-    targets: { ...base, ...(plugin ? {} : { size }), ...reportTargets, 'dist-scan': distScan },
+    implicitDependencies: ['!tools'],
+    targets: {
+      ...base,
+      ...(plugin ? {} : { size }),
+      ...(kit ? {} : reportTargets),
+      'dist-scan': distScan,
+    },
   });
 }
 
@@ -159,7 +207,26 @@ function indexSource(options: PackageOptions): string {
   return `// Public entry of ${npmName(options)}. Named re-exports only (no wildcard re-exports).\nexport {};\n`;
 }
 
+function kitReadme(options: PackageOptions): string {
+  const npm = npmName(options);
+  const rows = [...options.peers]
+    .toSorted()
+    .map((peer) => `| \`${npm}/${peer}\` | \`@better-effect/${peer}\` |`)
+    .join('\n');
+  return `# ${npm}
+
+${options.description}
+
+## Entry points
+
+| Import path | Contents |
+| ----------- | -------- |
+${rows}
+`;
+}
+
 function readme(options: PackageOptions): string {
+  if (options.kind === 'kit') return kitReadme(options);
   const npm = npmName(options);
   const cell = `\`${npm}\``;
   return `# ${npm}
@@ -178,17 +245,23 @@ Status: skeleton — no public API yet.
 
 export function renderPackage(options: PackageOptions): readonly RenderedFile[] {
   const dir = `packages/${options.name}`;
-  const files: readonly (readonly [string, string])[] = [
+  const files: (readonly [string, string])[] = [
     ['package.json', manifest(options)],
     ['project.json', project(options)],
     ['tsconfig.json', TSCONFIG],
     ['tsconfig.lib.json', tsconfigLib(options)],
     ['tsconfig.spec.json', TSCONFIG_SPEC],
-    ['rslib.config.ts', RSLIB_CONFIG],
+    ['rslib.config.ts', options.kind === 'kit' ? kitRslibConfig(options.peers) : RSLIB_CONFIG],
     ['rstest.config.ts', RSTEST_CONFIG],
-    ['src/index.ts', indexSource(options)],
-    ['README.md', readme(options)],
   ];
+  if (options.kind === 'kit') {
+    for (const peer of [...options.peers].toSorted()) {
+      files.push([`src/${peer}.ts`, 'export {};\n']);
+    }
+  } else {
+    files.push(['src/index.ts', indexSource(options)]);
+  }
+  files.push(['README.md', readme(options)]);
   return files.map(([file, content]) => ({ path: `${dir}/${file}`, content }));
 }
 
@@ -231,21 +304,42 @@ function parsePeers(peerText: string): Result<readonly string[], UsageError> {
 
 export type ParsedArgs = PackageOptions & { readonly dryRun: boolean };
 
+function parseKind(value: string | undefined): Result<PackageKind, UsageError> {
+  return value !== undefined && isKind(value)
+    ? ok(value)
+    : usageError('--kind must be one of core|package|plugin|kit');
+}
+
+function parsePeersOf(
+  kind: PackageKind,
+  value: string | undefined,
+): Result<readonly string[], UsageError> {
+  const peers = parsePeers(value ?? '');
+  if (peers.kind !== 'ok') return peers;
+  return kind === 'kit' && peers.value.length === 0
+    ? usageError('--kind kit needs --peer with the packages to re-export')
+    : peers;
+}
+
 export function parseArgs(args: readonly string[]): Result<ParsedArgs, UsageError> {
   const flags = readFlags(args);
   if (flags.kind !== 'ok') return flags;
   const { values, dryRun } = flags.value;
   const name = values.get('--name');
-  const kind = values.get('--kind');
   if (name === undefined || !NAME_PATTERN.test(name)) {
     return usageError('--name is required and must match /^[a-z][a-z0-9-]*$/');
   }
-  if (kind === undefined || !isKind(kind)) {
-    return usageError('--kind must be one of core|package|plugin');
-  }
-  const peers = parsePeers(values.get('--peer') ?? '');
+  const kind = parseKind(values.get('--kind'));
+  if (kind.kind !== 'ok') return kind;
+  const peers = parsePeersOf(kind.value, values.get('--peer'));
   if (peers.kind !== 'ok') return peers;
-  const options = { name, kind, peers: peers.value, description: '', dryRun };
+  const options = {
+    name,
+    kind: kind.value,
+    peers: peers.value,
+    description: '',
+    dryRun,
+  };
   const description = values.get('--description');
   return ok({ ...options, description: description ?? `TODO: describe ${npmName(options)}.` });
 }
@@ -276,7 +370,7 @@ export async function addRootReference(
     if (value !== undefined) paths.add(value);
   }
   paths.add(`./packages/${name}`);
-  const references = [...paths].sort().map((entry) => ({ path: entry }));
+  const references = [...paths].toSorted().map((entry) => ({ path: entry }));
   return ok(toJson({ ...root, references }));
 }
 

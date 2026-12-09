@@ -1,29 +1,22 @@
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 
-/** One absolute path and what stands for it in a written file. */
 interface Swap {
   readonly from: string;
-  /** For the path alone. */
   readonly bare: string;
-  /** For the path followed by a separator (empty for the project itself, so `/abs/proj/src/a.ts` is `src/a.ts`). */
   readonly prefix: string;
 }
 
-/** The directory of the before worktree, as far as the written files must not name it. */
 export interface BeforeRoots {
   readonly root: string;
   readonly path: string;
 }
 
-/** The project in the form its written files use. */
 export interface Portable {
-  /** The project root relative to the git root, `/`-separated; `.` at the git root or without a git root. */
   readonly root: string;
-  /** Text with every absolute path of this machine made relative, so the same run reads the same everywhere. */
   readonly text: (value: string) => string;
-  /** A copy of the data whose strings went through `text`; keys too. */
   readonly scrub: <T>(value: T) => T;
 }
 
@@ -37,7 +30,6 @@ const swapOf = (from: string, relativePath: string): Swap => ({
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The directory itself and every directory above it, nearest first, without the file system root. */
 function chain(start: string): string[] {
   const found: string[] = [];
   for (let dir = start; dirname(dir) !== dir; dir = dirname(dir)) found.push(dir);
@@ -45,14 +37,10 @@ function chain(start: string): string[] {
 }
 
 async function realOf(path: string, ports: Ports): Promise<string> {
-  try {
-    return (await ports.fs.realpath?.(path)) ?? path;
-  } catch {
-    return path;
-  }
+  const real = await attempt(async () => ports.fs.realpath?.(path));
+  return real.ok ? (real.value ?? path) : path;
 }
 
-/** The nearest directory from `cwd` upwards that holds a `.git` entry (a directory, or a file in a worktree). */
 async function gitRootOf(cwd: string, ports: Ports): Promise<string | undefined> {
   for (const dir of chain(cwd)) {
     if (await ports.fs.exists(join(dir, '.git'))) return dir;
@@ -60,7 +48,6 @@ async function gitRootOf(cwd: string, ports: Ports): Promise<string | undefined>
   return undefined;
 }
 
-/** The project directory, its parents and the before worktree, each in the form the files use. */
 function swapsOf(
   cwd: string,
   real: string,
@@ -81,10 +68,9 @@ function swapsOf(
   const unique = new Map<string, Swap>();
   for (const swap of swaps)
     if (swap.from.length > 1 && !unique.has(swap.from)) unique.set(swap.from, swap);
-  return [...unique.values()].sort((a, b) => b.from.length - a.from.length);
+  return [...unique.values()].toSorted((a, b) => b.from.length - a.from.length);
 }
 
-/** One pass over the text: a path is matched whole (not as the start of a longer name) and replaced. */
 function textOf(swaps: readonly Swap[]): (value: string) => string {
   if (swaps.length === 0) return (value) => value;
   const alternatives = swaps.map((swap) => escapeRegExp(swap.from)).join('|');
@@ -98,20 +84,23 @@ function textOf(swaps: readonly Swap[]): (value: string) => string {
     });
 }
 
-function walk(value: unknown, text: (value: string) => string): unknown {
+function walkValue(value: unknown, text: (value: string) => string): unknown {
   if (typeof value === 'string') return text(value);
-  if (Array.isArray(value)) return value.map((item) => walk(item, text));
+  if (Array.isArray(value)) return value.map((item): unknown => walkValue(item, text));
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [text(key), walk(item, text)]),
+    Object.entries(value).map(([key, item]): [string, unknown] => [
+      text(key),
+      walkValue(item, text),
+    ]),
   );
 }
 
-/**
- * How the files of an upgrade name the project (T-1418): the root relative to the git root, and a text filter that
- * turns any absolute path of this machine (the project, its parents, the before worktree, the temp and home
- * directories) into a path relative to the project. The stages keep working with the absolute path.
- */
+function walk<T>(value: T, text: (value: string) => string): T;
+function walk(value: unknown, text: (value: string) => string): unknown {
+  return walkValue(value, text);
+}
+
 export async function portableOf(
   cwd: string,
   ports: Ports,
@@ -125,6 +114,6 @@ export async function portableOf(
   return {
     root: root === '' ? '.' : root,
     text,
-    scrub: <T>(value: T): T => walk(value, text) as T,
+    scrub: <T>(value: T): T => walk(value, text),
   };
 }

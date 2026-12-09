@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -9,12 +10,22 @@ import type { RepairResult } from '../src/repair.ts';
 import type { CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradePolish, UpgradeStages } from '../src/upgrade.ts';
+import {
+  hasFields,
+  isListOf,
+  isNumberMap,
+  isOptional,
+  isString,
+  isStringList,
+  readJson,
+} from './support/json-read.ts';
+import type { Guarded } from './support/json-read.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
 
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const INLINE = [
@@ -129,42 +140,41 @@ interface Choices {
 
 function stages(choices: Choices): Partial<UpgradeStages> {
   return {
-    codemod: () => Promise.resolve(choices.codemod),
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    codemod: async () => Promise.resolve(choices.codemod),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: choices.repair ?? (() => Promise.resolve(repairOf(0, 0))),
-    check: () => Promise.resolve(checkWith(choices.findings ?? 0)),
+    repair: choices.repair ?? (async () => Promise.resolve(repairOf(0, 0))),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? 0)),
   };
 }
 
-/** A polish loop whose one round edits a file and does not lower the findings, so it is discarded and the loop stops. */
 function idlePolish(): UpgradePolish {
   let pending: { file: string; before: string; after: string }[] = [];
   const harness: PolishHarness = {
     name: 'codex',
     promptFile: 'p.md',
     promptHash: 'h',
-    version: () => Promise.resolve('1'),
-    fix: () => {
+    version: async () => Promise.resolve('1'),
+    fix: async () => {
       pending = [{ file: 'src/index.ts', before: 'a', after: 'b' }];
       return Promise.resolve();
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve('abc1234'),
-    changes: () => Promise.resolve(pending),
-    commit: () => {
+    head: async () => Promise.resolve('abc1234'),
+    changes: async () => Promise.resolve(pending),
+    commit: async () => {
       pending = [];
       return Promise.resolve('sha');
     },
-    discard: () => {
+    discard: async () => {
       pending = [];
       return Promise.resolve();
     },
@@ -174,20 +184,27 @@ function idlePolish(): UpgradePolish {
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
-interface SiteView {
-  from: { module: string };
-  to: { kind: string; module?: string };
-}
-interface ReportView {
-  summary: { byTarget: Record<string, number> };
-  generated: { airlocks: string[]; helpers: string[] };
-  files: { sites: SiteView[] }[];
-  repairNote?: string;
-}
+const isSiteView = hasFields({
+  from: hasFields({ module: isString }),
+  to: hasFields({ kind: isString, module: isOptional(isString) }),
+});
+const isReportView = hasFields({
+  summary: hasFields({ byTarget: isNumberMap }),
+  generated: hasFields({ airlocks: isStringList, helpers: isStringList }),
+  files: isListOf(hasFields({ sites: isListOf(isSiteView) })),
+  repairNote: isOptional(isString),
+});
+const isNotes = hasFields({ notes: isStringList });
+
+type SiteView = Guarded<typeof isSiteView>;
+type ReportView = Guarded<typeof isReportView>;
 
 interface Outcome {
   readonly code: number;
@@ -213,22 +230,20 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     ...(choices.polish === undefined ? {} : { polish: choices.polish }),
   };
   const code = await upgrade(options, PORTS);
-  const read = (name: string): Promise<string> => readFile(join(dir, reportDir, name), 'utf8');
-  const record = JSON.parse(await read('upgrade.json')) as { notes: string[] };
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, reportDir, name), 'utf8');
+  const record = readJson(await read('upgrade.json'), isNotes, 'upgrade.json');
   return {
     code,
     dir,
-    report: JSON.parse(await read('report.json')) as ReportView,
+    report: readJson(await read('report.json'), isReportView, 'report.json'),
     markdown: await read('report.md'),
     notes: record.notes,
   };
 }
 
-const exists = (dir: string, path: string): Promise<boolean> =>
-  stat(join(dir, path)).then(
-    () => true,
-    () => false,
-  );
+const exists = async (dir: string, path: string): Promise<boolean> =>
+  Promise.resolve(existsSync(join(dir, path)));
 
 const sitesOf = (outcome: Outcome): SiteView[] => outcome.report.files.flatMap((f) => f.sites);
 const repairNotes = (out: Outcome): string[] => out.notes.filter((n) => n.startsWith('repair:'));
@@ -238,7 +253,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] repair changed files with 0 widening rounds: no note, no clean-type-check wording', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () => Promise.resolve(repairOf(0, 0, { changedFiles: ['src/index.ts'] })),
+      repair: async () => Promise.resolve(repairOf(0, 0, { changedFiles: ['src/index.ts'] })),
       findings: 3,
     });
     expect(repairNotes(out)).toEqual([]);
@@ -249,7 +264,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] repair rewrote UnknownFailure sites with 0 widening rounds: no note', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () =>
+      repair: async () =>
         Promise.resolve(
           repairOf(0, 0, { unknownFailureSites: [{ file: 'src/index.ts', line: 2 }] }),
         ),
@@ -262,7 +277,7 @@ describe('rule 1: the repair note fires only when repair did nothing at all', ()
   it('[T-1599d] type errors and check findings both left with 0 rounds: one repair line, errors wording', async () => {
     const out = await run(await project({ 'src/index.ts': INLINE }), {
       codemod: codemodOf(INDEX, tryPromiseIn('src/index.ts')),
-      repair: () => Promise.resolve(repairOf(0, 2)),
+      repair: async () => Promise.resolve(repairOf(0, 2)),
       findings: 3,
     });
     const notes = repairNotes(out);

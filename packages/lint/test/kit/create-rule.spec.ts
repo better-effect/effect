@@ -1,8 +1,7 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
+import { RuleNameError } from '../../src/airlocks/rule-spec.ts';
 import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
-import { guideUrl } from '../../src/mapping.ts';
-import { runRuleCases } from '../harness.ts';
+import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
 interface PrefixOptions {
@@ -77,104 +76,28 @@ describe('defineYagniRule', () => {
       }),
     ).toThrow(/name/);
   });
-});
 
-describe('readOptions', () => {
-  it('returns the defaults when the context carries no options', () => {
-    const context = { options: [] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
-  });
-
-  it('prefers the options of the context', () => {
-    const context = { options: [{ prefix: 'y' }] } as unknown as Parameters<typeof readOptions>[0];
-    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
-  });
-});
-
-const FROZEN_SOURCE = 'const fooA = 1; const barB = 2;';
-const GIVEN_URL = 'https://example.com/rules/prefix';
-const PROBE: unique symbol = Symbol('probe');
-
-function writeProbe(target: object): () => object {
-  return () => Object.assign(target, { [PROBE]: true });
-}
-
-function oneRulePlugin(rule: ReturnType<typeof prefixRule>): unknown {
-  return eslintCompatPlugin({ meta: { name: 'kit' }, rules: { subject: rule } });
-}
-
-describe('defineYagniRule returns a finished frozen rule', () => {
-  it('[MR-02] freezes the rule, its meta and its docs, and attaches create', () => {
-    const rule = prefixRule();
-    expect(rule.meta).toBeDefined();
-    expect(rule.meta?.docs).toBeDefined();
-    expect(Object.isFrozen(rule)).toBe(true);
-    expect(Object.isFrozen(rule.meta)).toBe(true);
-    expect(Object.isFrozen(rule.meta?.docs)).toBe(true);
-    expect(typeof Reflect.get(rule, 'create')).toBe('function');
-  });
-
-  it('[MR-02] a write to the rule, its meta or its docs throws a TypeError (invalid)', () => {
-    const rule = prefixRule();
-    expect(writeProbe(rule)).toThrow(TypeError);
-    expect(writeProbe(rule.meta ?? {})).toThrow(TypeError);
-    expect(writeProbe(rule.meta?.docs ?? {})).toThrow(TypeError);
-    expect(() => Object.assign(rule, { create: () => ({}) })).toThrow(TypeError);
-  });
-
-  it('[MR-03] a second pass through eslintCompatPlugin leaves create as it was and does not throw', () => {
-    const rule = prefixRule();
-    const created = Reflect.get(rule, 'create');
-    expect(typeof created).toBe('function');
-    expect(() => oneRulePlugin(rule)).not.toThrow();
-    expect(Reflect.get(rule, 'create')).toBe(created);
-  });
-
-  it('[MR-03] [regression] the rule reports the same diagnostics after the second pass', () => {
-    const rule = prefixRule();
-    const before = lintWith(rule, FROZEN_SOURCE).map((message) => message.messageId);
-    oneRulePlugin(rule);
-    expect(lintWith(rule, FROZEN_SOURCE).map((message) => message.messageId)).toEqual(before);
-    expect(before).toEqual(['found']);
-  });
-
-  it('[MR-04] [regression] a spec with an empty name still throws and names the problem (invalid)', () => {
-    expect(() =>
+  it('[CR-01] defineYagniRule throws a RuleNameError for a spec without a name (invalid)', () => {
+    const nameless = () =>
       defineYagniRule({
         name: '',
         meta: { messages: {} },
         defaultOptions: [],
         createOnce: () => ({}),
-      }),
-    ).toThrow(/needs a name/);
-  });
-
-  it('[MR-04] [regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
-    expect(prefixRule().meta?.docs?.url).toBe(guideUrl('rule-prefix'));
-    const given = defineYagniRule<[], 'found'>({
-      name: 'prefix',
-      meta: { type: 'problem', messages: { found: 'found' }, schema: [], docs: { url: GIVEN_URL } },
-      defaultOptions: [],
-      createOnce: () => ({}),
-    });
-    expect(given.meta?.docs?.url).toBe(GIVEN_URL);
+      });
+    expect(nameless).toThrow(RuleNameError);
+    expect(nameless).toThrow('defineYagniRule: a rule needs a name');
   });
 });
 
-runRuleCases(
-  'frozen prefix rule',
-  prefixRule(),
-  {
-    valid: [
-      { name: '[MR-03] [regression] no name starts with the prefix', code: 'const barB = 2;' },
-    ],
-    invalid: [
-      {
-        name: '[MR-03] [regression] a name that starts with the prefix is reported',
-        code: 'const fooA = 1;',
-        errors: [{ messageId: 'found', data: { name: 'fooA' } }],
-      },
-    ],
-  },
-  { hosts: ['eslint', 'oxlint'] },
-);
+describe('readOptions', () => {
+  it('returns the defaults when the context carries no options', () => {
+    const context = optionsContextOf([]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'x' }]);
+  });
+
+  it('prefers the options of the context', () => {
+    const context = optionsContextOf([{ prefix: 'y' }]);
+    expect(readOptions(context, [{ prefix: 'x' }])).toEqual([{ prefix: 'y' }]);
+  });
+});

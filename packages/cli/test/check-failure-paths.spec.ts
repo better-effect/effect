@@ -5,7 +5,7 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -13,6 +13,7 @@ import {
   makeProject,
   projectInfo,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 const CLEAN_SOURCE = [
@@ -71,7 +72,7 @@ function reportWriter(text: string, seen: string[] = []): Exec['run'] {
 function laterFails(path: string, fails: (call: number) => boolean, error: Error): Ports {
   const calls = new Map<string, number>();
   return withFs({
-    realpath: (target) => {
+    realpath: async (target) => {
       const count = (calls.get(target) ?? 0) + 1;
       calls.set(target, count);
       return target.endsWith(path) && fails(count)
@@ -99,49 +100,53 @@ async function fixRun(
   },
 ): ReturnType<typeof runCheckCommand> {
   const dir = await makeProject(files);
-  const quiet: Ports = { ...ports, exec: { run: () => Promise.resolve(OK) } };
+  const quiet: Ports = { ...ports, exec: { run: async () => Promise.resolve(OK) } };
   return runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators });
 }
 
 describe('cli/check-failure-paths', () => {
-  it('[regression] a probe file that cannot be removed does not hide the airlock finding', async () => {
-    const dir = await makeProject({
-      'src/a.ts': CLEAN_SOURCE,
-      'package.json': PACKAGE,
-      'airlocks/http.ts': AIRLOCK_SOURCE,
-    });
-    const probe = `airlocks/http${PROBE_SUFFIX}`;
-    const tsc: Exec['run'] = () =>
-      Promise.resolve({
-        code: 2,
-        stdout: `${probe}(3,1): error TS2322: Type is not assignable to type 'HttpError'.\n`,
-        stderr: '',
+  it(
+    '[regression] a probe file that cannot be removed does not hide the airlock finding',
+    async () => {
+      const dir = await makeProject({
+        'src/a.ts': CLEAN_SOURCE,
+        'package.json': PACKAGE,
+        'airlocks/http.ts': AIRLOCK_SOURCE,
       });
-    const ports: Ports = {
-      ...realPorts,
-      exec: { run: tsc },
-      fs: { ...nodeFs, remove: () => Promise.reject(new Error('busy')) },
-    };
+      const probe = `airlocks/http${PROBE_SUFFIX}`;
+      const tsc: Exec['run'] = async () =>
+        Promise.resolve({
+          code: 2,
+          stdout: `${probe}(3,1): error TS2322: Type is not assignable to type 'HttpError'.\n`,
+          stderr: '',
+        });
+      const ports: Ports = {
+        ...realPorts,
+        exec: { run: tsc },
+        fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
+      };
 
-    const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
+      const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
 
-    expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
-      'CK-06',
-      'airlocks/http.ts',
-    ]);
-  });
+      expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
+        'CK-06',
+        'airlocks/http.ts',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[regression] a report folder that cannot be removed does not fail a finished scan', async () => {
     const dir = await makeProject({ 'src/a.ts': SOURCE, 'src/b.ts': SOURCE });
     const report = JSON.stringify({ duplicates: [] });
     const ports: Ports = {
       ...withExec(reportWriter(report)),
-      fs: { ...nodeFs, remove: () => Promise.reject(new Error('busy')) },
+      fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
     };
 
     const outcome = await checkDuplicates(await projectInfo(dir), ports);
 
-    expect(outcome).toEqual({ duplicates: [], unavailable: [] });
+    expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
 
   it('[regression] a report that is not JSON is one warning that says so', async () => {
@@ -152,7 +157,7 @@ describe('cli/check-failure-paths', () => {
       withExec(reportWriter('{ not json')),
     );
 
-    expect(outcome.duplicates).toEqual([]);
+    expect(outcome.duplicates).toStrictEqual([]);
     expect(outcome.unavailable).toHaveLength(1);
     expect(outcome.unavailable[0]?.message).toContain('the jscpd report is not valid JSON');
   });
@@ -167,74 +172,94 @@ describe('cli/check-failure-paths', () => {
 
     await checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen)));
 
-    expect(seen.slice(0, 2)).toEqual([
+    expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,
       await realpath(join(dir, 'node_modules', 'jscpd', FAKE_JSCPD_ENTRY)),
     ]);
   });
 
-  it('[regression] a target that cannot be inspected for a reason other than a missing file stops the fix', async () => {
-    const ports = laterFails('a.ts', (call) => call === 1, fault('EACCES', 'no access'));
+  it(
+    '[regression] a target that cannot be inspected for a reason other than a missing file stops the fix',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call === 1, fault('EACCES', 'no access'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access`]);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toStrictEqual([`${INTERNAL}no access`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a target that vanishes before the write is reported as changed, not as a failure', async () => {
-    const ports = laterFails('a.ts', (call) => call >= 2, fault('ENOTDIR', 'not a folder'));
+  it(
+    '[regression] a target that vanishes before the write is reported as changed, not as a failure',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call >= 2, fault('ENOTDIR', 'not a folder'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.lines.join('\n')).toContain(
-      'changed after the fixes were computed; no files changed',
-    );
-  });
+      expect(outcome.lines.join('\n')).toContain(
+        'changed after the fixes were computed; no files changed',
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a target that cannot be inspected before the write for another reason stops the fix', async () => {
-    const ports = laterFails('a.ts', (call) => call >= 2, fault('EACCES', 'no access now'));
+  it(
+    '[regression] a target that cannot be inspected before the write for another reason stops the fix',
+    async () => {
+      const ports = laterFails('a.ts', (call) => call >= 2, fault('EACCES', 'no access now'));
 
-    const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
+      const outcome = await fixRun(ports, [stamp('stamp', 'src/a.ts')]);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toEqual([`${INTERNAL}no access now`]);
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toStrictEqual([`${INTERNAL}no access now`]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a failed write keeps the reason of the disk in the message', async () => {
-    const ports = failingWritePorts((path) => path.endsWith('src/a.ts'));
+  it(
+    '[regression] a failed write keeps the reason of the disk in the message',
+    async () => {
+      const ports = failingWritePorts((path) => path.endsWith('src/a.ts'));
 
-    const outcome = await fixRun(ports, []);
+      const outcome = await fixRun(ports, []);
 
-    expect(outcome.exitCode).toBe(7);
-    expect(outcome.lines).toHaveLength(1);
-    expect(outcome.lines[0]).toMatch(
-      /^better-effect check: internal error: could not write src\/a\.ts: rename failed: .*src\/a\.ts$/,
-    );
-  });
+      expect(outcome.exitCode).toBe(7);
+      expect(outcome.lines).toHaveLength(1);
+      expect(outcome.lines[0]).toMatch(
+        /^better-effect check: internal error: could not write src\/a\.ts: rename failed: .*src\/a\.ts$/,
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[regression] a file whose first read failed is read again on the next request', async () => {
-    let reads = 0;
-    const ports = withFs({
-      readText: (path) => {
-        if (!path.endsWith('b.ts')) return nodeFs.readText(path);
-        reads += 1;
-        return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
-      },
-    });
-    const generator: FixGenerator = {
-      id: 'again',
-      generate: async ({ read }) => {
-        await Promise.allSettled([read('src/b.ts')]);
-        return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
-      },
-    };
+  it(
+    '[regression] a file whose first read failed is read again on the next request',
+    async () => {
+      let reads = 0;
+      const ports = withFs({
+        readText: async (path) => {
+          if (!path.endsWith('b.ts')) return nodeFs.readText(path);
+          reads += 1;
+          return reads === 1 ? Promise.reject(new Error('flaky')) : nodeFs.readText(path);
+        },
+      });
+      const generator: FixGenerator = {
+        id: 'again',
+        generate: async ({ read }) => {
+          await Promise.allSettled([read('src/b.ts')]);
+          return [{ file: 'src/b.ts', text: `${(await read('src/b.ts')) ?? ''}// again\n` }];
+        },
+      };
 
-    const outcome = await fixRun(ports, [generator], {
-      'package.json': PACKAGE,
-      'src/b.ts': SOURCE,
-    });
+      const outcome = await fixRun(ports, [generator], {
+        'package.json': PACKAGE,
+        'src/b.ts': SOURCE,
+      });
 
-    expect(outcome.lines).toContain('fixed: src/b.ts (again)');
-  });
+      expect(outcome.lines).toContain('fixed: src/b.ts (again)');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

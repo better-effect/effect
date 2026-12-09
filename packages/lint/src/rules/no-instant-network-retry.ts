@@ -9,7 +9,7 @@ import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Default of the `networkCalls` option: function and member names that count as network calls. */
-export const DEFAULT_NETWORK_CALLS: readonly string[] = Object.freeze(['fetch', 'send', 'request']);
+export const DEFAULT_NETWORK_CALLS: readonly string[] = ['fetch', 'send', 'request'];
 
 /** Directory name that marks a module of airlocks (an airlock call is a network target by itself). */
 export const AIRLOCK_DIR = 'airlocks';

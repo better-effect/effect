@@ -15,7 +15,7 @@ export { DEFAULT_KEY_PARAM } from './migrate-cache/memo-call.ts';
 
 type Options = readonly [{ readonly memoExports: RuleHints['memoExports'] }];
 
-const DEFAULT_OPTIONS: Options = Object.freeze([Object.freeze({ memoExports: Object.freeze([]) })]);
+const DEFAULT_OPTIONS: Options = [{ memoExports: [] }];
 
 function checkCall(context: Context, file: CacheFile, node: Node): void {
   const record = asRecord(node);

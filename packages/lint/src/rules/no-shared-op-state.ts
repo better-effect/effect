@@ -11,7 +11,7 @@ import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Collection methods that count as a write to the binding they are called on. */
-export const DEFAULT_MUTATING_METHODS: readonly string[] = Object.freeze([
+export const DEFAULT_MUTATING_METHODS: readonly string[] = [
   'set',
   'add',
   'delete',
@@ -21,7 +21,7 @@ export const DEFAULT_MUTATING_METHODS: readonly string[] = Object.freeze([
   'shift',
   'unshift',
   'splice',
-]);
+];
 
 /** Options of `no-shared-op-state`. */
 export interface NoSharedOpStateOptions {
@@ -30,9 +30,9 @@ export interface NoSharedOpStateOptions {
 }
 
 /** Default options. */
-export const DEFAULT_NO_SHARED_OP_STATE_OPTIONS: NoSharedOpStateOptions = Object.freeze({
+export const DEFAULT_NO_SHARED_OP_STATE_OPTIONS: NoSharedOpStateOptions = {
   mutatingMethods: DEFAULT_MUTATING_METHODS,
-});
+};
 
 /** Reports a write from an op body to state that outlives one run; test files (fakes that record calls) are not judged. */
 export const noSharedOpStateRule: YagniRule = defineYagniRule({

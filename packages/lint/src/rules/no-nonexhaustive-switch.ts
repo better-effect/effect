@@ -21,15 +21,12 @@ export interface NoNonexhaustiveSwitchOptions {
 }
 
 /** Default of `keys`: the failure tag keys (DL-58 flips them in one place) and the result `kind`. */
-export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = Object.freeze([
-  ...FAILURE_TAG_KEYS,
-  'kind',
-]);
+export const DEFAULT_TAG_SWITCH_KEYS: readonly string[] = [...FAILURE_TAG_KEYS, 'kind'];
 
 /** Default options. */
-export const DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS: NoNonexhaustiveSwitchOptions = Object.freeze({
+export const DEFAULT_NO_NONEXHAUSTIVE_SWITCH_OPTIONS: NoNonexhaustiveSwitchOptions = {
   keys: DEFAULT_TAG_SWITCH_KEYS,
-});
+};
 
 /** True when a missing default can be appended safely after the last clause. */
 function canInsertDefault(

@@ -1,0 +1,110 @@
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { ESLint } from 'eslint';
+
+const ROOT = path.resolve(import.meta.dirname, '../../..');
+const DELETED_FILES: readonly string[] = [
+  'rslint.config.ts',
+  'tools/scripts/run-rslint.ts',
+  'tools/scripts/rslint-report.ts',
+  'tools/scripts/rslint-error.ts',
+  'tools/scripts/airlocks/rslint-io.ts',
+  'tools/scripts/check-unused-disables.ts',
+  'tools/scripts/unused-disables.ts',
+  'tools/scripts/unused-disables-report.ts',
+  'tools/scripts/unused-disables-error.ts',
+  'tools/scripts/airlocks/unused-disables-io.ts',
+];
+
+function parseObject(value: unknown): Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : {};
+}
+
+function parseJson(text: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(text);
+  return parseObject(parsed);
+}
+
+function jsonFile(file: string): Readonly<Record<string, unknown>> {
+  return parseJson(readFileSync(path.join(ROOT, file), 'utf8'));
+}
+
+function child(value: unknown, key: string): unknown {
+  return Reflect.get(Object(value), key);
+}
+
+function projectFiles(folder: string): readonly string[] {
+  if (!existsSync(path.join(ROOT, folder))) return [];
+  const entries = globSync(`${folder}/**/project.json`, { cwd: ROOT });
+  return entries.map((entry) => path.join(ROOT, entry));
+}
+
+describe('[lint-tools][DL-366] lint targets use ESLint and oxlint', () => {
+  it('[LT-01] every file removed by GREEN is absent', () => {
+    expect(DELETED_FILES.filter((file) => existsSync(path.join(ROOT, file)))).toEqual([]);
+  });
+
+  it('[LT-02] every project lint target runs oxlint and ESLint without rslint', () => {
+    const files = [...projectFiles('packages'), ...projectFiles('tools')];
+    const results = files.map((file) => {
+      const project = parseJson(readFileSync(file, 'utf8'));
+      const lint = parseObject(child(child(project, 'targets'), 'lint'));
+      const options = parseObject(child(lint, 'options'));
+      const commandList: unknown = child(options, 'commands');
+      const commands: string[] = [];
+      const command: unknown = child(options, 'command');
+      if (typeof command === 'string') commands.push(command);
+      if (Array.isArray(commandList)) {
+        for (const item of commandList) {
+          if (typeof item === 'string') commands.push(item);
+        }
+      }
+      return commands.join('\n');
+    });
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((command) => command.includes('oxlint'))).toBe(true);
+    expect(results.every((command) => command.includes('eslint'))).toBe(true);
+    expect(results.some((command) => command.includes('rslint'))).toBe(false);
+  });
+
+  it('[LT-03] every lintConfig input names an existing file or path', () => {
+    const nx = jsonFile('nx.json');
+    const inputs: unknown = child(child(nx, 'namedInputs'), 'lintConfig');
+    const patterns = Array.isArray(inputs)
+      ? inputs.filter((item): item is string => typeof item === 'string')
+      : [];
+    const missing = patterns.filter((input) => {
+      const pattern = input.replace('{workspaceRoot}/', '');
+      return globSync(pattern, { cwd: ROOT }).length === 0;
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it('[LT-04] [regression] ESLint reports an unused disable directive as a warning', async () => {
+    const eslint = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: path.join(ROOT, 'eslint.config.ts'),
+    });
+    const results = await eslint.lintText(
+      '// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const value = 1;\n',
+      { filePath: path.join(ROOT, 'tools/scripts/test/lint-tools.spec.ts') },
+    );
+    expect(results[0]?.warningCount).toBe(1);
+  });
+
+  it('[LT-05] [regression] ESLint does not enable the two syntax rules already covered by selectors', async () => {
+    const eslint = new ESLint({
+      cwd: ROOT,
+      overrideConfigFile: path.join(ROOT, 'eslint.config.ts'),
+    });
+    const config: unknown = await eslint.calculateConfigForFile(
+      path.join(ROOT, 'packages/kernel/src/index.ts'),
+    );
+    const rules = parseObject(child(config, 'rules'));
+    expect(Reflect.get(rules, 'import/no-namespace')).toBeUndefined();
+    expect(Reflect.get(rules, 'import/consistent-type-specifier-style')).toBeUndefined();
+  });
+});

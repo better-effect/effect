@@ -21,10 +21,10 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
 
    ```sh
    git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src
-   git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
+   git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `584c9e09`, 28 Nov 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI.
+   This pin (Effect `713030e`, 3 Dec 2026, DL-205) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
    A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. DL-205 pins it to Effect 4.2.0, commit `713030e` (`main` of 3 Dec 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 

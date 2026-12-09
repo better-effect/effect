@@ -14,7 +14,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf, variableNamed } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
-const STREAM_HELPERS: readonly string[] = Object.freeze(['forEach', 'mapOp']);
+const STREAM_HELPERS: readonly string[] = ['forEach', 'mapOp'];
 
 function strip(node: unknown): NodeRecord | undefined {
   let current = node;

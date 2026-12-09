@@ -11,6 +11,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -101,24 +102,28 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
 describe('codemod over generators yielding Effect-form combinator operands', () => {
-  it('[T-1370] the multi-pass codemod writes the operand entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof all');
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1370] the multi-pass codemod writes the operand entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('typeof all');
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1370] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 

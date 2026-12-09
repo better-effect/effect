@@ -1,5 +1,3 @@
-// Internal sentinel carrying a typed failure out of a body. Deliberately not an Error: no stack is captured.
-
 export class FailSignal {
   readonly error: unknown;
 

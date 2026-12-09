@@ -72,7 +72,7 @@ function sensitiveFieldOf(
 }
 
 /** Failure fields that must not reach a client; a given list replaces this one. */
-export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = Object.freeze([
+export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = [
   'cause',
   'stack',
   'sql',
@@ -80,7 +80,7 @@ export const DEFAULT_SENSITIVE_FIELDS: readonly string[] = Object.freeze([
   'token',
   'secret',
   'password',
-]);
+];
 
 /** Options of `no-leaky-failure-body`. */
 export interface NoLeakyFailureBodyOptions {
@@ -93,11 +93,11 @@ export interface NoLeakyFailureBodyOptions {
 }
 
 /** Default options (stub: the visitor is empty until GREEN, T-987). */
-export const DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS: NoLeakyFailureBodyOptions = Object.freeze({
+export const DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS: NoLeakyFailureBodyOptions = {
   sensitiveFields: DEFAULT_SENSITIVE_FIELDS,
   routeFunctions: DEFAULT_ROUTE_FUNCTIONS,
   recipeDirs: DEFAULT_RECIPE_DIRS,
-});
+};
 
 /** Reports a numeric status entry in a route recipe whose failure carries a sensitive field; needs types. */
 export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({

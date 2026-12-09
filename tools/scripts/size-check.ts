@@ -11,6 +11,7 @@ import { MeasureError, SizeCheckError } from './size-check-error.ts';
 
 export interface SizeBudget {
   readonly entry: string;
+  readonly standalone?: boolean;
 }
 
 export interface SizeMeasure {
@@ -38,11 +39,25 @@ export function gzipSize(code: string): number {
 
 export const EXTERNAL_IMPORTS: readonly string[] = ['@better-effect/*', 'node:*', 'zod', 'zod/*'];
 
+export const STANDALONE_EXTERNAL_IMPORTS: readonly string[] = ['node:*', 'zod', 'zod/*'];
+
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 const usageError = (message: string): Err<SizeCheckError> => err(new SizeCheckError({ message }));
+
+function parseBudget(project: string, value: unknown): Result<SizeBudget, SizeCheckError> {
+  const entry = isRecord(value) ? value['entry'] : undefined;
+  const standalone = isRecord(value) ? value['standalone'] : undefined;
+  if (typeof entry !== 'string') {
+    return usageError(`invalid size budgets: ${project} needs a string "entry"`);
+  }
+  if (standalone !== undefined && typeof standalone !== 'boolean') {
+    return usageError(`invalid size budgets: ${project} has a non-boolean "standalone"`);
+  }
+  return ok(standalone === true ? { entry, standalone: true } : { entry });
+}
 
 export async function parseBudgets(
   text: string,
@@ -53,16 +68,17 @@ export async function parseBudgets(
   if (!isRecord(parsed.value)) return usageError('invalid size budgets: expected an object');
   const budgets = new Map<string, SizeBudget>();
   for (const [project, value] of Object.entries(parsed.value)) {
-    const entry = isRecord(value) ? value['entry'] : undefined;
-    if (typeof entry !== 'string') {
-      return usageError(`invalid size budgets: ${project} needs a string "entry"`);
-    }
-    budgets.set(project, { entry });
+    const budget = parseBudget(project, value);
+    if (budget.kind !== 'ok') return budget;
+    budgets.set(project, budget.value);
   }
   return ok(budgets);
 }
 
-export async function measure(entryPath: string): Promise<Result<SizeMeasure, MeasureError>> {
+export async function measure(
+  entryPath: string,
+  standalone = false,
+): Promise<Result<SizeMeasure, MeasureError>> {
   const built = await attemptMeasure(async () => ({
     result: await build({
       entryPoints: [entryPath],
@@ -73,7 +89,7 @@ export async function measure(entryPath: string): Promise<Result<SizeMeasure, Me
       target: SIZE_BUILD_TARGET,
       write: false,
       legalComments: 'none',
-      external: [...EXTERNAL_IMPORTS],
+      external: standalone ? [...STANDALONE_EXTERNAL_IMPORTS] : [...EXTERNAL_IMPORTS],
       logLevel: 'silent',
     }),
     raw: statSync(entryPath).size,
@@ -121,24 +137,44 @@ function parseArgs(args: readonly string[]): Options | string {
   return { project, budgets, json };
 }
 
-async function resolveEntry(
+interface SizeRow {
+  readonly project: string;
+  readonly entry: string;
+  readonly entryPath: string;
+  readonly standalone: boolean;
+}
+
+async function resolveRows(
   options: Options,
   project: string,
   cwd: string,
-): Promise<Result<{ readonly entry: string; readonly entryPath: string }, SizeCheckError>> {
+): Promise<Result<readonly SizeRow[], SizeCheckError>> {
   const text = await readBudgetsFile(path.resolve(cwd, options.budgets));
   if (text.kind !== 'ok') return text;
   const budgets = await parseBudgets(text.value);
   if (budgets.kind !== 'ok') return budgets;
-  const budget = budgets.value.get(project);
-  if (budget === undefined) {
+  const exact = budgets.value.get(project);
+  const selected: readonly (readonly [string, SizeBudget])[] =
+    exact === undefined
+      ? [...budgets.value].filter(([key]) => key.startsWith(`${project}/`))
+      : [[project, exact]];
+  if (selected.length === 0) {
     return usageError(`${project}: no size budget in ${options.budgets}`);
   }
-  const entryPath = path.resolve(cwd, budget.entry);
-  if (!existsSync(entryPath)) {
-    return usageError(`${project}: ${budget.entry} not found; run the build first`);
+  const rows: SizeRow[] = [];
+  for (const [name, budget] of selected) {
+    const entryPath = path.resolve(cwd, budget.entry);
+    if (!existsSync(entryPath)) {
+      return usageError(`${name}: ${budget.entry} not found; run the build first`);
+    }
+    rows.push({
+      project: name,
+      entry: budget.entry,
+      entryPath,
+      standalone: budget.standalone === true,
+    });
   }
-  return ok({ entry: budget.entry, entryPath });
+  return ok(rows);
 }
 
 type SizeFailure = SizeCheckError | MeasureError;
@@ -150,22 +186,24 @@ async function execute(args: readonly string[], cwd: string): Promise<Result<num
   if (project === undefined) {
     return usageError('usage: size-check.ts <project> [--budgets <file>] [--json]');
   }
-  const resolved = await resolveEntry(options, project, cwd);
+  const resolved = await resolveRows(options, project, cwd);
   if (resolved.kind !== 'ok') return resolved;
-  const measured = await measure(resolved.value.entryPath);
-  if (measured.kind !== 'ok') return measured;
-  if (options.json) {
-    console.log(
-      JSON.stringify({
-        project,
-        entry: resolved.value.entry,
-        raw: measured.value.raw,
-        minified: measured.value.minified,
-        gzip: measured.value.gzip,
-      }),
-    );
-  } else {
-    console.log(`${project}: ${String(measured.value.gzip)} B min+gz`);
+  for (const row of resolved.value) {
+    const measured = await measure(row.entryPath, row.standalone);
+    if (measured.kind !== 'ok') return measured;
+    if (options.json) {
+      console.log(
+        JSON.stringify({
+          project: row.project,
+          entry: row.entry,
+          raw: measured.value.raw,
+          minified: measured.value.minified,
+          gzip: measured.value.gzip,
+        }),
+      );
+    } else {
+      console.log(`${row.project}: ${String(measured.value.gzip)} B min+gz`);
+    }
   }
   return ok(EXIT_OK);
 }

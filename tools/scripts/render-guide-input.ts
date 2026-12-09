@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { err, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
 import { MigrationGuideError } from './migration-guide-error.ts';
+import { isUnknownList } from './unknown-list.ts';
 
 export interface GuideMappingEntry {
   readonly key: string;
@@ -57,8 +58,8 @@ async function loadExport(
 ): Promise<Result<readonly unknown[], MigrationGuideError>> {
   const loaded: unknown = await import(pathToFileURL(path.resolve(root, source)).href);
   const value = isRecord(loaded) ? loaded[name] : undefined;
-  if (!Array.isArray(value)) return failure(`${source} does not export an array "${name}"`);
-  return ok(value as readonly unknown[]);
+  if (!isUnknownList(value)) return failure(`${source} does not export an array "${name}"`);
+  return ok(value);
 }
 
 function str(row: Readonly<Record<string, unknown>>, key: string): string {
@@ -68,9 +69,7 @@ function str(row: Readonly<Record<string, unknown>>, key: string): string {
 
 function strings(row: Readonly<Record<string, unknown>>, key: string): readonly string[] {
   const value = row[key];
-  return Array.isArray(value)
-    ? (value as readonly unknown[]).filter((v): v is string => typeof v === 'string')
-    : [];
+  return isUnknownList(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
 function toMapping(row: unknown): GuideMappingEntry {

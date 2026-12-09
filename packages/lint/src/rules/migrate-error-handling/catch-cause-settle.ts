@@ -31,7 +31,7 @@ export interface CatchEnv {
 }
 
 function applyEdits(source: string, start: number, end: number, edits: readonly Edit[]): string {
-  const sorted = [...edits].sort(
+  const sorted = [...edits].toSorted(
     (leftEdit, rightEdit) =>
       leftEdit.range[0] - rightEdit.range[0] || leftEdit.range[1] - rightEdit.range[1],
   );

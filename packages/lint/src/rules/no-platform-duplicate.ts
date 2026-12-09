@@ -23,7 +23,7 @@ export interface PlatformPair {
 }
 
 /** Extra pairs added to the default table; empty by default. */
-export const DEFAULT_EXTRA_PAIRS: readonly PlatformPair[] = Object.freeze([]);
+export const DEFAULT_EXTRA_PAIRS: readonly PlatformPair[] = [];
 
 /** Options of `no-platform-duplicate`. */
 export interface NoPlatformDuplicateOptions {
@@ -32,9 +32,9 @@ export interface NoPlatformDuplicateOptions {
 }
 
 /** Default options (stub: the visitor is empty until GREEN, T-979). */
-export const DEFAULT_NO_PLATFORM_DUPLICATE_OPTIONS: NoPlatformDuplicateOptions = Object.freeze({
+export const DEFAULT_NO_PLATFORM_DUPLICATE_OPTIONS: NoPlatformDuplicateOptions = {
   pairs: DEFAULT_EXTRA_PAIRS,
-});
+};
 
 /** Reports an import of a library function that the platform (or core) already provides. */
 export const noPlatformDuplicateRule: YagniRule = defineYagniRule({

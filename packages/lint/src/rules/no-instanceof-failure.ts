@@ -17,12 +17,12 @@ export interface NoInstanceofFailureOptions {
 }
 
 /** Default of `failureClasses`. */
-export const DEFAULT_FAILURE_CLASSES: readonly string[] = Object.freeze([]);
+export const DEFAULT_FAILURE_CLASSES: readonly string[] = [];
 
 /** Default options. */
-export const DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS: NoInstanceofFailureOptions = Object.freeze({
+export const DEFAULT_NO_INSTANCEOF_FAILURE_OPTIONS: NoInstanceofFailureOptions = {
   failureClasses: DEFAULT_FAILURE_CLASSES,
-});
+};
 
 /** True when `parent` is `!<binary>`. */
 function isNegation(parent: NodeRecord | undefined, binary: NodeRecord): boolean {

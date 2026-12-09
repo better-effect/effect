@@ -33,12 +33,7 @@ export function factoriesOfWireCall(
 }
 
 /** The `kind` values of the one `Result` union. */
-export const RESULT_KINDS: readonly string[] = Object.freeze([
-  'ok',
-  'failure',
-  'defect',
-  'aborted',
-]);
+export const RESULT_KINDS: readonly string[] = ['ok', 'failure', 'defect', 'aborted'];
 
 function isKindKey(key: NodeRecord): boolean {
   return (

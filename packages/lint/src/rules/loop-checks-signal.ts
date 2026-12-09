@@ -18,9 +18,9 @@ export interface LoopChecksSignalOptions {
 export const DEFAULT_INCLUDE_FOR_OF = false;
 
 /** Default options. */
-export const DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS: LoopChecksSignalOptions = Object.freeze({
+export const DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS: LoopChecksSignalOptions = {
   includeForOf: DEFAULT_INCLUDE_FOR_OF,
-});
+};
 
 /** Reports a loop in an op that never awaits and never reads the signal (stub: the visitor is empty until GREEN, T-925). */
 export const loopChecksSignalRule: YagniRule = defineYagniRule({

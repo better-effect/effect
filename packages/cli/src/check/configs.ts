@@ -87,7 +87,7 @@ function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
 }
 
 export async function checkConfigs(cwd: string, ports: Ports): Promise<readonly CheckFinding[]> {
-  const names = [...(await ports.fs.list(cwd))].sort();
+  const names = [...(await ports.fs.list(cwd))].toSorted();
   const findings: CheckFinding[] = [];
   for (const name of names) {
     if (TSCONFIGS.test(name)) {

@@ -20,9 +20,9 @@ export interface MaxWrapperDepthOptions {
 }
 
 /** Default options. */
-export const DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS: MaxWrapperDepthOptions = Object.freeze({
+export const DEFAULT_MAX_WRAPPER_DEPTH_OPTIONS: MaxWrapperDepthOptions = {
   max: DEFAULT_MAX_WRAPPER_DEPTH,
-});
+};
 
 /** The `const name = <call>` declaration the call initialises, or undefined. */
 function constBinding(

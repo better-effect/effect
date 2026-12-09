@@ -9,6 +9,8 @@ import { effectRunnerOf } from './runner.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
+const memoNames = new WeakMap<object, ReadonlySet<string>>();
+
 /** The name a declarator binds when it binds a plain identifier. */
 function declaredName(declarator: NodeRecord): string | undefined {
   const id = declarator['id'];
@@ -47,6 +49,8 @@ function declaredMemo(node: NodeRecord, bindings: Bindings): string | undefined 
  * name declared a second time may stand for something else, so it is left out.
  */
 function memoNamesOf(program: NodeRecord, bindings: Bindings): ReadonlySet<string> {
+  const cached = memoNames.get(program);
+  if (cached !== undefined) return cached;
   const all = descendantsOf(program);
   const declared = all.flatMap((node) =>
     node['type'] === 'VariableDeclarator' ? [declaredName(node)] : [],
@@ -58,6 +62,7 @@ function memoNamesOf(program: NodeRecord, bindings: Bindings): ReadonlySet<strin
       names.add(name);
     }
   }
+  memoNames.set(program, names);
   return names;
 }
 

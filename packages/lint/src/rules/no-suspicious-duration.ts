@@ -17,7 +17,7 @@ import { thousandfold } from './no-suspicious-duration/seconds.ts';
 export const DEFAULT_MIN_MS = 50;
 
 /** Option keys whose number is a duration in milliseconds. */
-export const MS_KEYS: readonly string[] = Object.freeze([
+export const MS_KEYS: readonly string[] = [
   'delay',
   'maxDelay',
   'max',
@@ -28,13 +28,15 @@ export const MS_KEYS: readonly string[] = Object.freeze([
   'maxWait',
   'abandonAfter',
   'releaseDeadline',
-]);
+];
+
+/** A block comment reading exactly `ms`, after nothing but spaces or tabs (sticky: matched at `lastIndex`). */
+const UNIT_COMMENT = /[ \t]*\/\*\s*ms\s*\*\//y;
 
 /** True when the unit comment `/* ms *\/` starts right after `end` in `text`. */
 function hasUnitCommentAt(text: string, end: number): boolean {
-  const unitComment = /[ \t]*\/\*\s*ms\s*\*\//y;
-  unitComment.lastIndex = end;
-  return unitComment.test(text);
+  UNIT_COMMENT.lastIndex = end;
+  return UNIT_COMMENT.test(text);
 }
 
 /** Options of `no-suspicious-duration`. */

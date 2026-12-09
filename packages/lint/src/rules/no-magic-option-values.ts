@@ -14,7 +14,7 @@ import { isTestFile } from '../kit/test-file.ts';
 export const INLINE_ALLOWED_VALUES: ReadonlySet<number> = new Set([0, 1]);
 
 /** Packages whose imported functions are ours: the kit list plus the two workspace packages it lacks. */
-export const OWN_PACKAGES: readonly string[] = Object.freeze([...BE_PACKAGES, 'cli', 'lint']);
+export const OWN_PACKAGES: readonly string[] = [...BE_PACKAGES, 'cli', 'lint'];
 
 const TYPE_ONLY_WRAPPERS: ReadonlySet<string> = new Set([
   'TSAsExpression',

@@ -8,14 +8,10 @@ import { importedNames, isImportedCallee } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 
 /** Exported names of a schema module that throw on bad input. */
-export const THROWING_PARSE_NAMES: readonly string[] = Object.freeze([
-  'parse',
-  'parseAsync',
-  'parser',
-]);
+export const THROWING_PARSE_NAMES: readonly string[] = ['parse', 'parseAsync', 'parser'];
 
 /** Modules whose throwing parse functions are reported. */
-export const DEFAULT_PARSE_MODULES: readonly string[] = Object.freeze(['valibot']);
+export const DEFAULT_PARSE_MODULES: readonly string[] = ['valibot'];
 
 /** Options of `no-throwing-parse`. */
 export interface NoThrowingParseOptions {

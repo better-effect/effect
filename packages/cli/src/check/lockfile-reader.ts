@@ -1,3 +1,4 @@
+import { settleSync } from '@better-effect/core';
 import {
   DEP_SECTIONS,
   effectChainItems,
@@ -17,15 +18,11 @@ export type LockfileEffects =
 
 export const MAX_NPM_NESTING = 256;
 
-const NPM_VERSIONS: readonly unknown[] = [1, 2, 3];
+const NPM_VERSIONS: readonly unknown[] = Object.freeze([1, 2, 3]);
 
 function parseJson(text: string): { readonly value: unknown } | undefined {
-  try {
-    const value: unknown = JSON.parse(text);
-    return { value };
-  } catch {
-    return undefined;
-  }
+  const parsed = settleSync((): unknown => JSON.parse(text));
+  return parsed.kind === 'ok' ? { value: parsed.value } : undefined;
 }
 
 const npmAt = (path: string): string => `"packages" entry ${path === '' ? '""' : path}`;
@@ -45,7 +42,8 @@ function npmV1Problem(lock: Readonly<Record<string, unknown>>): string | undefin
   const declared = lock['dependencies'];
   const top = declared === undefined ? {} : declared;
   if (!isRecord(top)) return '"dependencies" is not an object';
-  const open = [{ map: top, path: [] as readonly string[] }];
+  const root: readonly string[] = [];
+  const open = [{ map: top, path: root }];
   for (const { map, path } of open) {
     if (path.length >= MAX_NPM_NESTING) {
       return `"dependencies" nest deeper than ${String(MAX_NPM_NESTING)} levels`;

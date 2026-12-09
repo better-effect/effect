@@ -62,7 +62,7 @@ function judgedSource(node: NodeRecord): NodeRecord | undefined {
 }
 
 /** Extra global names allowed in addition to the MCWA allow-list; empty by default. */
-export const DEFAULT_ALLOW: readonly string[] = Object.freeze([]);
+export const DEFAULT_ALLOW: readonly string[] = [];
 
 /** Options of `core-mcwa-only`. */
 export interface CoreMcwaOnlyOptions {
@@ -71,9 +71,7 @@ export interface CoreMcwaOnlyOptions {
 }
 
 /** Default options (stub: the visitor is empty until GREEN, T-981). */
-export const DEFAULT_CORE_MCWA_ONLY_OPTIONS: CoreMcwaOnlyOptions = Object.freeze({
-  allow: DEFAULT_ALLOW,
-});
+export const DEFAULT_CORE_MCWA_ONLY_OPTIONS: CoreMcwaOnlyOptions = { allow: DEFAULT_ALLOW };
 
 /** Reports a global outside the WinterTC Minimum Common Web API and imports of Node modules. */
 export const coreMcwaOnlyRule: YagniRule = defineYagniRule({

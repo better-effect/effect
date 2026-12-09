@@ -34,9 +34,9 @@ export interface MigrateTaggedErrorOptions {
 }
 
 /** Default options: the rule alone leaves a switch as it is. */
-export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = Object.freeze({
+export const DEFAULT_MIGRATE_TAGGED_ERROR_OPTIONS: MigrateTaggedErrorOptions = {
   closeTagSwitch: false,
-});
+};
 
 function resolve(node: unknown, bindings: Bindings): EffectMember | undefined {
   if (!isRecord(node)) return undefined;

@@ -3,7 +3,7 @@ export const MCWA_EDITION =
   'ECMA-429 (WinterTC Minimum Common Web API), 1st edition, December 2025';
 
 /** ECMAScript global names (language built-ins). */
-const ECMASCRIPT_GLOBALS: readonly string[] = Object.freeze([
+const ECMASCRIPT_GLOBALS: readonly string[] = [
   'AggregateError',
   'Array',
   'ArrayBuffer',
@@ -69,10 +69,10 @@ const ECMASCRIPT_GLOBALS: readonly string[] = Object.freeze([
   'parseInt',
   'undefined',
   'unescape',
-]);
+];
 
 /** Interfaces and functions of the Minimum Common Web API. */
-const WEB_GLOBALS: readonly string[] = Object.freeze([
+const WEB_GLOBALS: readonly string[] = [
   'AbortController',
   'AbortSignal',
   'Blob',
@@ -133,10 +133,7 @@ const WEB_GLOBALS: readonly string[] = Object.freeze([
   'setInterval',
   'setTimeout',
   'structuredClone',
-]);
+];
 
 /** Global names allowed in core: the ECMAScript globals plus the MCWA interfaces and functions. */
-export const MCWA_GLOBALS: readonly string[] = Object.freeze([
-  ...ECMASCRIPT_GLOBALS,
-  ...WEB_GLOBALS,
-]);
+export const MCWA_GLOBALS: readonly string[] = [...ECMASCRIPT_GLOBALS, ...WEB_GLOBALS];

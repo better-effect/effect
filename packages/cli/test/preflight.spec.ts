@@ -1,10 +1,18 @@
+import { version } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
+import { NamedError } from '@better-effect/core';
 import { preflight } from '../src/preflight.ts';
 import type { ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 
 const CWD = '/work/app';
+
+class GitDown extends NamedError('GitDown')<{ readonly message: string }> {}
+
+async function gitDown(): Promise<never> {
+  return await Promise.reject(new GitDown({ message: 'git is down' }));
+}
 
 function project(packageJson: Readonly<Record<string, unknown>>): ProjectInfo {
   return {
@@ -34,7 +42,7 @@ describe('[preflight]', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
-    expect(result.problems).toEqual([]);
+    expect(result.problems).toStrictEqual([]);
     expect(result.gitSha).toBe('abc1234');
     expect(result.node.mismatch).toBe(false);
   });
@@ -73,7 +81,7 @@ describe('[preflight]', () => {
     });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
-    expect(result.node).toEqual({
+    expect(result.node).toStrictEqual({
       version: 'v22.1.0',
       engines: '>=24',
       mismatch: true,
@@ -100,8 +108,8 @@ describe('[preflight]', () => {
   it('[preflight] nothing is written and no process is started', async () => {
     const w = world(true);
     await preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' });
-    expect(w.writes).toEqual([]);
-    expect(w.execCalls).toEqual([]);
+    expect(w.writes).toStrictEqual([]);
+    expect(w.execCalls).toStrictEqual([]);
   });
 
   it('[preflight] an unreadable package.json is a refusal, not a crash', async () => {
@@ -110,5 +118,31 @@ describe('[preflight]', () => {
     });
     expect(result.exitCode).toBe(6);
     expect(result.problems.join('\n')).toContain('package.json');
+  });
+
+  it('[PF-10] [regression] without a given version the refusal names the running Node', async () => {
+    const result = await preflight(project({ engines: { node: '>=999' } }), world(true).ports);
+    expect(result.exitCode).toBe(6);
+    expect(result.problems.join('\n')).toContain(
+      `Node ${version.replace(/^v/, '')} does not satisfy`,
+    );
+  });
+
+  it('[PF-11] [regression] a git that cannot tell the tree state counts as dirty', async () => {
+    const w = world(true);
+    const ports = { ...w.ports, git: { ...w.ports.git, isClean: gitDown } };
+    const result = await preflight(project({}), ports, { nodeVersion: 'v24.0.0' });
+    expect(result.ok).toBe(false);
+    expect(result.gitSha).toBe('abc1234');
+    expect(result.problems.join('\n')).toMatch(/clean/i);
+  });
+
+  it('[PF-12] [regression] a git with no head sha leaves the sha empty and the tree clean', async () => {
+    const w = world(true);
+    const ports = { ...w.ports, git: { ...w.ports.git, headSha: gitDown } };
+    const result = await preflight(project({}), ports, { nodeVersion: 'v24.0.0' });
+    expect(result.ok).toBe(true);
+    expect(result.gitSha).toBe('');
+    expect(result.problems).toStrictEqual([]);
   });
 });

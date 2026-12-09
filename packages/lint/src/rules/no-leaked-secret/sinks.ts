@@ -8,13 +8,7 @@ import { propertyKeyName } from '../../kit/options.ts';
 import { identifierMemberName } from '../../kit/scan.ts';
 
 /** Logger method names that are always sinks. */
-export const LOGGER_METHODS: readonly string[] = Object.freeze([
-  'log',
-  'info',
-  'warn',
-  'error',
-  'debug',
-]);
+export const LOGGER_METHODS: readonly string[] = ['log', 'info', 'warn', 'error', 'debug'];
 
 /** Per-file facts the sink walk needs. */
 export interface SinkContext {
