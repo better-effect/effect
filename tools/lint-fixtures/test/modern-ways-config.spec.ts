@@ -1,57 +1,44 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { ok } from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../../scripts/airlocks/script-io.ts';
-import { runLintHost } from '../../scripts/lint-host-run.ts';
+import { ESLint } from 'eslint';
+
+type BlocksOf = (...args: readonly unknown[]) => unknown;
+type Entry = readonly [id: string, options: readonly unknown[]];
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const fixturesRoot = path.join(repoRoot, 'tools/lint-fixtures');
-
-const RSLINT_RULES: Readonly<Record<string, unknown>> = {
-  'unicorn/catch-error-name': ['error', { name: 'error' }],
-  'unicorn/prefer-structured-clone': 'error',
-  'unicorn/prefer-node-protocol': 'error',
-  'unicorn/filename-case': ['error', { case: 'kebabCase' }],
-  'promise/prefer-await-to-then': 'error',
-  'promise/param-names': 'error',
-  'promise/no-nesting': 'error',
-  'promise/no-return-wrap': 'error',
-};
-const OXLINT_RULES: readonly string[] = [
-  'unicorn/no-array-for-each',
-  'unicorn/no-array-reduce',
-  'unicorn/prefer-at',
-  'unicorn/prefer-string-replace-all',
-  'unicorn/prefer-module',
-];
+const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+const REPO_CONFIGS_FILE = 'packages/lint/src/repo/repo-configs.ts';
+const ESLINT_CONFIG_FILE = 'eslint.config.ts';
+const CATCH_FIXTURE = 'tools/lint-fixtures/violations/catch-name.ts';
+const CATCH_RULE = 'unicorn/catch-error-name';
 const THEN_RULE = 'promise/prefer-await-to-then';
+const PARAM_NAMES_RULE = 'promise/param-names';
+const OXLINT_FOR_EACH = 'unicorn/no-array-for-each';
+const TS_FILES: readonly string[] = ['**/*.ts'];
 const TEST_FILES: readonly string[] = ['**/test/**', '**/*.spec.ts'];
-const THEN_EXCEPTIONS: readonly string[] = [
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/src/internal/join.ts',
-  'packages/kernel/src/op.ts',
-  'packages/kernel/src/scope.ts',
-  'packages/wire/src/wire.ts',
-  'packages/schema/src/internal.ts',
-  'packages/cli/src/main.ts',
-  'packages/cli/src/node-ports.ts',
-  'packages/cli/src/codemod.ts',
-  'tools/scripts/runtime-smoke-probe.ts',
-];
+const PARAM_NAMES_FILES: readonly string[] = ['packages/wire/test/support/async.ts'];
+const PARAM_NAMES_REASON = 'temporary until #2756';
 const GLOB_CHARACTERS: readonly string[] = ['*', '?', '[', '{'];
-const SCRATCH_FILE = 'sample.ts';
-const SCRATCH_TSCONFIG = JSON.stringify({
-  compilerOptions: {
-    strict: true,
-    module: 'esnext',
-    target: 'es2022',
-    moduleResolution: 'bundler',
-    noEmit: true,
-  },
-  include: ['*.ts'],
-});
+const GLOBALS: readonly string[] = ['__dirname', '__filename', 'exports', 'module', 'require'];
+const ENTRIES: readonly Entry[] = [
+  ['unicorn/no-for-each', []],
+  ['unicorn/no-array-reduce', []],
+  ['unicorn/prefer-at', []],
+  ['unicorn/prefer-string-replace-all', []],
+  ['unicorn/prefer-module', []],
+  [CATCH_RULE, [{ name: 'error' }]],
+  ['unicorn/prefer-structured-clone', []],
+  ['unicorn/prefer-node-protocol', []],
+  ['unicorn/filename-case', [{ case: 'kebabCase' }]],
+  [THEN_RULE, []],
+  [PARAM_NAMES_RULE, []],
+  ['promise/no-nesting', []],
+  ['promise/no-return-wrap', []],
+];
+const IDS: readonly string[] = ENTRIES.map(([id]) => id);
 const CATCH_FIXED = [
   'export const attempt = (run: () => number): string => {',
   '  try {',
@@ -66,6 +53,8 @@ const CATCH_FIXED = [
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isBlocksOf = (value: unknown): value is BlocksOf => typeof value === 'function';
+
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
     return [];
@@ -74,21 +63,34 @@ const asList = (value: unknown): readonly unknown[] => {
   return list;
 };
 
+const moduleAt = async (file: string): Promise<Record<string, unknown>> => {
+  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, file)).href);
+  return isRecord(loaded) ? loaded : {};
+};
+
 const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
   const rules = block['rules'];
   return isRecord(rules) ? rules : {};
 };
 
-const loadRslintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
-  const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, 'rslint.config.ts')).href);
-  return asList(isRecord(loaded) ? loaded['default'] : undefined).filter(isRecord);
-};
+const rowsOf = async (): Promise<readonly Record<string, unknown>[]> =>
+  asList((await moduleAt(BORROWED_FILE))['BORROWED_ROWS']).filter(isRecord);
 
-const loadOxlintBlocks = async (): Promise<readonly Record<string, unknown>[]> => {
-  const text = readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8');
-  const parsed = await parseJson(text, 'oxlint config');
-  const config = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
-  return [config, ...asList(config['overrides']).filter(isRecord)];
+const settingsOf = (row: Record<string, unknown> | undefined): readonly Record<string, unknown>[] =>
+  asList(row?.['internal']).filter(isRecord);
+
+const offSettingsOf = async (id: string): Promise<readonly Record<string, unknown>[]> =>
+  settingsOf((await rowsOf()).find((row) => row['id'] === id)).filter(
+    (setting) => setting['level'] === 'off',
+  );
+
+const blocksFrom = async (
+  name: string,
+  ...args: readonly unknown[]
+): Promise<readonly Record<string, unknown>[]> => {
+  const found = (await moduleAt(REPO_CONFIGS_FILE))[name];
+  ok(isBlocksOf(found), `${REPO_CONFIGS_FILE} exports no ${name} function`);
+  return asList(found(...args)).filter(isRecord);
 };
 
 const sameList = (value: unknown, expected: readonly string[]): boolean => {
@@ -101,89 +103,109 @@ const isExactFile = (entry: unknown): boolean =>
   !GLOB_CHARACTERS.some((character) => entry.includes(character)) &&
   statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() === true;
 
-const fixedCopy = (source: string): string => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'modern-ways-'));
-  try {
-    writeFileSync(path.join(directory, 'tsconfig.json'), SCRATCH_TSCONFIG);
-    const file = path.join(directory, SCRATCH_FILE);
-    writeFileSync(file, source);
-    runLintHost({
-      bin: path.join(repoRoot, 'node_modules/.bin/rslint'),
-      args: ['--config', path.join(repoRoot, 'rslint.config.ts'), '--fix', file],
-      cwd: repoRoot,
-      label: 'rslint --fix catch name',
-    });
-    return readFileSync(file, 'utf8');
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+const optionsOrNone = (options: readonly unknown[]): readonly unknown[] | undefined =>
+  options.length === 0 ? undefined : options;
+
+const catchFix = async (text: string): Promise<string | undefined> => {
+  const eslint = new ESLint({
+    cwd: repoRoot,
+    fix: true,
+    ruleFilter: ({ ruleId }) => ruleId === CATCH_RULE,
+    overrideConfig: { languageOptions: { parserOptions: { projectService: false } } },
+  });
+  const [result] = await eslint.lintText(text, { filePath: path.join(repoRoot, CATCH_FIXTURE) });
+  return result?.output;
 };
 
 describe('modern-way rules in the root configs', () => {
-  it('[MW-01] the rslint config holds the eight unicorn and promise rules at error with their options', async () => {
-    const blocks = await loadRslintBlocks();
-    for (const [rule, entry] of Object.entries(RSLINT_RULES)) {
-      const holders = blocks.filter(
-        (block) => rule in rulesOf(block) && rulesOf(block)[rule] !== 'off',
-      );
-      expect({ rule, holders: holders.length }).toEqual({ rule, holders: 1 });
-      expect({ rule, entry: rulesOf(holders[0] ?? {})[rule] }).toEqual({ rule, entry });
-      const plugins = asList(holders[0]?.['plugins']);
-      expect(plugins).toContain(rule.split('/')[0]);
-    }
-  });
-
-  it('[MW-02] the oxlint config holds the five oxlint rules at error', async () => {
-    const blocks = await loadOxlintBlocks();
-    const entries = blocks.flatMap((block) => Object.entries(rulesOf(block)));
-    for (const rule of OXLINT_RULES) {
-      expect({
-        rule,
-        values: entries.filter(([id]) => id === rule).map(([, value]) => value),
-      }).toEqual({ rule, values: ['error'] });
-    }
-  });
-
-  it('[MW-03] the then exception block lists exactly the ten plumbing files, each existing, none a glob', async () => {
-    const blocks = await loadRslintBlocks();
-    const offBlocks = blocks.filter((block) => rulesOf(block)[THEN_RULE] === 'off');
-    const exception = offBlocks.filter((block) => !sameList(block['files'], TEST_FILES));
-    expect(exception.length).toBe(1);
-    const listed = asList(exception[0]?.['files']);
-    expect([...listed].toSorted()).toEqual([...THEN_EXCEPTIONS].toSorted());
-    expect(listed.filter((entry) => !isExactFile(entry))).toEqual([]);
-  });
-
-  it('[MW-04] the test block turns promise/prefer-await-to-then off', async () => {
-    const blocks = await loadRslintBlocks();
-    const testBlocks = blocks.filter((block) => sameList(block['files'], TEST_FILES));
-    expect(testBlocks.length).toBe(1);
-    expect(rulesOf(testBlocks[0] ?? {})[THEN_RULE]).toBe('off');
-  });
-
-  it('[MW-05] [regression] no rule is enabled in both oxlint and rslint', async () => {
-    const rslintIds = (await loadRslintBlocks()).flatMap((block) =>
-      Object.entries(rulesOf(block))
-        .filter(([, value]) => value !== 'off')
-        .map(([id]) => id),
+  it('[MW-01] the borrowed rows own each unicorn and promise rule in eslint only, at error for typescript files with their options', async () => {
+    const rows = await rowsOf();
+    const found = IDS.map((id) => {
+      const matching = rows.filter((row) => row['id'] === id);
+      const roots = settingsOf(matching[0]).filter((setting) => setting['level'] === 'error');
+      return {
+        id,
+        rows: matching.length,
+        host: matching[0]?.['host'],
+        roots: roots.map((setting) => [setting['gate'], setting['files'], setting['options']]),
+      };
+    });
+    expect(found).toStrictEqual(
+      ENTRIES.map(([id, options]) => ({
+        id,
+        rows: 1,
+        host: ['eslint'],
+        roots: [['root', TS_FILES, optionsOrNone(options)]],
+      })),
     );
-    const oxlintIds = (await loadOxlintBlocks()).flatMap((block) =>
-      Object.entries(rulesOf(block))
-        .filter(([, value]) => value !== 'off')
-        .map(([id]) => id),
-    );
-    expect(oxlintIds.length).toBeGreaterThan(0);
-    const both = oxlintIds.filter(
-      (id) => (id.startsWith('unicorn/') || id.startsWith('promise/')) && rslintIds.includes(id),
-    );
-    expect(both).toEqual([]);
   });
 
-  it('[MW-06] rslint --fix renames a catch parameter to error and leaves a correct one unchanged', () => {
-    const fixed = fixedCopy(
-      readFileSync(path.join(fixturesRoot, 'violations/catch-name.ts'), 'utf8'),
+  it('[MW-02] the root eslint blocks hold the 13 rules at error with their options', async () => {
+    const blocks = await blocksFrom('rootBlocks', 'eslint');
+    const found = ENTRIES.map(([id]) => ({
+      id,
+      holders: blocks
+        .filter((block) => id in rulesOf(block) && rulesOf(block)[id] !== 'off')
+        .map((block) => [block['files'], rulesOf(block)[id]]),
+    }));
+    expect(found).toStrictEqual(
+      ENTRIES.map(([id, options]) => ({
+        id,
+        holders: [[TS_FILES, options.length === 0 ? 'error' : ['error', ...options]]],
+      })),
     );
-    expect(fixed).toBe(CATCH_FIXED);
-    expect(fixedCopy(CATCH_FIXED)).toBe(CATCH_FIXED);
+  });
+
+  it('[MW-03] promise/prefer-await-to-then is off only for test files, with a reason', async () => {
+    const offs = await offSettingsOf(THEN_RULE);
+    expect(offs).toHaveLength(1);
+    expect(offs[0]?.['gate']).toBe('root');
+    expect(offs[0]?.['files']).toStrictEqual(TEST_FILES);
+    expect(typeof offs[0]?.['reason']).toBe('string');
+    expect(String(offs[0]?.['reason']).length).toBeGreaterThan(0);
+  });
+
+  it('[MW-04] promise/param-names is off for exactly one existing file, with the follow-up as reason', async () => {
+    const offs = await offSettingsOf(PARAM_NAMES_RULE);
+    expect(offs).toHaveLength(1);
+    expect(offs[0]?.['files']).toStrictEqual(PARAM_NAMES_FILES);
+    expect(asList(offs[0]?.['files']).filter((entry) => !isExactFile(entry))).toStrictEqual([]);
+    expect(offs[0]?.['reason']).toBe(PARAM_NAMES_REASON);
+  });
+
+  it('[MW-05] [regression] the root oxlint blocks hold none of the 13 rules', async () => {
+    const blocks = await blocksFrom('rootBlocks', 'oxlint');
+    expect(blocks.length).toBeGreaterThan(0);
+    const held = blocks.flatMap((block) =>
+      Object.keys(rulesOf(block)).filter((id) => IDS.includes(id) || id === OXLINT_FOR_EACH),
+    );
+    expect(held).toStrictEqual([]);
+  });
+
+  it('[MW-06] eslint --fix renames a catch parameter to error and leaves a correct one unchanged', async () => {
+    const violation = readFileSync(path.join(repoRoot, CATCH_FIXTURE), 'utf8');
+    expect(await catchFix(violation)).toBe(CATCH_FIXED);
+    expect(await catchFix(CATCH_FIXED)).toBeUndefined();
+  });
+
+  it('[MW-07] the eslint config declares the five CommonJS globals for typescript files', async () => {
+    const blocks = asList((await moduleAt(ESLINT_CONFIG_FILE))['default']).filter(isRecord);
+    const declared = blocks
+      .filter((block) => sameList(block['files'], TS_FILES))
+      .flatMap((block) => {
+        const options = block['languageOptions'];
+        const globals = isRecord(options) ? options['globals'] : undefined;
+        return isRecord(globals) ? Object.keys(globals) : [];
+      });
+    expect(GLOBALS.filter((name) => !declared.includes(name))).toStrictEqual([]);
+  });
+
+  it('[MW-08] [regression] the changed gate holds none of the 13 rules', async () => {
+    const blocks = await blocksFrom('gateBlocks', 'eslint', 'changed', []);
+    expect(blocks.length).toBeGreaterThan(0);
+    const held = blocks.flatMap((block) =>
+      Object.keys(rulesOf(block)).filter((id) => IDS.includes(id)),
+    );
+    expect(held).toStrictEqual([]);
   });
 });
