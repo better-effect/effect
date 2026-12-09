@@ -11,6 +11,7 @@ import type {
   GuideInput,
   GuideMappingEntry,
 } from './render-guide-input.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export {
   CATALOGUE_SOURCE,
@@ -359,21 +360,6 @@ const program = (write: boolean): Op<number, MigrationGuideError> =>
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, MigrationGuideError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function runCli(args: readonly string[]): Promise<number> {
   const check = args.includes('--check');
   const write = args.includes('--write');
@@ -383,7 +369,7 @@ export async function runCli(args: readonly string[]): Promise<number> {
   }
   const outcome = await run(program(write));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_FAILED;
 }
 

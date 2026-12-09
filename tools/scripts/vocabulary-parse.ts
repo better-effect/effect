@@ -16,13 +16,14 @@ import type {
   Vocabulary,
   VocabularyEntry,
 } from './vocabulary-model.ts';
+import { isArray } from '@better-effect/kernel/guards';
 
 const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
 const QUOTED: RegExp = /^(['"])(.*)\1$/u;
 
 function isStringList(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+  return isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function isScopeKind(value: unknown): value is ScopeKind {

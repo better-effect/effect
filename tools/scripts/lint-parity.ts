@@ -4,6 +4,7 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 import { NamedError, panic } from '@better-effect/kernel';
 
 export class LintParityError extends NamedError('LintParityError')<{
@@ -64,10 +65,6 @@ export function resolveHostBin(host: HostName, nodeModulesRoot: string): string 
     );
   }
   return bin;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function asArray(value: unknown): readonly unknown[] {

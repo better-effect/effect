@@ -32,6 +32,7 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'reportEnding',
   'resolveContext',
   'restOfWait',
+  'retryAfterOf',
   'rethrowDefect',
   'runReturned',
   'sinkOf',
@@ -257,13 +258,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 27 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 28 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(27);
+    expect(PLUMBING_RUNTIME).toHaveLength(28);
     expect(PLUMBING_TYPES).toHaveLength(8);
   });
 

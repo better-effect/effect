@@ -7,6 +7,7 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
 import { isUnknownList } from './unknown-list.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
 
@@ -19,10 +20,6 @@ export const SOURCE_CONDITION = '@better-effect/source';
 export interface PackageDir {
   readonly dir: string;
   readonly name: string;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function listPublishable(packagesRoot: string): readonly PackageDir[] {
@@ -85,10 +82,10 @@ function missingExports(
   exportTargets(record['exports'], targets);
   const problems: string[] = [];
   for (const target of targets) {
-    const path = target.replace(/^\.\//, '');
-    const present = path.includes('*')
-      ? files.some((file) => globToRegExp(path).test(file))
-      : known.has(path);
+    const relativePath = target.replace(/^\.\//, '');
+    const present = relativePath.includes('*')
+      ? files.some((file) => globToRegExp(relativePath).test(file))
+      : known.has(relativePath);
     if (!present) {
       problems.push(`exported file ${target} is not in the tarball`);
     }
@@ -284,25 +281,10 @@ const program = (args: readonly string[], cwd: string): Op<number, PackFailure> 
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, PackFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' ? EXIT_FAILED : EXIT_DEFECT;
 }
 

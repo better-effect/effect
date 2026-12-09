@@ -3,6 +3,7 @@ import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { airlock, err, NamedError, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
 
@@ -21,6 +22,7 @@ export interface MergeCommits {
   readonly theirs: string;
 }
 
+export const SHORT_SHA_LENGTH = 7;
 export const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 
 const EXECUTABLE_BITS = 0o111;
@@ -29,8 +31,7 @@ const STATUS_NO = 1;
 
 const failing = (): Airlock<GitError> =>
   airlock({
-    classify: (thrown) =>
-      new GitError({ message: thrown instanceof Error ? thrown.message : String(thrown) }),
+    classify: (thrown) => new GitError({ message: errorMessage(thrown) }),
     retryOnError: false,
   });
 

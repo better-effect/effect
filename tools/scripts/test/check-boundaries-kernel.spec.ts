@@ -98,6 +98,13 @@ const KERNEL_AS_DEV_DEPENDENCY = {
   optionalDependencies: undefined,
 };
 
+const KERNEL_AS_RUNTIME_DEPENDENCY = {
+  dependencies: WORKSPACE_RANGE,
+  devDependencies: undefined,
+  peerDependencies: undefined,
+  optionalDependencies: undefined,
+};
+
 describe('check-boundaries with the shipped rules and every project of the repository', () => {
   it('[BK-01] every project except the kernel may depend on the kernel', () => {
     const edges = [...PROJECTS.keys()]
@@ -160,11 +167,11 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache and cli list the kernel only as a workspace development dependency', () => {
-    const files = ['packages/cache/package.json', 'packages/cli/package.json'];
-    expect(Object.fromEntries(files.map((file) => [file, kernelEntries(file)]))).toStrictEqual(
-      Object.fromEntries(files.map((file) => [file, KERNEL_AS_DEV_DEPENDENCY])),
-    );
+  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', () => {
+    expect({
+      cache: kernelEntries('packages/cache/package.json'),
+      cli: kernelEntries('packages/cli/package.json'),
+    }).toStrictEqual({ cache: KERNEL_AS_DEV_DEPENDENCY, cli: KERNEL_AS_RUNTIME_DEPENDENCY });
   });
 
   it('[BK-09] the plugin may not depend on a project that has another scope tag', () => {
