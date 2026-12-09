@@ -6,6 +6,14 @@ function isContext(value: unknown): value is Context {
   return isRecord(value) && isRecord(value['sourceCode']);
 }
 
+function isAnyContext(value: unknown): value is Context {
+  return isRecord(value);
+}
+
+function isOptionsContext(value: unknown): value is Context {
+  return isRecord(value) && Array.isArray(value['options']);
+}
+
 function isReporter(value: unknown): value is Context {
   return isRecord(value) && typeof value['report'] === 'function';
 }
@@ -26,6 +34,18 @@ function isScope(value: unknown): value is Scope {
 export function contextOf(sourceCode: unknown): Context {
   const context: unknown = { sourceCode };
   assert(isContext(context), 'the fake context holds no source code object');
+  return context;
+}
+
+export function bareContext(): Context {
+  const context: unknown = {};
+  assert(isAnyContext(context), 'the bare fake context is no object');
+  return context;
+}
+
+export function optionsContextOf(options: unknown): Context {
+  const context: unknown = { options };
+  assert(isOptionsContext(context), 'the fake context holds no options array');
   return context;
 }
 
