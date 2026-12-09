@@ -1,7 +1,9 @@
 import {
+  isBoolean,
   isNonNegativeFinite,
   isNonNegativeInteger,
   isNonNegativeSafeInteger,
+  isString,
   propertyOf,
 } from './guards.ts';
 import { panic } from './panic.ts';
@@ -61,7 +63,8 @@ interface RetryRules<E> {
   readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
 }
 
-export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
+export const isTransient = (failure: unknown): boolean =>
+  propertyOf(failure, 'transient', isBoolean) === true;
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
@@ -92,7 +95,7 @@ function selects<E>(choice: RetryChoice<E>, error: E): boolean | PromiseLike<boo
   if (choice === false) return false;
   if (typeof choice === 'function') return choice(error);
   const tags: readonly unknown[] = typeof choice === 'string' ? [choice] : choice;
-  return tags.includes(propertyOf(error, 'name'));
+  return tags.includes(propertyOf(error, 'name', isString));
 }
 
 function backoffWait(attempt: number, random: () => number): number {

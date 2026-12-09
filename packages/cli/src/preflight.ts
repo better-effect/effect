@@ -3,7 +3,7 @@ import { attempt } from './airlocks/attempt.ts';
 import { runtimeVersions } from './airlocks/process.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
-import { propertyOf } from '@better-effect/kernel/guards';
+import { isString, propertyOf } from '@better-effect/kernel/guards';
 
 export const LOCKFILE_NAMES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -165,8 +165,7 @@ export function satisfiesRange(version: string, range: string): boolean {
 }
 
 function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | undefined {
-  const node = propertyOf(packageJson['engines'], 'node');
-  return typeof node === 'string' ? node : undefined;
+  return propertyOf(packageJson['engines'], 'node', isString);
 }
 
 async function gitState(

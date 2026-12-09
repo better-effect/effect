@@ -66,9 +66,9 @@ interface Listening {
 
 function isHostProcess(value: unknown): value is HostProcess {
   return (
-    isFunction(propertyOf(value, 'on')) &&
-    isFunction(propertyOf(value, 'off')) &&
-    isFunction(propertyOf(value, 'exit'))
+    propertyOf(value, 'on', isFunction) !== undefined &&
+    propertyOf(value, 'off', isFunction) !== undefined &&
+    propertyOf(value, 'exit', isFunction) !== undefined
   );
 }
 

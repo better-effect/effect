@@ -1,4 +1,3 @@
-import { notImplemented } from './not-implemented.ts';
 import type { Result } from './result.ts';
 
 export type UnknownRecord = Readonly<Record<string, unknown>>;
@@ -42,19 +41,23 @@ export function propertyOf<T>(
   key: PropertyKey,
   is: (candidate: unknown) => candidate is T,
 ): T | undefined {
-  return Object.is(value, [key, is]) ? undefined : notImplemented();
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const found: unknown = Reflect.get(value, key);
+  return is(found) ? found : undefined;
 }
 
 export function isString(value: unknown): value is string {
-  return Object.is(value, notImplemented());
+  return typeof value === 'string';
 }
 
 export function isNumber(value: unknown): value is number {
-  return Object.is(value, notImplemented());
+  return typeof value === 'number';
 }
 
 export function isBoolean(value: unknown): value is boolean {
-  return Object.is(value, notImplemented());
+  return typeof value === 'boolean';
 }
 
 export function errorMessage(thrown: unknown): string {
