@@ -15,7 +15,7 @@
  * Peer dependencies: hono ^4.13, @better-effect/core, @better-effect/schema.
  */
 import type { Context, Env, Handler, Input } from "hono";
-import type { Op, TagOf } from "./core.js";
+import type { Op, NameOf } from "./core.js";
 import type { InferOutput, ParseError, StandardSchema } from "./schema.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,7 +53,7 @@ export type FailureEntry<F> = number | ((failure: F) => Response | Reply | Promi
  * (excess property / `never`). `ParseError` is part of `E` whenever the route decodes input.
  * When `E` is `never`, the record is `{}`.
  */
-export type Failures<E> = { readonly [T in TagOf<E>]: FailureEntry<Extract<E, { readonly name: T }>> };
+export type Failures<E> = { readonly [T in NameOf<E>]: FailureEntry<Extract<E, { readonly name: T }>> };
 
 /**
  * Where deps come from, per request.

@@ -8,7 +8,6 @@ import { noAmbientDepsRule } from '../../src/rules/no-ambient-deps.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] valid, reads through deps, literal constants, helper calls, builds and built-in classes are accepted',
     code: lines(
@@ -28,7 +27,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] valid, writes outside an op body and airlock callbacks are not judged',
     code: lines(
@@ -42,7 +40,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] exceptional, a parameter or local that shadows an ambient name is not reported',
     code: lines(
@@ -59,7 +56,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] a module-level client created with new and read in an op is reported',
     code: lines(
@@ -74,7 +70,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 6, 10, { name: 'db' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] a module-level client made by an imported factory is reported on every read',
     code: lines(
@@ -92,7 +87,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] a client made by a member of an imported namespace is reported',
     code: lines(
@@ -106,7 +100,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 5, 10, { name: 'link' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] process.env in an op body is reported on process',
     code: lines(
@@ -119,7 +112,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 4, 10, { name: 'process' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] console in an op body is reported, the logger comes from deps',
     code: lines(
@@ -131,7 +123,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 3, 3, { name: 'console' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] a read inside a callback nested in the op body is reported',
     code: lines(
@@ -143,7 +134,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 3, 25, { name: 'console' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] option allow lets a listed name be read',
     code: lines(
@@ -161,7 +151,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('ambientDep', 6, 3, { name: 'other' })],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] option globals replaces the list, but process.env stays reported',
     code: lines(
@@ -179,7 +168,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-ambient-deps @phase3 @catalogue:32 @fix:none @QG-10
   {
     name: '[no-ambient-deps] same output in all hosts',
     code: lines(

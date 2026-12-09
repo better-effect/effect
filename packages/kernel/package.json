@@ -1,8 +1,7 @@
 {
   "name": "@better-effect/kernel",
   "version": "0.1.0-alpha.0",
-  "private": true,
-  "description": "The only better-effect code that may use raw primitives; @better-effect/core builds on it.",
+  "description": "Internal to better-effect. Import from `@better-effect/core`.",
   "license": "MIT",
   "files": [
     "dist",

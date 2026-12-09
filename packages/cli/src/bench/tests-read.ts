@@ -1,7 +1,6 @@
 import { relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 
 class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
@@ -97,7 +96,7 @@ async function parseJson(text: string): Promise<unknown> {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) {
-    return refuse(new RunnerOutputError({ message: 'no JSON object in the output' }));
+    return panic(new RunnerOutputError({ message: 'no JSON object in the output' }));
   }
   return JSON.parse(text.slice(start, end + 1));
 }
@@ -217,7 +216,7 @@ function readTap(text: string): Map<string, Observed> {
     if (match !== null) applyTapResult(state, match);
   }
   if (!state.sawPlan) {
-    return refuse(new RunnerOutputError({ message: 'no TAP lines in the output' }));
+    return panic(new RunnerOutputError({ message: 'no TAP lines in the output' }));
   }
   return state.found;
 }
@@ -230,7 +229,7 @@ export async function readOutput(
   if (runner === 'node-test') return readTap(stdout);
   const data = await parseJson(stdout);
   if (!isRecord(data)) {
-    return refuse(new RunnerOutputError({ message: 'the result is not a JSON object' }));
+    return panic(new RunnerOutputError({ message: 'the result is not a JSON object' }));
   }
   if (runner === 'rstest') return readRstestShape(data);
   if (runner === 'mocha') return readMochaShape(data, root);

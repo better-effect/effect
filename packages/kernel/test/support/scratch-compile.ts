@@ -1,7 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson } from './files.ts';
+import { runNode } from './node-child.ts';
 
 export const COMPILE_TIMEOUT_MS = 120000;
 
@@ -30,10 +30,9 @@ export function compileScratch(project: ScratchProject, source: string): Scratch
         files: ['consumer.ts'],
       }),
     );
-    const child = spawnSync(
-      process.execPath,
+    const child = runNode(
       [project.tscPath, '-p', join(dir, 'tsconfig.json'), '--pretty', 'false'],
-      { encoding: 'utf8', timeout: COMPILE_TIMEOUT_MS },
+      { timeoutMs: COMPILE_TIMEOUT_MS },
     );
     const codes = [...child.stdout.matchAll(/error (TS\d+):/g)].map((found) => found[1] ?? '');
     return { status: child.status, codes };

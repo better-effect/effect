@@ -1,20 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { scenario as clockScenario } from '../../../docs/migration/examples/clock/after.ts';
-import { scenario as cacheMemoScenario } from '../../../docs/migration/examples/cache-memo/after.ts';
-import { scenario as causeSettleScenario } from '../../../docs/migration/examples/cause-settle/after.ts';
-import { scenario as forkScopeScenario } from '../../../docs/migration/examples/fork-scope/after.ts';
-import { scenario as loggingScenario } from '../../../docs/migration/examples/logging/after.ts';
-import { scenario as promiseInteropScenario } from '../../../docs/migration/examples/promise-interop/after.ts';
-import { scenario as raceAnyScenario } from '../../../docs/migration/examples/race-any/after.ts';
-import { scenario as retryScenario } from '../../../docs/migration/examples/retry/after.ts';
-import { scenario as runnersScenario } from '../../../docs/migration/examples/runners/after.ts';
-import { scenario as servicesWireScenario } from '../../../docs/migration/examples/services-wire/after.ts';
-import { scenario as timeoutScenario } from '../../../docs/migration/examples/timeout/after.ts';
 import {
   GENERATED_BLOCKS,
   checkDrift,
@@ -24,81 +12,11 @@ import {
 } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
+import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 
-const root = path.resolve(import.meta.dirname, '../../..');
-const guidePath = path.join(root, 'docs/migration/effect-to-better-effect.md');
-const examplesDir = path.join(root, 'docs/migration/examples');
 const llmsPath = path.join(root, 'docs/agent-guide/llms-migration.txt');
 
-interface Example {
-  readonly topic: string;
-  readonly run: () => Promise<readonly string[]>;
-  readonly expected: readonly string[];
-}
-
-const EXAMPLES: readonly Example[] = [
-  {
-    topic: 'runners',
-    run: runnersScenario,
-    expected: ['ok:42', 'err:not-found'],
-  },
-  {
-    topic: 'promise-interop',
-    run: promiseInteropScenario,
-    expected: ['value:5', 'err:store-error:boom', 'aborted:true'],
-  },
-  {
-    topic: 'race-any',
-    run: raceAnyScenario,
-    expected: ['race:fast', 'any:second', 'losers-aborted:true'],
-  },
-  {
-    topic: 'timeout',
-    run: timeoutScenario,
-    expected: ['done:ok', 'timeout:50'],
-  },
-  {
-    topic: 'fork-scope',
-    run: forkScopeScenario,
-    expected: ['acquire', 'use', 'release', 'acquire', 'use-failed', 'release'],
-  },
-  {
-    topic: 'retry',
-    run: retryScenario,
-    expected: ['attempts:3', 'value:ok', 'attempts:3', 'gave-up:boom'],
-  },
-  {
-    topic: 'cache-memo',
-    run: cacheMemoScenario,
-    expected: ['first:1', 'second:1', 'calls:1', 'other-key:2', 'calls:2'],
-  },
-  {
-    topic: 'services-wire',
-    run: servicesWireScenario,
-    expected: ['db:ready', 'handler:42', 'disposed:handler,db'],
-  },
-  {
-    topic: 'cause-settle',
-    run: causeSettleScenario,
-    expected: ['settled:err:bad', 'settled:ok:1', 'never-throws:true'],
-  },
-  {
-    topic: 'clock',
-    run: clockScenario,
-    expected: ['t0:0', 't1:1000', 'fired:true'],
-  },
-  {
-    topic: 'logging',
-    run: loggingScenario,
-    expected: ['info:started', 'error:failed:boom'],
-  },
-];
-
 const MARKER_ORDER: readonly string[] = ['naming', 'rules', 'deviations', 'retired'];
-
-function readOrEmpty(file: string): string {
-  return existsSync(file) ? readFileSync(file, 'utf8') : '';
-}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
@@ -235,7 +153,7 @@ describe('migration guide', () => {
   it('[MG-02] the four generated blocks are present, ordered and closed', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
-    expect(GENERATED_BLOCKS).toEqual(MARKER_ORDER);
+    expect(GENERATED_BLOCKS).toStrictEqual(MARKER_ORDER);
     let previous = -1;
     for (const name of MARKER_ORDER) {
       const open = `<!-- generated:${name} -->`;
@@ -254,7 +172,7 @@ describe('migration guide', () => {
     expect(guide).not.toBe('');
     const { input } = await loadLint();
     const findings = valueOf(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
-    expect(findings).toEqual([]);
+    expect(findings).toStrictEqual([]);
     const previous = process.cwd();
     process.chdir(root);
     try {
@@ -271,7 +189,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(guide);
     const anchors = [...new Set(input.mapping.map((entry) => entry.anchor))];
     expect(anchors.length).toBeGreaterThan(0);
-    expect(anchors.filter((anchor) => !slugs.has(anchor))).toEqual([]);
+    expect(anchors.filter((anchor) => !slugs.has(anchor))).toStrictEqual([]);
   });
 
   it('[MG-05] every built migrate-from-effect rule has a rule-<id> heading', async () => {
@@ -281,7 +199,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(guide);
     const anchors = builtRuleAnchors(input);
     expect(anchors.length).toBeGreaterThan(0);
-    expect(anchors.filter((anchor) => !slugs.has(anchor))).toEqual([]);
+    expect(anchors.filter((anchor) => !slugs.has(anchor))).toStrictEqual([]);
   });
 
   it('[MG-06] rule messages link into the guide file', async () => {
@@ -290,7 +208,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(readOrEmpty(guidePath));
     const links = [...new Set(input.mapping.map((entry) => `${guideUrlBase}#${entry.anchor}`))];
     const dead = links.filter((link) => !slugs.has(link.slice(link.indexOf('#') + 1)));
-    expect(dead).toEqual([]);
+    expect(dead).toStrictEqual([]);
   });
 
   it('[MG-07] the prose sections are there', () => {
@@ -384,12 +302,12 @@ describe('migration guide', () => {
     const enclosing = [...guide.matchAll(GENERATED_PAIR)].filter(
       (pair) => section > pair.index && section < pair.index + pair[0].length,
     );
-    expect(enclosing).toEqual([]);
+    expect(enclosing).toStrictEqual([]);
     const openings = numberedPoints(bestPracticesSection(guide)).map(
       (point) => point.split('\n')[0] ?? '',
     );
     const numbers = openings.map((line) => TITLED_POINT.exec(line)?.[1]);
-    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+    expect(numbers).toStrictEqual(['1', '2', '3', '4', '5']);
   });
 
   it('[MG-14] each point says what to do and names its key terms', () => {
@@ -397,7 +315,7 @@ describe('migration guide', () => {
     expect(points).toHaveLength(5);
     points.forEach((point, position) => {
       const missing = (BEST_PRACTICE_TERMS[position] ?? []).filter((term) => !point.includes(term));
-      expect(missing).toEqual([]);
+      expect(missing).toStrictEqual([]);
     });
     expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
     expect(points[1]).toMatch(/separate (?:change|commit)/);
@@ -406,7 +324,7 @@ describe('migration guide', () => {
   it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
     const points = pointsOfGuide();
     expect(points).toHaveLength(5);
-    expect(points.map(onOneLine)).toEqual(APPROVED_POINTS);
+    expect(points.map(onOneLine)).toStrictEqual(APPROVED_POINTS);
     const lead = leadOfSection(bestPracticesSection(readOrEmpty(guidePath)));
     expect(lead).not.toMatch(TEST_TALK);
     expect(lead.split(SENTENCE_BREAK)).toHaveLength(1);
@@ -428,63 +346,9 @@ describe('migration guide', () => {
     const section = bestPracticesSection(guide);
     const without = section === '' ? guide : guide.replace(section, '');
     for (const markdown of [guide, without]) {
-      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toEqual([]);
-    }
-  });
-});
-
-describe('migration guide examples', () => {
-  it('[EX-01] every topic has a before text that does not import Effect', () => {
-    for (const { topic } of EXAMPLES) {
-      const text = readOrEmpty(path.join(examplesDir, topic, 'before.txt'));
-      expect(text.trim(), topic).not.toBe('');
-      expect(/from\s+['"]effect|require\(\s*['"]effect|import\s+['"]effect/.test(text), topic).toBe(
-        false,
+      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toStrictEqual(
+        [],
       );
     }
   });
-
-  it('[EX-02] every after file uses a workspace package', () => {
-    for (const { topic } of EXAMPLES) {
-      const code = readOrEmpty(path.join(examplesDir, topic, 'after.ts'));
-      expect(/from\s+'@better-effect\/[a-z-]+'/.test(code), topic).toBe(true);
-    }
-  });
-
-  it('[EX-03] every after file type-checks against the workspace packages', () => {
-    const tsc = path.join(root, 'node_modules/typescript/bin/tsc');
-    const run = (): string =>
-      execFileSync(process.execPath, [tsc, '-p', path.join(examplesDir, 'tsconfig.json')], {
-        cwd: root,
-        encoding: 'utf8',
-      });
-    expect(run).not.toThrow();
-  });
-
-  for (const { topic, run, expected } of EXAMPLES) {
-    it(`[EX-04] ${topic}: running the after file gives the documented log`, async () => {
-      expect(await run()).toEqual(expected);
-    });
-
-    it(`[EX-05] ${topic}: a second run gives the same log`, async () => {
-      const first = await run();
-      expect(await run()).toEqual(first);
-    });
-
-    it(`[EX-06] ${topic}: the scenario finishes without real waiting`, async () => {
-      const started = Date.now();
-      await run();
-      expect(Date.now() - started).toBeLessThan(2000);
-    });
-
-    it(`[EX-07] ${topic}: the guide embeds both sides`, () => {
-      const guide = readOrEmpty(guidePath);
-      expect(guide).not.toBe('');
-      const before = readOrEmpty(path.join(examplesDir, topic, 'before.txt')).trim();
-      const after = readOrEmpty(path.join(examplesDir, topic, 'after.ts')).trim();
-      expect(before).not.toBe('');
-      expect(guide).toContain(before);
-      expect(guide).toContain(after);
-    });
-  }
 });

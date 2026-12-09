@@ -14,37 +14,33 @@ import type {
 } from 'typescript';
 import type { ToolingChange } from './types.ts';
 
-/** Command-line binaries of Effect tooling packages; a removed package takes its scripts and plugin entry with it. */
-export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = {
-  '@effect/language-service': ['effect-language-service'],
-  '@effect/build-utils': ['build-utils'],
-  '@effect/docgen': ['docgen'],
-};
+export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  '@effect/language-service': Object.freeze(['effect-language-service']),
+  '@effect/build-utils': Object.freeze(['build-utils']),
+  '@effect/docgen': Object.freeze(['docgen']),
+});
 
-/** One planned edit of a package.json script: the new command, or `undefined` to remove the script. */
 export interface ScriptEdit {
   readonly name: string;
   readonly command: string | undefined;
 }
 
-const RUNNER_PREFIXES: readonly (readonly string[])[] = [
-  ['npx'],
-  ['bunx'],
-  ['pnpm', 'exec'],
-  ['pnpm', 'dlx'],
-  ['npm', 'exec'],
-  ['yarn', 'exec'],
-  ['yarn'],
-];
+const RUNNER_PREFIXES: readonly (readonly string[])[] = Object.freeze([
+  Object.freeze(['npx']),
+  Object.freeze(['bunx']),
+  Object.freeze(['pnpm', 'exec']),
+  Object.freeze(['pnpm', 'dlx']),
+  Object.freeze(['npm', 'exec']),
+  Object.freeze(['yarn', 'exec']),
+  Object.freeze(['yarn']),
+]);
 
-/** Operators and quotes other than `&&` that make a command line too risky to edit. */
-const OTHER_OPERATORS = /\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/;
+const OTHER_OPERATORS: Readonly<RegExp> = Object.freeze(/\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/);
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** True when the binary is the command of the segment, bare or behind a package runner. */
 function callsBinary(segment: string, binaries: readonly string[]): boolean {
   const words = segment.trim().split(/\s+/);
   const starts = [[], ...RUNNER_PREFIXES].filter((prefix) =>
@@ -62,7 +58,6 @@ function mentionsBinary(text: string, binaries: readonly string[]): boolean {
   );
 }
 
-/** What to do with one script for the removed tooling binaries: nothing, an edit, or leave it and say why. */
 export function planScript(
   name: string,
   command: string,
@@ -90,7 +85,6 @@ export function planScript(
   return { name, command: kept.length === 0 ? undefined : kept.join(' && ') };
 }
 
-/** True when `change` is a "left" note rather than an edit. */
 export function isNote(value: ScriptEdit | ToolingChange): value is ToolingChange {
   return 'kind' in value;
 }
@@ -113,7 +107,6 @@ function propertyNamed(
     .find((property) => stringOf(property.name) === name);
 }
 
-/** Position of the first comma at or after `from`, skipping whitespace and comments; `undefined` when something else comes first. */
 function commaFrom(text: string, from: number): number | undefined {
   let at = from;
   while (at < text.length) {
@@ -125,12 +118,10 @@ function commaFrom(text: string, from: number): number | undefined {
   return undefined;
 }
 
-/** Index of the line start that holds `at`. */
 function lineStart(text: string, at: number): number {
   return text.lastIndexOf('\n', at - 1) + 1;
 }
 
-/** End of the entry's own text: its comma when one follows on the same line, and a `//` comment after it. */
 function entryEnd(text: string, itemEnd: number, hasComma: boolean): number {
   let end = itemEnd;
   const comma = /^[ \t]*,/.exec(text.slice(end));
@@ -139,7 +130,6 @@ function entryEnd(text: string, itemEnd: number, hasComma: boolean): number {
   return comment === null ? end : end + comment[0].length;
 }
 
-/** Span that holds the entry on its own line(s), or on the line it shares: its comma and trailing `//` comment go with it, other entries' text stays. */
 function entrySpan(
   text: string,
   item: { readonly start: number; readonly end: number },
@@ -155,7 +145,6 @@ function entrySpan(
   return sameLineSpan(text, item.start, end, nextStart);
 }
 
-/** Spans to delete so that item `index` of a comma list disappears; the text around it, comments included, stays. */
 function spansOfItem(
   source: SourceFile,
   items: NodeArray<Node>,
@@ -177,7 +166,6 @@ function spansOfItem(
   return comma === undefined ? [own] : [{ start: comma, end: comma + 1 }, own];
 }
 
-/** Span of an entry that shares its line: up to the next entry, or back over the blanks before it when it is last. */
 function sameLineSpan(
   text: string,
   start: number,
@@ -203,7 +191,6 @@ interface PluginList {
   readonly elements: NodeArray<Node>;
 }
 
-/** Object literal held by property `name` of `object`, when it is one. */
 function objectOf(
   object: ObjectLiteralExpression,
   name: string,
@@ -212,7 +199,6 @@ function objectOf(
   return value !== undefined && isObjectLiteralExpression(value) ? value : undefined;
 }
 
-/** The `compilerOptions.plugins` array of a tsconfig text, when it has one. */
 function pluginList(file: string, text: string): PluginList | undefined {
   const source = parseJsonText(file, text);
   const root = source.statements[0]?.expression;
@@ -227,7 +213,6 @@ function pluginList(file: string, text: string): PluginList | undefined {
   return { source, options, property, elements: list.elements };
 }
 
-/** The next span to delete for a plugin whose name is in `names`, with those names; `undefined` when none is left. */
 function nextRemoval(
   file: string,
   text: string,
@@ -251,14 +236,12 @@ function nextRemoval(
     : { spans, names: whole ? hits.map((hit) => hit.name) : [first.name] };
 }
 
-/** The text without the spans (they do not overlap), cut from the end so earlier offsets stay valid. */
 function cut(text: string, spans: readonly Span[]): string {
   return spans
     .toSorted((a, b) => b.start - a.start)
     .reduce((result, span) => `${result.slice(0, span.start)}${result.slice(span.end)}`, text);
 }
 
-/** Removes `compilerOptions.plugins` entries named in `names` from tsconfig text (comments and layout stay); returns the new text and the removed names. */
 export function removeTsconfigPlugins(
   file: string,
   text: string,

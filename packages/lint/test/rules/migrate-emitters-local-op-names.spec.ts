@@ -5,7 +5,6 @@ import { migrateConcurrencyRule } from '../../src/rules/migrate-concurrency.ts';
 import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling.ts';
 import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
 
-// Imports are not edited by the rules (D-YE-06): the header is identical in code and output.
 const HEADER = "import { Cause, Effect, Fiber } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');

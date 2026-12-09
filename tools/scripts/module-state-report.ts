@@ -4,7 +4,7 @@ import type { Err, Op, Result } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import localPlugin from '../lint-local/plugin.ts';
-import { lintFiles, readFlags } from './airlocks/module-state-io.ts';
+import { lintFiles, readFlags, writeFixes } from './airlocks/module-state-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
 
 export const MODULE_STATE_GLOB = 'packages/*/src/**/*.ts';
@@ -35,6 +35,7 @@ export interface ModuleStateFinding {
 
 export interface ModuleStateReport {
   readonly findings: readonly ModuleStateFinding[];
+  readonly fixed: readonly string[];
 }
 
 export class ModuleStateReportError extends NamedError('ModuleStateReportError')<{
@@ -86,7 +87,8 @@ function findingOf(
 
 function byPosition(left: ModuleStateFinding, right: ModuleStateFinding): number {
   if (left.file !== right.file) return left.file < right.file ? -1 : 1;
-  return left.line - right.line || left.column - right.column;
+  const lines = left.line - right.line;
+  return lines === 0 ? left.column - right.column : lines;
 }
 
 function findingsOf(
@@ -106,17 +108,57 @@ function findingsOf(
   return ok(findings);
 }
 
+async function targetsOf(
+  root: string,
+  config: readonly Linter.Config[],
+  files: readonly string[],
+): Promise<Result<readonly string[], ReportFailure>> {
+  if (files.length === 0) return ok([]);
+  const known = await lintFiles(root, config, MODULE_STATE_GLOB);
+  if (known.kind !== 'ok') return known;
+  const readable = new Set(known.value.map((result) => result.filePath));
+  const named = files.map((file) => ({ file, target: path.resolve(root, file) }));
+  const refused = named.find(({ target }) => !readable.has(target));
+  if (refused !== undefined) return reportError(`${refused.file} is not a file the report reads`);
+  return ok([...new Set(named.map(({ target }) => target))]);
+}
+
+const fixesModuleState = (message: Linter.LintMessage): boolean =>
+  message.ruleId === MODULE_STATE_RULE;
+
+async function lintTargets(
+  root: string,
+  config: readonly Linter.Config[],
+  fix: boolean,
+  files: readonly string[],
+): Promise<Result<readonly ESLint.LintResult[], ReportFailure>> {
+  const targets = await targetsOf(root, config, files);
+  if (targets.kind !== 'ok') return targets;
+  const patterns = targets.value.length === 0 ? MODULE_STATE_GLOB : targets.value;
+  return lintFiles(root, config, patterns, fix ? fixesModuleState : undefined);
+}
+
 export async function runModuleStateReport(options: {
   readonly root: string;
+  readonly fix?: boolean;
+  readonly files?: readonly string[];
 }): Promise<Result<ModuleStateReport, ReportFailure>> {
   const root = path.resolve(options.root);
+  const { fix = false, files = [] } = options;
+  if (files.length > 0 && !fix) return reportError('files are taken only with --fix');
   const config = configFor();
   if (config.kind !== 'ok') return config;
-  const results = await lintFiles(root, config.value, MODULE_STATE_GLOB);
+  const results = await lintTargets(root, config.value, fix, files);
   if (results.kind !== 'ok') return results;
   const findings = findingsOf(root, results.value);
   if (findings.kind !== 'ok') return findings;
-  return ok({ findings: findings.value.toSorted(byPosition) });
+  const changed = results.value.filter((result) => result.output !== undefined);
+  const written = await writeFixes(changed);
+  if (written.kind !== 'ok') return written;
+  return ok({
+    findings: findings.value.toSorted(byPosition),
+    fixed: changed.map((result) => pathFrom(root, result.filePath)).toSorted(),
+  });
 }
 
 export function formatModuleStateReport(report: ModuleStateReport): string {
@@ -126,6 +168,7 @@ export function formatModuleStateReport(report: ModuleStateReport): string {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [
+    ...report.fixed.map((file) => `fixed: ${file}`),
     ...report.findings.map(
       ({ file, line, column, messageId, message }) =>
         `${file}:${String(line)}:${String(column)} ${messageId} ${message}`,
@@ -138,7 +181,7 @@ export function formatModuleStateReport(report: ModuleStateReport): string {
 async function execute(argv: readonly string[]): Promise<Result<number, ReportFailure>> {
   const flags = await readFlags(argv, DEFAULT_ROOT);
   if (flags.kind !== 'ok') return flags;
-  const report = await runModuleStateReport({ root: flags.value.root });
+  const report = await runModuleStateReport(flags.value);
   if (report.kind !== 'ok') return report;
   console.log(formatModuleStateReport(report.value));
   return ok(EXIT_REPORTED);

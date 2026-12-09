@@ -3,7 +3,7 @@ import { asNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
-import type { GuideAnchor } from '../../mapping.ts';
+import type { GuideAnchor, MappingEntry } from '../../mapping.ts';
 import {
   GENERATED_BY_NAME,
   knownFor,
@@ -20,7 +20,6 @@ import {
 } from './support.ts';
 import type { DeclaredNode, Finding } from './support.ts';
 
-/** An effect import declaration with at least one unreferenced specifier. */
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
   readonly specifiers: readonly NodeRecord[];
@@ -28,12 +27,14 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-/** Identifiers that refer to effect bindings; the input of the manual-member scan. */
 export type ReferenceIds = Array<{ readonly identifier: NodeRecord }>;
 
 type Bindings = Map<string, EffectBinding>;
 
-/** Finding for a specifier shape that cannot be migrated automatically; undefined for a specifier to track. */
+const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['ManagedRuntime', 'fallbackManagedRuntime'],
+]);
+
 function shapeFinding(specifier: NodeRecord, source: string): Finding | undefined {
   if (specifier['type'] === 'ImportDefaultSpecifier') {
     return {
@@ -55,10 +56,6 @@ function shapeFinding(specifier: NodeRecord, source: string): Finding | undefine
   };
 }
 
-/**
- * True for a bare top-level name of `effect` (`pipe`). Its import is reported while a use is left; once the rewrites
- * removed every use it is dead like any other specifier and is dropped (T-1399).
- */
 function isBareImport(specifier: NodeRecord, source: string): boolean {
   return (
     source === 'effect' &&
@@ -95,7 +92,6 @@ function scanDeclaration(
   return { declaration: statement, specifiers, dead, full: dead.length === specifiers.length };
 }
 
-/** Effect declarations: dead / live / manual specifiers. */
 export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
@@ -136,7 +132,6 @@ function isImportableName(identifier: NodeRecord, name: string): boolean {
   );
 }
 
-/** Unresolved identifiers: names to import, and unbound effect modules used as namespaces. */
 export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
@@ -167,7 +162,11 @@ export function scanUnresolved(
   return firstUse;
 }
 
-/** Manual members: uses of effect APIs that have no automatic migration. */
+function memberMessage(module: string, entry: MappingEntry | undefined): string {
+  const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
+  return own ?? 'fallbackMember';
+}
+
 export function scanManualMembers(
   referenceIds: ReferenceIds,
   bindings: Bindings,
@@ -184,7 +183,7 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: 'fallbackMember',
+      messageId: memberMessage(use.module, entry),
       data: { api: `${use.module}.${use.member}`, anchor },
     });
   }

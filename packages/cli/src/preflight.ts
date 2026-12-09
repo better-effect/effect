@@ -1,38 +1,30 @@
 import { join } from 'node:path';
+import { attempt } from './airlocks/attempt.ts';
+import { runtimeVersions } from './airlocks/process.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
 
-/** Lockfile names preflight accepts as proof of a reproducible install. */
-export const LOCKFILE_NAMES: readonly string[] = [
+export const LOCKFILE_NAMES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
   'package-lock.json',
   'yarn.lock',
   'bun.lock',
   'bun.lockb',
-];
+]);
 
-/** Inputs of the preflight that tests and flags override. */
 export interface PreflightOptions {
-  /** Record a Node/engines mismatch instead of refusing (`--allow-node-mismatch`). */
   readonly allowNodeMismatch?: boolean;
-  /** The running Node version (`process.version` when absent). */
   readonly nodeVersion?: string;
 }
 
-/** What the preflight found; `exitCode` is 6 (NOT_REPRODUCIBLE) when `ok` is false. */
 export interface PreflightResult {
   readonly ok: boolean;
-  /** One plain sentence per refusal reason; empty when `ok`. */
   readonly problems: readonly string[];
-  /** Git SHA of HEAD (empty when the tree could not be read). */
   readonly gitSha: string;
-  /** Running Node version and the `engines.node` range of the project (`undefined` when none). */
   readonly node: {
     readonly version: string;
     readonly engines: string | undefined;
-    /** True when the version does not satisfy the range. */
     readonly mismatch: boolean;
-    /** True when the mismatch was accepted through `allowNodeMismatch`. */
     readonly allowed: boolean;
   };
   readonly exitCode: 0 | 6;
@@ -40,9 +32,9 @@ export interface PreflightResult {
 
 type Triple = readonly [number, number, number];
 
-/** Compares two versions: negative when `a` is lower. */
 function compareTriples(a: Triple, b: Triple): number {
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const leading = [a[0] - b[0], a[1] - b[1]];
+  return leading.find((part) => part !== 0 && !Number.isNaN(part)) ?? a[2] - b[2];
 }
 
 function parseTriple(text: string): Triple | undefined {
@@ -51,13 +43,11 @@ function parseTriple(text: string): Triple | undefined {
   return [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)];
 }
 
-/** A comparator is a half-open or closed bound on a version. */
 interface Bound {
   readonly op: '>=' | '>' | '<' | '<=';
   readonly version: Triple;
 }
 
-/** A range token cut into its operator and the (possibly partial) version it names. */
 interface RangeParts {
   readonly op: string;
   readonly major: number | undefined;
@@ -65,20 +55,19 @@ interface RangeParts {
   readonly patch: number | undefined;
 }
 
-/** A partial version with a known major, plus the versions derived from it. */
 interface Partial3 {
   readonly major: number;
   readonly minor: number | undefined;
   readonly patch: number | undefined;
   readonly low: Triple;
-  /** The first version after everything the partial version names. */
   readonly after: Triple;
   readonly nextMajor: Triple;
   readonly nextMinor: Triple;
 }
 
-const RANGE_TOKEN =
-  /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/;
+const RANGE_TOKEN: Readonly<RegExp> = Object.freeze(
+  /^(\^|~|>=|<=|>|<|=)?\s*v?([\dxX*]+)?(?:\.([\dxX*]+))?(?:\.([\dxX*]+))?(?:[-+].*)?$/,
+);
 
 function wildcardPart(text: string | undefined): number | undefined {
   return text === undefined || /^[xX*]$/.test(text) ? undefined : Number(text);
@@ -103,7 +92,6 @@ function partialOf(major: number, minor: number | undefined, patch: number | und
   return { major, minor, patch, low: [major, minor ?? 0, patch ?? 0], after, nextMajor, nextMinor };
 }
 
-/** Exclusive upper bound of a caret range: the leftmost non-zero part is the one that may not change. */
 function caretUpper(p: Partial3): Triple {
   if (p.major > 0 || p.minor === undefined) return p.nextMajor;
   if (p.minor > 0 || p.patch === undefined) return p.nextMinor;
@@ -134,7 +122,6 @@ const BOUNDS_BY_OP: ReadonlyMap<string, BoundsBuilder> = new Map<string, BoundsB
   ['^', (p) => between(p, caretUpper(p))],
 ]);
 
-/** Bounds of one range token (`^20.1`, `~20`, `>=20`, `20.x`, `*`); `undefined` when the token is not understood. */
 function boundsOf(token: string): readonly Bound[] | undefined {
   const parts = rangePartsOf(token);
   if (parts === undefined) return undefined;
@@ -158,7 +145,6 @@ function holds(version: Triple, bound: Bound): boolean {
   }
 }
 
-/** True when `version` satisfies the `engines` style range; a range that cannot be read is treated as satisfied. */
 export function satisfiesRange(version: string, range: string): boolean {
   const parsed = parseTriple(version);
   if (parsed === undefined) return true;
@@ -188,19 +174,9 @@ async function gitState(
   project: ProjectInfo,
   ports: Ports,
 ): Promise<{ readonly clean: boolean; readonly gitSha: string }> {
-  let clean = false;
-  try {
-    clean = await ports.git.isClean(project.cwd);
-  } catch {
-    clean = false;
-  }
-  let gitSha = '';
-  try {
-    gitSha = await ports.git.headSha(project.cwd);
-  } catch {
-    gitSha = '';
-  }
-  return { clean, gitSha };
+  const tree = await attempt(async () => await ports.git.isClean(project.cwd));
+  const head = await attempt(async () => await ports.git.headSha(project.cwd));
+  return { clean: tree.ok && tree.value, gitSha: head.ok ? head.value : '' };
 }
 
 async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {
@@ -228,14 +204,13 @@ function nodeStatus(
   return { version, engines, mismatch, allowed, problem };
 }
 
-/** Checks the git tree is clean, a lockfile exists and the running Node satisfies `engines.node`; nothing is written. */
 export async function preflight(
   project: ProjectInfo,
   ports: Ports,
   options?: PreflightOptions,
 ): Promise<PreflightResult> {
   const problems: string[] = [];
-  const version = options?.nodeVersion ?? process.version;
+  const version = options?.nodeVersion ?? runtimeVersions().node;
 
   const { clean, gitSha } = await gitState(project, ports);
   if (!clean)

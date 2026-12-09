@@ -9,7 +9,6 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const HINT = [{ opImports: ['requireKey'] }];
 const FILE = 'src/sample.test.ts';
 
-/** A hinted site that keeps the typed fallback and changes nothing. */
 const stays = (name: string, code: string): InvalidCase => ({
   name: `[migrate-run][T-1410] ${name}`,
   code: withHeader(code),

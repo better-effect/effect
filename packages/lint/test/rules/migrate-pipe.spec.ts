@@ -3,8 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { migratePipeRule } from '../../src/rules/migrate-pipe.ts';
 
-// The feature omits imports from its examples and says the file imports Effect, Layer, Schedule and pipe
-// from effect (Background); this header is prepended to code and output of those scenarios.
 const HEADER = "import { Effect, Layer, Schedule, pipe } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 

@@ -39,7 +39,10 @@
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
   },
+  "devDependencies": {
+    "@better-effect/kernel": "workspace:*"
+  },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.8.0"
   }
 }

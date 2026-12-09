@@ -1,12 +1,17 @@
-import { err, ok, scope, settle } from '@better-effect/core';
+import { err, ok, panic, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
-import { abortedBy, endWith, refuseCapacity, refuseKey } from './airlocks/memo.ts';
+import { endWith } from './airlocks/memo.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
+export const INVALID_MEMO_KEY_MESSAGE =
+  'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
+
+export const INVALID_MEMO_IN_FLIGHT_MESSAGE = "memo: inFlight must be 'share' or 'separate', got ";
+
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
-export const DEFAULT_SHARE_IN_FLIGHT = true;
+export const DEFAULT_MEMO_IN_FLIGHT = 'share';
 
 export type MemoKey = string | number | bigint | boolean | null | undefined;
 
@@ -19,7 +24,7 @@ export type KeyArg<K> = undefined extends K ? [key?: K] : [key: K];
 export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
   readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
   readonly capacity?: number;
-  readonly shareInFlight?: boolean;
+  readonly inFlight?: 'share' | 'separate';
 }
 
 export type MemoOptions<
@@ -61,6 +66,23 @@ interface Consulted<A, E> {
   readonly result?: Done<A, E>;
   readonly ms: number;
   readonly settled: Result<A, E>;
+}
+
+function sharesInFlight(value: unknown): boolean {
+  if (value === undefined || value === DEFAULT_MEMO_IN_FLIGHT) return true;
+  if (value === 'separate') return false;
+  return panic(new TypeError(`${INVALID_MEMO_IN_FLIGHT_MESSAGE}${describeInFlight(value)}`));
+}
+
+function describeInFlight(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number') return String(value);
+  if (value === null) return 'null';
+  return typeof value;
+}
+
+function usableCapacity(capacity: number): boolean {
+  return capacity === Number.POSITIVE_INFINITY || (Number.isInteger(capacity) && capacity >= 1);
 }
 
 const IGNORE_STOP = (): void => undefined;
@@ -116,14 +138,20 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 ): Memoized<Args, A, E, R> {
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
-  if (!Number.isInteger(capacity) || capacity < 1) return refuseCapacity(capacity);
-  const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
+  if (!usableCapacity(capacity)) {
+    return panic(
+      new RangeError(`memo: capacity must be a positive integer, got ${String(capacity)}`),
+    );
+  }
+  const share = sharesInFlight(options?.inFlight);
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
   const keyFor = (args: Args): MemoKey => {
     const key: unknown = keyOf === undefined ? args[0] : keyOf(...args);
-    return isMemoKey(key) ? key : refuseKey(rejectedKind(key));
+    return isMemoKey(key)
+      ? key
+      : panic(new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`));
   };
 
   const put = (key: MemoKey, slot: Slot<A, E>): void => {
@@ -165,21 +193,21 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     }
   };
 
-  const join = (
+  const join = async (
     pending: PendingSlot<A, E>,
     signal: AbortSignal | undefined,
   ): Promise<Done<A, E>> => {
     pending.load.waiters += 1;
-    return signal === undefined ? pending.settled : waitFor(pending, signal);
+    return signal === undefined ? await pending.settled : await waitFor(pending, signal);
   };
 
   const consult = async (outcome: Result<A, E>, key: MemoKey): Promise<Consulted<A, E>> => {
     if (outcome.kind !== 'ok' && outcome.kind !== 'failure') return { ms: 0, settled: outcome };
     const result = deliver(outcome);
     if (typeof ttl !== 'function') return { result, ms: ttl, settled: outcome };
-    const asked = await settle<number, never, object>(() => Promise.resolve(ok(ttl(result, key))))(
-      {},
-    );
+    const asked = await settle<number, never, object>(
+      async () => await Promise.resolve(ok(ttl(result, key))),
+    )({});
     const verdict = asked.kind === 'ok' ? asked.value : asked;
     return verdict.kind === 'ok'
       ? { result, ms: verdict.value, settled: outcome }
@@ -255,7 +283,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     return ended.kind === 'ok' ? ended.value : ended;
   };
 
-  const startShared = (
+  const startShared = async (
     key: MemoKey,
     args: Args,
     deps: R,
@@ -270,7 +298,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     const pending: PendingSlot<A, E> = { kind: 'pending', load, settled };
     load.slot = pending;
     put(key, pending);
-    return join(pending, ctx?.signal);
+    return await join(pending, ctx?.signal);
   };
 
   const runAlone = async (
@@ -284,12 +312,12 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   };
 
   return (...args: Args): Op<A, E, R> =>
-    (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
+    async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
-      if (signal?.aborted === true) return abortedBy(signal.reason);
+      if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);
       const hit = lookup(key, signal, ctx);
-      if (hit !== undefined) return hit;
-      return share ? startShared(key, args, deps, ctx) : runAlone(key, args, deps, ctx);
+      if (hit !== undefined) return await hit;
+      return share ? await startShared(key, args, deps, ctx) : await runAlone(key, args, deps, ctx);
     };
 }

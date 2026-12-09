@@ -1,4 +1,5 @@
 import { join, resolve } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
@@ -21,7 +22,6 @@ type Plan = ReturnType<UpgradeStages['planDependencies']>;
 type Generated = Awaited<ReturnType<UpgradeStages['generate']>>;
 type Repaired = Awaited<ReturnType<UpgradeStages['repair']>>;
 
-/** What the earlier stages hand to the report stage. */
 export interface ReportInputs {
   readonly project: ProjectInfo;
   readonly gitSha: string;
@@ -39,7 +39,6 @@ export interface ReportInputs {
 
 type ReportOf = Parameters<typeof buildReport>[0];
 
-/** The rewritten and leftover sites of the codemod, and the mapping rows they point at (first row of a key wins). */
 function sitesOf(
   codemod: CodemodResult,
   table: MappingTable,
@@ -56,9 +55,8 @@ function sitesOf(
   return { sites: [...rewritten, ...leftover], rows };
 }
 
-const DEPENDENCY_FIELDS: readonly string[] = ['dependencies', 'devDependencies'];
+const DEPENDENCY_FIELDS: readonly string[] = Object.freeze(['dependencies', 'devDependencies']);
 
-/** A package that left one of dependencies / devDependencies and entered the other is one move, not an add plus a remove. */
 function splitMoves(changes: Applied['changes']): {
   readonly moved: readonly {
     readonly name: string;
@@ -140,13 +138,12 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 
 async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
   for (const file of changedSources(inputs)) {
-    const text = await run.ports.fs.readText(resolve(run.cwd, file)).catch(() => '');
-    if (definesOp(text, file)) return OPS_SPANS_NOTE;
+    const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
+    if (definesOp(read.ok ? read.value : '', file)) return OPS_SPANS_NOTE;
   }
   return undefined;
 }
 
-/** Builds the migration report from the stage results. */
 async function buildRunReport(
   run: Run,
   inputs: ReportInputs,
@@ -197,7 +194,6 @@ async function buildRunReport(
   });
 }
 
-/** Writes report.json and report.md with no absolute path of this machine in them (T-1418); a custom report directory is written here because `writeReport` always nests below `be-migration`. */
 async function writeReports(
   run: Run,
   built: Parameters<UpgradeStages['writeReport']>[1],
@@ -215,7 +211,6 @@ async function writeReports(
   await writeAtomic(run.ports, join(run.reportRoot, 'report.md'), renderMarkdown(report));
 }
 
-/** The report stage: builds and writes the report and resolves with the exit code of the whole run (before the upgrade record is written). */
 export async function reportStage(run: Run, inputs: ReportInputs): Promise<ExitCode> {
   const built = await buildRunReport(run, inputs);
   if (built.problems.length > 0) run.results.push(ExitCode.INTERNAL);

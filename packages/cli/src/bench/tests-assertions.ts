@@ -261,7 +261,7 @@ export function assertionsUnchanged(
 ): AssertionDiff {
   const changed: AssertionChange[] = [];
   const allowed: AssertionChange[] = [];
-  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].sort(
+  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].toSorted(
     compare,
   );
   for (const file of files) {

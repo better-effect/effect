@@ -6,6 +6,7 @@ import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
+import { isUnknownList } from './unknown-list.ts';
 
 export const DEFAULT_OUT_DIR = 'artifacts';
 
@@ -43,14 +44,14 @@ export function listPublishable(packagesRoot: string): readonly PackageDir[] {
       });
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return found.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 function exportTargets(value: unknown, out: string[]): void {
   if (typeof value === 'string') {
     out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const item of value as readonly unknown[]) {
+  } else if (isUnknownList(value)) {
+    for (const item of value) {
       exportTargets(item, out);
     }
   } else if (isRecord(value)) {
@@ -61,8 +62,8 @@ function exportTargets(value: unknown, out: string[]): void {
 }
 
 function hasSourceCondition(value: unknown): boolean {
-  if (Array.isArray(value)) {
-    return (value as readonly unknown[]).some(hasSourceCondition);
+  if (isUnknownList(value)) {
+    return value.some(hasSourceCondition);
   }
   if (!isRecord(value)) {
     return false;
@@ -131,7 +132,7 @@ export interface SumEntry {
 
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }
@@ -185,11 +186,11 @@ async function parsePackResult(output: string): Promise<Result<PackResult, PackF
   if (parsed.kind !== 'ok') return parsed;
   const filename = isRecord(parsed.value) ? parsed.value['filename'] : undefined;
   const list = isRecord(parsed.value) ? parsed.value['files'] : undefined;
-  if (typeof filename !== 'string' || !Array.isArray(list)) {
+  if (typeof filename !== 'string' || !isUnknownList(list)) {
     return packError('unexpected pnpm pack output');
   }
   const files: string[] = [];
-  for (const item of list as readonly unknown[]) {
+  for (const item of list) {
     const file = isRecord(item) ? item['path'] : undefined;
     if (typeof file !== 'string') return packError('unexpected pnpm pack file entry');
     files.push(file);

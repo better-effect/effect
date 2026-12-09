@@ -13,11 +13,9 @@ const MEMO =
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** A plain async function whose only statement is `statement`. */
 const inAsync = (statement: string): string =>
   withHeader(`const main = async () => { ${statement} };`);
 
-/** A rewrite: one `autoMemo` report and the given output. */
 const rewrite = (name: string, code: string, output: string): InvalidCase => ({
   name,
   code,
@@ -25,7 +23,6 @@ const rewrite = (name: string, code: string, output: string): InvalidCase => ({
   output,
 });
 
-/** A fallback: one report and no fix. */
 const fallback = (name: string, code: string, messageId: string): InvalidCase => ({
   name,
   code,
@@ -271,7 +268,7 @@ const servicesInvalid: InvalidCase[] = [
     output: lines(
       "import { Cache, Layer, ManagedRuntime } from 'effect';",
       'const rt = wire(layer, { retryFailedBuild: false });',
-      "export const out = run(op('sample_L3')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
+      "export const out = run(op('sample_L3')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
     ),
   },
 ];

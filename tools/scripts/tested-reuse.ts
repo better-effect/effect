@@ -136,8 +136,8 @@ export function testedReuse(
   return {
     packages: results.filter((result) => result.counted).length,
     recipes: recipes.length,
-    problems: findings.sort(byPath).map((finding) => finding.line),
-    failed: [...failed].sort(),
+    problems: findings.toSorted(byPath).map((finding) => finding.line),
+    failed: [...failed].toSorted(),
   };
 }
 
@@ -149,7 +149,7 @@ export function diskReader(root: string): WorkspaceReader {
         ? readdirSync(base, { withFileTypes: true })
             .filter((entry) => entry.isDirectory())
             .map((entry) => entry.name)
-            .sort()
+            .toSorted()
         : undefined,
     readText: (file) => {
       const target = path.join(root, file);

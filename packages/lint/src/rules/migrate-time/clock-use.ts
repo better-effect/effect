@@ -311,7 +311,7 @@ function groupFixes(
   const result = new Map<NodeRecord, Fix | undefined>();
   const rewritable = sites
     .filter((site) => site.rewritable)
-    .sort((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
+    .toSorted((left, right) => rangeOf(left.wrapper)[0] - rangeOf(right.wrapper)[0]);
   for (const site of sites) result.set(site.call, undefined);
   const first = rewritable[0];
   const shared = fn === undefined ? undefined : sharedMoverFix(context, fn, rewritable);

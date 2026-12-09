@@ -1,7 +1,5 @@
-// Minimal typings of @better-effect/schedule's `retry` for typed rule fixtures. Option names, parameter positions
-// and the `RetrySafe` branches mirror packages/schedule/src/retry.ts.
 declare module '@better-effect/schedule' {
-  import type { Deps, ErrorOf, Idempotent, Op, TagOf, ValueOf } from '@better-effect/core';
+  import type { Deps, ErrorOf, Idempotent, Op, NameOf, ValueOf } from '@better-effect/core';
 
   export type RetryInfo<A, E> =
     | { readonly attempt: number; readonly error: E }
@@ -10,8 +8,8 @@ declare module '@better-effect/schedule' {
   export type Policy<A, E> = (info: RetryInfo<A, E>) => number | undefined;
 
   export type RetryOnError<E> =
-    | TagOf<E>
-    | readonly TagOf<E>[]
+    | NameOf<E>
+    | readonly NameOf<E>[]
     | ((error: E) => boolean | Promise<boolean>);
 
   interface RetryBase<A, E> {
@@ -41,20 +39,16 @@ declare module '@better-effect/schedule' {
   ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 }
 
-// The umbrella subpath hands out schedule's `retry` under its own specifier.
 declare module '@better-effect/kit/schedule' {
   export { retry } from '@better-effect/schedule';
 }
 
-// Fixture only: the real @better-effect/wire exports no `retry`. This re-export gives an import from another
-// @better-effect package the same signature, so only the package check of a rule can tell the two apart.
 declare module '@better-effect/wire' {
   export { retry } from '@better-effect/schedule';
 }
 
-// What core-shim.d.ts lacks for the types above; ambient module blocks merge.
 declare module '@better-effect/core' {
-  export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
+  export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
   export interface Idempotent {
     readonly idempotent: true;
   }

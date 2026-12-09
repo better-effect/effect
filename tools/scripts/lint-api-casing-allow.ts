@@ -1,7 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { err, ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
+import { readJsonFile } from './airlocks/casing-allow-io.ts';
+import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 
-export const CASING_ALLOW_FILE = 'tools/scripts/lint-api-casing-allow.json';
+export { CASING_ALLOW_FILE };
 
 const MIDNIGHT_UTC = 'T00:00:00Z';
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
@@ -11,10 +15,6 @@ export interface CasingException {
   readonly name: string;
   readonly reason: string;
   readonly expires: string;
-}
-
-export class CasingAllowError extends Error {
-  override readonly name = 'CasingAllowError';
 }
 
 type Json = Readonly<Record<string, unknown>>;
@@ -33,39 +33,50 @@ function isCalendarDay(text: string): boolean {
 }
 
 function entryError(index: number, problem: string): CasingAllowError {
-  return new CasingAllowError(`${CASING_ALLOW_FILE}: entry ${String(index)} ${problem}`);
+  return new CasingAllowError({
+    message: `${CASING_ALLOW_FILE}: entry ${String(index)} ${problem}`,
+  });
 }
 
-function toException(value: unknown, index: number): CasingException {
+function toException(value: unknown, index: number): Result<CasingException, CasingAllowError> {
   const { file, name, reason, expires } = isRecord(value) ? value : {};
   if (!isText(file) || !isText(name) || !isText(reason) || !isText(expires)) {
-    throw entryError(index, 'needs the non-empty strings file, name, reason and expires');
+    return err(entryError(index, 'needs the non-empty strings file, name, reason and expires'));
   }
   if (!isCalendarDay(expires)) {
-    throw entryError(index, `has expires "${expires}", which is no calendar day as YYYY-MM-DD`);
+    return err(
+      entryError(index, `has expires "${expires}", which is no calendar day as YYYY-MM-DD`),
+    );
   }
-  return { file, name, reason, expires };
+  return ok({ file, name, reason, expires });
 }
 
-function parsedList(file: string): unknown {
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch (error) {
-    throw new CasingAllowError(`${CASING_ALLOW_FILE} cannot be read as JSON`, { cause: error });
+function appendEntry(
+  collected: Result<readonly CasingException[], CasingAllowError>,
+  value: unknown,
+  index: number,
+): Result<readonly CasingException[], CasingAllowError> {
+  if (collected.kind !== 'ok') return collected;
+  const entry = toException(value, index);
+  if (entry.kind !== 'ok') return entry;
+  const repeated = collected.value.some(
+    (seen) => seen.file === entry.value.file && seen.name === entry.value.name,
+  );
+  if (repeated) {
+    return err(entryError(index, `repeats ${entry.value.name} of ${entry.value.file}`));
   }
+  return ok([...collected.value, entry.value]);
 }
 
-export function readExceptions(root: string): readonly CasingException[] {
+export function readExceptions(root: string): Result<readonly CasingException[], CasingAllowError> {
   const file = path.join(root, CASING_ALLOW_FILE);
-  if (!existsSync(file)) return [];
-  const list = parsedList(file);
-  if (!Array.isArray(list)) throw new CasingAllowError(`${CASING_ALLOW_FILE} holds no array`);
-  const seen = new Set<string>();
-  return list.map((value: unknown, index) => {
-    const entry = toException(value, index);
-    const pair = JSON.stringify([entry.file, entry.name]);
-    if (seen.has(pair)) throw entryError(index, `repeats ${entry.name} of ${entry.file}`);
-    seen.add(pair);
-    return entry;
-  });
+  if (!existsSync(file)) return ok([]);
+  const list = readJsonFile(file);
+  if (list.kind !== 'ok') return list;
+  if (!Array.isArray(list.value)) {
+    return err(new CasingAllowError({ message: `${CASING_ALLOW_FILE} holds no array` }));
+  }
+  const empty: Result<readonly CasingException[], CasingAllowError> = ok([]);
+  const entries: readonly unknown[] = list.value;
+  return entries.reduce(appendEntry, empty);
 }

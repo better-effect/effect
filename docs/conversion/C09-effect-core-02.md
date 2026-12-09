@@ -1895,17 +1895,17 @@ Package fate: see package summary
 | `Variance` | interface | `not-needed` | No carrier: `(deps: { db: Db }) => UserRepo` has its variance built in | No phantom variance carriers |
 | `Any` | interface | `not-needed` | `(deps: never) => unknown` if a constraint is ever needed | Constraint type for generic layer helpers that do not exist |
 | `Services` | type | `package` | Parameter type of the factory (`Parameters<F>[0]`) | Rarely needed; deps are written out |
-| `Error` | type | `open` | Today: `wire` factories throw; catch at the entry point: `try { deps = await getDeps() } catch (e) { return unavailable(e) }`. Q-C09-04 | Do `wire` factories have typed errors (factory as `Op`, `wire` returns `Op<Deps, E>`), or do build failures throw? |
+| `Error` | type | `open` | Today: `wire` factories throw; catch at the entry point: `try { deps = unwrap(await run(app)) } catch (e) { return unavailable(e) }`. Q-C09-04 | Do `wire` factories have typed errors (factory as `Op`, `wire` returns `Op<Deps, E>`), or do build failures throw? |
 | `Success` | type | `package` | `Awaited<ReturnType<F>>`, or the `Deps<typeof op>` helper of `@better-effect/core` on the consuming side | Plain TypeScript utility types |
-| `MemoMap` | interface | `not-needed` | `const getDeps = lazy(() => wire({ … }))` (built once, shared) | One `wire` call builds each key once; `lazy()` shares across invocations |
+| `MemoMap` | interface | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` (built once, shared) | One `wire` call builds each key once; `lazy()` shares across invocations |
 | `isLayer` | const | `not-needed` | `typeof factory === 'function'` | No brand |
 | `fromBuild` | const | `not-needed` | `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })` | No low-level build protocol |
 | `fromBuildMemo` | const | `not-needed` | `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })` | Same |
-| `makeMemoMapUnsafe` | const | `not-needed` | `const getDeps = lazy(() => wire({ … }))` | No memo map; `lazy` is the sharing |
+| `makeMemoMapUnsafe` | const | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` | No memo map; `lazy` is the sharing |
 | `forkMemoMapUnsafe` | const | `not-needed` | `wire({ ...shared, cache: () => new Map() })` (reuse built values as constant factories) | Same |
-| `makeMemoMap` | const | `not-needed` | `const getDeps = lazy(() => wire({ … }))` | Same |
+| `makeMemoMap` | const | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` | Same |
 | `forkMemoMap` | const | `not-needed` | `wire({ ...shared, cache: () => new Map() })` | Same |
-| `CurrentMemoMap` | class | `not-needed` | Nothing to write; pass `await getDeps()` where it is needed | No ambient service references |
+| `CurrentMemoMap` | class | `not-needed` | Nothing to write; pass `unwrap(await run(app))` where it is needed | No ambient service references |
 | `buildWithMemoMap` | const | `not-needed` | `await wire({ … })` | No memo map to pass |
 | `build` | const | `package` | `await using deps = await wire({…})` | Deps plus async dispose; the `using` block is the scope |
 | `buildWithScope` | const | `package` | `wire({…})` called inside a `scope`, registered with `resource` | Disposed LIFO with the scope (CC-05) |
@@ -1955,15 +1955,15 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 - `Layer.LayerUnifyIgnore` → Nothing to write; a factory is `(deps) => service`
 - `Layer.Variance` → No carrier: `(deps: { db: Db }) => UserRepo` has its variance built in
 - `Layer.Any` → `(deps: never) => unknown` if a constraint is ever needed
-- `Layer.MemoMap` → `const getDeps = lazy(() => wire({ … }))` (built once, shared)
+- `Layer.MemoMap` → `const app = wire({ … }, { retryFailedBuild: false })` (built once, shared)
 - `Layer.isLayer` → `typeof factory === 'function'`
 - `Layer.fromBuild` → `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })`
 - `Layer.fromBuildMemo` → `wire({ db: async ({ config }: { config: Config }) => openDb(config.url) })`
-- `Layer.makeMemoMapUnsafe` → `const getDeps = lazy(() => wire({ … }))`
+- `Layer.makeMemoMapUnsafe` → `const app = wire({ … }, { retryFailedBuild: false })`
 - `Layer.forkMemoMapUnsafe` → `wire({ ...shared, cache: () => new Map() })` (reuse built values as constant factories)
-- `Layer.makeMemoMap` → `const getDeps = lazy(() => wire({ … }))`
+- `Layer.makeMemoMap` → `const app = wire({ … }, { retryFailedBuild: false })`
 - `Layer.forkMemoMap` → `wire({ ...shared, cache: () => new Map() })`
-- `Layer.CurrentMemoMap` → Nothing to write; pass `await getDeps()` where it is needed
+- `Layer.CurrentMemoMap` → Nothing to write; pass `unwrap(await run(app))` where it is needed
 - `Layer.buildWithMemoMap` → `await wire({ … })`
 - `Layer.suspend` → `wire({ db: () => openDb() })` (a factory is already lazy)
 - `Layer.provide` → `wire({ db: () => openDb(), users: ({ db }: { db: Db }) => makeUsers(db) })` (the parameter is the wiring)
@@ -1993,10 +1993,10 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 ## Notes and gaps
 
 - No layer algebra (G1 parity table, CC-08). A "layer" becomes one entry of the factory map passed to `wire`: the key is the dep's name (ST-09 addressing by name), the function receives the already-built deps it destructures, and it may be async and may return a disposable. `wire` orders the factories, builds each once, and returns the deps object with async dispose in reverse order (CC-05). Merging layers is object spread; "providing" one layer to another is just the parameter list.
-- Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `lazy(() => wire({…}))` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
+- Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `wire({…}, { retryFailedBuild: false })` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
 - Open question Q-C09-04: can a `wire` factory fail with typed errors? Upstream layers carry an error type and have `catch`, `catchTag`, `orDie`, `tapError`. G2 only says `lazy()` retries if building failed. Options: (a) factories throw and a build failure is a defect of the composition root; (b) a factory may be an `Op`, and `wire` returns `Op<Deps, E>` so the handler can `recover` (for example answer 503 when a secret store is down). Rows marked Q-C09-04 follow whichever is chosen; under (a) they are `try`/`catch` inside the factory.
 - Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered (cold-start cost per dependency is a common question), given that `traced(name, op)` takes an op and factories are plain functions?
-- Sketch (example only): `const getDeps = lazy(() => wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }));`
+- Sketch (example only): `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }, { retryFailedBuild: false });`
 - Test overrides: `wire({ ...production, db: () => fakeDb })`, or skip `wire` and pass a plain object of fakes to `run` (`fakeDeps` from `@better-effect/test` fills the rest with throwing stubs).
 
 ---
@@ -2055,9 +2055,9 @@ Package fate: see package summary
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `LayerRef` | interface | `new-in-be` | `@better-effect/wire` `Lazy<Deps>` handle returned by `lazy(…)` | N-C09-05 |
-| `make` | const | `new-in-be` | `lazy(() => wire({…}))` with `refresh()` / `invalidate()` / `lease()` on the handle | N-C09-05 |
-| `TagClass` | interface | `not-needed` | `const getDeps = lazy(() => wire({ … }))` at module level | No class-expression service pattern (C-07) |
-| `Service` | const | `not-needed` | A module-level `const getDeps = lazy(…)` | No service class; the handle is a value |
+| `make` | const | `new-in-be` | `lazy(() => wire({…}, { retryFailedBuild: false }))` with `refresh()` / `invalidate()` / `lease()` on the handle | N-C09-05 |
+| `TagClass` | interface | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` at module level | No class-expression service pattern (C-07) |
+| `Service` | const | `not-needed` | A module-level `const app = wire(…, { retryFailedBuild: false })` | No service class; the handle is a value |
 
 ## You already have this
 
@@ -2065,13 +2065,13 @@ A reference to a layer that can be rebuilt. Proposed as two methods on `lazy`.
 
 **The concept is gone; write this instead** (`not-needed`, 2)
 
-- `LayerRef.TagClass` → `const getDeps = lazy(() => wire({ … }))` at module level
-- `LayerRef.Service` → A module-level `const getDeps = lazy(…)`
+- `LayerRef.TagClass` → `const app = wire({ … }, { retryFailedBuild: false })` at module level
+- `LayerRef.Service` → A module-level `const app = wire(…, { retryFailedBuild: false })`
 
 ## Notes and gaps
 
 - Gap: `lazy()` in G2 builds once per warm container and retries only if building failed. Rotated credentials, a config reload or a broken connection need "build again while old users finish". Today that would mean restarting the container.
-- Proposal N-C09-05: `lazy` returns a callable handle. `await getDeps()` stays as in RT-04. Added: `getDeps.invalidate()` (next call rebuilds; the previous deps are disposed when their in-flight users finish) and `await getDeps.refresh()` (rebuild now, swap on success, keep the old deps if the rebuild fails). In-use tracking uses the same lease idea as `keyed` (N-C09-04): `await using lease = await getDeps.lease()` for callers that must hold deps across a refresh.
+- Proposal N-C09-05: `lazy` returns a callable handle. Reading the deps stays `unwrap(await run(app))`, as in RT-04. Added: `getDeps.invalidate()` (next call rebuilds; the previous deps are disposed when their in-flight users finish) and `await getDeps.refresh()` (rebuild now, swap on success, keep the old deps if the rebuild fails). In-use tracking uses the same lease idea as `keyed` (N-C09-04): `await using lease = await getDeps.lease()` for callers that must hold deps across a refresh.
 - Sketch (example only): `secrets.onRotate(() => getDeps.invalidate());`
 - The same primitive covers upstream's refreshable resource, scoped reference and reference-counted reference modules (other batches).
 
@@ -2201,7 +2201,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Brand` | namespace-re-export | `standard` | `type UserId = string & { readonly __brand: 'UserId' }`, produced by the validator's brand feature through `@better-effect/schema` `decode(schema)` | Aligned with Brand.md (batch C08) |
 | `Bytes` | namespace-re-export | `platform` | `Uint8Array` with `toBase64` / `toHex`, `TextEncoder` / `TextDecoder` | Provisional (other batch) |
 | `ByteSize` | namespace-re-export | `not-needed` | `const bytes = 5 * 1024 ** 2`; display with `new Intl.NumberFormat('en', { style: 'unit', unit: 'megabyte' })` | Aligned with ByteSize.md (batch C08) |
-| `Cache` | namespace-re-export | `package` | `@better-effect/cache` `memo(op, { key, ttl(result), shareInFlight, capacity })` | G1 parity table (B-02) |
+| `Cache` | namespace-re-export | `package` | `@better-effect/cache` `memo(op, { key, ttl(result), inFlight, capacity })` | G1 parity table (B-02) |
 | `Cause` | namespace-re-export | `not-needed` | `Result` + `settle` outcome; `AggregateError` for concurrent failures | No cause tree (CC-01, DL-27) |
 | `Channel` | namespace-re-export | `not-needed` | `async function* (source) { for await (const x of source) yield f(x); }` or a `TransformStream` | Aligned with Channel.md (batch C08). Upstream's stream substrate; not the `channel` queue of `@better-effect/sync` |
 | `ChannelSchema` | namespace-re-export | `package` | `@better-effect/schema` `decode(schema)` applied per item in a `@better-effect/stream` pipeline | Provisional (other batch) |
@@ -2253,7 +2253,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `LayerRef` | namespace-re-export | `new-in-be` | `@better-effect/wire` `lazy()` handle with `refresh()` / `invalidate()` | This batch (N-C09-05) |
 | `Logger` | namespace-re-export | `standard` | `deps.log.info('delivered', { target })` with a logger port in deps, or OTel `logs.getLogger(name).emit(record)` | This batch (CC-07) |
 | `LogLevel` | namespace-re-export | `standard` | OpenTelemetry `SeverityNumber` or the application logger's levels | Provisional (other batch) |
-| `ManagedRuntime` | namespace-re-export | `package` | `@better-effect/wire` `lazy(() => wire({…}))` + `run(op, await getDeps())` | G1 parity table (B-05, RT-04) |
+| `ManagedRuntime` | namespace-re-export | `package` | `@better-effect/wire` `wire({…}, { retryFailedBuild: false })` + `run(op, unwrap(await run(app)))` | G1 parity table (B-05, RT-04) |
 | `Match` | namespace-re-export | `platform` | `switch (x.name)` with a `satisfies never` default | Provisional (other batch) |
 | `Metric` | namespace-re-export | `standard` | OpenTelemetry Metrics API (`meter.createCounter`, …) | G1 parity table (CC-07) |
 | `MutableHashMap` | namespace-re-export | `platform` | `Map` | Provisional (other batch) |

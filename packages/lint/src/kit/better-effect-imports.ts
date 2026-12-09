@@ -1,10 +1,9 @@
 import type { Context, Node } from '@oxlint/plugins';
-import { asRecord, descendantsInOrder, isRecord, nameOrValueOf } from './ast.ts';
+import { asRecord, descendantsInOrder, isRecord, nameOrValueOf, nodesOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { importDeclarations, isImportedCallee } from './imports.ts';
 
-/** Better-effect packages whose imports the backlog rules recognise (`@better-effect/<pkg>` and `@better-effect/kit/<pkg>`). */
-export const BE_PACKAGES: readonly string[] = [
+export const BE_PACKAGES: readonly string[] = Object.freeze([
   'core',
   'schedule',
   'cache',
@@ -15,9 +14,8 @@ export const BE_PACKAGES: readonly string[] = [
   'config',
   'otel',
   'test',
-];
+]);
 
-/** A better-effect export a local name is bound to. */
 export interface BeName {
   readonly pkg: string;
   readonly name: string;
@@ -41,8 +39,7 @@ function sourceOf(declaration: NodeRecord): string | undefined {
 }
 
 function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
-  const specifiers = declaration['specifiers'];
-  return Array.isArray(specifiers) ? (specifiers as readonly NodeRecord[]).filter(isRecord) : [];
+  return nodesOf(declaration['specifiers']);
 }
 
 function valueImports(
@@ -57,12 +54,10 @@ function valueImports(
   });
 }
 
-/** Local name to the better-effect export it imports: value imports of both specifier styles, alias aware, type-only skipped. */
 export function betterEffectNames(program: Node): ReadonlyMap<string, BeName> {
   return importedNames(program, BE_PACKAGES);
 }
 
-/** Like `betterEffectNames`, for the given package names. */
 export function importedNames(
   program: Node,
   packages: readonly string[],
@@ -87,12 +82,10 @@ function valueSpecifierName(
     : undefined;
 }
 
-/** Local namespace name (`import * as be from '@better-effect/core'`) to its package. */
 export function betterEffectNamespaces(program: Node): ReadonlyMap<string, string> {
   return importedNamespaces(program, BE_PACKAGES);
 }
 
-/** Like `betterEffectNamespaces`, for the given package names. */
 export function importedNamespaces(
   program: Node,
   packages: readonly string[],
@@ -106,7 +99,6 @@ export function importedNamespaces(
   return found;
 }
 
-/** The better-effect export a callee names: an Identifier or `ns.member`. */
 export function beCallee(
   callee: unknown,
   names: ReadonlyMap<string, BeName>,
@@ -123,7 +115,6 @@ export function beCallee(
   return pkg === undefined ? undefined : { pkg, name: String(property['name']) };
 }
 
-/** True when `node` is a call expression whose callee is export `exportName` of package `pkg`. */
 export function isBeCall(
   node: unknown,
   names: ReadonlyMap<string, BeName>,
@@ -158,7 +149,6 @@ export function importedCallsOf(
   return descendantsInOrder(asRecord(program)).filter((node) => matches(node, exportName));
 }
 
-/** True when the file imports `effect`, `effect/*` or `@effect/*`. */
 export function importsEffect(program: Node): boolean {
   return importDeclarations(program).some((declaration) => {
     const source = sourceOf(declaration);

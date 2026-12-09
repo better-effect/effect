@@ -1082,7 +1082,7 @@ Package fate: see package summary (`net/index`)
 | `ResolveOptions` | interface | `platform` | `{ family: 4 }` or `{ family: 6 }` in the `lookup` options | `0` (default) returns both families |
 | `ScopeIdLookup` | type | `platform` | `os.networkInterfaces()[name]?.find((a) => a.family === 'IPv6' && a.scopeid > 0)?.scopeid` | Node socket APIs also accept the zone by name (`'fe80::1%eth0'`), so the numeric id is rarely needed |
 | `MakeOptions` | interface | `not-needed` | Nothing to configure: the operating system resolves zone names when you pass `'fe80::1%eth0'` as `host` | The option injects the scope lookup; there is no resolver object to configure |
-| `make` | const | `platform` | `const resolveAll = async (host: string, port: number) => isIP(host) ? [{ host, port }] : (await lookup(host, { all: true })).filter((a) => !a.address.toLowerCase().startsWith('fe80:')).map((a) => ({ host: a.address, port }))` | The filter reproduces upstream's rule of dropping link-local IPv6 answers. Lift with `airlock({ classify: toDnsFailed })(() => resolveAll(host, port))` (`net/Dns#DnsError`) |
+| `make` | const | `platform` | `const resolveAll = async (host: string, port: number) => isIP(host) ? [{ host, port }] : (await lookup(host, { all: true })).filter((a) => !a.address.toLowerCase().startsWith('fe80:')).map((a) => ({ host: a.address, port }))` | The filter reproduces upstream's rule of dropping link-local IPv6 answers. Lift with `airlock({ classify: toDnsError(host) })(() => resolveAll(host, port))` (`net/Dns#DnsError`) |
 | `layer` | const | `not-needed` | Nothing to wire; where a test must control resolution, put the function in deps: `deps: { lookup: typeof lookup }` | No layers (CC-08); the composition root is `wire()` |
 
 ## You already have this
@@ -1122,7 +1122,7 @@ A service that calls DNS when the host is a name and does not when it is an addr
 
 Upstream purpose: DNS as a service: twelve record types as tagged values (A, AAAA, CAA, CNAME, MX, NAPTR, NS, PTR, SOA, SRV, TLSA, TXT) with constructors, guards and a presentation-format printer; helpers for reverse-lookup names and name-server addresses; one error type with a normalized reason; a service with address lookup, record queries and reverse lookup; a constructor from platform resolver functions; and a static in-memory resolver for tests.
 
-Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `reverse`, `Resolver`), lifted with `airlock` into a `NamedError` `DnsFailed`; DNS-over-HTTPS through `fetch` where there is no resolver
+Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `reverse`, `Resolver`), lifted with `airlock` into a `NamedError` `DnsError` built by `toDnsError(hostname)`; DNS-over-HTTPS through `fetch` where there is no resolver
 
 Package fate: see package summary (`net/index`)
 
@@ -1156,7 +1156,7 @@ Package fate: see package summary (`net/index`)
 | `nameServerFromString` | const | `platform` | `resolver.setServers(['1.1.1.1', '[2001:4860:4860::8888]:5353'])` | `Resolver.setServers` parses `ip`, `ip:port` and `[ipv6]:port` itself and throws on bad input |
 | `nameServerFromInput` | const | `platform` | `const resolver = new Resolver({ timeout: 2000, tries: 2 }); resolver.setServers(servers)` | Strings in, nothing to convert |
 | `DnsErrorReason` | type | `platform` | The `code` of the rejected error: `'ENOTFOUND'`, `'ENODATA'`, `'ETIMEOUT'`, `'ESERVFAIL'`, `'EREFUSED'`, `'EBADNAME'`, `'EBADRESP'`, … (constants `dns.NOTFOUND`, `dns.TIMEOUT`, …) | Node already normalizes resolver errors into string codes |
-| `DnsError` | class | `core` | `class DnsFailed extends NamedError('DnsFailed')<{ hostname: string; code: string }> {}` with `const toDnsFailed = (hostname: string) => (e: unknown) => new DnsFailed({ hostname, code: (e as { code?: string }).code ?? 'UNKNOWN' })` | Used as `await use(airlock({ classify: toDnsFailed(name) })(() => resolveMx(name)))`. Which codes are worth retrying (`ETIMEOUT`, `ESERVFAIL`) is decided in the `retry` options of `@better-effect/schedule`, not on the error (C20 convention) |
+| `DnsError` | class | `core` | `class DnsError extends NamedError('DnsError')<{ kind: DnsErrorKind; code?: string; hostname: string; cause: unknown }> {}` with the curried classifier `toDnsError(hostname)(cause)` | Used as `await use(airlock({ classify: toDnsError(name) })(() => resolveMx(name)))`. `kind` is `NotFound`, `Timeout`, `Refused`, `Temporary` or `Unknown`; the platform's own `code` stays beside it (the full definition, with `NODE_DNS_ERROR_KIND` and `readNodeDnsCode`, is the example on `platform/node-shared/NodeDns`). Which codes are worth retrying (`ETIMEOUT`, `ESERVFAIL`) is decided in the `retry` options of `@better-effect/schedule`, not on the error (C20 convention) |
 | `LookupOptions` | interface | `platform` | `{ family: 4 \| 6 \| 0, all: true, order: 'verbatim' }` (`LookupOptions` in `node:dns`) | `all: true` returns every address |
 | `Dns` | class | `platform` | `import { lookup, resolve, reverse } from 'node:dns/promises'`; in an op's spec only where tests substitute it: `deps: { lookup: typeof lookup }` | `lookup` asks the operating system (hosts file, mDNS, search domains); `resolve*` speak DNS to the configured servers. No service tags or class-expression services (CC-03, C-07) |
 | `make` | const | `platform` | `const dns = { lookup, resolve, reverse }`, or a `new Resolver()` instance, which has the same methods plus `setServers` and `cancel` | An object with three functions is the service |
@@ -1208,7 +1208,7 @@ Twelve record types, re-declared as tagged classes, so that `resolveMx` can retu
 
 **Provided or proposed by better-effect, or still open** (1)
 
-- `Dns.DnsError` → `class DnsFailed extends NamedError('DnsFailed')<{ hostname: string; code: string }> {}` with `const toDnsFailed = (hostname: string) => (e: unknown) => new DnsFailed({ hostname, code: (e as { code?: string }).code ?? 'UNKNOWN' })` (`core`)
+- `Dns.DnsError` → `class DnsError extends NamedError('DnsError')<{ kind: DnsErrorKind; code?: string; hostname: string; cause: unknown }> {}` with the curried classifier `toDnsError(hostname)(cause)` (`core`)
 
 ## Use these instead
 
@@ -1829,7 +1829,7 @@ Upstream purpose: Barrel of the `effect/net` subpath: re-exports six modules as 
 
 Module disposition: out-of-scope → the runtime (`node:net`, `node:dns/promises`, `node:os`, `URL`) plus an address parser (`ipaddr.js`, `cidr-tools`) where arithmetic or classification is needed; no `@better-effect/net` package
 
-Package fate: out of scope (the `effect/net` subpath of the `effect` package). Network address parsing and DNS are a utility area with no recipe in G2 and no connection to what better-effect is for (typed errors, typed deps, structured concurrency). The runtime already validates addresses, resolves names and lists interfaces (DL-03, C-03), and small maintained parsers cover CIDR arithmetic and special-range classification. better-effect contributes the usual pieces only: a `NamedError` `BadAddress` / `DnsFailed` through `fail` and `airlock` (`@better-effect/core`), validators through `decode` (`@better-effect/schema`), and deps for the functions tests need to fake. Docs page suggestion: "Network addresses and DNS: use the runtime, bring a parser"
+Package fate: out of scope (the `effect/net` subpath of the `effect` package). Network address parsing and DNS are a utility area with no recipe in G2 and no connection to what better-effect is for (typed errors, typed deps, structured concurrency). The runtime already validates addresses, resolves names and lists interfaces (DL-03, C-03), and small maintained parsers cover CIDR arithmetic and special-range classification. better-effect contributes the usual pieces only: a `NamedError` `BadAddress` / `DnsError` through `fail` and `airlock` (`@better-effect/core`), validators through `decode` (`@better-effect/schema`), and deps for the functions tests need to fake. Docs page suggestion: "Network addresses and DNS: use the runtime, bring a parser"
 
 ## Exports (6)
 

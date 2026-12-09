@@ -13,16 +13,13 @@ import type { EffectBinding, EffectMember } from '../../kit/effect-bindings.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Name of the generated helper that reads duration text at run time. */
 export const PARSE_DURATION_NAME = 'parseDurationMs';
 
-/** Milliseconds source text of a duration expression, and whether it goes through the generated parser. */
 export interface DurationText {
   readonly text: string;
   readonly parsed: boolean;
 }
 
-/** Resolved `effect` module member of an identifier, member expression or qualified name; undefined for other nodes. */
 export function memberOf(node: unknown, bindings: Bindings): EffectMember | undefined {
   if (!isRecord(node)) return undefined;
   const type = node['type'];
@@ -32,7 +29,6 @@ export function memberOf(node: unknown, bindings: Bindings): EffectMember | unde
   return resolveEffectMember(asNode(node), bindings);
 }
 
-/** Milliseconds text of `Duration.zero` or `Duration.infinity`; undefined for other members. */
 function constantToMs(node: NodeRecord, bindings: Bindings): string | undefined {
   const use = memberOf(node, bindings);
   if (use?.module !== 'Duration') return undefined;
@@ -40,20 +36,17 @@ function constantToMs(node: NodeRecord, bindings: Bindings): string | undefined 
   return use.member === 'infinity' ? 'Infinity' : undefined;
 }
 
-/** Milliseconds per unit of a `Duration.<unit>(...)` constructor callee; undefined for any other callee. */
 function unitMultiplier(call: NodeRecord, bindings: Bindings): number | undefined {
   const use = memberOf(call['callee'], bindings);
   return use?.module === 'Duration' ? CONSTRUCTOR_UNIT_MS[use.member] : undefined;
 }
 
-/** The only argument of a call when it is a plain expression; undefined for no, several or a spread argument. */
 function plainOperand(call: NodeRecord): NodeRecord | undefined {
   const args = call['arguments'];
   const operand: unknown = Array.isArray(args) && args.length === 1 ? args[0] : undefined;
   return isRecord(operand) && operand['type'] !== 'SpreadElement' ? operand : undefined;
 }
 
-/** Milliseconds text of a `Duration.<unit>(n)` constructor call; undefined for other calls. */
 function unitCallToMs(
   node: NodeRecord,
   bindings: Bindings,
@@ -65,16 +58,11 @@ function unitCallToMs(
   return scaled(operand, multiplier, sourceCode);
 }
 
-/**
- * True for a `Duration.<unit>(...)` constructor call whose arguments are not one plain expression (none, several or a
- * spread): the number of milliseconds cannot be read from it (T-1375).
- */
 export function isUnreadableUnitCall(node: NodeRecord, bindings: Bindings): boolean {
   if (node['type'] !== 'CallExpression') return false;
   return unitMultiplier(node, bindings) !== undefined && plainOperand(node) === undefined;
 }
 
-/** Milliseconds text of a `Duration.<unit>(n)` constructor call, `Duration.zero` or `Duration.infinity`; undefined for other members. */
 export function constructorToMs(
   node: NodeRecord,
   bindings: Bindings,
@@ -84,7 +72,6 @@ export function constructorToMs(
   return node['type'] === 'CallExpression' ? unitCallToMs(node, bindings, sourceCode) : undefined;
 }
 
-/** True for a migrated op call `op(...)(fn)`: an op, never a number of milliseconds. */
 function isOpCall(node: NodeRecord): boolean {
   const callee = node['callee'];
   const inner =
@@ -92,11 +79,6 @@ function isOpCall(node: NodeRecord): boolean {
   return node['type'] === 'CallExpression' && isRecord(inner) && isEmitted(inner['name'], 'op');
 }
 
-/**
- * True for an argument that is not a duration (called only after `constructorToMs` returned undefined): a migrated op,
- * or any `effect` member reference or call except `Duration.toMillis(d)`, whose inner rewrite leaves milliseconds.
- * `Duration.toMillis` without a call is a function, `Effect.sleep(10)` is an effect (T-1375).
- */
 function isNotDuration(node: NodeRecord, bindings: Bindings): boolean {
   if (isOpCall(node)) return true;
   const isCall = node['type'] === 'CallExpression';
@@ -105,12 +87,6 @@ function isNotDuration(node: NodeRecord, bindings: Bindings): boolean {
   return !isCall || use.module !== 'Duration' || use.member !== 'toMillis';
 }
 
-/**
- * Milliseconds text of a duration argument. Literal text of the grammar is folded; any other text (a compound or
- * unknown literal, a template) goes through `parseDurationMs`; a constructor is converted; every other expression
- * already holds milliseconds once its inner durations are migrated and is kept as written. Undefined for a `Duration`
- * member without a rewrite and for any other value that is not a duration (an effect, an op, a function reference).
- */
 export function durationArgument(
   node: NodeRecord,
   bindings: Bindings,

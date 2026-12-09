@@ -1,14 +1,17 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockWrappers, coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf, scopeAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
 import { planInsertion } from './forward-signal/insertion.ts';
 import type { Insertion } from './forward-signal/insertion.ts';
+import { isAirlockCallee } from './forward-signal/airlock-callee.ts';
 import { importBindings, matchListed } from './forward-signal/matching.ts';
 import type { ImportBinding, SignalFunction, SignalTarget } from './forward-signal/matching.ts';
 import { isShadowed, placeFunction, signalPlace } from './forward-signal/place.ts';
@@ -16,16 +19,19 @@ import { typedTarget } from './forward-signal/typed-callee.ts';
 
 export type { SignalFunction } from './forward-signal/matching.ts';
 
-/** Default of the `functions` option: the cancellable calls the rule knows without type information. */
-export const DEFAULT_FUNCTIONS: readonly SignalFunction[] = [
-  { name: 'fetch', argIndex: 1, option: 'signal' },
-  { name: 'setTimeout', module: 'node:timers/promises', argIndex: 2, option: 'signal' },
-  { name: 'request', module: 'node:http', option: 'signal' },
-  { name: 'request', module: 'node:https', option: 'signal' },
-  { name: 'send', member: true, argIndex: 1, option: 'abortSignal' },
-];
+export const DEFAULT_FUNCTIONS: readonly SignalFunction[] = Object.freeze([
+  Object.freeze({ name: 'fetch', argIndex: 1, option: 'signal' }),
+  Object.freeze({
+    name: 'setTimeout',
+    module: 'node:timers/promises',
+    argIndex: 2,
+    option: 'signal',
+  }),
+  Object.freeze({ name: 'request', module: 'node:http', option: 'signal' }),
+  Object.freeze({ name: 'request', module: 'node:https', option: 'signal' }),
+  Object.freeze({ name: 'send', member: true, argIndex: 1, option: 'abortSignal' }),
+]);
 
-/** Name shown in the report for a callee: the identifier, or the property of a member call. */
 function calleeName(callee: NodeRecord): string | undefined {
   if (callee['type'] === 'Identifier') return String(callee['name']);
   const property = callee['property'];
@@ -39,7 +45,6 @@ function calleeName(callee: NodeRecord): string | undefined {
 type Signal = NonNullable<ReturnType<typeof signalPlace>>;
 type FixInsertion = Extract<Insertion, { readonly kind: 'fix' }>;
 
-/** The suggestion that adds the signal and inserts it into the call. */
 function suggestion(signal: Signal, insertion: FixInsertion) {
   return {
     messageId: 'addSignal' as const,
@@ -50,110 +55,111 @@ function suggestion(signal: Signal, insertion: FixInsertion) {
   };
 }
 
-/** Requires cancellable calls inside an op or airlock callback to receive the run signal. */
-export const forwardSignalRule: YagniRule = defineYagniRule({
-  name: 'forward-signal',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          functions: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                name: { type: 'string' },
-                module: { type: 'string' },
-                member: { type: 'boolean' },
-                option: { enum: ['signal', 'abortSignal'] },
-                argIndex: { type: 'integer', minimum: 0 },
+const createForwardSignalRule = (): YagniRule =>
+  defineYagniRule({
+    name: 'forward-signal',
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            functions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  module: { type: 'string' },
+                  member: { type: 'boolean' },
+                  option: { enum: ['signal', 'abortSignal'] },
+                  argIndex: { type: 'integer', minimum: 0 },
+                },
+                required: ['name'],
+                additionalProperties: false,
               },
-              required: ['name'],
-              additionalProperties: false,
             },
           },
+          additionalProperties: false,
         },
-        additionalProperties: false,
+      ],
+      docs: {
+        description:
+          'Require cancellable calls inside an op or airlock callback to receive the run signal.',
       },
-    ],
-    docs: {
-      description:
-        'Require cancellable calls inside an op or airlock callback to receive the run signal.',
+      messages: messagesOf('forward-signal'),
     },
-    messages: messagesOf('forward-signal'),
-  },
-  defaultOptions: [{ functions: DEFAULT_FUNCTIONS }],
-  createOnce: (context) => {
-    let functions: readonly SignalFunction[] = DEFAULT_FUNCTIONS;
-    let names: CoreNames = new Map();
-    let wrappers: ReadonlySet<string> = new Set();
-    let imports: ReadonlyMap<string, ImportBinding> = new Map();
+    defaultOptions: [{ functions: DEFAULT_FUNCTIONS }],
+    createOnce: (context) => {
+      let functions: readonly SignalFunction[] = DEFAULT_FUNCTIONS;
+      let names: CoreNames = new Map();
+      let wrappers: ReadonlySet<string> = new Set();
+      let imports: ReadonlyMap<string, ImportBinding> = new Map();
 
-    const targetOf = (call: NodeRecord, callee: NodeRecord): SignalTarget | undefined => {
-      const listed = matchListed(callee, functions, imports);
-      if (listed !== undefined) return listed;
-      const services = getTypedServices(context);
-      const name = calleeName(callee);
-      return services === undefined || name === undefined
-        ? undefined
-        : typedTarget(services, asNode(call), name);
-    };
+      const targetOf = (call: NodeRecord, callee: NodeRecord): SignalTarget | undefined => {
+        const listed = matchListed(callee, functions, imports);
+        if (listed !== undefined) return listed;
+        const services = getTypedServices(context);
+        const name = calleeName(callee);
+        return services === undefined || name === undefined
+          ? undefined
+          : typedTarget(services, asNode(call), name);
+      };
 
-    const scopeOf = (call: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        call as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
-    const check = (node: Node): void => {
-      const call = asRecord(node);
-      const callee = call['callee'];
-      if (!isRecord(callee)) return;
-      const place = placeFunction(call, names, wrappers);
-      if (place === undefined) return;
-      const target = targetOf(call, callee);
-      if (target === undefined) return;
-      const source = context.sourceCode.text;
-      const signal = signalPlace(place, names, source);
-      const insertion =
-        signal === undefined ? undefined : planInsertion(call, target, signal.valueText, source);
-      if (insertion?.kind === 'valid') return;
-      context.report({
-        node,
-        messageId: 'missingSignal',
-        data: { name: target.name },
-        ...suggestFor(call, place, signal, insertion),
-      });
-    };
-
-    const suggestFor = (
-      call: NodeRecord,
-      place: ReturnType<typeof placeFunction>,
-      signal: Signal | undefined,
-      insertion: Insertion | undefined,
-    ) => {
-      if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
-      if (isShadowed(scopeOf(call), place, signal.guardName, signal.adds)) return {};
-      return { suggest: [suggestion(signal, insertion)] };
-    };
-
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly functions: readonly SignalFunction[] }]>(
-          context,
-          [{ functions: DEFAULT_FUNCTIONS }],
+      const check = (node: Node): void => {
+        const call = asRecord(node);
+        const callee = call['callee'];
+        if (!isRecord(callee)) return;
+        const place = placeFunction(call, names, wrappers, (candidate) =>
+          isAirlockCallee(context, names, candidate),
         );
-        functions = options.functions;
-      },
-      Program(program: Node): void {
-        names = coreNames(program);
-        wrappers = airlockWrappers(program, names);
-        const body = asRecord(program)['body'];
-        imports = importBindings(Array.isArray(body) ? (body as readonly unknown[]) : []);
-      },
-      CallExpression: check,
-    };
-  },
-});
+        if (place === undefined) return;
+        const target = targetOf(call, callee);
+        if (target === undefined) return;
+        const source = context.sourceCode.text;
+        const signal = signalPlace(place, names, source);
+        const insertion =
+          signal === undefined ? undefined : planInsertion(call, target, signal.valueText, source);
+        if (insertion?.kind === 'valid') return;
+        context.report({
+          node,
+          messageId: 'missingSignal',
+          data: { name: target.name },
+          ...suggestFor(call, place, signal, insertion),
+        });
+      };
+
+      const suggestFor = (
+        call: NodeRecord,
+        place: ReturnType<typeof placeFunction>,
+        signal: Signal | undefined,
+        insertion: Insertion | undefined,
+      ) => {
+        if (insertion?.kind !== 'fix' || signal === undefined || place === undefined) return {};
+        if (isShadowed(scopeAt(context.sourceCode, call), place, signal.guardName, signal.adds))
+          return {};
+        return { suggest: [suggestion(signal, insertion)] };
+      };
+
+      return {
+        before(): void {
+          const [options] = readOptions<
+            readonly [{ readonly functions: readonly SignalFunction[] }]
+          >(context, [{ functions: DEFAULT_FUNCTIONS }]);
+          functions = options.functions;
+        },
+        Program(program: Node): void {
+          names = coreNames(program);
+          wrappers = airlockWrappers(program, names);
+          const body = asRecord(program)['body'];
+          imports = importBindings(listOf(body));
+        },
+        CallExpression: check,
+      };
+    },
+  });
+
+export const forwardSignalRule: YagniRule = Object.freeze(
+  withEslintCreate('forward-signal', createForwardSignalRule()),
+);

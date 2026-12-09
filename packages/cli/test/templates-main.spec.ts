@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { panic } from '@better-effect/core';
 import { afterAll, afterEach, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
 import type { Template } from '../src/generate.ts';
@@ -23,11 +24,11 @@ const HUNG_DEADLINE = 15_000;
 const HUNG_LIMIT = 10_000;
 
 function mainTemplate(): Template {
-  const found = (Object.entries(TEMPLATES) as ReadonlyArray<readonly [string, Template]>).find(
-    ([id]) => id === MAIN_ID,
-  );
-  if (found === undefined) throw new Error('no template for airlocks/main.ts');
-  return found[1];
+  return TEMPLATES[MAIN_ID];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 const PROBE = String.raw`
@@ -348,11 +349,49 @@ interface Probe {
   readonly constants: Readonly<Record<string, unknown>>;
 }
 
+const PROBE_KEYS: readonly string[] = [
+  'ok',
+  'config',
+  'busy',
+  'unmapped',
+  'nameless',
+  'broken',
+  'silentFailure',
+  'silentDefect',
+  'custom',
+  'reportedFailure',
+  'reportedFinal',
+  'term',
+  'interrupt',
+  'hangup',
+  'order',
+  'orderCode',
+  'hookThrows',
+  'disposedAfterHook',
+  'disposeThrows',
+  'badTimeouts',
+  'badCodes',
+  'sentinelRan',
+  'lowest',
+  'highest',
+  'okReportThrows',
+  'failureReportThrows',
+  'longBound',
+  'timersBefore',
+  'timersAfter',
+  'warnings',
+  'constants',
+];
+
+function isProbe(value: unknown): value is Probe {
+  return isRecord(value) && PROBE_KEYS.every((key) => key in value);
+}
+
 const NO_LISTENERS: Counts = { sigint: 0, sigterm: 0, sighup: 0 };
 
 let projectPromise: Promise<string> | undefined;
 
-function project(): Promise<string> {
+async function project(): Promise<string> {
   projectPromise ??= (async (): Promise<string> => {
     const dir = await makeProject({
       'probe.ts': PROBE,
@@ -363,7 +402,7 @@ function project(): Promise<string> {
     await linkWorkspace(dir, ['core']);
     return dir;
   })();
-  return projectPromise;
+  return await projectPromise;
 }
 
 async function typecheck(dir: string): Promise<{ code: number; output: string }> {
@@ -377,17 +416,19 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 let probePromise: Promise<Probe> | undefined;
 
-function probe(): Promise<Probe> {
+async function probe(): Promise<Probe> {
   probePromise ??= (async (): Promise<Probe> => {
     const ran = await realPorts.exec.run(
       process.execPath,
       ['--conditions=@better-effect/source', 'probe.ts'],
       await project(),
     );
-    if (ran.code !== 0) throw new Error(`probe failed (${String(ran.code)}): ${ran.stderr}`);
-    return JSON.parse(ran.stdout) as Probe;
+    if (ran.code !== 0)
+      return panic(new Error(`probe failed (${String(ran.code)}): ${ran.stderr}`));
+    const parsed: unknown = JSON.parse(ran.stdout);
+    return isProbe(parsed) ? parsed : panic(new Error('probe output has the wrong shape'));
   })();
-  return probePromise;
+  return await probePromise;
 }
 
 interface Ended {
@@ -400,29 +441,34 @@ interface Ended {
 
 const children = new Set<ChildProcess>();
 
-function runHung(dir: string, args: readonly string[]): Promise<Ended> {
-  return new Promise((resolve, reject) => {
+async function runHung(dir: string, args: readonly string[]): Promise<Ended> {
+  return await new Promise((resolve, reject) => {
     const started = performance.now();
     const child = spawn(
       process.execPath,
       ['--conditions=@better-effect/source', 'hung.ts', ...args],
-      { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] },
+      {
+        cwd: dir,
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: HUNG_DEADLINE,
+        killSignal: 'SIGKILL',
+      },
     );
     children.add(child);
     let stdout = '';
-    let overran = false;
-    const deadline = setTimeout(() => {
-      overran = true;
-      child.kill('SIGKILL');
-    }, HUNG_DEADLINE);
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
     });
     child.on('error', reject);
     child.on('close', (code, signal) => {
-      clearTimeout(deadline);
       children.delete(child);
-      resolve({ code, signal, stdout, overran, elapsed: performance.now() - started });
+      resolve({
+        code,
+        signal,
+        stdout,
+        overran: signal === 'SIGKILL',
+        elapsed: performance.now() - started,
+      });
     });
   });
 }
@@ -463,7 +509,8 @@ describe('templates-main', () => {
   it(
     '[PM-03] a missing or unknown exit-code name and missing deps are compile errors',
     async () => {
-      const base = JSON.parse(FIXTURE_TSCONFIG) as Record<string, unknown>;
+      const parsedBase: unknown = JSON.parse(FIXTURE_TSCONFIG);
+      const base = isRecord(parsedBase) ? parsedBase : {};
       const dir = await makeProject({
         'tsconfig.json': JSON.stringify({ ...base, include: ['airlocks', 'missing.ts'] }),
         'missing.ts': MISSING,

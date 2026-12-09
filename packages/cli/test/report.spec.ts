@@ -7,111 +7,10 @@ import {
   validateReport,
   writeReport,
 } from '../src/report.ts';
-import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
-import type { GeneratedNameRow } from '../src/report-sites.ts';
-import { loadMappingTable } from '../src/mapping-table.ts';
-import type { MappingTable } from '../src/mapping-table.ts';
-import type { SiteDraft } from '../src/types.ts';
-import type { MappingRow, MigrationReport, ReportParts, SiteInput } from '../src/report.ts';
+import type { MigrationReport, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
-
-const MAPPING: Readonly<Record<string, MappingRow>> = {
-  'Effect.sleep': {
-    group: 'MG-01',
-    outcome: 'exact',
-    confidence: 'high',
-    semantics: [],
-    decisions: [],
-    row: { id: 'packages/effect/Effect#sleep', ref: 'C08:10' },
-  },
-  'Effect.timeoutOrElse': {
-    group: 'MG-07',
-    outcome: 'inferred',
-    confidence: 'medium',
-    semantics: ['SP-04'],
-    decisions: ['D-05'],
-    row: { id: 'packages/effect/Effect#timeoutOrElse', ref: 'C08:20' },
-  },
-  'Effect.runFork': {
-    group: 'MG-13',
-    outcome: 'defaulted',
-    confidence: 'low',
-    semantics: [],
-    decisions: ['D-41'],
-    row: { id: 'packages/effect/Effect#runFork', ref: 'C08:30' },
-  },
-};
-
-const SLEEP: SiteInput = {
-  file: 'src/a.ts',
-  line: 3,
-  column: 5,
-  from: { module: 'Effect', name: 'sleep' },
-  to: { kind: 'better-effect', module: '@better-effect/core', name: 'sleep' },
-  key: 'Effect.sleep',
-};
-const TIMEOUT: SiteInput = {
-  file: 'src/a.ts',
-  line: 9,
-  column: 1,
-  from: { module: 'Effect', name: 'timeoutOrElse' },
-  to: { kind: 'airlock', module: 'airlocks/http.ts' },
-  key: 'Effect.timeoutOrElse',
-};
-const FORK: SiteInput = {
-  file: 'src/b.ts',
-  line: 2,
-  column: 1,
-  from: { module: 'Effect', name: 'runFork' },
-  to: { kind: 'native' },
-  key: 'Effect.runFork',
-  fallback: { kind: 'F1', reason: 'no equivalent runtime' },
-};
-
-function parts(overrides: Partial<ReportParts> = {}): ReportParts {
-  return {
-    tool: { version: '0.1.0', mappingsHash: 'abc123' },
-    startedAt: '2026-11-30T10:00:00.000Z',
-    finishedAt: '2026-11-30T10:00:05.000Z',
-    mode: 'default',
-    configHash: 'cfg1',
-    project: { root: '/p', tsconfig: 'tsconfig.json', gitBefore: 'aaa111' },
-    files: [
-      { file: 'src/a.ts', sha256Before: 'a0', sha256After: 'a1' },
-      { file: 'src/b.ts', sha256Before: 'b0', sha256After: 'b0' },
-      { file: 'src/c.ts', sha256Before: 'c0', sha256After: 'c0' },
-    ],
-    sites: [FORK, TIMEOUT, SLEEP],
-    mapping: MAPPING,
-    dependencies: {
-      added: [
-        {
-          name: '@better-effect/core',
-          version: '1.0.0',
-          licence: 'MIT',
-          published: '2026-11-01',
-          dev: false,
-          area: 'core',
-          sites: 2,
-          verifiedAt: '2026-11-30T09:59:00.000Z',
-          effectFree: true,
-        },
-      ],
-      removed: [{ name: 'effect', version: '4.1.4' }],
-    },
-    generated: { airlocks: ['airlocks/http.ts'], helpers: [] },
-    repairRounds: 1,
-    check: {
-      findings: [],
-      warnings: [],
-      clean: true,
-      progress: { files: 3, filesWithEffect: 0 },
-      exitCode: 0,
-    },
-    ...overrides,
-  };
-}
+import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
 
 const EXPECTED_MARKDOWN = [
   '# be-codemod migration report',
@@ -154,25 +53,24 @@ const EXPECTED_MARKDOWN = [
   '',
 ].join('\n');
 
-/** A fake Fs that keeps written files in a map. */
 function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
   const files = new Map<string, string>();
   const missing = (path: string): Error => new Error(`missing: ${path}`);
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       const text = files.get(path);
       return text === undefined ? Promise.reject(missing(path)) : Promise.resolve(text);
     },
-    writeText: (path, content) => {
+    writeText: async (path, content) => {
       if (failWrites) {
         return Promise.reject(new Error('disk full'));
       }
       files.set(path, content);
       return Promise.resolve();
     },
-    exists: (path) => Promise.resolve(files.has(path)),
-    list: () => Promise.resolve([]),
-    rename: (from, to) => {
+    exists: async (path) => Promise.resolve(files.has(path)),
+    list: async () => Promise.resolve([]),
+    rename: async (from, to) => {
       const text = files.get(from);
       if (text === undefined) {
         return Promise.reject(missing(from));
@@ -181,7 +79,7 @@ function memoryFs(failWrites = false): { fs: Fs; files: Map<string, string> } {
       files.set(to, text);
       return Promise.resolve();
     },
-    remove: (path) => {
+    remove: async (path) => {
       files.delete(path);
       return Promise.resolve();
     },
@@ -334,149 +232,5 @@ describe('report', () => {
     const report = buildReport(parts());
     const { fs } = memoryFs(true);
     await expect(writeReport('/p', report, portsWith(fs))).rejects.toThrow('disk full');
-  });
-});
-
-const DRAFT: SiteDraft = {
-  rule: 'migrate-run',
-  messageId: 'direct',
-  file: 'src/a.ts',
-  line: 3,
-  column: 7,
-  key: 'Effect.runPromise',
-  message: 'Effect.runPromise is run; see `run`',
-};
-
-const ROW_RUN: MappingRow = {
-  group: 'MG-01',
-  outcome: 'exact',
-  confidence: 'high',
-  semantics: ['SP-01'],
-  decisions: [],
-  target: '@better-effect/core',
-  introduces: ['run'],
-  row: { id: 'Effect.runPromise', ref: 'core.md' },
-};
-
-const ROW_PIPE: MappingRow = {
-  ...ROW_RUN,
-  target: 'platform',
-  introduces: [],
-  row: { id: 'Function.pipe', ref: '' },
-};
-
-const ROW_LOG: MappingRow = {
-  ...ROW_RUN,
-  group: 'MG-16',
-  introduces: ['consoleLogger'],
-  row: { id: 'Logger.layer', ref: '' },
-};
-
-const TABLE: MappingTable = {
-  hash: 'abc12345',
-  rows: new Map([
-    ['Effect.runPromise', ROW_RUN],
-    ['Function.pipe', ROW_PIPE],
-    ['Logger.layer', ROW_LOG],
-  ]),
-};
-
-const GENERATED: readonly GeneratedNameRow[] = [
-  { name: 'consoleLogger', module: 'src/migrated/log.ts', typeOnly: false },
-  { name: 'MigratedLogger', module: 'src/migrated/log.ts', typeOnly: true },
-];
-
-describe('[report sites from mapping rows] (T-1002)', () => {
-  it('[report-sites] a site takes group, outcome, confidence and target from the row of its key', () => {
-    const { site, row } = resolveSite(DRAFT, 'applied', TABLE, GENERATED);
-    expect(row).toEqual(ROW_RUN);
-    expect(row.group).not.toBe(UNMAPPED_GROUP);
-    expect(site.key).toBe('Effect.runPromise');
-    expect(site.from.module).toBe('Effect.runPromise');
-    expect(site.to).toEqual({ kind: 'better-effect', module: '@better-effect/core' });
-    expect(site.fallback).toBeUndefined();
-    expect([site.file, site.line, site.column]).toEqual(['src/a.ts', 3, 7]);
-  });
-
-  it('[report-sites] a row with target platform becomes a native site', () => {
-    const { site } = resolveSite({ ...DRAFT, key: 'Function.pipe' }, 'applied', TABLE, GENERATED);
-    expect(site.to.kind).toBe('native');
-  });
-
-  it('[report-sites] a site that introduces a generated name is a generated target and is counted', () => {
-    const draft: SiteDraft = { ...DRAFT, rule: 'migrate-logging', key: 'Logger.layer' };
-    const { site, row } = resolveSite(draft, 'applied', TABLE, GENERATED);
-    expect(site.to).toEqual({
-      kind: 'generated',
-      module: 'src/migrated/log.ts',
-      name: 'consoleLogger',
-    });
-    const report = buildReport({
-      ...parts(),
-      sites: [site],
-      mapping: { 'Logger.layer': row },
-      files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
-    });
-    expect(report.summary.byTarget.generated).toBe(1);
-    expect(report.summary.byGroup).toEqual({ 'MG-16': 1 });
-  });
-
-  it('[report-sites] a name no generated module provides keeps the package target', () => {
-    const { site } = resolveSite(DRAFT, 'applied', TABLE, []);
-    expect(site.to.kind).toBe('better-effect');
-    const typeOnly = resolveSite({ ...DRAFT, key: 'Logger.layer' }, 'applied', TABLE, [
-      { name: 'other', module: 'src/migrated/other.ts', typeOnly: false },
-    ]);
-    expect(typeOnly.site.to.kind).toBe('better-effect');
-  });
-
-  it('[report-sites] a residual draft keeps the group of its row and becomes an F3 fallback', () => {
-    const { site, row } = resolveSite(DRAFT, 'residual', TABLE, GENERATED);
-    expect(row.group).toBe('MG-01');
-    expect(site.to.module).toBe('@better-effect/core');
-    expect(site.fallback).toEqual({ kind: 'F3', reason: DRAFT.message });
-  });
-
-  it('[report-sites] a draft with no row is unmapped (invalid)', () => {
-    const applied = resolveSite({ ...DRAFT, key: 'Nope.nothing' }, 'applied', TABLE, GENERATED);
-    expect(applied.row.group).toBe(UNMAPPED_GROUP);
-    expect(applied.row.outcome).toBe('inferred');
-    expect(applied.row.row.id).not.toBe('');
-    expect(applied.site.fallback).toBeUndefined();
-    const residual = resolveSite({ ...DRAFT, key: undefined }, 'residual', TABLE, GENERATED);
-    expect(residual.row.group).toBe(UNMAPPED_GROUP);
-    expect(residual.row.outcome).toBe('fallback');
-    expect(residual.site.key).toBe('migrate-run/direct');
-    expect(residual.site.fallback?.kind).toBe('F3');
-  });
-
-  it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {
-    const draft: SiteDraft = {
-      rule: '',
-      messageId: '',
-      file: 'src/a.ts',
-      line: 0,
-      column: 0,
-      key: '',
-      message: '',
-    };
-    const { site, row } = resolveSite(draft, 'residual', TABLE, GENERATED);
-    expect(row.group).toBe(UNMAPPED_GROUP);
-    expect(site.key).not.toBe('');
-    expect(row.row.id).not.toBe('');
-    const report = buildReport({
-      ...parts(),
-      sites: [site],
-      mapping: { [site.key]: row },
-      files: [{ file: 'src/a.ts', sha256Before: 'a', sha256After: 'b' }],
-    });
-    expect(validateReport(report)).toEqual([]);
-  });
-
-  it('[report-sites] the lint table reaches the report with target and introduces', async () => {
-    const table = await loadMappingTable();
-    expect(table.rows.get('Effect.runPromise')?.target).toBe('@better-effect/core');
-    expect(table.rows.get('Effect.runPromise')?.introduces).toContain('run');
-    expect(table.rows.get('Function.pipe')?.target).toBe('platform');
   });
 });

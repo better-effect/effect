@@ -1,12 +1,8 @@
-import { airlock, unwrap } from '@better-effect/core';
+import { airlock, panic } from '@better-effect/core';
 import type { Airlock, Op } from '@better-effect/core';
 
-function crash(thrown: unknown): never {
-  return unwrap<never, never>({ kind: 'defect', defect: thrown });
-}
-
 const guard: Airlock<never> = Object.freeze(
-  airlock<never>({ classify: crash, retryOnError: false }),
+  airlock<never>({ classify: panic, retryOnError: false }),
 );
 
 async function untilAborted<T>(
@@ -27,5 +23,5 @@ async function untilAborted<T>(
 }
 
 export function guarded<A>(call: () => A | PromiseLike<A>): Op<Awaited<A>> {
-  return guard((signal) => untilAborted(signal, call()));
+  return guard(async (signal): Promise<Awaited<A>> => await untilAborted(signal, call()));
 }

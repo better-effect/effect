@@ -1,18 +1,18 @@
-// run: the only runner; it never rejects and resolves a Result (ok, failure, defect or aborted).
 import { joinable } from './internal/join.ts';
 import { settle } from './outcome.ts';
 import type { Result } from './result.ts';
-import type { Op, RunArgs, RunContext } from './types.ts';
+import type { Op, RunContext } from './types.ts';
 
-export async function run<A, E, R>(
-  target: Op<A, E, R>,
-  ...args: RunArgs<R>
-): Promise<Result<A, E>> {
-  const [deps, ctx] = args as unknown as readonly [R | undefined, RunContext | undefined];
-  // Without a host sink, detached work is joined: the run resolves after it has settled.
+export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+export async function run(
+  target: Op<unknown, unknown, object>,
+  deps?: object | null,
+  ctx?: RunContext,
+): Promise<Result<unknown, unknown>> {
   const joined = joinable(ctx);
   try {
-    const result = await settle(target)((deps ?? {}) as R, joined.ctx);
+    const result = await settle(target)(deps ?? {}, joined.ctx);
     if (result.kind === 'ok') {
       return result.value;
     }

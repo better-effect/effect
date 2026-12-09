@@ -1,31 +1,27 @@
-// scope: a region that owns concurrent children, ends them by one rule and reports one ending.
 /* eslint-disable @typescript-eslint/no-empty-object-type -- {} is the empty deps default */
+import { panic } from './panic.ts';
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
 import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { settle } from './outcome.ts';
 import { ok, unwrap } from './result.ts';
-import type { OpResult, Result } from './result.ts';
+import type { Ok, OpResult, Result } from './result.ts';
 import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
 
-/** What a scope does with its children when its body returns, and how long it waits for aborted ones. */
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
   readonly abandonAfter?: number;
 }
 
-/** The exit rule of a scope that is given no `onExit`. */
 export const DEFAULT_ON_EXIT = 'abort';
 
-/** The wait on aborted children, in milliseconds, of a scope that is given no `abandonAfter`: no limit. */
 export const DEFAULT_ABANDON_AFTER: number = Infinity;
 
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
-/** The defect of a scope that stopped waiting for aborted children; it is never one of an op's typed errors. */
-// eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
+// oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
   readonly names: readonly string[];
@@ -38,18 +34,15 @@ export class AbandonedWork extends Error {
   }
 }
 
-type AnyRun = Op<unknown, unknown, unknown>;
-type Body = (s: Scope<unknown, unknown>) => Promise<unknown>;
-
 const NOTHING = (): void => undefined;
 
-async function runScope(
-  body: Body,
+async function runScope<A, E, R>(
+  body: (s: Scope<E, R>) => Promise<A>,
   join: boolean,
   abandonAfter: number,
-  deps: unknown,
+  deps: R,
   ctx: RunContext | undefined,
-): Promise<OpResult<unknown, unknown>> {
+): Promise<OpResult<A, E>> {
   const caller = ctx?.signal;
   caller?.throwIfAborted();
   const { clock } = resolveContext(ctx);
@@ -59,11 +52,10 @@ async function runScope(
   const running = new Map<number, string>();
   const pending = new Set<Promise<unknown>>();
   const keyed = new Map<PropertyKey, AbortController>();
-  const observed: ObservedEnding[] = [];
+  const observed: ObservedEnding<E>[] = [];
   let spawned = 0;
   let closed = false;
 
-  // The scope's own fail-fast and exit abort: children see the triggering value as their reason.
   const halt = (reason: unknown): void => {
     if (!scopeSignal.aborted) {
       controller.abort(reason);
@@ -74,16 +66,15 @@ async function runScope(
       await Promise.all(pending);
     }
   };
-  const endedTask = (reason: unknown, own: AbortController): Task<never, unknown> => ({
+  const endedTask = (reason: unknown, own: AbortController): Task<never, never> => ({
     done: Promise.resolve({ kind: 'aborted', reason }),
     abort: (why) => {
       own.abort(why);
     },
   });
 
-  const handle: Scope<unknown, unknown> = {
-    spawn<A>(op: Op<A, unknown, unknown>, options?: SpawnOptions): Task<A, unknown> {
-      const target = op as AnyRun;
+  const handle: Scope<E, R> = {
+    spawn<B>(target: Op<B, E, R>, options?: SpawnOptions): Task<B, E> {
       const index = spawned;
       spawned += 1;
       const own = new AbortController();
@@ -102,7 +93,7 @@ async function runScope(
         keyed.set(key, own);
       }
       running.set(index, target.name === '' ? String(index) : target.name);
-      const done: Promise<Result<unknown, unknown>> = settle(target)(deps, {
+      const done: Promise<Result<B, E>> = settle(target)(deps, {
         ...ctx,
         signal,
       }).then((outcome) => {
@@ -123,7 +114,7 @@ async function runScope(
       });
       pending.add(done);
       return {
-        done: done as Promise<Result<A, unknown>>,
+        done,
         abort: (reason) => {
           own.abort(reason);
         },
@@ -139,7 +130,6 @@ async function runScope(
     signal: scopeSignal,
   };
 
-  // The wait on children that do not stop starts when the abort starts.
   const stop = new AbortController();
   const abandoned = new Promise<AbandonedWork | undefined>((resolve) => {
     if (abandonAfter === Infinity) {
@@ -158,10 +148,10 @@ async function runScope(
     );
   });
 
-  let value: unknown;
+  let produced: Ok<A> | undefined;
   const finished = (async (): Promise<undefined> => {
     try {
-      value = await body(handle);
+      produced = ok(await body(handle));
       if (!join) {
         halt(new DOMException('the scope body has returned', 'AbortError'));
       }
@@ -192,8 +182,8 @@ async function runScope(
   if (isAborted(caller)) {
     endings.push({ kind: 'aborted', value: caller?.reason });
   }
-  if (endings.length === 0) {
-    return ok(value);
+  if (endings.length === 0 && produced !== undefined) {
+    return produced;
   }
   return endWith(ctx, endings);
 }
@@ -202,7 +192,6 @@ function isAbandonAfter(value: unknown): value is number {
   return typeof value === 'number' && value > 0;
 }
 
-/** Builds an op whose body owns the children it spawns: they all end before the op does, by one rule. */
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
@@ -210,11 +199,10 @@ export function scope<A, E = never, R = {}>(
   const exit: unknown = options?.onExit ?? DEFAULT_ON_EXIT;
   const after: unknown = options?.abandonAfter ?? DEFAULT_ABANDON_AFTER;
   if (exit !== 'abort' && exit !== 'join') {
-    throw new RangeError(INVALID_ON_EXIT_MESSAGE);
+    return panic(new RangeError(INVALID_ON_EXIT_MESSAGE));
   }
   if (!isAbandonAfter(after)) {
-    throw new RangeError(INVALID_ABANDON_AFTER_MESSAGE);
+    return panic(new RangeError(INVALID_ABANDON_AFTER_MESSAGE));
   }
-  return ((deps: unknown, ctx?: RunContext) =>
-    runScope(body as unknown as Body, exit === 'join', after, deps, ctx)) as unknown as Op<A, E, R>;
+  return async (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
 }

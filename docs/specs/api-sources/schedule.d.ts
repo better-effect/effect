@@ -22,7 +22,7 @@
  * package. Their API was decided 1 Dec (DL-101, Q-API-schedule-11), with breaker defaults (DL-89)
  * and a flat limiter error (DL-86); they are declared in section 9 below.
  */
-import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, NamedError, ValueOf, Idempotent } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, Intersect, NameOf, NamedError, ValueOf, Idempotent } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -143,9 +143,9 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
 
 /** Which typed failures may be retried: one failure name, a list of names, or a predicate. Default: every typed failure. */
 export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
-  | ((error: E) => boolean | PromiseLike<boolean>);
+  | (unknown extends E ? string : NameOf<E>)
+  | readonly (unknown extends E ? string : NameOf<E>)[]
+  | ((error: unknown extends E ? never : E) => boolean | PromiseLike<boolean>);
 
 /** `delay` (constant ms) or `policy`, never both. */
 export type Spacing<E, A> =
@@ -257,7 +257,7 @@ export type StepDeps<R> = Partial<R> | ((signal: AbortSignal) => PromiseLike<Par
 
 /** One step of a `fallback`: deps to put in front of the caller's, and the retry rules of that step. */
 export type FallbackStep<A, E, R> = Spacing<E, A> & {
-  readonly deps?: StepDeps<R>;
+  readonly deps?: [R] extends [never] ? object : StepDeps<R>;
   /** Retries inside this step (⚑ D-52 / Q-B-coreother02-06). Default 0: one run. */
   readonly times?: number;
   readonly retryOnError?: RetryOnError<E>;

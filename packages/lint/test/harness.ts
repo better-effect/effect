@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from '@rstest/core';
@@ -8,14 +9,12 @@ import { RuleTester as OxlintRuleTester } from 'oxlint/plugins-dev';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../src/kit/create-rule.ts';
 
-/** Directory of the typed-fixture project (strict tsconfig plus module shims). */
 export const TYPED_FIXTURE_DIR: string = join(
   dirname(fileURLToPath(import.meta.url)),
   'fixtures',
   'typed',
 );
 
-/** A source text a rule must accept. */
 export interface ValidCase {
   readonly name?: string;
   readonly code: string;
@@ -23,31 +22,24 @@ export interface ValidCase {
   readonly filename?: string;
 }
 
-/** A source text a rule must report, optionally with the fixed output. */
 export interface InvalidCase extends ValidCase {
-  /** Expected diagnostics by message id (count is `errors.length`). */
   readonly errors: ReadonlyArray<{
     readonly messageId: string;
     readonly data?: Record<string, unknown>;
   }>;
-  /** Expected output after one fix pass; omit when the rule only reports or suggests. */
   readonly output?: string | null;
-  /** True when the output legitimately still contains a diagnostic of this rule (needs more passes). */
   readonly followUp?: boolean;
 }
 
-/** One case table shared by every host. */
 export interface RuleCases {
   readonly valid: readonly ValidCase[];
   readonly invalid: readonly InvalidCase[];
 }
 
-/** Harness options. */
 export interface RunOptions {
-  /** Hosts to run; `oxlint` is skipped for typed tables (oxlint has no type information). */
   readonly hosts: ReadonlyArray<'eslint' | 'oxlint'>;
-  /** Typed table: ESLint runs with `projectService` against the typed fixture project. */
   readonly typed?: boolean;
+  readonly cwd?: string;
 }
 
 function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: InvalidCase[] } {
@@ -73,11 +65,37 @@ function withIdempotency(cases: RuleCases): { valid: ValidCase[]; invalid: Inval
   return { valid, invalid: [...cases.invalid] };
 }
 
+export const isRuleModule = (value: unknown): value is Rule.RuleModule =>
+  typeof value === 'object' && value !== null && 'create' in value;
+
+type EslintSuite = Parameters<EslintRuleTester['run']>[2];
+type OxlintSuite = Parameters<OxlintRuleTester['run']>[2];
+
+const isSuiteLike = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'valid' in value && 'invalid' in value;
+const isEslintSuite = (value: unknown): value is EslintSuite => isSuiteLike(value);
+const isOxlintSuite = (value: unknown): value is OxlintSuite => isSuiteLike(value);
+
+function freshPerFile(name: string, make: () => YagniRule): YagniRule {
+  const { meta } = make();
+  return {
+    ...(meta === undefined ? {} : { meta }),
+    create(context) {
+      const plugin = eslintCompatPlugin({
+        meta: { name: 'better-effect-lint-fresh' },
+        rules: { [name]: make() },
+      });
+      const compat = plugin.rules[name];
+      if (compat === undefined || compat.create === undefined) return {};
+      return compat.create(context);
+    },
+  };
+}
+
 function typedFilename(candidate: { readonly filename?: string }): string {
   return candidate.filename ?? join(TYPED_FIXTURE_DIR, 'file.ts');
 }
 
-/** Host-facing copy of an invalid case: `followUp` is harness-only metadata and ESLint rejects unknown keys. */
 function forHost(entry: InvalidCase): Omit<InvalidCase, 'followUp' | 'errors'> & {
   errors: InvalidCase['errors'][number][];
 } {
@@ -91,16 +109,13 @@ function forHost(entry: InvalidCase): Omit<InvalidCase, 'followUp' | 'errors'> &
   };
 }
 
-/**
- * Runs one case table under the ESLint RuleTester and the oxlint RuleTester, both bound to rstest, and adds
- * an idempotency valid case for every invalid case that has a string output (D-YE-05).
- */
 export function runRuleCases(
   name: string,
-  rule: YagniRule,
+  subject: YagniRule | (() => YagniRule),
   cases: RuleCases,
   options: RunOptions,
 ): void {
+  const rule = typeof subject === 'function' ? freshPerFile(name, subject) : subject;
   const { valid, invalid } = withIdempotency(cases);
   const typed = options.typed === true;
 
@@ -112,7 +127,8 @@ export function runRuleCases(
       meta: { name: 'better-effect-lint-harness' },
       rules: { [name]: rule },
     });
-    const eslintRule = plugin.rules[name] as unknown as Rule.RuleModule;
+    const eslintRule = plugin.rules[name];
+    assert(isRuleModule(eslintRule), `${name} has no create function`);
     const tester = new EslintRuleTester({
       languageOptions: {
         parser: tseslint.parser,
@@ -126,13 +142,15 @@ export function runRuleCases(
           : {}),
       },
     });
-    tester.run(`${name} (eslint)`, eslintRule, {
+    const suite: unknown = {
       valid: valid.map((entry) => (typed ? { ...entry, filename: typedFilename(entry) } : entry)),
       invalid: invalid.map((entry) => ({
         ...forHost(entry),
         ...(typed ? { filename: typedFilename(entry) } : {}),
       })),
-    } as Parameters<EslintRuleTester['run']>[2]);
+    };
+    assert(isEslintSuite(suite), 'the eslint suite has no valid and invalid lists');
+    tester.run(`${name} (eslint)`, eslintRule, suite);
   }
 
   if (options.hosts.includes('oxlint') && !typed) {
@@ -142,10 +160,10 @@ export function runRuleCases(
     const tester = new OxlintRuleTester({
       eslintCompat: true,
       languageOptions: { parserOptions: { lang: 'ts' } },
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     });
-    tester.run(`${name} (oxlint)`, rule, {
-      valid,
-      invalid: invalid.map(forHost),
-    } as Parameters<OxlintRuleTester['run']>[2]);
+    const suite: unknown = { valid, invalid: invalid.map(forHost) };
+    assert(isOxlintSuite(suite), 'the oxlint suite has no valid and invalid lists');
+    tester.run(`${name} (oxlint)`, rule, suite);
   }
 }
