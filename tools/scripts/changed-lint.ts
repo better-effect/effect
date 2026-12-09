@@ -16,6 +16,7 @@ import {
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { RULE_HINTS, changedBlocks, changedSet, repoRows } from './changed-lint-rules.ts';
 import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
@@ -73,13 +74,13 @@ function baseOf(args: readonly string[]): string | undefined {
 }
 
 async function load(file: string): Promise<unknown> {
-  const reportUnloaded = (status: number): void => {
+  const onExit = (status: number): void => {
     writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
     if (status === 0) process.exitCode = EXIT_SETUP;
   };
-  process.once('exit', reportUnloaded);
+  process.once('exit', onExit);
   const loaded: unknown = await import(pathToFileURL(file).href);
-  process.off('exit', reportUnloaded);
+  process.off('exit', onExit);
   return loaded;
 }
 
@@ -132,10 +133,11 @@ async function configOf(root: string): Promise<Configured> {
   const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
   const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
   const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
+  const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    config: [...base, ...changed],
-    listedConfig: [...base, ...listed],
+    config: [...base, ...changed, ...directives],
+    listedConfig: [...base, ...listed, ...directives],
   };
 }
 

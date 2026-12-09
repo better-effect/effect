@@ -14,7 +14,6 @@ interface FakeExec {
   readonly calls: readonly Call[];
 }
 
-/** An `exec` port that records each call and answers with a result, or rejects with an error. */
 function fakeExec(answer: ExecResult | Error): FakeExec {
   const calls: Call[] = [];
   const exec: Exec = {
