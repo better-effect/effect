@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { build } from 'esbuild';
 import { gzip } from 'pako';
@@ -61,7 +61,7 @@ export async function parseBudgets(
 ): Promise<Result<ReadonlyMap<string, SizeBudget>, SizeCheckError>> {
   const parsed = await parseJson(text, 'size budgets');
   if (parsed.kind === 'failure') return usageError('invalid size budgets: not valid JSON');
-  if (parsed.kind !== 'ok') return unreachable(parsed.kind);
+  if (parsed.kind !== 'ok') return panic(causeOf(parsed));
   if (!isRecord(parsed.value)) return usageError('invalid size budgets: expected an object');
   const budgets = new Map<string, SizeBudget>();
   for (const [project, value] of Object.entries(parsed.value)) {
@@ -209,7 +209,7 @@ const program = (args: readonly string[], cwd: string): Op<number, SizeFailure> 
   op<{ errors: SizeFailure }>('size-check')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

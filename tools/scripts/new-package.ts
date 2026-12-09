@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readText } from './airlocks/script-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
@@ -427,7 +427,7 @@ const program = (args: readonly string[], cwd: string): Op<number, ScaffoldFailu
   op<{ errors: ScaffoldFailure }>('new-package')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
