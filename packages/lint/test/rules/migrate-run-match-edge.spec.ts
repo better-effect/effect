@@ -2,6 +2,7 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateRunRule } from '../../src/rules/migrate-run.ts';
+import { noNonexhaustiveSwitchRule } from '../../src/rules/no-nonexhaustive-switch.ts';
 
 const HEADER = "import { Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
@@ -42,8 +43,11 @@ const WORKER_AFTER = lines(
   '        const error = result.error;',
   '        return toErrorResponse(error, headers);',
   '      }',
-  '      default:',
+  "      case 'defect':",
+  "      case 'aborted':",
   '        return panic(causeOf(result));',
+  '      default:',
+  '        return result satisfies never;',
   '    }',
   '  } catch (error) {',
   '    return toErrorResponse(toInternalServerError(error), headers);',
@@ -58,8 +62,11 @@ const REF_AFTER = lines(
   '      return render(result.value);',
   "    case 'failure':",
   '      return renderError(result.error);',
-  '    default:',
+  "    case 'defect':",
+  "    case 'aborted':",
   '      return panic(causeOf(result));',
+  '    default:',
+  '      return result satisfies never;',
   '  }',
 );
 
@@ -133,8 +140,11 @@ const invalid: InvalidCase[] = [
         '      return render(result2.value);',
         "    case 'failure':",
         '      return renderError(result2.error);',
-        '    default:',
+        "    case 'defect':",
+        "    case 'aborted':",
         '      return panic(causeOf(result2));',
+        '    default:',
+        '      return result2 satisfies never;',
         '  }',
         '}',
       ),
@@ -164,8 +174,11 @@ const invalid: InvalidCase[] = [
         '      return render(result.value);',
         "    case 'failure':",
         '      return renderError(result.error);',
-        '    default:',
+        "    case 'defect':",
+        "    case 'aborted':",
         '      return panicOp(causeOfOp(result));',
+        '    default:',
+        '      return result satisfies never;',
         '  }',
         '}',
       ),
@@ -225,3 +238,23 @@ const invalid: InvalidCase[] = [
 ];
 
 runRuleCases('migrate-run', migrateRunRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+const migratedStaysClean: ValidCase[] = [
+  {
+    name: '[migrate-run][T-1596] the migrated worker edge helper passes no-nonexhaustive-switch',
+    code: withHeader(WORKER_AFTER),
+    filename: FILE,
+  },
+  {
+    name: '[migrate-run][T-1596] the migrated handler by reference passes no-nonexhaustive-switch',
+    code: withHeader(lines('export async function handle(id: string) {', REF_AFTER, '}')),
+    filename: FILE,
+  },
+];
+
+runRuleCases(
+  'no-nonexhaustive-switch',
+  noNonexhaustiveSwitchRule,
+  { valid: migratedStaysClean, invalid: [] },
+  { hosts: ['eslint', 'oxlint'] },
+);

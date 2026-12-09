@@ -198,8 +198,11 @@ export function matchEdgeRewrite(
     `${indent}switch (${result}.kind) {`,
     ...caseLines('ok', handlers.ok, result, inner),
     ...caseLines('failure', handlers.failure, result, inner),
-    `${inner}default:`,
+    `${inner}case 'defect':`,
+    `${inner}case 'aborted':`,
     `${inner}${INDENT}return ${env.emitted('panic')}(${env.emitted('causeOf')}(${result}));`,
+    `${inner}default:`,
+    `${inner}${INDENT}return ${result} satisfies never;`,
     `${indent}}`,
   ].join('\n');
   return { range: rangeOf(statement), text };
