@@ -32,17 +32,31 @@ const AIRLOCK_FINDING = finding(AIRLOCK_RULE);
 
 const OTHER_FINDING = finding('@better-effect/no-effect-imports');
 
-const world = (...names: readonly string[]) =>
+const GIT_FOLDER_ENTRY = [`${ROOT}/.git/HEAD`, 'ref: refs/heads/main'] as const;
+
+const GIT_FILE_ENTRY = [`${ROOT}/.git`, 'gitdir: /elsewhere/.git/worktrees/linked'] as const;
+
+const worldWith = (gitEntry: readonly [string, string], names: readonly string[]) =>
   fakeWorld({
     files: Object.fromEntries([
-      [`${ROOT}/.git/HEAD`, 'ref: refs/heads/main'],
+      gitEntry,
       ...names.map((name) => [`${ROOT}/${name}`, '{}'] as const),
     ]),
   });
 
+const world = (...names: readonly string[]) => worldWith(GIT_FOLDER_ENTRY, names);
+
 describe('the companion files of a rule', () => {
   it('[AGC-01] an airlock finding returns the project config and the kernel helper when both exist', async () => {
     const { ports } = world(SPEC_CONFIG, HELPER);
+    expect(await companionsOf([AIRLOCK_FINDING], PROJECT, ports)).toStrictEqual([
+      HELPER,
+      SPEC_CONFIG,
+    ]);
+  });
+
+  it('[AGC-01] a repository root whose .git entry is a file of a linked worktree still finds the kernel helper', async () => {
+    const { ports } = worldWith(GIT_FILE_ENTRY, [SPEC_CONFIG, HELPER]);
     expect(await companionsOf([AIRLOCK_FINDING], PROJECT, ports)).toStrictEqual([
       HELPER,
       SPEC_CONFIG,
