@@ -1,3 +1,4 @@
+import { panic } from '../panic.ts';
 import { err } from '../result.ts';
 import type { OpResult } from '../result.ts';
 import type { RunContext } from '../types.ts';
@@ -50,5 +51,5 @@ export function endWith<E>(
   if (combined.kind === 'failure') {
     return err(combined.value);
   }
-  throw combined.value;
+  return panic(combined.value);
 }

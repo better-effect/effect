@@ -10,7 +10,7 @@ A pickable `stage:plan-review` issue (every `Depends on` issue closed).
 
 ## Pick and claim
 
-Pick as in the runbooks README (DL-254 order: open PRs first, then `priority:P0` → `P3`, then `Depends on`, then age). Claim `claim/plan-review-<n>`. Round: runbooks README.
+Pick as in the runbooks README (DL-254 order: `priority:hotfix` first, then open PRs, then `priority:P0` → `P3`, then `Depends on`, then age). Claim `claim/plan-review-<n>`. Round: runbooks README.
 
 ## Steps
 
