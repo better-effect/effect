@@ -1,8 +1,12 @@
+import {
+  casing,
+  checkRepository,
+  publicEntries,
+  publicNames,
+  readPublicApi,
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, PublicApi } from '@better-effect/tools-lint-api';
 import { expect } from '@rstest/core';
-import { checkRepository, publicEntries, readPublicApi } from '../../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../../lint-api.ts';
-import { casing } from '../../lint-api/casing.ts';
-import { publicNames } from '../../lint-api-casing-names.ts';
 import { createFixtureRoot } from './lint-api-root.ts';
 import { SOURCES } from './lint-api-sources.ts';
 

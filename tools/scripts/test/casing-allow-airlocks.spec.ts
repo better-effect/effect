@@ -4,13 +4,19 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { CASING_ALLOW_FILE } from '@better-effect/tools-lint-api';
+import type { CasingException } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { CASING_ALLOW_FILE } from '../lint-api-casing-allow.ts';
-import type { CasingException } from '../lint-api-casing-allow.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
 
-const READER_PATH = path.resolve(import.meta.dirname, '../lint-api-casing-allow.ts');
-const DOOR_PATH = path.resolve(import.meta.dirname, '../airlocks/casing-allow-io.ts');
+const READER_PATH = path.resolve(
+  import.meta.dirname,
+  '../../../packages/tools/lint-api/src/lint-api-casing-allow.ts',
+);
+const DOOR_PATH = path.resolve(
+  import.meta.dirname,
+  '../../../packages/tools/lint-api/src/airlocks/casing-allow-io.ts',
+);
 const ERROR_NAME = 'CasingAllowError';
 const UNREADABLE_TEXT = 'cannot be read as JSON';
 const NO_FAILURE_NAME = 'no failure';

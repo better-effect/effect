@@ -1,16 +1,18 @@
 import path from 'node:path';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
   checkRepository,
   formatFinding,
+  noNegativeOption,
+  optionMembers,
   publicEntries,
   readPublicApi,
-} from '../lint-api.ts';
-import type { ApiFinding, PublicApi } from '../lint-api.ts';
-import { noNegativeOption, optionMembers } from '../lint-api/no-negative-option.ts';
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, PublicApi } from '@better-effect/tools-lint-api';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { containing } from './support/lint-api-spec-helpers.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -163,11 +165,7 @@ describe('lint-api/no-negative-option', () => {
       const names = new Set(optionMembers(apiOf(REPO_ROOT)).map((member) => member.name));
       expect(names.size).toBeGreaterThanOrEqual(OPTION_NAMES_AT_LEAST);
       expect([...names]).toEqual(
-        expect.arrayContaining([
-          'MemoOptions.capacity',
-          'SleepOptions.signal',
-          'TimeoutOptions.orElse',
-        ]),
+        containing(['MemoOptions.capacity', 'SleepOptions.signal', 'TimeoutOptions.orElse']),
       );
     },
     CHECK_TIMEOUT_MS,

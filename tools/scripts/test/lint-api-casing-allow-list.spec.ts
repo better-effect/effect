@@ -1,6 +1,11 @@
+import {
+  API_RULES,
+  casing,
+  checkCasing,
+  checkRepository,
+  formatFinding,
+} from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { API_RULES, checkRepository, formatFinding } from '../lint-api.ts';
-import { casing, checkCasing } from '../lint-api/casing.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -11,9 +16,10 @@ import {
   placesOf,
 } from './support/lint-api-casing.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { containing } from './support/lint-api-spec-helpers.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
-const LIST = 'tools/scripts/lint-api-casing-allow.json';
+const LIST = 'packages/tools/lint-api/lint-api-casing-allow.json';
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 const SAMPLE_WARNING =
   'lint:api/casing warning: packages/demo/src/index.ts AiFailure is excepted until 9999-12-31: fixture reason';
@@ -129,9 +135,7 @@ describe('lint:api/casing allow list', () => {
       expect(checkRepository(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
       const names = namesOf(REPO_ROOT);
       expect(names.length).toBeGreaterThanOrEqual(500);
-      expect(names).toEqual(
-        expect.arrayContaining(['run', 'retry', 'wire', 'fakeClock', 'ExitCode.OK']),
-      );
+      expect(names).toEqual(containing(['run', 'retry', 'wire', 'fakeClock', 'ExitCode.OK']));
     },
     CHECK_TIMEOUT_MS,
   );

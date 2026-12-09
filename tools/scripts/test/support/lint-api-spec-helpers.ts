@@ -1,14 +1,15 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { expect } from '@rstest/core';
 import { settleSync, unreachable } from '@better-effect/core';
-import ts from 'typescript';
 import type {
   ApiCheckReport,
   ApiFinding,
   ApiRule,
   PublicApi,
   PublicSignature,
-} from '../../lint-api.ts';
+} from '@better-effect/tools-lint-api';
+import ts from 'typescript';
 import { createFixtureRoot } from './lint-api-root.ts';
 import type { FixturePackage } from './lint-api-root.ts';
 
@@ -115,10 +116,19 @@ function readRecord(file: string): Readonly<Record<string, unknown>> {
   return isRecord(parsed) ? parsed : unreachable(`${file} is not an object`);
 }
 
-export function emittedFunctions(source: string): readonly string[] {
+export function baseCompilerOptions(): ts.CompilerOptions {
   const config: unknown = readRecord(path.join(REPO_ROOT, 'tsconfig.base.json'))['compilerOptions'];
-  const { options } = ts.convertCompilerOptionsFromJson(config, REPO_ROOT);
-  const emitted = ts.transpileDeclaration(source, { compilerOptions: options, fileName: 'a.ts' });
+  return ts.convertCompilerOptionsFromJson(config, REPO_ROOT).options;
+}
+
+export const containing = (items: readonly unknown[]): unknown =>
+  expect.arrayContaining([...items]);
+
+export function emittedFunctions(source: string): readonly string[] {
+  const emitted = ts.transpileDeclaration(source, {
+    compilerOptions: baseCompilerOptions(),
+    fileName: 'a.ts',
+  });
   return emitted.outputText
     .split('\n')
     .filter((line) => line.startsWith('export declare function'));

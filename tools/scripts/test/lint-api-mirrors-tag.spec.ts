@@ -1,7 +1,11 @@
 import path from 'node:path';
+import {
+  API_RULES,
+  checkRepository,
+  formatFinding,
+  mirrorsTag,
+} from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, checkRepository, formatFinding } from '../lint-api.ts';
-import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import {

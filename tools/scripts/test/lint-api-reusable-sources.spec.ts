@@ -1,16 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   checkRepository,
   createReusableSources,
   formatFinding,
   publicEntries,
   readPublicApi,
-} from '../lint-api.ts';
-import type { ReusableSources } from '../lint-api.ts';
-import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+  syncTwinNaming,
+} from '@better-effect/tools-lint-api';
+import type { ReusableSources } from '@better-effect/tools-lint-api';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;

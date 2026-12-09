@@ -1,6 +1,6 @@
+import { publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicEntries, readPublicApi } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 

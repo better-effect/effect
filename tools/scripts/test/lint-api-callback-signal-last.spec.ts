@@ -1,17 +1,16 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicSignatureSites } from '../lint-api-signals.ts';
-import type { SignatureSite } from '../lint-api-signals.ts';
 import {
   API_RULES,
+  callbackSignalLast,
   checkRepository,
   formatFinding,
   publicEntries,
+  publicSignatureSites,
   readPublicApi,
-} from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
-import { callbackSignalLast } from '../lint-api/callback-signal-last.ts';
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 
