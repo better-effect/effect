@@ -13,7 +13,6 @@ import type { OpResult, Result } from './result.ts';
 import type {
   Op,
   OpContext,
-  UseArg,
   OpSpec,
   RunContext,
   SleepOptions,
@@ -23,12 +22,15 @@ import type {
 
 type Settled = Result<unknown, unknown>;
 
-interface Raised<E> {
-  readonly error: E;
-}
-
 function isOp<A, E, R>(value: unknown): value is Op<A, E, R> {
   return typeof value === 'function';
+}
+
+function foreignFailure(signal: FailSignal, thrownIn: string): TypeError {
+  return new TypeError(
+    `a fail() from op '${signal.opName}' was thrown inside op '${thrownIn}'. Fix: use this op's own fail, and declare the error in this op's spec`,
+    { cause: signal.error },
+  );
 }
 
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
@@ -47,7 +49,7 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
 
 function boundaryDefect(
   thrown: unknown,
-  failed: Raised<unknown> | undefined,
+  failed: FailSignal | undefined,
   ctx: ResolvedContext,
 ): unknown {
   const { signal } = ctx;
@@ -92,13 +94,10 @@ export function op<Spec extends OpSpec = {}>(
         return panic(resolved.signal.reason);
       }
       const { attempt } = resolved;
-      let failed: Raised<E> | undefined;
-      const raised = new Map<FailSignal, Raised<E>>();
+      const raised: FailSignal<E>[] = [];
       const raise = (error: E): never => {
-        const signal = new FailSignal(error);
-        const typed: Raised<E> = { error };
-        raised.set(signal, typed);
-        failed = typed;
+        const signal = new FailSignal(error, name);
+        raised.push(signal);
         return panic(signal);
       };
       let settled = false;
@@ -126,7 +125,7 @@ export function op<Spec extends OpSpec = {}>(
             ),
           );
         },
-        async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
+        async use<B>(sub: Op<B, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
             return panic(resolved.signal.reason);
           }
@@ -172,14 +171,16 @@ export function op<Spec extends OpSpec = {}>(
         settled = true;
       } catch (thrown) {
         settled = true;
-        const own = isFailSignal(thrown) ? raised.get(thrown) : undefined;
+        const own = raised.find((signal) => signal === thrown);
         if (own !== undefined) {
           return failure(own.error);
         }
-        return panic(boundaryDefect(thrown, failed, resolved));
+        const escaped = isFailSignal(thrown) ? foreignFailure(thrown, name) : thrown;
+        return panic(boundaryDefect(escaped, raised.at(-1), resolved));
       }
-      if (failed !== undefined) {
-        return failure(failed.error);
+      const last = raised.at(-1);
+      if (last !== undefined) {
+        return failure(last.error);
       }
       return ok(value);
     };
