@@ -24,6 +24,11 @@ const COMPARED_FIELDS = Object.freeze([
 
 type ComparedState = Readonly<Partial<Record<(typeof COMPARED_FIELDS)[number], unknown>>>;
 
+function descriptionGetter(): () => unknown {
+  const getter = Reflect.getOwnPropertyDescriptor(Symbol.prototype, 'description')?.get;
+  return typeof getter === 'function' ? getter : () => undefined;
+}
+
 const KeptMap = Map;
 const KeptString = String;
 const globalObject: object = globalThis;
@@ -44,7 +49,7 @@ const mapSet: (map: unknown, key: unknown, value: unknown) => unknown = Object.f
 const mapHas: (map: unknown, key: unknown) => boolean = Object.freeze(
   Function.prototype.call.bind(Reflect.get(Map.prototype, 'has')),
 );
-const mapForEach: (map: unknown, visit: (value: unknown, key: unknown) => void) => void =
+const mapForEach: <K, V>(map: ReadonlyMap<K, V>, visit: (value: V, key: K) => void) => void =
   Object.freeze(Function.prototype.call.bind(Reflect.get(Map.prototype, 'forEach')));
 const arrayPush: (lines: unknown, item: string) => number = Object.freeze(
   Function.prototype.call.bind(Reflect.get(Array.prototype, 'push')),
@@ -53,9 +58,7 @@ const arraySort: (lines: unknown) => unknown = Object.freeze(
   Function.prototype.call.bind(Reflect.get(Array.prototype, 'sort')),
 );
 const symbolDescription: (symbol: symbol) => unknown = Object.freeze(
-  Function.prototype.call.bind(
-    Reflect.getOwnPropertyDescriptor(Symbol.prototype, 'description')?.get,
-  ),
+  Function.prototype.call.bind(descriptionGetter()),
 );
 const writeOut = Object.freeze(process.stdout.write.bind(process.stdout));
 const exit = Object.freeze(process.exit.bind(process));
