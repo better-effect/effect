@@ -14,6 +14,9 @@
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/lint-parity/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
     },
     {

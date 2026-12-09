@@ -31,7 +31,8 @@
     "../packages/tools/banned-words/src/**/*.ts",
     "../packages/tools/behaviour-coverage/src/**/*.ts",
     "../packages/tools/clean-room/src/**/*.ts",
-    "../packages/tools/global-changes/src/**/*.ts"
+    "../packages/tools/global-changes/src/**/*.ts",
+    "../packages/tools/lint-parity/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }
