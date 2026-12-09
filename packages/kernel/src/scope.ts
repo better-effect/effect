@@ -21,7 +21,7 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
-// eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
+// oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
   readonly names: readonly string[];
