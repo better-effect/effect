@@ -1,10 +1,9 @@
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { getJson } from './airlocks/github-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
-import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const VERDICT_CONTEXT = 'review/verdict';
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
@@ -95,7 +94,7 @@ const lookup = (
   op<{ errors: ScriptIoError }>('queue-verdict-lookup')(async (ctx) => {
     const result = await sources.getJson(GITHUB_API_ORIGIN, path, env.token);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 async function fetchJson(
@@ -159,10 +158,12 @@ async function check(
   number: number,
 ): Promise<Checked> {
   const head = await headOf(sources, env, number);
-  if (head.kind !== 'ok') return unreadable(number, outcomeMessage(head));
+  if (head.kind === 'failure') return unreadable(number, head.error.message);
+  if (head.kind !== 'ok') return panic(causeOf(head));
   const path = `/repos/${env.repository}/commits/${head.value}/statuses?per_page=${String(STATUS_PAGE_SIZE)}`;
   const statuses = await fetchJson(sources, env, path);
-  if (statuses.kind !== 'ok') return unreadable(number, outcomeMessage(statuses));
+  if (statuses.kind === 'failure') return unreadable(number, statuses.error.message);
+  if (statuses.kind !== 'ok') return panic(causeOf(statuses));
   return Array.isArray(statuses.value)
     ? judged(number, head.value, statuses.value)
     : unreadable(number, 'the statuses answer is not a list');
@@ -241,5 +242,3 @@ export async function defaultSources(
   const subjects = log.value.split('\n').filter((subject) => subject !== '');
   return ok({ subjects, getJson });
 }
-
-export { outcomeMessage as causeOf } from '@better-effect/kernel/guards';

@@ -1,5 +1,5 @@
 import { matchesGlob, resolve } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
@@ -89,15 +89,15 @@ async function tidyChanged(
       const merged = mergeImports(current);
       if (merged !== current) await writeAtomic(ports, resolve(cwd, file), merged);
     });
-    if (merge.ok) tidied.push(file);
-    else fail(file, merge.error);
+    if (merge.kind === 'ok') tidied.push(file);
+    else fail(file, causeOf(merge));
   }
   return formatFiles(cwd, tidied, ports);
 }
 
 async function textOrEmpty(path: string, ports: Ports): Promise<string> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok ? read.value : '';
+  return read.kind === 'ok' ? read.value : '';
 }
 
 async function readMarks(
@@ -248,8 +248,8 @@ async function writeFixed(run: CodemodRun, file: string, output: string): Promis
       run.changed.add(file);
     }
   });
-  if (!write.ok) failFile(run, file, write.error);
-  return write.ok;
+  if (write.kind !== 'ok') failFile(run, file, causeOf(write));
+  return write.kind === 'ok';
 }
 
 async function fixFile(run: CodemodRun, result: ESLint.LintResult): Promise<FileOutcome> {

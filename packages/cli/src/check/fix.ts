@@ -1,5 +1,5 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
@@ -104,8 +104,8 @@ function isVanished(error: unknown): boolean {
 
 async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
   const resolved = await attempt(async () => realpath(file));
-  if (resolved.ok) return resolved.value;
-  if (!isMissing(resolved.error)) return panic(resolved.error);
+  if (resolved.kind === 'ok') return resolved.value;
+  if (!isMissing(causeOf(resolved))) return panic(causeOf(resolved));
   return join(await realpath(dirname(file)), basename(file));
 }
 
@@ -133,9 +133,9 @@ function snapshotReader(
 ): FixContext['read'] {
   const firstRead = async (key: string, file: string): Promise<string | undefined> => {
     const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
-    if (outcome.ok) return outcome.value;
+    if (outcome.kind === 'ok') return outcome.value;
     collected.snapshot.delete(key);
-    return panic(outcome.error);
+    return panic(causeOf(outcome));
   };
   return async (file) => {
     const key = keyOf(cwd, file);
@@ -174,10 +174,10 @@ async function runGenerator(
       site: (site) => void collected.sites.push(site),
     }),
   );
-  if (!generated.ok) {
+  if (generated.kind !== 'ok') {
     return panic(
       new CheckFixError({
-        message: `fix generator ${generator.id} failed: ${errorMessage(generated.error)}`,
+        message: `fix generator ${generator.id} failed: ${errorMessage(causeOf(generated))}`,
       }),
     );
   }
@@ -320,8 +320,8 @@ async function isUnchanged(
   original: string | undefined,
 ): Promise<boolean> {
   const checked = await attempt(async () => matchesOriginal(ports, file, target, original));
-  if (checked.ok) return checked.value;
-  return isVanished(checked.error) ? false : panic(checked.error);
+  if (checked.kind === 'ok') return checked.value;
+  return isVanished(causeOf(checked)) ? false : panic(causeOf(checked));
 }
 
 async function changedFiles(cwd: string, ports: Ports, fixes: MechanicalFixes): Promise<string[]> {
@@ -345,9 +345,9 @@ export async function applyMechanicalFixes(
     const text = fixes.texts.get(key);
     if (text === undefined) continue;
     const written = await attempt(async () => writeAtomic(ports, target, text));
-    if (!written.ok) {
+    if (written.kind !== 'ok') {
       return panic(
-        new CheckFixError({ message: `could not write ${key}: ${errorMessage(written.error)}` }),
+        new CheckFixError({ message: `could not write ${key}: ${errorMessage(causeOf(written))}` }),
       );
     }
     lines.push(`fixed: ${key} (${(fixes.producers.get(key) ?? []).join(', ')})`);

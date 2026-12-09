@@ -21,8 +21,7 @@ const logging = header("import { Effect, Logger } from 'effect';");
 
 const errorHandling = header("import { Cause, Effect, Exit } from 'effect';");
 
-const EXIT_CHECK =
-  "  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error);";
+const EXIT_CHECK = "  if (exit.kind !== 'ok') report(causeOf(exit));";
 
 const JOB_SPEC = 'ErrorOf<typeof job>';
 

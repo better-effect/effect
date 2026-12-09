@@ -1,6 +1,5 @@
-import { NamedError, err, ok, panic, unreachable } from '@better-effect/core';
+import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
-import { valueOrRaise } from './airlocks/raise.ts';
 import { cancellation } from './cancellation.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
@@ -180,7 +179,8 @@ function startBuild(
     const use = async <A>(sub: Op<A, unknown>): Promise<A> => {
       const result = await sub({}, { ...starter, signal });
       await turns(CAPTURE_TURNS);
-      return result.kind === 'failure' ? fail(result.error) : valueOrRaise(result);
+      if (result.kind === 'failure') return fail(result.error);
+      return result.kind === 'ok' ? result.value : panic(causeOf(result));
     };
     return { signal, fail, use };
   };
