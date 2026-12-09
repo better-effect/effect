@@ -22,6 +22,7 @@ export interface MergeCommits {
   readonly theirs: string;
 }
 
+export const SHORT_SHA_LENGTH = 7;
 export const GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
 
 const EXECUTABLE_BITS = 0o111;
