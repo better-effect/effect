@@ -1,7 +1,7 @@
+import { panic } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
@@ -12,8 +12,8 @@ const READ_ONLY_MESSAGE = 'MIGRATION_DEFAULTS is read-only';
 
 export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze(
   new Proxy<{ readonly polishStallLimit: number }>(Object.freeze({ polishStallLimit: 3 }), {
-    set: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-    deleteProperty: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
+    set: (): never => panic(new TypeError(READ_ONLY_MESSAGE)),
+    deleteProperty: (): never => panic(new TypeError(READ_ONLY_MESSAGE)),
   }),
 );
 
@@ -219,7 +219,7 @@ export function execPolishGit(ports: Ports): PolishGit {
     const result = await ports.exec.run('git', args, cwd);
     return result.code === 0
       ? result.stdout
-      : refuse(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
+      : panic(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
   };
   return {
     head: async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim(),
@@ -350,7 +350,7 @@ export async function runPolish(
   const gitBeforePolish = await git.head(options.cwd);
   const probed = await attempt(async () => harness.version());
   if (!probed.ok) {
-    return refuse(
+    return panic(
       new PolishHarnessVersionError({ harness: harness.name, message: messageOf(probed.error) }),
     );
   }

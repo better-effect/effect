@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/core';
+import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import { raise } from '../src/airlocks/raise.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
@@ -92,7 +91,7 @@ describe('wire/build', () => {
       s1: () => acquire(log, '1'),
       s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
       s3: (_deps: { readonly s2: unknown }): string => {
-        return raise(failure);
+        return panic(failure);
       },
     });
     const outcome = await run(app);
@@ -105,7 +104,7 @@ describe('wire/build', () => {
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
       s2: (_deps: { readonly s1: unknown }): string => {
-        return raise('build bad');
+        return panic('build bad');
       },
     });
     const defect = defectOf(await run(app));
