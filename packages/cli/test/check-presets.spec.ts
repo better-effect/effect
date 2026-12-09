@@ -643,7 +643,7 @@ describe('check: presets by Effect in scope', () => {
 
   it('[CP-13] [regression] a preset name that is not migrate-from-effect or strict does not compile', () => {
     const named: readonly CheckPreset[] = ['migrate-from-effect', 'strict'];
-    // @ts-expect-error CP-13: 'strcit' is not a CheckPreset
+    // @ts-expect-error -- CP-13: 'strcit' is not a CheckPreset
     const misspelt: readonly CheckPreset[] = ['strcit'];
     const options: CheckOptions = { ...NO_FLAGS, presets: named };
     expect(options.presets).toStrictEqual(BOTH);
