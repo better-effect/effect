@@ -17,7 +17,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1',
     status: 'built',
     presets: [],
-    goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+    goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
+  },
+  'no-raw-throw': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
   },
   'no-foreign-fail': {
     severity: 'error',

@@ -1,8 +1,10 @@
+import { panic } from '@better-effect/kernel';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '../../src/kit/ast.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -13,7 +15,6 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const HEAD = "import { Cause } from 'effect';";
 const withHead = (...rows: string[]): string => lines(HEAD, ...rows);
 
-/** The text of a defect with the planner default of ⚑ S4-08 (a). */
 const textOf = (x: string): string =>
   `${x} instanceof Error ? ${x}.stack ?? ${x}.message : String(${x})`;
 
@@ -99,7 +100,10 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-/** Runs `migrate-error-handling` and `migrate-imports` over `code`, applying fixes until nothing changes. */
+function isRuleModule(value: unknown): value is Rule.RuleModule {
+  return isRecord(value) && typeof value['create'] === 'function';
+}
+
 function fixToFixpoint(code: string): {
   readonly output: string;
   readonly left: readonly string[];
@@ -108,12 +112,14 @@ function fixToFixpoint(code: string): {
   const ruleSet: Record<string, Rule.RuleModule> = {};
   for (const name of names) {
     const rule = plugin.rules[name];
-    if (rule === undefined) throw new Error(`no rule ${name}`);
+    if (rule === undefined) return panic(new Error(`no rule ${name}`));
     const compat = eslintCompatPlugin({
       meta: { name: 'better-effect-lint-migrate-error-handling-defect-text' },
       rules: { [name]: rule },
     });
-    ruleSet[name] = compat.rules[name] as unknown as Rule.RuleModule;
+    const compiled = compat.rules[name];
+    if (!isRuleModule(compiled)) return panic(new Error(`rule ${name} did not compile`));
+    ruleSet[name] = compiled;
   }
   const result = new Linter().verifyAndFix(
     code,

@@ -271,6 +271,9 @@ export interface OpSpec {
 }
 
 // @public (undocumented)
+export function panic(thrown: unknown): never;
+
+// @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
 }> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;

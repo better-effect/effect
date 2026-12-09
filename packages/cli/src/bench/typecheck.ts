@@ -1,4 +1,4 @@
-import { refuse } from '../airlocks/refuse.ts';
+import { panic } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import { tscCommand } from '../repair.ts';
 import { MAX_RERUNS, series } from './stats.ts';
@@ -48,7 +48,7 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     check === undefined ||
     total === undefined
   ) {
-    return refuse(
+    return panic(
       new BenchError(
         'typecheck/no-diagnostics',
         7,
