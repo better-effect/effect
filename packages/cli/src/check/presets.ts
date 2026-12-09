@@ -1,3 +1,4 @@
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
@@ -30,14 +31,6 @@ const LEVEL_RANK: Readonly<Record<PresetLevel, number>> = Object.freeze({
   error: 2,
 });
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function isLevel(value: unknown): value is PresetLevel {
   return value === 'error' || value === 'warn' || value === 'off';
 }
@@ -69,7 +62,7 @@ export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLeve
 }
 
 function levelOf(value: unknown): PresetLevel | undefined {
-  const level = isList(value) ? value[0] : value;
+  const level = isArray(value) ? value[0] : value;
   return isLevel(level) ? level : undefined;
 }
 
@@ -96,7 +89,7 @@ export function mergedLevels(
   const merged = new Map<string, PresetLevel>();
   for (const preset of presets) {
     const entries = configEntries(plugin, preset);
-    if (!isList(entries)) continue;
+    if (!isArray(entries)) continue;
     for (const entry of entries) {
       for (const [name, level] of entryRules(entry)) {
         const known = merged.get(name);
