@@ -67,8 +67,7 @@ function err(error) {
 var UnwrapError = class extends NamedError("UnwrapError") {
 };
 
-// packages/kernel/src/internal/context.ts
-var NEVER_ABORTED_SIGNAL = new AbortController().signal;
+// packages/kernel/src/clock.ts
 function abortReason(signal) {
   return signal.reason;
 }
@@ -112,14 +111,21 @@ async function sleepOn(ms, options) {
   const signal = options?.signal ?? void 0;
   return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
 }
-var REAL_CLOCK = {
+var DEFAULT_CLOCK = Object.freeze({
   now: () => Date.now(),
   sleep: sleepOn,
   monotonic: monotonicReading
-};
+});
+
+// packages/kernel/src/defaults.ts
+var DEFAULT_ATTEMPT = 1;
+var DEFAULT_DETACH_GRACE = 3e4;
 var DEFAULT_RANDOM = () => Math.random();
+var DEFAULT_SIGNAL = new AbortController().signal;
+
+// packages/kernel/src/internal/context.ts
 function wholeAttempt(ctx) {
-  const attempt = ctx?.attempt ?? 1;
+  const attempt = ctx?.attempt ?? DEFAULT_ATTEMPT;
   if (!Number.isInteger(attempt) || attempt < 1) {
     return panic(new RangeError("attempt must be a whole number of 1 or more"));
   }
@@ -128,8 +134,8 @@ function wholeAttempt(ctx) {
 function resolveContext(ctx) {
   return {
     ...ctx,
-    signal: ctx?.signal ?? NEVER_ABORTED_SIGNAL,
-    clock: ctx?.clock ?? REAL_CLOCK,
+    signal: ctx?.signal ?? DEFAULT_SIGNAL,
+    clock: ctx?.clock ?? DEFAULT_CLOCK,
     random: ctx?.random ?? DEFAULT_RANDOM,
     attempt: wholeAttempt(ctx)
   };
@@ -270,7 +276,6 @@ function outcomeMessage(outcome) {
 }
 
 // packages/kernel/src/internal/join.ts
-var DEFAULT_DETACH_GRACE_MS = 3e4;
 var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
 function isJoin(value) {
   return propertyOf(value, "work") instanceof Set && isFunction(propertyOf(value, "signal")) && isFunction(propertyOf(value, "stop")) && typeof propertyOf(value, "users") === "number";
@@ -281,7 +286,7 @@ function joinOf(ctx) {
   return isJoin(held) ? held : void 0;
 }
 function checkedGrace(ctx) {
-  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
+  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE;
   if (!(grace >= 0)) {
     return panic(new RangeError("detachGraceMs must be 0 or more (Infinity waits)"));
   }
@@ -299,7 +304,7 @@ function startGrace(ctx, controller) {
     };
   const owner = AbortSignal.any(owners);
   const begin = () => {
-    (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
+    (ctx?.clock ?? DEFAULT_CLOCK).sleep(grace, { signal: stop.signal }).then(
       () => {
         controller.abort(owner.reason);
       },

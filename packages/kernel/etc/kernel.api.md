@@ -79,6 +79,15 @@ export interface Clock {
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
+export const DEFAULT_ATTEMPT = 1;
+
+// @public (undocumented)
+export const DEFAULT_CLOCK: Clock;
+
+// @public (undocumented)
+export const DEFAULT_DETACH_GRACE = 30000;
+
+// @public (undocumented)
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public (undocumented)
@@ -86,6 +95,12 @@ export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
+
+// @public (undocumented)
+export const DEFAULT_RANDOM: () => number;
+
+// @public (undocumented)
+export const DEFAULT_SIGNAL: AbortSignal;
 
 // @public (undocumented)
 export const DEFAULT_SIGNALS: readonly MainSignal[];
