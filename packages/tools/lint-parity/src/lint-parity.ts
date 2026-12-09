@@ -152,17 +152,17 @@ async function walk(
   dir: string,
   tree: Record<string, string>,
 ): Promise<Result<void, LintParityError>> {
-  const entries = await listEntries(dir);
-  if (entries.kind !== 'ok') return entries;
-  for (const entry of entries.value) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory) {
-      const walked = await walk(root, full, tree);
-      if (walked.kind !== 'ok') return walked;
+  const listing = await listEntries(dir);
+  if (listing.kind !== 'ok') return listing;
+  for (const item of listing.value) {
+    const child = path.join(dir, item.name);
+    if (item.isDirectory) {
+      const nested = await walk(root, child, tree);
+      if (nested.kind !== 'ok') return nested;
     } else {
-      const text = await readTextFile(full);
+      const text = await readTextFile(child);
       if (text.kind !== 'ok') return text;
-      tree[toPosix(path.relative(root, full))] = text.value;
+      tree[toPosix(path.relative(root, child))] = text.value;
     }
   }
   return ok(undefined);
