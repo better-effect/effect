@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { MAX_SYNC_DEPTH, invoke } from '../src/internal/invoke.ts';
+import { panic } from '../src/panic.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
 import type { RunContext } from '../src/types.ts';
+import { parsedSource } from './support/erased-op-spellings.ts';
 
 interface Deps {
   readonly tag: string;
@@ -34,23 +36,25 @@ const REJECTING: readonly Rejecting[] = [
   {
     name: 'a synchronous throw',
     reason: THROWN,
-    body: () => {
-      throw THROWN;
-    },
+    body: () => panic(THROWN),
   },
 ];
 
+function isFunctionStatement(statement: ts.Statement): statement is ts.FunctionDeclaration {
+  return statement.kind === ts.SyntaxKind.FunctionDeclaration;
+}
+
 function invokeDeclaration(): ts.FunctionDeclaration {
   const text = readFileSync(new URL('../src/internal/invoke.ts', import.meta.url), 'utf8');
-  const source = ts.createSourceFile('invoke.ts', text, ts.ScriptTarget.Latest, true);
+  const source = parsedSource('invoke.ts', text);
   const found = source.statements.find(
     (statement): statement is ts.FunctionDeclaration =>
-      ts.isFunctionDeclaration(statement) &&
+      isFunctionStatement(statement) &&
       statement.name?.text === 'invoke' &&
       (ts.getCombinedModifierFlags(statement) & ts.ModifierFlags.Export) !== 0,
   );
   if (found === undefined) {
-    throw new Error('the exported function invoke is missing from the source');
+    return panic(new Error('the exported function invoke is missing from the source'));
   }
   return found;
 }
@@ -72,7 +76,7 @@ describe('kernel/invoke', () => {
 
   it('[new] invoke takes op, deps and ctx', () => {
     const names = invokeDeclaration().parameters.map((parameter) =>
-      ts.isIdentifier(parameter.name) ? parameter.name.text : '',
+      parameter.name.kind === ts.SyntaxKind.Identifier ? parameter.name.text : '',
     );
     expect(names).toEqual(['op', 'deps', 'ctx']);
   });
@@ -103,9 +107,11 @@ describe('kernel/invoke', () => {
     expect(await invoke(recording(failure).body, deps, undefined)).toBe(failure);
   });
 
-  it.each(REJECTING)('[regression] $name rejects with the very same value', async (row) => {
-    await expect(invoke(row.body, { tag: 'deps' }, undefined)).rejects.toBe(row.reason);
-  });
+  for (const row of REJECTING) {
+    it(`[regression] ${row.name} rejects with the very same value`, async () => {
+      await expect(invoke(row.body, { tag: 'deps' }, undefined)).rejects.toBe(row.reason);
+    });
+  }
 
   it('[regression] more than MAX_SYNC_DEPTH nested calls end with the innermost value', async () => {
     let nested: (deps: Deps) => Promise<Result<string, never>> = async () =>

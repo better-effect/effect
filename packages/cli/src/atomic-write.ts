@@ -1,6 +1,6 @@
+import { panic } from '@better-effect/core';
 import { randomUUID } from 'node:crypto';
 import { attempt } from './airlocks/attempt.ts';
-import { rethrow } from './airlocks/refuse.ts';
 import type { Ports } from './ports.ts';
 
 export const ATOMIC_TEMP_SUFFIX = '.be-tmp-';
@@ -27,11 +27,11 @@ export async function writeAtomic(ports: Ports, path: string, content: string): 
   const created = await attempt(async () =>
     fs.createText === undefined ? fs.writeText(temp, content) : fs.createText(temp, content),
   );
-  if (!created.ok && hasCreate) return rethrow(created.error);
+  if (!created.ok && hasCreate) return panic(created.error);
   const renamed = created.ok ? await attempt(async () => fs.rename(temp, path)) : created;
   if (renamed.ok) return;
   const removed = await attempt(async () => fs.remove(temp));
-  return rethrow(
+  return panic(
     removed.ok ? renamed.error : incompleteFileError(temp, renamed.error, removed.error),
   );
 }
