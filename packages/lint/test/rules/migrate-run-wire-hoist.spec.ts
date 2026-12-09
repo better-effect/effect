@@ -1,26 +1,26 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { NodeRecord } from '../../src/kit/ast.ts';
+import { asRecord, identifierName } from '../../src/kit/ast.ts';
 import { countRunMaps, planWiring } from '../../src/rules/migrate-run/wire-hoist.ts';
 import { findAll, parse } from '../support/parse.ts';
 
 function plan(source: string, map: string): { name: string; anchor: number } | undefined {
   const parsed = parse(source);
-  const program = parsed.program as unknown as NodeRecord;
+  const program = asRecord(parsed.program);
   const [run] = findAll(parsed.program, (node) => {
-    const record = node as unknown as NodeRecord;
-    const callee = record['callee'] as NodeRecord | undefined;
-    return record['type'] === 'CallExpression' && callee?.['name'] === 'run';
+    const record = asRecord(node);
+    return record['type'] === 'CallExpression' && identifierName(record['callee']) === 'run';
   });
   const [declarator] = findAll(parsed.program, (node) => {
-    const record = node as unknown as NodeRecord;
-    return record['type'] === 'VariableDeclarator' && (record['id'] as NodeRecord)['name'] === map;
+    const record = asRecord(node);
+    return record['type'] === 'VariableDeclarator' && identifierName(record['id']) === map;
   });
-  if (run === undefined) throw new Error('no run call in the source');
+  if (run === undefined) return panic(new Error('no run call in the source'));
   return planWiring(
     parsed.sourceCode,
-    run as unknown as NodeRecord,
+    asRecord(run),
     map,
-    declarator as unknown as NodeRecord | undefined,
+    declarator === undefined ? undefined : asRecord(declarator),
     countRunMaps(program),
   );
 }
@@ -69,7 +69,7 @@ describe('planWiring', () => {
 describe('countRunMaps', () => {
   it('[T-1334] counts runs by the identifier of their second argument', () => {
     const parsed = parse('run(p, a); run(q, a); run(r, b); run(s, {}); other(t, a);');
-    const counts = countRunMaps(parsed.program as unknown as NodeRecord);
+    const counts = countRunMaps(asRecord(parsed.program));
     expect(counts.get('a')).toBe(2);
     expect(counts.get('b')).toBe(1);
     expect(counts.size).toBe(2);

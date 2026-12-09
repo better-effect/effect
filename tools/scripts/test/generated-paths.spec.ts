@@ -39,6 +39,8 @@ const REAL_PATTERNS: readonly string[] = [
   KIT_SOURCE,
   '.oxlintrc.json',
   REPORT,
+  '/tools/tsconfig.lib.json',
+  '/packages/*/tsconfig.lib.json',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
@@ -49,6 +51,8 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/kit/src/core.ts',
   '.oxlintrc.json',
   'packages/core/etc/core.api.md',
+  'tools/tsconfig.lib.json',
+  'packages/core/tsconfig.lib.json',
 ];
 const temporary: string[] = [];
 let logged: string[] = [];
@@ -378,5 +382,28 @@ describe('generated-paths', () => {
     const stale = scene({ [OXFMT_CONFIG]: oxfmt(HAND_WRITTEN) });
     expect(await main(['--write'], stale)).toBe(0);
     expect(await main([], stale)).toBe(0);
+  });
+
+  it('[GP-17] the generator form tool:nx resolves when nx is a devDependency and is reported when it is not (valid, invalid)', async () => {
+    const project = '/tools/tsconfig.lib.json';
+    const line = `${project} ${GENERATED} generator=tool:nx gate=${SPEC_GATE}`;
+    const manifest = (devDependencies: Readonly<Record<string, string>>): string =>
+      json({
+        packageManager: 'pnpm@12.6.0',
+        scripts: {
+          check: 'nx run-many -t format-check,generated-paths,api-report',
+          'gen:presets': 'node gen.ts',
+        },
+        devDependencies,
+      });
+    const overrides = (devDependencies: Readonly<Record<string, string>>): Files => ({
+      ...attributesOf(API_MAP_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE, line),
+      [OXFMT_CONFIG]: oxfmt([...BLOCK, project, ...HAND_WRITTEN]),
+      'package.json': manifest(devDependencies),
+    });
+    expect(await findings(overrides({ '@rstest/core': '0.12.6', nx: '24.0.6' }))).toBe('');
+    const missing = await findings(overrides({ '@rstest/core': '0.12.6' }));
+    expect(missing).toContain(project);
+    expect(missing).toContain('tool:nx');
   });
 });
