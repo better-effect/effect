@@ -19,7 +19,6 @@ export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.f
   assertionStyle: 'never',
 });
 export const DOT_NOTATION_RULE = '@typescript-eslint/dot-notation';
-export const METHOD_SIGNATURE_RULE = '@typescript-eslint/method-signature-style';
 export const REPO_ROWS: readonly RepoRow[] = Object.freeze<RepoRow[]>([
   Object.freeze<RepoRow>({
     id: TYPE_ASSERTION_RULE,
@@ -34,13 +33,6 @@ export const REPO_ROWS: readonly RepoRow[] = Object.freeze<RepoRow[]>([
   }),
   Object.freeze<RepoRow>({
     id: DOT_NOTATION_RULE,
-    host: Object.freeze(['eslint']),
-    internal: Object.freeze<RepoSetting[]>([
-      Object.freeze<RepoSetting>({ gate: 'changed', level: 'error' }),
-    ]),
-  }),
-  Object.freeze<RepoRow>({
-    id: METHOD_SIGNATURE_RULE,
     host: Object.freeze(['eslint']),
     internal: Object.freeze<RepoSetting[]>([
       Object.freeze<RepoSetting>({ gate: 'changed', level: 'error' }),
