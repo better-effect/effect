@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { ENV_BASE, ENV_PR, ENV_QUEUE_REF } from '../../pr-size.ts';
-import { BASE_REF } from './changed-lint.ts';
+import { BASE_REF, SOURCE_CONDITION } from './changed-lint.ts';
 import { commitAll, fixtureGit, isolatedGitEnvironment, writeTree } from './isolated-git.ts';
 import type { GitEnvironment } from './isolated-git.ts';
 
@@ -103,7 +103,11 @@ export function revision({ root, environment }: Fixture, ...args: readonly strin
 }
 
 export function run({ root, environment }: Fixture, args: readonly string[] = []): Run {
-  return spawnSync(execPath, [COMMAND, ...args], { cwd: root, env: environment, encoding: 'utf8' });
+  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
+    cwd: root,
+    env: environment,
+    encoding: 'utf8',
+  });
 }
 
 export function linesOf(stdout: string): readonly string[] {

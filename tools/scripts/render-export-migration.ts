@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import {
@@ -320,7 +320,7 @@ const program = (args: readonly string[], cwd: string): Op<number, ExportMigrati
     if (out.kind === 'ok') {
       return args.includes('--check') ? checkOutput(root, out.value) : writeOutput(root, out.value);
     }
-    return out.kind === 'failure' ? ctx.fail(out.error) : unreachable(out.kind);
+    return out.kind === 'failure' ? ctx.fail(out.error) : panic(causeOf(out));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

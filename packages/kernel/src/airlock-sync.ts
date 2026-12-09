@@ -1,4 +1,4 @@
-import { err, ok, unwrap } from './result.ts';
+import { err } from './result.ts';
 import type { Result } from './result.ts';
 import { settleSync } from './settle-sync.ts';
 
@@ -9,11 +9,11 @@ export function airlockSync<A, E>(
   toFailure: (thrown: unknown) => E | undefined,
 ): SyncResult<A, E> {
   const called = settleSync(call);
-  if (called.kind !== 'defect') return ok(unwrap(called));
+  if (called.kind !== 'defect') return called;
   const mapped = settleSync(() => toFailure(called.defect));
   if (mapped.kind === 'defect') {
     return { kind: 'defect', defect: mapped.defect, errors: [called.defect] };
   }
-  const failure = unwrap(mapped);
+  const failure = mapped.value;
   return failure === undefined ? called : err(failure);
 }

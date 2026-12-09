@@ -120,7 +120,7 @@ async function readListedTexts(
   for (const file of files) {
     const absolute = resolve(cwd, file);
     const read = await attempt(async () => ports.fs.readText(absolute));
-    if (read.ok) texts.set(absolute.split(sep).join('/'), read.value);
+    if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
   }
   return texts;
 }
@@ -158,7 +158,7 @@ const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^
 
 export async function usesEffect(path: string, ports: Ports): Promise<boolean> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok && EFFECT_SPECIFIER.test(read.value);
+  return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
 }
 
 export function toRelative(cwd: string, absolute: string): string {

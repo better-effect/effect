@@ -1,10 +1,10 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 import { SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import {
-  describeOutcome,
   EXIT_ERROR,
   historyOf,
   isAncestor,
@@ -157,7 +157,7 @@ async function gate(env: Environment, cwd: string): Promise<Result<number, GateF
 export async function main(env: Environment, cwd: string): Promise<number> {
   const outcome = await gate(env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

@@ -1,29 +1,22 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asRecord, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { soleArgument } from '../../kit/call-shapes.ts';
 import { canIntroduceName } from '../../kit/names.ts';
-import { wrapTernary } from '../migrate-run/exit-usage.ts';
+import { declaredVariablesAt, scopeAt } from '../../kit/node-guards.ts';
 import { allIdentifierNames, memberOf } from './catch-cause-nodes.ts';
 import type { Bindings, Edit } from './catch-cause-nodes.ts';
-
-type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
-type ScopeArgument = Parameters<SourceCode['getScope']>[0];
 
 export const OUTCOME_BASE = 'o';
 
 function guardReturn(statement: NodeRecord | undefined): NodeRecord | undefined {
-  if (
-    statement === undefined ||
-    statement['type'] !== 'IfStatement' ||
-    statement['alternate'] !== null
-  ) {
+  if (statement?.['type'] !== 'IfStatement' || statement['alternate'] !== null) {
     return undefined;
   }
   const consequent = statement['consequent'];
   const returned =
     isRecord(consequent) && consequent['type'] === 'BlockStatement'
-      ? (consequent['body'] as readonly NodeRecord[])[0]
+      ? nodesOf(consequent['body'])[0]
       : consequent;
   return isRecord(returned) && returned['type'] === 'ReturnStatement' ? returned : undefined;
 }
@@ -73,12 +66,12 @@ export interface ParsedCatch {
 }
 
 function soleParam(handler: NodeRecord): NodeRecord | undefined {
-  const params = handler['params'];
-  return Array.isArray(params) && params.length === 1 ? (params[0] as NodeRecord) : undefined;
+  const params = nodesOf(handler['params']);
+  return params.length === 1 ? params[0] : undefined;
 }
 
 function handlerShape(call: NodeRecord): [NodeRecord, NodeRecord, NodeRecord] | undefined {
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const [operand, handler] = args;
   if (args.length !== 2 || operand === undefined || handler === undefined) return undefined;
   if (operand['type'] === 'SpreadElement' || handler['type'] !== 'ArrowFunctionExpression') {
@@ -94,9 +87,9 @@ export function parseCatch(sourceCode: SourceCode, call: NodeRecord): ParsedCatc
   const [operand, handler, param] = shape;
   const cause = identifierName(param);
   if (cause === undefined) return undefined;
-  const variable = sourceCode
-    .getDeclaredVariables(handler as unknown as DeclaredNode)
-    .find((candidate) => candidate.name === cause);
+  const variable = declaredVariablesAt(sourceCode, handler).find(
+    (candidate) => candidate.name === cause,
+  );
   const body = handler['body'];
   if (variable === undefined || !isRecord(body)) return undefined;
   return { operand, handler, param, cause, variable, body };
@@ -110,9 +103,11 @@ export function freshOutcome(
   const taken = new Set<string>();
   allIdentifierNames(parsed.handler, taken);
   allIdentifierNames(parsed.operand, taken);
-  const scope = sourceCode.getScope(asNode(call) as unknown as ScopeArgument);
+  const scope = scopeAt(sourceCode, call);
   let outcome = OUTCOME_BASE;
-  for (let counter = 2; taken.has(outcome) || !canIntroduceName(scope, outcome); counter += 1) {
+  const free = (name: string): boolean =>
+    !taken.has(name) && (scope === null || canIntroduceName(scope, name));
+  for (let counter = 2; !free(outcome); counter += 1) {
     outcome = `${OUTCOME_BASE}${String(counter)}`;
   }
   return outcome;
@@ -132,20 +127,17 @@ export function squashEdits(
   guard: Guard | undefined,
   bindings: Bindings,
   outcome: string,
+  causeOf: string,
 ): Edit[] | undefined {
   const edits: Edit[] = [];
-  const failureOrDefect = `${outcome}.kind === 'defect' ? ${outcome}.defect : ${outcome}.error`;
-  const replacement =
-    guard === undefined
-      ? `${outcome}.kind === 'aborted' ? ${outcome}.reason : ${failureOrDefect}`
-      : failureOrDefect;
+  const replacement = `${causeOf}(${outcome})`;
   for (const reference of parsed.variable.references) {
-    const identifier = reference.identifier as unknown as NodeRecord;
+    const identifier = asRecord(reference.identifier);
     if (identifier === parsed.param) continue;
     const parent = parentOf(identifier);
     const member = parent === undefined ? undefined : memberOf(parent, bindings);
     if (parent !== undefined && member === 'Cause.squash' && soleArgument(parent) === identifier) {
-      edits.push({ range: rangeOf(parent), text: wrapTernary(parent, replacement) });
+      edits.push({ range: rangeOf(parent), text: replacement });
     } else if (!isGuardUse(guard, parent, member)) {
       return undefined;
     }

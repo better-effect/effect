@@ -1,4 +1,4 @@
-export { ok, err, unwrap } from '@better-effect/kernel';
+export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
   AIRLOCK_RETRY_BASE,

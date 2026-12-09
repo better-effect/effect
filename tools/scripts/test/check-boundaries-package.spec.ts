@@ -84,11 +84,14 @@ afterEach(() => {
 });
 
 describe('check-boundaries tool package', () => {
-  it('[BDP-01] the manifest is private, depends only on the kernel and exports its entry', () => {
+  it('[BDP-01] the manifest is private, depends only on the kernel and the tools io package and exports its entry', () => {
     const manifest = readRepoJson(`${PACKAGE}/package.json`);
     expect(field(manifest, 'name')).toBe('@better-effect/tools-check-boundaries');
     expect(field(manifest, 'private')).toBe(true);
-    expect(keysOf(field(manifest, 'dependencies'))).toEqual(['@better-effect/kernel']);
+    expect(keysOf(field(manifest, 'dependencies'))).toEqual([
+      '@better-effect/kernel',
+      '@better-effect/tools-io',
+    ]);
     expect(keysOf(field(manifest, 'exports'))).toEqual(['.', './package.json']);
   });
 

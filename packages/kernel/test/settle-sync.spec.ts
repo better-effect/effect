@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '../src/panic.ts';
 import { unwrap } from '../src/result.ts';
-import type { Result } from '../src/result.ts';
+import type { Ok, Result } from '../src/result.ts';
 import { settleSync } from '../src/settle-sync.ts';
 import { expectEqual } from './support/expect-type.ts';
 import { thrownBy } from './support/thrown-by.ts';
@@ -127,9 +127,17 @@ describe('kernel/settle-sync', () => {
     expect(Object.is(thrown, boom)).toBe(true);
   });
 
-  it('[new] the return type is Result of the call type and never', () => {
-    expectEqual<ReturnType<typeof settleSync<string>>, Result<string, never>>();
+  it('[ACL-08] the return type is ok of the call type or a defect, never a failure or an abort', () => {
+    expectEqual<
+      ReturnType<typeof settleSync<string>>,
+      Ok<string> | { readonly kind: 'defect'; readonly defect: unknown }
+    >();
     const typed: Result<number, never> = settleSync(() => 1);
     expect(typed.kind).toBe('ok');
+    const settled = settleSync(() => 1);
+    // @ts-expect-error -- a settleSync result is never a failure, so the comparison is refused
+    expect(settled.kind === 'failure').toBe(false);
+    // @ts-expect-error -- a settleSync result is never aborted, so the comparison is refused
+    expect(settled.kind === 'aborted').toBe(false);
   });
 });

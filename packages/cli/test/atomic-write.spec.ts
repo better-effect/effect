@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -69,7 +69,9 @@ const rejecting = (error: Error) => async (): Promise<never> => Promise.reject(e
 
 async function aggregateOf(running: () => Promise<void>): Promise<AggregateError | undefined> {
   const caught = await attempt(running);
-  return !caught.ok && caught.error instanceof AggregateError ? caught.error : undefined;
+  if (caught.kind === 'ok') return undefined;
+  const cause = causeOf(caught);
+  return cause instanceof AggregateError ? cause : undefined;
 }
 
 const leftover = (cause: string, path: string, removal: string): string =>
