@@ -125,7 +125,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [`${PATH_FOLDER}/codex`], { env: { PATH: PATH_FOLDER } });
-      expect(await main(['upgrade', '--no-install', '--no-bench'], run.io)).toBe(ExitCode.FINDINGS);
+      expect(await main(['upgrade', '--no-bench'], run.io)).toBe(ExitCode.FINDINGS);
       expect(run.events).toStrictEqual([]);
       expect((await polishMissing(dir)).stages).not.toContain('polish');
     },
@@ -137,7 +137,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [`${PATH_FOLDER}/codex`], { env: { PATH: PATH_FOLDER } });
-      expect(await main(['upgrade', '--no-install', '--no-bench', '--polish=codex'], run.io)).toBe(
+      expect(await main(['upgrade', '--no-bench', '--polish=codex'], run.io)).toBe(
         ExitCode.FINDINGS,
       );
       const [notice, version, fix] = run.events;
@@ -158,7 +158,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [], { env: { PATH: PATH_FOLDER } });
-      expect(await main(['upgrade', '--no-install', '--no-bench', '--polish=gemini'], run.io)).toBe(
+      expect(await main(['upgrade', '--no-bench', '--polish=gemini'], run.io)).toBe(
         ExitCode.FINDINGS,
       );
       expect(run.events).toStrictEqual([{ kind: 'err', text: OFF_GEMINI }]);
@@ -177,7 +177,7 @@ describe('upgrade --polish on the real pipeline', () => {
         env: { PATH: PATH_FOLDER },
         answer: () => ({ code: 126, stdout: '', stderr: 'not executable' }),
       });
-      expect(await main(['upgrade', '--no-install', '--no-bench', '--polish=codex'], run.io)).toBe(
+      expect(await main(['upgrade', '--no-bench', '--polish=codex'], run.io)).toBe(
         ExitCode.FINDINGS,
       );
       expect(run.events.filter((event) => event.kind === 'call')).toStrictEqual([
@@ -212,9 +212,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, []);
-      expect(await main(['upgrade', '--no-install', '--no-bench', '--polish'], run.io)).toBe(
-        ExitCode.FINDINGS,
-      );
+      expect(await main(['upgrade', '--no-bench', '--polish'], run.io)).toBe(ExitCode.FINDINGS);
       expect(run.events).toStrictEqual([{ kind: 'err', text: OFF_AUTO }]);
       expect(stringsOf((await recordOf(dir))['notes'])).toContain(OFF_AUTO);
     },
@@ -229,7 +227,6 @@ describe('upgrade --polish on the real pipeline', () => {
         cwd: dir,
         install: false,
         bench: false,
-        gate: false,
         reportDir: 'be-migration',
         timeout: 'wait-for-cleanup',
         importStyle: 'packages',

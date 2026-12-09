@@ -6,7 +6,6 @@ const HINT = 'Use claude-code, codex, cursor or gemini, or --polish alone to det
 const DEFAULTS = {
   install: true,
   bench: true,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   airlockTransient: 'preserve',
@@ -15,7 +14,7 @@ const DEFAULTS = {
 } as const;
 
 const UNKNOWN = (flag: string): string =>
-  `Unknown option: ${flag}. Run better-effect --help for the options of upgrade.`;
+  `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`;
 
 describe('upgrade --polish parsing', () => {
   it('[PO-01] --polish and --polish=auto give the auto choice and each harness name gives itself', () => {
