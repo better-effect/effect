@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { parseConfigFileTextToJson } from 'typescript';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
+import { isList, isRecord } from './jscpd.ts';
 import { isEffectPackage } from './package-json.ts';
 
 const TEXT_CONFIGS = Object.freeze(
@@ -18,14 +19,6 @@ export const SETUP_PATHS: readonly string[] = Object.freeze([
 ]);
 
 const EFFECT_LITERAL = Object.freeze(/(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"`]*)\1/);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
 
 function textFindings(file: string, text: string): readonly CheckFinding[] {
   const found: CheckFinding[] = [];
