@@ -24,7 +24,7 @@ const USAGE_TEXT = [
 const UPGRADE_USAGE =
   'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';
 const CHECK_USAGE_START =
-  'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]';
+  'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 const ALLOWED_COMMANDS: readonly string[] = ['upgrade', 'check'];
 const ALLOWED_FLAGS: readonly string[] = [
   '--help',
@@ -102,6 +102,20 @@ describe('the public surface of the cli', () => {
 
     expect(await main(['check', '--strict'], run.io)).toBe(2);
     expect(run.err.join('').startsWith(CHECK_USAGE_START)).toBe(true);
+  });
+
+  it('[AC8] migration docs omit exit code 5', async () => {
+    const guide = await readFile(
+      join(PACKAGES_DIR, '..', 'docs/migration/effect-to-better-effect.md'),
+      'utf8',
+    );
+    const llmsGuide = await readFile(
+      join(PACKAGES_DIR, '..', 'docs/agent-guide/llms-migration.txt'),
+      'utf8',
+    );
+
+    expect(guide).not.toContain('| 5 | a harness gate was exceeded (only with --gate) |');
+    expect(llmsGuide).not.toContain('5 a harness gate was exceeded (only with --gate)');
   });
 
   it('[AC9][regression] upgrade with no flags keeps the options its defaults gave', () => {
