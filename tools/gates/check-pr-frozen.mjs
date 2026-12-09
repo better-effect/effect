@@ -785,7 +785,7 @@ async function versionsOf(cwd, file, history) {
   return ok({ red: red.value, fork: fork.value, base: base.value, head: head.value });
 }
 function isRegularFile(entry) {
-  return entry !== void 0 && entry.type === REGULAR_FILE_TYPE;
+  return entry?.type === REGULAR_FILE_TYPE;
 }
 function keepsBaseEntry({ red, fork, base, head }) {
   return sameEntry(red, fork) && !sameEntry(fork, base) && sameEntry(head, base);
