@@ -421,6 +421,10 @@ importers:
         version: 5.9.3
 
   packages/schedule:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:^
+        version: link:../kernel
     devDependencies:
       '@better-effect/core':
         specifier: workspace:*
