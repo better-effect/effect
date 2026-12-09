@@ -1,7 +1,7 @@
 import { panic, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { compileRegExp, checkVocabulary, readJson } from '../airlocks/vocabulary-io.ts';
+import { compileRegExp, checkVocabulary } from '../airlocks/vocabulary-io.ts';
 import { parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 
 const NOT_JSON = '{ not json';
@@ -13,27 +13,6 @@ function failureOf<A, E>(result: Result<A, E>): E | undefined {
 }
 
 describe('vocabulary io airlocks', () => {
-  it('[V-24] readJson gives ok with the parsed value for valid JSON (valid)', () => {
-    expect(readJson('{"entries":[1,2],"version":1}')).toStrictEqual({
-      kind: 'ok',
-      value: { entries: [1, 2], version: 1 },
-    });
-  });
-
-  it('[V-25] readJson gives a failure that holds the SyntaxError for text that is not JSON (invalid)', () => {
-    const result = readJson(NOT_JSON);
-    const error = failureOf(result);
-    expect(result.kind).toBe('failure');
-    expect(error).toBeInstanceOf(SyntaxError);
-    expect(error?.message).toMatch(/JSON/u);
-  });
-
-  it('[V-26] readJson of an empty string is a failure, not a defect (exceptional)', () => {
-    const result = readJson('');
-    expect(result.kind).toBe('failure');
-    expect(failureOf(result)).toBeInstanceOf(SyntaxError);
-  });
-
   it('[V-27] compileRegExp gives ok with a unicode pattern for a valid source (valid)', () => {
     const result = compileRegExp(UNICODE_PATTERN);
     expect(result.kind).toBe('ok');

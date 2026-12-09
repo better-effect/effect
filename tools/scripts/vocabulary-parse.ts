@@ -1,4 +1,5 @@
-import { compileRegExp, readJson } from './airlocks/vocabulary-io.ts';
+import { parseJsonSync } from './airlocks/script-io.ts';
+import { compileRegExp } from './airlocks/vocabulary-io.ts';
 import {
   ALLOW_FILE,
   DECISION_ID,
@@ -31,9 +32,9 @@ function isScopeKind(value: unknown): value is ScopeKind {
 }
 
 function parseJson(text: string, what: string): unknown {
-  const read = readJson(text);
+  const read = parseJsonSync(text, what);
   if (read.kind === 'ok') return read.value;
-  return fail(`${what} is not valid JSON: ${read.kind === 'failure' ? read.error.message : ''}`);
+  return fail(read.kind === 'failure' ? read.error.message : `${what} is not valid JSON`);
 }
 
 function requireText(source: Json, key: string, at: string): string {

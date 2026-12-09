@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { airlock, run } from '@better-effect/core';
+import { airlock, causeOf, err, panic, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
+import { gitSync } from './git.ts';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { rowIdsOf } from '../lint-rule-rows.ts';
@@ -30,23 +31,18 @@ type Read<A> = Promise<Result<A, LintRuleRowsError>>;
 const moduleAt = async (cwd: string, file: string): Promise<unknown> =>
   import(pathToFileURL(path.join(cwd, file)).href);
 
-const trackedSources = (cwd: string): readonly string[] =>
-  execFileSync('git', ['ls-files', '-z', ...SOURCE_GLOBS], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: OUTPUT_LIMIT_BYTES,
-  })
-    .split('\0')
-    .filter((file) => file !== '');
-
 export async function eslintConfigs(cwd: string): Read<readonly unknown[]> {
+  const listed = gitSync(cwd, ['ls-files', '-z', ...SOURCE_GLOBS]);
+  if (listed.kind === 'failure') {
+    return err(new LintRuleRowsError({ message: `eslint: ${listed.error.message}` }));
+  }
+  if (listed.kind !== 'ok') return panic(causeOf(listed));
+  const files = listed.value.split('\0').filter((file) => file !== '');
   return run(
     ESLINT_DOOR(async () => {
       const eslint = new ESLint({ cwd });
       return Promise.all(
-        trackedSources(cwd).map(async (file): Promise<unknown> =>
-          eslint.calculateConfigForFile(file),
-        ),
+        files.map(async (file): Promise<unknown> => eslint.calculateConfigForFile(file)),
       );
     }),
   );
