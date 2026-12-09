@@ -175,7 +175,7 @@ async function gitState(
 ): Promise<{ readonly clean: boolean; readonly gitSha: string }> {
   const tree = await attempt(async () => await ports.git.isClean(project.cwd));
   const head = await attempt(async () => await ports.git.headSha(project.cwd));
-  return { clean: tree.ok && tree.value, gitSha: head.ok ? head.value : '' };
+  return { clean: tree.kind === 'ok' && tree.value, gitSha: head.kind === 'ok' ? head.value : '' };
 }
 
 async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {

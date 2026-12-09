@@ -139,7 +139,7 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
   for (const file of changedSources(inputs)) {
     const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-    if (definesOp(read.ok ? read.value : '', file)) return OPS_SPANS_NOTE;
+    if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
   }
   return undefined;
 }

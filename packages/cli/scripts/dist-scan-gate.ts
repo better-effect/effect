@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { attempt } from '../src/airlocks/attempt.ts';
@@ -42,8 +43,8 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     return EXIT_NOT_SCANNED;
   }
   const scanned = await attempt(async () => report(project, folder));
-  if (scanned.ok) return scanned.value;
-  console.error(messagesOf(scanned.error).join('\n'));
+  if (scanned.kind === 'ok') return scanned.value;
+  console.error(messagesOf(causeOf(scanned)).join('\n'));
   return EXIT_NOT_SCANNED;
 }
 

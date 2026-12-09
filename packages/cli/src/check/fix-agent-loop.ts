@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
@@ -178,8 +179,8 @@ async function inCheckout(run: AgentRun, ctx: BatchContext): Promise<BatchResult
   const fixed = await attempt(async () =>
     run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
   );
-  if (!fixed.ok) {
-    return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(fixed.error)}`));
+  if (fixed.kind !== 'ok') {
+    return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
   }
   if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
   return verified(run, ctx, before);
