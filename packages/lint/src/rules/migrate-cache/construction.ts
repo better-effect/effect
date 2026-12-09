@@ -12,7 +12,6 @@ import type { Bindings, CacheFile, MakeMember } from './cache-file.ts';
 import { SHAPE_PROBLEM, memoCallOf, memoText } from './memo-call.ts';
 import type { MakeProblem } from './memo-call.ts';
 
-/** The `yield*` around a construction, which the memo replaces too. */
 function delegatedYield(node: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(node);
   return parent?.['type'] === 'YieldExpression' && parent['delegate'] === true ? parent : undefined;
@@ -20,7 +19,6 @@ function delegatedYield(node: NodeRecord): NodeRecord | undefined {
 
 const PATTERNS: ReadonlySet<string> = new Set(['ObjectPattern', 'ArrayPattern']);
 
-/** True when `value` is destructured: the init of `const { a } = value` or the right side of `({ a } = value)`. */
 function isDestructured(value: NodeRecord): boolean {
   const parent = parentOf(value);
   const target =
@@ -32,7 +30,6 @@ function isDestructured(value: NodeRecord): boolean {
   return isRecord(target) && PATTERNS.has(String(target['type']));
 }
 
-/** Where the memo goes: the node it replaces, the text around it, and the move out of an op body when one applies. */
 interface MemoSite {
   readonly replaced: NodeRecord;
   readonly around: (memo: string) => string;
@@ -41,17 +38,10 @@ interface MemoSite {
 
 const AS_IS = (memo: string): string => memo;
 
-/** The hoist of `const name = await use(<expression>)` in an op body; undefined without a wrapper or when it cannot move. */
 function hoistOf(expression: NodeRecord, wrapper: NodeRecord | undefined): HoistPlan | undefined {
   return wrapper === undefined ? undefined : planHoist(expression, wrapper);
 }
 
-/**
- * The site of a construction no combinator receives: the Effect runner that only yields the cache (T-1394), else the
- * `await use(...)` wrapper, else the `yield*`, else the construction. Undefined when the memo would be destructured or
- * handed to something that runs ops or reads an `Exit`, a promise or a fiber (T-1376, T-1381, T-1386, T-1394): a memo
- * is one function.
- */
 function plainSite(node: NodeRecord, bindings: Bindings): MemoSite | undefined {
   const runner = effectRunnerOf(node, bindings);
   if (runner?.kind === 'fallback' || reachesRunner(node)) return undefined;
@@ -61,10 +51,6 @@ function plainSite(node: NodeRecord, bindings: Bindings): MemoSite | undefined {
   return { replaced, around: AS_IS, hoist: hoistOf(node, wrapper) };
 }
 
-/**
- * `Effect.map(C, f)` read once (T-1399): the runner that only yields its value, the `await use(...)` or the `yield*`
- * becomes `f(memo)`, since making the cache cannot fail. Undefined for any other reader.
- */
 function mappedSite(
   call: NodeRecord,
   around: MemoSite['around'],
@@ -81,7 +67,6 @@ function mappedSite(
   return replaced === undefined ? undefined : { replaced, around, hoist: hoistOf(call, wrapper) };
 }
 
-/** True when `call` is run right where it is written: by `yield*`, `use`, an Effect runner, core `run` or `provide`. */
 function runsInPlace(call: NodeRecord, bindings: Bindings): boolean {
   return (
     delegatedYield(call) !== undefined ||
@@ -92,11 +77,6 @@ function runsInPlace(call: NodeRecord, bindings: Bindings): boolean {
   );
 }
 
-/**
- * The site of a construction an Effect combinator receives (T-1399): `Effect.map` is read through its reader,
- * `Effect.flatMap(C, f)` run in place becomes the effect `f(memo)`. Undefined (a fallback) for any other shape: a
- * flatMap kept for later would share one cache across its runs.
- */
 function combinatorSite(
   site: Exclude<CombinatorSite, { readonly kind: 'fallback' }>,
   file: CacheFile,
@@ -109,7 +89,6 @@ function combinatorSite(
     : undefined;
 }
 
-/** Where the memo of a construction goes; undefined when the construction must stay for the user. */
 function memoSiteOf(node: NodeRecord, file: CacheFile): MemoSite | undefined {
   const combinator =
     effectRunnerOf(node, file.bindings) === undefined
@@ -119,7 +98,6 @@ function memoSiteOf(node: NodeRecord, file: CacheFile): MemoSite | undefined {
   return combinator.kind === 'fallback' ? undefined : combinatorSite(combinator, file);
 }
 
-/** Reports a construction that cannot become `memo`: an unreadable time to live on its value, else the construction. */
 function reportMakeProblem(context: Context, node: NodeRecord, problem: MakeProblem): void {
   if (problem.kind === 'ttl') {
     context.report({ node: asNode(problem.value), messageId: 'fallbackTtl' });
@@ -128,7 +106,6 @@ function reportMakeProblem(context: Context, node: NodeRecord, problem: MakeProb
   context.report({ node: asNode(node), messageId: 'fallbackCacheShape' });
 }
 
-/** Reports a construction awaited in an op body, moved to module level by the fix. */
 function reportHoist(
   context: Context,
   file: CacheFile,
@@ -142,12 +119,11 @@ function reportHoist(
     messageId: 'autoMemoHoist',
     fix: (fixer: Fixer) =>
       hoistEdits(file.sourceCode, plan, declaration).map((edit) =>
-        fixer.replaceTextRange([...edit.range] as [number, number], edit.text),
+        fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
       ),
   });
 }
 
-/** Reports a construction, with the fix to `memo` where one is safe. */
 export function migrateMake(
   context: Context,
   file: CacheFile,

@@ -1,6 +1,6 @@
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
@@ -11,6 +11,7 @@ import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 type RuntimeFix = { readonly range: readonly [number, number]; readonly text: string };
 
@@ -20,7 +21,7 @@ function managedLayerText(
   bindings: Bindings,
   plain: PlainDeps,
 ): string | undefined {
-  const makeArgs = make['arguments'] as readonly NodeRecord[];
+  const makeArgs = nodesOf(make['arguments']);
   const layer = makeArgs[0];
   return layer === undefined || layer['type'] === 'SpreadElement' || makeArgs.length !== 1
     ? undefined
@@ -65,7 +66,7 @@ function declaredRuntimeFix(
   const name = identifierName(declarator['id']);
   if (
     declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    listOf(declaration['declarations']).length !== 1 ||
     name === undefined
   ) {
     return undefined;
@@ -127,7 +128,7 @@ function declaredRuntime(
     declarator?.['type'] !== 'VariableDeclarator' ||
     declarator['init'] !== init ||
     declaration?.['type'] !== 'VariableDeclaration' ||
-    (declaration['declarations'] as readonly unknown[]).length !== 1 ||
+    listOf(declaration['declarations']).length !== 1 ||
     name === undefined
   ) {
     return undefined;
@@ -136,14 +137,14 @@ function declaredRuntime(
 }
 
 function importsRelative(program: NodeRecord, factory: string): boolean {
-  return (program['body'] as readonly NodeRecord[]).some((statement) => {
+  return nodesOf(program['body']).some((statement) => {
     const source = statement['source'];
     return (
       statement['type'] === 'ImportDeclaration' &&
       isRecord(source) &&
       typeof source['value'] === 'string' &&
       source['value'].startsWith('.') &&
-      (statement['specifiers'] as readonly NodeRecord[]).some(
+      nodesOf(statement['specifiers']).some(
         (specifier) => identifierName(specifier['local']) === factory,
       )
     );
@@ -165,7 +166,7 @@ function methodCalls(program: NodeRecord, name: string, method: string): readonl
 function firstRunCall(program: NodeRecord, name: string): NodeRecord | undefined {
   const first = methodCalls(program, name, 'runPromise')[0];
   const call = first === undefined ? undefined : parentOf(parentOf(first) ?? first);
-  if (call === undefined || call['type'] !== 'CallExpression') return undefined;
+  if (call?.['type'] !== 'CallExpression') return undefined;
   return methodCalls(program, name, 'dispose').length === 0 ? undefined : call;
 }
 
@@ -215,7 +216,7 @@ function factoryConsumers(program: NodeRecord, make: NodeRecord): readonly NodeR
       identifierName(callee) === fnName &&
       identifierName(node['id']) !== undefined &&
       parent?.['type'] === 'VariableDeclaration' &&
-      (parent['declarations'] as readonly unknown[]).length === 1
+      listOf(parent['declarations']).length === 1
     );
   });
 }

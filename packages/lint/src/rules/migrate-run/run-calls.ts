@@ -1,5 +1,5 @@
 import type { Fixer } from '@oxlint/plugins';
-import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, parentOf, rangeOf, span } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { reportExitRewrite } from '../../kit/exit-report.ts';
@@ -64,7 +64,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
       messageId: 'autoRun',
       fix: (fixer: Fixer) => [
         fixer.replaceTextRange([...rangeOf(awaited)], read),
-        ...renames.map(([start, end, text]) => fixer.replaceTextRange([start, end], text)),
+        ...renames.map(([start, end, replacement]) =>
+          fixer.replaceTextRange([start, end], replacement),
+        ),
       ],
     });
   };
@@ -179,7 +181,7 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
         : exitUsage(context.sourceCode, declarator, state.bindings);
     const edits = usage?.edits ?? [];
     const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
-      fixer.replaceTextRange([...rangeOf(call)] as [number, number], text),
+      fixer.replaceTextRange(span(call), text),
       ...edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text)),
     ];
     const unrecognised = usage === undefined ? [call] : usage.unrecognised;
