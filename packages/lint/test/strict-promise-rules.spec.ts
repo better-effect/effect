@@ -183,21 +183,25 @@ function oxlintFound(source: string, code: string): readonly Report[] {
   );
 }
 
-function ruleKeys(entries: readonly FlatConfigEntry[]): readonly string[] {
-  return entries.flatMap((entry) => Object.keys(entry.rules));
-}
-
 describe('strict promise and rethrow rules', () => {
   it('[PX-01] strict holds no-promise-executor-return at error and preserve-caught-error at warn', () => {
     expect(configs.strict[0]?.rules[EXECUTOR]).toBe('error');
     expect(configs.strict[0]?.rules[RETHROW]).toBe('warn');
   });
 
-  it('[PX-02][regression] recommended, migrate-from-effect and typed hold neither', () => {
-    for (const entries of [configs.recommended, configs['migrate-from-effect'], configs.typed]) {
-      expect(ruleKeys(entries)).not.toContain(EXECUTOR);
-      expect(ruleKeys(entries)).not.toContain(RETHROW);
+  it('[PX-02][regression] strict-type-checked holds both at the strict levels, adopt at warn, recommended-type-checked and migrate-from-effect hold neither', () => {
+    const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+    const folded = (name: string): Readonly<Record<string, unknown>> =>
+      Object.fromEntries((configMap[name] ?? []).flatMap((entry) => Object.entries(entry.rules)));
+    for (const name of ['recommended-type-checked', 'migrate-from-effect']) {
+      const keys = Object.keys(folded(name));
+      expect(keys, name).not.toContain(EXECUTOR);
+      expect(keys, name).not.toContain(RETHROW);
     }
+    expect(folded('strict-type-checked')[EXECUTOR], 'strict-type-checked').toBe('error');
+    expect(folded('strict-type-checked')[RETHROW], 'strict-type-checked').toBe('warn');
+    expect(folded('adopt')[EXECUTOR], 'adopt').toBe('warn');
+    expect(folded('adopt')[RETHROW], 'adopt').toBe('warn');
   });
 
   it('[PX-03] ESLint reports an executor that returns a value, and a block-bodied executor passes', () => {

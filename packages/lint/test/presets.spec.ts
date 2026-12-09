@@ -331,14 +331,14 @@ describe('[presets] generated presets', () => {
 const isCatalogueRow = (value: unknown): value is CatalogueRow => isRecord(value);
 
 function syntheticRow(id: string, presetNames: readonly string[], kind = 'enforce'): CatalogueRow {
-  const row: unknown = {
+  const candidate: unknown = {
     ...BASE_ROW,
     id,
     kind,
     presets: presetNames,
     status: 'built',
   };
-  return isCatalogueRow(row) ? row : BASE_ROW;
+  return isCatalogueRow(candidate) ? candidate : BASE_ROW;
 }
 
 type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;

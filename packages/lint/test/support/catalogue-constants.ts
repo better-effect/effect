@@ -219,14 +219,22 @@ export type MessageTable = Readonly<
 
 export const registeredNames: readonly string[] = Object.keys(rules);
 
-export const PRESET_NAMES: readonly PresetName[] = [
+export const PRESET_NAMES: readonly string[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 
+const PRESET_NAME_SET: ReadonlySet<string> = new Set(PRESET_NAMES);
+
+function isCataloguePreset(value: string): value is PresetName {
+  return PRESET_NAME_SET.has(value);
+}
+
 export function membersOf(preset: string): readonly string[] {
-  const name = PRESET_NAMES.find((candidate) => candidate === preset);
-  return name === undefined ? [] : presetMembers(name);
+  if (!isCataloguePreset(preset)) return [];
+  return presetMembers(preset);
 }

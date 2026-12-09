@@ -3,8 +3,10 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import {
   OXLINT_PRESET_FILES,
+  borrowed,
   buildPresets,
   configs,
   plugin,
@@ -47,7 +49,7 @@ const BASE_ROW: CatalogueRow = {
   messages: {},
   status: 'built',
   docRow: 'test',
-  host: ['eslint', 'oxlint', 'rslint'],
+  host: ['eslint', 'oxlint'],
   internal: [],
 };
 
@@ -79,12 +81,12 @@ function rowWith(id: string, names: readonly string[]): CatalogueRow {
 
 describe('user preset tiers', () => {
   it('[TN-01] configs holds the six tiers and no typed', () => {
-    expect(Object.keys(configs).sort()).toEqual(TIERS);
+    expect(Object.keys(configs).toSorted()).toEqual(TIERS);
     expect(Object.keys(configs)).not.toContain('typed');
   });
 
   it('[TN-02] presets holds the six tiers and no internal', () => {
-    expect(Object.keys(presets).sort()).toEqual(TIERS);
+    expect(Object.keys(presets).toSorted()).toEqual(TIERS);
   });
 
   it('[TN-03] recommended-type-checked repeats every recommended rule and adds the type rows of recommended', () => {
@@ -118,15 +120,15 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-06] adopt holds every recommended rule at warn and nothing else', () => {
+  it('[TN-06] adopt holds every strict rule at warn and nothing else', () => {
     const adopt = folded('adopt');
-    const recommended = folded('recommended');
-    expect(Object.keys(recommended).length).toBeGreaterThan(0);
-    expect(Object.keys(adopt).sort()).toEqual(Object.keys(recommended).sort());
-    for (const id of Object.keys(recommended)) expect(levelOf(adopt[id]), id).toBe('warn');
-    expect(presetMap['adopt']).toEqual(
-      Object.fromEntries(Object.keys(presets.recommended).map((id) => [id, 'warn'])),
-    );
+    const strict = folded('strict');
+    expect(Object.keys(strict).length).toBeGreaterThan(0);
+    expect(Object.keys(adopt).toSorted()).toStrictEqual(Object.keys(strict).toSorted());
+    for (const [id, entry] of Object.entries(strict)) {
+      const expected: RuleEntry = typeof entry === 'string' ? 'warn' : ['warn', ...entry.slice(1)];
+      expect(adopt[id], id).toStrictEqual(expected);
+    }
   });
 
   it('[TN-07] a row that lists adopt is in adopt at warn', () => {
@@ -135,10 +137,12 @@ describe('user preset tiers', () => {
     expect(result['recommended']).toEqual({});
   });
 
-  it('[TN-08] a row that names typed makes buildPresets throw a message with the row and the preset (invalid)', () => {
-    expect(() => buildPresets([rowWith('typed-row', ['typed'])])).toThrow(
-      /catalogue row "typed-row" names unknown preset "typed"/,
-    );
+  it('[TN-08] a row that names the retired preset typed is left out of every preset (invalid)', () => {
+    const result: RuleMap = buildPresets([rowWith('typed-row', ['typed'])]);
+    expect(Object.keys(result).toSorted()).toStrictEqual(TIERS);
+    for (const rows of Object.values(result)) {
+      expect(Object.keys(rows ?? {})).toStrictEqual([]);
+    }
   });
 
   it('[TN-09] no-leaky-failure-body and no-tag-on-data are in strict-type-checked and not in recommended-type-checked', () => {
@@ -166,6 +170,37 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-12] the plugin configs hold the six tier keys and no typed or all', () => {
-    expect(Object.keys(plugin.configs).sort()).toEqual(TIERS);
+    expect(Object.keys(plugin.configs).toSorted()).toEqual(TIERS);
+  });
+
+  it('[TN-13][regression] recommended, strict, migrate-from-effect and adopt hold neither promise rule, and no oxlint render names them', () => {
+    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'adopt']) {
+      for (const rule of borrowed.typed) {
+        expect(Object.keys(folded(name)), `${name}: ${rule.id}`).not.toContain(rule.id);
+      }
+    }
+    for (const name of OXLINT_PRESET_FILES) {
+      const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+      const rulesOfRender = isRecord(parsed) ? parsed['rules'] : undefined;
+      for (const rule of borrowed.typed) {
+        expect(
+          isRecord(rulesOfRender) ? Object.keys(rulesOfRender) : [],
+          `${name}: ${rule.id}`,
+        ).not.toContain(rule.id);
+      }
+    }
+  });
+
+  it('[TN-14] both type-checked tiers hold both promise rules at error with the options of borrowed.typed in a TypeScript-only entry', () => {
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      const entries = configMap[name] ?? [];
+      const own = entries.filter((entry) => entry.files !== undefined);
+      expect(own.length, name).toBeGreaterThan(0);
+      for (const rule of borrowed.typed) {
+        const expected: RuleEntry =
+          rule.options.length === 0 ? 'error' : ['error', ...rule.options];
+        expect(own[0]?.rules[rule.id], `${name}: ${rule.id}`).toStrictEqual(expected);
+      }
+    }
   });
 });

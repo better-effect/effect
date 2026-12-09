@@ -2,18 +2,23 @@ import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
 import { presets } from '../src/presets.ts';
+import type { PresetRules } from '../src/presets.ts';
 import {
   BACKLOG_IDS,
   INTERNAL_EXTRA,
   MIGRATE_EXTRA,
   RECOMMENDED_IDS,
+  RECOMMENDED_TYPES_ROWS,
   RECOMMENDED_WARN,
   STRICT_EXTRA,
   TYPES_ROWS,
   plainIds,
   sorted,
 } from './support/preset-members.ts';
+import { TYPE_CHECKED_TIERS } from './support/catalogue-constants.ts';
 import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
+
+const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] recommended holds exactly the listed rules (53) with the listed warnings', () => {
@@ -43,16 +48,19 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
   });
 
-  it('[presets] typed holds exactly the six needs-types rows', () => {
-    expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
+  it('[presets] strict-type-checked holds the six needs-types rows and recommended-type-checked the four of letter R', () => {
+    expect(plainIds(presetMap['strict-type-checked'] ?? {})).toStrictEqual(sorted(TYPES_ROWS));
+    expect(plainIds(presetMap['recommended-type-checked'] ?? {})).toStrictEqual(
+      sorted(RECOMMENDED_TYPES_ROWS),
+    );
   });
 
   it('[presets] race-semantics is in migrate-from-effect only', () => {
     expect(row('race-semantics')?.status).toBe('built');
     expect(Object.keys(rules)).toContain('race-semantics');
     expect(presets['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
-    for (const name of ['recommended', 'strict', 'typed'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('race-semantics'));
+    for (const name of ['recommended', 'strict', ...TYPE_CHECKED_TIERS]) {
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('race-semantics'));
     }
   });
 
@@ -62,11 +70,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(presets.recommended[fullId('no-unused-deps')]).toBe('warn');
     expect(presets.strict[fullId('no-unused-deps')]).toBe('error');
     expect(presets['migrate-from-effect'][fullId('no-unused-deps')]).toBe('error');
-    expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
+    expect(Object.keys(presetMap['recommended-type-checked'] ?? {})).not.toContain(
+      fullId('no-unused-deps'),
+    );
   });
 
   it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
-    const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presets[name])));
+    const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presetMap[name] ?? {})));
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
@@ -79,7 +89,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(rules)).not.toContain('explicit-concurrency');
     expect(row('explicit-concurrency')).toBeUndefined();
     for (const name of PRESET_NAMES) {
-      expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
+      expect(Object.keys(presetMap[name] ?? {})).not.toContain(fullId('explicit-concurrency'));
     }
   });
 
@@ -87,7 +97,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(rules)).not.toContain('no-effect-construct');
     expect(row('no-effect-construct')).toBeUndefined();
     for (const name of PRESET_NAMES) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-effect-construct'));
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-effect-construct'));
     }
   });
 
@@ -96,7 +106,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(row('no-conflicting-dep-names')?.severity).toBe('error');
     expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
     for (const name of PRESET_NAMES) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-conflicting-dep-names'));
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
+        fullId('no-conflicting-dep-names'),
+      );
     }
   });
 
@@ -105,7 +117,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(rules), id).not.toContain(id);
       expect(row(id)?.status, id).toBe('backlog');
       for (const name of PRESET_NAMES) {
-        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+        expect(Object.keys(presetMap[name] ?? {}), `${name}: ${id}`).not.toContain(fullId(id));
       }
     }
   });
@@ -113,7 +125,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
     expect(Object.keys(rules)).toContain('explicit-return-type');
     for (const name of PRESET_NAMES) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
+        fullId('explicit-return-type'),
+      );
     }
   });
 
