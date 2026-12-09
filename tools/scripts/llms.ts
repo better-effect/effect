@@ -456,8 +456,7 @@ export function main(args: readonly string[], options?: { readonly root?: string
     generate(args, options?.root ?? process.cwd());
   });
   if (settled.kind === 'ok') return EXIT_OK;
-  const thrown = settled.kind === 'defect' ? settled.defect : settled;
-  console.error(errorMessage(thrown));
+  console.error(errorMessage(settled.defect));
   return EXIT_ERROR;
 }
 

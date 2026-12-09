@@ -64,8 +64,7 @@ export function main(args: readonly string[], cwd: string): number {
     );
   });
   if (settled.kind === 'ok') return settled.value;
-  const thrown = settled.kind === 'defect' ? settled.defect : settled;
-  console.error(errorMessage(thrown));
+  console.error(errorMessage(settled.defect));
   return EXIT_ERROR;
 }
 

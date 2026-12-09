@@ -124,11 +124,11 @@ export function main(environment: Readonly<Record<string, string | undefined>>):
   const base = environment[BASE_VARIABLE] ?? DEFAULT_CHANGESET_BASE;
   const settled = settleSync(() => changesetVerdict(gitChangeset(cwd(), base)));
   if (settled.kind !== 'ok') {
-    if (settled.kind === 'defect' && settled.defect instanceof ChangesetUsageError) {
+    if (settled.defect instanceof ChangesetUsageError) {
       console.error(settled.defect.message);
       return EXIT_USAGE;
     }
-    return panic(settled.kind === 'defect' ? settled.defect : settled);
+    return panic(settled.defect);
   }
   const verdict = settled.value;
   if (!verdict.ok) {

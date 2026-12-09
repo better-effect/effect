@@ -285,8 +285,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     return { graph, rules, problems };
   });
   if (loaded.kind !== 'ok') {
-    const thrown = loaded.kind === 'defect' ? loaded.defect : loaded;
-    console.error(errorMessage(thrown));
+    console.error(errorMessage(loaded.defect));
     return Promise.resolve(2);
   }
   const { graph, rules, problems } = loaded.value;
