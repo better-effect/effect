@@ -19,6 +19,44 @@ export const TYPE_ASSERTION_OPTIONS: Readonly<Record<string, string>> = Object.f
   assertionStyle: 'never',
 });
 export const DOT_NOTATION_RULE = '@typescript-eslint/dot-notation';
+export interface OneWayTypeRule {
+  readonly id: string;
+  readonly options: readonly unknown[];
+}
+export const ONE_WAY_TYPE_RULES: readonly OneWayTypeRule[] = Object.freeze([
+  Object.freeze({
+    id: '@typescript-eslint/array-type',
+    options: Object.freeze([Object.freeze({ default: 'array' })]),
+  }),
+  Object.freeze({
+    id: '@typescript-eslint/consistent-type-definitions',
+    options: Object.freeze(['interface']),
+  }),
+  Object.freeze({
+    id: '@typescript-eslint/consistent-indexed-object-style',
+    options: Object.freeze(['record']),
+  }),
+  Object.freeze({
+    id: '@typescript-eslint/no-inferrable-types',
+    options: Object.freeze([Object.freeze({ ignoreParameters: true })]),
+  }),
+  Object.freeze({
+    id: '@typescript-eslint/explicit-member-accessibility',
+    options: Object.freeze([Object.freeze({ accessibility: 'no-public' })]),
+  }),
+  Object.freeze({
+    id: '@typescript-eslint/class-literal-property-style',
+    options: Object.freeze(['fields']),
+  }),
+]);
+const oneWayTypeRow = (rule: OneWayTypeRule): RepoRow =>
+  Object.freeze<RepoRow>({
+    id: rule.id,
+    host: Object.freeze(['eslint']),
+    internal: Object.freeze<RepoSetting[]>([
+      Object.freeze<RepoSetting>({ gate: 'changed', level: 'error', options: rule.options }),
+    ]),
+  });
 export const REPO_ROWS: readonly RepoRow[] = Object.freeze<RepoRow[]>([
   Object.freeze<RepoRow>({
     id: TYPE_ASSERTION_RULE,
@@ -38,6 +76,7 @@ export const REPO_ROWS: readonly RepoRow[] = Object.freeze<RepoRow[]>([
       Object.freeze<RepoSetting>({ gate: 'changed', level: 'error' }),
     ]),
   }),
+  ...ONE_WAY_TYPE_RULES.map(oneWayTypeRow),
 ]);
 export const RULE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   [TYPE_ASSERTION_RULE]: TYPE_ASSERTION_HINT,
