@@ -120,6 +120,15 @@ function boundName(fn: FunctionNode): Judged | undefined {
   return undefined;
 }
 
+function takesUnknown(fn: FunctionNode): boolean {
+  const [first] = fn.params;
+  if (first === undefined) return false;
+  const param = first.type === 'AssignmentPattern' ? first.left : first;
+  if (param.type !== 'Identifier') return false;
+  const annotation = param.typeAnnotation;
+  return !annotation || annotation.typeAnnotation.type === 'TSUnknownKeyword';
+}
+
 function isSharedFunction(node: ESTree.Node | null | undefined): boolean {
   if (!isFunctionNode(node)) return false;
   const bound = boundName(node);
@@ -185,7 +194,7 @@ export const noGuardCopy: CreateOnceRule = {
     function judge(fn: FunctionNode): void {
       const bound = boundName(fn);
       if (bound === undefined) return;
-      if (SHARED_GUARD_NAMES.includes(bound.name)) {
+      if (SHARED_GUARD_NAMES.includes(bound.name) && takesUnknown(fn)) {
         context.report({ node: bound.node, messageId: 'sharedName', data: { name: bound.name } });
       } else if (isRecordOnly(fn)) {
         context.report({ node: bound.node, messageId: 'recordShape' });
