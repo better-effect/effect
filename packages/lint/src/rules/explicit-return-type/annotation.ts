@@ -1,12 +1,17 @@
 import type { Fixer, SourceCode } from '@oxlint/plugins';
-import type { SignatureDeclaration } from 'typescript';
+import type { Node as TsNode, SignatureDeclaration } from 'typescript';
 import { readTypeScript } from '../../airlocks/typescript-api.ts';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
 
+function isSignatureDeclaration(node: TsNode): node is SignatureDeclaration {
+  return 'parameters' in node && Array.isArray(node.parameters);
+}
+
 function printReturnType(services: TypedServices, fn: NodeRecord): string | undefined {
-  const declaration = services.toTsNode(asNode(fn)) as SignatureDeclaration;
+  const declaration = services.toTsNode(asNode(fn));
+  if (!isSignatureDeclaration(declaration)) return undefined;
   const signature = services.checker.getSignatureFromDeclaration(declaration);
   if (signature === undefined) return undefined;
   const text = services.checker.typeToString(services.checker.getReturnTypeOfSignature(signature));
