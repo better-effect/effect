@@ -5,7 +5,12 @@ export interface ExecResult {
 }
 
 export interface Exec {
-  run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+  run(
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    options?: { readonly maxBuffer?: number },
+  ): Promise<ExecResult>;
 }
 
 export interface Fs {

@@ -16,6 +16,7 @@ import {
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import {
   changedBlocks,
@@ -145,10 +146,11 @@ async function configOf(root: string): Promise<Configured> {
   const blocks = await changedBlocks([]);
   const hints = await changedHints();
   const rules = changedSet({ ...sources, blocks });
+  const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    changed: { root, config: [...base, ...rules, ...promiseAsyncSet()], hints },
-    listed: { root, config: [...base, ...rules, ...listedSkipSet()], hints },
+    changed: { root, config: [...base, ...rules, ...promiseAsyncSet(), ...directives], hints },
+    listed: { root, config: [...base, ...rules, ...listedSkipSet(), ...directives], hints },
   };
 }
 
