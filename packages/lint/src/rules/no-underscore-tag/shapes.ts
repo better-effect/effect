@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
 import { asRecord, isRecord, literalOf, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -64,8 +65,8 @@ function sourceOf(statement: unknown): string | undefined {
 /** True when the file imports, or re-exports from, `effect`, `effect/*` or `@effect/*`. */
 export function touchesEffect(program: Node): boolean {
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return false;
-  return (body as readonly unknown[]).some((statement) => {
+  if (!isArray(body)) return false;
+  return body.some((statement) => {
     const source = sourceOf(statement);
     return (
       source !== undefined &&

@@ -1,5 +1,13 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, declaratorsOf, isRecord, variableDeclarationOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  declaratorsOf,
+  firstOf,
+  isRecord,
+  variableDeclarationOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   betterEffectNames,
@@ -20,8 +28,8 @@ function constDeclarators(statement: unknown): readonly unknown[] {
 function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   const constants = new Map<string, NodeRecord>();
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return constants;
-  for (const statement of body as readonly unknown[]) {
+  if (!isArray(body)) return constants;
+  for (const statement of body) {
     for (const declarator of constDeclarators(statement)) {
       if (!isRecord(declarator)) continue;
       const id = declarator['id'];
@@ -66,7 +74,7 @@ export const noUnlistedSecretRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         if (!isBeCall(call, discover.names, discover.namespaces, 'config', 'config')) return;
         const args = call['arguments'];
-        let schema: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
+        let schema = firstOf(args);
         if (isRecord(schema) && schema['type'] === 'Identifier') {
           schema = discover.constants.get(String(schema['name']));
         }

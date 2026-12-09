@@ -1,5 +1,14 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  firstOf,
+  isRecord,
+  rangeOf,
+  stringTextOf,
+} from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   beCallee,
@@ -106,13 +115,13 @@ export const noUnboundedCapacityRule: YagniRule = defineYagniRule({
           const found = beCallee(call['callee'], names, namespaces);
           if (found === undefined) return;
           const args = call['arguments'];
-          const first: unknown = Array.isArray(args) ? args[0] : undefined;
+          const first = firstOf(args);
           if (found.name === 'semaphore') flag(first, false);
           else if (found.name === 'channel' || found.name === 'topic') {
             flag(valueOf(first, 'capacity'), false);
           }
-          if (flagConcurrency && Array.isArray(args)) {
-            for (const arg of args as readonly unknown[]) flag(valueOf(arg, 'concurrency'), true);
+          if (flagConcurrency && isArray(args)) {
+            for (const arg of args) flag(valueOf(arg, 'concurrency'), true);
           }
         };
         const walk = (node: NodeRecord): void => {

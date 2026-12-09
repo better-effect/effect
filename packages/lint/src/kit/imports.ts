@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Context, Node, Scope, Variable } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -13,8 +14,8 @@ export interface ImportedName {
 /** The top-level import declarations of a program. */
 export function importDeclarations(program: Node): readonly NodeRecord[] {
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return [];
-  return (body as readonly unknown[]).filter(
+  if (!isArray(body)) return [];
+  return body.filter(
     (statement): statement is NodeRecord =>
       isRecord(statement) && statement['type'] === 'ImportDeclaration',
   );
@@ -29,8 +30,8 @@ export function importedNames(program: Node): ReadonlyMap<string, ImportedName> 
 
 function addDeclarationNames(statement: NodeRecord, found: Map<string, ImportedName>): void {
   const source = nameOrValueOf(statement['source']);
-  if (source === undefined || !Array.isArray(statement['specifiers'])) return;
-  for (const specifier of statement['specifiers'] as readonly unknown[]) {
+  if (source === undefined || !isArray(statement['specifiers'])) return;
+  for (const specifier of statement['specifiers']) {
     if (!isRecord(specifier)) continue;
     const local = nameOrValueOf(specifier['local']);
     const imported = local === undefined ? undefined : importedOf(specifier, local);
@@ -110,8 +111,8 @@ export function isImportedCallee(context: Context, callee: NodeRecord): boolean 
 export function importedLocalNames(statement: unknown): readonly string[] {
   if (!isRecord(statement) || statement['type'] !== 'ImportDeclaration') return [];
   const specifiers = statement['specifiers'];
-  if (!Array.isArray(specifiers)) return [];
-  return (specifiers as readonly unknown[]).flatMap((specifier) => {
+  if (!isArray(specifiers)) return [];
+  return specifiers.flatMap((specifier) => {
     const local = isRecord(specifier) ? specifier['local'] : undefined;
     const name = isRecord(local) ? local['name'] : undefined;
     return typeof name === 'string' ? [name] : [];

@@ -1,4 +1,5 @@
-import { isRecord } from '../../kit/ast.ts';
+import { isArray } from '@better-effect/kernel/guards';
+import { firstOf, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 const PROTOTYPE_KEY = '__proto__';
@@ -34,8 +35,8 @@ const isObjectLiteral = (node: unknown): node is NodeRecord =>
 
 function entriesInWriteOrder(object: NodeRecord): readonly NodeRecord[] {
   const properties = object['properties'];
-  if (!Array.isArray(properties)) return [];
-  return (properties as readonly unknown[]).filter(isRecord).flatMap((entry) => {
+  if (!isArray(properties)) return [];
+  return properties.filter(isRecord).flatMap((entry) => {
     if (entry['type'] !== 'SpreadElement') return [entry];
     const spread = entry['argument'];
     return isObjectLiteral(spread) ? entriesInWriteOrder(spread) : [];
@@ -50,7 +51,7 @@ function factoryOf(entry: NodeRecord): readonly NodeRecord[] {
 
 export function storedFactoriesOf(call: NodeRecord): readonly NodeRecord[] {
   const args = call['arguments'];
-  const map: unknown = Array.isArray(args) ? args[0] : undefined;
+  const map = firstOf(args);
   if (!isObjectLiteral(map)) return [];
   const lastWrites = new Map<string, NodeRecord>();
   for (const entry of entriesInWriteOrder(map)) {

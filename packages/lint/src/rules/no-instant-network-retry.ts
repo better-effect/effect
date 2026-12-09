@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, firstOf, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockWrappers, createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -7,6 +7,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
 import type { ImportedName } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
+import { listOf } from '../kit/node-guards.ts';
 
 /** Default of the `networkCalls` option: function and member names that count as network calls. */
 export const DEFAULT_NETWORK_CALLS: readonly string[] = ['fetch', 'send', 'request'];
@@ -79,7 +80,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
     const buildsNetworkOp = (node: NodeRecord): boolean => {
       if (isOpBuildCall(node)) {
         const args = node['arguments'];
-        const body: unknown = Array.isArray(args) ? args[0] : undefined;
+        const body = firstOf(args);
         if (isRecord(body) && isFunctionNode(body) && hasNetworkCall(body)) return true;
       }
       return childNodes(node).some(buildsNetworkOp);
@@ -155,9 +156,7 @@ export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
       CallExpression(node: Node): void {
         const call = asRecord(node);
         if (core.memberOf(call['callee']) !== 'retry') return;
-        const args = Array.isArray(call['arguments'])
-          ? (call['arguments'] as readonly unknown[])
-          : [];
+        const args = listOf(call['arguments']);
         const target = args[0];
         if (!isRecord(target) || !lacksWait(args[1]) || !isNetworkTarget(target)) return;
         context.report({ node: asNode(call), messageId: 'instantNetworkRetry' });

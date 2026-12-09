@@ -1,7 +1,9 @@
+import { isArray } from '@better-effect/kernel/guards';
 import { isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { beCallee } from './better-effect-imports.ts';
 import type { BeName } from './better-effect-imports.ts';
+import { listOf } from './node-guards.ts';
 
 export const DEFAULT_WRAPPERS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   core: Object.freeze([
@@ -40,7 +42,7 @@ export function wrapperChain(
     const opArgIndex = NAME_FIRST_WRAPPERS.has(`${callee.pkg}:${callee.name}`) ? 1 : 0;
     chain.push({ name: callee.name, call: current, opArgIndex });
     const args = current['arguments'];
-    current = Array.isArray(args) ? args[opArgIndex] : undefined;
+    current = isArray(args) ? args[opArgIndex] : undefined;
   }
   return chain;
 }
@@ -86,7 +88,7 @@ export function chainKey(
 ): string {
   const links = chain.map((link) => {
     const args = link.call['arguments'];
-    const others = (Array.isArray(args) ? args : [])
+    const others = listOf(args)
       .filter((_, index) => index !== link.opArgIndex)
       .map((argument) => optionText(argument, sourceCode.text));
     return `${link.name}(${others.join(', ')})`;

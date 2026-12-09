@@ -1,4 +1,4 @@
-import { childNodes, isRecord, parentOf, rangeOf } from './ast.ts';
+import { childNodes, isRecord, nodesOf, parentOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import type { Edit } from './edits.ts';
 
@@ -128,13 +128,11 @@ export function replacedImportEdits(
   replaced: readonly [number, number],
   text: string,
 ): readonly Edit[] {
-  const body = program['body'];
-  if (!Array.isArray(body)) return [];
-  const statements = (body as readonly NodeRecord[]).filter(isBetterEffectImport);
+  const statements = nodesOf(program['body']).filter(isBetterEffectImport);
   if (statements.length === 0) return [];
   const nodes = allNodes(program);
   return statements.flatMap((statement) => {
-    const specifiers = statement['specifiers'] as readonly NodeRecord[];
+    const specifiers = nodesOf(statement['specifiers']);
     const dropped = specifiers.filter((specifier) =>
       goesWithReplacement(nodes, statement, specifier, replaced, text),
     );

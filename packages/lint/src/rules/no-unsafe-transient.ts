@@ -1,5 +1,7 @@
+import { isArray } from '@better-effect/kernel/guards';
+import { listOf } from '../kit/node-guards.ts';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, childNodes, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes, firstOf, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -73,7 +75,7 @@ function classOf(statement: NodeRecord): readonly [string, NodeRecord] | undefin
 /** The value of the `transient` flag a class declares itself, or undefined when it has no such field. */
 function ownFlag(cls: NodeRecord): boolean | undefined {
   const body = cls['body'];
-  const members = isRecord(body) && Array.isArray(body['body']) ? body['body'] : [];
+  const members = isRecord(body) && listOf(body['body']);
   for (const member of members as readonly unknown[]) {
     if (!isRecord(member) || member['type'] !== 'PropertyDefinition') continue;
     if (keyNameOf(member) === 'transient') return isLiteral(member['value'], true);
@@ -143,7 +145,7 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
       const [from, to] = rangeOf(airlockCall);
       if (start !== from || end !== to) return false;
       const args = parent['arguments'];
-      const wrapped: unknown = Array.isArray(args) ? args[0] : undefined;
+      const wrapped = firstOf(args);
       return isRecord(wrapped) && !containsTransactionCall(wrapped);
     };
 
@@ -162,11 +164,11 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
       const value = property['value'];
       if (!isRecord(value)) return;
       const list = unwrap(value);
-      if (list['type'] !== 'ArrayExpression' || !Array.isArray(list['elements'])) {
+      if (list['type'] !== 'ArrayExpression' || !isArray(list['elements'])) {
         context.report({ node: asNode(value), messageId: 'transientNotLiteral' });
         return;
       }
-      for (const element of list['elements'] as readonly unknown[]) {
+      for (const element of list['elements']) {
         if (!isRecord(element)) continue;
         if (element['type'] === 'SpreadElement') {
           context.report({ node: asNode(element), messageId: 'transientNotLiteral' });
@@ -182,7 +184,7 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
         const found = new Map<string, NodeRecord>();
         const locals = new Set<string>();
         const body = asRecord(program)['body'];
-        for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+        for (const statement of listOf(body)) {
           for (const local of importedLocalNames(statement)) locals.add(local);
           const entry = isRecord(statement) ? classOf(statement) : undefined;
           if (entry !== undefined) found.set(entry[0], entry[1]);
@@ -194,7 +196,7 @@ export const noUnsafeTransientRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         if (core.memberOf(call['callee']) !== 'airlock') return;
         const args = call['arguments'];
-        const first: unknown = Array.isArray(args) ? args[0] : undefined;
+        const first = firstOf(args);
         if (!isRecord(first) || first['type'] !== 'ObjectExpression') return;
         const properties = (first['properties'] as readonly unknown[]).filter(isRecord);
         if (properties.some((p) => isNamedProperty(p, 'retry') && isLiteral(p['value'], false))) {

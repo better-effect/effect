@@ -1,4 +1,4 @@
-import { isRecord, parentOf } from './ast.ts';
+import { firstOf, isRecord, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isFunctionNode } from './core-ops.ts';
 
@@ -11,7 +11,7 @@ const TRANSPARENT: ReadonlySet<string> = new Set([
 
 /** True for an object literal whose members are all functions or spreads (a factory map). */
 function isFactoryMap(object: NodeRecord): boolean {
-  const properties = object['properties'] as readonly NodeRecord[];
+  const properties = nodesOf(object['properties']);
   const entries = properties.filter((property) => property['type'] !== 'SpreadElement');
   return (
     entries.length > 0 &&
@@ -46,8 +46,7 @@ function isHeldAsMap(object: NodeRecord, isWireCall: (call: NodeRecord) => boole
   if (parent === undefined) return false;
   switch (parent['type']) {
     case 'CallExpression': {
-      const args = parent['arguments'] as readonly unknown[];
-      return args[0] === current && isWireCall(parent);
+      return firstOf(parent['arguments']) === current && isWireCall(parent);
     }
     case 'VariableDeclarator':
       return parent['init'] === current;

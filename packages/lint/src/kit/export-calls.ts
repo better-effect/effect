@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Context, Node } from '@oxlint/plugins';
 import { identifierName, isRecord, nameOrValueOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
@@ -49,8 +50,8 @@ function bindingsOf(
   exportName: string,
 ): readonly (readonly [string, Meaning])[] {
   const specifiers = declaration['specifiers'];
-  if (!Array.isArray(specifiers)) return [];
-  return (specifiers as readonly unknown[]).filter(isRecord).flatMap((specifier) => {
+  if (!isArray(specifiers)) return [];
+  return specifiers.filter(isRecord).flatMap((specifier) => {
     const local = nameOrValueOf(specifier['local']);
     const meaning = importMeaning(specifier, exportName);
     return local === undefined || meaning === undefined ? [] : [[local, meaning] as const];
@@ -77,8 +78,8 @@ function boundName(value: unknown): string | undefined {
 
 function takesExport(pattern: NodeRecord, name: string, exportName: string): boolean {
   const properties = pattern['properties'];
-  if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(properties)) return false;
-  return (properties as readonly unknown[])
+  if (pattern['type'] !== 'ObjectPattern' || !isArray(properties)) return false;
+  return properties
     .filter(isRecord)
     .some(
       (property) =>

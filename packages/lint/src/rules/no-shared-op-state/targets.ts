@@ -1,5 +1,6 @@
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 /** Constructors whose result is a collection a method call can mutate. */
 export const COLLECTION_CONSTRUCTORS: ReadonlySet<string> = new Set([
@@ -41,7 +42,7 @@ export function writtenIdentifiers(target: unknown): readonly NodeRecord[] {
   const listKey = LIST_KEYS.get(type);
   if (listKey !== undefined) {
     const list = target[listKey];
-    return Array.isArray(list) ? (list as readonly unknown[]).flatMap(writtenIdentifiers) : [];
+    return listOf(list).flatMap(writtenIdentifiers);
   }
   const wrappedKey = WRAPPED_KEYS.get(type);
   return wrappedKey === undefined ? [] : writtenIdentifiers(target[wrappedKey]);

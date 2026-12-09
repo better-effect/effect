@@ -1,5 +1,6 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Fixer, Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
+import { asNode, asRecord, firstOf, isRecord, nameOrValueOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
   accessOfParam,
@@ -16,6 +17,7 @@ import type { Edit } from '../kit/edits.ts';
 import { importDeclarations, importedLocalNames } from '../kit/imports.ts';
 import { declarationEdits, reachesContextFail } from '../kit/op-spec.ts';
 import { messagesOf } from '../catalogue.ts';
+import { listOf } from '../kit/node-guards.ts';
 
 /** Default of the `taggedModules` option: an imported class is not judged because nothing is known about it. */
 export const DEFAULT_TAGGED_MODULES: readonly string[] = [];
@@ -24,8 +26,8 @@ export const DEFAULT_TAGGED_MODULES: readonly string[] = [];
 function classDeclarations(program: Node): ReadonlyMap<string, NodeRecord> {
   const classes = new Map<string, NodeRecord>();
   const body = asRecord(program)['body'];
-  if (!Array.isArray(body)) return classes;
-  for (const statement of body as readonly unknown[]) {
+  if (!isArray(body)) return classes;
+  for (const statement of body) {
     if (!isRecord(statement)) continue;
     const declaration =
       statement['type'] === 'ExportNamedDeclaration' ||
@@ -129,7 +131,7 @@ function isCoreValueImport(statement: unknown): statement is NodeRecord {
     isRecord(source) &&
     source['value'] === '@better-effect/core' &&
     statement['importKind'] !== 'type' &&
-    Array.isArray(statement['specifiers'])
+    isArray(statement['specifiers'])
   );
 }
 
@@ -145,10 +147,10 @@ function isValueSpecifier(specifier: unknown): specifier is NodeRecord {
 /** The last named specifier of a value import of core, or undefined when there is no such import. */
 function lastCoreSpecifier(program: Node): NodeRecord | undefined {
   const body = asRecord(program)['body'];
-  const statements: readonly unknown[] = Array.isArray(body) ? body : [];
+  const statements: readonly unknown[] = listOf(body);
   const specifiers = statements
     .filter(isCoreValueImport)
-    .flatMap((statement) => statement['specifiers'] as readonly unknown[])
+    .flatMap((statement) => statement['specifiers'])
     .filter(isValueSpecifier);
   return specifiers[specifiers.length - 1];
 }
@@ -162,9 +164,7 @@ function thrownClass(argument: NodeRecord): string | undefined {
 /** True for `new Error()` and `new Error(message)`: at most one argument, and not a spread. */
 function isPlainErrorCall(argument: NodeRecord, className: string | undefined): boolean {
   if (className !== 'Error') return false;
-  const args: readonly unknown[] = Array.isArray(argument['arguments'])
-    ? argument['arguments']
-    : [];
+  const args: readonly unknown[] = listOf(argument['arguments']);
   const first = args[0];
   return args.length <= 1 && !(isRecord(first) && first['type'] === 'SpreadElement');
 }
@@ -224,7 +224,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
         }
       | undefined => {
       const params = fn['params'];
-      const first: unknown = Array.isArray(params) ? params[0] : undefined;
+      const first = firstOf(params);
       if (first === undefined) {
         const parens = emptyParens(fn, context.sourceCode.text);
         if (parens === undefined) return undefined;
@@ -332,9 +332,7 @@ export const noThrowInOpRule: YagniRule = defineYagniRule({
       const canCallUnreachable =
         lastImport !== undefined || [...names.values()].includes('unreachable');
       if (!canCallUnreachable || !isPlainErrorCall(argument, className)) return [];
-      const args: readonly unknown[] = Array.isArray(argument['arguments'])
-        ? argument['arguments']
-        : [];
+      const args: readonly unknown[] = listOf(argument['arguments']);
       const first = args[0];
       const messageText = isRecord(first) ? context.sourceCode.getText(asNode(first)) : '';
       return [

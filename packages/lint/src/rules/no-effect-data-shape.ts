@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -29,8 +30,8 @@ function isTagAccess(node: unknown): boolean {
 /** Literal nodes of a type annotation: the type itself, or the members of a union. */
 function literalTypes(type: unknown): readonly NodeRecord[] {
   if (!isRecord(type)) return [];
-  if (type['type'] === 'TSUnionType' && Array.isArray(type['types'])) {
-    return (type['types'] as readonly unknown[]).flatMap(literalTypes);
+  if (type['type'] === 'TSUnionType' && isArray(type['types'])) {
+    return type['types'].flatMap(literalTypes);
   }
   const literal = type['type'] === 'TSLiteralType' ? type['literal'] : undefined;
   return isRecord(literal) ? [literal] : [];

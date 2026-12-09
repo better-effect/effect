@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord, parentOf, stringTextOf } from './ast.ts';
+import { asRecord, childNodes, firstOf, isRecord, parentOf, stringTextOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isBeCall } from './better-effect-imports.ts';
 import type { BeName } from './better-effect-imports.ts';
@@ -45,7 +45,7 @@ function describeClass(
   const call = taggedHeritage(cls, names, namespaces);
   if (call === undefined) return undefined;
   const args = call['arguments'];
-  const first: unknown = Array.isArray(args) ? args[0] : undefined;
+  const first = firstOf(args);
   const tagNode = isRecord(first) ? first : undefined;
   return { className, tag: stringTextOf(first), node: cls, tagNode };
 }

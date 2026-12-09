@@ -1,3 +1,4 @@
+import { isArray } from '@better-effect/kernel/guards';
 import { childNodes, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
@@ -28,9 +29,9 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
     const link = chain[index];
     if (link === undefined) return OP_PLACEHOLDER;
     const args = link.call['arguments'];
-    if (!Array.isArray(args)) return undefined;
+    if (!isArray(args)) return undefined;
     const parts: string[] = [];
-    for (const [position, argument] of (args as readonly unknown[]).entries()) {
+    for (const [position, argument] of args.entries()) {
       if (position === link.opArgIndex) {
         const inner = render(index + 1);
         if (inner === undefined) return undefined;
