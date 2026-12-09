@@ -1,6 +1,7 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { settleSync } from '@better-effect/kernel';
 import { git } from './airlocks/git.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import {
@@ -12,7 +13,7 @@ import {
   runAsEntry,
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
-import { branchCommits, changedLines, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
+import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
@@ -138,10 +139,45 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
   return records;
 }
 
-function isListAppend(diff: string): boolean {
-  const { added, deleted } = changedLines(diff);
-  const [only = ''] = deleted;
-  return deleted.length === 1 && added.length === 2 && added.includes(`${only},`);
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sameJson(before: unknown, after: unknown): boolean {
+  return JSON.stringify(before) === JSON.stringify(after);
+}
+
+function childrenOf(value: unknown): ReadonlyMap<string, unknown> | undefined {
+  if (Array.isArray(value))
+    return new Map(value.map((item: unknown, index) => [String(index), item]));
+  return isRecord(value) ? new Map(Object.entries(value)) : undefined;
+}
+
+function gainsLastItem(before: unknown, after: unknown): boolean {
+  if (Array.isArray(before) && Array.isArray(after) && after.length === before.length + 1) {
+    return sameJson(before, after.slice(0, before.length));
+  }
+  const oldChildren = childrenOf(before);
+  const newChildren = childrenOf(after);
+  if (oldChildren === undefined || newChildren === undefined) return false;
+  if (!sameJson([...oldChildren.keys()], [...newChildren.keys()])) return false;
+  const changed = [...oldChildren.keys()].filter(
+    (key) => !sameJson(oldChildren.get(key), newChildren.get(key)),
+  );
+  const [only] = changed;
+  return (
+    changed.length === 1 &&
+    only !== undefined &&
+    gainsLastItem(oldChildren.get(only), newChildren.get(only))
+  );
+}
+
+function isListAppend(beforeText: string, afterText: string): boolean {
+  const parsed = settleSync((): { readonly before: unknown; readonly after: unknown } => ({
+    before: JSON.parse(beforeText),
+    after: JSON.parse(afterText),
+  }));
+  return parsed.kind === 'ok' && gainsLastItem(parsed.value.before, parsed.value.after);
 }
 
 async function keepWhere(
@@ -163,8 +199,10 @@ async function appendsListEntry(
   red: string,
   file: string,
 ): Promise<Result<boolean, GateFailure>> {
-  const output = await git(cwd, ['diff', '--no-renames', '-U0', base, red, '--', file]);
-  return output.kind === 'ok' ? ok(isListAppend(output.value)) : output;
+  const before = await git(cwd, ['show', `${base}:${file}`]);
+  if (before.kind !== 'ok') return before;
+  const after = await git(cwd, ['show', `${red}:${file}`]);
+  return after.kind === 'ok' ? ok(isListAppend(before.value, after.value)) : after;
 }
 
 async function oneLineAdditions(
