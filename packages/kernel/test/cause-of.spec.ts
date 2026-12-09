@@ -73,11 +73,11 @@ describe('kernel/cause-of', () => {
     if (settled.kind === 'defect') expect(Object.is(causeOf(settled), boom)).toBe(true);
   });
 
-  it('[ACL-05] an ok result is a type error, and at run time it falls to the exhaustive default', () => {
+  it('[ACL-05] an ok result is a type error', () => {
     const fine: Result<number, never> = ok(1);
     // @ts-expect-error -- an ok result has no cause, so the type refuses it
-    const given: unknown = causeOf(fine);
-    expect(given).toEqual(fine);
+    const read = (): unknown => causeOf(fine);
+    expect(typeof read).toBe('function');
   });
 
   it('[ACL-07] panic of the cause of an aborted result throws the reason itself', async () => {

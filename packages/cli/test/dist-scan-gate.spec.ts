@@ -262,7 +262,7 @@ describe('dist-scan-gate', () => {
   );
 
   it(
-    '[DG-15] a failure with a cause prints each message, outermost first, with the NodeFsError between (exceptional)',
+    '[DG-15] a failure with a cause prints each message once, outermost first, and skips a cause the outer message already contains (exceptional)',
     () => {
       const root = realpathSync(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }));
       const loop = path.join(root, 'packages/demo/dist/loop.js');
@@ -271,7 +271,7 @@ describe('dist-scan-gate', () => {
       expect(run).toStrictEqual({
         status: 2,
         stdout: '',
-        stderr: `dist scan: cannot inspect dist/loop.js\nentryKind ${loop} failed: ELOOP: too many symbolic links encountered, stat '${loop}'\nELOOP: too many symbolic links encountered, stat '${loop}'\n`,
+        stderr: `dist scan: cannot inspect dist/loop.js\nentryKind ${loop} failed: ELOOP: too many symbolic links encountered, stat '${loop}'\n`,
       });
     },
     CASE_TIMEOUT_MS,

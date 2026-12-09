@@ -13,10 +13,17 @@ const EXIT_CLEAN = 0;
 const EXIT_FINDINGS = 1;
 const EXIT_NOT_SCANNED = 2;
 
-function messagesOf(failure: unknown): readonly string[] {
+function chainOf(failure: unknown): readonly string[] {
   if (!(failure instanceof Error)) return [String(failure)];
-  const causes = failure.cause === undefined ? [] : messagesOf(failure.cause);
-  return [failure.message, ...causes];
+  return [failure.message, ...(failure.cause === undefined ? [] : chainOf(failure.cause))];
+}
+
+function messagesOf(failure: unknown): readonly string[] {
+  const shown: string[] = [];
+  for (const message of chainOf(failure)) {
+    if (!shown.some((outer) => outer.includes(message))) shown.push(message);
+  }
+  return shown;
 }
 
 function lineOf(project: string, finding: DistFinding): string {
