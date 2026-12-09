@@ -1,4 +1,4 @@
-import { isNode, isRecord, nodesOf } from '../../kit/ast.ts';
+import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -25,15 +25,11 @@ function isMemoOperand(node: unknown, bindings: Bindings): boolean {
 }
 
 function soleConst(statement: NodeRecord): NodeRecord | undefined {
-  const declarations = statement['declarations'];
-  return statement['type'] === 'VariableDeclaration' &&
-    statement['kind'] === 'const' &&
-    Array.isArray(declarations) &&
-    declarations.length === 1
-    ? isNode(declarations[0])
-      ? declarations[0]
-      : undefined
-    : undefined;
+  if (statement['type'] !== 'VariableDeclaration' || statement['kind'] !== 'const') {
+    return undefined;
+  }
+  const declarations = nodesOf(statement['declarations']);
+  return declarations.length === 1 ? declarations[0] : undefined;
 }
 
 function yieldedConst(
