@@ -117,14 +117,14 @@ async function readMarks(
     const wrapped = after.flatMap((retry, index) =>
       retry.marked ? [olds[index]?.text ?? ''] : [],
     );
-    calls.forEach((call, index) => {
+    for (const [index, call] of calls.entries()) {
       marks.push({
         file,
         line: call.line,
         op: call.op,
         oldRetry: paired && wrapped.length === calls.length ? (wrapped[index] ?? '') : '',
       });
-    });
+    }
   }
   return marks;
 }

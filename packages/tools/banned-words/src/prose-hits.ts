@@ -29,13 +29,13 @@ export function maskAllowed(text: string, word: BannedWord): string {
 
 export function proseHits(file: string, lines: readonly string[], firstLine: number): Hit[] {
   const hits: Hit[] = [];
-  lines.forEach((text, index) => {
+  for (const [index, text] of lines.entries()) {
     for (const word of PLAIN_WORDS) {
       if (maskAllowed(text, word).includes(word.word.toLowerCase())) {
         hits.push({ file, line: firstLine + index, word, source: text });
       }
     }
-  });
+  }
   return hits;
 }
 

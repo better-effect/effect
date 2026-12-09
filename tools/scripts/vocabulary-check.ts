@@ -105,11 +105,11 @@ function reportAllow(
   findings: readonly Finding[],
   today: string,
 ): void {
-  allow.forEach((entry, index) => {
+  for (const [index, entry] of allow.entries()) {
     const at = String(index);
     if (!isLive(entry, today)) {
       console.error(`vocabulary allow entry ${at} expired on ${entry.expires}`);
-      return;
+      continue;
     }
     console.error(
       `warning: vocabulary allow entry ${at} (${entry.path}) tolerates ${entry.names.join(', ')} until ${entry.expires}: ${entry.reason}`,
@@ -118,7 +118,7 @@ function reportAllow(
       const used = findings.some((found) => found.file === entry.path && found.name === name);
       if (!used) console.log(`notice: allow entry ${at} name ${name} matched nothing`);
     }
-  });
+  }
 }
 
 function checkTable(root: string, table: string): boolean {

@@ -101,10 +101,10 @@ export const noUnusedDepsRule: YagniRule = defineYagniRule({
         const reads = depReadsOf(body);
         if (reads === 'whole') return;
         const text = context.sourceCode.text;
-        members.forEach((member, index) => {
+        for (const [index, member] of members.entries()) {
           const name = signatureName(member);
           const key = member['key'];
-          if (name === undefined || reads.has(name) || !isRecord(key)) return;
+          if (name === undefined || reads.has(name) || !isRecord(key)) continue;
           const { range, replacement } = removalOf(literal, members, index, text);
           context.report({
             node: asNode(key),
@@ -116,7 +116,7 @@ export const noUnusedDepsRule: YagniRule = defineYagniRule({
               },
             ],
           });
-        });
+        }
       },
     };
   },
