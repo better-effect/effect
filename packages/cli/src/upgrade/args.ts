@@ -154,18 +154,16 @@ function readFlag(
   return error === undefined ? { takesValue: true } : { takesValue: true, error };
 }
 
-const PLAN_CLASHES: readonly (readonly [string, (state: ArgState) => boolean])[] = Object.freeze([
-  ['--gate', (state: ArgState) => state.gate],
-  ['--deps-from', (state: ArgState) => state.depsFrom !== undefined],
-  ['--report-dir', (state: ArgState) => state.reportDir !== undefined],
-]);
+function planClash({ gate, depsFrom, reportDir }: ArgState): string | undefined {
+  if (gate) return '--gate';
+  if (depsFrom !== undefined) return '--deps-from';
+  return reportDir === undefined ? undefined : '--report-dir';
+}
 
 function planConflict(state: ArgState): string | undefined {
   if (!state.plan) return state.json ? 'Option --json needs --plan.' : undefined;
-  const clash = PLAN_CLASHES.find(([, isGiven]) => isGiven(state));
-  return clash === undefined
-    ? undefined
-    : `Options --plan and ${clash[0]} cannot be used together.`;
+  const clash = planClash(state);
+  return clash === undefined ? undefined : `Options --plan and ${clash} cannot be used together.`;
 }
 
 function optionsOf(state: ArgState): Extract<ParsedUpgradeArgs, { readonly ok: true }>['options'] {
