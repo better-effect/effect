@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 97 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 98 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -72,8 +72,6 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 Severity: error. Autofix: none. Presets: none.
 
-- a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
@@ -814,6 +812,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed
   - Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
+
+## no-raw-throw
+
+Severity: error. Autofix: none. Presets: none.
+
+- a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find
+  - Fix: return the failure with `fail` in an op; for a bug, a broken argument contract or a rethrow, write `return panic(new RangeError(...))` or `return panic(thrown)`; for a branch that cannot happen, call `unreachable()`
 
 ## no-renamed-api
 

@@ -25,6 +25,7 @@ export {
   ok,
   op,
   orElse,
+  panic,
   provide,
   race,
   recover,

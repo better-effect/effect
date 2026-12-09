@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { describe, expect, it } from '@rstest/core';
+import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+
+const STEP_NAME = 'RED scope (pnpm nx run-many -t red-scope -p tools)';
+
+const STEP_RUN = 'run: pnpm nx run-many -t red-scope -p tools --output-style=static';
+
+const BODY_EXPRESSION = '${{ github.event.pull_request.body }}';
+
+const GENERATED_FLAGS = 'linguist-generated=true generator=tool:nx gate=ci:sync:check';
+
+function textAt(value: unknown, field: string): string {
+  if (typeof value !== 'string') assert.fail(`${field} is no string`);
+  return value;
+}
+
+function workflowStep(name: string): readonly string[] {
+  const lines = readRepo('.github/workflows/ci.yml').split('\n');
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  if (start === -1) assert.fail(`ci.yml has no step "${name}"`);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.trim().startsWith('- '));
+  return (end === -1 ? rest : rest.slice(0, end))
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
+
+describe('tools/check-red-scope wiring', () => {
+  it('[RW-01] the tools project has a red-scope target that runs the script, without cache (valid)', () => {
+    const targets = jsonAt(readRepoJson('tools/project.json')['targets'], 'targets');
+    expect(jsonAt(targets['red-scope'], 'targets.red-scope')).toMatchObject({
+      executor: 'nx:run-commands',
+      cache: false,
+      options: {
+        command: 'node --conditions=@better-effect/source tools/scripts/check-red-scope.ts',
+      },
+    });
+  });
+
+  it('[RW-02] the check script of package.json lists red-scope and ci.yml has a step whose run line is exactly pnpm nx run-many -t red-scope -p tools --output-style=static (valid)', () => {
+    const scripts = jsonAt(readRepoJson('package.json')['scripts'], 'scripts');
+    const check = textAt(scripts['check'], 'scripts.check');
+    expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('red-scope');
+    expect(workflowStep(STEP_NAME).filter((line) => line.startsWith('run:'))).toEqual([STEP_RUN]);
+  });
+
+  it('[RW-03] that step gets PR_BODY through env only and no run line inlines github.event.pull_request.body (invalid)', () => {
+    expect(workflowStep(STEP_NAME)).toContain(`PR_BODY: ${BODY_EXPRESSION}`);
+    const inlined = readRepo('.github/workflows/ci.yml')
+      .split('\n')
+      .filter(
+        (line) => line.trim().startsWith('run:') && line.includes('github.event.pull_request.body'),
+      );
+    expect(inlined).toEqual([]);
+  });
+
+  it('[RW-04] .gitattributes marks the sync-written tsconfig.lib.json files with generator tool:nx and gate ci:sync:check (valid)', () => {
+    const lines = readRepo('.gitattributes').split('\n');
+    expect(lines).toContain(`/tools/tsconfig.lib.json ${GENERATED_FLAGS}`);
+    expect(lines).toContain(`/packages/*/tsconfig.lib.json ${GENERATED_FLAGS}`);
+  });
+});
