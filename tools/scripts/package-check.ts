@@ -7,6 +7,7 @@ import { SOURCE_CONDITION } from './pack-offline.ts';
 import type { PackageCheckError } from './package-check-error.ts';
 import { privateDependencyFindings } from './package-check-private.ts';
 import type { WorkspacePackage } from './package-check-private.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const DEV_MAP_CONDITIONS: readonly string[] = [
   SOURCE_CONDITION,
@@ -65,10 +66,6 @@ interface ExportMaps {
   readonly packageName: string;
   readonly dev: ObjectRecord;
   readonly published: ObjectRecord;
-}
-
-function isObjectRecord(value: unknown): value is ObjectRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function decodedPart(part: string, index: number): string | undefined {
@@ -138,7 +135,7 @@ function orderFindings(entry: Entry, known: readonly string[]): readonly Package
 }
 
 function isWholeBranch(branch: unknown): boolean {
-  if (!isObjectRecord(branch)) return false;
+  if (!isRecord(branch)) return false;
   const entries = Object.entries(branch);
   return (
     entries.length === DEVELOPMENT_BRANCH_CONDITIONS.length &&
@@ -172,7 +169,7 @@ function targetFindings(
 
 function checkEntry(entry: Entry, value: unknown): readonly PackageFinding[] {
   if (isDataEntry(value)) return checkDataEntry(entry, value);
-  if (!isObjectRecord(value)) return [withoutTypes(entry)];
+  if (!isRecord(value)) return [withoutTypes(entry)];
   const keys = Object.keys(value);
   const known = keys.filter((key) => entry.allowed.includes(key));
   return [
@@ -196,8 +193,8 @@ function checkMap(
 }
 
 function publishedMap(publish: unknown): ObjectRecord | undefined {
-  const map = isObjectRecord(publish) ? publish['exports'] : undefined;
-  return isObjectRecord(map) ? map : undefined;
+  const map = isRecord(publish) ? publish['exports'] : undefined;
+  return isRecord(map) ? map : undefined;
 }
 
 function publishedFindings(
@@ -245,7 +242,7 @@ function bothPass(maps: ExportMaps, subpath: string): boolean {
 }
 
 function shapeOf(value: unknown): string {
-  if (!isObjectRecord(value)) return 'a single file';
+  if (!isRecord(value)) return 'a single file';
   return `"${Object.keys(value)
     .filter((key) => key !== SOURCE_CONDITION)
     .join(', ')}"`;
@@ -283,9 +280,9 @@ function mirrorFindings(maps: ExportMaps): readonly PackageFinding[] {
 }
 
 export function checkManifest(manifest: unknown, packageName: string): readonly PackageFinding[] {
-  const fields = isObjectRecord(manifest) ? manifest : {};
+  const fields = isRecord(manifest) ? manifest : {};
   const map = fields['exports'];
-  if (!isObjectRecord(map)) {
+  if (!isRecord(map)) {
     const fix = 'add an exports map whose entries put "types" first';
     return [{ packageName, field: 'exports', problem: 'is missing or is not an object', fix }];
   }
@@ -327,7 +324,7 @@ interface FolderCheck {
 }
 
 function folderResult(folder: string, manifest: unknown): FolderCheck {
-  if (!isObjectRecord(manifest)) {
+  if (!isRecord(manifest)) {
     const fix = 'replace the file with a manifest object that has "name" and "exports"';
     const broken = { packageName: folder, field: 'package.json', problem: 'is not a JSON object' };
     return { result: { checked: [], findings: [{ ...broken, fix }] }, packages: [] };

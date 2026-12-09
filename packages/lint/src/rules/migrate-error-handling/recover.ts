@@ -31,6 +31,7 @@ type FunctionNode = NodeRecord & {
   readonly type: 'ArrowFunctionExpression' | 'FunctionExpression';
 };
 
+// oxlint-disable-next-line local/no-guard-copy -- AST node check, not the value guard; a spec pins this export name
 export function isFunction(node: unknown): node is FunctionNode {
   return (
     isRecord(node) &&

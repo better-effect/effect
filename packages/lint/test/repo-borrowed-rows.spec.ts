@@ -6,6 +6,7 @@ import type { RuleRow } from '../src/repo/rule-blocks.ts';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
@@ -76,11 +77,11 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-3] local/no-export-all has a root setting for oxlint and a changed setting for eslint', () => {
+  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
     const found = rowOf(EXPORT_ALL);
-    expect([...(found?.host ?? [])].toSorted()).toStrictEqual(['eslint', 'oxlint']);
+    expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', hosts: ['oxlint'] },
+      { gate: 'root', level: 'error' },
       { gate: 'changed', level: 'error' },
     ]);
   });
@@ -104,5 +105,15 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         id,
       ).toStrictEqual([]);
     }
+  });
+
+  it('[BR-6] dot-notation is an eslint row with a root error and a changed error', () => {
+    const found = rowOf(DOT_NOTATION);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 });

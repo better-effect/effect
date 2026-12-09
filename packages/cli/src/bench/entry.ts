@@ -5,6 +5,7 @@ import type { Ports } from '../ports.ts';
 import { configEntries } from './bundle.ts';
 import type { EntryMap } from './bundle.ts';
 import { BenchError } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/index.ts',
@@ -15,10 +16,6 @@ export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/server.ts',
   'index.ts',
 ]);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function missing(message: string): BenchError {
   return new BenchError('entry/missing', 2, message);

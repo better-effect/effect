@@ -1,11 +1,16 @@
-import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { err, NamedError, ok } from '@better-effect/core';
-import type { SyncResult } from '@better-effect/core';
-import { execProbe, parseJsonText, readJsonFile } from './airlocks/global-changes-io.ts';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { err, ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import {
+  execProbe,
+  listPackageDirectories,
+  parseJsonText,
+  readJsonFile,
+} from './airlocks/global-changes-io.ts';
+import { GlobalProbeError } from './errors.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export { diffSnapshots, snapshotObjects, watchedObjects } from './global-changes-probe.ts';
 export type {
@@ -29,43 +34,35 @@ type ProbeSettings = Required<GlobalChangesOptions>;
 
 type Probed<A> = SyncResult<A, GlobalProbeError>;
 
-export class GlobalProbeError extends NamedError('GlobalProbeError')<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {
-  constructor(message: string, options?: { readonly cause?: unknown }) {
-    super(options === undefined ? { message } : { message, cause: options.cause });
-  }
-}
-
 export const SOURCE_CONDITION = '@better-effect/source';
 
-export const ENTRY_CONDITIONS: readonly string[] = [SOURCE_CONDITION, 'import', 'default'];
+export const ENTRY_CONDITIONS: readonly string[] = Object.freeze([
+  SOURCE_CONDITION,
+  'import',
+  'default',
+]);
 
 export const PROBE_TIMEOUT_MS = 30_000;
 
-export const PROBE_CONDITIONS: readonly string[] = [SOURCE_CONDITION];
+export const PROBE_CONDITIONS: readonly string[] = Object.freeze([SOURCE_CONDITION]);
 
-export const FOLLOWED_CONDITIONS: readonly string[] = ['node', 'import', 'default'];
+export const FOLLOWED_CONDITIONS: readonly string[] = Object.freeze(['node', 'import', 'default']);
 
-export const IGNORED_CONDITIONS: readonly string[] = [
+export const IGNORED_CONDITIONS: readonly string[] = Object.freeze([
   SOURCE_CONDITION,
   'development',
   'types',
   'require',
-];
+]);
 
-export const PLAIN_TARGET: RegExp =
-  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu;
+export const PLAIN_TARGET: RegExp = Object.freeze(
+  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu,
+);
 
 const MANIFEST_SUBPATH = './package.json';
 
-const PROBE_FILE = join(import.meta.dirname, 'global-changes-probe.ts');
+const PROBE_FILE: string = Object.freeze(join(import.meta.dirname, 'global-changes-probe.ts'));
 const MANIFEST_FILE = 'package.json';
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function probeBound(moduleUrl: string, timeoutMs: number): Probed<number> {
   if (Number.isSafeInteger(timeoutMs) && timeoutMs >= 1) return ok(timeoutMs);
@@ -108,7 +105,7 @@ function runProbe(
 }
 
 function isLines(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((line) => typeof line === 'string');
+  return isArray(value) && value.every((line) => typeof line === 'string');
 }
 
 function parseLines(moduleUrl: string, output: string): Probed<readonly string[]> {
@@ -118,7 +115,10 @@ function parseLines(moduleUrl: string, output: string): Probed<readonly string[]
   return isLines(parsed.value) ? ok(parsed.value) : err(new GlobalProbeError(message));
 }
 
-function changesOf(moduleUrl: string, options?: GlobalChangesOptions): Probed<readonly string[]> {
+export function globalChanges(
+  moduleUrl: string,
+  options?: GlobalChangesOptions,
+): Probed<readonly string[]> {
   const timeoutMs = probeBound(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
   if (timeoutMs.kind !== 'ok') return timeoutMs;
   const output = runProbe(moduleUrl, {
@@ -127,13 +127,6 @@ function changesOf(moduleUrl: string, options?: GlobalChangesOptions): Probed<re
     env: options?.env ?? process.env,
   });
   return output.kind === 'ok' ? parseLines(moduleUrl, output.value) : output;
-}
-
-export function globalChanges(
-  moduleUrl: string,
-  options?: GlobalChangesOptions,
-): readonly string[] {
-  return valueOrThrow(changesOf(moduleUrl, options));
 }
 
 function targetOf(value: unknown): string | undefined {
@@ -239,31 +232,22 @@ function entriesOfPackage(
   return ok(urls);
 }
 
-function entriesOf(
+export function packageEntries(
   packagesDir: string,
   options?: PackageEntriesOptions,
 ): Probed<readonly string[]> {
   const published = options?.published ?? false;
-  const directories = ['.', ...(published ? [] : ['tools'])]
-    .filter((group) => existsSync(join(packagesDir, group)))
-    .flatMap((group) =>
-      readdirSync(join(packagesDir, group), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(group, entry.name)),
-    )
-    .filter((directory) => existsSync(join(packagesDir, directory, MANIFEST_FILE)));
+  const directories = listPackageDirectories(
+    packagesDir,
+    ['.', ...(published ? [] : ['tools'])],
+    MANIFEST_FILE,
+  );
+  if (directories.kind !== 'ok') return directories;
   const urls: string[] = [];
-  for (const directory of directories) {
+  for (const directory of directories.value) {
     const found = entriesOfPackage(packagesDir, directory, published);
     if (found.kind !== 'ok') return found;
     urls.push(...found.value);
   }
   return ok(urls.toSorted());
-}
-
-export function packageEntries(
-  packagesDir: string,
-  options?: PackageEntriesOptions,
-): readonly string[] {
-  return valueOrThrow(entriesOf(packagesDir, options));
 }
