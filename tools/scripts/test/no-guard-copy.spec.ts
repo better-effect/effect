@@ -96,7 +96,7 @@ describe('no-guard-copy', () => {
     const source =
       "export function isRecord(value: unknown): boolean {\n  return typeof value === 'object' && value !== null && !Array.isArray(value);\n}\nexport const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));";
     expect(reportsOf(source, 'packages/kernel/src/guards.ts')).toStrictEqual([]);
-    expect(reportsOf(source, '/repo/root/packages/kernel/src/guards.ts')).toStrictEqual([]);
+    expect(reportsOf(source, `${process.cwd()}/packages/kernel/src/guards.ts`)).toStrictEqual([]);
     expect(reportsOf(source, 'packages/cli/src/guards.ts')).toHaveLength(2);
   });
 
