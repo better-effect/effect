@@ -1,4 +1,6 @@
-import { access } from 'node:fs/promises';
+import { causeOf } from '@better-effect/core';
+import { access, symlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { nodeIo } from '../src/airlocks/node.ts';
@@ -21,7 +23,9 @@ function manifest(fields: Readonly<Record<string, unknown>>): string {
 
 async function failureOf(run: Promise<unknown>): Promise<BenchError | undefined> {
   const caught = await attempt(async () => run);
-  return !caught.ok && caught.error instanceof BenchError ? caught.error : undefined;
+  if (caught.kind === 'ok') return undefined;
+  const cause = causeOf(caught);
+  return cause instanceof BenchError ? cause : undefined;
 }
 
 describe('bench entry detection', () => {
@@ -44,6 +48,18 @@ describe('bench entry detection', () => {
     expect(error?.code).toBe('entry/missing');
     expect(error?.exitCode).toBe(2);
     expect(error?.message).toContain('src/nope.ts');
+  });
+
+  it('[ACL-38] a flag that names an unreadable path is a usage error with the error code', async () => {
+    const dir = await makeProject({});
+    await symlink('second', join(dir, 'first'));
+    await symlink('first', join(dir, 'second'));
+
+    const error = await failureOf(resolveBenchEntries(dir, 'first', realPorts));
+
+    expect(error?.code).toBe('entry/missing');
+    expect(error?.exitCode).toBe(2);
+    expect(error?.message).toBe(`--entry first: cannot be read in ${dir} (ELOOP)`);
   });
 
   it('[T-1282] the bundler config of the project is used when it names an entry', async () => {

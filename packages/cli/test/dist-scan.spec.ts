@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -112,12 +112,13 @@ function memoryFs(files: Readonly<Record<string, string>>, options: MemoryOption
 
 async function rejectionOf(pending: Promise<unknown>): Promise<Error> {
   const caught = await attempt(async () => pending);
-  if (caught.ok) {
+  if (caught.kind === 'ok') {
     return panic(new Error('expected a rejection'));
   }
-  return caught.error instanceof Error
-    ? caught.error
-    : panic(new Error('rejected with a value that is not an Error', { cause: caught.error }));
+  const cause = causeOf(caught);
+  return cause instanceof Error
+    ? cause
+    : panic(new Error('rejected with a value that is not an Error', { cause }));
 }
 
 function touched(fs: MemoryFs, name: string): readonly string[] {

@@ -1,4 +1,4 @@
-import { err, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, err, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
@@ -136,21 +136,6 @@ function shapeOf(
   return shaped;
 }
 
-function endingValue(ended: Result<unknown, unknown>): unknown {
-  switch (ended.kind) {
-    case 'ok':
-      return ended.value;
-    case 'failure':
-      return ended.error;
-    case 'defect':
-      return ended.defect;
-    case 'aborted':
-      return ended.reason;
-    default:
-      return ended satisfies never;
-  }
-}
-
 function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
   return ended.kind === 'ok' ? [] : (ended.errors ?? []);
 }
@@ -223,7 +208,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
   };
   const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
     if (ended.kind === 'defect' || ended.kind === 'aborted') {
-      onThrown(endingValue(ended), lostOf(ended));
+      onThrown(causeOf(ended), lostOf(ended));
       return;
     }
     finished += 1;
@@ -261,8 +246,8 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     const filled = await invoke(settle(input), {}, {});
     const ended = filled.kind === 'ok' ? filled.value : filled;
     if (ended.kind !== 'ok') {
-      producerErrors.push(endingValue(ended));
-      stop(endingValue(ended));
+      producerErrors.push(causeOf(ended));
+      stop(causeOf(ended));
     }
   };
   async function watch(racer: Racer, entry: Entry): Promise<void> {

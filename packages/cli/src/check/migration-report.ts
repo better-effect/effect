@@ -45,6 +45,6 @@ export async function readReport(cwd: string, ports: Ports): Promise<ReportFacts
     const parsed: unknown = JSON.parse(text);
     return isRecord(parsed) ? parsed : undefined;
   });
-  if (!read.ok || read.value === undefined) return undefined;
+  if (read.kind !== 'ok' || read.value === undefined) return undefined;
   return { fallbacks: listOf(read.value['files']).flatMap(fallbacksOf) };
 }

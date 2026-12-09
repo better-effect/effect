@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
@@ -283,7 +283,7 @@ const program = (args: readonly string[], cwd: string): Op<number, PackFailure> 
   op<{ errors: PackFailure }>('pack-offline')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

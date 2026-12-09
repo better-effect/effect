@@ -226,7 +226,7 @@ describe('behaviour-coverage', () => {
     const result = await run(tree);
     expect(result.code).toBe(2);
     expect(result.text).toContain('rows/core.jsonl:2');
-    const parsed = await parseRows('{ not json\n', 'core.jsonl');
+    const parsed = parseRows('{ not json\n', 'core.jsonl');
     const failure = parsed.kind === 'failure' ? parsed.error : undefined;
     expect([failure?.name, failure?.location, failure?.message]).toStrictEqual([
       'RowParseError',

@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
 import { panic } from '../panic.ts';
+import { causeOf } from '../result.ts';
 import type { OpResult, Result } from '../result.ts';
 
 export const MAX_SYNC_DEPTH = 1000;
@@ -33,7 +34,7 @@ export function invoke<A, E, D, C>(
 
 function direct<A, E>(result: Result<A, E>): OpResult<A, E> {
   if (result.kind === 'ok' || result.kind === 'failure') return result;
-  return panic(result.kind === 'defect' ? result.defect : result.reason);
+  return panic(causeOf(result));
 }
 
 function rejectWith<A, E>(reason: unknown): Promise<OpResult<A, E>> {

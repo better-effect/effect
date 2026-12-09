@@ -14,7 +14,7 @@ import {
   isPropertySignature,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type { ImportExtension } from './types.ts';
 
 export interface TextEdit {
