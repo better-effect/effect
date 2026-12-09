@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ok, op, run } from '@better-effect/core';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
 import { treeFailures } from './airlocks/export-drift-io.ts';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { TreeError } from './export-drift-error.ts';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import { releaseExports } from './export-drift-release.ts';
@@ -161,23 +160,9 @@ function problem(error: unknown, args: readonly string[], cwd: string): string {
 const program = (args: readonly string[], cwd: string): Op<string, Failure> =>
   op<{ errors: Failure }>('export-drift')(async (ctx) => {
     const result = await report(options(args, cwd));
-    return result.kind === 'failure' ? ctx.fail(result.error) : valueOrThrow(result);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function causeOf(outcome: Result<string, Failure>): unknown {
-  switch (outcome.kind) {
-    case 'ok':
-      return undefined;
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return outcome.defect;
-    case 'aborted':
-      return outcome.reason;
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));

@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { causeOf, err, ok } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import path from 'node:path';
 import {
@@ -11,7 +11,7 @@ import {
   writeFileBytes,
 } from './airlocks/file-system.ts';
 import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
-import { ReleaseVersionError, thrownOf } from './errors.ts';
+import { ReleaseVersionError } from './errors.ts';
 import type { Step } from './errors.ts';
 import { packageFolders } from './manifests.ts';
 
@@ -83,7 +83,7 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
   const attempt = (target: string, step: () => Step<unknown>): void => {
     const outcome = step();
     if (outcome.kind === 'ok') return;
-    const thrown = thrownOf(outcome);
+    const thrown = causeOf(outcome);
     failures.push(
       new ReleaseVersionError({ message: `${target}: ${errorMessage(thrown)}`, cause: thrown }),
     );
@@ -116,7 +116,7 @@ export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<
   if (done.kind === 'ok') return done;
   const failures = restore(root, snapshot.value);
   if (failures.length === 0) return done;
-  const thrown = thrownOf(done);
+  const thrown = causeOf(done);
   const failed = failures.map((failure) => failure.message).join('; ');
   return err(
     new AggregateError(

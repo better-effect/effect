@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
@@ -223,7 +223,7 @@ async function analyse(subject: Subject): Promise<Analysis> {
   if (invoked.kind === 'failure') {
     failures.push(`api-extractor stopped on ${subject.entry}: ${invoked.error.message}`);
   } else if (invoked.kind !== 'ok') {
-    return unreachable(invoked.kind);
+    return panic(causeOf(invoked));
   }
   return { tempReport, failures };
 }
@@ -274,7 +274,7 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
   }
   return diff.kind === 'ok'
     ? reportResult(subject, 'changed', { diff: diff.value })
-    : unreachable(diff.kind);
+    : panic(causeOf(diff));
 }
 
 export async function checkApiReport(
@@ -315,7 +315,7 @@ const program = (project: string, mode: Mode, cwd: string): Op<number, ApiReport
   op<{ errors: ApiReportUsageError }>('api-report')(async (ctx) => {
     const checked = await checkApiReport(cwd, project, mode);
     if (checked.kind === 'ok') return print(checked.value, project);
-    return checked.kind === 'failure' ? ctx.fail(checked.error) : unreachable(checked.kind);
+    return checked.kind === 'failure' ? ctx.fail(checked.error) : panic(causeOf(checked));
   });
 
 function firstLine(thrown: unknown): string {
@@ -331,21 +331,13 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   }
   const mode = args.includes(WRITE_FLAG) ? 'write' : 'check';
   const ran = await run(program(project, mode, cwd));
-  switch (ran.kind) {
-    case 'ok':
-      return ran.value;
-    case 'failure':
-      console.error(ran.error.message);
-      return EXIT_USAGE;
-    case 'defect':
-      console.error(firstLine(ran.defect));
-      return EXIT_FAILED;
-    case 'aborted':
-      console.error(firstLine(ran.reason));
-      return EXIT_FAILED;
-    default:
-      return ran satisfies never;
+  if (ran.kind === 'ok') return ran.value;
+  if (ran.kind === 'failure') {
+    console.error(ran.error.message);
+    return EXIT_USAGE;
   }
+  console.error(firstLine(causeOf(ran)));
+  return EXIT_FAILED;
 }
 
 if (argv[1] === import.meta.filename) {

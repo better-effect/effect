@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { ok, op, run, unreachable } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { readTextFile } from './airlocks/behaviour-coverage-io.ts';
 import { allowedId, collectSpecIds, loadRowsByPackage, readList } from './files.ts';
@@ -187,7 +187,7 @@ const program = (options: Options, paths: Paths): Op<number, Failure> =>
   op<{ errors: Failure }>('behaviour-coverage')(async (ctx) => {
     const result = await execute(options, paths);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

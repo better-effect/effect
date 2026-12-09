@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
+import { causeOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -88,25 +89,10 @@ function relaunchWithSourceCondition(): number {
   return child.status ?? EXIT_UNREADABLE;
 }
 
-function describe(outcome: Result<readonly string[], never>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(root: string): Promise<number> {
   const outcome = await parameterNameReport(root);
   if (outcome.kind !== 'ok') {
-    process.stderr.write(`${describe(outcome)}\n`);
+    process.stderr.write(`${errorMessage(causeOf(outcome))}\n`);
     return EXIT_UNREADABLE;
   }
   if (outcome.value.length > 0) process.stdout.write(`${outcome.value.join('\n')}\n`);
