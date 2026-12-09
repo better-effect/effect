@@ -41,6 +41,7 @@ const REAL_PATTERNS: readonly string[] = [
   REPORT,
   '/tools/tsconfig.lib.json',
   '/packages/*/tsconfig.lib.json',
+  'packages/*/docs/*.md',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
@@ -53,6 +54,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/core/etc/core.api.md',
   'tools/tsconfig.lib.json',
   'packages/core/tsconfig.lib.json',
+  'packages/cache/docs/memo.md',
 ];
 const temporary: string[] = [];
 let logged: string[] = [];
