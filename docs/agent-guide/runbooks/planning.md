@@ -10,7 +10,7 @@ A pickable `stage:plan` issue. A FLEX wake from the supervisor also sends RED an
 
 ## Pick and claim
 
-Pick as in the runbooks README (DL-254 order: open PRs first, then `priority:P0` → `P3`, then `Depends on`, then age). Issues sent back by plan review (a `VERDICT: CHANGES_REQUESTED` newer than the plan) are candidates like any other. They do not jump the order. Claim `claim/plan-<n>`.
+Pick as in the runbooks README (DL-254 order: `priority:hotfix` first, then open PRs, then `priority:P0` → `P3`, then `Depends on`, then age). Issues sent back by plan review (a `VERDICT: CHANGES_REQUESTED` newer than the plan) are candidates like any other. They do not jump the order. Claim `claim/plan-<n>`.
 
 ## Steps
 

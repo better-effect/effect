@@ -10,7 +10,7 @@ A pickable `stage:green` issue, or review findings on a PR you implemented.
 
 ## Pick and claim
 
-Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (open PR first, then priority, then `Depends on`, then age. Nothing else sorts):
+Each pass, collect these candidates and take the first in the DL-254 order of the runbooks README (`priority:hotfix` first, then open PR, then `priority:P0` → `P3`, then `Depends on`, then age. Nothing else sorts):
 
 1. **Your PRs with findings.** Issues back in `stage:green` whose PR has a `VERDICT: CHANGES_REQUESTED`, `CI RED`, `MERGE CONFLICT`, `MERGE CHECK FAILED` or `QUEUE EJECTED` newer than your last push, and whose last GREEN `CLAIM` names you.
 2. **Any other open PR in `stage:green` that needs work** ([owner decision DL-272](https://github.com/better-effect/effect/issues/1566)): findings, red CI, a merge conflict or a queue ejection, with no live GREEN claim, when you did not write its RED.

@@ -28,6 +28,7 @@ import {
   isReturnStatement,
   isSpreadAssignment,
   isStringLiteral,
+  isVariableDeclaration,
   isVariableStatement,
   isYieldExpression,
   SyntaxKind,
@@ -57,21 +58,15 @@ import type {
 } from 'typescript';
 import type { RuleHints } from '@better-effect/lint';
 
-/** Longest chain of local constants followed when looking for the call that built a deps value. */
 export const MAX_ALIAS_DEPTH = 8;
 
-/** Callee names whose last argument is a deps value. */
 const PROVIDE_CALLEE = 'provide';
-/** Callee name whose second argument is a deps value. */
 const RUN_CALLEE = 'run';
-/** Callee name that reads a memo inside an op body. */
 const USE_CALLEE = 'use';
-/** Namespace and function names that build a cache. */
 const CACHE_NAMESPACE = 'Cache';
 const CACHE_MAKE_PREFIX = 'make';
 const MEMO_FUNCTION = 'memo';
 
-/** Namespace and members whose arguments are layers merged into one (T-1270). */
 const LAYER_NAMESPACE = 'Layer';
 const LAYER_MERGE_MEMBERS: ReadonlySet<string> = new Set([
   'mergeAll',
@@ -83,11 +78,10 @@ const LAYER_SUCCEED = 'succeed';
 const RUNTIME_NAMESPACE = 'ManagedRuntime';
 const RUNTIME_MAKE = 'make';
 
-/** Namespace and members of the base classes that make a service class (T-1310). */
 const CONTEXT_NAMESPACE = 'Context';
 const SERVICE_BASES: ReadonlySet<string> = new Set(['Service', 'Tag', 'Reference']);
 
-const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts'] as const;
+const EXTENSIONS = Object.freeze(['.ts', '.tsx', '.mts', '.cts'] as const);
 
 interface Target {
   readonly file: string;
@@ -102,21 +96,13 @@ interface Reexport {
 interface ModuleInfo {
   readonly file: string;
   readonly source: SourceFile;
-  /** Names exported by a declaration or a local export list. */
   readonly exported: Set<string>;
-  /** Exported names that are cache constructions. */
   readonly caches: Set<string>;
-  /** Exported name to the module and name it is re-exported from. */
   readonly reexports: Map<string, Reexport>;
-  /** Modules re-exported wholesale. */
   readonly stars: string[];
-  /** Local import bindings: identifier to the module and name it imports. */
   readonly imports: Map<string, { readonly from: string; readonly name: string }>;
-  /** Namespace import bindings: identifier to module. */
   readonly namespaces: Map<string, string>;
-  /** Initialiser of every named variable in the file. */
   readonly variables: Map<string, Expression>;
-  /** Service classes of the file to the names of their static layer members; empty when a member is not a static layer. */
   readonly services: Map<string, readonly string[]>;
 }
 
@@ -169,15 +155,8 @@ const hasExportModifier = (node: Node): boolean =>
     : false;
 
 function collectVariables(node: Node, into: Map<string, Expression>): void {
-  if (
-    node.kind === SyntaxKind.VariableDeclaration &&
-    'name' in node &&
-    'initializer' in node &&
-    isIdentifier(node.name as Node) &&
-    node.initializer !== undefined
-  ) {
-    const name = (node.name as { text: string }).text;
-    if (!into.has(name)) into.set(name, node.initializer as Expression);
+  if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer !== undefined) {
+    if (!into.has(node.name.text)) into.set(node.name.text, node.initializer);
   }
   forEachChild(node, (child) => {
     collectVariables(child, into);
@@ -189,7 +168,6 @@ const hasStaticModifier = (node: Node): boolean =>
     ? node.modifiers.some((m: Node) => m.kind === SyntaxKind.StaticKeyword)
     : false;
 
-/** True for `Layer.<member>(this, ...)`, the one shape of static member that the class rewrite turns into a constant. */
 const isStaticLayerCall = (init: Expression | undefined): boolean => {
   if (init === undefined) return false;
   const call = unwrap(init);
@@ -202,7 +180,6 @@ const isStaticLayerCall = (init: Expression | undefined): boolean => {
   );
 };
 
-/** True when `base` is `Context.<Service|Tag|Reference>(...)(...)`. */
 function isServiceBase(base: Expression | undefined): boolean {
   if (base === undefined || !isCallExpression(base)) return false;
   const head = base.expression;
@@ -216,7 +193,6 @@ function isServiceBase(base: Expression | undefined): boolean {
   );
 }
 
-/** Whether a class member is a static property initialised by a `Layer.<member>(this, ...)` call. */
 function isStaticLayerMember(member: ClassElement): member is PropertyDeclaration {
   return (
     isPropertyDeclaration(member) &&
@@ -226,7 +202,6 @@ function isStaticLayerMember(member: ClassElement): member is PropertyDeclaratio
   );
 }
 
-/** The names of the static layer members of a class; empty when any member is something else. */
 function staticLayerNames(declaration: ClassDeclaration): readonly string[] {
   const statics: string[] = [];
   for (const member of declaration.members) {
@@ -236,7 +211,6 @@ function staticLayerNames(declaration: ClassDeclaration): readonly string[] {
   return statics;
 }
 
-/** Records a class that extends `Context.Service|Tag|Reference(...)(...)` with the names of its static layer members. */
 function readServiceClass(
   declaration: ClassDeclaration,
   into: Map<string, readonly string[]>,
@@ -330,10 +304,13 @@ function readExportedVariables(info: ModuleInfo, statement: VariableStatement): 
   }
 }
 
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && 'kind' in value && typeof value.kind === 'number';
+
 function readExportedName(info: ModuleInfo, statement: Statement): void {
   if (!hasExportModifier(statement) || !('name' in statement)) return;
-  const name = (statement as { name?: Node }).name;
-  if (name !== undefined && isIdentifier(name)) info.exported.add(name.text);
+  const name: unknown = statement.name;
+  if (isNode(name) && isIdentifier(name)) info.exported.add(name.text);
 }
 
 function readStatement(
@@ -372,7 +349,6 @@ function readModule(file: string, text: string, sources: ReadonlyMap<string, str
   return info;
 }
 
-/** Follows re-exports to the module that defines the name; undefined when nothing defines it. */
 function definingTarget(
   modules: ReadonlyMap<string, ModuleInfo>,
   file: string,
@@ -393,7 +369,6 @@ function definingTarget(
   return undefined;
 }
 
-/** The export an expression names (identifier import or `ns.member`), if any. */
 function importedTarget(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
@@ -411,7 +386,6 @@ function importedTarget(
   return undefined;
 }
 
-/** Exports whose call results end up in the deps value `node`. */
 function providedTargets(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
@@ -445,14 +419,11 @@ const calleeName = (call: Expression): string | undefined => {
 
 type HintSets = { provided: Set<string>; memos: Set<string> };
 
-/** What one scan collects: hints keyed by the exporting module, memo reads keyed by the reading module. */
 interface Collected {
   readonly sets: Map<string, HintSets>;
-  /** Reading module to the local identifiers bound to imported memo exports that it reads. */
   readonly reads: Map<string, Set<string>>;
 }
 
-/** The argument of a `provide(...)` or `run(...)` call that holds a deps value. */
 function depsArgument(name: string | undefined, call: CallExpression): Expression | undefined {
   if (name === PROVIDE_CALLEE) return call.arguments.at(-1);
   return name === RUN_CALLEE ? call.arguments[1] : undefined;
@@ -504,11 +475,6 @@ function scanImporter(
 
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/**
- * Reads how the importers of each module use its exports; keys of the result are the exporting
- * modules, in path order. A module nobody uses in a hinted way is absent; unparsable files and
- * non-relative or dynamic imports are ignored.
- */
 export function scanImporters(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, RuleHints> {
@@ -525,11 +491,6 @@ export function scanImporters(
   return result;
 }
 
-/**
- * Reads, per module, the local identifiers bound to imported cache constructions that the module
- * reads with `yield*` or `use(...)` (an import alias gives the alias); keys are the reading modules,
- * in path order, and each list is sorted. A read through a namespace member is not listed.
- */
 export function scanMemoReads(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
@@ -557,7 +518,6 @@ function collect(
   return { ...collected, modules };
 }
 
-/** True when `call` is `Layer.<merge>(...)` or `ManagedRuntime.make(...)`: its arguments are layers. */
 const isLayerSink = (call: Node): call is CallExpression => {
   if (!isCallExpression(call) || !isPropertyAccessExpression(call.expression)) return false;
   const { expression: owner, name } = call.expression;
@@ -567,7 +527,6 @@ const isLayerSink = (call: Node): call is CallExpression => {
     : owner.text === RUNTIME_NAMESPACE && name.text === RUNTIME_MAKE;
 };
 
-/** The call that carries the service (`Layer.succeed(Service)(value)` or `Layer.succeed(Service, value)`) and how many arguments it takes. */
 function succeedHead(value: CallExpression): {
   readonly call: CallExpression;
   readonly expected: number;
@@ -584,7 +543,6 @@ const isLayerSucceed = (member: Node): boolean =>
   member.expression.text === LAYER_NAMESPACE &&
   member.name.text === LAYER_SUCCEED;
 
-/** Service identifier of `Layer.succeed(Service)(value)` or `Layer.succeed(Service, value)`, if `node` is one. */
 function succeedService(node: Expression): string | undefined {
   const value = unwrap(node);
   if (!isCallExpression(value)) return undefined;
@@ -594,7 +552,6 @@ function succeedService(node: Expression): string | undefined {
   return service !== undefined && isIdentifier(service) ? service.text : undefined;
 }
 
-/** Service of the `Layer.succeed` an export returns (function) or holds (constant), the only shape T-1187 makes plain. */
 function exportedSucceedService(module: ModuleInfo, name: string): string | undefined {
   const init = module.variables.get(name);
   if (init !== undefined) {
@@ -619,7 +576,6 @@ function returnedService(body: Block): string | undefined {
   return undefined;
 }
 
-/** `"<local name>:<Service>"` when `arg` names an imported layer factory that another module provides and `Layer.succeed` builds. */
 function plainDepsEntry(
   modules: ReadonlyMap<string, ModuleInfo>,
   sets: ReadonlyMap<string, HintSets>,
@@ -637,12 +593,6 @@ function plainDepsEntry(
   return service === undefined ? undefined : `${named.text}:${service}`;
 }
 
-/**
- * Reads, per module, the imported layer factories that the module merges into `Layer.merge*` or `ManagedRuntime.make`
- * (a call of the local name or the bare name as a direct argument) while another module provides them as deps and they
- * are built by `Layer.succeed`, so T-1187 turns them into plain deps. Entries are `"<local name>:<Service>"`, sorted;
- * keys are the reading modules, in path order.
- */
 export function scanPlainDepsImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
@@ -665,21 +615,11 @@ export function scanPlainDepsImports(
   return new Map([...result.entries()].toSorted(([a], [b]) => byText(a, b)));
 }
 
-/** Hints one file gets about the service classes it imports (T-1310), both lists sorted. */
 export interface ServiceImportHints {
-  /** `"<local>.<member>:<Class>"` for each static layer of an imported service class that the file reads. */
   readonly staticLayerImports: readonly string[];
-  /** Local names of the imported service classes. */
   readonly serviceImports: readonly string[];
 }
 
-/**
- * Reads, per module, which of its value imports are service classes (a class that extends `Context.Service`, `Context.Tag`
- * or `Context.Reference`, found through re-exports) and which of their static layers (`X.alb`, an initialiser `Layer.*(this, ...)`
- * in a class where every member is such a static) the module reads. Keys are the importing modules, in path order. A class
- * that has a member of another shape lists no static, so the rule leaves its uses alone. Namespace imports, type imports and
- * unparsable files give nothing.
- */
 export function scanServiceImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, ServiceImportHints> {
@@ -723,18 +663,15 @@ function definingTargetOfImport(
   return binding === undefined ? undefined : definingTarget(modules, binding.from, binding.name);
 }
 
-/** What the clock-runtime scan finds: factory exports by module and the local names that modules import them as. */
 export interface ClockRuntimeHints {
   readonly exports: ReadonlyMap<string, readonly string[]>;
   readonly imports: ReadonlyMap<string, readonly string[]>;
 }
 
-/** Names of the parameters of a function-like node. */
 function parameterNames(params: readonly ParameterDeclaration[]): ReadonlySet<string> {
   return new Set(params.flatMap((param) => (isIdentifier(param.name) ? [param.name.text] : [])));
 }
 
-/** True when `body` holds `ManagedRuntime.make(<identifier in names>)`. */
 function buildsRuntimeOver(body: Node, names: ReadonlySet<string>): boolean {
   let found = false;
   const visit = (node: Node): void => {
@@ -755,7 +692,6 @@ const isRuntimeMake = (call: CallExpression): boolean =>
   call.expression.expression.text === RUNTIME_NAMESPACE &&
   call.expression.name.text === RUNTIME_MAKE;
 
-/** Name of an exported function declaration with a body that builds `ManagedRuntime.make(<own parameter>)`. */
 function declaredRuntimeFactory(module: ModuleInfo, statement: Statement): string | undefined {
   if (
     !isFunctionDeclaration(statement) ||
@@ -771,7 +707,6 @@ function declaredRuntimeFactory(module: ModuleInfo, statement: Statement): strin
     : undefined;
 }
 
-/** True when the exported constant `name` is an arrow that builds `ManagedRuntime.make(<own parameter>)`. */
 function isArrowRuntimeFactory(module: ModuleInfo, name: string, init: Expression): boolean {
   const value = unwrap(init);
   return (
@@ -781,7 +716,6 @@ function isArrowRuntimeFactory(module: ModuleInfo, name: string, init: Expressio
   );
 }
 
-/** Exported functions of a module that build `ManagedRuntime.make(<own parameter>)`. */
 function runtimeFactories(module: ModuleInfo): ReadonlySet<string> {
   const found = new Set<string>();
   for (const statement of module.source.statements) {
@@ -794,12 +728,10 @@ function runtimeFactories(module: ModuleInfo): ReadonlySet<string> {
   return found;
 }
 
-/** Adds `name` to the set kept under `file`, creating the set on first use. */
 function addName(found: Map<string, Set<string>>, file: string, name: string): void {
   (found.get(file) ?? found.set(file, new Set()).get(file))?.add(name);
 }
 
-/** `found` in path order, each set as a sorted list. */
 function sortedByFile(
   found: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly string[]> {
@@ -810,16 +742,8 @@ function sortedByFile(
   );
 }
 
-/** Text that marks a module as pinning a clock: a clock layer or a fake clock. */
-const CLOCK_MARK = /\b(?:Clock\.Clock|TestClock|fakeClock)\b/u;
+const CLOCK_MARK = Object.freeze(/\b(?:Clock\.Clock|TestClock|fakeClock)\b/u);
 
-/**
- * Reads the runtime factories (an exported function that builds `ManagedRuntime.make` over its own parameter) that a
- * module calls while it also builds a clock (`Clock.Clock`, `TestClock` or `fakeClock`): the factory takes a run options
- * parameter so the clock reaches the run (T-1360). `exports` is keyed by the module that defines the factory and lists
- * its names, `imports` by the calling module and lists the local names it imports them as; both in path order, sorted.
- * Relative imports only; unparsable files give nothing.
- */
 export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>): ClockRuntimeHints {
   const { modules } = collect(sources);
   const factories = new Map<string, ReadonlySet<string>>();
@@ -838,17 +762,11 @@ export function scanClockRuntimeFactories(sources: ReadonlyMap<string, string>):
   return { exports: sortedByFile(exports), imports: sortedByFile(imports) };
 }
 
-/** Deepest chain of constants, calls and spreads followed when looking for a factory map. */
 const MAX_FACTORY_DEPTH = 4;
 
-/** True when `node` is a function value, the member shape of a factory map. */
 const isFunctionValue = (node: Node): boolean =>
   isArrowFunction(node) || isFunctionExpression(node);
 
-/**
- * True when `node` holds a factory map in `module`: an object literal whose members are all functions or spreads of
- * factory maps, a local constant that holds one, or a call of a local arrow function whose body is one (T-1361).
- */
 function isFactoryMapExpression(module: ModuleInfo, node: Expression, depth: number): boolean {
   const value = unwrap(node);
   if (depth > MAX_FACTORY_DEPTH) return false;
@@ -860,7 +778,6 @@ function isFactoryMapExpression(module: ModuleInfo, node: Expression, depth: num
   return isFactoryMapCall(module, value, depth);
 }
 
-/** True when an object literal is a factory map: not empty, every member a function or a spread of a factory map. */
 function isFactoryMapObject(
   module: ModuleInfo,
   value: ObjectLiteralExpression,
@@ -877,7 +794,6 @@ function isFactoryMapObject(
   );
 }
 
-/** True when `value` calls a local arrow function whose expression body is a factory map. */
 function isFactoryMapCall(module: ModuleInfo, value: Expression, depth: number): boolean {
   if (!isCallExpression(value) || !isIdentifier(value.expression)) return false;
   const init = module.variables.get(value.expression.text);
@@ -887,7 +803,6 @@ function isFactoryMapCall(module: ModuleInfo, value: Expression, depth: number):
     : false;
 }
 
-/** True when the import `local` names a factory map, or an arrow returning one, in the module that defines it. */
 function importsFactoryMap(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
@@ -902,10 +817,6 @@ function importsFactoryMap(
   return isFactoryMapExpression(defining, factory, 0);
 }
 
-/**
- * Per importing module, in path order, the names that `namesOf` finds in it, sorted; a module without one is
- * left out.
- */
 function namesByImporter(
   sources: ReadonlyMap<string, string>,
   namesOf: (modules: ReadonlyMap<string, ModuleInfo>, importer: ModuleInfo) => readonly string[],
@@ -919,12 +830,6 @@ function namesByImporter(
   return new Map([...result.entries()].toSorted(([a], [b]) => byText(a, b)));
 }
 
-/**
- * Reads, per module, the local names of the imports that hold a factory map (a constant of an object of factories) or
- * that are a function returning one, as the exporting module reads now (T-1361). The scan runs on the current text of the
- * files, so a layer that an earlier pass turned into a factory map is seen. Keys are the importing modules, in path order;
- * each list is sorted.
- */
 export function scanFactoryMapImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
@@ -933,13 +838,10 @@ export function scanFactoryMapImports(
   );
 }
 
-/** Name of the function that builds an op (`op(...)(...)`). */
 const OP_BUILDER = 'op';
 
-/** Scope of the packages `op` is imported from. */
 const BETTER_EFFECT_SCOPE = '@better-effect/';
 
-/** Local names one import declaration binds the core `op` builder to. */
 function opNamesOf(statement: Statement): readonly string[] {
   if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) return [];
   const bindings = statement.importClause?.namedBindings;
@@ -950,12 +852,10 @@ function opNamesOf(statement: Statement): readonly string[] {
     .map((element) => element.name.text);
 }
 
-/** Local names the module imports the core `op` builder under (`op`, or the alias `migrate-imports` writes). */
 function opBuilderNames(module: ModuleInfo): ReadonlySet<string> {
   return new Set([OP_BUILDER, ...module.source.statements.flatMap(opNamesOf)]);
 }
 
-/** True when `node` is `op(...)(...)`: a call of a call of the core `op` builder. */
 function isOpCall(builders: ReadonlySet<string>, node: Expression): boolean {
   const value = unwrap(node);
   if (!isCallExpression(value) || !isCallExpression(value.expression)) return false;
@@ -963,7 +863,6 @@ function isOpCall(builders: ReadonlySet<string>, node: Expression): boolean {
   return isIdentifier(builder) && builders.has(builder.text);
 }
 
-/** Expressions a function body returns: the expression body of an arrow, else the `return` operands outside nested functions. */
 function returnedExpressions(
   fn: ArrowFunction | FunctionExpression | FunctionDeclaration,
 ): Expression[] {
@@ -979,7 +878,6 @@ function returnedExpressions(
   return found;
 }
 
-/** The function an exported name stands for: a function declaration, or a constant arrow or function expression. */
 function functionNamed(
   module: ModuleInfo,
   name: string,
@@ -994,21 +892,12 @@ function functionNamed(
     : undefined;
 }
 
-/** True when the exported function `name` returns `op(...)(...)` as the module reads now. */
 function isOpFunction(module: ModuleInfo, name: string): boolean {
   const fn = functionNamed(module, name);
   const builders = opBuilderNames(module);
   return fn !== undefined && returnedExpressions(fn).some((value) => isOpCall(builders, value));
 }
 
-/**
- * Reads, per module, the local names of the imports that are a function returning an op as the exporting module reads
- * now (T-1410): `Effect.runSync(name(...))` in the importer is then an async run. Only a definition that already is
- * `op(...)(...)` counts. An `Effect.gen` / `Effect.fn` that migrate-gen will convert is not listed: migrate-gen turns a
- * provably synchronous one into a plain function, so the later `op(...)` marker is the sound one, and it stays once
- * written. The scan therefore runs on the current text before every pass. Keys are the importing modules in path order;
- * each list is sorted. Relative imports only; unparsable files give nothing.
- */
 export function scanOpImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
@@ -1028,7 +917,6 @@ const hasDefaultModifier = (node: Node): boolean =>
     ? node.modifiers.some((m: Node) => m.kind === SyntaxKind.DefaultKeyword)
     : false;
 
-/** The function the default export of a module stands for: `export default function`, `export default <fn or name>`, `export { x as default }`. */
 function defaultFunction(module: ModuleInfo): FunctionNode | undefined {
   for (const statement of module.source.statements) {
     const found = defaultOfStatement(module, statement);
@@ -1048,7 +936,6 @@ function defaultOfStatement(module: ModuleInfo, statement: Statement): FunctionN
   return isExportDeclaration(statement) ? defaultOfExportList(module, statement) : undefined;
 }
 
-/** `export { x as default }` without a module specifier. */
 function defaultOfExportList(
   module: ModuleInfo,
   statement: ExportDeclaration,
@@ -1063,7 +950,6 @@ function defaultOfExportList(
     : functionNamed(module, (element.propertyName ?? element.name).text);
 }
 
-/** True for a call of an `Effect` member (`Effect.succeed(...)`, `Effect.gen(...)`). */
 function isEffectMemberCall(node: Expression): boolean {
   const value = unwrap(node);
   return (
@@ -1074,12 +960,6 @@ function isEffectMemberCall(node: Expression): boolean {
   );
 }
 
-/**
- * True when the function visibly is a plain function that returns an Effect and no op yet: declared `Effect.Effect<...>`,
- * or without a return type and returning an `Effect.<member>(...)` call. migrate-gen's later passes convert such a
- * function, so a caller that reads it has to wait for it (T-1580). Nothing else counts: an op, an unknown shape or a
- * generator stays unlisted, and its callers keep the old entries.
- */
 function isWaitingFunction(fn: FunctionNode): boolean {
   if (fn.asteriskToken !== undefined) return false;
   const type = fn.type;
@@ -1093,7 +973,6 @@ function isWaitingFunction(fn: FunctionNode): boolean {
   return returnedExpressions(fn).some(isEffectMemberCall);
 }
 
-/** The value import clauses of a module that read a relative path, with that path. */
 function relativeImportClauses(
   importer: ModuleInfo,
 ): readonly { readonly clause: ImportClause; readonly specifier: string }[] {
@@ -1108,7 +987,6 @@ function relativeImportClauses(
   return found;
 }
 
-/** The relative imports of a module as local name to the function they stand for, when the scan can see it (else undefined). */
 function relativeImportFunctions(
   modules: ReadonlyMap<string, ModuleInfo>,
   importer: ModuleInfo,
@@ -1138,13 +1016,6 @@ function relativeImportFunctions(
   return found;
 }
 
-/**
- * Reads, per module, the local names of its relative imports that migrate-gen may read as ops: every relative import
- * except one the scan can show to be a plain function returning an Effect (T-1580). A name the scan cannot see (a file
- * outside the listed set, an export that is an op value, an unparsable file) is listed, so its site keeps the usual
- * type query entries and never waits for something that cannot be known. Keys are the importing modules in path order;
- * each list is sorted; a module without relative imports is left out.
- */
 export function scanGenOpImports(
   sources: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, readonly string[]> {
