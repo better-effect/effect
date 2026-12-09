@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ok } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import type { Result } from '@better-effect/kernel';
 import { parseJson, readTextFile, realPath, resolveModule } from './airlocks/lint-parity-io.ts';
 import { LintParityError } from './errors.ts';
@@ -14,10 +15,6 @@ export interface HostCli {
     stdout: string,
     cwd: string,
   ) => Promise<Result<readonly ParityFinding[], LintParityError>>;
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isUnknownList(value: unknown): value is readonly unknown[] {

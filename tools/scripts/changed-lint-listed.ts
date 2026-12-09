@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseJsonText, readTextFile } from './airlocks/listed-io.ts';
+import { isArray } from '@better-effect/kernel/guards';
 
 export const LISTED_FILE = 'tools/scripts/changed-lint-listed.json';
 export const INLINE_DISABLE = 'inline disable';
@@ -19,7 +20,7 @@ export type Listed =
   | { readonly ok: false; readonly reason: string };
 
 function isStringList(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+  return isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
 export async function readListed(root: string): Promise<Listed> {

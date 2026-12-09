@@ -75,3 +75,17 @@ export function isTypeAlias(node: ts.Node): node is ts.TypeAliasDeclaration {
 export function isExportDeclaration(node: ts.Node): node is ts.ExportDeclaration {
   return ts.isExportDeclaration(node);
 }
+
+export function isStringLiteral(node: ts.Node): node is ts.StringLiteral {
+  return ts.isStringLiteral(node);
+}
+
+export function isPropertyAssignment(node: ts.Node): node is ts.PropertyAssignment {
+  return ts.isPropertyAssignment(node);
+}
+
+export function isShorthandPropertyAssignment(
+  node: ts.Node,
+): node is ts.ShorthandPropertyAssignment {
+  return ts.isShorthandPropertyAssignment(node);
+}

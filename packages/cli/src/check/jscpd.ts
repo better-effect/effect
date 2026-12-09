@@ -4,6 +4,7 @@ import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export const JSCPD_DIRS: readonly string[] = Object.freeze(['src', 'airlocks', 'policies']);
 
@@ -22,14 +23,6 @@ interface Side {
   readonly file: string;
   readonly start: number;
   readonly end: number;
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
 }
 
 async function jscpdCommand(cwd: string): Promise<{ command: string; args: readonly string[] }> {
@@ -73,10 +66,9 @@ function sideOf(cwd: string, value: unknown): Side | undefined {
 const place = (side: Side): string => `${side.file}:${String(side.start)}-${String(side.end)}`;
 
 function duplicatesOf(cwd: string, report: unknown): readonly CheckFinding[] | undefined {
-  const clones = isRecord(report) ? report['duplicates'] : undefined;
-  if (!isList(clones)) return undefined;
+  if (!isRecord(report) || !isArray(report['duplicates'])) return undefined;
   const found: CheckFinding[] = [];
-  for (const clone of clones) {
+  for (const clone of report['duplicates']) {
     if (!isRecord(clone)) continue;
     const first = sideOf(cwd, clone['firstFile']);
     const second = sideOf(cwd, clone['secondFile']);
