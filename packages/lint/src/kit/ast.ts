@@ -1,4 +1,4 @@
-import { notImplemented } from '@better-effect/kernel';
+import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
 export type NodeRecord = { readonly [key: string]: unknown };
@@ -237,13 +237,23 @@ export function rootIdentifier(node: unknown): NodeRecord | undefined {
 }
 
 /** The nearest ancestor of a node, not the node itself, that passes a test. */
-export const enclosing: (
+export function enclosing(
   node: NodeRecord,
   test: (ancestor: NodeRecord) => boolean,
-) => NodeRecord | undefined = notImplemented;
+): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined && !test(current)) current = parentOf(current);
+  return current;
+}
 
 /** The Program node that holds a node, or the node itself when it is the Program. */
-export const programOf: (node: NodeRecord) => NodeRecord | undefined = notImplemented;
+export function programOf(node: NodeRecord): NodeRecord | undefined {
+  return node['type'] === 'Program'
+    ? node
+    : enclosing(node, (ancestor) => ancestor['type'] === 'Program');
+}
 
 /** The first item of a list value, such as call arguments or parameters; `undefined` for any other value. */
-export const firstOf: (list: unknown) => unknown = notImplemented;
+export function firstOf(list: unknown): unknown {
+  return isArray(list) ? list.at(0) : undefined;
+}
