@@ -274,7 +274,7 @@ async function harnessStage(run: Run): Promise<void> {
     run.stages.harness(
       before,
       { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd) },
-      { runs: DEFAULT_HARNESS_RUNS, gate: run.options.gate },
+      { runs: DEFAULT_HARNESS_RUNS },
       run.ports,
     ),
   );

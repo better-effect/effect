@@ -68,7 +68,6 @@ export interface UpgradeOptions {
   readonly depsFrom?: string;
   readonly install: boolean;
   readonly bench: boolean;
-  readonly gate?: boolean | undefined;
   readonly reportDir: string;
   readonly timeout: TimeoutSemantics;
   readonly airlockTransient?: AirlockTransientSemantics;

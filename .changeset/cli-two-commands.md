@@ -2,4 +2,12 @@
 '@better-effect/cli': minor
 ---
 
-The `gate` option of `HarnessOptions` and `UpgradeOptions` is now optional. The public CLI is `upgrade` and `check` only; the later commits of this change list each removed command, flag, export and exit code 5.
+The public commands are upgrade and check.
+
+Removed commands: bench and report.
+
+Removed flags: --deps-from, --import-style, --semantics, --no-install, --gate, --allow-node-mismatch, --explain, --write-config, and check --strict.
+
+Removed exports: runBenchCommand, parseBenchArgs, BenchOptions, ParsedBenchArgs, ExitCode.GATE, HarnessOptions.gate, and UpgradeOptions.gate.
+
+Exit code 5 is removed. HarnessResult.exitCode is 0 or 4.
