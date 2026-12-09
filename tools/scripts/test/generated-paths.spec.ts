@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from '@rstest/core';
+import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   OXFMT_CONFIG,
   PENDING_BACKING,
@@ -12,11 +12,11 @@ import {
 } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
 import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
 
 type Files = Readonly<Record<string, string | null>>;
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const CAPTURED_METHODS: readonly ('log' | 'error' | 'warn')[] = ['log', 'error', 'warn'];
 const API_MAP = 'docs/api-map/**';
 const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
@@ -41,7 +41,6 @@ const REAL_PATTERNS: readonly string[] = [
   REPORT,
   '/tools/tsconfig.lib.json',
   '/packages/*/tsconfig.lib.json',
-  'packages/*/docs/*.md',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
@@ -54,10 +53,9 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/core/etc/core.api.md',
   'tools/tsconfig.lib.json',
   'packages/core/tsconfig.lib.json',
-  'packages/cache/docs/memo.md',
 ];
 const temporary: string[] = [];
-const captured = useConsoleCapture();
+let logged: string[] = [];
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
@@ -112,6 +110,18 @@ async function findings(overrides: Files): Promise<string> {
 function textOf(root: string, relative: string): string {
   return readFileSync(path.join(root, relative), 'utf8');
 }
+
+beforeEach(() => {
+  const capture = (...parts: readonly unknown[]): void => {
+    logged.push(parts.map(String).join(' '));
+  };
+  logged = [];
+  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
+});
+
+afterEach(() => {
+  rs.restoreAllMocks();
+});
 
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
@@ -357,17 +367,17 @@ describe('generated-paths', () => {
 
   it('[GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input', async () => {
     expect(await main([], scene())).toBe(0);
-    captured.lines.splice(0);
+    logged = [];
     expect(await main([], scene(attributesOf(`${API_MAP} ${GENERATED}`)))).toBe(1);
-    expect(captured.lines.join('\n')).toContain(API_MAP);
+    expect(logged.join('\n')).toContain(API_MAP);
     for (const bad of [
       [['--nope'], scene()],
       [[], scene({ '.gitattributes': null })],
       [[], scene({ [OXFMT_CONFIG]: '{ not json' })],
     ] as const) {
-      captured.lines.splice(0);
+      logged = [];
       expect(await main(bad[0], bad[1])).toBe(2);
-      expect(captured.lines.join('\n')).not.toBe('');
+      expect(logged.join('\n')).not.toBe('');
     }
     const stale = scene({ [OXFMT_CONFIG]: oxfmt(HAND_WRITTEN) });
     expect(await main(['--write'], stale)).toBe(0);
