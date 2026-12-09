@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { airlock, run } from '@better-effect/kernel';
+import { airlock, run, unwrap } from '@better-effect/kernel';
 import type { Airlock, Result } from '@better-effect/kernel';
+import { readJsonFile } from '@better-effect/tools-io';
 import { BoundaryCheckError } from '../errors.ts';
 
 const GRAPH_DIRECTORY_PREFIX = 'be-graph-';
@@ -20,11 +21,6 @@ const door: Airlock<BoundaryCheckError> = Object.freeze(
   }),
 );
 
-function parsedFile(file: string): unknown {
-  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  return parsed;
-}
-
 function exportedGraph(cwd: string): unknown {
   const directory = mkdtempSync(path.join(tmpdir(), GRAPH_DIRECTORY_PREFIX));
   try {
@@ -33,14 +29,10 @@ function exportedGraph(cwd: string): unknown {
       cwd,
       stdio: ['ignore', 'ignore', 'inherit'],
     });
-    return parsedFile(file);
+    return unwrap(readJsonFile(file));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-}
-
-export async function readJsonFile(file: string): Promise<Result<unknown, BoundaryCheckError>> {
-  return run(door(() => parsedFile(file)));
 }
 
 export async function exportGraph(cwd: string): Promise<Result<unknown, BoundaryCheckError>> {

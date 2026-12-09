@@ -91,7 +91,7 @@ describe('[airlock-cleanup] source scans', () => {
     expect(airlockFiles()).toEqual(
       expect.arrayContaining([
         'packages/cli/src/airlocks/attempt.ts',
-        'packages/tools/banned-words/src/airlocks/banned-words-io.ts',
+        'packages/tools/io/src/airlocks/io.ts',
         'tools/scripts/airlocks/script-io.ts',
       ]),
     );
