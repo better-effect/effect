@@ -15,7 +15,7 @@ const answerAfter = (latencyMs: number, response: ServerResponse) =>
     response.end('{"ok":true}');
   });
 
-export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams> {
+export async function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams> {
   const answering = new Set<Promise<unknown>>();
   const server = createServer((_request, response) => {
     answering.add(run(answerAfter(latencyMs, response)));

@@ -138,7 +138,7 @@ export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promi
       project.cwd,
     );
     if (result.code === 127) return unavailable('jscpd not found');
-    const report = await attempt(() => ports.fs.readText(reportPath));
+    const report = await attempt(async () => ports.fs.readText(reportPath));
     if (!report.ok) {
       return unavailable(`jscpd exited with code ${String(result.code)} and wrote no report`);
     }
@@ -149,6 +149,6 @@ export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promi
       ? unavailable('the jscpd report has an unknown shape')
       : { duplicates, unavailable: [] };
   } finally {
-    await attempt(() => ports.fs.remove(output));
+    await attempt(async () => ports.fs.remove(output));
   }
 }
