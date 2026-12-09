@@ -61,17 +61,9 @@ const PINNED_SYNC_FILES: readonly string[] = Object.freeze([
   'packages/kernel/test/fake-clock.spec.ts',
   'packages/test/test/fake-clock.spec.ts',
   'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
 ]);
 const PINNED_SYNC_REASON =
   'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
-const RESOURCE_SPEC_FILES: readonly string[] = Object.freeze([
-  'packages/core/test/resource.spec.ts',
-]);
-const GATE_SCRIPT_FILES: readonly string[] = Object.freeze([
-  'tools/scripts/behaviour-coverage.ts',
-  'tools/scripts/vocabulary-check.ts',
-]);
 const GUARD_COPY_TESTS_REASON =
   'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
@@ -143,12 +135,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/promise-function-async',
       host: ESLINT,
-      internal: [
-        on(TS),
-        rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON),
-        rootOff(RESOURCE_SPEC_FILES, 'until #1014'),
-        rootOff(GATE_SCRIPT_FILES, 'until #1040 and #1591'),
-      ],
+      internal: [on(TS), rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON)],
     },
     plain('@typescript-eslint/no-implied-eval', ESLINT),
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
