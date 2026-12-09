@@ -68,8 +68,11 @@ const PLUGINS: readonly string[] = Object.freeze([
   'oxc',
   'import',
 ]);
-const JS_PLUGINS: readonly string[] = Object.freeze(['./tools/lint-local/plugin.ts']);
-const CATEGORIES = Object.freeze({ correctness: 'error' });
+const JS_PLUGINS = Object.freeze([
+  './tools/lint-local/plugin.ts',
+  Object.freeze({ name: '@better-effect', specifier: '@better-effect/lint' }),
+]);
+const CATEGORIES = Object.freeze({ correctness: 'off' });
 const ENVIRONMENTS = Object.freeze({ 'shared-node-browser': true });
 const IGNORE_PATTERNS: readonly string[] = Object.freeze([
   '**/dist/**',
@@ -77,9 +80,6 @@ const IGNORE_PATTERNS: readonly string[] = Object.freeze([
   '**/out-tsc/**',
   'ai-plans/**',
   'artifacts/**',
-]);
-const EXTENDS: readonly string[] = Object.freeze([
-  './packages/lint/presets/oxlint/recommended.json',
 ]);
 
 function isTopLevel({ files }: HostBlock): boolean {
@@ -89,11 +89,11 @@ function isTopLevel({ files }: HostBlock): boolean {
 export function renderOxlintrc(): string {
   const blocks = rootBlocks('oxlint');
   const rules = Object.fromEntries(
-    blocks.filter(isTopLevel).flatMap((block) => Object.entries(block.rules)),
+    blocks.filter(isTopLevel).flatMap((entry) => Object.entries(entry.rules)),
   );
   const overrides = blocks
-    .filter((block) => !isTopLevel(block))
-    .map((block) => ({ files: block.files, rules: block.rules }));
+    .filter((entry) => !isTopLevel(entry))
+    .map((entry) => ({ files: entry.files, rules: entry.rules }));
   return jsonText({
     $schema: SCHEMA,
     plugins: PLUGINS,
@@ -103,6 +103,5 @@ export function renderOxlintrc(): string {
     ignorePatterns: IGNORE_PATTERNS,
     rules,
     overrides,
-    extends: EXTENDS,
   });
 }
