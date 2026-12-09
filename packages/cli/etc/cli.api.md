@@ -628,7 +628,7 @@ export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 // @public (undocumented)
 export interface HarnessOptions {
     // (undocumented)
-    readonly gate: boolean;
+    readonly gate?: boolean | undefined;
     // (undocumented)
     readonly measures?: Partial<HarnessMeasures>;
     // (undocumented)
@@ -1537,7 +1537,7 @@ export interface UpgradeOptions {
     // (undocumented)
     readonly depsFrom?: string;
     // (undocumented)
-    readonly gate: boolean;
+    readonly gate?: boolean | undefined;
     // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
