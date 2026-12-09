@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_PACKAGES_ROOT, DEFAULT_ROWS_DIR } from '../behaviour-coverage.ts';
+import {
+  DEFAULT_PACKAGES_ROOT,
+  DEFAULT_ROWS_DIR,
+} from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import {
   ADDED,
   CORE_ROWS,
@@ -21,6 +24,8 @@ import {
   titled,
   writeFiles,
 } from './support/behaviour-ratchet.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const ESCAPED_TITLE = `it('\\u005b${DEMO}] checks the feature', () => {});\n`;
 
@@ -28,8 +33,8 @@ function isMessageList(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
-function jsonErrors(text: string): readonly string[] | undefined {
-  const report: unknown = JSON.parse(text);
+async function jsonErrors(text: string): Promise<readonly string[] | undefined> {
+  const report = valueOf(await parseJson(text, 'the JSON report'));
   expect(report).toHaveProperty('packages');
   if (typeof report !== 'object' || report === null || !('errors' in report)) {
     return undefined;
@@ -50,7 +55,7 @@ describe('behaviour ratchet: the count of pending rows', () => {
   it('[RT-01] a tree with pending rows and no change passes: the JSON report is one object (valid)', async () => {
     const result = await run(pendingTree(), ['--json']);
     expect(result.code).toBe(0);
-    expect(jsonErrors(result.text)).toBeUndefined();
+    expect(await jsonErrors(result.text)).toBeUndefined();
   });
 
   it('[RT-02] a mention is not coverage once the test title is gone: the JSON report holds it (invalid)', async () => {
@@ -58,7 +63,7 @@ describe('behaviour ratchet: the count of pending rows', () => {
     writeFiles(root, { [DEMO_SPEC_PATH]: NO_TEST });
     const result = await run(root, ['--json']);
     expect(result.code).toBe(1);
-    const rise = jsonErrors(result.text)?.find((message) =>
+    const rise = (await jsonErrors(result.text))?.find((message) =>
       message.includes('core: pending spec rows rose from 0 to 1 since main'),
     );
     expect(rise?.split('for:')[1]).toContain(DEMO);

@@ -118,7 +118,7 @@ const fieldOf = (value: unknown, key: string): unknown =>
 
 describe('tools/runtime-smoke-workflow', () => {
   it('[RW-01] the CI job sets up pinned Bun and Deno and runs the smoke in a named step', () => {
-    expect(smokeProblems(readRepoFile(WORKFLOW_FILE))).toEqual([]);
+    expect(smokeProblems(readRepoFile(WORKFLOW_FILE))).toStrictEqual([]);
   });
 
   it('[RW-01] only the Deno setup step is tolerated and the smoke step runs after both setups', () => {
@@ -129,11 +129,11 @@ describe('tools/runtime-smoke-workflow', () => {
     expect(index('denoland/setup-deno@')).toBeGreaterThan(index('oven-sh/setup-bun@'));
     expect(index(SMOKE_COMMAND)).toBeGreaterThan(index('denoland/setup-deno@'));
     const tolerated = steps.filter((step) => hasKey(step, 'continue-on-error'));
-    expect(tolerated.map((step) => step.uses.split('@')[0])).toEqual(['denoland/setup-deno']);
+    expect(tolerated.map((step) => step.uses.split('@')[0])).toStrictEqual(['denoland/setup-deno']);
   });
 
   it('[regression] [RW-01] a sample workflow is accepted and each way of weakening it is reported', () => {
-    expect(smokeProblems(sampleWorkflow())).toEqual([]);
+    expect(smokeProblems(sampleWorkflow())).toStrictEqual([]);
     const weakened: readonly (readonly string[])[] = [
       SAMPLE_STEPS.filter((line) => !line.includes('continue-on-error')),
       SAMPLE_STEPS.map((line) => line.replace(/@[0-9a-f]{40} # v[\d.]+/, '@v2')),

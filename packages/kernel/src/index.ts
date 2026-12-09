@@ -55,6 +55,8 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export { airlockSync } from './airlock-sync.ts';
+export type { SyncResult } from './airlock-sync.ts';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,
@@ -64,6 +66,7 @@ export {
   scope,
 } from './scope.ts';
 export type { ScopeOptions } from './scope.ts';
+export { panic } from './panic.ts';
 export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
 export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';

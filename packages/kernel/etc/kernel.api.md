@@ -51,6 +51,9 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
+
+// @public (undocumented)
 export interface AllOptions {
     // (undocumented)
     readonly concurrency?: number | 'unbounded';
@@ -268,6 +271,9 @@ export interface OpSpec {
 }
 
 // @public (undocumented)
+export function panic(thrown: unknown): never;
+
+// @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
 }> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
@@ -396,6 +402,11 @@ export type SpecDeps<S> = S extends {
 export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
+
+// @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
 
 // @public (undocumented)
 export interface Task<A, E> {

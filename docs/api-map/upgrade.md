@@ -175,7 +175,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Imports.add` | import the better-effect name the rewrite introduced |  | exact | high | auto | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Logger.layer` | an injected log port | `consoleLogger`, `MigratedLogger` | defaulted | medium | auto | MG-16 | [logging](../migration/effect-to-better-effect.md#logging) | DV-24 | D-41 |
 | `Logger.make` | an injected log port | `consoleLogger`, `MigratedLogger` | defaulted | medium | auto | MG-16 | [logging](../migration/effect-to-better-effect.md#logging) | DV-24 | D-41 |
-| `Run.provide` | `provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map).deps` | `provide`, `wire` | exact | high | auto | MG-01 | [running](../migration/effect-to-better-effect.md#running) | DV-01, DV-03 | DL-27 |
+| `Run.provide` | `provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map)` | `provide`, `wire` | exact | high | auto | MG-01 | [running](../migration/effect-to-better-effect.md#running) | DV-01, DV-03 | DL-27 |
 
 ## @better-effect/schedule
 
@@ -261,7 +261,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.bindTo` | `const a = await use(x); const b = f(a);` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cached` | `memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cachedInvalidateWithTTL` | `const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchDefect` | `try { await use(sub) } catch (defect) { … }` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchEager` | the non-eager row of the same name; e.g. `map(sub, f)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchNoSuchElement` | `const x = await use(sub); if (x === undefined) …` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |

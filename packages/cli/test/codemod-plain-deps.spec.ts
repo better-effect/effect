@@ -74,13 +74,13 @@ describe('hintRuleOptions plain deps imports', () => {
         [TEST]: TEST_SRC,
         [APP]: APP_SRC,
       });
-      expect(result.get(APP)).toEqual({
+      expect(result.get(APP)).toStrictEqual({
         'migrate-services': { plainDepsImports: ['makeStoreLayer:Store'] },
       });
-      expect(result.get(STORE)).toEqual({
+      expect(result.get(STORE)).toStrictEqual({
         'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       });
-      expect(result.get(TEST)).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+      expect(result.get(TEST)).toStrictEqual({ 'migrate-services': { serviceImports: ['Store'] } });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -96,7 +96,9 @@ describe('hintRuleOptions plain deps imports', () => {
         '',
       ].join('\n'),
     });
-    expect(result.get(APP)).toEqual({ 'migrate-services': { plainDepsImports: ['mk:Store'] } });
+    expect(result.get(APP)).toStrictEqual({
+      'migrate-services': { plainDepsImports: ['mk:Store'] },
+    });
   });
 
   it(
@@ -110,7 +112,7 @@ describe('hintRuleOptions plain deps imports', () => {
         build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(
           APP,
         ),
-      ).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+      ).toStrictEqual({ 'migrate-services': { serviceImports: ['Store'] } });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -140,7 +142,7 @@ describe('codemod with plain deps imports', () => {
         { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
         realPorts,
       );
-      expect(result.errors).toEqual([]);
+      expect(result.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/store.ts')).toContain(
         'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
       );

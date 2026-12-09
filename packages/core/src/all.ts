@@ -1,4 +1,4 @@
-import { err, ok, op, scope, settle } from '@better-effect/kernel';
+import { err, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -19,9 +19,9 @@ import type {
   Task,
   ValuesOf,
 } from '@better-effect/kernel';
-import { refuseInvalidConcurrency } from './airlocks/all.ts';
 
-export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
+export const INVALID_CONCURRENCY_MESSAGE =
+  "concurrency must be 'unbounded' or a positive safe integer";
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 
@@ -59,7 +59,7 @@ function limitOf(options: AllOptions | undefined): number {
   if (typeof wanted === 'number' && Number.isSafeInteger(wanted) && wanted > 0) {
     return wanted;
   }
-  return refuseInvalidConcurrency();
+  return panic(new RangeError(INVALID_CONCURRENCY_MESSAGE));
 }
 
 function isIterable(input: OpInput): input is Iterable<RunnableOp> {
@@ -123,7 +123,7 @@ function shapeOf(
     if (settled) {
       return slot;
     }
-    return slot !== undefined && slot.kind === 'ok' ? slot.value : undefined;
+    return slot?.kind === 'ok' ? slot.value : undefined;
   });
   if (keys === undefined) {
     return values;
@@ -296,7 +296,7 @@ async function runCollection(
   const source = sourceOf(input);
   const settled = mode === 'settled';
   const { signal: caller, ...inner } = ctx ?? {};
-  if (source.keys !== undefined && source.keys.length === 0) {
+  if (source.keys?.length === 0) {
     return ok(shapeOf([], source.keys, settled));
   }
   caller?.throwIfAborted();

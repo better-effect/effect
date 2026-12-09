@@ -2,13 +2,9 @@ import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_A: MessageTable = {
   'kernel-boundary': {
-    rawThrow: [
-      'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-      'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
-    ],
     rawCatch: [
       'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-      'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+      'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
     ],
     promiseCatch: [
       '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
@@ -21,6 +17,12 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     hostScheduler: [
       '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
       'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
+  'no-raw-throw': {
+    rawThrow: [
+      'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
+      'return the failure with `fail` in an op; for a bug, a broken argument contract or a rethrow, write `return panic(new RangeError(...))` or `return panic(thrown)`; for a branch that cannot happen, call `unreachable()`',
     ],
   },
   'no-weakmap-side-table': {

@@ -1,6 +1,6 @@
+import { panic } from '@better-effect/core';
 import { basename, extname, join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 import { configEntries } from './bundle.ts';
 import type { EntryMap } from './bundle.ts';
@@ -65,7 +65,7 @@ export async function resolveBenchEntries(
 ): Promise<EntryMap> {
   if (flag !== undefined) {
     if (await ports.fs.exists(join(dir, flag))) return named(flag);
-    return refuse(missing(`--entry ${flag}: no such file in ${dir}`));
+    return panic(missing(`--entry ${flag}: no such file in ${dir}`));
   }
   const fromConfig = await configEntries({ path: dir, gitSha: '' }, ports);
   if (fromConfig !== undefined) return fromConfig;
@@ -74,7 +74,7 @@ export async function resolveBenchEntries(
   for (const source of CONVENTIONAL_ENTRIES) {
     if (await ports.fs.exists(join(dir, source))) return named(source);
   }
-  return refuse(
+  return panic(
     missing(
       `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${CONVENTIONAL_ENTRIES.join(', ')}); name it with --entry <path>`,
     ),

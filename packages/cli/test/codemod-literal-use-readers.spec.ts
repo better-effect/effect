@@ -92,7 +92,7 @@ describe('codemod over ops whose use is aliased or renamed (T-1413)', () => {
     '[T-1413] the nested op and the aliased op are migrated through their own names (valid)',
     async () => {
       const { errors, first } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(nestedText(first)).toContain('{ use: use2 }');
       expect(nestedText(first)).toContain('const exit = await use2(settle(poll));');
       expect(first).toContain('const exit = await step(settle(poll));');

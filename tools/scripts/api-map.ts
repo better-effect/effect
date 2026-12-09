@@ -34,7 +34,7 @@ function checkKeys(entries: readonly SpecEntry[]): Result<void, ApiMapError> {
   }
   const [shared] = [...specsByKey]
     .filter(([, specs]) => specs.length > 1)
-    .sort(([left], [right]) => byName(left, right));
+    .toSorted(([left], [right]) => byName(left, right));
   if (shared === undefined) return ok(undefined);
   const [key, specs] = shared;
   const files = specs.toSorted(byName).join(', ');
@@ -119,10 +119,10 @@ function pagesOf(
     'README.md',
     renderIndex(
       reports,
-      [...packages.keys()].filter((name) => !specced.has(name)).sort(byName),
+      [...packages.keys()].filter((name) => !specced.has(name)).toSorted(byName),
       Object.keys(tracking)
         .filter((key) => !keys.has(key))
-        .sort(byName)
+        .toSorted(byName)
         .map((key) => `${key}: no such spec key`),
       linked,
     ),

@@ -163,7 +163,7 @@ function classifyText(tags: readonly string[], failureType: string): string {
 function applyEdits(text: string, from: number, to: number, edits: readonly Edit[]): string {
   let converted = '';
   let position = from;
-  for (const edit of [...edits].sort((a, b) => a.range[0] - b.range[0])) {
+  for (const edit of [...edits].toSorted((a, b) => a.range[0] - b.range[0])) {
     if (edit.range[0] < position) continue;
     converted += text.slice(position, edit.range[0]) + edit.text;
     position = edit.range[1];

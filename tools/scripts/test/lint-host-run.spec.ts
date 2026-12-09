@@ -95,20 +95,20 @@ describe('lint host runner', () => {
   it('[LR-01] a clean exit runs once and logs nothing', () => {
     const { result, calls, lines } = runWith(attempt());
     expect(result).toMatchObject({ status: 0, attempts: 1, crash: undefined });
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-02] findings with exit status 1 are returned from the first run', () => {
     const { result, calls, lines } = runWith(attempt({ status: 1, stdout: FINDING }));
     expect(result).toMatchObject({ status: 1, stdout: FINDING, attempts: 1, crash: undefined });
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-03] a native crash is retried once and the retry is logged', () => {
     const { result, calls, lines } = runWith(killed('SIGSEGV', 'boom'), attempt());
     expect(result).toMatchObject({ status: 0, attempts: 2, crash: undefined });
     expect(calls).toBe(2);
-    expect(lines).toEqual([retried('signal SIGSEGV', 'boom')]);
+    expect(lines).toStrictEqual([retried('signal SIGSEGV', 'boom')]);
   });
 
   it('[LR-04] a second crash is returned with its signal and no third run', () => {
@@ -124,7 +124,7 @@ describe('lint host runner', () => {
       crash: 'signal SIGKILL',
     });
     expect(calls).toBe(2);
-    expect(lines).toEqual([
+    expect(lines).toStrictEqual([
       retried('signal SIGKILL', '(empty)'),
       givenUp('signal SIGKILL', '(empty)'),
     ]);
@@ -134,25 +134,25 @@ describe('lint host runner', () => {
     const { result, calls, lines } = runWith(unspawned('EAGAIN'), attempt());
     expect(result).toMatchObject({ status: 0, attempts: 2, crash: undefined });
     expect(calls).toBe(2);
-    expect(lines).toEqual([retried('spawn EAGAIN', '(empty)')]);
+    expect(lines).toStrictEqual([retried('spawn EAGAIN', '(empty)')]);
   });
 
   it('[LR-06] a missing binary is not retried', () => {
     const { result, calls, lines } = runWith(unspawned('ENOENT'));
     expect(result).toMatchObject({ status: null, attempts: 1, crash: 'spawn ENOENT' });
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-07] an output overflow is named by its error code and not retried', () => {
     const { result, calls, lines } = runWith(unspawned('ENOBUFS', 'SIGTERM'));
     expect(result.crash).toBe('spawn ENOBUFS');
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-08] the retry line carries only the end of a long error output', () => {
     const kept = 'b'.repeat(500);
     const { lines } = runWith(killed('SIGSEGV', `${'a'.repeat(100)}${kept}`), attempt());
-    expect(lines).toEqual([retried('signal SIGSEGV', kept)]);
+    expect(lines).toStrictEqual([retried('signal SIGSEGV', kept)]);
   });
 
   it('[LR-09] the default spawner reports a killed child after one retry', () => {
@@ -179,7 +179,7 @@ describe('lint host runner', () => {
     );
     expect(result).toMatchObject({ status: 2, stdout: 'findings', attempts: 2, crash: undefined });
     expect(calls).toBe(2);
-    expect(lines).toEqual([retried('signal SIGSEGV', '(empty)')]);
+    expect(lines).toStrictEqual([retried('signal SIGSEGV', '(empty)')]);
   });
 
   it('[LR-12] SIGTERM is not retried', () => {
@@ -190,40 +190,40 @@ describe('lint host runner', () => {
       attempts: 1,
       crash: 'signal SIGTERM',
     });
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-13] SIGINT is not retried', () => {
     const { result, calls, lines } = runWith(killed('SIGINT'));
     expect(result.crash).toBe('signal SIGINT');
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-14] an error code wins over a retryable signal', () => {
     const { result, calls, lines } = runWith(unspawned('ENOENT', 'SIGKILL'));
     expect(result.crash).toBe('spawn ENOENT');
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 
   it('[LR-15] a missing status without signal or error code is not retried', () => {
     const { result, calls, lines } = runWith(attempt({ status: null }));
     expect(result.crash).toBe('no exit status');
-    expect([calls, lines]).toEqual([1, []]);
+    expect([calls, lines]).toStrictEqual([1, []]);
   });
 });
 
 describe('host run verdicts', () => {
   it('[LR-16] a completed run with the expected status has no problems', () => {
-    expect(hostRunProblems(finished(), { status: 0 })).toEqual([]);
-    expect(hostRunProblems(finished({ status: 1, attempts: 2 }), { status: 1 })).toEqual([]);
+    expect(hostRunProblems(finished(), { status: 0 })).toStrictEqual([]);
+    expect(hostRunProblems(finished({ status: 1, attempts: 2 }), { status: 1 })).toStrictEqual([]);
   });
 
   it('[LR-17] a wrong or missing exit status is a problem', () => {
-    expect(hostRunProblems(finished({ status: 137 }), { status: 1 })).toEqual([
+    expect(hostRunProblems(finished({ status: 137 }), { status: 1 })).toStrictEqual([
       'exit status 137, expected 1',
     ]);
     const crashed = finished({ status: null, crash: 'signal SIGKILL' });
-    expect(hostRunProblems(crashed, { status: 0 })).toEqual([
+    expect(hostRunProblems(crashed, { status: 0 })).toStrictEqual([
       'crashed: signal SIGKILL',
       'exit status none, expected 0',
     ]);
@@ -231,22 +231,24 @@ describe('host run verdicts', () => {
 
   it('[LR-18] a required attempt count is checked', () => {
     const twice = finished({ status: 1, attempts: 2 });
-    expect(hostRunProblems(twice, { status: 1, attempts: 1 })).toEqual(['attempts 2, expected 1']);
+    expect(hostRunProblems(twice, { status: 1, attempts: 1 })).toStrictEqual([
+      'attempts 2, expected 1',
+    ]);
   });
 
   it('[LR-19] a diagnostic matches either stream after colour codes are removed', () => {
     const expected: HostExpectation = { status: 1, diagnostic: /Failed to parse config/ };
-    expect(hostRunProblems(finished({ status: 1, stdout: COLOURED }), expected)).toEqual([]);
-    expect(hostRunProblems(finished({ status: 1, stderr: COLOURED }), expected)).toEqual([]);
+    expect(hostRunProblems(finished({ status: 1, stdout: COLOURED }), expected)).toStrictEqual([]);
+    expect(hostRunProblems(finished({ status: 1, stderr: COLOURED }), expected)).toStrictEqual([]);
   });
 
   it('[LR-20] a missing diagnostic shows the end of the output', () => {
     const expected: HostExpectation = { status: 1, diagnostic: /not there/ };
     const end = 'x'.repeat(300);
-    expect(hostRunProblems(finished({ status: 1, stdout: `head${end}` }), expected)).toEqual([
+    expect(hostRunProblems(finished({ status: 1, stdout: `head${end}` }), expected)).toStrictEqual([
       `output does not match /not there/: ${end}`,
     ]);
-    expect(hostRunProblems(finished({ status: 1 }), expected)).toEqual([
+    expect(hostRunProblems(finished({ status: 1 }), expected)).toStrictEqual([
       'output does not match /not there/: (empty)',
     ]);
   });
@@ -258,11 +260,11 @@ describe('host run verdicts', () => {
     const completed = runWith(partial);
     for (const { result, calls, lines } of [overflow, completed]) {
       expect(result).toMatchObject({ status: 1, stdout: FINDING });
-      expect([calls, lines]).toEqual([1, []]);
+      expect([calls, lines]).toStrictEqual([1, []]);
     }
     expect(overflow.result.crash).toBe('spawn ENOBUFS');
-    expect(hostRunProblems(overflow.result, expected)).toEqual(['crashed: spawn ENOBUFS']);
+    expect(hostRunProblems(overflow.result, expected)).toStrictEqual(['crashed: spawn ENOBUFS']);
     expect(completed.result.crash).toBeUndefined();
-    expect(hostRunProblems(completed.result, expected)).toEqual([]);
+    expect(hostRunProblems(completed.result, expected)).toStrictEqual([]);
   });
 });
