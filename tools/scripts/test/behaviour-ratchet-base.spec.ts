@@ -1,7 +1,10 @@
 import { readFileSync, renameSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_ALLOW_FILE, DEFAULT_ROWS_DIR } from '../behaviour-coverage.ts';
+import {
+  DEFAULT_ALLOW_FILE,
+  DEFAULT_ROWS_DIR,
+} from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import {
   CORE_ROWS,
   DEMO,
@@ -27,6 +30,8 @@ import {
   writeFiles,
 } from './support/behaviour-ratchet.ts';
 import type { Output } from './support/behaviour-ratchet.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -165,17 +170,24 @@ describe('behaviour ratchet: reading the base', () => {
     expect(result.code).toBe(2);
   });
 
-  it('[RT-13] the repository gate compares with origin/main and is never cached (valid)', () => {
-    const read = (file: string): unknown =>
-      JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8'));
-    expect(read('tools/project.json')).toMatchObject({
+  it('[RT-13] the repository gate compares with origin/main and is never cached (valid)', async () => {
+    const read = async (file: string): Promise<unknown> =>
+      valueOf(await parseJson(readFileSync(path.join(REPOSITORY_ROOT, file), 'utf8'), file));
+    expect(await read('tools/project.json')).toMatchObject({
       targets: {
-        'behaviour-coverage': {
-          options: { command: 'node tools/scripts/behaviour-coverage.ts --base origin/main' },
+        'behaviour-coverage': { options: { command: 'nx run tools-behaviour-coverage:run' } },
+      },
+    });
+    expect(await read('packages/tools/behaviour-coverage/project.json')).toMatchObject({
+      targets: {
+        run: {
+          options: {
+            command: 'node packages/tools/behaviour-coverage/src/main.ts --base origin/main',
+          },
         },
       },
     });
-    expect(read('nx.json')).toMatchObject({
+    expect(await read('nx.json')).toMatchObject({
       targetDefaults: { 'behaviour-coverage': { cache: false } },
     });
   });

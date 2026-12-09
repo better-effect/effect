@@ -1,0 +1,451 @@
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import {
+  API_RULES,
+  checkRepository,
+  formatFinding,
+  publicEntries,
+  readPublicApi,
+} from '../lint-api.ts';
+import type { ApiFinding } from '../lint-api.ts';
+import { bytesAreUint8Array, outputRoots } from '../lint-api/bytes-are-uint8array.ts';
+import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const CHECK_TIMEOUT_MS = 60_000;
+const REPOSITORY_FLOOR = 100;
+const INDEX_FILE = 'packages/demo/src/index.ts';
+const RULE_ID = 'bytes-are-uint8array';
+const MESSAGE_PARTS: readonly string[] = ['Uint8Array', 'PC-032'];
+
+const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
+
+const demoRoot = (...rows: readonly string[]): string =>
+  createFixtureRoot({ demo: lines(...rows) });
+
+const sorted = (...rows: readonly string[]): readonly string[] => rows.toSorted();
+
+function check(root: string): readonly ApiFinding[] {
+  const { findings } = checkRepository(root, [bytesAreUint8Array], SOURCES);
+  expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => RULE_ID));
+  expect(
+    findings.filter(({ message }) => MESSAGE_PARTS.some((part) => !message.includes(part))),
+  ).toStrictEqual([]);
+  return findings;
+}
+
+const placeOf = ({ name, line }: ApiFinding): string => `${name}@${String(line)}`;
+
+const headlineOf = (finding: ApiFinding): string =>
+  `${placeOf(finding)} ${finding.message.slice(0, finding.message.indexOf(':'))}`;
+
+function inIndex(
+  findings: readonly ApiFinding[],
+  describeFinding: (finding: ApiFinding) => string,
+): readonly string[] {
+  expect(findings.map(({ file }) => file)).toStrictEqual(findings.map(() => INDEX_FILE));
+  return findings.map((finding) => describeFinding(finding)).toSorted();
+}
+
+const placesOf = (root: string): readonly string[] => inIndex(check(root), placeOf);
+
+const headlinesOf = (root: string): readonly string[] => inIndex(check(root), headlineOf);
+
+const binariesOf = (findings: readonly ApiFinding[], name: string): readonly string[] =>
+  findings
+    .filter((finding) => finding.name === name)
+    .flatMap(({ message }) =>
+      message.slice('gives out '.length, message.indexOf(' (')).split(' and '),
+    )
+    .toSorted();
+
+const missingFrom = (names: readonly string[], wanted: readonly string[]): readonly string[] =>
+  wanted.filter((name) => !names.includes(name));
+
+describe('lint:api/bytes-are-uint8array', () => {
+  afterEach(removeFixtureRoots);
+
+  it(
+    '[BA-01] binary return types are findings (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function read(): Promise<ArrayBuffer>;',
+        'export declare function share(): SharedArrayBuffer | undefined;',
+        "import type { Buffer } from 'node:buffer';",
+        'export declare function load(): Buffer;',
+        'export declare function view(): DataView;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'read@1 gives out ArrayBuffer (return)',
+          'share@2 gives out SharedArrayBuffer (return)',
+          'load@4 gives out Buffer (return)',
+          'view@5 gives out DataView (return)',
+        ),
+      );
+      const prefix = `${INDEX_FILE}:1: lint:api/bytes-are-uint8array read:`;
+      const formatted = check(root)
+        .filter(({ name }) => name === 'read')
+        .map((finding) => formatFinding(finding).slice(0, prefix.length));
+      expect(formatted).toStrictEqual([prefix]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-02] the global Buffer and ArrayBufferLike are findings (invalid)',
+    () => {
+      const findings = check(
+        demoRoot(
+          'export declare function load(): Buffer;',
+          'export declare function raw(): ArrayBufferLike;',
+        ),
+      );
+      expect(inIndex(findings, placeOf)).toStrictEqual(sorted('load@1', 'raw@2'));
+      expect(binariesOf(findings, 'load')).toStrictEqual(['Buffer']);
+      expect(binariesOf(findings, 'raw')).toStrictEqual(['ArrayBuffer', 'SharedArrayBuffer']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-03] typed arrays are not findings (valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function bytes(): Uint8Array;',
+        'export declare function later(): Promise<Uint8Array<ArrayBuffer>>;',
+        'export declare function floats(): Float64Array;',
+        'export declare function many(): readonly Uint8Array[];',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-04] inputs are not findings, and a type only inputs reach is not read again (valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function write(data: ArrayBuffer | Uint8Array): void;',
+        'export interface WriteOptions { readonly data: ArrayBuffer }',
+        'export declare function send(options: WriteOptions): void;',
+        'export declare function pull(source: () => ArrayBuffer): void;',
+        'export interface Source { read(): ArrayBuffer }',
+        'export declare function attach(source: Source): void;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-05] what we hand to a callback or a port is an output (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function stream(onChunk: (chunk: ArrayBuffer) => void): void;',
+        'export interface Sink { write(chunk: Buffer): void }',
+        'export declare function drain(sink: Sink): void;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'stream@1 gives out ArrayBuffer (callback parameter)',
+          'Sink.write@2 gives out Buffer (callback parameter)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-06] properties and members of what we give out are findings, once each (invalid)',
+    () => {
+      const root = demoRoot(
+        'export interface Reply { readonly body: ArrayBuffer; readonly size: number }',
+        'export declare function fetchOne(): Reply;',
+        'export declare function fetchTwo(): Promise<Reply>;',
+        'export declare class Store { read(): ArrayBuffer; write(data: ArrayBuffer): void; readonly raw: SharedArrayBuffer; private hidden: ArrayBuffer; static empty(): Buffer }',
+        'export const EMPTY: ArrayBuffer = new ArrayBuffer(0);',
+      );
+      expect(placesOf(root)).toStrictEqual(
+        sorted('EMPTY@5', 'Reply.body@1', 'Store.empty@4', 'Store.raw@4', 'Store.read@4'),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-07] type arguments of library types are read and a self-referencing type ends (invalid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function open(): ReadableStream<ArrayBuffer>;',
+        'export declare function each(): AsyncIterable<Buffer>;',
+        'export declare function table(): Map<string, ArrayBuffer>;',
+        'export interface Tree { readonly children: readonly Tree[]; readonly leaf?: ArrayBuffer }',
+        'export declare function tree(): Tree;',
+        'export declare const node: { readonly self: typeof node; readonly raw: ArrayBuffer };',
+        'export interface Box<T> { wrap(): Box<T[]> }',
+        'export declare function box(): Box<ArrayBuffer>;',
+      );
+      expect(placesOf(root)).toStrictEqual(
+        sorted('open@1', 'each@2', 'table@3', 'Tree.leaf@4', 'node.raw@6', 'Box.wrap@7'),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-08] a type that no exported value reaches is read as an output (invalid)',
+    () => {
+      const root = demoRoot(
+        'export interface Packet { readonly bytes: Buffer; readonly id: string }',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Packet.bytes@1 gives out Buffer (property)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-09] a binary name of our own or of another package is not binary (valid)',
+    () => {
+      const local = demoRoot(
+        'interface Buffer { readonly text: string }',
+        'export declare function read(): Buffer;',
+      );
+      expect(placesOf(local)).toStrictEqual([]);
+
+      const installed = createFixtureRoot({
+        demo: {
+          files: {
+            'node_modules/fake-host/package.json': '{"name":"fake-host","types":"./index.d.ts"}',
+            'node_modules/fake-host/index.d.ts': lines(
+              'export interface SharedArrayBuffer { readonly fake: true }',
+            ),
+            'src/index.ts': lines(
+              "import type { SharedArrayBuffer } from 'fake-host';",
+              'export declare function host(): SharedArrayBuffer;',
+            ),
+          },
+        },
+      });
+      expect(placesOf(installed)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-10] the repository passes and the rule has walked it (valid)',
+    () => {
+      expect(checkRepository(REPO_ROOT, [bytesAreUint8Array], SOURCES).findings).toStrictEqual([]);
+      const roots = outputRoots(readPublicApi(REPO_ROOT, publicEntries(REPO_ROOT), SOURCES));
+      expect(roots.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
+      expect(missingFrom(roots, ['run', 'retry', 'wire', 'airlock'])).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it('[BA-11] the rule is registered with the runner (valid)', () => {
+    expect(API_RULES).toContain(bytesAreUint8Array);
+    expect(bytesAreUint8Array.id).toBe(RULE_ID);
+  });
+
+  it(
+    '[BA-12] slots that a consumer fills are inputs (valid)',
+    () => {
+      const root = demoRoot(
+        'export declare function sink(): WritableStream<ArrayBuffer>;',
+        'export declare function writer(): WritableStreamDefaultWriter<ArrayBuffer>;',
+        'export declare function recode(): TransformStream<ArrayBuffer, Uint8Array>;',
+        'export declare function ticks(): AsyncGenerator<Uint8Array, void, ArrayBuffer>;',
+      );
+      expect(placesOf(root)).toStrictEqual([]);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-13] what we put into a consumer slot, and the other slots, are outputs (invalid)',
+    () => {
+      const root = demoRoot(
+        'export declare function pipe(target: WritableStream<ArrayBuffer>): void;',
+        'export declare function decode(): TransformStream<Uint8Array, ArrayBuffer>;',
+        'export declare function chunks(): Generator<ArrayBuffer>;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'pipe@1 gives out ArrayBuffer (consumer type argument)',
+          'decode@2 gives out ArrayBuffer (return)',
+          'chunks@3 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-14] same-named members of two modules are separate findings (invalid)',
+    () => {
+      const moduleWith = (reader: string): string =>
+        lines(
+          'export interface Reply { readonly body: ArrayBuffer; readonly all: Map<string, ArrayBuffer> }',
+          `export declare function ${reader}(): Reply;`,
+        );
+      const root = createFixtureRoot({
+        demo: {
+          files: {
+            'src/a.ts': moduleWith('first'),
+            'src/b.ts': moduleWith('second'),
+            'src/index.ts': lines(
+              "export { first } from './a.ts';",
+              "export { second } from './b.ts';",
+            ),
+          },
+        },
+      });
+      const reported = check(root)
+        .map((finding) => `${finding.file} ${placeOf(finding)}`)
+        .toSorted();
+      expect(reported).toStrictEqual(
+        sorted(
+          'packages/demo/src/a.ts Reply.all@1',
+          'packages/demo/src/a.ts Reply.body@1',
+          'packages/demo/src/b.ts Reply.all@1',
+          'packages/demo/src/b.ts Reply.body@1',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-15] an alias that only inputs name is not reported and one that nothing names is (valid, invalid)',
+    () => {
+      const root = demoRoot(
+        'export type InputBuffer = ArrayBuffer;',
+        'export type InputChain = InputBuffer;',
+        'export declare function send(data: InputChain): void;',
+        'export interface Options { readonly head: InputBuffer }',
+        'export declare function use(options: Options): void;',
+        'export declare function write<T extends InputBuffer>(data: T): void;',
+        'export type Raw = SharedArrayBuffer;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(['Raw@7 gives out SharedArrayBuffer (value)']);
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-16] a generic is read as its constraint and default in the direction of its place (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function read<T extends ArrayBuffer>(): T;',
+        'export declare function write<T extends ArrayBuffer>(data: T): void;',
+        'export declare function chain<T extends { readonly next: T; readonly raw: SharedArrayBuffer }>(): T;',
+        'export declare function free<T>(): T;',
+        'export declare function pick<T extends Uint8Array>(data: T): T;',
+        'export declare function seeded<T = ArrayBuffer>(): T;',
+        'export type Seed = ArrayBuffer;',
+        'export declare function plant<T = Seed>(data: T): void;',
+        'export declare function later<A = DataView, B = A>(): B;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'read@1 gives out ArrayBuffer (return)',
+          'chain.raw@3 gives out SharedArrayBuffer (property)',
+          'seeded@6 gives out ArrayBuffer (return)',
+          'later@9 gives out DataView (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-17] conditional branches and generic mapped templates are read (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function pick<T>(data: T): T extends string ? SharedArrayBuffer : Uint8Array;',
+        'export declare function late<T>(data: T): T extends Promise<infer U> ? U : ArrayBuffer;',
+        'export declare function view<T>(data: T): { [K in keyof T]: DataView };',
+        'export type Deep<T> = T extends object ? Deep<T[keyof T]> : Buffer;',
+        'export declare function deep<T>(): Deep<T>;',
+        'export declare function copy<T>(data: T): { [K in keyof T]: Uint8Array };',
+        'export type Raw = ArrayBuffer;',
+        'export declare function send<T>(data: T extends string ? Raw : never): void;',
+        'export type Fill<T, V> = { [K in keyof T]: V };',
+        'export declare function fill<T>(data: T): Fill<T, ArrayBuffer>;',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'pick@1 gives out SharedArrayBuffer (return)',
+          'late@2 gives out ArrayBuffer (return)',
+          'view@3 gives out DataView (return)',
+          'deep@5 gives out Buffer (return)',
+          'fill@10 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[BA-18] generic indexed access and utility types are read through defaults and constraints (invalid, valid, exceptional)',
+    () => {
+      const root = demoRoot(
+        'export declare function read<T = { body: ArrayBuffer }, K extends keyof T = keyof T>(): T[K];',
+        'export declare function field<T extends { body: SharedArrayBuffer }, K extends keyof T>(key: K): T[K];',
+        'export declare function put<T = { body: ArrayBuffer }, K extends keyof T = keyof T>(data: T[K]): void;',
+        "export declare function name<T extends { body: ArrayBuffer; name: string } = { body: ArrayBuffer; name: string }, K extends keyof T = 'name'>(): T[K];",
+        "export declare function title<T extends { body: ArrayBuffer; title: string }, K extends 'title'>(key: K): T[K];",
+        "export declare function raw<T extends { body: DataView; name: string } = { body: DataView; name: string }, K extends keyof T = 'body'>(): T[K];",
+        'export declare function item<T extends readonly Buffer[], K extends number>(index: K): T[K];',
+        'export declare function size<T extends Uint8Array, K extends number>(index: K): T[K];',
+        'export declare function later<T = Promise<ArrayBuffer>>(): Awaited<T>;',
+        'export declare function free<T, K extends keyof T>(key: K): T[K];',
+        "export declare function label<T extends { [index: number]: ArrayBuffer; [label: `label-${string}`]: string }, K extends 'label-name'>(key: K): T[K];",
+        'export declare function slot<T extends { [index: number]: ArrayBuffer; [label: `label-${string}`]: string }, K extends 0>(key: K): T[K];',
+        'export declare function entry<T extends { [key: string]: SharedArrayBuffer }, K extends 1>(key: K): T[K];',
+        'export declare function tagged<T extends { [index: number]: ArrayBuffer; [label: `label-${string}`]: string }, K extends `label-${string}`>(key: K): T[K];',
+        'export declare function labeled<T extends { [name: `label-${string}`]: string; body: ArrayBuffer }, K extends `label-${string}`>(key: K): T[K];',
+        "export declare function either<T extends { [name: `label-${string}`]: string; body: ArrayBuffer }, K extends 'body' | `label-${string}`>(key: K): T[K];",
+        'declare const tag: unique symbol;',
+        'export declare function marked<T extends { [tag]: ArrayBuffer; name: string }, K extends typeof tag>(key: K): T[K];',
+        'export declare function first<T extends { 0: ArrayBuffer } = { 0: ArrayBuffer }, K extends number & keyof T = 0>(key?: K): T[K];',
+        'export declare function count<T extends { 0: string; body: ArrayBuffer } = { 0: string; body: ArrayBuffer }, K extends number & keyof T = 0>(key?: K): T[K];',
+        'declare const other: unique symbol;',
+        'export declare function named<T extends { [tag]: string; [other]: ArrayBuffer }, K extends typeof tag>(key: K): T[K];',
+        'export declare function slotted<T extends { 0: ArrayBuffer }, K extends number & keyof T>(key: K): T[K];',
+        'export declare function part<T extends { [name: `label-${string}`]: ArrayBuffer }, K extends keyof T & string>(key: K): T[K];',
+        'export declare function joined<T extends { [name: `${string}-suffix`]: ArrayBuffer }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function apart<T extends { [name: `other-${string}`]: ArrayBuffer; [label: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function distinct<T extends { [name: `other-${number}`]: ArrayBuffer; [label: `prefix-${string}`]: string }, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'export declare function ending<T extends { [name: `${number}-end`]: ArrayBuffer; [label: `${string}-tail`]: string }, K extends keyof T & `${string}-tail`>(key: K): T[K];',
+        'export declare function interior<T extends { [name: `key-${number}:raw:${number}-end`]: ArrayBuffer; [label: `key-${number}:label:${number}-end`]: string }, K extends keyof T & `key-${number}:label:${number}-end`>(key: K): T[K];',
+        'type Sealed = { [name: `${string}-suffix`]: ArrayBuffer; [name: `prefix-${string}`]: never };',
+        'export declare function sealed<T extends Sealed, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'type Gapped = { [name: `${string}-suffix`]: ArrayBuffer; [name: `prefix-a${string}`]: never };',
+        'export declare function gapped<T extends Gapped, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+        'type Shape = { [name: string]: never } & { [name: `prefix-${string}`]: ArrayBuffer };',
+        'export declare function shape<T extends Shape, K extends keyof T & `prefix-${string}`>(key: K): T[K];',
+      );
+      expect(headlinesOf(root)).toStrictEqual(
+        sorted(
+          'read@1 gives out ArrayBuffer (return)',
+          'field@2 gives out SharedArrayBuffer (return)',
+          'name@4 gives out ArrayBuffer (return)',
+          'raw@6 gives out DataView (return)',
+          'item@7 gives out Buffer (return)',
+          'later@9 gives out ArrayBuffer (return)',
+          'slot@12 gives out ArrayBuffer (return)',
+          'entry@13 gives out SharedArrayBuffer (return)',
+          'either@16 gives out ArrayBuffer (return)',
+          'marked@18 gives out ArrayBuffer (return)',
+          'first@19 gives out ArrayBuffer (return)',
+          'slotted@23 gives out ArrayBuffer (return)',
+          'part@24 gives out ArrayBuffer (return)',
+        ),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+});

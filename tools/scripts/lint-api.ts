@@ -3,7 +3,14 @@ import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isMethodDeclaration, modifierFlagsOf, nameOfDeclaration } from './airlocks/ts-nodes.ts';
+import {
+  isComputedPropertyName,
+  isMethodDeclaration,
+  isPrivateIdentifier,
+  isTypeAliasDeclaration,
+  modifierFlagsOf,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
@@ -51,6 +58,41 @@ export type {
   PublicSignature,
   SignatureKind,
 } from './lint-api-model.ts';
+
+export type ReusableSources = Map<string, ts.SourceFile>;
+
+export function createReusableSources(): ReusableSources {
+  return new Map();
+}
+
+const LIBRARY_FOLDER = `${path.sep}node_modules${path.sep}`;
+
+export const INTERNAL_SUBPATH = './internal';
+
+type EntryScope = 'published' | 'all';
+
+const NO_CODE_EXPORTS = Object.freeze({
+  published:
+    'no published package under packages/ has a code export: the API check has nothing to check',
+  all: 'no package under packages/ has a code export: the API check has nothing to check',
+} as const);
+
+function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const readSource = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
+    if (!name.includes(LIBRARY_FOLDER)) {
+      return readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    }
+    const key = `${name}|${JSON.stringify(languageVersionOrOptions)}`;
+    const known = reusable.get(key);
+    if (known !== undefined) return known;
+    const parsed = readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    if (parsed !== undefined) reusable.set(key, parsed);
+    return parsed;
+  };
+  return host;
+}
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
@@ -115,11 +157,16 @@ function toEntry(
   });
 }
 
-function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], ApiCheckError> {
+function codeEntries(
+  root: string,
+  folder: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
   const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  if (!isRecord(manifest) || manifest['private'] === true) return ok([]);
+  if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
   const entries: ApiEntry[] = [];
   const subpaths = Object.entries(shippedMap(manifest))
+    .filter(([subpath]) => subpath !== INTERNAL_SUBPATH)
     .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
     .map(([subpath]) => subpath);
   for (const subpath of subpaths) {
@@ -130,23 +177,28 @@ function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], 
   return ok(entries);
 }
 
-function collectEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+function collectEntries(
+  root: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
   const entries: ApiEntry[] = [];
   for (const folder of packageFolders(root)) {
-    const found = codeEntries(root, folder);
+    const found = codeEntries(root, folder, scope);
     if (found.kind !== 'ok') return found;
     entries.push(...found.value);
   }
   if (entries.length === 0) {
-    return failed(
-      'no published package under packages/ has a code export: the API check has nothing to check',
-    );
+    return failed(NO_CODE_EXPORTS[scope]);
   }
   return ok(entries);
 }
 
 export function publicEntries(root: string): readonly ApiEntry[] {
-  return valueOrThrow(collectEntries(root));
+  return valueOrThrow(collectEntries(root, 'published'));
+}
+
+export function checkedEntries(root: string): readonly ApiEntry[] {
+  return valueOrThrow(collectEntries(root, 'all'));
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
@@ -260,7 +312,7 @@ function isOwnMethod(
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
   if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
-  return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
+  return owners.has(node.parent) && !isHidden(node) && !isPrivateIdentifier(node.name);
 }
 
 function isOwnStaticMethod(
@@ -268,7 +320,7 @@ function isOwnStaticMethod(
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
   const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
-  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+  return isStatic && isOwnMethod(node, owners) && !isComputedPropertyName(node.name);
 }
 
 function keptMethods(
@@ -292,7 +344,7 @@ function methodSignatures(
   withStatics: boolean,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
+    (symbol.declarations ?? []).map((node) => (isTypeAliasDeclaration(node) ? node.type : node)),
   );
   const { checker } = reader;
   const declared = checker.getDeclaredTypeOfSymbol(symbol);
@@ -368,12 +420,18 @@ function entrySignatures(
   );
 }
 
-function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicApi, ApiCheckError> {
+function collectApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): Result<PublicApi, ApiCheckError> {
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
+  const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
   const program = ts.createProgram(
     entries.map((entry) => entry.file),
     options.value,
+    host,
   );
   const collected: PublicSignature[] = [];
   for (const entry of entries) {
@@ -387,15 +445,20 @@ function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicAp
   return ok({ root, program, entries, signatures });
 }
 
-export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
-  return valueOrThrow(collectApi(root, entries));
+export function readPublicApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): PublicApi {
+  return valueOrThrow(collectApi(root, entries, reusable));
 }
 
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
+  reusable?: ReusableSources,
 ): ApiCheckReport {
-  const api = readPublicApi(root, publicEntries(root));
+  const api = readPublicApi(root, checkedEntries(root), reusable);
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))

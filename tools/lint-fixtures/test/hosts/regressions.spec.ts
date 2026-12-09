@@ -22,7 +22,7 @@ describe('lint hosts', () => {
   });
 
   it('[LH-1791-test] [regression] a devDependency import in the package test folder is not reported', () => {
-    const { findings } = runFor(key('rslint', 'violations'));
+    const { findings } = runFor(key('eslint', 'violations'));
     expect(findings.filter((finding) => finding.file === 'dev-dependency.ts')).toEqual([]);
   });
 
@@ -34,7 +34,7 @@ describe('lint hosts', () => {
       'tools/rstest.config.ts',
     ];
     for (const target of targets) {
-      const { result, findings } = await runHost('rslint', target);
+      const { result, findings } = await runHost('eslint', target);
       expect({
         target,
         problems: hostRunProblems(result, CLEAN_RUN),
@@ -44,11 +44,18 @@ describe('lint hosts', () => {
   });
 
   it('[LH-1798-07] [regression] a console call outside package source is not reported', async () => {
-    const { result, findings } = await runHost('rslint', 'packages/cli/scripts/dist-scan-gate.ts');
+    const { result, findings } = await runHost('eslint', 'packages/cli/scripts/dist-scan-gate.ts');
     expect({
       problems: hostRunProblems(result, CLEAN_RUN),
       findings: findings.filter((finding) => finding.rule === 'no-console'),
     }).toEqual({ problems: [], findings: [] });
+  });
+
+  it('[LH-1800-02] [regression] a key that an index signature covers is not reported', async () => {
+    const { findings } = await runHost('eslint', `${fixturesRoot}/clean/index-signature-access.ts`);
+    expect(
+      findings.filter((finding) => finding.rule === '@typescript-eslint/dot-notation'),
+    ).toEqual([]);
   });
 
   it('[LH-13] string-typed handler of setTimeout is reported by the typed hosts', () => {
@@ -60,6 +67,15 @@ describe('lint hosts', () => {
         'implied-eval-variable.ts',
         '@typescript-eslint/no-implied-eval',
       );
+      expect(verdict).toEqual(completedViolation(host));
+    }
+  });
+
+  it('[LH-1782-04] [regression] a switch on a kind without a default is an error in the typed hosts', async () => {
+    for (const host of TYPED_HOSTS) {
+      const file = 'nonexhaustive-kind-switch.ts';
+      const run = await runHost(host, `${fixturesRoot}/violations/${file}`);
+      const verdict = violationVerdict(host, run, file, '@better-effect/no-nonexhaustive-switch');
       expect(verdict).toEqual(completedViolation(host));
     }
   });
@@ -78,7 +94,6 @@ describe('lint hosts', () => {
   it('[LH-08] a host that cannot load its config fails loudly', async () => {
     const missing: Record<HostName, readonly string[]> = {
       oxlint: ['-c', 'does-not-exist.json'],
-      rslint: ['--config', 'does-not-exist.ts'],
       eslint: ['--config', 'does-not-exist.ts'],
     };
     for (const host of HOSTS) {

@@ -10,6 +10,7 @@
     "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
+    "@better-effect/no-foreign-fail": "error",
     "@better-effect/no-fail-without-return": "error",
     "@better-effect/no-throw-in-op": "error",
     "@better-effect/no-nested-run": "error",
@@ -45,7 +46,7 @@
     "@better-effect/max-wrapper-depth": "error",
     "@better-effect/no-platform-duplicate": "error",
     "@better-effect/no-unsafe-transient": "error",
-    "@better-effect/no-raw-throwing-call": "warn",
+    "@better-effect/no-raw-library-call": "warn",
     "@better-effect/explicit-scope-exit": "error",
     "@better-effect/no-instant-network-retry": "warn",
     "@better-effect/no-duration-string": "error",
@@ -62,6 +63,8 @@
     ],
     "no-eval": "error",
     "no-new-func": "error",
+    "no-unsafe-finally": "error",
+    "no-async-promise-executor": "error",
     "typescript/consistent-type-imports": [
       "error",
       {

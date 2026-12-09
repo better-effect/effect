@@ -120,7 +120,7 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'SpawnOptions',
   'SpecDeps',
   'SpecErrors',
-  'TagOf',
+  'NameOf',
   'Task',
   'TimeoutOptions',
   'UnknownTags',
@@ -178,7 +178,7 @@ function exportedNames(source: ts.SourceFile, typeOnly: boolean): string[] {
         .filter((element) => (statement.isTypeOnly || element.isTypeOnly) === typeOnly)
         .map((element) => element.name.text);
     })
-    .sort();
+    .toSorted();
 }
 
 function importedFrom(source: ts.SourceFile, specifier: string): string[] {
@@ -196,7 +196,7 @@ function importedFrom(source: ts.SourceFile, specifier: string): string[] {
       }
       return bindings.elements.map((element) => (element.propertyName ?? element.name).text);
     })
-    .sort();
+    .toSorted();
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -235,7 +235,7 @@ function missingFrom(expected: readonly string[], actual: readonly string[]): st
 }
 
 function sorted(names: readonly string[]): string[] {
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 describe('kernel/entry-points', () => {

@@ -1,10 +1,9 @@
-import { beforeEach, describe, expect, it } from '@rstest/core';
+import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
-import { resetRegistries } from '../../src/kit/program-registry.ts';
-import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import { duplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -217,36 +216,32 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-beforeEach(() => {
-  resetRegistries();
-});
-
 runRuleCases(
   'no-duplicate-error-name',
-  noDuplicateErrorNameRule,
+  duplicateErrorNameRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
 
 describe('no-duplicate-error-name options', () => {
   it('[no-duplicate-error-name] the option schema accepts the two scopes', () => {
-    expect(acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{}])).toBe(true);
+    expect(acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{}])).toBe(true);
     expect(
-      acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{ scope: 'package' }]),
+      acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{ scope: 'package' }]),
     ).toBe(true);
     expect(
-      acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{ scope: 'workspace' }]),
+      acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{ scope: 'workspace' }]),
     ).toBe(true);
   });
   it('[no-duplicate-error-name] the option schema rejects anything else', () => {
     expect(
-      acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{ scope: 'repo' }]),
+      acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{ scope: 'repo' }]),
     ).toBe(false);
     expect(
-      acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{ scope: 1 }]),
+      acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{ scope: 1 }]),
     ).toBe(false);
     expect(
-      acceptsOptions('no-duplicate-error-name', noDuplicateErrorNameRule, [{ unknown: true }]),
+      acceptsOptions('no-duplicate-error-name', duplicateErrorNameRule(), [{ unknown: true }]),
     ).toBe(false);
   });
 });

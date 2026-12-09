@@ -1,11 +1,12 @@
 import { op } from '../../src/op.ts';
 import { settle } from '../../src/outcome.ts';
+import { panic } from '../../src/panic.ts';
 import { run } from '../../src/run.ts';
 import type { Result } from '../../src/result.ts';
 import type { Op, RunContext } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
-export function flush(): Promise<void> {
+export async function flush(): Promise<void> {
   return new Promise((resolve) => {
     setImmediate(resolve);
   });
@@ -18,10 +19,10 @@ export async function flushAll(times = 5): Promise<void> {
 }
 
 export function throwNow(thrown: unknown): never {
-  throw thrown;
+  return panic(thrown);
 }
 
-export function early<T>(pending: Promise<T>): Promise<T> {
+export function early<P extends Promise<unknown>>(pending: P): P {
   void pending.catch(() => undefined);
   return pending;
 }
@@ -32,13 +33,13 @@ export async function settledPlain<A, E>(
 ): Promise<Result<A, E>> {
   const outcome = await run(settle(target), {}, ctx);
   if (outcome.kind !== 'ok') {
-    throw new Error(`settle itself ended ${outcome.kind}`);
+    return panic(new Error(`settle itself ended ${outcome.kind}`));
   }
   return outcome.value;
 }
 
 export function returning<A>(value: A): Op<A> {
-  return op('ops-48')(() => Promise.resolve(value));
+  return op('ops-48')(async () => Promise.resolve(value));
 }
 
 export function failing<E>(error: E): Op<never, E> {
@@ -46,12 +47,10 @@ export function failing<E>(error: E): Op<never, E> {
 }
 
 export function throwing(thrown: unknown): Op<never> {
-  return op('ops-56')<never>(() => {
-    throw thrown;
-  });
+  return op('ops-56')<never>(() => panic(thrown));
 }
 
-export function untilAborted(signal: AbortSignal): Promise<never> {
+export async function untilAborted(signal: AbortSignal): Promise<never> {
   const waiting = deferred<never>();
   if (signal.aborted) {
     waiting.reject(signal.reason);
@@ -68,7 +67,7 @@ export function untilAborted(signal: AbortSignal): Promise<never> {
 }
 
 export function abortAware(): Op<never> {
-  return op('ops-80')<never>((ctx) => untilAborted(ctx.signal));
+  return op('ops-80')<never>(async (ctx) => untilAborted(ctx.signal));
 }
 
 export interface Spy<Args extends unknown[], Out> {
@@ -93,23 +92,30 @@ export function suppressedOf(outcome: Result<unknown, unknown>): readonly unknow
   return 'errors' in outcome ? outcome.errors : undefined;
 }
 
-export function failureOf(outcome: Result<unknown, unknown>): unknown {
+export function valueOf<A, E>(outcome: Result<A, E>): A {
+  if (outcome.kind !== 'ok') {
+    return panic(new Error(`expected an ok outcome, got ${outcome.kind}`));
+  }
+  return outcome.value;
+}
+
+export function failureOf<A, E>(outcome: Result<A, E>): E {
   if (outcome.kind !== 'failure') {
-    throw new Error(`expected a failure outcome, got ${outcome.kind}`);
+    return panic(new Error(`expected a failure outcome, got ${outcome.kind}`));
   }
   return outcome.error;
 }
 
 export function defectOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'defect') {
-    throw new Error(`expected a defect outcome, got ${outcome.kind}`);
+    return panic(new Error(`expected a defect outcome, got ${outcome.kind}`));
   }
   return outcome.defect;
 }
 
 export function reasonOf(outcome: Result<unknown, unknown>): unknown {
   if (outcome.kind !== 'aborted') {
-    throw new Error(`expected an aborted outcome, got ${outcome.kind}`);
+    return panic(new Error(`expected an aborted outcome, got ${outcome.kind}`));
   }
   return outcome.reason;
 }

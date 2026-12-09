@@ -10,13 +10,13 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
 
 const run = promisify(execFile);
 
-// A local `run` that wraps Effect.runPromise: the migrated body must call the core run under an alias, not itself.
 const LOCAL_RUN = [
   "import { Effect } from 'effect';",
   '',
@@ -60,7 +60,6 @@ async function migrate(source: string): Promise<Migrated> {
   return { errors: first.errors, text, second: await readFileText(dir, 'src/sample.ts'), dir };
 }
 
-/** Executes the migrated file with node (workspace packages resolve to their sources). */
 async function execute(dir: string): Promise<{ stdout: string }> {
   await linkWorkspace(dir, ['core']);
   return run(process.execPath, ['--conditions=@better-effect/source', join(dir, 'src/sample.ts')], {
@@ -70,30 +69,46 @@ async function execute(dir: string): Promise<{ stdout: string }> {
 }
 
 describe('codemod import name clash', () => {
-  it('[T-1337] the migrated file imports run under an alias and calls it', async () => {
-    const { errors, text } = await migrate(LOCAL_RUN);
-    expect(errors).toEqual([]);
-    expect(text).toContain('run as runOp');
-    expect(text).toContain('runOp(');
-    expect(text).not.toMatch(/=> run\(/);
-  });
+  it(
+    '[T-1337] the migrated file imports run under an alias and calls it',
+    async () => {
+      const { errors, text } = await migrate(LOCAL_RUN);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('run as runOp');
+      expect(text).toContain('runOp(');
+      expect(text).not.toMatch(/=> run\(/);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1337] the migrated file runs and prints the result instead of overflowing the stack', async () => {
-    const { dir } = await migrate(LOCAL_RUN);
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42\n');
-  });
+  it(
+    '[T-1337] the migrated file runs and prints the result instead of overflowing the stack',
+    async () => {
+      const { dir } = await migrate(LOCAL_RUN);
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1337] a second codemod run leaves the migrated file as it is (idempotent)', async () => {
-    const { text, second } = await migrate(LOCAL_RUN);
-    expect(second).toBe(text);
-  });
+  it(
+    '[T-1337] a second codemod run leaves the migrated file as it is (idempotent)',
+    async () => {
+      const { text, second } = await migrate(LOCAL_RUN);
+      expect(second).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1337] a local unwrap is aliased as well and keeps its meaning', async () => {
-    const { errors, text, dir } = await migrate(LOCAL_UNWRAP);
-    expect(errors).toEqual([]);
-    expect(text).toContain('unwrap as unwrapOp');
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42 local=2\n');
-  });
+  it(
+    '[T-1337] a local unwrap is aliased as well and keeps its meaning',
+    async () => {
+      const { errors, text, dir } = await migrate(LOCAL_UNWRAP);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('unwrap as unwrapOp');
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42 local=2\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

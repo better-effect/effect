@@ -973,8 +973,8 @@ Package fate: see package summary (`http/index`): no `@better-effect/http`. Clie
 | `withPreResponseHandler` | const | `out-of-scope` | `app.use('/api/*', async (c, next) => { await next(); c.header('cache-control', 'no-store') })` | Scope it with the path pattern; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `toWebHandlerWith` | const | `out-of-scope` | `const handler = (req: Request) => app.fetch(req, env)`; without a framework: `const handler = async (req: Request) => { const r = await run(handle(req), deps, { signal: req.signal }); return r.kind === 'ok' ? r.value : toResponse(r.error) }` | Hono's `app.fetch` is already a Web handler; base context is the `deps` you pass to `run`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `toWebHandler` | const | `out-of-scope` | `export default { fetch: app.fetch }` (Workers, Bun, Deno); `serve({ fetch: app.fetch })` on Node | Web-standard handler; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| `toWebHandlerLayerWith` | const | `package` | `const getDeps = lazy(() => wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) })); const handler = async (req: Request) => { const deps = await getDeps(); return app.fetch(req, { deps }) }` | `lazy(wire(...))` from `@better-effect/wire`: built once per warm container, rebuilt if building failed (RT-04). A lease hands back the resource itself (`lease.adopt(…)`, DL-110); here the deps live as long as the container, so no lease is needed; exact `lazy` handle shape is N-C09-05 |
-| `toWebHandlerLayer` | const | `package` | `const getDeps = lazy(() => wire({ … }))` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) | Same; the returned `dispose` upstream is the `wire()` result's async dispose |
+| `toWebHandlerLayerWith` | const | `package` | `const getDeps = lazy(() => wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false })); const handler = async (req: Request) => { const deps = await getDeps(); return app.fetch(req, { deps }) }` | `lazy(wire(...))` from `@better-effect/wire`: built once per warm container, not retried after a failed build (the migrated `wire` sets `{ retryFailedBuild: false }`, RT-04). A lease hands back the resource itself (`lease.adopt(…)`, DL-110); here the deps live as long as the container, so no lease is needed; exact `lazy` handle shape is N-C09-05 |
+| `toWebHandlerLayer` | const | `package` | `const app = wire({ … }, { retryFailedBuild: false })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) | Same; the returned `dispose` upstream is the `wire()` result's async dispose |
 | `fromWebHandler` | const | `platform` | `app.mount('/legacy', legacyHandler)` in Hono; inside an op: `await use(airlock({ classify: (cause) => new UpstreamFailed({ cause }) })((signal) => legacyHandler(new Request(req, { signal }))))` | A Web handler is a function; call it |
 
 ## You already have this
@@ -999,8 +999,8 @@ A module for turning a function that returns a response into a function that ret
 
 **Provided or proposed by better-effect, or still open** (2)
 
-- `HttpEffect.toWebHandlerLayerWith` → `const getDeps = lazy(() => wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) })); const handler = async (req: Request) => { const deps = await getDeps(); return app.fetch(req, { deps }) }` (`package`)
-- `HttpEffect.toWebHandlerLayer` → `const getDeps = lazy(() => wire({ … }))` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) (`package`)
+- `HttpEffect.toWebHandlerLayerWith` → `const wired = wire({ db: () => openDb(url), users: ({ db }: { db: Db }) => usersRepo(db) }, { retryFailedBuild: false }); const handler = async (req: Request) => { const deps = unwrap(await run(wired)); return app.fetch(req, { deps }) }` (`package`)
+- `HttpEffect.toWebHandlerLayer` → `const app = wire({ … }, { retryFailedBuild: false })` as above; dispose on shutdown with the handle's dispose (`await using` in a long-lived process) (`package`)
 
 ## Use these instead
 

@@ -1,15 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnboundedCapacityRule } from '../../src/rules/no-unbounded-capacity.ts';
 
-// No fix and no suggestion (`output: null`, no `suggestions` key). The feature shows each source without imports
-// (stated in the Background): every case prepends a head and the positions below are the feature's positions
-// shifted by the head length. Dormant branches (`channel`, `topic`, `semaphore`) use the documented module name
-// `@better-effect/sync`. Each expected report names the text it covers; `invalid1` checks that text at the
-// position, so a wrong column fails at load. Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-unbounded-capacity';
 
@@ -20,7 +16,6 @@ const LISTS = ['declare const jobs: unknown;', 'declare const tasks: unknown;'];
 const HEAD = [SYNC, CORE, ...DECLS, ...LISTS];
 const HEAD_NO_JOBS = [SYNC, CORE, ...DECLS];
 
-/** One expected report: position in the feature source and covered text. */
 type Hit = readonly [line: number, column: number, covering: string];
 
 function reports(
@@ -31,7 +26,7 @@ function reports(
   return hits.map(([line, column, covering]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     return { messageId: 'unboundedCapacity', line: head.length + line, column };
   });

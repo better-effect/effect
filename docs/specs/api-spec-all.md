@@ -129,7 +129,7 @@ The complete declarations, with JSDoc contracts (inputs, outputs, typed failures
 
 ```ts
 import type { LanguageModel, EmbeddingModel, ToolSet, Tool, FlexibleSchema, GenerateTextResult, AsyncIterableStream, TextStreamPart } from "ai";
-import type { Op, TagOf } from "@better-effect/core";
+import type { Op, NameOf } from "@better-effect/core";
 
 type ModelDeps = { readonly model: LanguageModel };
 type EmbedderDeps = { readonly embedder: EmbeddingModel };
@@ -146,7 +146,7 @@ declare function stream<TOOLS extends ToolSet = {}, OUTPUT extends AiOutput = Te
 declare function embed(values: readonly string[], options?: EmbedOptions):
   Op<{ readonly embeddings: readonly Embedding[]; readonly usage: EmbeddingModelUsage }, AiFailure, EmbedderDeps>;
 
-type FailureTexts<E> = { readonly [T in TagOf<E>]: (failure: Extract<E, { readonly name: T }>) => string };
+type FailureTexts<E> = { readonly [T in NameOf<E>]: (failure: Extract<E, { readonly name: T }>) => string };
 declare function opTool<I, O>(config: OpToolConfig<I, O, never, {}>, options?: {}): Tool<I, O>;
 declare function opTool<I, O, E, R, F extends FailureTexts<E>>(
   config: { op: (input: I, call: { toolCallId: string; messages: readonly ModelMessage[] }) => Op<O, E, R>; inputSchema?: FlexibleSchema<I>; /* SDK tool fields */ },
@@ -816,7 +816,7 @@ One row per question (consistency pass, 29 Nov: the earlier bullet list became t
 
 | Package | Needs | Status |
 |---|---|---|
-| `@better-effect/core` | `Op`, `TagOf`, `TaggedError`, `op`, `recover`, `settle`, `airlock`, `run`, `ok` | closed; used as is |
+| `@better-effect/core` | `Op`, `NameOf`, `TaggedError`, `op`, `recover`, `settle`, `airlock`, `run`, `ok` | closed; used as is |
 | `@better-effect/schedule` | `retry` with `retryOnError` tag lists and `policy({ error, attempt })` | done; the inline-inference limit (Q-API-ai-12) was fixed in schedule's signature in the consistency pass |
 | `@better-effect/cache` | `batch` (Result-per-key loader), `memo` handle `peek` / `invalidate` | done |
 | `@better-effect/schema` | `decode`, `ParseError`, `jsonSchema` | done |
@@ -4928,7 +4928,7 @@ flowchart TD
   C["run(getUser(id), deps, ctx)"] --> K["key = options.key(...args)"]
   K --> H{"live entry?"}
   H -->|"yes"| HIT["touch LRU; return stored Result"]
-  H -->|"no, load in flight (shareInFlight)"| J["join: wait for the shared load (ref-counted)"]
+  H -->|"no, load in flight (inFlight)"| J["join: wait for the shared load (ref-counted)"]
   H -->|"no"| S{"store given?"}
   S -->|"valid stored entry"| SH["install in memory; return it"]
   S -->|"miss or invalid"| L["start load: make(...args)(deps, { ...ctx, signal: shared })"]
@@ -4946,7 +4946,7 @@ flowchart TD
 | `memo` | function | Caches the outcome of `make(...args)` per key with result-dependent TTL, shared loads, LRU capacity and a handle | stable | 19 (C01:109, C03:160, C07:110, C07:111, C07:947, C08:350, … (+13)) | S-cache-01, S-cache-02, S-cache-03, S-cache-04, S-cache-05, S-cache-06, S-cache-07, S-cache-08, S-cache-09, S-cache-12 | 32 |
 | `batch` | function | Coalesces single-key calls in a window into one loader call; per-key `Result`s; ref-counted shared signal | stable | 39 (C01:112, C02:40, C02:43, C02:52, C02:55, C07:82, … (+33)) | S-cache-13, S-cache-14, S-cache-15, S-cache-16, S-cache-17, S-cache-18, S-cache-19 | 19 |
 | `Memoised` | type | The memoised function plus `invalidate`, `clear`, `refresh`, `peek`, `set`, `has`, `size` (N-C08-01, ⚑ D-23) | stable (`has`/`size` ⚑ D-23) | 9 (C08:351, C08:356, C08:357, C08:358, C08:360, C08:361, … (+3)) | S-cache-10, S-cache-11 | 9 |
-| `MemoOptions` | type | `{ key?, ttl?(result, key), shareInFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
+| `MemoOptions` | type | `{ key?, ttl?(result, key), inFlight?, capacity?, clock?, store? }` | stable (`store` beta) | 1 (C25:69) | S-cache-05, S-cache-06, S-cache-07 | 10 |
 | `MemoKey` | type | Primitive key: `string \| number \| bigint \| boolean \| null \| undefined` | stable | 0 | S-cache-01 | 2 |
 | `DefaultKey` | type | Key when `key` is omitted: first argument, or `undefined` | stable | 0 | S-cache-01, S-cache-02 | 4 |
 | `KeyArg` | type | Handle argument list; optional when the key can be `undefined` | stable | 0 | S-cache-02 | 2 |
@@ -5068,8 +5068,8 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
    * `0`, a negative number or `NaN`: delivered to the waiting callers, not kept.
    */
   readonly ttl?: (result: Result<A, E>, key: K) => number;
-  /** Concurrent calls for one key share one load (default `true`, ⚑ Q-API-cache-03). */
-  readonly shareInFlight?: boolean;
+  /** Concurrent calls for one key share one load (default `'share'`, ⚑ Q-API-cache-03). */
+  readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */
@@ -5196,7 +5196,7 @@ Numbered rules. Each cites the behaviour statements (B-ids) that test it. A B-id
 
 - **S-cache-01** Entry identity is the primitive returned by `key(...args)`; without `key` it is the first argument (which must then be a `MemoKey`), and `undefined` for a zero-argument factory. Keys are compared as `Map` keys (`1` and `"1"` differ). The memo keeps only the derived key and the outcome, never the argument objects. B-ids: B-Cache-coreconc01-01, B-Cache-coreconc01-22.
 - **S-cache-02** A single op is memoised as `memo(() => op)`; its key is `undefined`, so `invalidate()`, `peek()` and `has()` take no argument (⚑ Q-API-cache-02; older snippets that pass `key: () => 'only'` re-spell to this). B-ids: B-Effect-coreconc01-91, B-Effect-coreconc01-05.
-- **S-cache-03** With `shareInFlight` (default `true`, ⚑ Q-API-cache-03), concurrent calls for one key share one load: the loader runs once and every waiting caller settles with the same outcome (same value, same failure object, same defect value). The pending entry is registered before the load starts, so a caller woken synchronously by the load itself joins it. Thousands of concurrent callers cost one load and linear bookkeeping. Without sharing, each call that misses starts its own load and the latest completion is stored. B-ids: B-Cache-coreconc01-02, B-Effect-coreconc01-91, B-Request-coreother04-09, B-Request-coreother04-11.
+- **S-cache-03** With `inFlight: 'share'` (the default, ⚑ Q-API-cache-03), concurrent calls for one key share one load: the loader runs once and every waiting caller settles with the same outcome (same value, same failure object, same defect value). The pending entry is registered before the load starts, so a caller woken synchronously by the load itself joins it. Thousands of concurrent callers cost one load and linear bookkeeping. Without sharing, each call that misses starts its own load and the latest completion is stored. B-ids: B-Cache-coreconc01-02, B-Effect-coreconc01-91, B-Request-coreother04-09, B-Request-coreother04-11.
 
 ### What is kept, and for how long
 
@@ -5511,7 +5511,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 |---|---|---|---|
 | Q-API-cache-01 | May a batch loader return the wrapped form `Result<Result<V, E>[], E>` as well as a plain array? | Yes: `run(loadOp(keys), deps, { signal })` then works as a loader without glue (since DL-27 `run` resolves to a `Result`, which `BatchResult` accepts as a third form: `failure` is the whole-batch failure, `defect` ends every waiting call with that defect), and a whole-batch typed failure has a spelling | Array only: op loaders need a three-line wrapper; whole-batch failure is `keys.map(() => err(e))` |
 | Q-API-cache-02 | Single-op spelling: `memo(() => op)` (one call shape) or an overload `memo(op, options)`? | `memo(() => op)`: an op and a factory are both functions and cannot be told apart at run time | An overload needs a marker option; 6 ledger rows and 2 behaviour statements keep their spelling |
-| Q-API-cache-03 | Defaults: `shareInFlight: true`, `capacity: 1_000` | Yes | `shareInFlight: false` makes stampedes the default; unbounded capacity makes leaks the default |
+| Q-API-cache-03 | Defaults: `inFlight: 'share'`, `capacity: 1_000` | Yes | `inFlight: 'separate'` makes stampedes the default; unbounded capacity makes leaks the default |
 | Q-API-cache-04 | D-23 says `store: Kv`; the behaviour batch needs a namespace and validators. Object form `store: { kv, namespace, value, failure? }`? | Yes (beta) | `store: kv` plus separate `namespace` / `schema` options |
 | Q-API-cache-05 | D-49 says shared loaders close over their deps. Should `memo` also drop `R` (memoised ops take no deps)? | No: `memo` wraps ops and keeps `R`; the load uses the starting caller's deps; built inside `wire` it has `R = {}` anyway | Yes: `memo` requires `Op<A, E, {}>`; B-Cache-coreconc01-23 re-bases |
 | Q-API-cache-06 | Which clock dates entries: the memo's own `clock` option, or the clock of the run that stored the entry? | The memo's option: entries outlive runs, and `set` has no run | The storing run's clock; `set` and `peek` would need a context |
@@ -6747,7 +6747,7 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 | `Scope<E, R>`, `Task<A, E>`, `SpawnOptions`, `ScopeOptions` | Scope handle, child handle, spawn options, scope options (`onExit`, `abandonAfter`) ⚑ D-38 | 0 |
 | `Airlock<E>`, `AirlockOptions<C>`, `TransientAirlockOptions<C, T>`, `NoRetryAirlockOptions<C, T>`, `AirlockRetry`, `FailureClass`, `TransientClass` | The wrapper `airlock` returns, its options, the retry policy object and the class shapes it accepts (DL-16, DL-54) | 0 |
 | `AllOptions`, `TimeoutOptions<X>`, `Resource<T>`, `ResourceOptions` | Option and result shapes | 0 |
-| `AnyOp`, `OpCollection`, `MemberOf`, `ValuesOf`, `ResultsOf`, `DepsOfAll`, `Intersect`, `TagOf`, `Handlers`, `HandlerReturn`, `UnknownTags`, `Recovered`, `ReturnedValue`, `ReturnedError`, `ReturnedDeps` | Helper aliases that appear in signatures and hovers (CC-09 Type design: named aliases) | 0 |
+| `AnyOp`, `OpCollection`, `MemberOf`, `ValuesOf`, `ResultsOf`, `DepsOfAll`, `Intersect`, `NameOf`, `Handlers`, `HandlerReturn`, `UnknownTags`, `Recovered`, `ReturnedValue`, `ReturnedError`, `ReturnedDeps` | Helper aliases that appear in signatures and hovers (CC-09 Type design: named aliases) | 0 |
 
 
 ### 2.4 Export budget (QG-01, QG-08)
@@ -7108,7 +7108,8 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
@@ -7351,10 +7352,10 @@ export declare function orElse<A, E, R, X>(
  * the key check of `recover` is then lost for that op: keep failure unions to `NamedError` classes
  * (⚑ Q-API-core-20, new, open: a stricter form broke inference for inline generic ops).
  */
-export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
+export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
 
 /** One optional handler per failure name of `E`. */
-export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
+export type Handlers<E> = { readonly [T in NameOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
 
 /**
  * Empty when every handler key is a failure name of `E`, or while `E` is still `unknown` (an op built
@@ -7363,9 +7364,9 @@ export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { read
  */
 export type UnknownTags<E, H> = unknown extends E
   ? []
-  : [Exclude<keyof H, TagOf<E>>] extends [never]
+  : [Exclude<keyof H, NameOf<E>>] extends [never]
     ? []
-    : [unknownTag: Exclude<keyof H, TagOf<E>>];
+    : [unknownTag: Exclude<keyof H, NameOf<E>>];
 
 /** Union of what the given handlers return. */
 export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
@@ -8548,7 +8549,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | Q-API-core-17 (new, pass 4) | How does a failure class carry the `transient` flag (DL-54)? | An instance field: `class ConnectionLost extends NamedError('ConnectionLost') { readonly transient = true as const }`; the airlock's `transient` list accepts only such classes | A second argument, `NamedError('ConnectionLost', { transient: true })`: shorter, but `NamedError` gains an options bag (D-35 said no metadata on the class) |
 | Q-API-core-18 (new, pass 4) | Ops are named at definition (DL-50), but an airlock call (`pg((signal) => …)`) builds an op without `op('name')`. Does it take a name? | No: G3 CC-17 shows the call without one. Its spans and stack frames show the enclosing op; `name-your-ops` does not apply to airlock calls | `pg('listUsers', (signal) => …)`: every outside call is named in traces; every airlock snippet of the conversion changes |
 | Q-API-core-19 (new, pass 4) | The shim entry covers `AbortController` / `AbortSignal`. Fastly also lacks an async-iterable `ReadableStream` (matrix gap G-13), which `@better-effect/stream` needs | Not in the core shim: core does not need it. A `@better-effect/stream/shim` entry is the candidate | One shim entry for every package: simpler to explain, larger for users of core alone |
-| Q-API-core-20 (new, pass 4) | With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `TagOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2 | Keep the one-conditional `TagOf`; lint `no-underscore-tag` and the docs say "failure unions hold `NamedError` classes only" | Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`) |
+| Q-API-core-20 (new, pass 4) | With `name` as the discriminant (DL-58), a plain `Error` in an op's `E` has `name: string`, which widens the set of failure names to `string`: `recover` then accepts any key for that op. A stricter `NameOf` (dropping non-literal names) broke inference for ops built inline by a generic factory on tsc 5.9.3 and 7.0.2 | Keep the one-conditional `NameOf`; lint `no-underscore-tag` and the docs say "failure unions hold `NamedError` classes only" | Find a stricter form that keeps inference; or reject a non-literal `name` in `op<Spec>` (`SpecErrors`) |
 
 ### 8.2b State after pass 4 (30 Nov, voice decisions DL-41 to DL-62)
 
@@ -8557,7 +8558,7 @@ Questions used that R5 does not cover yet (raised by batches finished after R5 w
 | DL-62 one result type, four kinds; the two-shape result and the failure-carrying error class removed (Q-P3-31, Q-API-core-12 closed) | decided, applied | `Result` in §3, S-core-10, S-core-11 |
 | DL-62 `unwrap` (Q-P3-36 closed) | decided, applied | §3, S-core-60 |
 | DL-46 `errors` | decided, applied | `Result` in §3, S-core-13, S-core-14 |
-| DL-58 C4 `name` is the discriminant; `recover` keys by it | decided, applied | `TaggedError`, `TagOf`, `recover` in §3; S-core-18, S-core-20, S-core-26 |
+| DL-58 C4 `name` is the discriminant; `recover` keys by it | decided, applied | `TaggedError`, `NameOf`, `recover` in §3; S-core-18, S-core-20, S-core-26 |
 | DL-50 ops named at definition | decided, applied | `op` in §3, S-core-59, every example |
 | DL-59 `all` parallel by default; `race` and `any` (DV-10, DV-11 closed) | decided, applied (the text already said so; the open flags are removed) | S-core-38, S-core-42, S-core-43 |
 | DL-54 airlock transient retry defaults, `retry: false`, `transient` flag (DV-14 closed) | decided, applied | `airlock` in §3, S-core-35, S-core-62 |
@@ -9032,7 +9033,7 @@ The block below is `phase2/api/otel.d.ts`, verbatim. Contracts (inputs, outputs,
  * core import below reads `"@better-effect/core"`; here it is the sibling spec file.
  */
 import type { Attributes, Context, Link, SpanContext, SpanKind, Tracer } from "@opentelemetry/api";
-import type { AnyOp, Deps, ErrorOf, Op, TagOf, ValueOf } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, NameOf, ValueOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The span on the op context (declaration merging into core's RunContext)
@@ -9096,7 +9097,7 @@ export interface TracedBaseOptions<E> {
    * `error.type`. Only tags of the op's own failure union are accepted (compile-time check).
    * ⚑ D-42 / Q-U-P02-21, D-35 (recommended, not decided).
    */
-  readonly expected?: readonly (unknown extends E ? string : TagOf<E>)[];
+  readonly expected?: readonly (unknown extends E ? string : NameOf<E>)[];
 }
 
 /** New trace: the span has no parent even when one is active or carried on the op context. */
@@ -9628,7 +9629,7 @@ Every row of the conversion ledgers that this package replaces is listed in §7 
 
 ## 3. Signatures
 
-The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`, `Intersect`, `TagOf` and `TaggedError` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds everywhere (⚑ D-21).
+The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`, `Intersect`, `NameOf` and `TaggedError` from `@better-effect/core` (`core.d.ts`). Durations are milliseconds everywhere (⚑ D-21).
 
 ```ts
 /**
@@ -9655,7 +9656,7 @@ The declarations below are `phase2/api/schedule.d.ts` verbatim. They import `Op`
  * package. Their API was decided 1 Dec (DL-101, Q-API-schedule-11), with breaker defaults (DL-89)
  * and a flat limiter error (DL-86); they are declared in section 9 below.
  */
-import type { AnyOp, Deps, ErrorOf, Op, Intersect, TagOf, NamedError, ValueOf, Idempotent } from "./core.js";
+import type { AnyOp, Deps, ErrorOf, Op, Intersect, NameOf, NamedError, ValueOf, Idempotent } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Policies: plain functions of the decision info
@@ -9776,8 +9777,8 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
 
 /** Which typed failures may be retried: one failure name, a list of names, or a predicate. Default: every typed failure. */
 export type RetryOnError<E> =
-  | (unknown extends E ? string : TagOf<E>)
-  | readonly (unknown extends E ? string : TagOf<E>)[]
+  | (unknown extends E ? string : NameOf<E>)
+  | readonly (unknown extends E ? string : NameOf<E>)[]
   | ((error: unknown extends E ? never : E) => boolean | PromiseLike<boolean>);
 
 /** `delay` (constant ms) or `policy`, never both. */
@@ -10429,7 +10430,7 @@ Rows of the same upstream modules with another disposition (`not-needed`, `platf
 
 ### 8.4 Needs from other packages (flags, no edits made)
 
-- `@better-effect/core`: none required. Uses `AnyOp`, `ValueOf`, `ErrorOf`, `Deps`, `Op`, `Intersect`, `TagOf`, `TaggedError` as exported today. Since the consistency pass this package needs no `NoInfer` (the options are typed from the op type parameter); core.md states the floor (TS ≥ 5.8, C-01), and the whole set is checked with 5.9.3 and 7.0.2.
+- `@better-effect/core`: none required. Uses `AnyOp`, `ValueOf`, `ErrorOf`, `Deps`, `Op`, `Intersect`, `NameOf`, `TaggedError` as exported today. Since the consistency pass this package needs no `NoInfer` (the options are typed from the op type parameter); core.md states the floor (TS ≥ 5.8, C-01), and the whole set is checked with 5.9.3 and 7.0.2.
 - `@better-effect/wire` (written in parallel by another agent; `wire.d.ts` read, not edited): S-schedule-17 and example 5 use the `Lazy<T, E>` handle as declared there since pass 4 (the handle and `flags.refresh` are ops; a failed refresh ends with the build's typed failure and keeps the old value current, DL-61). App-lifetime loops would use the `background` scope of ⚑ D-05. Referenced by name only; no type import.
 - `@better-effect/opentelemetry`: example 1 uses `traced(name, op)` (the real `otel.d.ts`; `traced` is op-generic like `retry`, so both infer from an inline generic op).
 - `@better-effect/test` (`test.d.ts`, read, not edited): `FakeClock` extends core `Clock` and its doc already says every `@better-effect/schedule` delay waits on it; a seeded random source is `seeded` there (⚑ D-53, D-09). A 0 ms `sleep` on the fake clock resolves at the next microtask, which is why the yield of S-schedule-10 does not go through the clock.
@@ -13505,7 +13506,7 @@ The block below is `phase2/api/test.d.ts`, verbatim.
  *
  * In the published package the core import below reads `"@better-effect/core"`.
  */
-import type { Clock, Result, TagOf } from "./core.js";
+import type { Clock, Result, NameOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
@@ -13685,7 +13686,7 @@ export declare function expectOk<A>(result: Result<A, unknown>): A;
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
 export declare function expectFailure<E>(result: Result<unknown, E>): E;
-export declare function expectFailure<E, T extends TagOf<E>>(
+export declare function expectFailure<E, T extends NameOf<E>>(
   result: Result<unknown, E>,
   name: T,
 ): Extract<E, { readonly name: T }>;
@@ -14324,7 +14325,7 @@ export type WiredDeps<F> = Wired<F>;
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
-  readonly isBuilt: boolean;
+  readonly built: boolean;
 }
 
 /** What a call with a bad map returns instead of a wiring; running or disposing it is a type error naming the keys. */
@@ -14996,7 +14997,7 @@ Counts: not-needed 3, out-of-scope 6, merge 2, keep 4. They are not replaced by 
 | **Q-API-wire-06** (new) | Calls on a disposed handle reject with an `AbortError` `DOMException`; R5 (Q-B-coreconc03-07) says they "settle aborted". Recommended (consistency pass, 29 Nov, not decided): keep the `AbortError` and read R5's wording as "rejects with `AbortError`; `aborted` during shutdown". Core S-core-12 now states the rule both specs use: `settle` reports `aborted` only when the run's own signal is aborted (shutdown aborts the root signal first, so calls then settle `aborted`); a call on a disposed handle from a run that is not aborted is a `defect` (a use-after-dispose bug, DL-27) | A named thrown error (`HandleDisposed`, still a defect) for clearer reports; or core classifies every `AbortError` as `aborted` (hides use-after-dispose bugs and breaks S-core-12) |
 | **Q-API-wire-07** (new) | `keyed.clear()` kept (beta): B-ScopedCache statements assume it and disposing the handle is terminal | Drop it: `for (const k of h.keys()) h.invalidate(k)` |
 | **Q-API-wire-08** (new) | No per-key `idleTtl` function | Allow `idleTtl: number \| ((key) => number)`; 2 statements become tests |
-| **Q-API-wire-10** (new, propagation pass) | The call form of the wiring. DL-32 and DL-61 fix the behaviour, not the shape | `wire(map)` returns a `Wiring`: an op (`run(app)` / `use(app)`, `E` = union of declared build failures) that is also `AsyncDisposable`, plus `isBuilt`. No second runner, no new verb; a factory declares failures with `FactoryContext<E>` and raises them with `fail` / `use`, like an op body | (b) A handle with `app.run(op, { signal })`: one call per request, but a second runner beside `run` (against DL-27 "one runner"). (c) `await wire(map)` stays a promise of proxied deps built per key on first property read: keeps old call sites, needs a Proxy and makes every dep access async or throwing. (d) Factories return an op instead of using `fail`: ambiguous for deps that are functions (ops have no brand) |
+| **Q-API-wire-10** (new, propagation pass) | The call form of the wiring. DL-32 and DL-61 fix the behaviour, not the shape | `wire(map)` returns a `Wiring`: an op (`run(app)` / `use(app)`, `E` = union of declared build failures) that is also `AsyncDisposable`, plus `built`. No second runner, no new verb; a factory declares failures with `FactoryContext<E>` and raises them with `fail` / `use`, like an op body | (b) A handle with `app.run(op, { signal })`: one call per request, but a second runner beside `run` (against DL-27 "one runner"). (c) `await wire(map)` stays a promise of proxied deps built per key on first property read: keeps old call sites, needs a Proxy and makes every dep access async or throwing. (d) Factories return an op instead of using `fail`: ambiguous for deps that are functions (ops have no brand) |
 | **Q-API-wire-11** (**closed 30 Nov, DL-61 / Q-P3-35**) | Do `lazy` and `keyed` factories get typed failures too? | **Yes.** `keyed<K, V, E>` with `get(key): Op<Lease<V>, KeyedAtCapacity \| E, {}>`; `lazy<T, E>` returns a handle that is an op | — |
 | **Q-API-wire-12** (new, pass 4) | The shape of a `lazy` handle now that its build can end in a typed failure. A typed failure travels in a `Result`, never as a rejection (DL-27), so the earlier promise-returning getter (`await handle(signal)`) cannot carry it | The handle is an op, like a wiring: `await use(handle)` in an op, `unwrap(await run(handle, {}, { signal }))` at an edge; `lease` and `refresh` are ops too; the build function takes `FactoryContext<E>` instead of a bare signal | (b) Keep the promise getter for builds that declare no failure and add op members for the typed case: two ways for one task. (c) Keep the getter and reject with the typed failure: breaks "typed failures never reject" |
 | **Q-API-wire-13** (new, pass 4) | `retryFailedBuild` is an option of `wire` (DL-61). `lazy` and `keyed` never keep a failed build (S-wire-10, S-wire-19). Do they get the option too, for code migrated from the upstream cached-failure types? | No: `wire` only. Upstream keeps a failed `keyed` entry only while its first borrower's scope is open, which the migration cannot reproduce with a flag; those call sites are listed in the migration report | The same option on `lazy` and `keyed` |

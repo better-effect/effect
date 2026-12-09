@@ -1,4 +1,4 @@
-import { refuseNotStandard } from './airlocks/refuse.ts';
+import { panic } from '@better-effect/core';
 import { ParseError, formatIssues } from './parse-error.ts';
 import type { Issue, StandardIssue, StandardPathSegment } from './types.ts';
 
@@ -9,7 +9,11 @@ function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
 export function assertStandard(schema: unknown, caller: string): void {
   const standard = isRecord(schema) ? schema['~standard'] : undefined;
   if (!isRecord(standard) || typeof standard['validate'] !== 'function') {
-    return refuseNotStandard(caller);
+    return panic(
+      new TypeError(
+        `${caller} needs a Standard Schema validator (a '~standard.validate' function)`,
+      ),
+    );
   }
 }
 

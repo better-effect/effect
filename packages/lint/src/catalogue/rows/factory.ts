@@ -1,22 +1,29 @@
 import type {
   CatalogueMessage,
   CatalogueRow,
+  CompilerFlagNeed,
+  InternalSetting,
+  LintHost,
   PresetName,
   RuleEngine,
   RuleFix,
   RuleNeeds,
 } from '../../catalogue.ts';
 
+import { deepFreeze } from '../internal-settings.ts';
+
 type Pair = readonly [what: string, fix: string];
 
-type Letter = 'R' | 'RS' | 'S' | 'M' | 'I' | 'flag' | 'none';
+type Letter = 'R' | 'RS' | 'S' | 'M' | 'flag' | 'none';
+
+const ALL_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint', 'oxlint']);
+const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 
 const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freeze({
   R: Object.freeze<PresetName[]>(['recommended', 'strict', 'migrate-from-effect']),
   RS: Object.freeze<PresetName[]>(['recommended', 'strict']),
   S: Object.freeze<PresetName[]>(['strict']),
   M: Object.freeze<PresetName[]>(['migrate-from-effect']),
-  I: Object.freeze<PresetName[]>(['internal']),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),
 });
@@ -34,6 +41,8 @@ interface RowInput {
   readonly status: CatalogueRow['status'];
   readonly renamedFrom?: string;
   readonly docRow: string;
+  readonly internal?: readonly InternalSetting[];
+  readonly requires?: readonly CompilerFlagNeed[];
 }
 
 function messagesOfPairs(
@@ -42,6 +51,21 @@ function messagesOfPairs(
   const out: Record<string, CatalogueMessage> = {};
   for (const [key, [what, fix]] of Object.entries(pairs)) out[key] = Object.freeze({ what, fix });
   return Object.freeze(out);
+}
+
+function defaultSettings(
+  input: RowInput,
+  presets: readonly PresetName[],
+): readonly InternalSetting[] {
+  if (input.status !== 'built' || input.kind === 'borrowed') return [];
+  const changed: InternalSetting = { gate: 'changed', level: 'error' };
+  if (!presets.includes('recommended')) return [changed];
+  return [{ gate: 'root', level: input.severity }, changed];
+}
+
+function requirementsOf(input: RowInput): Partial<Pick<CatalogueRow, 'requires'>> {
+  if (input.requires === undefined) return {};
+  return { requires: deepFreeze(input.requires) };
 }
 
 function toRow(input: RowInput): CatalogueRow {
@@ -58,6 +82,9 @@ function toRow(input: RowInput): CatalogueRow {
     fix: input.fix,
     engine: input.engine,
     presets: Object.freeze(input.letter === 'none' ? [] : presets),
+    host: input.needs === 'types' ? TYPED_HOSTS : ALL_HOSTS,
+    internal: deepFreeze([...defaultSettings(input, presets), ...(input.internal ?? [])]),
+    ...requirementsOf(input),
     messages: messagesOfPairs(input.messages),
     status: input.status,
     docRow: input.docRow,
@@ -106,6 +133,8 @@ interface PlanBase {
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
+  readonly internal?: readonly InternalSetting[];
+  readonly requires?: readonly CompilerFlagNeed[];
 }
 
 type PlanInput = PlanBase &
@@ -132,6 +161,8 @@ export function plan(input: PlanInput): CatalogueRow {
     status: input.status ?? 'backlog',
     docRow: input.docRow ?? PLAN,
     ...(input.renamedFrom === undefined ? {} : { renamedFrom: input.renamedFrom }),
+    ...(input.internal === undefined ? {} : { internal: input.internal }),
+    ...(input.requires === undefined ? {} : { requires: input.requires }),
   };
   return toRow(row);
 }
