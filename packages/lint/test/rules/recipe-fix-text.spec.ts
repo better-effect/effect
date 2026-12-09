@@ -45,7 +45,7 @@ function registered(): YagniRule {
 }
 
 const REPEATED_RAW_CALL_FIX =
-  'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock';
+  'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted';
 
 describe('lint/recipe-fix-text', () => {
   it('[recipe-fix-text:1] no-raw-library-call reports the recipe pointer on a raw SDK call in an op', () => {

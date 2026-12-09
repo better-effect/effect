@@ -4,15 +4,21 @@ import type { BeName } from '../../kit/better-effect-imports.ts';
 import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
 
-/** Marker that stands for the wrapped op in a normalised combination. */
 export const OP_PLACEHOLDER = '·';
 
-/** One countable occurrence in a file. */
+export const TYPE_PREDICATE_NAME: RegExp = Object.freeze(/^is[A-Z]/);
+
+export const TEST_FRAMEWORK_SOURCES: readonly string[] = Object.freeze(['@rstest/core']);
+
+export interface RawCallPolicy {
+  readonly judged: boolean;
+  readonly testFile: boolean;
+  readonly pureMembers: readonly string[];
+}
+
 export interface Occurrence {
   readonly kind: 'policy' | 'raw';
-  /** Normalised combination or callee text. */
   readonly text: string;
-  /** Node the report is placed on. */
   readonly node: NodeRecord;
   readonly start: number;
 }
@@ -21,7 +27,6 @@ function normalise(text: string): string {
   return text.replace(/\s+/g, '').replace(/(?<=\d)_(?=\d)/g, '');
 }
 
-/** Normalised text of a policy-like chain, or undefined when an option is not a literal or there is none. */
 export function policyText(chain: readonly WrapperLink[], source: string): string | undefined {
   let literals = 0;
   const render = (index: number): string | undefined => {
@@ -29,8 +34,9 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
     if (link === undefined) return OP_PLACEHOLDER;
     const args = link.call['arguments'];
     if (!Array.isArray(args)) return undefined;
+    const values: readonly unknown[] = args;
     const parts: string[] = [];
-    for (const [position, argument] of (args as readonly unknown[]).entries()) {
+    for (const [position, argument] of values.entries()) {
       if (position === link.opArgIndex) {
         const inner = render(index + 1);
         if (inner === undefined) return undefined;
@@ -48,10 +54,9 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
   return text === undefined || literals === 0 ? undefined : text;
 }
 
-/** Dotted callee text of a member chain rooted at an identifier, with that root name. */
 function memberChain(
   callee: unknown,
-): { readonly text: string; readonly root: string } | undefined {
+): { readonly text: string; readonly root: string; readonly last: string } | undefined {
   const parts: string[] = [];
   let current: unknown = callee;
   while (isRecord(current) && current['type'] === 'MemberExpression') {
@@ -65,7 +70,7 @@ function memberChain(
   if (!isRecord(current) || current['type'] !== 'Identifier' || parts.length === 0)
     return undefined;
   const root = String(current['name']);
-  return { text: [root, ...parts].join('.'), root };
+  return { text: [root, ...parts].join('.'), root, last: parts[parts.length - 1] ?? '' };
 }
 
 function isLibrarySource(source: string): boolean {
@@ -77,10 +82,10 @@ function isLibrarySource(source: string): boolean {
   );
 }
 
-/** A raw library call (`lib.fn(...)` from a non-local import) as an occurrence, or undefined. */
 function rawOccurrence(
   node: NodeRecord,
   imports: ReadonlyMap<string, string>,
+  policy: RawCallPolicy,
 ): Occurrence | undefined {
   const callee = node['callee'];
   const member = memberChain(callee);
@@ -88,17 +93,20 @@ function rawOccurrence(
   if (member === undefined || !isRecord(callee) || from === undefined || !isLibrarySource(from)) {
     return undefined;
   }
+  if (TYPE_PREDICATE_NAME.test(member.last) || policy.pureMembers.includes(member.last)) {
+    return undefined;
+  }
+  if (policy.testFile && TEST_FRAMEWORK_SOURCES.includes(from)) return undefined;
   return { kind: 'raw', text: member.text, node: callee, start: rangeOf(callee)[0] };
 }
 
-/** Policy-like chains and raw library calls of a program, in source order. */
 export function collectOccurrences(
   program: NodeRecord,
   source: string,
   names: ReadonlyMap<string, BeName>,
   namespaces: ReadonlyMap<string, string>,
   imports: ReadonlyMap<string, string>,
-  judgeRaw: boolean,
+  policy: RawCallPolicy,
 ): readonly Occurrence[] {
   const found: Occurrence[] = [];
   const innerLinks = new Set<NodeRecord>();
@@ -111,7 +119,7 @@ export function collectOccurrences(
         ? undefined
         : { kind: 'policy', text, node, start: rangeOf(node)[0] };
     }
-    return judgeRaw && chain.length === 0 ? rawOccurrence(node, imports) : undefined;
+    return policy.judged && chain.length === 0 ? rawOccurrence(node, imports, policy) : undefined;
   };
   const visit = (node: NodeRecord): void => {
     if (node['type'] === 'CallExpression') {
