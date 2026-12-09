@@ -88,7 +88,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(reportsOf(lint(body, true))).toEqual([
+    expect(reportsOf(lint(body, true))).toStrictEqual([
       {
         ruleId: `${PLUGIN}/${RULE}`,
         messageId: 'undeclaredError',
@@ -105,7 +105,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(reportsOf(lint(body, true))).toEqual([
+    expect(reportsOf(lint(body, true))).toStrictEqual([
       {
         ruleId: `${PLUGIN}/${RULE}`,
         messageId: 'undeclaredDep',
@@ -123,7 +123,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(lint(body, true)).toEqual([]);
+    expect(lint(body, true)).toStrictEqual([]);
   });
 
   it('[no-undeclared-use][NU-03] a use that @ts-expect-error covers is not reported', () => {
@@ -134,7 +134,7 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '  return 1;',
       '});',
     );
-    expect(lint(body, true)).toEqual([]);
+    expect(lint(body, true)).toStrictEqual([]);
   });
 
   it('[no-undeclared-use][NU-04] a run without type information reports nothing and does not throw', () => {
@@ -145,6 +145,6 @@ describe('[no-undeclared-use][DL-309] the rule reports a use() whose sub-op need
       '});',
     );
     expect(() => lint(body, false)).not.toThrow();
-    expect(lint(body, false)).toEqual([]);
+    expect(lint(body, false)).toStrictEqual([]);
   });
 });

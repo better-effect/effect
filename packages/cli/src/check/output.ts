@@ -1,7 +1,9 @@
 import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckResult } from '../types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const CHECK_OUTPUT_LIMIT = 200;
 
@@ -22,7 +24,6 @@ export interface CappedOutput {
   readonly note: string | undefined;
 }
 
-/** Formats one finding as `<file>[:<line>]: <rule>: <message>`. */
 export function formatFinding(finding: CheckFinding): string {
   const place =
     finding.line === undefined ? finding.file : `${finding.file}:${String(finding.line)}`;
@@ -40,11 +41,19 @@ export function outputEntries(result: CheckResult): readonly OutputEntry[] {
   ];
 }
 
+function byCountThenRule(
+  [left, many]: readonly [string, number],
+  [right, few]: readonly [string, number],
+): number {
+  if (many !== few) return few - many;
+  return left < right ? -1 : 1;
+}
+
 function countsPerRule(entries: readonly OutputEntry[]): string {
   const counts = new Map<string, number>();
   for (const { finding } of entries) counts.set(finding.rule, (counts.get(finding.rule) ?? 0) + 1);
   return [...counts]
-    .sort(([left, many], [right, few]) => few - many || (left < right ? -1 : 1))
+    .toSorted(byCountThenRule)
     .map(([rule, count]) => `${rule} ×${String(count)}`)
     .join(', ');
 }
@@ -77,12 +86,9 @@ export async function writeOutputFile(
   cwd: string,
   text: string,
 ): Promise<string | undefined> {
-  try {
-    await writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text);
-    return undefined;
-  } catch (cause) {
-    return cause instanceof Error ? cause.message : String(cause);
-  }
+  const written = await attempt(async () => writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text));
+  if (written.ok) return undefined;
+  return errorMessage(written.error);
 }
 
 export function writeWarningLines(reason: string | undefined): readonly string[] {

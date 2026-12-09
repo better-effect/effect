@@ -9,7 +9,7 @@ export interface PackageImport {
 export const KIT_PACKAGE = '@better-effect/kit';
 
 function line(kind: 'import' | 'import type', names: readonly string[], source: string): string {
-  return `${kind} { ${[...names].sort().join(', ')} } from '${source}';`;
+  return `${kind} { ${[...names].toSorted().join(', ')} } from '${source}';`;
 }
 
 export function importLines(style: ImportStyle, imports: readonly PackageImport[]): string[] {

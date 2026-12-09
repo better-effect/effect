@@ -153,7 +153,7 @@ describe('migration guide', () => {
   it('[MG-02] the four generated blocks are present, ordered and closed', () => {
     const guide = readOrEmpty(guidePath);
     expect(guide).not.toBe('');
-    expect(GENERATED_BLOCKS).toEqual(MARKER_ORDER);
+    expect(GENERATED_BLOCKS).toStrictEqual(MARKER_ORDER);
     let previous = -1;
     for (const name of MARKER_ORDER) {
       const open = `<!-- generated:${name} -->`;
@@ -172,7 +172,7 @@ describe('migration guide', () => {
     expect(guide).not.toBe('');
     const { input } = await loadLint();
     const findings = valueOf(checkDrift({ markdown: guide, llms: readOrEmpty(llmsPath), input }));
-    expect(findings).toEqual([]);
+    expect(findings).toStrictEqual([]);
     const previous = process.cwd();
     process.chdir(root);
     try {
@@ -189,7 +189,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(guide);
     const anchors = [...new Set(input.mapping.map((entry) => entry.anchor))];
     expect(anchors.length).toBeGreaterThan(0);
-    expect(anchors.filter((anchor) => !slugs.has(anchor))).toEqual([]);
+    expect(anchors.filter((anchor) => !slugs.has(anchor))).toStrictEqual([]);
   });
 
   it('[MG-05] every built migrate-from-effect rule has a rule-<id> heading', async () => {
@@ -199,7 +199,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(guide);
     const anchors = builtRuleAnchors(input);
     expect(anchors.length).toBeGreaterThan(0);
-    expect(anchors.filter((anchor) => !slugs.has(anchor))).toEqual([]);
+    expect(anchors.filter((anchor) => !slugs.has(anchor))).toStrictEqual([]);
   });
 
   it('[MG-06] rule messages link into the guide file', async () => {
@@ -208,7 +208,7 @@ describe('migration guide', () => {
     const slugs = headingSlugs(readOrEmpty(guidePath));
     const links = [...new Set(input.mapping.map((entry) => `${guideUrlBase}#${entry.anchor}`))];
     const dead = links.filter((link) => !slugs.has(link.slice(link.indexOf('#') + 1)));
-    expect(dead).toEqual([]);
+    expect(dead).toStrictEqual([]);
   });
 
   it('[MG-07] the prose sections are there', () => {
@@ -302,12 +302,12 @@ describe('migration guide', () => {
     const enclosing = [...guide.matchAll(GENERATED_PAIR)].filter(
       (pair) => section > pair.index && section < pair.index + pair[0].length,
     );
-    expect(enclosing).toEqual([]);
+    expect(enclosing).toStrictEqual([]);
     const openings = numberedPoints(bestPracticesSection(guide)).map(
       (point) => point.split('\n')[0] ?? '',
     );
     const numbers = openings.map((line) => TITLED_POINT.exec(line)?.[1]);
-    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+    expect(numbers).toStrictEqual(['1', '2', '3', '4', '5']);
   });
 
   it('[MG-14] each point says what to do and names its key terms', () => {
@@ -315,7 +315,7 @@ describe('migration guide', () => {
     expect(points).toHaveLength(5);
     for (const [position, point] of points.entries()) {
       const missing = (BEST_PRACTICE_TERMS[position] ?? []).filter((term) => !point.includes(term));
-      expect(missing).toEqual([]);
+      expect(missing).toStrictEqual([]);
     }
     expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
     expect(points[1]).toMatch(/separate (?:change|commit)/);
@@ -324,7 +324,7 @@ describe('migration guide', () => {
   it('[MG-15] the points never allow a weaker test, name a removed export, or send the reader to docs/architecture', () => {
     const points = pointsOfGuide();
     expect(points).toHaveLength(5);
-    expect(points.map(onOneLine)).toEqual(APPROVED_POINTS);
+    expect(points.map(onOneLine)).toStrictEqual(APPROVED_POINTS);
     const lead = leadOfSection(bestPracticesSection(readOrEmpty(guidePath)));
     expect(lead).not.toMatch(TEST_TALK);
     expect(lead.split(SENTENCE_BREAK)).toHaveLength(1);
@@ -346,7 +346,9 @@ describe('migration guide', () => {
     const section = bestPracticesSection(guide);
     const without = section === '' ? guide : guide.replace(section, '');
     for (const markdown of [guide, without]) {
-      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toEqual([]);
+      expect(valueOf(checkDrift({ markdown, llms: readOrEmpty(llmsPath), input }))).toStrictEqual(
+        [],
+      );
     }
   });
 });

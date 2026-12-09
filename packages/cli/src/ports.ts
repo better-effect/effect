@@ -5,7 +5,12 @@ export interface ExecResult {
 }
 
 export interface Exec {
-  run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+  run(
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    options?: { readonly maxBuffer?: number },
+  ): Promise<ExecResult>;
 }
 
 export interface Fs {
@@ -19,6 +24,7 @@ export interface Fs {
   readonly createText?: ((path: string, content: string) => Promise<void>) | undefined;
   readonly entryExists?: ((path: string) => Promise<boolean>) | undefined;
   readonly link?: ((target: string, path: string) => Promise<void>) | undefined;
+  readonly createDir?: ((path: string) => Promise<boolean>) | undefined;
 }
 
 export interface Git {

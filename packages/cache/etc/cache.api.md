@@ -12,7 +12,7 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
     // (undocumented)
     readonly capacity?: number;
     // (undocumented)
-    readonly shareInFlight?: boolean;
+    readonly inFlight?: 'share' | 'separate';
     // (undocumented)
     readonly ttl?: number | ((result: Result<A, E>, key: K) => number);
 }
@@ -21,7 +21,7 @@ export interface BaseMemoOptions<A, E, K extends MemoKey = MemoKey> {
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
 // @public (undocumented)
-export const DEFAULT_SHARE_IN_FLIGHT = true;
+export const DEFAULT_MEMO_IN_FLIGHT = "share";
 
 // @public (undocumented)
 export type DefaultKey<Args extends readonly unknown[]> = Args extends readonly [] ? undefined : Args[0];

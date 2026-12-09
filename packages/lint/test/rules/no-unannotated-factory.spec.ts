@@ -1,16 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnannotatedFactoryRule } from '../../src/rules/no-unannotated-factory.ts';
 
-// The rule never autofixes (`output: null`); the one editor suggestion `addSatisfies` is asserted per report
-// (the `suggestions` key is omitted when the feature says none is offered). The feature shows each source without
-// imports (stated in the Background): every case prepends a head and the positions below are the feature's
-// positions shifted by the head length. Each expected report names the text it covers; `invalid1` checks that text
-// at the position, so a wrong column fails at load. Syntax only, so no typed table. The harness adds no
-// idempotency case for suggestions, so the second-pass scenario is a valid case with the suggested output.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-unannotated-factory';
 
@@ -37,7 +32,6 @@ const FACTORIES = "import type { Factories } from '@better-effect/wire';";
 const PLAIN = [WIRE, ...DECLS];
 const WITH_FACTORIES = [WIRE, FACTORIES, ...DECLS];
 
-/** One expected report: position in the feature source, covered text, optional suggestion output body. */
 type Hit = readonly [line: number, column: number, covering: string, fixed?: readonly string[]];
 
 function reports(
@@ -48,7 +42,7 @@ function reports(
   return hits.map(([line, column, covering, fixed]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     return {
       messageId: 'unannotatedFactory',

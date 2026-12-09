@@ -44,7 +44,7 @@ export type Rewrite =
 
 function applyEdits(text: string, edits: readonly Edit[]): string {
   let out = text;
-  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+  for (const edit of [...edits].toSorted((a, b) => b.start - a.start)) {
     out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
   }
   return out;
@@ -298,7 +298,7 @@ function lambdaRewrite(
 }
 
 function importInsertion(sf: SourceFile, imports: readonly string[]): Edit {
-  const lastImport = [...sf.statements].reverse().find(isImportDeclaration);
+  const lastImport = [...sf.statements].toReversed().find(isImportDeclaration);
   const at = lastImport?.end ?? 0;
   const lines = imports.join('\n');
   return { start: at, end: at, text: lastImport === undefined ? `${lines}\n` : `\n${lines}` };

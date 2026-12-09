@@ -14,6 +14,7 @@ import { refsOf, renderPackage } from './api-map-page.ts';
 import { buildReport, exportListsOf } from './api-map-report.ts';
 import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
 import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export {
   buildReport,
@@ -34,7 +35,7 @@ function checkKeys(entries: readonly SpecEntry[]): Result<void, ApiMapError> {
   }
   const [shared] = [...specsByKey]
     .filter(([, specs]) => specs.length > 1)
-    .sort(([left], [right]) => byName(left, right));
+    .toSorted(([left], [right]) => byName(left, right));
   if (shared === undefined) return ok(undefined);
   const [key, specs] = shared;
   const files = specs.toSorted(byName).join(', ');
@@ -85,14 +86,14 @@ function reportsOf(
   tracking: Tracking,
 ): readonly ReturnType<typeof buildReport>[] {
   return entries.map((entry, index) => {
-    const main = mains[index];
-    const file = main?.file;
+    const entryMain = mains[index];
+    const file = entryMain?.file;
     return buildReport(
       entry,
       exported.get(path.join(specsDir, entry.spec)) ?? [],
       file === undefined ? undefined : exported.get(file),
       tracking,
-      main?.absent,
+      entryMain?.absent,
     );
   });
 }
@@ -119,10 +120,10 @@ function pagesOf(
     'README.md',
     renderIndex(
       reports,
-      [...packages.keys()].filter((name) => !specced.has(name)).sort(byName),
+      [...packages.keys()].filter((name) => !specced.has(name)).toSorted(byName),
       Object.keys(tracking)
         .filter((key) => !keys.has(key))
-        .sort(byName)
+        .toSorted(byName)
         .map((key) => `${key}: no such spec key`),
       linked,
     ),
@@ -240,25 +241,10 @@ const program = (args: readonly string[], cwd: string): Op<number, ApiMapError> 
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-function describe(outcome: Result<number, ApiMapError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

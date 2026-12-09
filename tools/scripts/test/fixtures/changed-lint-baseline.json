@@ -1,0 +1,58 @@
+{
+  "changed": {
+    "packages/core/src/index.ts": {
+      "count": 107,
+      "digest": "41b0b5c2a5bc18318d3dd3e23d7978a2e53aa83fed6c1e964e707686b5b5f902"
+    },
+    "packages/kernel/src/airlock.ts": {
+      "count": 105,
+      "digest": "394b12f606fcabd9374201ec0d67b334db8b3c106d1fa9ae94d5ce3ec6b27582"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 105,
+      "digest": "e4b509986a3425a52be66213b7f6b6b57ba4a34906db28aba09087ec124c4365"
+    },
+    "packages/lint/src/rules/no-comments.ts": {
+      "count": 105,
+      "digest": "e4b509986a3425a52be66213b7f6b6b57ba4a34906db28aba09087ec124c4365"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 107,
+      "digest": "41b0b5c2a5bc18318d3dd3e23d7978a2e53aa83fed6c1e964e707686b5b5f902"
+    },
+    "packages/test/src/index.ts": {
+      "count": 107,
+      "digest": "41b0b5c2a5bc18318d3dd3e23d7978a2e53aa83fed6c1e964e707686b5b5f902"
+    },
+    "packages/core/test/types.spec.ts": {
+      "count": 100,
+      "digest": "5cfa731321a6ded2ac594b5e9ac4aef23c339ef7b9428d93e5804aaac1b9f962"
+    },
+    "packages/kernel/test/airlock.spec.ts": {
+      "count": 99,
+      "digest": "ba112eb7c31af4867114bb122e99a38248741bc79f217a1d89d40dcc3aa7f3ec"
+    },
+    "packages/cache/test/memo.spec.ts": {
+      "count": 100,
+      "digest": "5cfa731321a6ded2ac594b5e9ac4aef23c339ef7b9428d93e5804aaac1b9f962"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 102,
+      "digest": "84f3c02d1794986c2b41d6d031c60b5adc6e01bc86ce9fd22c956490936eea0d"
+    },
+    "tools/scripts/test/changed-lint.spec.ts": {
+      "count": 100,
+      "digest": "5cfa731321a6ded2ac594b5e9ac4aef23c339ef7b9428d93e5804aaac1b9f962"
+    },
+    "packages/kernel/src/fake-clock.ts": {
+      "count": 104,
+      "digest": "03a199260dce88e2a1a7ab1f32cc698ef5914f3543f07d9dd16425511d52efd1"
+    }
+  },
+  "listed": {
+    "packages/core/src/all.ts": {
+      "count": 105,
+      "digest": "138ffd81c65227f75cad4c961c17c87be2306253e51c8c0209455911e97ea625"
+    }
+  }
+}

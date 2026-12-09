@@ -1,3 +1,4 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -16,7 +17,6 @@ import {
 import type { GlobalRoot } from '../kit/platform-globals.ts';
 import { messagesOf } from '../catalogue.ts';
 import { reportedCatchCall, reportedCatchClause } from './no-catch-all-in-op.ts';
-import { reportedThrow } from './no-throw-in-op.ts';
 
 export const SCHEDULER_GLOBALS: ReadonlySet<string> = new Set([
   'setTimeout',
@@ -155,7 +155,7 @@ function peeled(node: NodeRecord): NodeRecord {
 function handlerCall(call: NodeRecord): HandlerCall | undefined {
   const target = call['callee'];
   const callee = isRecord(target) ? peeled(target) : undefined;
-  if (callee === undefined || callee['type'] !== 'MemberExpression') return undefined;
+  if (callee?.['type'] !== 'MemberExpression') return undefined;
   const name = keyName(callee);
   const index = name === undefined ? undefined : HANDLER_INDEX.get(name);
   const handler: unknown = index === undefined ? undefined : nodesOf(call['arguments'])[index];
@@ -180,59 +180,63 @@ function isInert(handler: NodeRecord, undefinedReads: ReadonlySet<NodeRecord>): 
   }
 }
 
-export const kernelBoundaryRule: YagniRule = defineYagniRule({
-  name: 'kernel-boundary',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: { description: 'Report raw primitives outside the kernel.' },
-    messages: messagesOf('kernel-boundary'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let undefinedReads: ReadonlySet<NodeRecord> = new Set();
+function kernelBoundary(): YagniRule {
+  const rule = defineYagniRule({
+    name: 'kernel-boundary',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: { description: 'Report raw primitives outside the kernel.' },
+      messages: messagesOf('kernel-boundary'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let names: CoreNames = new Map();
+      let undefinedReads: ReadonlySet<NodeRecord> = new Set();
 
-    return {
-      Program(program: Node): void {
-        names = coreNames(program);
-        const { globalScope } = context.sourceCode.scopeManager;
-        if (globalScope === null) return;
-        undefinedReads = new Set(globalRoots(globalScope, UNDEFINED_NAMES).map(({ node }) => node));
-        for (const root of globalRoots(globalScope, WATCHED)) {
-          const finding = findingOf(root);
-          if (finding === undefined) continue;
+      return {
+        Program(program: Node): void {
+          names = coreNames(program);
+          const { globalScope } = context.sourceCode.scopeManager;
+          if (globalScope === null) return;
+          undefinedReads = new Set(
+            globalRoots(globalScope, UNDEFINED_NAMES).map(({ node }) => node),
+          );
+          for (const root of globalRoots(globalScope, WATCHED)) {
+            const finding = findingOf(root);
+            if (finding === undefined) continue;
+            context.report({
+              node: asNode(finding.node),
+              messageId: finding.messageId,
+              data: { name: finding.name },
+            });
+          }
+        },
+        ImportDeclaration(node: Node): void {
+          const source = timerSource(asRecord(node));
+          if (source === undefined) return;
+          context.report({ node, messageId: 'hostScheduler', data: { name: source } });
+        },
+        CatchClause(node: Node): void {
+          if (reportedCatchClause(asRecord(node), names)) return;
+          context.report({ node, messageId: 'rawCatch' });
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          const found = handlerCall(call);
+          if (found === undefined || isInert(found.handler, undefinedReads)) return;
+          if (reportedCatchCall(call, names)) return;
           context.report({
-            node: asNode(finding.node),
-            messageId: finding.messageId,
-            data: { name: finding.name },
+            node: asNode(found.property),
+            messageId: 'promiseCatch',
+            data: { name: found.name },
           });
-        }
-      },
-      ImportDeclaration(node: Node): void {
-        const source = timerSource(asRecord(node));
-        if (source === undefined) return;
-        context.report({ node, messageId: 'hostScheduler', data: { name: source } });
-      },
-      ThrowStatement(node: Node): void {
-        if (reportedThrow(asRecord(node), names)) return;
-        context.report({ node, messageId: 'rawThrow' });
-      },
-      CatchClause(node: Node): void {
-        if (reportedCatchClause(asRecord(node), names)) return;
-        context.report({ node, messageId: 'rawCatch' });
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        const found = handlerCall(call);
-        if (found === undefined || isInert(found.handler, undefinedReads)) return;
-        if (reportedCatchCall(call, names)) return;
-        context.report({
-          node: asNode(found.property),
-          messageId: 'promiseCatch',
-          data: { name: found.name },
-        });
-      },
-    };
-  },
-});
+        },
+      };
+    },
+  });
+  eslintCompatPlugin({ meta: { name: 'kernel-boundary' }, rules: { 'kernel-boundary': rule } });
+  return rule;
+}
+
+export const kernelBoundaryRule: YagniRule = Object.freeze(kernelBoundary());

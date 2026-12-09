@@ -35,7 +35,7 @@ describe('the runMain doc page', () => {
       const sample = exampleOf(readText(PAGE_PATH));
       expect(sample).toContain(PACKAGE_NAME);
       const typed = sample.replaceAll(PACKAGE_NAME, "'../../src/index.ts'");
-      expect(compileScratch(SCRATCH_PROJECT, typed)).toEqual({ status: 0, codes: [] });
+      expect(compileScratch(SCRATCH_PROJECT, typed)).toStrictEqual({ status: 0, codes: [] });
       const dir = mkdtempSync(join(tmpdir(), 'run-main-sample-'));
       try {
         const file = join(dir, 'sample.ts');

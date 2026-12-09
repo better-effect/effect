@@ -1,3 +1,5 @@
+import { panic } from '../../src/panic.ts';
+
 export const HOST_START = 5_000;
 
 export const DRAIN_TURNS = 50;
@@ -42,7 +44,7 @@ export function controlledHost(): Host {
 
   const newest = (): ArmedTimer => {
     const timer = timers.at(-1);
-    if (timer?.state !== 'live') throw new Error('no live timer to fire');
+    if (timer?.state !== 'live') return panic(new Error('no live timer to fire'));
     return timer;
   };
   const fire = async (timer: ArmedTimer, at: number): Promise<void> => {

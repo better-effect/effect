@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, run, unreachable } from '../src/index.ts';
+import { op, panic, run, unreachable } from '../src/index.ts';
+import { panic as kernelPanic } from '@better-effect/kernel';
 import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 
 describe('core/unreachable', () => {
@@ -7,16 +8,18 @@ describe('core/unreachable', () => {
     expect(typeof unreachable).toBe('function');
   });
 
-  it('[DL-122] calling it throws a plain Error with the fixed message', async () => {
+  it('[DL-122] [#2593] calling it throws an UnreachableError with the fixed message', async () => {
     const caught = await thrownBy(() => unreachable());
     expect(caught).toBeInstanceOf(Error);
     expect(caught instanceof Error ? caught.message : undefined).toBe('unreachable');
-    expect(caught instanceof Error ? caught.name : undefined).toBe('Error');
-    expect(caught instanceof Error ? Object.keys(caught) : undefined).toEqual([]);
+    expect(caught instanceof Error ? caught.name : undefined).toBe('UnreachableError');
+    expect(caught instanceof Error ? Object.keys(caught) : undefined).toStrictEqual(['message']);
   });
 
   it('[DL-122] the message argument is appended', () => {
-    expect(() => unreachable('state 7')).toThrow(new Error('unreachable: state 7'));
+    expect(() => unreachable('state 7')).toThrow(
+      expect.objectContaining({ name: 'UnreachableError', message: 'unreachable: state 7' }),
+    );
   });
 
   it('[DL-122] [DV-03] inside an op the throw is a defect and run does not reject', async () => {
@@ -43,5 +46,9 @@ describe('core/unreachable', () => {
     expect(unreachable).toBeDefined();
     expect(typeof typed).toBe('function');
     expect(arm('a')).toBe(1);
+  });
+
+  it('[#2593] the entry exports the kernel panic', () => {
+    expect(panic).toBe(kernelPanic);
   });
 });

@@ -26,14 +26,14 @@ describe('catalogue row attributes', () => {
       expect(found, id).toBeDefined();
       const actual: Readonly<Record<string, unknown>> = { ...found };
       for (const [key, value] of Object.entries(expected))
-        expect(actual[key], `${id}.${key}`).toEqual(value);
+        expect(actual[key], `${id}.${key}`).toStrictEqual(value);
     });
   }
 
   it('[catalogue] repo-only rows are in no user preset and carry internal settings', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
-      expect(found?.presets, id).toEqual([]);
+      expect(found?.presets, id).toStrictEqual([]);
       expect(settingsOf(found).length, id).toBeGreaterThan(0);
     }
   });
@@ -41,7 +41,10 @@ describe('catalogue row attributes', () => {
   it('[catalogue] every row lists known hosts and an ordered internal list, and a backlog row lists none', () => {
     for (const found of CATALOGUE) {
       const hosts = listOf(fieldOf(found, 'host'));
-      expect({ id: found.id, hosts: hosts.length > 0 }).toEqual({ id: found.id, hosts: true });
+      expect({ id: found.id, hosts: hosts.length > 0 }).toStrictEqual({
+        id: found.id,
+        hosts: true,
+      });
       for (const host of hosts) {
         expect(HOSTS, found.id).toContain(host);
       }
@@ -49,20 +52,19 @@ describe('catalogue row attributes', () => {
         expect(GATES, found.id).toContain(fieldOf(setting, 'gate'));
       }
       if (found.status === 'backlog') {
-        expect(settingsOf(found), found.id).toEqual([]);
+        expect(settingsOf(found), found.id).toStrictEqual([]);
       }
     }
   });
 
-  it('[catalogue] a type-aware row is hosted by ESLint and rslint only, every other plugin row by all three', () => {
+  it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
     for (const found of CATALOGUE.filter(
       (row) => row.kind !== 'borrowed' && row.status === 'built',
     )) {
-      const expected = found.needs === 'types' ? ['eslint', 'rslint'] : HOSTS;
-      expect({ id: found.id, host: fieldOf(found, 'host') }).toEqual({
-        id: found.id,
-        host: expected,
-      });
+      const hosts = listOf(fieldOf(found, 'host'));
+      expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
+      if (found.needs === 'types')
+        expect({ id: found.id, hosts }).toStrictEqual({ id: found.id, hosts: ['eslint'] });
     }
   });
 
@@ -77,7 +79,7 @@ describe('catalogue row attributes', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const found of rows) {
       const first = settingsOf(found).find((setting) => fieldOf(setting, 'gate') === 'root');
-      expect({ id: found.id, level: fieldOf(first, 'level') }).toEqual({
+      expect({ id: found.id, level: fieldOf(first, 'level') }).toStrictEqual({
         id: found.id,
         level: found.severity,
       });
@@ -87,7 +89,7 @@ describe('catalogue row attributes', () => {
   it("[catalogue] a row's user presets and its internal settings are independent", () => {
     expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
     expect(settingsOf(rowOf('no-pipe-chains')).length).toBeGreaterThan(0);
-    expect(rowOf('kernel-boundary')?.presets).toEqual([]);
+    expect(rowOf('kernel-boundary')?.presets).toStrictEqual([]);
     expect(
       settingsOf(rowOf('kernel-boundary')).map((setting) => fieldOf(setting, 'gate')),
     ).toContain('changed');
@@ -95,15 +97,16 @@ describe('catalogue row attributes', () => {
 
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
     const recommended = ['recommended', 'strict', 'migrate-from-effect'];
-    expect(rowOf('race-semantics')?.presets).toEqual(['migrate-from-effect']);
-    expect(rowOf('unwrap-at-edges')?.presets).toEqual(recommended);
-    expect(rowOf('no-underscore-tag')?.presets).toEqual(recommended);
-    expect(rowOf('no-unused-deps')?.presets).toEqual(recommended);
-    expect(rowOf('no-conflicting-dep-names')?.presets).toEqual([...recommended, 'typed']);
+    expect(rowOf('race-semantics')?.presets).toStrictEqual(['migrate-from-effect']);
+    expect(rowOf('unwrap-at-edges')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-underscore-tag')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-unused-deps')?.presets).toStrictEqual(recommended);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([...recommended, 'typed']);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
     for (const id of [
+      'consistent-type-assertions',
       'consistent-type-imports',
       'no-floating-promises',
       'no-misused-promises',
