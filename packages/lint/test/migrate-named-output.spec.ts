@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import { plugin } from '../src/index.ts';
 import { rules } from '../src/rules/index.ts';
 import { rulesOf } from './harness.ts';
+import { isExportDeclaration } from './support/airlocks/source-file.ts';
 
 interface Fixture {
   readonly rule: string;
@@ -114,7 +115,7 @@ function isWildcard(statement: ts.Statement): boolean {
     return bindings !== undefined && ts.isNamespaceImport(bindings);
   }
   return (
-    ts.isExportDeclaration(statement) &&
+    isExportDeclaration(statement) &&
     (statement.exportClause === undefined || ts.isNamespaceExport(statement.exportClause))
   );
 }
