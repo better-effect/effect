@@ -8,6 +8,7 @@ import { computeCoverage, parseRows } from './ledger.ts';
 import type { LedgerRow, PackageCoverage } from './ledger.ts';
 import { openRatchet } from './ratchet.ts';
 import type { Comparison } from './ratchet.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
 export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
@@ -194,9 +195,9 @@ function describe(outcome: Exclude<Result<number, Failure>, { readonly kind: 'ok
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

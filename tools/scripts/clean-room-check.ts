@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { settleSync } from '@better-effect/core';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 
 export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
 
@@ -77,14 +78,6 @@ interface Size {
   readonly minLines: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function parseArgs(args: readonly string[]): Options | string {
   const paths: string[] = [];
   const skips: string[] = [];
@@ -125,7 +118,7 @@ function loadAllowed(file: string): readonly AllowEntry[] | string {
   if (!existsSync(file)) return [];
   const data = settleSync(() => readJson(file));
   if (data.kind !== 'ok')
-    return `${file}: ${describeError(data.kind === 'defect' ? data.defect : data)}`;
+    return `${file}: ${errorMessage(data.kind === 'defect' ? data.defect : data)}`;
   const entries = isRecord(data.value) ? data.value['clones'] : undefined;
   if (!Array.isArray(entries)) {
     return `${file}: expected { "clones": [{ "ours", "upstream", "reason" }] }`;
@@ -145,7 +138,7 @@ function loadSize(): Size | string {
   const file = path.join(REPO_ROOT, SIZE_CONFIG);
   const data = settleSync(() => readJson(file));
   if (data.kind !== 'ok')
-    return `${SIZE_CONFIG}: ${describeError(data.kind === 'defect' ? data.defect : data)}`;
+    return `${SIZE_CONFIG}: ${errorMessage(data.kind === 'defect' ? data.defect : data)}`;
   if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
   const { minTokens, minLines } = data.value;
   if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
@@ -253,7 +246,7 @@ async function scanClones(
   const shared = settleSync(() => readJson(path.join(REPO_ROOT, JSCPD_CONFIG)));
   if (shared.kind !== 'ok') {
     console.error(
-      `${JSCPD_CONFIG}: ${describeError(shared.kind === 'defect' ? shared.defect : shared)}`,
+      `${JSCPD_CONFIG}: ${errorMessage(shared.kind === 'defect' ? shared.defect : shared)}`,
     );
     return undefined;
   }

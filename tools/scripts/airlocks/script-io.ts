@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { airlock, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface RunCommandOptions {
   readonly cwd?: string;
 }
 
 function reasonOf(thrown: unknown): string {
-  if (!(thrown instanceof Error)) return String(thrown);
-  return 'code' in thrown && typeof thrown.code === 'string' ? thrown.code : thrown.message;
+  return errorCode(thrown) ?? errorMessage(thrown);
 }
 
 const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =>
@@ -39,7 +39,7 @@ export function runCommand(
   args: readonly string[],
   options: RunCommandOptions,
 ): Promise<Result<string, ScriptIoError>> {
-  const execute = failing((thrown) => (thrown instanceof Error ? thrown.message : String(thrown)));
+  const execute = failing((thrown) => errorMessage(thrown));
   return run(
     execute(() =>
       execFileSync(command, [...args], {

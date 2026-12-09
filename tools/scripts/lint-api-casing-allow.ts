@@ -4,6 +4,7 @@ import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { readJsonFile } from './airlocks/casing-allow-io.ts';
 import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export { CASING_ALLOW_FILE };
 
@@ -15,12 +16,6 @@ export interface CasingException {
   readonly name: string;
   readonly reason: string;
   readonly expires: string;
-}
-
-type Json = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isText(value: unknown): value is string {

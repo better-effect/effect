@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 
 export interface ProjectNode {
   readonly name: string;
@@ -38,12 +39,8 @@ export const WORKSPACE_SCOPE_PREFIX = '@better-effect/';
 
 type Json = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && (value as readonly unknown[]).every((v) => typeof v === 'string');
+  return isArray(value) && value.every((v) => typeof v === 'string');
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -275,7 +272,7 @@ export function main(args: readonly string[], cwd: string): Promise<number> {
       readJsonFile(path.resolve(cwd, root, 'package.json')),
     );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     return Promise.resolve(2);
   }
   const violations = [...checkTags(graph), ...checkEdges(graph, rules), ...problems];

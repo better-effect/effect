@@ -4,6 +4,7 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 
 /** The three lint hosts that must agree. */
 export type HostName = 'rslint' | 'eslint' | 'oxlint';
@@ -66,10 +67,6 @@ export function resolveHostBin(host: HostName, nodeModulesRoot: string): string 
     throw new Error(`lint host "${host}" is not installed: ${bin} is missing (run pnpm install)`);
   }
   return bin;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function asArray(value: unknown): readonly unknown[] {

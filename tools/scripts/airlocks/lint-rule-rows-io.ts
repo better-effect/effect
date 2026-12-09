@@ -5,6 +5,7 @@ import { airlock, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const SOURCE_GLOBS: readonly string[] = Object.freeze(['packages/*.ts', 'tools/*.ts']);
 export const OXLINT_BIN = 'node_modules/.bin/oxlint';
@@ -15,12 +16,9 @@ export const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024;
 
 const ROW_HOSTS: readonly string[] = Object.freeze(['eslint', 'oxlint']);
 
-const reasonOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 const reader: (label: string) => Airlock<LintRuleRowsError> = (label) =>
   airlock({
-    classify: (thrown) => new LintRuleRowsError({ message: `${label}: ${reasonOf(thrown)}` }),
+    classify: (thrown) => new LintRuleRowsError({ message: `${label}: ${errorMessage(thrown)}` }),
     retryOnError: false,
   });
 

@@ -5,6 +5,7 @@ import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
@@ -76,16 +77,12 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
+  return isArray(value);
 }
 
 function stripWrappers(node: ts.Expression): ts.Expression {
@@ -447,7 +444,7 @@ export function main(args: readonly string[], options?: { readonly root?: string
     generate(args, options?.root ?? process.cwd());
     return EXIT_OK;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     return EXIT_ERROR;
   }
 }

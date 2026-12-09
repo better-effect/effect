@@ -2,6 +2,8 @@ import { err, ok } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { parseJsonText } from './airlocks/behaviour-coverage-io.ts';
 import { RowParseError } from './errors.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export type RowKind = 'spec' | 'open' | 'na';
 
@@ -33,10 +35,6 @@ export const OUT_OF_SCOPE_PREFIX = 'out-of-scope-';
 
 function isRowKind(value: unknown): value is RowKind {
   return value === 'spec' || value === 'open' || value === 'na';
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function badRow(location: string, problem: string): Result<never, RowParseError> {

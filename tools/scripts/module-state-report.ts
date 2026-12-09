@@ -6,6 +6,7 @@ import tseslint from 'typescript-eslint';
 import localPlugin from '../lint-local/plugin.ts';
 import { lintFiles, readFlags, writeFixes } from './airlocks/module-state-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const MODULE_STATE_GLOB = 'packages/*/src/**/*.ts';
 
@@ -201,9 +202,9 @@ function describe(outcome: Result<number, ReportFailure>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

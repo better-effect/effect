@@ -14,6 +14,7 @@ import { refsOf, renderPackage } from './api-map-page.ts';
 import { buildReport, exportListsOf } from './api-map-report.ts';
 import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
 import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export {
   buildReport,
@@ -247,9 +248,9 @@ function describe(outcome: Result<number, ApiMapError>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

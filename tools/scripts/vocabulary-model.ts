@@ -1,5 +1,6 @@
 import { NamedError, err } from '@better-effect/core';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export type ScopeKind = 'export' | 'class' | 'member' | 'param' | 'literal' | 'subpath';
 
@@ -112,8 +113,4 @@ export type Json = Readonly<Record<string, unknown>>;
 
 export function fail(message: string): never {
   return valueOrThrow(err(new VocabularyError({ message })));
-}
-
-export function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

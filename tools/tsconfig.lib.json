@@ -20,6 +20,9 @@
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
     },
     {
+      "path": "../packages/kernel/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/core/tsconfig.lib.json"
     }
   ]

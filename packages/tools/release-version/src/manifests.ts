@@ -5,6 +5,7 @@ import { parseJson } from './airlocks/json.ts';
 import { GROUP_PREFIX, MANIFEST, MANIFEST_VERSION, PACKAGES_DIR, TOOLS_DIR } from './constants.ts';
 import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export type Json = Readonly<Record<string, unknown>>;
 
@@ -12,10 +13,6 @@ export interface Member {
   readonly file: string;
   readonly name: string;
   readonly version: string;
-}
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function readText(root: string, file: string): Step<string> {

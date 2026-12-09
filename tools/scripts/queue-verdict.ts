@@ -4,6 +4,7 @@ import { git } from './airlocks/git.ts';
 import type { GitError } from './airlocks/git.ts';
 import { getJson } from './airlocks/github-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const VERDICT_CONTEXT = 'review/verdict';
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
@@ -87,9 +88,6 @@ function environmentOf(env: Variables): QueueEnvironment {
   };
 }
 
-const reasonOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 export function causeOf(outcome: Result<unknown, { readonly message: string }>): string {
   switch (outcome.kind) {
     case 'ok':
@@ -97,9 +95,9 @@ export function causeOf(outcome: Result<unknown, { readonly message: string }>):
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return reasonOf(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return reasonOf(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

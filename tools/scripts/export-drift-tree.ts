@@ -5,6 +5,7 @@ import type { SyncResult } from '@better-effect/core';
 import { gitBytes, realFolder } from './airlocks/export-drift-io.ts';
 import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { TreeError } from './export-drift-error.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const PACKAGES = 'packages/';
 const MANIFEST = '/package.json';
@@ -35,9 +36,6 @@ interface Package {
   readonly name: string;
   readonly exports: unknown;
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function refused(message: string, checkout: boolean): never {
   return valueOrThrow<never, TreeError>(err(new TreeError({ message, checkout })));

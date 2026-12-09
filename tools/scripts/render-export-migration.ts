@@ -20,6 +20,7 @@ import {
 } from './render-export-parse.ts';
 import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
 import { isUnknownList } from './unknown-list.ts';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 
 export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';
 export type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
@@ -228,10 +229,6 @@ export function generate(
   return ok(out);
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export async function loadGuide(
   root: string,
 ): Promise<Result<ReadonlyMap<string, GuideLink>, ExportMigrationError>> {
@@ -335,9 +332,9 @@ function describe(outcome: Result<number, ExportMigrationError>): string {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }
