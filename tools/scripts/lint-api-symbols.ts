@@ -11,14 +11,18 @@ export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boole
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
+export function aliasChain(checker: ts.TypeChecker, exported: ts.Symbol): readonly ts.Symbol[] {
+  const walk = (step: ts.Symbol | undefined, seen: readonly ts.Symbol[]): readonly ts.Symbol[] => {
+    if (step === undefined || (step.flags & ts.SymbolFlags.Alias) === 0 || seen.includes(step)) {
+      return seen;
+    }
+    return walk(checker.getImmediateAliasedSymbol(step), [...seen, step]);
+  };
+  return walk(exported, []);
+}
+
 export function isTypeOnly(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
-  const chain = new Set<ts.Symbol>();
-  let step: ts.Symbol | undefined = exported;
-  while (step !== undefined && (step.flags & ts.SymbolFlags.Alias) !== 0 && !chain.has(step)) {
-    chain.add(step);
-    step = checker.getImmediateAliasedSymbol(step);
-  }
-  const declarations = [...chain].flatMap((alias) => alias.declarations ?? []);
+  const declarations = aliasChain(checker, exported).flatMap((alias) => alias.declarations ?? []);
   return declarations.some((node) => ts.isTypeOnlyImportOrExportDeclaration(node));
 }
 

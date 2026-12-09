@@ -1,15 +1,17 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFile } from './airlocks/casing-allow-io.ts';
-import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
+import { hasFile, readJsonFile } from './airlocks/casing-allow-io.ts';
+import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 
 export { CASING_ALLOW_FILE };
 
-const MIDNIGHT_UTC = 'T00:00:00Z';
-const DAY_LENGTH = 'YYYY-MM-DD'.length;
+export const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export const MONTH_LENGTHS: readonly number[] = Object.freeze([
+  0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
+]);
 
 export interface CasingException {
   readonly file: string;
@@ -22,9 +24,23 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
+function isLeapYear(year: number): boolean {
+  return year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+}
+
 function isCalendarDay(text: string): boolean {
-  const read = new Date(`${text}${MIDNIGHT_UTC}`);
-  return !Number.isNaN(read.getTime()) && read.toISOString().slice(0, DAY_LENGTH) === text;
+  const match = CALENDAR_DAY.exec(text);
+  if (match === null) return false;
+  const yearText = match[1];
+  const monthText = match[2];
+  const dayText = match[3];
+  if (yearText === undefined || monthText === undefined || dayText === undefined) return false;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const length = MONTH_LENGTHS[month] ?? 0;
+  const days = month === 2 && isLeapYear(year) ? length + 1 : length;
+  return day >= 1 && day <= days;
 }
 
 function entryError(index: number, problem: string): CasingAllowError {
@@ -65,7 +81,7 @@ function appendEntry(
 
 export function readExceptions(root: string): Result<readonly CasingException[], CasingAllowError> {
   const file = path.join(root, CASING_ALLOW_FILE);
-  if (!existsSync(file)) return ok([]);
+  if (!hasFile(file)) return ok([]);
   const list = readJsonFile(file);
   if (list.kind !== 'ok') return list;
   if (!Array.isArray(list.value)) {
