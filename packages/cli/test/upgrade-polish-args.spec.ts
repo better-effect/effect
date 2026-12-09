@@ -54,7 +54,9 @@ describe('upgrade --polish parsing', () => {
 
   it('[PO-02][regression] --polish-rounds and --max-rounds stay unknown options', () => {
     for (const flag of ['--polish-rounds', '--max-rounds']) {
-      expect(parseUpgradeArgs([flag, '3']), flag).toStrictEqual({
+      const parsed = parseUpgradeArgs([flag, '3']);
+      expect(parsed.ok, flag).toBe(false);
+      expect(parsed, flag).toStrictEqual({
         ok: false,
         message: UNKNOWN(flag),
       });
