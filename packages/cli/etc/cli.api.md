@@ -402,7 +402,9 @@ export interface EntryPoint {
 // @public (undocumented)
 export interface Exec {
     // (undocumented)
-    run(command: string, args: readonly string[], cwd: string): Promise<ExecResult>;
+    run(command: string, args: readonly string[], cwd: string, options?: {
+        readonly maxBuffer?: number;
+    }): Promise<ExecResult>;
 }
 
 // @public (undocumented)
