@@ -37,9 +37,8 @@ function patternNames(node: unknown, into: Set<string>): void {
       return;
     case 'RestElement':
       patternNames(node['argument'], into);
-      return;
+
     default:
-      return;
   }
 }
 

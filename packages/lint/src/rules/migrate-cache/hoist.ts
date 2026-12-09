@@ -62,7 +62,7 @@ function patternNames(pattern: unknown, out: Set<string>): void {
       return;
     case 'RestElement':
       patternNames(pattern['argument'], out);
-      return;
+
     default:
   }
 }
