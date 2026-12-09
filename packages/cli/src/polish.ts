@@ -8,14 +8,9 @@ import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
 
-const READ_ONLY_MESSAGE = 'MIGRATION_DEFAULTS is read-only';
-
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze(
-  new Proxy<{ readonly polishStallLimit: number }>(Object.freeze({ polishStallLimit: 3 }), {
-    set: (): never => panic(new TypeError(READ_ONLY_MESSAGE)),
-    deleteProperty: (): never => panic(new TypeError(READ_ONLY_MESSAGE)),
-  }),
-);
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
+  polishStallLimit: 3,
+});
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
