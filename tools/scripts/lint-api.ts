@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import ts from 'typescript';
 import {
   isComputedPropertyName,
@@ -265,10 +264,15 @@ function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Dec
   return program.isSourceFileFromExternalLibrary(source) ? fallback : signature.declaration;
 }
 
-export const returnTypeTextOf: (reader: Reader, signature: ts.Signature) => string = notImplemented;
+export const returnTypeTextOf = (reader: Reader, signature: ts.Signature): string =>
+  reader.checker.typeToString(
+    signature.getReturnType(),
+    undefined,
+    ts.TypeFormatFlags.NoTruncation,
+  );
 
-export const guardedParameterOf: (reader: Reader, signature: ts.Signature) => string | undefined =
-  notImplemented;
+export const guardedParameterOf = (reader: Reader, signature: ts.Signature): string | undefined =>
+  reader.checker.getTypePredicateOfSignature(signature)?.parameterName;
 
 function toSignature(
   reader: Reader,
@@ -295,6 +299,8 @@ function toSignature(
       file: relativeFile(reader.root, source.fileName),
       line: source.getLineAndCharacterOfPosition(declaration.getStart(source)).line + 1,
       parameters,
+      returnTypeText: returnTypeTextOf(reader, signature),
+      guardedParameter: guardedParameterOf(reader, signature),
     },
   ];
 }

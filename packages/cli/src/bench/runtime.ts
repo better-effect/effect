@@ -209,7 +209,7 @@ console.log(JSON.stringify({ coldStartMs: performance.now() }));`;
 
 export async function coldStart(
   entry: RuntimeEntry,
-  event: unknown,
+  value: unknown,
   runs: number,
   ports: Ports,
 ): Promise<Series> {
@@ -217,7 +217,7 @@ export async function coldStart(
   for (let run = 0; run < runs; run += 1) {
     const result = await ports.exec.run(
       process.execPath,
-      ['--input-type=module', '-e', COLD_START_PROGRAM, entry.file, JSON.stringify(event ?? null)],
+      ['--input-type=module', '-e', COLD_START_PROGRAM, entry.file, JSON.stringify(value ?? null)],
       process.cwd(),
     );
     if (result.code !== 0) {
@@ -229,15 +229,15 @@ export async function coldStart(
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
     const parsed: unknown = JSON.parse(last);
-    const value = propertyOf(parsed, 'coldStartMs');
-    if (typeof value !== 'number') {
+    const coldStartMs = propertyOf(parsed, 'coldStartMs');
+    if (typeof coldStartMs !== 'number') {
       panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,
         }),
       );
     }
-    times.push(value);
+    times.push(coldStartMs);
   }
   return series(times, 'ms');
 }

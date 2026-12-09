@@ -34,13 +34,13 @@ async function pool(
 
 export async function runInvocations(
   invoke: Invoke,
-  event: unknown,
+  value: unknown,
   plan: DrivePlan,
   clock: Clock,
 ): Promise<DriveResult> {
   let inFlight = 0;
   let maxInFlight = 0;
-  const start = async (): Promise<unknown> => invoke(event);
+  const start = async (): Promise<unknown> => invoke(value);
   const call = async (): Promise<boolean> => {
     inFlight += 1;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
