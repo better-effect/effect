@@ -11,6 +11,7 @@ function noteFailure(run: Run, outcome: FormatOutcome): void {
 }
 
 async function formatPresent(run: Run, files: Iterable<string>): Promise<void> {
+  if (run.options.plan !== undefined) return;
   const present: string[] = [];
   for (const file of files) {
     if (await run.ports.fs.exists(join(run.cwd, file))) present.push(file);
@@ -31,10 +32,12 @@ export async function formatPolished(run: Run, result: PolishResult): Promise<vo
 }
 
 export async function formatReports(run: Run): Promise<void> {
+  if (run.options.plan !== undefined) return;
   const reports = ['report.json', 'report.md'].map((name) => join(run.reportRoot, name));
   noteFailure(run, await formatFiles(run.cwd, reports, run.ports));
 }
 
 export async function formatRecord(run: Run): Promise<void> {
+  if (run.options.plan !== undefined) return;
   await formatFiles(run.cwd, [join(run.reportRoot, 'upgrade.json')], run.ports);
 }

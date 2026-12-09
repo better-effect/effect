@@ -66,7 +66,7 @@ async function findConfig(side: Worktree, ports: Ports): Promise<string | undefi
 
 async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
   const imported = await attempt(
-    (): Promise<unknown> => import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
+    async (): Promise<unknown> => import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
   );
   if (!imported.ok) return undefined;
   const config = isRecord(imported.value) ? imported.value['default'] : undefined;
@@ -92,6 +92,14 @@ export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMa
     const fromConfig = await entriesOfConfig(join(side.path, config));
     if (fromConfig !== undefined) return fromConfig;
   }
+  return manifestEntries(side, ports);
+}
+
+export async function hasBundlerConfig(side: Worktree, ports: Ports): Promise<boolean> {
+  return (await findConfig(side, ports)) !== undefined;
+}
+
+export async function manifestEntries(side: Worktree, ports: Ports): Promise<EntryMap> {
   const manifestPath = join(side.path, 'package.json');
   if (await ports.fs.exists(manifestPath)) {
     const manifest = await attempt(async (): Promise<unknown> =>
@@ -251,6 +259,6 @@ export async function measureBundles(
     }
     return sizesOf(entries, raw, min);
   } finally {
-    for (const path of written) await attempt(() => ports.fs.remove(path));
+    for (const path of written) await attempt(async () => ports.fs.remove(path));
   }
 }
