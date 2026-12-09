@@ -47,8 +47,9 @@ export const IGNORED_CONDITIONS: readonly string[] = Object.freeze([
   'require',
 ]);
 
-export const PLAIN_TARGET: RegExp =
-  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu;
+export const PLAIN_TARGET: RegExp = Object.freeze(
+  /^(?!.*\/node_modules(?:\/|$))\.\/[\w@+*-][\w.@+*-]*(?:\/[\w@+*-][\w.@+*-]*)*$/iu,
+);
 
 export const PACKAGES_DIR = 'packages';
 
