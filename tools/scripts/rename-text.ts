@@ -6,6 +6,22 @@ export const FINAL_NEWLINE = 'final newline';
 const ARROW = '->';
 const IDENTIFIER: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
 const NO_TOKEN = '';
+const REGEX_PREFIX_WORDS = new Set([
+  'await',
+  'case',
+  'delete',
+  'do',
+  'else',
+  'in',
+  'instanceof',
+  'new',
+  'of',
+  'return',
+  'throw',
+  'typeof',
+  'void',
+  'yield',
+]);
 
 export interface Rename {
   readonly oldName: string;
@@ -57,6 +73,38 @@ function endOfBlock(text: string, start: number): number {
   return end === -1 ? text.length : end + BLOCK_COMMENT_END.length;
 }
 
+function endOfRegex(text: string, start: number): number {
+  let index = start + 1;
+  let inClass = false;
+  while (index < text.length && text[index] !== '\n') {
+    const char = text[index] ?? '';
+    if (char === '/' && !inClass) return regexFlagsEnd(text, index + 1);
+    if (char === BACKSLASH) index += 1;
+    if (char === '[') inClass = true;
+    if (char === ']' && inClass) inClass = false;
+    index += 1;
+  }
+  return Math.min(index, text.length);
+}
+
+function regexFlagsEnd(text: string, start: number): number {
+  let index = start;
+  while (/[A-Za-z]/u.test(text[index] ?? '')) index += 1;
+  return index;
+}
+
+function wordEnd(text: string, start: number): number {
+  let index = start + 1;
+  while (/[\w$]/u.test(text[index] ?? '')) index += 1;
+  return index;
+}
+
+function numberEnd(text: string, start: number): number {
+  let index = start + 1;
+  while (/[\w.]/u.test(text[index] ?? '')) index += 1;
+  return index;
+}
+
 function scanTemplate(text: string, start: number, mask: Uint8Array): number {
   let index = start + 1;
   let opaque = start;
@@ -87,22 +135,89 @@ function opaqueEnd(text: string, index: number, mask: Uint8Array): number | unde
   return undefined;
 }
 
+interface ScanState {
+  readonly index: number;
+  readonly depth: number;
+  readonly regexAllowed: boolean | undefined;
+}
+
+function skipOpaqueToken(text: string, state: ScanState, mask: Uint8Array): ScanState | undefined {
+  if (mask[state.index] === 1) {
+    return { ...state, index: state.index + 1 };
+  }
+  if (/\s/u.test(text[state.index] ?? '')) {
+    return { ...state, index: state.index + 1 };
+  }
+  const end = opaqueEnd(text, state.index, mask);
+  if (end === undefined) return undefined;
+  const char = text[state.index] ?? '';
+  const comment = char === '/' && (text[state.index + 1] === '/' || text[state.index + 1] === '*');
+  return { ...state, index: end, regexAllowed: comment ? state.regexAllowed : false };
+}
+
+function regexEnd(text: string, state: ScanState, mask: Uint8Array): ScanState | undefined {
+  if (text[state.index] !== '/') return undefined;
+  if (state.regexAllowed === true) {
+    const end = markTo(mask, state.index, endOfRegex(text, state.index));
+    return { ...state, index: end, regexAllowed: false };
+  }
+  if (state.regexAllowed === undefined) {
+    const end = markTo(mask, state.index, endOfLine(text, state.index));
+    return { ...state, index: end };
+  }
+  return { ...state, index: state.index + 1, regexAllowed: true };
+}
+
+function wordState(text: string, state: ScanState): ScanState | undefined {
+  const char = text[state.index] ?? '';
+  if (!/[A-Za-z_$]/u.test(char)) return undefined;
+  const end = wordEnd(text, state.index);
+  const word = text.slice(state.index, end);
+  return { ...state, index: end, regexAllowed: REGEX_PREFIX_WORDS.has(word) };
+}
+
+function numberState(text: string, state: ScanState): ScanState | undefined {
+  if (!/[0-9]/u.test(text[state.index] ?? '')) return undefined;
+  return { ...state, index: numberEnd(text, state.index), regexAllowed: false };
+}
+
+function regexStateAfter(char: string): boolean | undefined {
+  if ('([{'.includes(char)) return true;
+  if (')]}'.includes(char)) return undefined;
+  if (char === '.') return false;
+  return ',;:?=+-*%!&|^~<>/'.includes(char) ? true : undefined;
+}
+
+function punctuationState(text: string, state: ScanState): ScanState {
+  const char = text[state.index] ?? '';
+  const depth = char === '{' ? state.depth + 1 : char === '}' ? state.depth - 1 : state.depth;
+  return { ...state, index: state.index + 1, depth, regexAllowed: regexStateAfter(char) };
+}
+
 function scanCode(text: string, from: number, mask: Uint8Array, nested: boolean): number {
-  let index = from;
-  let depth = 0;
-  while (index < text.length) {
-    const skipped = opaqueEnd(text, index, mask);
-    if (skipped !== undefined) {
-      index = skipped;
+  let state: ScanState = { index: from, depth: 0, regexAllowed: true };
+  while (state.index < text.length) {
+    const opaque = skipOpaqueToken(text, state, mask);
+    if (opaque !== undefined) {
+      state = opaque;
       continue;
     }
-    const char = text[index];
-    if (nested && char === '}' && depth === 0) return index + 1;
-    if (char === '{') depth += 1;
-    if (char === '}') depth -= 1;
-    index += 1;
+    const char = text[state.index] ?? '';
+    if (nested && char === '}' && state.depth === 0) return state.index + 1;
+    const regex = regexEnd(text, state, mask);
+    if (regex !== undefined) {
+      state = regex;
+      continue;
+    }
+    const word = wordState(text, state);
+    if (word !== undefined) {
+      state = word;
+      continue;
+    }
+    const number = numberState(text, state);
+    state = number ?? punctuationState(text, state);
   }
-  return index;
+  return state.index;
 }
 
 function opaqueMask(text: string): Uint8Array {
