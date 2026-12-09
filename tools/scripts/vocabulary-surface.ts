@@ -55,11 +55,8 @@ function namedErrorTag(node: ts.Node): ts.StringLiteral | undefined {
   if (!ts.isCallExpression(node) || !ts.isExpressionWithTypeArguments(node.parent))
     return undefined;
   const callee = node.expression;
-  const called = ts.isIdentifier(callee)
-    ? callee.text
-    : ts.isPropertyAccessExpression(callee)
-      ? callee.name.text
-      : '';
+  const member = ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
+  const called = ts.isIdentifier(callee) ? callee.text : member;
   const [tag] = node.arguments;
   return called === 'NamedError' && tag !== undefined && ts.isStringLiteral(tag) ? tag : undefined;
 }

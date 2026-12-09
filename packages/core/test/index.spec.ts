@@ -204,7 +204,12 @@ describe('core/index', () => {
     const ns = await entryNamespace();
     const constants = Object.entries(ns)
       .filter(([, value]) => typeof value !== 'function')
-      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+      .toSorted(([left], [right]) => {
+        if (left < right) {
+          return -1;
+        }
+        return left > right ? 1 : 0;
+      });
     expect(constants).toStrictEqual([
       ['AIRLOCK_RETRY_BASE', 100],
       ['AIRLOCK_RETRY_FACTOR', 2],

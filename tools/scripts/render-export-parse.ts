@@ -36,7 +36,10 @@ const SYNC_NOTE = '> Synced from Google Drive';
 export const failure = (message: string): Err<ExportMigrationError> =>
   err(new ExportMigrationError({ message }));
 
-export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export const byText = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 
 export function splitRow(line: string): readonly string[] {
   const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');

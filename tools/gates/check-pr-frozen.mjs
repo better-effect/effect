@@ -1,14 +1,26 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
+// packages/kernel/src/panic.ts
+function panic(thrown) {
+  throw thrown;
+}
+
 // packages/kernel/src/named-error.ts
-var messageHooks = /* @__PURE__ */ new WeakMap();
+var MESSAGE_HOOK = /* @__PURE__ */ Symbol.for("@better-effect/kernel/named-error-message");
+function isNamedErrorConstructor(value) {
+  return typeof value === "function";
+}
+function isMessageHook(value) {
+  return typeof value === "function";
+}
 function NamedError(tag) {
   class NamedBase extends Error {
     constructor(fields = {}) {
       const own = Reflect.get(fields, "message");
-      const hook = messageHooks.get(new.target);
-      super(typeof own === "string" ? own : hook !== void 0 ? hook(fields) : tag);
+      const hook = Object.getOwnPropertyDescriptor(new.target, MESSAGE_HOOK)?.value;
+      const fallback = isMessageHook(hook) ? hook(fields) : tag;
+      super(typeof own === "string" ? own : fallback);
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === "name") continue;
@@ -32,15 +44,18 @@ function NamedError(tag) {
     writable: false,
     configurable: true
   });
-  return NamedBase;
+  const base = NamedBase;
+  return isNamedErrorConstructor(base) ? base : panic(new TypeError("NamedBase is not a class"));
 }
 var TimeoutBase = NamedError("TimeoutLimitError");
 var TimeoutLimitError = class extends TimeoutBase {
 };
-messageHooks.set(
-  TimeoutLimitError,
-  (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
-);
+Object.defineProperty(TimeoutLimitError, MESSAGE_HOOK, {
+  value: (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`,
+  enumerable: false,
+  writable: false,
+  configurable: false
+});
 
 // packages/kernel/src/result.ts
 function ok(value) {

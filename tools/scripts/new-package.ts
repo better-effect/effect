@@ -126,11 +126,8 @@ function manifest(options: PackageOptions): string {
 function project(options: PackageOptions): string {
   const plugin = options.kind === 'plugin';
   const kit = options.kind === 'kit';
-  const tags = plugin
-    ? ['scope:tooling', 'type:plugin']
-    : kit
-      ? ['scope:kit', 'type:kit']
-      : ['scope:lib', `type:${options.kind}`];
+  const libraryTags = kit ? ['scope:kit', 'type:kit'] : ['scope:lib', `type:${options.kind}`];
+  const tags = plugin ? ['scope:tooling', 'type:plugin'] : libraryTags;
   const base = {
     build: {
       executor: 'nx:run-commands',

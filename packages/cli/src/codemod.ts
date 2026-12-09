@@ -178,11 +178,10 @@ async function readOrEmpty(run: CodemodRun, file: string): Promise<string> {
 function coveredText(text: string, message: Linter.LintMessage): string {
   const start = offsetOf(text, message.line, message.column);
   const lineEnd = text.indexOf('\n', start);
+  const lineStop = lineEnd < 0 ? text.length : lineEnd;
   const end =
     message.endLine === undefined || message.endColumn === undefined
-      ? lineEnd < 0
-        ? text.length
-        : lineEnd
+      ? lineStop
       : offsetOf(text, message.endLine, message.endColumn);
   return text.slice(start, Math.max(start, end));
 }

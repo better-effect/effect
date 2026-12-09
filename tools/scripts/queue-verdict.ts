@@ -193,11 +193,8 @@ function reported(checked: readonly Checked[]): {
   const sorted = [...checked].toSorted((left, right) => left.number - right.number);
   const failing = sorted.filter((entry) => entry.verdict !== 'pass');
   const shown = failing.length === 0 ? sorted : failing;
-  const code = failing.some((entry) => entry.verdict === 'unreadable')
-    ? EXIT_UNREADABLE
-    : failing.length > 0
-      ? EXIT_MISSING
-      : EXIT_PASS;
+  const missing = failing.length > 0 ? EXIT_MISSING : EXIT_PASS;
+  const code = failing.some((entry) => entry.verdict === 'unreadable') ? EXIT_UNREADABLE : missing;
   return { code, lines: shown.map((entry) => entry.line) };
 }
 
