@@ -1,7 +1,7 @@
 import { join } from 'node:path';
+import { panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../airlocks/node.ts';
-import { rethrow } from '../airlocks/refuse.ts';
 import { hasBundlerConfig } from '../bench/bundle.ts';
 import { ExitCode } from '../exit-codes.ts';
 import type { Fs, Ports } from '../ports.ts';
@@ -99,7 +99,7 @@ async function hashInto(
     found.set(file, sha256(await fs.readText(path)));
     return;
   }
-  if (!isMissingPath(listed.error)) rethrow(listed.error);
+  if (!isMissingPath(listed.error)) panic(listed.error);
 }
 
 async function hashesOf({ root, ports }: PlanWorkspace): Promise<Hashes> {

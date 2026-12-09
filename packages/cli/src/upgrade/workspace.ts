@@ -1,9 +1,8 @@
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../airlocks/node.ts';
-import { refuse, rethrow } from '../airlocks/refuse.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';
@@ -47,7 +46,7 @@ interface Folder {
 function folderMaker(fs: Fs): MakeFolder {
   const { createDir } = fs;
   if (createDir === undefined) {
-    return refuse(
+    return panic(
       new PlanWorkspaceError({
         message: 'plan: cannot make the copy: the file system has no createDir',
         parent: '',
@@ -62,7 +61,7 @@ async function claimIn(parent: string, first: number, make: MakeFolder): Promise
     const root = join(parent, `${PLAN_FOLDER_PREFIX}${String(first + offset)}`);
     if (await make(root)) return root;
   }
-  return refuse(
+  return panic(
     new PlanWorkspaceError({
       message: `plan: no free folder name in ${parent}; remove old ${PLAN_FOLDER_PREFIX}* folders`,
       parent,
@@ -104,7 +103,7 @@ async function copyEntry(entry: Folder, copy: Copy): Promise<void> {
   if (isNotDirectory(listed.error)) {
     return copy.fs.writeText(entry.target, await copy.fs.readText(entry.source));
   }
-  return isMissingPath(listed.error) ? undefined : rethrow(listed.error);
+  return isMissingPath(listed.error) ? undefined : panic(listed.error);
 }
 
 async function linkDependencies(project: string, root: string, fs: Fs): Promise<readonly string[]> {
@@ -139,7 +138,7 @@ export async function acquirePlanWorkspace(cwd: string, ports: Ports): Promise<P
   const filled = await attempt(async () => fillCopy(project, root, fs, containment));
   if (!filled.ok) {
     await attempt(async () => fs.remove(root));
-    return rethrow(filled.error);
+    return panic(filled.error);
   }
   return {
     root,
