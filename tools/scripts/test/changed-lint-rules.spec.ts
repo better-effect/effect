@@ -5,12 +5,11 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import {
-  RULE_HINTS,
   TYPE_ASSERTION_RULE,
   changedBlocks,
+  changedHints,
   changedSet,
-  promiseAsyncSet,
-  repoRows,
+  listedSkipSet,
 } from '../changed-lint-rules.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
@@ -28,15 +27,10 @@ const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
 const TOOL_PACKAGE_FILE = 'packages/tools/a/src/a.ts';
 const TOOL_PACKAGE_SPEC_FILE = 'packages/tools/a/test/a.spec.ts';
-const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
-const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
-const SYNC_CONTRACTS: readonly string[] = [
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
+const RETIRED_PROMISE_ASYNC_EXPORTS: readonly string[] = [
+  'promiseAsyncSet',
+  'PROMISE_ASYNC_RULE',
+  'SYNC_CONTRACT_FILES',
 ];
 const TOOL_SPEC_FILE = 'tools/scripts/test/a.spec.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
@@ -83,8 +77,8 @@ const SCOPED_ROW: RepoRow = {
 };
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
 
-function rule(...options: readonly string[]): RuleModule {
-  const properties = Object.fromEntries(options.map((name) => [name, {}]));
+function rule(...names: readonly string[]): RuleModule {
+  const properties = Object.fromEntries(names.map((name) => [name, {}]));
   return {
     meta: { schema: [{ type: 'object', properties, additionalProperties: false }] },
     create: () => ({}),
@@ -246,19 +240,8 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(Object.keys(set[0]?.rules ?? {})).toStrictEqual([]);
   });
 
-  it('[CLR-7] the repository rows carry the assertion ban and dot-notation, and both are errors on every kind of file', async () => {
-    const rows = repoRows();
-    expect(rows).toMatchObject([
-      {
-        id: TYPE_ASSERTION_RULE,
-        host: ['eslint'],
-        internal: [{ gate: 'changed', level: 'error' }],
-      },
-      { id: DOT_NOTATION_RULE, host: ['eslint'], internal: [{ gate: 'changed', level: 'error' }] },
-    ]);
-    expect(rows).toHaveLength(2);
-    expect(rows.map((row) => row.internal[0]?.options ?? [])).toStrictEqual([[NEVER_ASSERT], []]);
-    const blocks = await realBlocks(rows, [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
+  it('[CLR-7] the blocks of changedBlocks([]) make the assertion ban and dot-notation errors on every kind of file', async () => {
+    const blocks = await realBlocks([], [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
     for (const file of ASSERTED_FILES) {
       const rules = await rulesAt(file, { ...SOURCES, blocks });
       expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
@@ -268,26 +251,21 @@ describe('[changed-lint-rules] the full rule set', () => {
     }
   });
 
-  it('[CLR-8] without the repository rows no block names the assertion ban or dot-notation', async () => {
-    const blocks = await realBlocks([], [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
-    expect(namedIn(blocks)).toStrictEqual([]);
+  it('[CLR-8] listedSkipSet turns off the assertion ban and nothing else', () => {
+    expect(listedSkipSet()).toStrictEqual([{ rules: { [TYPE_ASSERTION_RULE]: 'off' } }]);
   });
 
-  it('[CLR-9][regression] the hint table has one sentence for the assertion rule and none for a rule without a hint', () => {
-    expect(RULE_HINTS[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
-    expect(RULE_HINTS['no-eval']).toBeUndefined();
-    expect(Object.keys(RULE_HINTS)).toStrictEqual([TYPE_ASSERTION_RULE]);
+  it('[CLR-9] changedHints has one sentence, for the assertion ban, and it names a type guard', async () => {
+    const hints = await changedHints();
+    expect(Object.keys(hints)).toStrictEqual([TYPE_ASSERTION_RULE]);
+    expect(hints[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
   });
 
-  it('[CLR-1786][regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
-    const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
-      await Promise.all(
-        files.map(async (file) =>
-          severity((await effective(file, promiseAsyncSet()))[PROMISE_ASYNC]),
-        ),
-      );
-    expect(await found(ASYNC_CHECKED)).toStrictEqual(ASYNC_CHECKED.map(() => ERROR));
-    expect(await found(SYNC_CONTRACTS)).toStrictEqual(SYNC_CONTRACTS.map(() => OFF));
+  it('[PF-3] the module exports nothing for the promise-function-async rule', async () => {
+    const exported = Object.keys(await import('../changed-lint-rules.ts'));
+    for (const name of RETIRED_PROMISE_ASYNC_EXPORTS) {
+      expect(exported).not.toContain(name);
+    }
   });
 
   it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {
@@ -331,7 +309,7 @@ describe('[changed-lint-rules] the full rule set', () => {
   });
 
   it('[SB-5] strict-boolean-expressions is an error with its options on source and tool scripts only', async () => {
-    const blocks = await realBlocks(repoRows(), [STRICT_BOOLEAN]);
+    const blocks = await realBlocks([], [STRICT_BOOLEAN]);
     const sources: ChangedSources = { ...SOURCES, blocks };
     for (const file of [CORE_FILE, TOOL_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];
@@ -344,7 +322,7 @@ describe('[changed-lint-rules] the full rule set', () => {
   });
 
   it('[CLR-13] strict-boolean-expressions is an error with its options on the source of a tool package and off in its tests', async () => {
-    const blocks = await realBlocks(repoRows(), [STRICT_BOOLEAN]);
+    const blocks = await realBlocks([], [STRICT_BOOLEAN]);
     const sources: ChangedSources = { ...SOURCES, blocks };
     for (const file of [TOOL_PACKAGE_FILE, TOOL_FILE]) {
       const entry = (await rulesAt(file, sources))[STRICT_BOOLEAN];

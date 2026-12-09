@@ -47,4 +47,17 @@ export function unwrap<A, E>(result: Result<A, E>): A {
   }
 }
 
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown {
+  switch (result.kind) {
+    case 'failure':
+      return result.error;
+    case 'defect':
+      return result.defect;
+    case 'aborted':
+      return result.reason;
+    default:
+      return result satisfies never;
+  }
+}
+
 export type OpResult<A, E> = Ok<A> | Err<E>;

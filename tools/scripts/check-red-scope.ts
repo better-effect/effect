@@ -2,17 +2,10 @@ import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
-import { git } from './airlocks/git.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
-import {
-  describeOutcome,
-  EXIT_ERROR,
-  knowsCommit,
-  mergeBase,
-  refuse,
-  runAsEntry,
-} from './frozen-history.ts';
+import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
@@ -22,7 +15,6 @@ export const DEFAULT_BASE_REF = 'origin/main';
 const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const GENERATED_ATTRIBUTE = 'linguist-generated';
@@ -332,7 +324,7 @@ export async function main(
 ): Promise<number> {
   const outcome = await check(args, env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

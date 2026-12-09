@@ -116,6 +116,7 @@ describe('catalogue row attributes', () => {
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
     for (const id of [
+      'consistent-type-assertions',
       'consistent-type-imports',
       'no-floating-promises',
       'no-misused-promises',

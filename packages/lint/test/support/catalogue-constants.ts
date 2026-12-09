@@ -169,6 +169,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
   'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
   'consistent-type-imports': 'lint-and-tooling-plan §4.1',
+  'consistent-type-assertions': 'D1 DL-219 and #1748',
   'no-empty': 'lint-and-tooling-plan §4.1',
   'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',

@@ -61,7 +61,7 @@ async function readLint<Value>(
   empty: () => Value,
 ): Promise<Value> {
   const loaded = await attempt(async () => read(await import('@better-effect/lint')));
-  return loaded.ok ? loaded.value : empty();
+  return loaded.kind === 'ok' ? loaded.value : empty();
 }
 
 function exportOf(exported: unknown, name: string): unknown {
