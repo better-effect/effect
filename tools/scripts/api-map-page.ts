@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { EffectRef } from './api-map-links.ts';
-import { byKey, link, outcomeCounts, tableRow, target, upgradeTable } from './api-map-markdown.ts';
+import { byKey, cell, link, outcomeCounts, target, upgradeTable } from './api-map-markdown.ts';
 import { ISSUES_URL, MAPPING_SOURCE, NO_MIGRATION, OUT_DIR, SPECS_DIR } from './api-map-model.ts';
 import type {
   Decision,
@@ -13,6 +13,9 @@ import type {
   UpgradeRow,
 } from './api-map-model.ts';
 import { countRows, counts } from './api-map-report.ts';
+
+const tableRow = (cells: readonly string[]): string =>
+  `|${cells.map((text) => ` ${cell(text)} |`).join('')}`;
 
 const hasFromEffect = (migration: Migration): boolean =>
   migration.upgrade.length > 0 || migration.docs.length > 0;

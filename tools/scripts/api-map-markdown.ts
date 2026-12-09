@@ -2,7 +2,7 @@ import { byName, GUIDE_PATH } from './api-map-model.ts';
 import type { SpecEntry, UpgradeRow } from './api-map-model.ts';
 
 export const cell = (text: string): string => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
-export const tableRow = (cells: readonly string[]): string =>
+const tableRow = (cells: readonly string[]): string =>
   `|${cells.map((text) => ` ${cell(text)} |`).join('')}`;
 export const link = (text: string, target: string): string => `[${text}](${target})`;
 
