@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
 
 export class BoundaryShapeError extends NamedError('BoundaryShapeError')<{
@@ -40,12 +41,8 @@ export const WORKSPACE_SCOPE_PREFIX = '@better-effect/';
 
 type Json = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isStringArray(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((v: unknown) => typeof v === 'string');
+  return isArray(value) && value.every((v) => typeof v === 'string');
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -289,7 +286,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   });
   if (loaded.kind !== 'ok') {
     const thrown = loaded.kind === 'defect' ? loaded.defect : loaded;
-    console.error(thrown instanceof Error ? thrown.message : String(thrown));
+    console.error(errorMessage(thrown));
     return Promise.resolve(2);
   }
   const { graph, rules, problems } = loaded.value;

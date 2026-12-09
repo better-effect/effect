@@ -1,4 +1,5 @@
 import { err, ok } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import path from 'node:path';
 import {
   listDirectory,
@@ -10,7 +11,7 @@ import {
   writeFileBytes,
 } from './airlocks/file-system.ts';
 import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
-import { messageOf, ReleaseVersionError, thrownOf } from './errors.ts';
+import { ReleaseVersionError, thrownOf } from './errors.ts';
 import type { Step } from './errors.ts';
 import { packageFolders } from './manifests.ts';
 
@@ -84,7 +85,7 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
     if (outcome.kind === 'ok') return;
     const thrown = thrownOf(outcome);
     failures.push(
-      new ReleaseVersionError({ message: `${target}: ${messageOf(thrown)}`, cause: thrown }),
+      new ReleaseVersionError({ message: `${target}: ${errorMessage(thrown)}`, cause: thrown }),
     );
   };
   attempt(CHANGESET_DIR, () => {
@@ -120,7 +121,7 @@ export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<
   return err(
     new AggregateError(
       [thrown, ...failures],
-      `the tree is NOT fully restored, check ${failed}. The run failed with: ${messageOf(thrown)}`,
+      `the tree is NOT fully restored, check ${failed}. The run failed with: ${errorMessage(thrown)}`,
       { cause: thrown },
     ),
   );

@@ -1,13 +1,12 @@
 import { readFile } from 'node:fs/promises';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export type Outcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: string };
 
 function reasonOf(thrown: unknown): string {
-  if (!(thrown instanceof Error)) return String(thrown);
-  const code: unknown = Reflect.get(thrown, 'code');
-  return typeof code === 'string' ? code : thrown.message;
+  return errorCode(thrown) ?? errorMessage(thrown);
 }
 
 async function settle<T>(
