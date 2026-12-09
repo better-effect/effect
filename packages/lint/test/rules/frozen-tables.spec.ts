@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { isRecord } from '../../src/kit/ast.ts';
 import { EMPTY_UNIVERSE } from '../../src/rules/migrate-tagged-error/switch-default.ts';
 import { GENERATED_BY_NAME, KNOWN_BY_NAME } from '../../src/rules/migrate-imports/support.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
@@ -63,7 +64,7 @@ const tsFilesUnder = (folder: string): readonly string[] =>
 
 async function exportsOf(file: string): Promise<readonly (readonly [string, unknown])[]> {
   const loaded: unknown = await import(pathToFileURL(file).href);
-  return typeof loaded === 'object' && loaded !== null ? Object.entries<unknown>(loaded) : [];
+  return isRecord(loaded) ? Object.entries(loaded) : [];
 }
 
 function isTableNode(value: unknown): value is object {
