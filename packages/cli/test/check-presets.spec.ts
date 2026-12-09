@@ -425,7 +425,12 @@ describe('check: presets by Effect in scope', () => {
       'suggest-extract',
     ]);
     expect(asRuns(both)).toHaveLength(61);
-    expect([...both.values()].every((level) => level === 'error')).toBe(true);
+    expect(both.get('preserve-caught-error')).toBe('warn');
+    expect(
+      [...both]
+        .filter(([name]) => name !== 'preserve-caught-error')
+        .every(([, level]) => level === 'error'),
+    ).toBe(true);
   });
 
   it(
