@@ -377,7 +377,7 @@ describe('check', () => {
 
     expect(parsed.ok).toBe(false);
     expect(parsed.ok ? '' : parsed.message).toContain(
-      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]',
+      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
     );
   });
 

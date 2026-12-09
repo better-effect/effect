@@ -122,7 +122,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
     [['--fix', '--json'], '--json is now --format=json'],
     [
       ['--fix', '--yes', '--strict'],
-      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]',
+      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
     ],
   ];
 
