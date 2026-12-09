@@ -205,7 +205,7 @@ Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Cause.hasInterruptsOnly` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Cause.pretty` | x instanceof Error ? x.stack ?? x.message : String(x) (S4-08, default a) |  | inferred | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) | DV-02 |  |
-| `Cause.squash` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
+| `Cause.squash` | settle(op), then causeOf(outcome) when it is not ok | `settle`, `causeOf` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Clock.Clock` | run(op, deps, { clock }) with a Clock value | `Clock` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Clock.currentTimeMillis` | ctx.now() | `now` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Context.GenericTag` | an interface plus a key in the deps type |  | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
