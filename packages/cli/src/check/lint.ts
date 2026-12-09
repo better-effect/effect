@@ -117,7 +117,21 @@ export async function lintFixes(
   ports: Ports,
   scope: readonly string[],
 ): Promise<ReadonlyMap<string, LintFix>> {
-  const { presets } = await detectPresets(cwd, ports, scope);
+  const contents = new Map<string, string>();
+  const cachedPorts: Ports = {
+    ...ports,
+    fs: {
+      ...ports.fs,
+      readText: async (path) => {
+        const cached = contents.get(path);
+        if (cached !== undefined) return cached;
+        const text = await ports.fs.readText(path);
+        contents.set(path, text);
+        return text;
+      },
+    },
+  };
+  const { presets } = await detectPresets(cwd, cachedPorts, scope);
   const eslint = await sourceLinter(cwd, true, scope.length > 0, presets);
   const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
   const results = await eslint.lintFiles(inputs);
@@ -127,8 +141,8 @@ export async function lintFixes(
     .toSorted();
   const fixes = new Map<string, LintFix>();
   for (const filePath of candidates) {
-    if (!(await ports.fs.exists(filePath))) continue;
-    const base = await ports.fs.readText(filePath);
+    if (!(await cachedPorts.fs.exists(filePath))) continue;
+    const base = await cachedPorts.fs.readText(filePath);
     const [result] = await eslint.lintText(base, { filePath });
     const text = result?.output;
     if (text !== undefined && text !== base) fixes.set(toRelative(cwd, filePath), { base, text });
