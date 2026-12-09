@@ -57,6 +57,7 @@ import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckPreset, CheckResult, ProjectInfo } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
 export type { AgentBatch };
@@ -577,6 +578,6 @@ export async function runCheckCommand(
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   const outcome = await attempt(async () => runParsed(parsed.options, project, ports, hooks));
   if (outcome.ok) return outcome.value;
-  const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+  const message = errorMessage(outcome.error);
   return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
 }

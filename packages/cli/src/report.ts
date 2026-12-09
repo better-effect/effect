@@ -2,191 +2,38 @@ import { unreachable } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
 import type { Ports } from './ports.ts';
-import type { PolishResult, TestRewrite } from './polish.ts';
-import type { CheckResult, IdempotentMark, ToolingChange } from './types.ts';
+import {
+  CONFIDENCES,
+  OUTCOMES,
+  REPORT_DIR,
+  TARGETS,
+  UNKNOWN_GROUP,
+  compare,
+} from './report-model.ts';
+import type {
+  Confidence,
+  FileRecord,
+  MappingRow,
+  MigrationReport,
+  ReportParts,
+  SiteInput,
+  SiteRecord,
+} from './report-model.ts';
+import type { ToolingChange } from './types.ts';
 
-export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
-
-export type Confidence = 'high' | 'medium' | 'low';
-
-export type TargetKind =
-  | 'native'
-  | 'better-effect'
-  | 'added-package'
-  | 'byo-package'
-  | 'airlock'
-  | 'generated'
-  | 'deleted';
-
-export const UNKNOWN_GROUP = 'unknown';
-
-export const REPORT_DIR = 'be-migration';
-
-export interface MappingRow {
-  readonly group: string;
-  readonly outcome: SiteOutcome;
-  readonly confidence: Confidence;
-  readonly semantics: readonly string[];
-  readonly decisions: readonly string[];
-  readonly target?: string;
-  readonly introduces?: readonly string[];
-  readonly row: { readonly id: string; readonly ref: string };
-}
-
-export interface SiteInput {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-  readonly from: { readonly module: string; readonly name: string };
-  readonly to: {
-    readonly kind: TargetKind;
-    readonly module?: string;
-    readonly name?: string;
-  };
-  readonly key: string;
-  readonly fallback?: {
-    readonly kind: 'F1' | 'F2' | 'F3';
-    readonly reason: string;
-  };
-}
-
-export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' | 'to'> {
-  readonly id: string;
-  readonly row: { readonly id: string; readonly ref: string };
-  readonly group: string;
-  readonly outcome: SiteOutcome;
-  readonly confidence: Confidence;
-  readonly semantics: readonly string[];
-  readonly decisions: readonly string[];
-  readonly fallback?: {
-    readonly kind: 'F1' | 'F2' | 'F3';
-    readonly reason: string;
-  };
-}
-
-export interface FileRecord {
-  readonly file: string;
-  readonly changed: boolean;
-  readonly sha256Before: string;
-  readonly sha256After: string;
-  readonly sites: readonly SiteRecord[];
-}
-
-export interface DependencyRecord {
-  readonly name: string;
-  readonly version: string;
-  readonly licence: string;
-  readonly published: string;
-  readonly dev: boolean;
-  readonly area: string;
-  readonly sites: number;
-  readonly verifiedAt: string;
-  readonly effectFree: true;
-}
-
-export interface MigrationReport {
-  readonly schemaVersion: 1;
-  readonly tool: {
-    readonly name: '@better-effect/cli';
-    readonly version: string;
-    readonly mappingsHash: string;
-  };
-  readonly startedAt: string;
-  readonly finishedAt: string;
-  readonly mode: 'default' | 'byo';
-  readonly configHash: string;
-  readonly project: {
-    readonly root: string;
-    readonly tsconfig: string;
-    readonly gitBefore: string;
-    readonly gitAfter?: string;
-  };
-  readonly summary: {
-    readonly files: number;
-    readonly filesChanged: number;
-    readonly sites: number;
-    readonly byOutcome: Readonly<Record<SiteOutcome, number>>;
-    readonly byConfidence: Readonly<Record<Confidence, number>>;
-    readonly byTarget: Readonly<Record<TargetKind, number>>;
-    readonly byGroup: Readonly<Record<string, number>>;
-    readonly semantics: Readonly<Record<string, number>>;
-    readonly repairRounds: number;
-  };
-  readonly dependencies: {
-    readonly added: readonly DependencyRecord[];
-    readonly removed: readonly {
-      readonly name: string;
-      readonly version: string;
-    }[];
-    readonly moved?: readonly {
-      readonly name: string;
-      readonly from: string;
-      readonly to: string;
-    }[];
-    readonly kept?: readonly string[];
-    readonly tooling?: readonly ToolingChange[];
-  };
-  readonly generated: {
-    readonly airlocks: readonly string[];
-    readonly helpers: readonly string[];
-    readonly policies?: string;
-  };
-  readonly files: readonly FileRecord[];
-  readonly check: CheckResult;
-  readonly harness?: Readonly<Record<string, unknown>>;
-  readonly polish?: PolishResult;
-  readonly repairNote?: string;
-  readonly spansNote?: string;
-  readonly testsRewritten?: readonly TestRewrite[];
-  readonly idempotentMarks: readonly IdempotentMark[];
-  readonly problems: readonly string[];
-  readonly exitCode: number;
-}
-
-export interface ReportParts {
-  readonly tool: { readonly version: string; readonly mappingsHash: string };
-  readonly startedAt: string;
-  readonly finishedAt: string;
-  readonly mode: 'default' | 'byo';
-  readonly configHash: string;
-  readonly project: MigrationReport['project'];
-  readonly files: readonly {
-    readonly file: string;
-    readonly sha256Before: string;
-    readonly sha256After: string;
-  }[];
-  readonly sites: readonly SiteInput[];
-  readonly mapping: Readonly<Record<string, MappingRow>>;
-  readonly dependencies: MigrationReport['dependencies'];
-  readonly generated: MigrationReport['generated'];
-  readonly repairRounds: number;
-  readonly check: CheckResult;
-  readonly harness?: Readonly<Record<string, unknown>>;
-  readonly polish?: PolishResult;
-  readonly repairNote?: string;
-  readonly spansNote?: string;
-  readonly testsRewritten?: readonly TestRewrite[];
-  readonly idempotentMarks?: readonly IdempotentMark[];
-}
-
-const OUTCOMES: readonly SiteOutcome[] = Object.freeze([
-  'exact',
-  'inferred',
-  'defaulted',
-  'fallback',
-]);
-const CONFIDENCES: readonly Confidence[] = Object.freeze(['high', 'medium', 'low']);
-const TARGETS: readonly TargetKind[] = Object.freeze([
-  'native',
-  'better-effect',
-  'added-package',
-  'byo-package',
-  'airlock',
-  'generated',
-  'deleted',
-]);
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export { REPORT_DIR, UNKNOWN_GROUP } from './report-model.ts';
+export type {
+  Confidence,
+  DependencyRecord,
+  FileRecord,
+  MappingRow,
+  MigrationReport,
+  ReportParts,
+  SiteInput,
+  SiteOutcome,
+  SiteRecord,
+  TargetKind,
+} from './report-model.ts';
 
 function countBy<K extends string>(keys: readonly K[], values: readonly K[]): Record<K, number> {
   const counts: Partial<Record<K, number>> = {};
@@ -522,14 +369,21 @@ export function renderMarkdown(report: MigrationReport): string {
   ].join('\n');
 }
 
+const finish = (text: string, filter?: (text: string) => string): string =>
+  filter === undefined ? text : filter(text);
+
 export async function writeReport(
   dir: string,
   report: MigrationReport,
   ports: Ports,
+  scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+  },
 ): Promise<{ readonly json: string; readonly markdown: string }> {
   const json = join(dir, REPORT_DIR, 'report.json');
   const markdown = join(dir, REPORT_DIR, 'report.md');
-  await writeAtomic(ports, json, `${JSON.stringify(report, null, 2)}\n`);
-  await writeAtomic(ports, markdown, renderMarkdown(report));
+  await writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json));
+  await writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown));
   return { json, markdown };
 }

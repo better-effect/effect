@@ -3,6 +3,7 @@ import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
   'node_modules',
@@ -17,10 +18,6 @@ const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
 const MARKDOWN_FILE = Object.freeze(/\.md$/);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export async function readPackageJson(
   cwd: string,

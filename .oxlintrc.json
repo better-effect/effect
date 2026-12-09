@@ -15,6 +15,10 @@
     "shared-node-browser": true
   },
   "ignorePatterns": ["**/dist/**", "**/.work-*/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "respectEslintDisableDirectives": false
+  },
   "rules": {
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
@@ -92,6 +96,12 @@
       }
     },
     {
+      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
         "@better-effect/no-nonexhaustive-switch": "off",
@@ -135,6 +145,18 @@
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": ["tools/scripts/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": ["tools/scripts/test/**"],
+      "rules": {
+        "local/no-guard-copy": "off"
       }
     }
   ]

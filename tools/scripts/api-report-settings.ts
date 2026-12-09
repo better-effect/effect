@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { isRecord } from '@better-effect/kernel/guards';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export const API_REPORT_FOLDER = 'etc';
 export const API_REPORT_TEMP_FOLDER = 'out-tsc/api-report';
@@ -12,10 +14,6 @@ export const MANIFEST_FILE = 'package.json';
 export const MODULES_FOLDER = 'node_modules';
 
 export type JsonRecord = Readonly<Record<string, unknown>>;
-
-export function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;

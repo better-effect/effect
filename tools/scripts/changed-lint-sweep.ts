@@ -5,6 +5,7 @@ import type { SweepError, Sweeper } from './airlocks/eslint-fix.ts';
 import { isOxlintEntry } from './airlocks/oxlint-fix.ts';
 import { git } from './changed-lint-files.ts';
 import type { Environment, SweepRange } from './changed-lint-files.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const SWEEP_TRAILER = 'Mechanical-sweep';
 export const NO_AUTOFIX = 'changed-lint has no autofix for this rule';
@@ -46,9 +47,6 @@ interface Checked {
 type Chains = ReadonlyMap<string, readonly string[]>;
 type Fixable = ReadonlyMap<string, boolean>;
 
-const reasonOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 export function settled<T>(outcome: Result<T, SweepError>): Outcome<T> {
   switch (outcome.kind) {
     case 'ok':
@@ -56,9 +54,9 @@ export function settled<T>(outcome: Result<T, SweepError>): Outcome<T> {
     case 'failure':
       return { ok: false, reason: outcome.error.message };
     case 'defect':
-      return { ok: false, reason: reasonOf(outcome.defect) };
+      return { ok: false, reason: errorMessage(outcome.defect) };
     case 'aborted':
-      return { ok: false, reason: reasonOf(outcome.reason) };
+      return { ok: false, reason: errorMessage(outcome.reason) };
     default:
       return outcome satisfies never;
   }
