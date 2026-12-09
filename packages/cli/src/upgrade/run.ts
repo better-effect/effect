@@ -56,7 +56,7 @@ export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeSta
     reportRoot: join(options.cwd, options.reportDir),
     startedAt: ports.clock.nowMs(),
     ran: [],
-    notes: [],
+    notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
     changed: new Set<string>(),
     node: {

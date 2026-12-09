@@ -16,6 +16,7 @@ import {
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
 import { directiveFindings, readListed } from './changed-lint-listed.ts';
+import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import {
   RULE_HINTS,
@@ -79,13 +80,13 @@ function baseOf(args: readonly string[]): string | undefined {
 }
 
 async function load(file: string): Promise<unknown> {
-  const report = (status: number): void => {
+  const onExit = (status: number): void => {
     writeSync(process.stderr.fd, `${NAME}: ${file} did not load; nothing was linted\n`);
     if (status === 0) process.exitCode = EXIT_SETUP;
   };
-  process.once('exit', report);
+  process.once('exit', onExit);
   const loaded: unknown = await import(pathToFileURL(file).href);
-  process.off('exit', report);
+  process.off('exit', onExit);
   return loaded;
 }
 
@@ -138,10 +139,11 @@ async function configOf(root: string): Promise<Configured> {
   const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
   const changed = changedSet({ ...sources, blocks: await changedBlocks(repoRows()) });
   const listed = changedSet({ ...sources, blocks: await changedBlocks([]) });
+  const directives = oxlintDirectiveSet();
   return {
     ok: true,
-    config: [...base, ...changed, ...promiseAsyncSet()],
-    listedConfig: [...base, ...listed],
+    config: [...base, ...changed, ...promiseAsyncSet(), ...directives],
+    listedConfig: [...base, ...listed, ...directives],
   };
 }
 
