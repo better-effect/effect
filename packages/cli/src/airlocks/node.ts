@@ -23,6 +23,7 @@ import { incompleteFileError } from '../atomic-write.ts';
 import type { DistFs, EntryKind } from '../dist-scan.ts';
 import type { Clock, Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
 import { attempt } from './attempt.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export class NodeFsError extends NamedError('NodeFsError')<{
   readonly message: string;
@@ -40,25 +41,15 @@ export class NodeProcessError extends NamedError('NodeProcessError')<{
 
 type NodeFailure = NodeFsError | NodeProcessError;
 
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
-function codeOf(thrown: unknown): string | undefined {
-  return thrown instanceof Error && 'code' in thrown && typeof thrown.code === 'string'
-    ? thrown.code
-    : undefined;
-}
-
 const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
 export function isMissingPath(thrown: unknown): boolean {
-  const code = codeOf(thrown);
+  const code = errorCode(thrown);
   return code !== undefined && MISSING_PATH_CODES.includes(code);
 }
 
 export function isNotDirectory(thrown: unknown): boolean {
-  return codeOf(thrown) === 'ENOTDIR';
+  return errorCode(thrown) === 'ENOTDIR';
 }
 
 function fsOp<Value>(
@@ -69,10 +60,10 @@ function fsOp<Value>(
   return airlock({
     classify: (thrown: unknown) =>
       new NodeFsError({
-        message: `${operation} ${path} failed: ${messageOf(thrown)}`,
+        message: `${operation} ${path} failed: ${errorMessage(thrown)}`,
         operation,
         path,
-        code: codeOf(thrown),
+        code: errorCode(thrown),
         cause: thrown,
       }),
     retryOnError: false,
@@ -132,7 +123,7 @@ export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
   fsOp('createDir', path, async () => {
     const made = await attempt(async () => mkdir(path));
     if (made.ok) return true;
-    return codeOf(made.error) === 'EEXIST' ? false : panic(made.error);
+    return errorCode(made.error) === 'EEXIST' ? false : panic(made.error);
   });
 
 export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
@@ -151,7 +142,7 @@ export const execOp = (
   airlock({
     classify: (thrown: unknown) =>
       new NodeProcessError({
-        message: `${command} did not start: ${messageOf(thrown)}`,
+        message: `${command} did not start: ${errorMessage(thrown)}`,
         command,
         cause: thrown,
       }),

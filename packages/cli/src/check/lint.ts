@@ -35,6 +35,7 @@ export interface LintOutcome {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
   readonly files: number;
+  readonly filesWithEffect: number;
 }
 
 function toRelative(cwd: string, absolute: string): string {
@@ -162,6 +163,7 @@ export async function lintSources(
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
+  const withEffect = new Set<string>();
   for (const result of results) {
     const file = toRelative(cwd, result.filePath);
     for (const message of result.messages) {
@@ -171,8 +173,9 @@ export async function lintSources(
         continue;
       }
       if (message.ruleId === null) continue;
+      withEffect.add(file);
       findings.push(ruleFinding(file, message, message.ruleId));
     }
   }
-  return { findings, warnings, files: results.length };
+  return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };
 }

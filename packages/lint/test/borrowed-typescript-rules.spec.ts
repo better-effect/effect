@@ -35,12 +35,16 @@ const FINALLY_RULES = {
   'no-unsafe-finally': 'error',
   'no-async-promise-executor': 'error',
 } as const;
+const PROMISE_RUN = {
+  'no-promise-executor-return': 'error',
+  'preserve-caught-error': 'warn',
+} as const;
 
 const CORE_BORROWED: Readonly<
   Record<(typeof USER_PRESETS)[number], Readonly<Record<string, RuleEntry>>>
 > = {
   recommended: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
-  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES },
+  strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES, ...PROMISE_RUN },
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
 
