@@ -1,20 +1,18 @@
-import { enclosingFunction } from '../../kit/core-ops.ts';
-import {
-  asNode,
-  boundNameOf,
-  identifierName,
-  isRecord,
-  parentOf,
-  programOf,
-} from '../../kit/ast.ts';
+import { asNode, boundNameOf, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { descendantsOf } from './edits.ts';
+import { descendantsOf, enclosingFunction } from './edits.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 /** Export names another file passes as deps (rule option `providedDepsExports`, filled by the CLI importer scan). */
 type Hinted = ReadonlySet<string>;
+
+function rootOf(node: NodeRecord): NodeRecord | undefined {
+  let current: NodeRecord | undefined = node;
+  while (current !== undefined && current['type'] !== 'Program') current = parentOf(current);
+  return current;
+}
 
 /** True when `node` is the deps argument of `Effect.provide(op, node)`: deps hold the service value itself. */
 function isProvideDeps(node: NodeRecord, bindings: Bindings): boolean {
@@ -65,7 +63,7 @@ function returnsValue(fn: NodeRecord, value: NodeRecord): boolean {
  * counts as provided by another file.
  */
 export function layerValueIsDeps(layer: NodeRecord, bindings: Bindings, hinted: Hinted): boolean {
-  const program = programOf(layer);
+  const program = rootOf(layer);
   if (program === undefined) return false;
   if (isProvideDeps(layer, bindings)) return true;
   const parent = parentOf(layer);
@@ -83,7 +81,7 @@ export function layerValueIsDeps(layer: NodeRecord, bindings: Bindings, hinted: 
  * in the file, or whose name is in `hinted`.
  */
 export function layerTypeIsDeps(ref: NodeRecord, bindings: Bindings, hinted: Hinted): boolean {
-  const program = programOf(ref);
+  const program = rootOf(ref);
   const annotation = parentOf(ref);
   const owner = annotation === undefined ? undefined : parentOf(annotation);
   if (program === undefined || owner === undefined) return false;

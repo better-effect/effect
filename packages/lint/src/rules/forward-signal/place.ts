@@ -1,6 +1,6 @@
 import type { Fix, Fixer } from '@oxlint/plugins';
 import type { Scope } from '@oxlint/plugins';
-import { firstOf, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import {
   contextAccessOf,
@@ -72,7 +72,8 @@ function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefine
   if (present !== undefined) {
     return { valueText: present.text, edits: NO_EDITS, guardName: present.name, adds: false };
   }
-  const first = firstOf(fn['params']);
+  const params = fn['params'];
+  const first: unknown = Array.isArray(params) ? params[0] : undefined;
   if (first === undefined) return placeInEmptyParens(fn, sourceText, '({ signal })');
   if (!isRecord(first) || first['type'] !== 'ObjectPattern') return undefined;
   return {
@@ -84,7 +85,8 @@ function opBodyPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefine
 }
 
 function airlockPlace(fn: NodeRecord, sourceText: string): SignalPlace | undefined {
-  const first = firstOf(fn['params']);
+  const params = fn['params'];
+  const first: unknown = Array.isArray(params) ? params[0] : undefined;
   if (first === undefined) return placeInEmptyParens(fn, sourceText, '(signal)');
   if (!isRecord(first) || first['type'] !== 'Identifier') return undefined;
   const name = String(first['name']);

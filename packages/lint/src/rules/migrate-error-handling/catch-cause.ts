@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { firstOf, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { contextAccessOf, enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
@@ -43,8 +43,9 @@ function returnedUseOf(call: NodeRecord, useName: string): NodeRecord | undefine
  */
 function inlineSiteOf(call: NodeRecord): InlineSite | undefined {
   const fn = enclosingFunction(call);
-  const param = firstOf(fn?.['params']);
-  if (fn === undefined || !isRecord(param) || param['type'] !== 'ObjectPattern') return undefined;
+  const params = fn?.['params'];
+  const param = Array.isArray(params) ? (params[0] as NodeRecord | undefined) : undefined;
+  if (fn === undefined || param?.['type'] !== 'ObjectPattern') return undefined;
   if (contextAccessOf(fn, 'use') === undefined) return undefined;
   const names = { use: localNameOf(fn, 'use'), fail: localNameOf(fn, 'fail') };
   const statement = returnedUseOf(call, names.use);

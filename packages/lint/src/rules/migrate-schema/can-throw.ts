@@ -1,4 +1,4 @@
-import { descendantNodes, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
+import { descendantNodes, identifierName, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
 
@@ -59,6 +59,10 @@ interface Site extends Check {
   readonly names: Names;
 }
 
+function recordsIn(value: unknown): readonly NodeRecord[] {
+  return Array.isArray(value) ? (value as readonly unknown[]).filter(isRecord) : [];
+}
+
 function declare(names: Names, declared: readonly string[], binding: Binding): Names {
   const next = new Map(names);
   for (const name of declared) {
@@ -69,7 +73,7 @@ function declare(names: Names, declared: readonly string[], binding: Binding): N
 
 function declaredNames(statement: NodeRecord): readonly string[] {
   if (statement['type'] !== 'VariableDeclaration') return [];
-  return nodesOf(statement['declarations']).flatMap(
+  return recordsIn(statement['declarations']).flatMap(
     (declarator) => identifierName(declarator['id']) ?? [],
   );
 }
@@ -112,7 +116,7 @@ function isSafeStringCall(call: NodeRecord, site: Site): boolean {
   return (
     SAFE_STRING_METHODS.has(methodOf(call) ?? '') &&
     isStringReceiver(callee['object'], site) &&
-    nodesOf(call['arguments']).every(isTextOrNumber)
+    recordsIn(call['arguments']).every(isTextOrNumber)
   );
 }
 
@@ -151,7 +155,7 @@ function operandsOf(node: NodeRecord, site: Site): readonly unknown[] | undefine
     case 'ConditionalExpression':
       return [node['test'], node['consequent'], node['alternate']];
     case 'TemplateLiteral':
-      return site.kind === 'untyped' ? undefined : nodesOf(node['expressions']);
+      return site.kind === 'untyped' ? undefined : recordsIn(node['expressions']);
     default:
       return undefined;
   }
@@ -178,7 +182,7 @@ function isAbsentOrPure(node: unknown, site: Site): boolean {
 }
 
 function isPureList(statements: unknown, site: Site): boolean {
-  const list = nodesOf(statements);
+  const list = recordsIn(statements);
   let names = declare(site.names, list.flatMap(declaredNames), 'pending');
   for (const statement of list) {
     if (!isPureStatement(statement, { ...site, names })) return false;
@@ -189,7 +193,7 @@ function isPureList(statements: unknown, site: Site): boolean {
 
 function isPureDeclaration(node: NodeRecord, site: Site): boolean {
   if (!['const', 'let'].includes(String(node['kind'])) || node['declare'] === true) return false;
-  return nodesOf(node['declarations']).every(
+  return recordsIn(node['declarations']).every(
     (declarator) =>
       identifierName(declarator['id']) !== undefined && isAbsentOrPure(declarator['init'], site),
   );
@@ -263,7 +267,7 @@ function isPureStatement(node: unknown, site: Site): boolean {
 
 function keywordOf(call: NodeRecord, parameter: unknown): unknown {
   const holder = call['typeArguments'] ?? call['typeParameters'];
-  const [argument] = isRecord(holder) ? nodesOf(holder['params']) : [];
+  const [argument] = isRecord(holder) ? recordsIn(holder['params']) : [];
   if (argument !== undefined) return argument['type'];
   const annotation = isRecord(parameter) ? parameter['typeAnnotation'] : undefined;
   const annotated = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
@@ -276,10 +280,10 @@ function isInlineCheck(node: unknown): node is NodeRecord {
 }
 
 function isPureCheck(call: NodeRecord): boolean {
-  const args = nodesOf(call['arguments']);
+  const args = recordsIn(call['arguments']);
   const [check] = args;
   if (args.length !== 1 || !isInlineCheck(check)) return false;
-  const params = nodesOf(check['params']);
+  const params = recordsIn(check['params']);
   const [first] = params;
   const parameter = identifierName(first);
   if (params.length > 1 || (first !== undefined && parameter === undefined)) return false;

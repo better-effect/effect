@@ -3,7 +3,8 @@ import { asNode, asRecord, identifierName, isRecord, parentOf, rangeOf } from '.
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
 import type { Rewrite } from './enclosing-spec.ts';
-import { enclosingFunction, isFunctionNode } from '../../kit/core-ops.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
+import { enclosingFunction } from './run-sync.ts';
 
 /** What the rewrite needs from the rule: the run call text and the source text of a node. */
 export interface MatchEdgeEnv {

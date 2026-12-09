@@ -1,9 +1,9 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { enclosingFunction, isFunctionNode } from '../../kit/core-ops.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import { descendantsOf } from '../migrate-services/edits.ts';
-import { findVariable } from './run-sync.ts';
+import { enclosingFunction, findVariable } from './run-sync.ts';
 
 type ScopeArgument = Parameters<SourceCode['getScope']>[0];
 

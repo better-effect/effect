@@ -1,5 +1,4 @@
 import type { Node } from '@oxlint/plugins';
-import { listOf } from '../../kit/node-guards.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -195,7 +194,7 @@ function isFailureType(type: unknown, known: ReadonlySet<string>): boolean {
 /** The `type X = ...` declarations at the top level of the file that have no type parameters. */
 function plainAliases(program: Node): readonly NodeRecord[] {
   const body = asRecord(program)['body'];
-  const statements: readonly unknown[] = listOf(body);
+  const statements: readonly unknown[] = Array.isArray(body) ? (body as readonly unknown[]) : [];
   const found: NodeRecord[] = [];
   for (const statement of statements) {
     const inner =
@@ -240,7 +239,7 @@ function typeParameterNames(node: NodeRecord): readonly string[] {
   const typeParameters = node['typeParameters'];
   const params = isRecord(typeParameters) ? typeParameters['params'] : undefined;
   const names: string[] = [];
-  for (const param of listOf(params)) {
+  for (const param of Array.isArray(params) ? (params as readonly unknown[]) : []) {
     const name = isRecord(param) ? param['name'] : undefined;
     const id = isRecord(name) ? name['name'] : name;
     if (typeof id === 'string') names.push(id);
@@ -252,7 +251,7 @@ function typeParameterNames(node: NodeRecord): readonly string[] {
 function declaredTypeNames(node: NodeRecord): readonly string[] {
   const body = node['type'] === 'BlockStatement' ? node['body'] : undefined;
   const names: string[] = [];
-  for (const statement of listOf(body)) {
+  for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
     if (!isRecord(statement)) continue;
     const id = statement['id'];
     const declares =

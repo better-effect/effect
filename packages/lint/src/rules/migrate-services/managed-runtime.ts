@@ -1,4 +1,3 @@
-import { enclosingFunction } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
@@ -6,7 +5,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { WIRE_OPTIONS } from '../../kit/wire-options.ts';
 import { clockRuntimePlan } from './clock-runtime.ts';
 import type { ClockRuntimePlan } from './clock-runtime.ts';
-import { descendantsOf, spanningReplacement } from './edits.ts';
+import { descendantsOf, enclosingFunction, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
 import { NO_PLAIN_DEPS, WIRE_NAME } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';

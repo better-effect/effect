@@ -1,4 +1,4 @@
-import { descendantNodes, rangeOf } from '../../kit/ast.ts';
+import { descendantNodes, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
 export interface Edit {
@@ -30,4 +30,20 @@ export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
   return [...descendantNodes(root)].toSorted(
     (leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0],
   );
+}
+
+export function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined) {
+    const type = current['type'];
+    if (
+      type === 'ArrowFunctionExpression' ||
+      type === 'FunctionExpression' ||
+      type === 'FunctionDeclaration'
+    ) {
+      return current;
+    }
+    current = parentOf(current);
+  }
+  return undefined;
 }

@@ -73,12 +73,8 @@ export function nodesOf(list: unknown): readonly NodeRecord[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function nodesIn(value: unknown): readonly NodeRecord[] {
-  if (isList(value)) return value.filter(isNode);
+  if (isArray(value)) return value.filter(isNode);
   return isNode(value) ? [value] : [];
 }
 
@@ -145,7 +141,7 @@ export function variableDeclarationOf(statement: unknown): NodeRecord | undefine
 
 export function declaratorsOf(statement: unknown): readonly unknown[] {
   const declarations = variableDeclarationOf(statement)?.['declarations'];
-  return isList(declarations) ? declarations : [];
+  return isArray(declarations) ? declarations : [];
 }
 
 export function isInside(node: NodeRecord, outer: NodeRecord): boolean {

@@ -1,7 +1,6 @@
-import { enclosingFunction } from '../../kit/core-ops.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { Edit } from '../../kit/edits.ts';
 import { CONTEXT_MEMBER_ORDER } from '../../kit/text.ts';
@@ -12,6 +11,25 @@ export const LOGGER_TYPE = 'MigratedLogger';
 /** Spec entry for the logger dependency. */
 const LOG_ENTRY = `log: ${LOGGER_TYPE}`;
 
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
+function isFunctionNode(node: NodeRecord): boolean {
+  return (
+    node['type'] === 'ArrowFunctionExpression' ||
+    node['type'] === 'FunctionExpression' ||
+    node['type'] === 'FunctionDeclaration'
+  );
+}
+
+/** Nearest enclosing function of a node. */
+export function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(from);
+  while (current !== undefined && !isFunctionNode(current)) current = parentOf(current);
+  return current;
+}
+
 /** The `op<...>()` call whose result is called with the function `fn`, when `fn` is an op body. */
 export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
   const outer = parentOf(fn);
@@ -19,7 +37,7 @@ export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
   const opCall = outer['callee'];
   return isRecord(opCall) &&
     opCall['type'] === 'CallExpression' &&
-    isEmitted(identifierName(opCall['callee']), 'op')
+    isEmitted(nameOf(opCall['callee']), 'op')
     ? opCall
     : undefined;
 }
@@ -37,7 +55,7 @@ function appendMember(sourceCode: SourceCode, literal: NodeRecord, member: strin
 /** Edits that add the logger to the `deps` entry of the spec literal. */
 function depsEdits(sourceCode: SourceCode, spec: NodeRecord): readonly Edit[] | undefined {
   const members = spec['members'] as readonly NodeRecord[];
-  const deps = members.find((member) => identifierName(member['key']) === 'deps');
+  const deps = members.find((member) => nameOf(member['key']) === 'deps');
   if (deps === undefined) return [appendMember(sourceCode, spec, `deps: { ${LOG_ENTRY} }`)];
   const annotation = deps['typeAnnotation'];
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
@@ -47,7 +65,7 @@ function depsEdits(sourceCode: SourceCode, spec: NodeRecord): readonly Edit[] | 
     return [{ range: [end, end], text: ` & { ${LOG_ENTRY} }` }];
   }
   const entries = type['members'] as readonly NodeRecord[];
-  if (entries.some((member) => identifierName(member['key']) === 'log')) return [];
+  if (entries.some((member) => nameOf(member['key']) === 'log')) return [];
   return [appendMember(sourceCode, type, LOG_ENTRY)];
 }
 
@@ -75,7 +93,7 @@ function countUses(
   const walk = (current: NodeRecord): void => {
     const [start, end] = rangeOf(current);
     if (skipped.some(([from, to]) => start >= from && end <= to)) return;
-    if (identifierName(current) === name) {
+    if (nameOf(current) === name) {
       const parent = parentOf(current);
       const isMember =
         parent?.['type'] === 'MemberExpression' &&
@@ -127,8 +145,8 @@ function keptProperties(
   const kept: KeptProperty[] = [];
   let depsName: string | undefined;
   for (const property of pattern['properties'] as readonly NodeRecord[]) {
-    const key = identifierName(property['key']);
-    const value = identifierName(property['value']);
+    const key = nameOf(property['key']);
+    const value = nameOf(property['value']);
     if (property['type'] !== 'Property' || key === undefined || value === undefined) {
       return undefined;
     }
@@ -192,7 +210,7 @@ function opReturnType(owner: NodeRecord | undefined): NodeRecord | undefined {
   const type = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
   return isRecord(type) &&
     type['type'] === 'TSTypeReference' &&
-    identifierName(type['typeName']) === OP_TYPE_NAME
+    nameOf(type['typeName']) === OP_TYPE_NAME
     ? type
     : undefined;
 }

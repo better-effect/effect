@@ -1,7 +1,7 @@
 import type { Scope, SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, firstOf, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { enclosingFunction } from '../../kit/core-ops.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import { durationToMs } from '../../kit/duration.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
@@ -100,7 +100,7 @@ function causeTagTest(node: NodeRecord, param: string): string | undefined {
 function isSuccessTest(node: NodeRecord, param: string | undefined, bindings: Bindings): boolean {
   const use = resolved(node, bindings);
   const args = node['arguments'];
-  const first = firstOf(args);
+  const first = Array.isArray(args) ? (args[0] as unknown) : undefined;
   return (
     use?.module === 'Exit' &&
     use.member === 'isSuccess' &&
@@ -178,6 +178,13 @@ function passesValueOn(parent: NodeRecord, child: NodeRecord): boolean {
     default:
       return false;
   }
+}
+
+/** The closest function around `node`. */
+function enclosingFunction(node: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(node);
+  while (current !== undefined && !isFunctionNode(current)) current = parentOf(current);
+  return current;
 }
 
 /** True when the callback returns the value of `node`: its concise body or a `return` of its own, through branches. */

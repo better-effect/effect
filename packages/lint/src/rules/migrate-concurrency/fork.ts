@@ -1,4 +1,4 @@
-import { enclosingFunction, localNameOf } from '../../kit/core-ops.ts';
+import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
 import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
@@ -37,6 +37,12 @@ const FUNCTION_TYPES: ReadonlySet<string> = new Set([
 
 function isFunctionNode(node: NodeRecord | undefined): node is NodeRecord {
   return node !== undefined && FUNCTION_TYPES.has(String(node['type']));
+}
+
+function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(from);
+  while (current !== undefined && !isFunctionNode(current)) current = parentOf(current);
+  return current;
 }
 
 function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {

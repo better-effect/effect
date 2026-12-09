@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { identifierName, isRecord, rangeOf } from '../../kit/ast.ts';
+import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -31,15 +31,15 @@ export interface BodyPlan {
 /** Name of the first finalizer resource; later ones get a counter. */
 export const FINALIZER_NAME = 'finalizer';
 
+function nameOf(node: unknown): string | undefined {
+  return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
+}
+
 /** `await <use>(<call>)` as an expression: the inner call, when its callee is the body's local `use` name. */
 function awaitedUse(node: unknown, useName: string): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'AwaitExpression') return undefined;
   const call = node['argument'];
-  if (
-    !isRecord(call) ||
-    call['type'] !== 'CallExpression' ||
-    identifierName(call['callee']) !== useName
-  ) {
+  if (!isRecord(call) || call['type'] !== 'CallExpression' || nameOf(call['callee']) !== useName) {
     return undefined;
   }
   const args = call['arguments'] as readonly NodeRecord[];
@@ -62,7 +62,7 @@ function acquireSiteOf(
   const declarations = statement['declarations'] as readonly NodeRecord[];
   const declarator = declarations[0];
   const call = declarator === undefined ? undefined : awaitedUse(declarator['init'], useName);
-  const binding = identifierName(declarator?.['id']);
+  const binding = nameOf(declarator?.['id']);
   if (declarations.length !== 1 || call === undefined || binding === undefined) return undefined;
   return calledEffectMember(call, bindings) === 'acquireRelease'
     ? { kind: 'acquire', statement, call, binding }
@@ -237,4 +237,18 @@ export function spanFix(
   );
   if (first === undefined || last === undefined) return undefined;
   return { range: [first, last], text: applyEdits(sourceCode, [first, last], edits) };
+}
+
+/** Nearest enclosing function of a node. */
+export function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
+  let current = parentOf(from);
+  while (
+    current !== undefined &&
+    current['type'] !== 'ArrowFunctionExpression' &&
+    current['type'] !== 'FunctionExpression' &&
+    current['type'] !== 'FunctionDeclaration'
+  ) {
+    current = parentOf(current);
+  }
+  return current;
 }
