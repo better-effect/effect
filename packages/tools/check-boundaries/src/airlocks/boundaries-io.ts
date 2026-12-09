@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { airlock, run } from '@better-effect/kernel';
 import type { Airlock, Result } from '@better-effect/kernel';
 import { BoundaryCheckError } from '../errors.ts';
@@ -13,7 +14,7 @@ const door: Airlock<BoundaryCheckError> = Object.freeze(
   airlock({
     classify: (thrown) =>
       new BoundaryCheckError({
-        message: thrown instanceof Error ? thrown.message : String(thrown),
+        message: errorMessage(thrown),
       }),
     retryOnError: false,
   }),

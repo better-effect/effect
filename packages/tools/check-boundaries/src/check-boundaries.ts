@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import { err, ok, op, run, unreachable } from '@better-effect/kernel';
 import type { Err, Op, Result } from '@better-effect/kernel';
 import { exportGraph, readJsonFile } from './airlocks/boundaries-io.ts';
@@ -41,16 +42,8 @@ export const EXIT_ENVIRONMENT = 2;
 
 type Json = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isUnknownArray(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function isStringArray(value: unknown): value is readonly string[] {
-  return isUnknownArray(value) && value.every((v) => typeof v === 'string');
+  return isArray(value) && value.every((v) => typeof v === 'string');
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -101,7 +94,7 @@ function parseEdgeList([name, list]: readonly [string, unknown]): Result<
   readonly (readonly DependencyEdge[])[],
   BoundaryCheckError
 > {
-  if (!isUnknownArray(list)) {
+  if (!isArray(list)) {
     return failed(`unexpected dependency list: ${name}`);
   }
   return collect(list.map((entry) => parseEdge(entry, name)));
@@ -155,7 +148,7 @@ function parseRule(entry: unknown, index: number): Result<BoundaryRule, Boundary
 
 export function parseRules(json: unknown): Result<readonly BoundaryRule[], BoundaryCheckError> {
   const list = isRecord(json) ? json['rules'] : undefined;
-  if (!isUnknownArray(list)) {
+  if (!isArray(list)) {
     return failed('invalid rules: expected a "rules" array');
   }
   return collect(list.map(parseRule));
@@ -335,17 +328,14 @@ const program = (args: readonly string[], cwd: string): Op<number, BoundaryCheck
     return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
   });
 
-const textOf = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
-
 function describe(outcome: Exclude<Result<number, BoundaryCheckError>, { kind: 'ok' }>): string {
   switch (outcome.kind) {
     case 'failure':
       return outcome.error.message;
     case 'defect':
-      return textOf(outcome.defect);
+      return errorMessage(outcome.defect);
     case 'aborted':
-      return textOf(outcome.reason);
+      return errorMessage(outcome.reason);
     default:
       return outcome satisfies never;
   }

@@ -2,6 +2,7 @@ import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import { git } from './airlocks/git.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
 import {
@@ -137,10 +138,6 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
     records.set(file, [added, deleted]);
   }
   return records;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function sameJson(before: unknown, after: unknown): boolean {

@@ -28,7 +28,7 @@ const swapOf = (from: string, relativePath: string): Swap => ({
   prefix: relativePath === '' ? '' : `${relativePath}/`,
 });
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function chain(start: string): string[] {
   const found: string[] = [];

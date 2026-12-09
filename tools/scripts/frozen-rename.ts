@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git, mergeTree } from './airlocks/git.ts';
+import { git, mergeTree, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import { entryOf, mergeBase, refuse, sameEntry } from './frozen-history.ts';
 import type { GateFailure, TreeEntry } from './frozen-history.ts';
@@ -14,7 +14,6 @@ export const RENAME_FAIL_HEADING = 'frozen paths changed beyond the Rename-only 
 
 const ARROW = '->';
 const IDENTIFIER: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
-const SHORT_SHA_LENGTH = 7;
 const NO_TOKEN = '';
 
 export interface Rename {
