@@ -1,0 +1,29 @@
+{
+  "name": "tools-check-boundaries",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/check-boundaries/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/check-boundaries/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}
