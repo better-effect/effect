@@ -25,11 +25,8 @@ const SCOPE_PREFIX = '@better-effect/';
 const KIT_PREFIX = '@better-effect/kit/';
 
 function packageOfSource(source: string, packages: readonly string[]): string | undefined {
-  const pkg = source.startsWith(KIT_PREFIX)
-    ? source.slice(KIT_PREFIX.length)
-    : source.startsWith(SCOPE_PREFIX)
-      ? source.slice(SCOPE_PREFIX.length)
-      : undefined;
+  const scoped = source.startsWith(SCOPE_PREFIX) ? source.slice(SCOPE_PREFIX.length) : undefined;
+  const pkg = source.startsWith(KIT_PREFIX) ? source.slice(KIT_PREFIX.length) : scoped;
   return pkg !== undefined && packages.includes(pkg) ? pkg : undefined;
 }
 
