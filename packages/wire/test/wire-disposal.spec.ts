@@ -126,7 +126,7 @@ describe('wire/build', () => {
     const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
-    expect(chainOf(rejection).toSorted()).toEqual(['d1', 'd2', 'd3']);
+    expect(chainOf(rejection).map(String).toSorted()).toEqual(['d1', 'd2', 'd3']);
   });
 
   it('[B-Layer-coreconc02-09] launch pattern', async () => {
@@ -159,11 +159,13 @@ describe('wire/build', () => {
       }),
     });
     valueOf(await run(app));
-    const first = early(app[Symbol.asyncDispose]());
+    const first = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const second = early(
-      app[Symbol.asyncDispose]().then(() => {
-        log.push('second dispose done');
-      }),
+      Promise.resolve(
+        app[Symbol.asyncDispose]().then(() => {
+          log.push('second dispose done');
+        }),
+      ),
     );
     await flushAll();
     expect(log).toEqual([]);
@@ -192,7 +194,7 @@ describe('wire/build', () => {
     });
     valueOf(await run(app));
     const controller = abortController();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const caller = early(Promise.race([disposing, untilAborted(controller.signal)]));
     controller.abort(new Error('caller gave up'));
     await expect(caller).rejects.toThrow('caller gave up');
@@ -260,7 +262,7 @@ describe('wire/build', () => {
     const starting = early(run(app));
     const waiting = early(run(app));
     await flushAll();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll();
     expect(sawAbort).toBe(true);
     buildGate.resolve();

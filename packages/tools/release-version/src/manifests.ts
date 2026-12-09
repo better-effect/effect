@@ -1,7 +1,12 @@
 import { ok } from '@better-effect/kernel';
+import {
+  listEntries,
+  parseJson,
+  pathExists,
+  readText as readFileText,
+  writeFile,
+} from '@better-effect/tools-io';
 import path from 'node:path';
-import { listDirectory, pathExists, readFileText, writeFileBytes } from './airlocks/file-system.ts';
-import { parseJson } from './airlocks/json.ts';
 import { GROUP_PREFIX, MANIFEST, MANIFEST_VERSION, PACKAGES_DIR, TOOLS_DIR } from './constants.ts';
 import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
@@ -23,18 +28,18 @@ export function readText(root: string, file: string): Step<string> {
 export function readJson(root: string, file: string): Step<Json> {
   const text = readText(root, file);
   if (text.kind !== 'ok') return text;
-  const value = parseJson(text.value, file);
+  const value = parseJson(text.value, `${file} is not valid JSON`);
   if (value.kind !== 'ok') return value;
   return isRecord(value.value) ? ok(value.value) : fail(`${file} does not hold a JSON object`);
 }
 
 function childFolders(root: string, folder: string): Step<readonly string[]> {
-  const full = path.join(root, folder);
-  if (!pathExists(full)) return ok([]);
-  const entries = listDirectory(full);
+  const entries = listEntries(path.join(root, folder));
   if (entries.kind !== 'ok') return entries;
   return ok(
-    entries.value.filter((entry) => entry.isDirectory()).map((entry) => `${folder}/${entry.name}`),
+    entries.value
+      .filter((entry) => entry.kind === 'directory')
+      .map((entry) => `${folder}/${entry.name}`),
   );
 }
 
@@ -78,7 +83,7 @@ export function readGroupVersion(root: string): Step<string> {
 export function writeManifestVersion(root: string, file: string, version: string): Step<void> {
   const text = readText(root, file);
   if (text.kind !== 'ok') return text;
-  const written = writeFileBytes(
+  const written = writeFile(
     path.join(root, file),
     text.value.replace(MANIFEST_VERSION, `$1${version}$2`),
   );

@@ -58,7 +58,7 @@ export async function tscCommand(
     const entry = await attempt(() =>
       join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
     );
-    if (entry.ok) return { command: process.execPath, args: [entry.value] };
+    if (entry.kind === 'ok') return { command: process.execPath, args: [entry.value] };
   }
   return { command: 'tsc', args: [] };
 }

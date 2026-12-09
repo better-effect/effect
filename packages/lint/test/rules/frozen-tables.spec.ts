@@ -22,20 +22,6 @@ const KIT_FOLDER = 'kit';
 const RULES_FOLDER = 'rules';
 const LOAD_TIMEOUT_MS = 60_000;
 const DEFERRED_RULE_FILES: ReadonlySet<string> = new Set([
-  'no-ambient-clock.ts',
-  'no-ambient-deps.ts',
-  'no-duration-string.ts',
-  'no-effect-data-shape.ts',
-  'no-effect-import.ts',
-  'no-handle-in-op-body.ts',
-  'no-instanceof-failure.ts',
-  'no-instant-network-retry.ts',
-  'no-leaked-secret.ts',
-  'no-leaky-failure-body.ts',
-  'no-magic-option-values.ts',
-  'no-manual-release.ts',
-  'no-nested-run.ts',
-  'no-nonexhaustive-switch.ts',
   'no-platform-duplicate.ts',
   'no-shared-op-state.ts',
   'no-suspicious-duration.ts',

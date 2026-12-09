@@ -116,7 +116,7 @@
       }
     },
     {
-      "files": ["packages/kernel/src/named-error.ts", "packages/cli/src/**", "tools/scripts/**"],
+      "files": ["packages/cli/src/**", "tools/scripts/**"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off"
       }
@@ -133,8 +133,7 @@
         "packages/lint/src/catalogue/rows.ts",
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts",
-        "tools/scripts/check-boundaries.ts"
+        "packages/wire/src/wire.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"

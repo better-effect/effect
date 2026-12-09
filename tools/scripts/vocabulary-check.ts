@@ -1,9 +1,9 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
-import { guardedRun } from './airlocks/vocabulary-io.ts';
+import { panic } from '@better-effect/core';
+import { gitSync } from './airlocks/git.ts';
+import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';
 import {
@@ -60,13 +60,13 @@ const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
 const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
 
 function trackedDocuments(root: string): readonly string[] {
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' });
-  if (listed.status !== 0) {
+  const listed = gitSync(root, ['ls-files', '-z']);
+  if (listed.kind !== 'ok') {
     return fail(
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     );
   }
-  return listed.stdout
+  return listed.value
     .split('\0')
     .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
     .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));
@@ -195,12 +195,13 @@ export async function main(
     console.error(`unknown option: ${unknown.join(' ')}`);
     return Promise.resolve(2);
   }
-  const done = guardedRun(() => execute(args, cwd, today));
+  const done = checkVocabulary(() => execute(args, cwd, today));
   if (done.kind === 'failure') {
     console.error(done.error.message);
     return Promise.resolve(2);
   }
-  return Promise.resolve(valueOrThrow(done));
+  if (done.kind === 'defect') return panic(done.defect);
+  return Promise.resolve(done.value);
 }
 
 if (argv[1] === import.meta.filename) {

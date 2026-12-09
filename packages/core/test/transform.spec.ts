@@ -33,7 +33,7 @@ describe('core/transform', () => {
       return fail('late');
     });
     const pending = run(
-      mapError(source, (e) => 'wrapped:' + e),
+      mapError(source, (e) => `wrapped:${e}`),
       {},
       { clock },
     );

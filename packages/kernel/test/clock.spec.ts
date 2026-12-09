@@ -25,7 +25,7 @@ function recordingClock(wall = 0): RecordingClock {
   return {
     calls,
     now: () => wall,
-    sleep(...args: [number, SleepOptions?]) {
+    async sleep(...args: [number, SleepOptions?]) {
       calls.push({ args });
       return Promise.resolve();
     },
@@ -103,7 +103,7 @@ describe('core/clock', () => {
 
   it('[B-Clock-coreconc01-01] now and random do not take part in the options change', async () => {
     const clock = recordingClock(1234);
-    const target = op('target')((ctx) => Promise.resolve([ctx.now(), ctx.random()]));
+    const target = op('target')(async (ctx) => Promise.resolve([ctx.now(), ctx.random()]));
     const outcome = await settledPlain(target, { clock, random: () => 0.5 });
     expect(outcome).toEqual({ kind: 'ok', value: [1234, 0.5] });
     expect(clock.calls).toHaveLength(0);
@@ -159,7 +159,7 @@ describe('core/clock', () => {
   });
 
   it("[B-Clock-coreconc01-01] the default clock's now() follows wall time", async () => {
-    const target = op('target')((ctx) => Promise.resolve(ctx.now()));
+    const target = op('target')(async (ctx) => Promise.resolve(ctx.now()));
     const before = Date.now();
     const outcome = await settledPlain(target);
     const after = Date.now();
@@ -180,7 +180,7 @@ describe('core/clock', () => {
     readings.push(clock.now());
     expect(readings).toEqual([5000, 9000, 1000]);
     expect(BigInt(readings[2] ?? 0) * 1_000_000n).toBe(1_000_000_000n);
-    const target = op('target')((ctx) => Promise.resolve(ctx.now()));
+    const target = op('target')(async (ctx) => Promise.resolve(ctx.now()));
     expect(await settledPlain(target, { clock })).toEqual({ kind: 'ok', value: 1000 });
   });
 
@@ -292,7 +292,7 @@ describe('core/clock', () => {
     }
     expectNotAssignable<Clock, LegacyClock>();
     expectAssignable<Clock, CurrentClock>();
-    const clock: Clock = { now: () => 0, sleep: () => Promise.resolve() };
+    const clock: Clock = { now: () => 0, sleep: async () => Promise.resolve() };
     await expect(clock.sleep(1, { signal: null })).resolves.toBeUndefined();
   });
 
@@ -318,7 +318,7 @@ describe('core/clock', () => {
     rejected.reject(broken);
     const clock: Clock = {
       now: () => 0,
-      sleep: () => early(rejected.promise),
+      sleep: async () => early(rejected.promise),
     };
     const target = op('target')(async (ctx) => {
       await ctx.sleep(5);
