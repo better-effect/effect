@@ -77,7 +77,7 @@ gh api -X DELETE repos/better-effect/effect/git/refs/heads/<claim-ref>
 
 - **Before every push:** the local preflight from `docs/process.md`, section "Gates": the affected projects and the repository gates, as PR CI runs them ([owner decision DL-314](https://github.com/better-effect/effect/issues/2057)). Do not push a branch that fails it. The pre-push hook runs lint and typecheck of the affected projects. Tests run in CI. Never commit or push with `--no-verify` or `HUSKY=0`, and never use `git commit -n` ([owner decision DL-380](https://github.com/better-effect/effect/issues/2382)). Never change `core.hooksPath` or delete a hook file. A failing hook is a failing gate: fix its cause.
 - **On the PR:** CI runs the affected projects.
-- **In the merge queue:** CI runs the full `STUBS=error pnpm check` (the workflow sets error mode with #1731). A PR merges only from the queue.
+- **In the merge queue:** CI runs the full `STUBS=error pnpm check` (the workflow sets error mode with #1731) and fails a PR that has no successful `review/verdict` on its head (step `Code verdict on every queued pull request`, #1972). A PR merges only from the queue.
 - **The merge queue is on `main` ([owner decision DL-255](https://github.com/better-effect/effect/issues/1432)).** The code reviewer adds a merge-ready PR to the queue (rows I21, P05); the queue runs the full check and merges or ejects it (row I24). There is no merge lock: `claim/merge-0` is retired. The supervisor never merges.
 - Never weaken a gate, an allow-list, a budget or a lint rule to get green. That is a question (section 6).
 
