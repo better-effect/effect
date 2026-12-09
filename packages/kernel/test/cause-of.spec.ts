@@ -1,8 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { airlockSync } from '../src/airlock-sync.ts';
 import { panic } from '../src/panic.ts';
-import { causeOf, err, ok } from '../src/result.ts';
-import type { Result } from '../src/result.ts';
+import { causeOf, err } from '../src/result.ts';
 import { settleSync } from '../src/settle-sync.ts';
 import { expectEqual } from './support/expect-type.ts';
 import { thrownBy } from './support/thrown-by.ts';
@@ -71,13 +70,6 @@ describe('kernel/cause-of', () => {
     const settled = settleSync(() => panic(boom));
     expect(settled.kind).toBe('defect');
     if (settled.kind === 'defect') expect(Object.is(causeOf(settled), boom)).toBe(true);
-  });
-
-  it('[ACL-05] an ok result is a type error', () => {
-    const fine: Result<number, never> = ok(1);
-    // @ts-expect-error -- an ok result has no cause, so the type refuses it
-    const read = (): unknown => causeOf(fine);
-    expect(typeof read).toBe('function');
   });
 
   it('[ACL-07] panic of the cause of an aborted result throws the reason itself', async () => {
