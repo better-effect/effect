@@ -56,6 +56,7 @@ import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
 import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
 import { noRawLibraryCallRule } from './no-raw-library-call.ts';
+import { noRawThrowRule } from './no-raw-throw.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
@@ -144,6 +145,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-platform-duplicate': noPlatformDuplicateRule,
   'no-promise-all-in-op': noPromiseAllInOpRule,
   'no-raw-library-call': noRawLibraryCallRule,
+  'no-raw-throw': noRawThrowRule,
   'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,

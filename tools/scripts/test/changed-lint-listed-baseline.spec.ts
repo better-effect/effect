@@ -46,12 +46,11 @@ const BASELINE: readonly string[] = Object.freeze([
   'packages/schema/src/index.ts',
   'packages/schema/src/internal.ts',
   'packages/schema/src/types.ts',
-  'packages/test/src/airlocks/expect.ts',
   'packages/test/src/expect.ts',
   'packages/wire/src/index.ts',
   'packages/wire/src/wire.ts',
 ]);
-const BASELINE_SIZE = 45;
+const BASELINE_SIZE = 44;
 
 function isStringList(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
@@ -64,7 +63,7 @@ function listedPaths(): readonly string[] {
 }
 
 describe('[changed-lint-listed] the list of files the gate always lints', () => {
-  it('[DFL-01] [regression] the baseline constant holds 45 unique sorted repository paths', () => {
+  it('[DFL-01] [regression] the baseline constant holds 44 unique sorted repository paths', () => {
     expect(BASELINE).toHaveLength(BASELINE_SIZE);
     expect(new Set(BASELINE).size).toBe(BASELINE_SIZE);
     expect(BASELINE).toStrictEqual(BASELINE.toSorted());
