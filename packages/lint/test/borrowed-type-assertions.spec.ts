@@ -14,7 +14,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const OXLINT_PRESETS = path.join(PACKAGE_ROOT, 'presets/oxlint');
 const OXLINTRC = '.oxlintrc.json';
-const ROOT_CONFIGS: readonly string[] = ['eslint.config.ts', 'rslint.config.ts'];
+const ROOT_CONFIGS: readonly string[] = ['eslint.config.ts'];
 const NOT_ASSERTED: readonly string[] = ['no-eval', `@typescript-eslint/no-floating-promises`];
 
 type Blocks = ReturnType<typeof gateBlocks>;

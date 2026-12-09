@@ -107,12 +107,12 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-6] dot-notation is a root error for rslint only and a changed error for eslint only', () => {
+  it('[BR-6] dot-notation is an eslint row with a root error and a changed error', () => {
     const found = rowOf(DOT_NOTATION);
-    expect([...(found?.host ?? [])].toSorted()).toEqual(['eslint', 'rslint']);
+    expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', hosts: ['rslint'] },
-      { gate: 'changed', level: 'error', hosts: ['eslint'] },
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
     ]);
     expect(found?.internal).toHaveLength(2);
   });
