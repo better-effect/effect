@@ -30,7 +30,7 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DEFAULT_MEMO_CAPACITY | const |  | const [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
-| DEFAULT_SHARE_IN_FLIGHT | const |  | const [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
+| DEFAULT_MEMO_IN_FLIGHT | const |  | const [memo.ts](../../packages/cache/src/memo.ts) |  |  |  |  |
 
 ## Interfaces
 

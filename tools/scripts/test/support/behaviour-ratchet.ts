@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
+import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, expect, rs } from '@rstest/core';
 import {
   DEFAULT_ALLOW_FILE,
@@ -11,7 +12,9 @@ import {
   DEFAULT_PACKAGES_ROOT,
   DEFAULT_ROWS_DIR,
   main,
-} from '../../behaviour-coverage.ts';
+} from '../../../../packages/tools/behaviour-coverage/src/index.ts';
+import { useConsoleCapture } from './console-capture.ts';
+import type { ConsoleLines } from './console-capture.ts';
 
 interface Row {
   readonly id: string;
@@ -56,7 +59,7 @@ export const DEMO_SPEC_PATH = `${DEFAULT_PACKAGES_ROOT}/${DEMO_SPEC}`;
 export const NO_TEST = 'export {};\n';
 
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const consoles: ConsoleLines[] = [];
 
 export function tempDir(prefix: string): string {
   const dir = mkdtempSync(path.join(tmpdir(), `ratchet-${prefix}-`));
@@ -157,9 +160,10 @@ export async function run(
   extra: readonly string[] = [],
   ref = 'main',
 ): Promise<Output> {
-  logged = [];
+  const lines = consoles.at(-1)?.lines ?? unreachable('the ratchet hooks are not registered');
+  lines.splice(0);
   const code = await main(['--base', ref, ...extra], root);
-  return { code, text: logged.join('\n') };
+  return { code, text: lines.join('\n') };
 }
 
 export function expectCompared(result: Output, root: string): void {
@@ -193,18 +197,10 @@ function isolateGit(): void {
 }
 
 export function registerRatchetHooks(): void {
-  beforeEach(() => {
-    isolateGit();
-    const capture = (...parts: readonly unknown[]): void => {
-      logged.push(parts.map(String).join(' '));
-    };
-    for (const method of ['log', 'error', 'warn'] as const) {
-      rs.spyOn(console, method).mockImplementation(capture);
-    }
-  });
+  consoles.push(useConsoleCapture());
+  beforeEach(isolateGit);
 
   afterEach(() => {
-    rs.restoreAllMocks();
     rs.unstubAllEnvs();
     for (const dir of tempDirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true });

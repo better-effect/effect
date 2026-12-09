@@ -1,4 +1,3 @@
-// outcome: settle classifies how an op ended (ok, failure, defect, aborted); asResult folds only the typed ending into a Result.
 import { isAborted } from './internal/context.ts';
 import { withSink } from './internal/ending.ts';
 import type { EndingRecord } from './internal/ending.ts';
@@ -11,7 +10,6 @@ function withLost<T extends object>(ending: T, lost: readonly unknown[] | undefi
   return lost === undefined || lost.length === 0 ? ending : { ...ending, errors: lost };
 }
 
-// A thrown ending is the caller's abort (or a recorded abort) or else a defect; the record supplies the lost endings.
 function thrownResult<A, E>(
   thrown: unknown,
   record: EndingRecord | undefined,

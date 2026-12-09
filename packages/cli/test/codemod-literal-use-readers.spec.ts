@@ -8,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -76,31 +77,34 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
-/** Text of the nested op `inner`: from its declaration to the closing of the outer body. */
 function nestedText(text: string): string {
   const from = text.indexOf('const inner =');
   return text.slice(from, text.indexOf('return await use(inner)', from));
 }
 
 describe('codemod over ops whose use is aliased or renamed (T-1413)', () => {
-  it('[T-1413] the nested op and the aliased op are migrated through their own names (valid)', async () => {
-    const { errors, first } = await migrated();
-    expect(errors).toEqual([]);
-    expect(nestedText(first)).toContain('{ use: use2 }');
-    expect(nestedText(first)).toContain('const exit = await use2(settle(poll));');
-    expect(first).toContain('const exit = await step(settle(poll));');
-    expect(first).toContain('await clock.advance(2_000);');
-    expect(first).toContain('const items = memo(');
-    expect(first).not.toContain('Effect.exit');
-    expect(first).not.toContain('Exit.isFailure');
-    expect(first).not.toContain('TestClock.adjust');
-    expect(first).not.toContain('Cache.make');
-  });
+  it(
+    '[T-1413] the nested op and the aliased op are migrated through their own names (valid)',
+    async () => {
+      const { errors, first } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(nestedText(first)).toContain('{ use: use2 }');
+      expect(nestedText(first)).toContain('const exit = await use2(settle(poll));');
+      expect(first).toContain('const exit = await step(settle(poll));');
+      expect(first).toContain('await clock.advance(2_000);');
+      expect(first).toContain('const items = memo(');
+      expect(first).not.toContain('Effect.exit');
+      expect(first).not.toContain('Exit.isFailure');
+      expect(first).not.toContain('TestClock.adjust');
+      expect(first).not.toContain('Cache.make');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1413] a second run changes nothing (idempotent)', async () => {
     const { first, second } = await migrated();

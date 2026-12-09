@@ -1,0 +1,245 @@
+import type { MessageTable } from './catalogue-constants.ts';
+
+export const MESSAGE_CONTRACTS_A: MessageTable = {
+  'kernel-boundary': {
+    rawCatch: [
+      'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
+      'read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+    ],
+    promiseCatch: [
+      '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
+      'remove the handler, pass the call that returns the promise to `airlock` in `src/airlocks/`, and map its error in the `classify` option',
+    ],
+    cancellationGraph: [
+      '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+      'use `ctx.signal`, or bound the work with `timeout`',
+    ],
+    hostScheduler: [
+      '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+      'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+    ],
+  },
+  'no-raw-throw': {
+    rawThrow: [
+      'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
+      'return the failure with `fail` in an op; for a bug, a broken argument contract or a rethrow, write `return panic(new RangeError(...))` or `return panic(thrown)`; for a branch that cannot happen, call `unreachable()`',
+    ],
+  },
+  'no-weakmap-side-table': {
+    sideTable: [
+      'a module-level `new {{name}}` is a side table: it is module state, and a second copy of the package or another realm does not share it (DL-226)',
+      "put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first",
+    ],
+    disableWithoutDecision: [
+      'this directive turns `no-weakmap-side-table` off without an owner decision id',
+      'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+    ],
+  },
+  'no-conflicting-dep-names': {
+    inconsistentDepName: [
+      'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
+      'Use one name for the dependency in every op',
+    ],
+  },
+  'core-mcwa-only': {
+    nonMcwaGlobal: [
+      '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
+      'use the listed web API, or move the code out of core',
+    ],
+    nonMcwaImport: [
+      '`{{source}}` is a Node module, which core must not import',
+      'use a web API, or move the code out of core',
+    ],
+  },
+  'loop-checks-signal': {
+    loopIgnoresSignal: [
+      'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
+      'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+    ],
+    throwIfAborted: [
+      'Check the run signal at the start of each pass',
+      'Add `<signal>.throwIfAborted();` as the first statement of the loop body',
+    ],
+  },
+  'max-wrapper-depth': {
+    wrapperTooDeep: [
+      'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
+      'name the inner step as a constant, then wrap that constant',
+    ],
+    extractInner: [
+      'The inner wrappers can be a constant of their own',
+      'move them into `const {{name}}` and wrap that constant',
+    ],
+  },
+  'name-your-ops': {
+    unnamedOp: [
+      'An op is defined without a name, so its span, its stack frame and `liveOps` cannot say which op it is',
+      "name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span",
+    ],
+    nameFromBinding: [
+      'The constant that holds the op already has a good name',
+      'use `{{name}}` as the name of the op',
+    ],
+  },
+  'no-ambient-clock': {
+    ambientClock: [
+      '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
+      'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+    ],
+    useNow: [
+      'The op context has a clock that tests can control',
+      'Use `now()` from the op context',
+    ],
+    useRandom: [
+      'The op context has a random source that tests can seed',
+      'Use `random()` from the op context',
+    ],
+  },
+  'no-ambient-deps': {
+    ambientDep: [
+      'An op reads `{{name}}`, a global or module-level singleton, instead of its deps, so the compiler cannot see the dependency',
+      "add it to the app's `deps.ts` and to the op's declared deps and read it from `deps`",
+    ],
+  },
+  'no-catch-all-in-op': {
+    catchAllToFailure: [
+      'A bare `catch` turns every error, including defects, into a typed failure',
+      'use `recover` and list the error names you handle; let defects pass through',
+    ],
+    narrowByName: ['This catch handles every error', 'add a check on `name` and rethrow the rest'],
+  },
+  'no-detached-work': {
+    detachedWork: [
+      'Work is started outside the structured scope (`queueMicrotask`, `setTimeout` or `setImmediate` callbacks that call ops, `void run(...)`), so nobody waits for it or cancels it',
+      'Use `s.spawn` inside a scope',
+    ],
+  },
+  'no-dynamic-span-name': {
+    dynamicSpanName: [
+      'A span name is built at run time, so cardinality explodes in the tracing backend',
+      'use a literal name and put ids in `attributes`',
+    ],
+  },
+  'no-empty': {
+    found: [
+      'A block is empty; an empty `catch` swallows the error and the outcome is lost',
+      'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
+    ],
+  },
+  'no-escaping-lease-value': {
+    escapingLeaseValue: [
+      '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
+      'Keep every use inside the lease block',
+    ],
+  },
+  'no-floating-spawn': {
+    escapingScope: [
+      '`s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it',
+      'Spawn only inside the `scope` callback and keep `s` local',
+    ],
+  },
+  'no-generic-error': {
+    genericError: [
+      'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
+      "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+    ],
+  },
+  'no-comments': {
+    comment: [
+      'This comment is not a workaround link or a tool directive, and our code carries no other comments',
+      'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+    ],
+    workaroundTarget: [
+      'This workaround comment is not exactly "workaround: <https URL or #issue>"',
+      'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+    ],
+    directiveReason: [
+      'This tool directive gives no reason',
+      'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+    ],
+    docNotPublic: [
+      'This doc comment is not on an exported declaration of the public entry',
+      'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+    ],
+    docShape: [
+      'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
+      'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+    ],
+  },
+  'no-handle-in-op-body': {
+    handleInOpBody: [
+      '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
+      'Create it once in a `wire` factory or at module level',
+    ],
+  },
+  'no-ignored-outcome': {
+    ignoredOutcome: [
+      'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
+      'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
+    ],
+    expectOk: [
+      'A test drops the result of `run` or `settle`',
+      'wrap the awaited call in `expectOk(...)`',
+    ],
+  },
+  'no-instanceof-failure': {
+    instanceofFailure: [
+      '`instanceof` on a tagged failure breaks when the failure crossed a process or a second package copy',
+      "compare `e.name === 'Name'`",
+    ],
+  },
+  'no-leaked-secret': {
+    leakedSecret: [
+      '`reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret',
+      'call `reveal` only at the last step, at the boundary that needs the raw value',
+    ],
+    revealOutsideBoundary: [
+      '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
+      'move the call into one of the boundary modules',
+    ],
+  },
+  'no-leaky-failure-body': {
+    leakyFailureBody: [
+      'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
+      'write a mapper that picks the public fields',
+    ],
+  },
+  'no-manual-release': {
+    manualRelease: [
+      '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
+      'Declare it with `using` or `await using` and let the scope release it',
+    ],
+    removeManualRelease: [
+      'The block that declares the binding already releases it',
+      'Delete the manual call',
+    ],
+  },
+  'no-nonexhaustive-switch': {
+    nonExhaustiveSwitch: [
+      "A `switch` on an error's `name` or on `kind` has no exhaustive default, so a new failure falls through silently",
+      'add `default: return x satisfies never;`',
+    ],
+  },
+  'no-orphan-promise': {
+    orphanPromise: [
+      'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
+      'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+    ],
+  },
+  'no-platform-duplicate': {
+    platformDuplicate: [
+      '`{{name}}` from `{{module}}` duplicates a function the platform already has',
+      'use `{{platform}}`',
+    ],
+  },
+  'no-promise-all-in-op': {
+    promiseCombinator: [
+      '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
+      'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+    ],
+    useCombinator: [
+      'Run the ops through the core combinator instead of the `Promise` one',
+      'Replace the call with `use(<combinator>([...]))` of the matching core combinator',
+    ],
+  },
+};

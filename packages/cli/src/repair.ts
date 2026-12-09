@@ -1,31 +1,31 @@
 import { createRequire } from 'node:module';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { NamedError, panic } from '@better-effect/core';
+import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
 import type { ExecResult, Ports } from './ports.ts';
-import { fixSpecs, fixUnknownFailure } from './repair-fixes.ts';
+import { undeclaredUsesByFile } from './repair-analysis.ts';
+import type { FileUses } from './repair-analysis.ts';
+import { fixUnknownFailure } from './repair-fixes.ts';
 import type { FixContext } from './repair-fixes.ts';
+import { widenSpecsForUses } from './repair-use-fixes.ts';
 import type { ProjectInfo, TsDiagnostic } from './types.ts';
 
-/** Upper bound of repair rounds. */
 export const MAX_REPAIR_ROUNDS = 5;
 
-/** Outcome of the repair loop. */
 export interface RepairResult {
-  /** Rounds in which at least one fix was written. */
   readonly rounds: number;
-  /** Files rewritten by the loop, relative to the project root. */
   readonly changedFiles: readonly string[];
-  /** Diagnostics still present after the last round; empty means the project type-checks. */
   readonly remaining: readonly TsDiagnostic[];
-  /** Sites rewritten with the catch-all `UnknownFailure` classifier after the rounds ran out. */
   readonly unknownFailureSites: readonly { readonly file: string; readonly line: number }[];
-  /** 0 when clean, 3 (TYPE_ERRORS) when diagnostics remain. */
   readonly exitCode: 0 | 3;
 }
 
-const DIAGNOSTIC = /^(.+)\((\d+),(\d+)\): error TS(\d+): (.*)$/;
+const DIAGNOSTIC: RegExp = Object.freeze(/^(.+)\((\d+),(\d+)\): error TS(\d+): (.*)$/);
+const BYTE_ORDER_MARK = '\uFEFF';
 
-/** Parses `tsc --noEmit` output (`file(line,col): error TSnnnn: text`, continuation lines included). */
+class TscFailedError extends NamedError('TscFailedError')<{ readonly message: string }> {}
+
 export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   const found: TsDiagnostic[] = [];
   let open = false;
@@ -51,48 +51,44 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   return found;
 }
 
-/** The project's own `tsc` entry when it resolves, else the compiler this CLI runs with. */
-export function tscCommand(cwd: string): { command: string; args: readonly string[] } {
-  const roots = [join(cwd, 'package.json'), import.meta.url];
-  for (const root of roots) {
-    try {
-      const entry = createRequire(root).resolve('typescript/bin/tsc');
-      return { command: process.execPath, args: [entry] };
-    } catch {
-      continue;
-    }
+export async function tscCommand(
+  cwd: string,
+): Promise<{ readonly command: string; readonly args: readonly string[] }> {
+  for (const root of [join(cwd, 'package.json'), import.meta.url]) {
+    const entry = await attempt(() =>
+      join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
+    );
+    if (entry.ok) return { command: process.execPath, args: [entry.value] };
   }
   return { command: 'tsc', args: [] };
 }
 
-/** Runs tsc once on the project and parses its diagnostics. */
-export const runTsc: (
+export async function runTsc(
   project: Pick<ProjectInfo, 'cwd' | 'tsconfig'>,
   ports: Pick<Ports, 'exec'>,
-) => Promise<{
-  readonly result: ExecResult;
-  readonly diagnostics: readonly TsDiagnostic[];
-}> = async (project, ports) => {
-  const { command, args } = tscCommand(project.cwd);
+): Promise<{ readonly result: ExecResult; readonly diagnostics: readonly TsDiagnostic[] }> {
+  const { command, args } = await tscCommand(project.cwd);
   const result = await ports.exec.run(
     command,
     [...args, '--noEmit', '--pretty', 'false', '-p', project.tsconfig],
     project.cwd,
   );
   return { result, diagnostics: parseTscOutput(`${result.stdout}\n${result.stderr}`) };
-};
+}
 
 async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly TsDiagnostic[]> {
   const { result, diagnostics } = await runTsc(project, ports);
   if (result.code !== 0 && diagnostics.length === 0) {
-    throw new Error(
-      `tsc failed with exit code ${String(result.code)}: ${`${result.stdout}${result.stderr}`.trim()}`,
+    const output = `${result.stdout}${result.stderr}`.trim();
+    return panic(
+      new TscFailedError({
+        message: `tsc failed with exit code ${String(result.code)}: ${output}`,
+      }),
     );
   }
   return diagnostics;
 }
 
-/** Project-relative path with `/` separators of a diagnostic's file. */
 function relativeFile(project: ProjectInfo, file: string): string {
   return (isAbsolute(file) && !/^[A-Za-z]:\\/.test(file) ? relative(project.cwd, file) : file)
     .split(sep)
@@ -113,7 +109,6 @@ function groupByFile(
 
 type Rewriter = (file: string, fix: (source: string) => string | undefined) => Promise<boolean>;
 
-/** Reads, fixes and atomically writes one project file; records it as changed when the fix produced text. */
 function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rewriter {
   return async (file, fix) => {
     const path = join(project.cwd, file);
@@ -129,7 +124,16 @@ function fixContextOf(project: ProjectInfo, file: string): FixContext {
   return { file, importStyle: project.importStyle, extension: project.extension };
 }
 
-/** Widens op specs round by round until the project type-checks, nothing was written, or `maxRounds` ran. */
+function widening(found: FileUses, context: FixContext): (source: string) => string | undefined {
+  return (source) => {
+    const marked = source.startsWith(BYTE_ORDER_MARK);
+    const unmarked = marked ? source.slice(BYTE_ORDER_MARK.length) : source;
+    if (unmarked !== found.source.text) return undefined;
+    const next = widenSpecsForUses(found.source, found.uses, context);
+    return next === undefined || !marked ? next : `${BYTE_ORDER_MARK}${next}`;
+  };
+}
+
 async function widenRounds(
   project: ProjectInfo,
   ports: Ports,
@@ -140,10 +144,9 @@ async function widenRounds(
   let diagnostics = await typeCheck(project, ports);
   while (diagnostics.length > 0 && rounds < maxRounds) {
     let wrote = false;
-    for (const [file, group] of groupByFile(project, diagnostics)) {
-      const fix = (source: string): string | undefined =>
-        fixSpecs(source, group, fixContextOf(project, file));
-      if (await rewrite(file, fix)) wrote = true;
+    const files = [...groupByFile(project, diagnostics).keys()];
+    for (const [file, found] of undeclaredUsesByFile(project, files)) {
+      if (await rewrite(file, widening(found, fixContextOf(project, file)))) wrote = true;
     }
     if (!wrote) break;
     rounds += 1;
@@ -152,7 +155,6 @@ async function widenRounds(
   return { rounds, diagnostics };
 }
 
-/** Rewrites the classify arrows left as `unknown` to `UnknownFailure`; re-checks when any site was rewritten. */
 async function rewriteUnknownFailures(
   project: ProjectInfo,
   ports: Ports,
@@ -174,7 +176,6 @@ async function rewriteUnknownFailures(
   return { sites, diagnostics: sites.length > 0 ? await typeCheck(project, ports) : diagnostics };
 }
 
-/** Type-checks, widens declared failures and deps from the diagnostics, repeats up to `maxRounds`. */
 export async function repairLoop(
   project: ProjectInfo,
   ports: Ports,
@@ -191,7 +192,7 @@ export async function repairLoop(
   const unknown = await rewriteUnknownFailures(project, ports, rewrite, widened.diagnostics);
   return {
     rounds: widened.rounds,
-    changedFiles: [...changed].sort(),
+    changedFiles: [...changed].toSorted(),
     remaining: unknown.diagnostics,
     unknownFailureSites: unknown.sites,
     exitCode: unknown.diagnostics.length === 0 ? 0 : 3,

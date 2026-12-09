@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
@@ -5,9 +6,6 @@ import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnsafeTransientRule } from '../../src/rules/no-unsafe-transient.ts';
 
-// The rule is syntax-only with no fix and no suggestion (`output: null`). The feature shows each source without
-// its import line (Background): every case prepends it (`head`; imports that belong to a scenario are part of
-// the head too), and the expected positions are located in the body text by `entry`, shifted by the head length.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEAD = ["import { airlock } from '@better-effect/core';"];
@@ -33,10 +31,9 @@ function invalid1(
   };
 }
 
-/** 1-based position of the first whole-word `name` at or after the first `transient` of the body. */
 function entry(body: readonly string[], name: string, id: Id = 'transientUnjustified'): Expect {
   const first = body.findIndex((row) => row.includes('transient') && !row.includes('transient ='));
-  if (first < 0) throw new Error('no transient list in body');
+  if (first < 0) return panic(new Error('no transient list in body'));
   for (let index = first; index < body.length; index += 1) {
     const row = body[index] ?? '';
     const mark = index === first ? row.indexOf('transient') : -1;
@@ -46,7 +43,7 @@ function entry(body: readonly string[], name: string, id: Id = 'transientUnjusti
       .search(new RegExp(`(?<![\\w$])${name.replace(/\./g, '\\.')}(?![\\w$])`));
     if (found >= 0) return [id, index + 1, from + found + 1];
   }
-  throw new Error(`entry not found: ${name}`);
+  return panic(new Error(`entry not found: ${name}`));
 }
 
 const err = (name: string): string => `class ${name} extends Error {}`;
@@ -189,7 +186,7 @@ const invalid: InvalidCase[] = [
     ['transientNotLiteral', 1, shorthandBody.join('').indexOf('transient }') + 1],
   ]),
   invalid1('a spread element inside the list is not a literal entry', spreadBody, [
-    ['transientNotLiteral', 1, (spreadBody[0] as string).indexOf('...common') + 1],
+    ['transientNotLiteral', 1, (spreadBody[0] ?? '').indexOf('...common') + 1],
   ]),
   one(
     'as const around a literal list is looked through',

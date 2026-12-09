@@ -1,0 +1,309 @@
+/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
+import { panic } from './panic.ts';
+import { REAL_CLOCK, checkMs } from './internal/context.ts';
+import { TimeoutLimitError } from './named-error.ts';
+import type { Result } from './result.ts';
+import { run } from './run.ts';
+import type { Op } from './types.ts';
+
+export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
+
+export interface MainOptions<A, E, R> {
+  readonly deps?: R;
+  readonly exitCode?: (failure: E) => number;
+  readonly report?: false | ((result: Result<A, E>) => void);
+  readonly onShutdown?: () => void | PromiseLike<void>;
+  readonly exitTimeout?: number;
+  readonly signals?: readonly MainSignal[];
+}
+
+export type MainArgs<A, E, R> = {} extends R
+  ? [options?: MainOptions<A, E, R>]
+  : [options: MainOptions<A, E, R> & { readonly deps: R }];
+
+export const DEFAULT_SIGNALS: readonly MainSignal[] = Object.freeze<MainSignal[]>([
+  'SIGINT',
+  'SIGTERM',
+]);
+
+export const DEFAULT_EXIT_TIMEOUT = 10_000;
+
+const SIGNAL_NUMBERS: Readonly<Record<MainSignal, number>> = Object.freeze({
+  SIGHUP: 1,
+  SIGINT: 2,
+  SIGQUIT: 3,
+  SIGTERM: 15,
+  SIGBREAK: 21,
+});
+
+const SIGNAL_EXIT_BASE = 128;
+const FAILURE_EXIT_CODE = 1;
+const LARGEST_EXIT_CODE = 255;
+const EXIT_TIMEOUT_MESSAGE = 'runMain: exitTimeout must be 0 or more milliseconds';
+const NO_PROCESS_MESSAGE = 'runMain: this runtime has no process object';
+const EXIT_CODE_MESSAGE = 'runMain: exitCode must return a whole number from 0 to 255';
+
+interface HostProcess {
+  exitCode?: number | string | null | undefined;
+  on(event: string, listener: () => void): unknown;
+  off(event: string, listener: () => void): unknown;
+  exit(code?: number): unknown;
+}
+
+type Attempt<T> =
+  | { readonly done: true; readonly value: T }
+  | { readonly done: false; readonly thrown: unknown };
+
+type Bounded<T> = { readonly late: false; readonly value: T } | { readonly late: true };
+
+interface Listening {
+  readonly signal: AbortSignal;
+  readonly received: readonly MainSignal[];
+  readonly arrival: Promise<undefined>;
+  readonly release: () => void;
+}
+
+function isHostProcess(value: unknown): value is HostProcess {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'on') === 'function' &&
+    typeof Reflect.get(value, 'off') === 'function' &&
+    typeof Reflect.get(value, 'exit') === 'function'
+  );
+}
+
+function currentHost(): HostProcess {
+  const candidate: unknown = Reflect.get(globalThis, 'process');
+  if (!isHostProcess(candidate)) {
+    return panic(new TypeError(NO_PROCESS_MESSAGE));
+  }
+  return candidate;
+}
+
+function textOf(value: unknown): string {
+  if (value instanceof Error) {
+    return value.stack ?? `${value.name}: ${value.message}`;
+  }
+  try {
+    return String(value);
+  } catch {
+    return 'a value that cannot be printed';
+  }
+}
+
+function print(value: unknown): void {
+  // eslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
+  console.error(textOf(value));
+}
+
+function guardedCode<T>(call: () => T): Attempt<T> {
+  try {
+    return { done: true, value: call() };
+  } catch (thrown) {
+    return { done: false, thrown };
+  }
+}
+
+async function afterStep(step: () => unknown): Promise<Attempt<void>> {
+  try {
+    await step();
+    return { done: true, value: undefined };
+  } catch (thrown) {
+    return { done: false, thrown };
+  }
+}
+
+async function dispose(deps: unknown): Promise<void> {
+  if (typeof deps !== 'object' || deps === null) {
+    return;
+  }
+  const asyncDispose: unknown = Reflect.get(deps, Symbol.asyncDispose);
+  if (typeof asyncDispose === 'function') {
+    await Reflect.apply(asyncDispose, deps, []);
+    return;
+  }
+  const syncDispose: unknown = Reflect.get(deps, Symbol.dispose);
+  if (typeof syncDispose === 'function') {
+    Reflect.apply(syncDispose, deps, []);
+  }
+}
+
+function defectOf<A, E>(defect: unknown): Result<A, E> {
+  return { kind: 'defect', defect };
+}
+
+async function shutdown<A, E>(
+  running: Promise<Result<A, E>>,
+  onShutdown: MainOptions<A, E, object>['onShutdown'],
+  deps: unknown,
+): Promise<Result<A, E>> {
+  const ended = await running;
+  const hook = await afterStep(async () => onShutdown?.());
+  const disposal = await afterStep(async () => dispose(deps));
+  if (!hook.done) {
+    return defectOf(hook.thrown);
+  }
+  return disposal.done ? ended : defectOf(disposal.thrown);
+}
+
+async function finished<T>(work: Promise<T>): Promise<Bounded<T>> {
+  return { late: false, value: await work };
+}
+
+async function elapsed(ms: number, signal: AbortSignal): Promise<Bounded<never>> {
+  await afterStep(async () => REAL_CLOCK.sleep(ms, { signal }));
+  return { late: true };
+}
+
+async function within<T>(ms: number, work: Promise<T>): Promise<Bounded<T>> {
+  const timer = new AbortController();
+  try {
+    return await Promise.race([finished(work), elapsed(ms, timer.signal)]);
+  } finally {
+    timer.abort();
+  }
+}
+
+function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
+  const controller = new AbortController();
+  const arrival = Promise.withResolvers<undefined>();
+  const received: MainSignal[] = [];
+  const installed: (readonly [MainSignal, () => void])[] = [];
+  const release = (): void => {
+    for (const [name, listener] of installed.splice(0)) {
+      host.off(name, listener);
+    }
+  };
+  try {
+    for (const name of names) {
+      const listener = (): void => {
+        received.push(name);
+        controller.abort(new DOMException(`runMain: received ${name}`, 'AbortError'));
+        arrival.resolve(undefined);
+      };
+      host.on(name, listener);
+      installed.push([name, listener]);
+    }
+  } catch (thrown) {
+    release();
+    return panic(thrown);
+  }
+  return { signal: controller.signal, received, arrival: arrival.promise, release };
+}
+
+function mappedCode<E>(error: E, exitCode: ((failure: E) => number) | undefined): number {
+  if (exitCode === undefined) {
+    return FAILURE_EXIT_CODE;
+  }
+  const mapped = guardedCode(() => exitCode(error));
+  if (!mapped.done) {
+    print(mapped.thrown);
+    return FAILURE_EXIT_CODE;
+  }
+  const code = mapped.value;
+  if (Number.isInteger(code) && code >= 0 && code <= LARGEST_EXIT_CODE) {
+    return code;
+  }
+  print(new RangeError(`${EXIT_CODE_MESSAGE}, got ${String(code)}`));
+  return FAILURE_EXIT_CODE;
+}
+
+function exitCodeOf<A, E>(
+  result: Result<A, E>,
+  exitCode: ((failure: E) => number) | undefined,
+  signal: MainSignal | undefined,
+): number {
+  switch (result.kind) {
+    case 'ok':
+      return 0;
+    case 'failure':
+      return mappedCode(result.error, exitCode);
+    case 'defect':
+      return FAILURE_EXIT_CODE;
+    case 'aborted':
+      return signal === undefined ? FAILURE_EXIT_CODE : SIGNAL_EXIT_BASE + SIGNAL_NUMBERS[signal];
+    default:
+      return result satisfies never;
+  }
+}
+
+function printResult<A, E>(result: Result<A, E>): void {
+  if (result.kind === 'failure') {
+    print(result.error);
+  } else if (result.kind === 'defect') {
+    print(result.defect);
+  }
+}
+
+function reportOf<A, E>(
+  result: Result<A, E>,
+  report: MainOptions<A, E, unknown>['report'],
+): boolean {
+  if (report === false) {
+    return true;
+  }
+  if (report === undefined) {
+    printResult(result);
+    return true;
+  }
+  const reported = guardedCode(() => {
+    report(result);
+  });
+  if (!reported.done) {
+    print(reported.thrown);
+  }
+  return reported.done;
+}
+
+async function boundedShutdown<A, E>(
+  main: Op<A, E, object>,
+  options: MainOptions<A, E, object>,
+  exitTimeout: number,
+  listening: Listening,
+): Promise<Bounded<Result<A, E>>> {
+  try {
+    const running = run(main, options.deps ?? {}, { signal: listening.signal });
+    await Promise.race([running, listening.arrival]);
+    return await within(exitTimeout, shutdown(running, options.onShutdown, options.deps));
+  } finally {
+    listening.release();
+  }
+}
+
+async function supervise<A, E>(
+  host: HostProcess,
+  main: Op<A, E, object>,
+  options: MainOptions<A, E, object>,
+  exitTimeout: number,
+): Promise<void> {
+  const listening = listen(host, options.signals ?? DEFAULT_SIGNALS);
+  const bounded = await boundedShutdown(main, options, exitTimeout, listening);
+  const result = bounded.late
+    ? defectOf<A, E>(new TimeoutLimitError({ ms: exitTimeout }))
+    : bounded.value;
+  const code = exitCodeOf(result, options.exitCode, listening.received[0]);
+  const reported = reportOf(result, options.report);
+  host.exitCode = reported ? code : FAILURE_EXIT_CODE;
+  if (bounded.late) {
+    host.exit(host.exitCode);
+  }
+}
+
+function crashed(host: HostProcess, thrown: unknown): void {
+  print(thrown);
+  host.exitCode = FAILURE_EXIT_CODE;
+}
+
+export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+export function runMain(
+  main: Op<unknown, unknown, object>,
+  options: MainOptions<unknown, unknown, object> = {},
+): void {
+  const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
+  checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
+  const host = currentHost();
+  supervise(host, main, options, exitTimeout).catch((thrown: unknown) => {
+    crashed(host, thrown);
+  });
+}

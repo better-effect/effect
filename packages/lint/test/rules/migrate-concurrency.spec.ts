@@ -3,9 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { migrateConcurrencyRule } from '../../src/rules/migrate-concurrency.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Duration, Effect, Fiber } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -30,7 +27,7 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: `${ms} millis`, orElse: () => Effect.succeed('timeout') });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader("timeout(send, ms, { orElse: () => 'timeout' });"),
+    output: withHeader("timeout(send, ms, { orElse: () => op()(async () => 'timeout') });"),
   },
   {
     name: '[migrate-concurrency] timeoutOrElse with a template duration in seconds',
@@ -38,10 +35,10 @@ const invalid: InvalidCase[] = [
       'Effect.timeoutOrElse(send, { duration: `${secs} seconds`, orElse: () => Effect.succeed(null) });',
     ),
     errors: [report('autoTimeout')],
-    output: withHeader('timeout(send, secs * 1_000, { orElse: () => null });'),
+    output: withHeader('timeout(send, secs * 1_000, { orElse: () => op()(async () => null) });'),
   },
   {
-    name: '[migrate-concurrency] timeoutOrElse whose fallback is an already migrated op call',
+    name: '[migrate-concurrency] [regression] timeoutOrElse whose fallback is an already migrated op call',
     code: withHeader(
       "Effect.timeoutOrElse(send, { duration: 5000, orElse: () => op()(async () => 'timeout') });",
     ),
@@ -108,7 +105,9 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: Duration.millis(ms), orElse: () => Effect.succeed({ status: 0, error: 'timeout' }) });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader("timeout(send, ms, { orElse: () => ({ status: 0, error: 'timeout' }) });"),
+    output: withHeader(
+      "timeout(send, ms, { orElse: () => op()(async () => ({ status: 0, error: 'timeout' })) });",
+    ),
   },
   {
     name: '[migrate-concurrency] timeoutOrElse with a simple string duration',
@@ -116,7 +115,7 @@ const invalid: InvalidCase[] = [
       "Effect.timeoutOrElse(send, { duration: '5 seconds', orElse: () => Effect.succeed(null) });",
     ),
     errors: [report('autoTimeout')],
-    output: withHeader('timeout(send, 5_000, { orElse: () => null });'),
+    output: withHeader('timeout(send, 5_000, { orElse: () => op()(async () => null) });'),
   },
   {
     name: '[migrate-concurrency] timeout becomes timeout with milliseconds (the failure type gains TimeoutLimitError)',
@@ -283,8 +282,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-// Typed mode (ESLint with projectService only; oxlint has no type information, D-YE-01): the checker says
-// the iterable is not an array, so the fix spreads it.
 const typedInvalid: InvalidCase[] = [
   {
     name: '[migrate-concurrency] typed hosts spread a non-array iterable',

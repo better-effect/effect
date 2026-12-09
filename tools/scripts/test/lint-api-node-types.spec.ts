@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { SOURCE_CONDITION, publicEntries, readPublicApi } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const READER_URL = pathToFileURL(path.resolve(import.meta.dirname, '../lint-api.ts')).href;
@@ -28,7 +29,7 @@ function nodeFixture(): string {
 }
 
 function readApi(root: string): PublicApi {
-  return readPublicApi(root, publicEntries(root));
+  return readPublicApi(root, publicEntries(root), SOURCES);
 }
 
 function diagnosticsOf({ root, program }: PublicApi): readonly string[] {
@@ -91,7 +92,7 @@ describe('lint:api Node types', () => {
   it(
     '[NT-01] the program over the repository has no diagnostic (valid)',
     () => {
-      expect(diagnosticsOf(readApi(REPO_ROOT))).toEqual([]);
+      expect(diagnosticsOf(readApi(REPO_ROOT))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -100,9 +101,9 @@ describe('lint:api Node types', () => {
     '[NT-02] a written Node type is read as that type (valid)',
     () => {
       const api = readApi(nodeFixture());
-      expect(returnOf(api, 'raw')).toEqual({ typeName: 'Buffer', isAny: false });
-      expect(returnOf(api, 'pipe')).toEqual({ typeName: 'Readable', isAny: false });
-      expect(diagnosticsOf(api)).toEqual([]);
+      expect(returnOf(api, 'raw')).toStrictEqual({ typeName: 'Buffer', isAny: false });
+      expect(returnOf(api, 'pipe')).toStrictEqual({ typeName: 'Readable', isAny: false });
+      expect(diagnosticsOf(api)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -122,7 +123,7 @@ describe('lint:api Node types', () => {
     () => {
       const report = readFromInside(nodeFixture());
       expect(String(field(report, 'typeText'))).toMatch(BUFFER_TYPE);
-      expect(field(report, 'codes')).toEqual([]);
+      expect(field(report, 'codes')).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );

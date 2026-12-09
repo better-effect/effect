@@ -1,4 +1,16 @@
 import ts from 'typescript';
+import {
+  isClassDeclaration,
+  isClassLike,
+  isComputedPropertyName,
+  isFunctionDeclaration,
+  isFunctionLike,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isTypeAliasDeclaration,
+  isTypeReferenceNode,
+  isVariableDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
@@ -66,7 +78,7 @@ function typeOf(checker: ts.TypeChecker, symbol: ts.Symbol): ts.Type {
 
 function isConstant(declaration: ts.Declaration | undefined): boolean {
   if (declaration === undefined) return false;
-  if (!ts.isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
+  if (!isVariableDeclaration(declaration) && !ts.isBindingElement(declaration)) return false;
   return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
 }
 
@@ -126,12 +138,12 @@ function exportName(
 
 function isNamedOwner(node: ts.Node): node is NamedOwner {
   const owns =
-    ts.isInterfaceDeclaration(node) ||
-    ts.isTypeAliasDeclaration(node) ||
-    ts.isClassDeclaration(node) ||
-    ts.isVariableDeclaration(node) ||
-    ts.isFunctionDeclaration(node);
-  return owns && node.name !== undefined && ts.isIdentifier(node.name);
+    isInterfaceDeclaration(node) ||
+    isTypeAliasDeclaration(node) ||
+    isClassDeclaration(node) ||
+    isVariableDeclaration(node) ||
+    isFunctionDeclaration(node);
+  return owns && node.name !== undefined && isIdentifier(node.name);
 }
 
 function isValueData(declaration: ts.Declaration): boolean {
@@ -140,20 +152,20 @@ function isValueData(declaration: ts.Declaration): boolean {
   const holder = ts.findAncestor(
     declaration.parent,
     (node) =>
-      ts.isVariableDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isClassLike(node) ||
-      ts.isFunctionLike(node),
+      isVariableDeclaration(node) ||
+      isInterfaceDeclaration(node) ||
+      isTypeAliasDeclaration(node) ||
+      isClassLike(node) ||
+      isFunctionLike(node),
   );
-  return holder !== undefined && ts.isVariableDeclaration(holder);
+  return holder !== undefined && isVariableDeclaration(holder);
 }
 
 function isConstAsserted(declaration: ts.Declaration): boolean {
   const literal = declaration.parent;
   if (!ts.isObjectLiteralExpression(literal) || !ts.isAsExpression(literal.parent)) return false;
   const { type } = literal.parent;
-  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return false;
+  if (!isTypeReferenceNode(type) || !isIdentifier(type.typeName)) return false;
   return type.typeName.text === CONST_ASSERTION;
 }
 
@@ -174,7 +186,7 @@ function memberCasing(declaration: ts.Declaration, type: ts.Type): Casing {
 function isJudged(root: string, declaration: ts.Declaration): boolean {
   if (!isOurs(root, declaration) || isHidden(declaration)) return false;
   const name = ts.getNameOfDeclaration(declaration);
-  return name === undefined || !(ts.isPrivateIdentifier(name) || ts.isComputedPropertyName(name));
+  return name === undefined || !(ts.isPrivateIdentifier(name) || isComputedPropertyName(name));
 }
 
 function memberNames(reader: Reader, member: ts.Symbol, binding: Binding): readonly Listed[] {

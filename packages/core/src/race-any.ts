@@ -1,28 +1,26 @@
-import { endWith, isAborted, ok, op, reportEnding, scope, settle } from '@better-effect/kernel';
-import { invoke } from '@better-effect/kernel/internal';
+import { ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
+import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   DepsOfAll,
-  EndingKind,
   ErrorOf,
-  ObservedEnding,
   Op,
   OpResult,
   Result,
   RunContext,
+  RunnableOp,
   Scope,
   SpawnOptions,
   Task,
   ValueOf,
 } from '@better-effect/kernel';
-import { refuseEmptyRace } from './airlocks/race-any.ts';
 
-export { EMPTY_RACE_MESSAGE } from './airlocks/race-any.ts';
+export const EMPTY_RACE_MESSAGE = 'race and any need at least one op';
 
 export const LOSER_ABORT_MESSAGE = 'a competing op has already decided the race';
 export const START_SETTLE_TURNS = 8;
 
-type AnyRun = Op<unknown, unknown, unknown>;
 type Mode = 'race' | 'any';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -34,7 +32,7 @@ async function settleTurns(): Promise<void> {
   }
 }
 
-function isList(input: Iterable<AnyRun>): input is readonly AnyRun[] {
+function isList(input: Iterable<RunnableOp>): input is readonly RunnableOp[] {
   return Array.isArray(input);
 }
 
@@ -66,7 +64,7 @@ function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEndi
 
 function newRace(
   mode: Mode,
-  input: Iterable<AnyRun>,
+  input: Iterable<RunnableOp>,
   ctx: RunContext | undefined,
   caller: AbortSignal | undefined,
 ): (racers: Racers) => Promise<Verdict> {
@@ -131,7 +129,7 @@ function newRace(
     live.delete(racer);
     onEnded(outcome.kind === 'ok' ? outcome.value : outcome);
   };
-  const launch = (racers: Racers, target: AnyRun): boolean => {
+  const launch = (racers: Racers, target: RunnableOp): boolean => {
     if (stopped()) {
       return false;
     }
@@ -142,10 +140,10 @@ function newRace(
     return true;
   };
   const pull = async (
-    iterator: Iterator<AnyRun>,
-  ): Promise<IteratorYieldResult<AnyRun> | undefined> => {
+    iterator: Iterator<RunnableOp>,
+  ): Promise<IteratorYieldResult<RunnableOp> | undefined> => {
     const pulled = await invoke(
-      settle(op('race-input')(() => Promise.resolve(iterator.next()))),
+      settle(op('race-input')(async () => Promise.resolve(iterator.next()))),
       {},
       {},
     );
@@ -157,7 +155,7 @@ function newRace(
     }
     return settled.value.done === true ? undefined : settled.value;
   };
-  const driveList = async (racers: Racers, targets: readonly AnyRun[]): Promise<void> => {
+  const driveList = async (racers: Racers, targets: readonly RunnableOp[]): Promise<void> => {
     for (const target of targets) {
       if (started > 0 && mode === 'race') {
         await settleTurns();
@@ -167,7 +165,7 @@ function newRace(
       }
     }
   };
-  const driveIterator = async (racers: Racers, iterator: Iterator<AnyRun>): Promise<void> => {
+  const driveIterator = async (racers: Racers, iterator: Iterator<RunnableOp>): Promise<void> => {
     for (let step = await pull(iterator); step !== undefined; step = await pull(iterator)) {
       if (started > 0 && mode === 'race') {
         await settleTurns();
@@ -197,7 +195,7 @@ function newRace(
   return async (racers) => {
     await drive(racers);
     if (started === 0 && endings.length === 0 && !isAborted(caller)) {
-      refuseEmptyRace();
+      panic(new RangeError(EMPTY_RACE_MESSAGE));
     }
     await Promise.all(watchers);
     return conclude();
@@ -206,7 +204,7 @@ function newRace(
 
 async function runRace(
   mode: Mode,
-  input: Iterable<AnyRun>,
+  input: Iterable<RunnableOp>,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Verdict> {
@@ -224,14 +222,14 @@ export function race<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function race(ops: unknown): Op<unknown, unknown, never> {
-  return (deps: unknown, ctx?: RunContext) => runRace('race', ops as Iterable<AnyRun>, deps, ctx);
+export function race(ops: Iterable<RunnableOp>): AnyOp {
+  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
 }
 
 export function any<const T extends readonly AnyOp[]>(
   ops: T,
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
-export function any(ops: unknown): Op<unknown, unknown, never> {
-  return (deps: unknown, ctx?: RunContext) => runRace('any', ops as Iterable<AnyRun>, deps, ctx);
+export function any(ops: Iterable<RunnableOp>): AnyOp {
+  return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
 }
