@@ -1,3 +1,4 @@
+import { isFunction, propertyOf } from '../guards.ts';
 import { panic } from '../panic.ts';
 import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
@@ -16,12 +17,11 @@ interface Join {
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
 
 function isJoin(value: unknown): value is Join {
-  if (typeof value !== 'object' || value === null) return false;
   return (
-    Reflect.get(value, 'work') instanceof Set &&
-    typeof Reflect.get(value, 'signal') === 'function' &&
-    typeof Reflect.get(value, 'stop') === 'function' &&
-    typeof Reflect.get(value, 'users') === 'number'
+    propertyOf(value, 'work') instanceof Set &&
+    isFunction(propertyOf(value, 'signal')) &&
+    isFunction(propertyOf(value, 'stop')) &&
+    typeof propertyOf(value, 'users') === 'number'
   );
 }
 
