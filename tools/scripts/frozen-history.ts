@@ -188,7 +188,8 @@ export async function worktreeEntry(
     ? await git(cwd, ['hash-object', '--stdin'], onDisk.target)
     : await git(cwd, ['hash-object', `--path=${file}`, '--', file]);
   if (hashed.kind !== 'ok') return hashed;
-  const mode = symlink ? SYMLINK : onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const plain = onDisk.kind !== 'symlink' && onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const mode = symlink ? SYMLINK : plain;
   return ok({ mode, type: REGULAR_FILE_TYPE, id: hashed.value.trim() });
 }
 

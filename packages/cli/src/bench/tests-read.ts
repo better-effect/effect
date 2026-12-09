@@ -149,6 +149,11 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
   return found;
 }
 
+function mochaStatus(failed: boolean, skipped: boolean): TestStatus {
+  if (failed) return 'failed';
+  return skipped ? 'skipped' : 'passed';
+}
+
 function readMochaShape(
   data: Readonly<Record<string, unknown>>,
   root: readonly string[],
@@ -162,7 +167,7 @@ function readMochaShape(
     const title = asText(test['fullTitle']);
     const failed = isRecord(test['err']) && Object.keys(test['err']).length > 0;
     found.set(`${relativeId(root, asText(test['file']))} > ${title}`, {
-      status: failed ? 'failed' : pending.has(title) ? 'skipped' : 'passed',
+      status: mochaStatus(failed, pending.has(title)),
       durationMs: asNumber(test['duration']),
     });
   }
@@ -233,4 +238,7 @@ export async function readOutput(
   return readJestShape(data, root);
 }
 
-export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export const compare = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
