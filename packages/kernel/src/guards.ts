@@ -1,3 +1,4 @@
+import { causeOf } from './result.ts';
 import type { Result } from './result.ts';
 
 export type UnknownRecord = Readonly<Record<string, unknown>>;
@@ -51,16 +52,6 @@ export function errorCode(thrown: unknown): string | undefined {
 }
 
 export function outcomeMessage(outcome: Result<unknown, { readonly message: string }>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
+  if (outcome.kind === 'ok') return '';
+  return outcome.kind === 'failure' ? outcome.error.message : errorMessage(causeOf(outcome));
 }

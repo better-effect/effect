@@ -1,8 +1,7 @@
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
-import ts from 'typescript';
+import { causeOf, NamedError, panic } from '@better-effect/core';
+import ts, { createSourceFile } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
-import { createSourceFile } from './airlocks/typescript.ts';
 import type { Fs } from './ports.ts';
 import { propertyOf } from '@better-effect/kernel/guards';
 
@@ -150,8 +149,8 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
 
 async function orRefuse<Value>(call: () => Promise<Value>, failure: string): Promise<Value> {
   const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: outcome.error }));
+  if (outcome.kind === 'ok') return outcome.value;
+  return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
 }
 
 interface Place {

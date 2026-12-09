@@ -1,10 +1,11 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, isHostNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { soleArgument } from '../../kit/call-shapes.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
-import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { emittedName } from '../../kit/emitted-names.ts';
 import { declaredVariablesAt } from '../../kit/node-guards.ts';
+import type { EffectBinding } from '../../kit/effect-bindings.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -26,22 +27,10 @@ const COMPARE_SAFE: ReadonlySet<string> = new Set([
   'AwaitExpression',
 ]);
 
-const TERNARY_SAFE: ReadonlySet<string> = new Set([
-  'ExpressionStatement',
-  'ReturnStatement',
-  'VariableDeclarator',
-  'CallExpression',
-  'ArrowFunctionExpression',
-]);
-
-function wrap(node: NodeRecord, text: string, safe: ReadonlySet<string>): string {
+function wrap(node: NodeRecord, text: string): string {
   const parent = parentOf(node);
-  const bare = parent !== undefined && safe.has(String(parent['type']));
+  const bare = parent !== undefined && COMPARE_SAFE.has(String(parent['type']));
   return bare ? text : `(${text})`;
-}
-
-export function wrapTernary(node: NodeRecord, text: string): string {
-  return wrap(node, text, TERNARY_SAFE);
 }
 
 function memberOf(call: NodeRecord, bindings: Bindings): string | undefined {
@@ -70,7 +59,7 @@ function predicateRead(call: NodeRecord, name: string, bindings: Bindings): Exit
   const compare = EXIT_PREDICATES.get(memberOf(call, bindings) ?? '');
   if (compare === undefined) return { unrecognised: call };
   return {
-    edit: { range: rangeOf(call), text: wrap(call, `${name}.kind ${compare} 'ok'`, COMPARE_SAFE) },
+    edit: { range: rangeOf(call), text: wrap(call, `${name}.kind ${compare} 'ok'`) },
   };
 }
 
@@ -95,23 +84,29 @@ function isSquashOf(
   );
 }
 
-function memberRead(member: NodeRecord, name: string, bindings: Bindings): ExitRead {
+function memberRead(member: NodeRecord, name: string, reader: ExitReader): ExitRead {
   const property = member['property'];
   const key = isRecord(property) ? property['name'] : undefined;
   if (key === 'value') return {};
   const squash = parentOf(member);
-  if (key !== 'cause' || !isSquashOf(squash, member, bindings)) return { unrecognised: member };
-  const text = `${name}.kind === 'aborted' ? ${name}.reason : ${name}.kind === 'defect' ? ${name}.defect : ${name}.error`;
-  return { edit: { range: rangeOf(squash), text: wrap(squash, text, TERNARY_SAFE) } };
+  if (key !== 'cause' || !isSquashOf(squash, member, reader.bindings)) {
+    return { unrecognised: member };
+  }
+  return { edit: { range: rangeOf(squash), text: `${reader.causeOf}(${name})` } };
 }
 
-function readOf(identifier: NodeRecord, name: string, bindings: Bindings): ExitRead {
+interface ExitReader {
+  readonly bindings: Bindings;
+  readonly causeOf: string;
+}
+
+function readOf(identifier: NodeRecord, name: string, reader: ExitReader): ExitRead {
   const parent = parentOf(identifier);
   if (parent === undefined) return { unrecognised: identifier };
   if (parent['type'] === 'CallExpression' && soleArgument(parent) === identifier) {
-    return predicateRead(parent, name, bindings);
+    return predicateRead(parent, name, reader.bindings);
   }
-  if (isDotReadOf(parent, identifier)) return memberRead(parent, name, bindings);
+  if (isDotReadOf(parent, identifier)) return memberRead(parent, name, reader);
   return { unrecognised: parent };
 }
 
@@ -140,15 +135,15 @@ export function exitUsage(
 ): ExitUsage | undefined {
   const declared = exitVariable(sourceCode, declarator);
   if (declared === undefined) return undefined;
+  const reader: ExitReader = { bindings, causeOf: emittedName(sourceCode, 'causeOf') };
   const edits: ExitEdit[] = [];
   const unrecognised: NodeRecord[] = [];
   for (const reference of declared.variable.references) {
-    if (!isHostNode(reference.identifier)) continue;
     const identifier = asRecord(reference.identifier);
     if (identifier === declared.id) continue;
     const read: ExitRead = reference.isWrite()
       ? { unrecognised: identifier }
-      : readOf(identifier, declared.name, bindings);
+      : readOf(identifier, declared.name, reader);
     if (read.edit !== undefined) edits.push(read.edit);
     if (read.unrecognised !== undefined) unrecognised.push(read.unrecognised);
   }
@@ -156,8 +151,7 @@ export function exitUsage(
 }
 
 export function declaratorOfAwaitedRun(call: Node): NodeRecord | undefined {
-  const record = asRecord(call);
-  const awaited = parentOf(record);
+  const awaited = parentOf(asRecord(call));
   if (awaited?.['type'] !== 'AwaitExpression') return undefined;
   const declarator = parentOf(awaited);
   return declarator?.['type'] === 'VariableDeclarator' ? declarator : undefined;

@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { err as failed, ok } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { eslintConfigs } from '../airlocks/lint-rule-rows-io.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { main } from '../check-lint-rule-rows.ts';
 import type { ConfigSources } from '../check-lint-rule-rows.ts';
+import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
 import {
   canonicalId,
   enabledFromEslint,
@@ -52,13 +55,17 @@ const unusedRslintSource = { rslint: async () => Promise.resolve([{ rules: { 'no
 
 const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources => ({
   ...unusedRslintSource,
-  eslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]),
+  eslint: async () => Promise.resolve(ok([{ rules: { 'no-eval': [2] } }])),
   oxlintConfig: async () =>
-    Promise.resolve(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
-  oxlintRules: async () => Promise.resolve(rulesList(oxlintRule('eslint', 'no-debugger'))),
-  rowIds: async () => Promise.resolve(['no-eval', 'no-debugger']),
+    Promise.resolve(
+      ok(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
+    ),
+  oxlintRules: async () => Promise.resolve(ok(rulesList(oxlintRule('eslint', 'no-debugger')))),
+  rowIds: async () => Promise.resolve(ok(['no-eval', 'no-debugger'])),
   ...overrides,
 });
+
+const exploded = () => failed(new LintRuleRowsError({ message: 'eslint: config exploded' }));
 
 let out: string[] = [];
 let err: string[] = [];
@@ -229,9 +236,11 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
     const upgraded = healthySources({
       oxlintRules: async () =>
         Promise.resolve(
-          rulesList(
-            oxlintRule('eslint', 'no-debugger'),
-            oxlintRule('eslint', 'no-brand-new-check'),
+          ok(
+            rulesList(
+              oxlintRule('eslint', 'no-debugger'),
+              oxlintRule('eslint', 'no-brand-new-check'),
+            ),
           ),
         ),
     });
@@ -243,12 +252,8 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-12] a tool whose configuration cannot be read ends the gate with status 2 and its name', async () => {
     const broken: readonly [LintTool, Partial<ConfigSources>, string][] = [
-      ['oxlint', { oxlintConfig: async () => Promise.resolve('{not json') }, 'oxlint'],
-      [
-        'eslint',
-        { eslint: async () => Promise.reject(new TypeError('config exploded')) },
-        'eslint',
-      ],
+      ['oxlint', { oxlintConfig: async () => Promise.resolve(ok('{not json')) }, 'oxlint'],
+      ['eslint', { eslint: async () => Promise.resolve(exploded()) }, 'eslint'],
     ];
     for (const [tool, overrides, name] of broken) {
       const result = await gate([], healthySources(overrides));
@@ -260,21 +265,27 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
   it('[LR-12] the reason of a failed tool is printed with its name', async () => {
     const result = await gate(
       [],
-      healthySources({ eslint: async () => Promise.reject(new TypeError('config exploded')) }),
+      healthySources({ eslint: async () => Promise.resolve(exploded()) }),
     );
     expect(result.err).toContain('lint-rule-rows: eslint:');
     expect(result.err).toContain('config exploded');
   });
 
+  it('[ACL-59] an ESLint config that cannot be read gives a failure "eslint: <message>", never a throw', async () => {
+    const result = await eslintConfigs(path.join(REPOSITORY, 'no-such-folder-for-eslint'));
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.message : '').toMatch(/^eslint: .+/u);
+  });
+
   it('[LR-13] a tool that reports no rules at all is an error, never success', async () => {
     const empty: readonly [LintTool, Partial<ConfigSources>][] = [
-      ['eslint', { eslint: async () => Promise.resolve([{ rules: {} }]) }],
-      ['eslint', { eslint: async () => Promise.resolve([]) }],
+      ['eslint', { eslint: async () => Promise.resolve(ok([{ rules: {} }])) }],
+      ['eslint', { eslint: async () => Promise.resolve(ok([])) }],
       [
         'oxlint',
         {
-          oxlintConfig: async () => Promise.resolve(printed({})),
-          oxlintRules: async () => Promise.resolve('[]'),
+          oxlintConfig: async () => Promise.resolve(ok(printed({}))),
+          oxlintRules: async () => Promise.resolve(ok('[]')),
         },
       ],
     ];

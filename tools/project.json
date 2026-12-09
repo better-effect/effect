@@ -112,7 +112,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-changeset.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-changeset.ts"
       }
     },
     "api-parameter-names": {
@@ -168,7 +168,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/pr-size.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"
       }
     },
     "generated-paths": {
@@ -211,7 +211,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "lint-rule-rows": {

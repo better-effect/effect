@@ -28,7 +28,7 @@ const NOT_ENFORCED = `${NAME}: not enforced until packages/kernel is on the base
 const BASE_FLAG = '--base';
 const SWEEP_FLAG = '--sweep';
 const OXLINT_SWEEP_FLAG = '--sweep-oxlint';
-const USAGE = `${NAME}: usage: node tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
+const USAGE = `${NAME}: usage: node --conditions=@better-effect/source tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
 const CONFIG_FILE = 'eslint.config.ts';
 const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
 

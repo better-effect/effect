@@ -1,5 +1,5 @@
 import type { Fixer } from '@oxlint/plugins';
-import { asNode, identifierName, parentOf, rangeOf, span } from '../../kit/ast.ts';
+import { asNode, identifierName, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import { reportExitRewrite } from '../../kit/exit-report.ts';
@@ -129,7 +129,11 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     isMember(effectMemberOf(operand['callee'], state.bindings), 'Effect', 'match');
 
   const checkMatchRun = (call: NodeRecord, operand: NodeRecord): void => {
-    const rewrite = matchEdgeRewrite(call, operand, { sourceCode: context.sourceCode, runOf });
+    const rewrite = matchEdgeRewrite(call, operand, {
+      sourceCode: context.sourceCode,
+      runOf,
+      emitted,
+    });
     const node = asNode(awaitedOf(call) ?? call);
     context.report({
       node,
@@ -180,8 +184,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
         ? undefined
         : exitUsage(context.sourceCode, declarator, state.bindings);
     const edits = usage?.edits ?? [];
+    const [callStart, callEnd] = rangeOf(call);
     const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
-      fixer.replaceTextRange(span(call), text),
+      fixer.replaceTextRange([callStart, callEnd], text),
       ...edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text)),
     ];
     const unrecognised = usage === undefined ? [call] : usage.unrecognised;

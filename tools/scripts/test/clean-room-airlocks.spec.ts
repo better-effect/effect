@@ -1,24 +1,11 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
-  pathExists,
-  readJsonFile,
-  removeFile,
-  resolveRealPath,
   runJscpd,
   withTempDirectory,
-  writeTextFile,
 } from '../../../packages/tools/clean-room/src/airlocks/clean-room-io.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
 
@@ -41,68 +28,6 @@ afterEach(() => {
 });
 
 describe('clean-room airlocks', () => {
-  it('[CRI-01] readJsonFile gives the parsed value of a JSON file (valid)', async () => {
-    const file = path.join(root, 'data.json');
-    writeFileSync(file, '{"minTokens":50,"list":[1,2]}');
-    expect(valueOf(await readJsonFile(file))).toStrictEqual({ minTokens: 50, list: [1, 2] });
-  });
-
-  it('[CRI-02] readJsonFile of a missing file is a CleanRoomError that holds ENOENT (invalid)', async () => {
-    const result = await readJsonFile(path.join(root, MISSING_NAME));
-    expect(nameOf(result)).toBe(ERROR_NAME);
-    expect(messageOf(result)).toContain('ENOENT');
-  });
-
-  it('[CRI-03] readJsonFile of a half object is a CleanRoomError that names JSON (invalid)', async () => {
-    const file = path.join(root, 'half.json');
-    writeFileSync(file, '{"a":');
-    const result = await readJsonFile(file);
-    expect(nameOf(result)).toBe(ERROR_NAME);
-    expect(messageOf(result)).toContain('JSON');
-  });
-
-  it('[CRI-04] readJsonFile of a folder is a CleanRoomError that holds EISDIR (exceptional)', async () => {
-    const result = await readJsonFile(root);
-    expect(nameOf(result)).toBe(ERROR_NAME);
-    expect(messageOf(result)).toContain('EISDIR');
-  });
-
-  it('[CRI-05] pathExists is true for a file and a folder and false for a missing path (valid)', async () => {
-    const file = path.join(root, 'a.txt');
-    writeFileSync(file, 'x');
-    expect(await pathExists(file)).toBe(true);
-    expect(await pathExists(root)).toBe(true);
-    expect(await pathExists(path.join(root, MISSING_NAME))).toBe(false);
-  });
-
-  it('[CRI-06] resolveRealPath follows a symlink and fails for a missing path (valid)', async () => {
-    const target = path.join(root, 'target.txt');
-    const link = path.join(root, 'link.txt');
-    writeFileSync(target, 'x');
-    symlinkSync(target, link);
-    expect(valueOf(await resolveRealPath(link))).toBe(target);
-    const missing = await resolveRealPath(path.join(root, MISSING_NAME));
-    expect(nameOf(missing)).toBe(ERROR_NAME);
-    expect(messageOf(missing)).toContain('ENOENT');
-  });
-
-  it('[CRI-07] writeTextFile writes the text and fails with ENOENT in a missing folder (invalid)', async () => {
-    const file = path.join(root, 'out.json');
-    valueOf(await writeTextFile(file, '{"x":1}'));
-    expect(readFileSync(file, 'utf8')).toBe('{"x":1}');
-    const failed = await writeTextFile(path.join(root, MISSING_NAME, 'out.json'), 'x');
-    expect(nameOf(failed)).toBe(ERROR_NAME);
-    expect(messageOf(failed)).toContain('ENOENT');
-  });
-
-  it('[CRI-08] removeFile removes a file and a second call is still ok (exceptional)', async () => {
-    const file = path.join(root, 'gone.txt');
-    writeFileSync(file, 'x');
-    valueOf(await removeFile(file));
-    expect(existsSync(file)).toBe(false);
-    expect((await removeFile(file)).kind).toBe('ok');
-  });
-
   it('[CRI-09] withTempDirectory gives a folder that exists inside the callback and is gone after it (valid)', async () => {
     const seen: string[] = [];
     const result = await withTempDirectory(TEMP_PREFIX, async (directory) => {
