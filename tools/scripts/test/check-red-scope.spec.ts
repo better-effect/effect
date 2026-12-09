@@ -228,4 +228,35 @@ describe('check-red-scope paths and message', () => {
     const lines = result.output.split('\n').filter((line) => line.trim() !== '');
     expect(lines.at(-1)).toBe(HINT_LINE);
   });
+
+  it('[RS-20] stubs under packages/tools/<name>/src and its airlocks folder are in scope, and a manifest, a markdown file or a nested src folder there is listed (valid, invalid)', () => {
+    const repo = makeRepo({
+      red: {
+        'packages/tools/entry/src/index.ts': STUB_TEXT,
+        'packages/tools/entry/src/airlocks/git.ts': STUB_TEXT,
+        'packages/tools/entry/package.json': '{}\n',
+        'packages/tools/entry/README.md': 'text\n',
+        'packages/tools/entry/deep/src/x.ts': STUB_TEXT,
+      },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([
+      'packages/tools/entry/README.md',
+      'packages/tools/entry/deep/src/x.ts',
+      'packages/tools/entry/package.json',
+    ]);
+    expect(isRedScopePath('packages/tools/entry/src/index.ts')).toBe(true);
+    expect(isRedScopePath('packages/tools/entry/src/notes.md')).toBe(false);
+  });
+
+  it('[RS-21] a mark that reached main after the RED branch forked exempts the marked file, and no merge is needed (valid)', () => {
+    const repo = makeRepo({ red: { [GENERATED_FILE]: '{}\n' } });
+    git(repo.cwd, ['checkout', '-q', 'main']);
+    commit(repo.cwd, 'mark the generated folder', { '.gitattributes': GENERATED_ATTRIBUTES });
+    git(repo.cwd, ['checkout', '-q', 'issue-1']);
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
 });
