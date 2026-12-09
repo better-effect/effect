@@ -1,9 +1,9 @@
+import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { refuse } from '../src/airlocks/refuse.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -51,7 +51,7 @@ function runGate(root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -64,7 +64,7 @@ function runGateAt(gate: string, root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
