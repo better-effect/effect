@@ -19,6 +19,7 @@ import {
 } from './fix-agent-git.ts';
 import type { ChangedEntry } from './fix-agent-git.ts';
 import { escapes, insideOf, isInScope } from './fix-agent-scope.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface AgentTools {
   readonly realpath: (path: string) => Promise<string>;
@@ -76,10 +77,6 @@ const whileCheckedLine = (batch: number): string =>
   `check --fix: the working tree changed while batch ${String(batch)} was checked; the batch was not applied`;
 
 const stopped = (line: string): BatchResult => ({ kind: 'stopped', line });
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export async function scopedCheck(run: AgentRun, project: ProjectInfo): Promise<ScopedCheck> {
   const result = await run.runCheck(project, run.options, run.ports);
@@ -182,7 +179,7 @@ async function inCheckout(run: AgentRun, ctx: BatchContext): Promise<BatchResult
     run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
   );
   if (!fixed.ok) {
-    return stopped(stoppedLine(ctx.batch, `agent failed: ${messageOf(fixed.error)}`));
+    return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(fixed.error)}`));
   }
   if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
   return verified(run, ctx, before);

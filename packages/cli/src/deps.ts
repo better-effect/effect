@@ -2,10 +2,12 @@ import { join, posix, relative, sep } from 'node:path';
 import { NamedError } from '@better-effect/core';
 import { refuse } from './airlocks/refuse.ts';
 import { writeAtomic } from './atomic-write.ts';
+import { isEffectPackage } from './check/package-json.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, removeTsconfigPlugins, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const RELEASE_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   '@better-effect/core': '0.1.0-alpha.0',
@@ -75,10 +77,6 @@ const TOP_LEVEL_FIELDS = Object.freeze([
   'resolutions',
 ] as const);
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function entriesOf(
   packageJson: Readonly<Record<string, unknown>>,
   field: DependencyField,
@@ -92,8 +90,6 @@ function entriesOf(
     typeof spec === 'string' ? [[name, spec] as const] : [],
   );
 }
-
-const isEffectName = (name: string): boolean => name === 'effect' || name.startsWith('@effect/');
 
 function packageOf(specifier: string): string | undefined {
   if (!specifier.startsWith(SCOPE_PREFIX)) return undefined;
@@ -135,7 +131,7 @@ function planRemovals(
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
     for (const [name, spec] of entriesOf(project.packageJson, field)) {
-      if (!isEffectName(name)) continue;
+      if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
     }

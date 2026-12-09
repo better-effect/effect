@@ -1,6 +1,7 @@
 import { child, parseYaml, unquote } from './lockfile-yaml.ts';
 import type { YamlNode } from './lockfile-yaml.ts';
 import { isEffectPackage } from './package-json.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const LOCKFILES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -140,10 +141,6 @@ export function pnpmGraph(text: string): Graph {
   const roots: string[] = [...pnpmDeps({ key: '', value: '', children: [...tree] })];
   for (const importer of top('importers')?.children ?? []) roots.push(...pnpmDeps(importer));
   return { nodes, roots };
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export const MODULES = 'node_modules/';

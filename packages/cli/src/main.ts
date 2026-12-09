@@ -11,6 +11,7 @@ import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import { REPORT_DIR } from './report.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { propertyOf } from '@better-effect/kernel/guards';
 
 export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
@@ -61,10 +62,6 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'defaulted',
   'fallback',
 ]);
-
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
 
 function sitesLine(report: string): string {
   const parsed: unknown = JSON.parse(report);

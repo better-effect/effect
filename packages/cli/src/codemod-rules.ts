@@ -161,10 +161,6 @@ export async function usesEffect(path: string, ports: Ports): Promise<boolean> {
   return read.ok && EFFECT_SPECIFIER.test(read.value);
 }
 
-export function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 export function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }

@@ -43,10 +43,6 @@ export interface Run {
   before?: BeforeWorktree;
 }
 
-export function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {
   return {
     options,

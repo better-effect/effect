@@ -4,6 +4,7 @@ import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const JSCPD_DIRS: readonly string[] = Object.freeze(['src', 'airlocks', 'policies']);
 
@@ -22,10 +23,6 @@ interface Side {
   readonly file: string;
   readonly start: number;
   readonly end: number;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function jscpdCommand(cwd: string): Promise<{ command: string; args: readonly string[] }> {
