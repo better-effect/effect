@@ -2,7 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import ts from 'typescript';
+import { isIdentifier } from './airlocks/ts-nodes.ts';
+import { isCallExpression } from './airlocks/ts-syntax.ts';
 
 export type RowKind = 'spec' | 'open' | 'na';
 
@@ -11,17 +14,16 @@ export interface LedgerRow {
   readonly kind: RowKind;
 }
 
-/** Raised for a malformed row line; `location` is `file:line`. */
-export class RowParseError extends Error {
+export class RowParseError extends NamedError('RowParseError')<{
+  readonly message: string;
   readonly location: string;
+}> {}
 
-  constructor(message: string, location: string) {
-    super(message);
-    this.location = location;
-  }
-}
+export class CoverageUsageError extends NamedError('CoverageUsageError')<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
 
-/** Pattern every ledger id must match. */
 export const LEDGER_ID_PATTERN = /^B-[A-Za-z0-9-]+$/;
 
 function isRowKind(value: unknown): value is RowKind {
@@ -39,23 +41,26 @@ export function parseRows(text: string, file: string): readonly LedgerRow[] {
       return;
     }
     const location = `${file}:${String(index + 1)}`;
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      throw new RowParseError(`${location}: invalid JSON`, location);
+    const parsed = settleSync((): unknown => JSON.parse(raw));
+    if (parsed.kind !== 'ok') {
+      return panic(new RowParseError({ message: `${location}: invalid JSON`, location }));
     }
+    const value = parsed.value;
     const id = isRecord(value) ? value['id'] : undefined;
     const kind = isRecord(value) ? value['kind'] : undefined;
     if (typeof id !== 'string' || !LEDGER_ID_PATTERN.test(id) || !isRowKind(kind)) {
-      throw new RowParseError(`${location}: row needs a valid "id" and "kind"`, location);
+      return panic(
+        new RowParseError({
+          message: `${location}: row needs a valid "id" and "kind"`,
+          location,
+        }),
+      );
     }
     rows.push({ id, kind });
   });
   return rows;
 }
 
-/** Bracket form `[B-...]` only, de-duplicated, in order of appearance. */
 export function scanSpecIds(text: string): readonly string[] {
   const found = new Set<string>();
   for (const match of text.matchAll(/\[(B-[A-Za-z0-9-]+)\]/g)) {
@@ -142,14 +147,12 @@ export function computeCoverage(input: CoverageInput): readonly PackageCoverage[
   return result.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Defaults, relative to the working directory. */
 export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
 export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
 export const DEFAULT_ALLOW_FILE = 'docs/specs/out-of-scope.json';
 export const DEFAULT_ENFORCED_FILE = 'tools/scripts/coverage-enforced.json';
 export const DEFAULT_PACKAGES_ROOT = 'packages';
 
-/** Row files with this prefix are deliberately not built. */
 export const OUT_OF_SCOPE_PREFIX = 'out-of-scope-';
 
 const ROWS_SUFFIX = '.jsonl';
@@ -187,7 +190,6 @@ function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Option
   };
 }
 
-/** Stores the value of a known value flag; returns an error message otherwise. */
 function storeValueFlag(
   values: Map<string, string>,
   arg: string,
@@ -233,18 +235,18 @@ function listFrom(
 ): string[] {
   const list = isRecord(data) ? data[key] : undefined;
   if (!Array.isArray(list)) {
-    throw new Error(`${source}: expected a "${key}" array`);
+    return panic(new CoverageUsageError({ message: `${source}: expected a "${key}" array` }));
   }
-  return (list as readonly unknown[]).map((entry) => {
+  const entries: readonly unknown[] = list;
+  return entries.map((entry) => {
     const picked = pick(entry);
     if (picked === undefined) {
-      throw new Error(`${source}: invalid entry in "${key}"`);
+      return panic(new CoverageUsageError({ message: `${source}: invalid entry in "${key}"` }));
     }
     return picked;
   });
 }
 
-/** Entries of `key` in the JSON file, mapped by `pick`; undefined entries make it invalid. */
 function readList(
   file: string,
   key: string,
@@ -355,14 +357,14 @@ const SUITE_CALLEE = 'describe';
 const COMPUTED_MODIFIER = '[]';
 
 function calleeNames(node: ts.Expression): readonly string[] {
-  if (ts.isIdentifier(node)) return [node.text];
+  if (isIdentifier(node)) return [node.text];
   if (ts.isPropertyAccessExpression(node)) {
     return [...calleeNames(node.expression), node.name.text];
   }
   if (ts.isElementAccessExpression(node)) {
     return [...calleeNames(node.expression), COMPUTED_MODIFIER];
   }
-  if (ts.isCallExpression(node)) return calleeNames(node.expression);
+  if (isCallExpression(node)) return calleeNames(node.expression);
   return ts.isTaggedTemplateExpression(node) ? calleeNames(node.tag) : [];
 }
 
@@ -380,7 +382,7 @@ function titleTexts(node: ts.Expression | undefined): readonly string[] {
 function scanTitleIds(text: string, file: string): readonly string[] {
   const found: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node)) {
+    if (isCallExpression(node)) {
       const names = calleeNames(node.expression);
       const [first = ''] = names;
       if (first === SUITE_CALLEE && !creditedChain(names)) return;
@@ -441,12 +443,15 @@ function gitComplaint(error: unknown): string {
 }
 
 function mergeBase(cwd: string, ref: string): string {
-  try {
-    return git(cwd, ['merge-base', '--end-of-options', ref, 'HEAD']).toString('utf8').trim();
-  } catch (error) {
-    const problem = `--base ${ref}: no merge base with HEAD; fetch the ref first (git fetch origin main)`;
-    throw new Error([problem, gitComplaint(error)].join('\n').trim(), { cause: error });
-  }
+  const settled = settleSync(() =>
+    git(cwd, ['merge-base', '--end-of-options', ref, 'HEAD']).toString('utf8').trim(),
+  );
+  if (settled.kind === 'ok') return settled.value;
+  const problem = `--base ${ref}: no merge base with HEAD; fetch the ref first (git fetch origin main)`;
+  const cause = settled.kind === 'defect' ? settled.defect : settled;
+  return panic(
+    new CoverageUsageError({ message: [problem, gitComplaint(cause)].join('\n').trim(), cause }),
+  );
 }
 
 interface Base {
@@ -498,7 +503,11 @@ function readBlobs(
     const end = output.indexOf('\n', at);
     const [, type, size] = output.toString('utf8', at, end).split(' ');
     if (type !== 'blob') {
-      throw new Error(`git cat-file: ${record.path} is no file at the base`);
+      return panic(
+        new CoverageUsageError({
+          message: `git cat-file: ${record.path} is no file at the base`,
+        }),
+      );
     }
     at = end + 1 + Number(size) + 1;
     return [record.path, output.toString('utf8', end + 1, at - 1)] as const;
@@ -546,12 +555,18 @@ function linkOnPath(base: Base, inside: Inside): string | undefined {
 function ratchetPath(base: Base, paths: Paths, option: string, value: string): string {
   const inside = insideRepository(base.top, paths.resolve(value));
   if (inside === undefined) {
-    throw new Error(`--base: ${option} ${value} is outside the repository; it has no base version`);
+    return panic(
+      new CoverageUsageError({
+        message: `--base: ${option} ${value} is outside the repository; it has no base version`,
+      }),
+    );
   }
   const link = linkOnPath(base, inside);
   if (link !== undefined) {
-    throw new Error(
-      `--base: ${option} ${value} goes through the symbolic link ${link}; ratchet paths must be real paths inside the repository`,
+    return panic(
+      new CoverageUsageError({
+        message: `--base: ${option} ${value} goes through the symbolic link ${link}; ratchet paths must be real paths inside the repository`,
+      }),
     );
   }
   return inside.treePath;
@@ -725,7 +740,7 @@ function finish(
   return errors.length > 0 ? 1 : 0;
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
+export async function main(args: readonly string[], cwd: string): Promise<number> {
   const options = parseArgs(args);
   if (typeof options === 'string') {
     console.error(options);
@@ -733,12 +748,11 @@ export function main(args: readonly string[], cwd: string): Promise<number> {
   }
   const resolve = (target: string): string => path.resolve(cwd, target);
   const display = (target: string): string => path.relative(cwd, resolve(target));
-  try {
-    return Promise.resolve(run(options, { cwd, resolve, display }));
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return Promise.resolve(2);
-  }
+  const settled = settleSync(() => run(options, { cwd, resolve, display }));
+  if (settled.kind === 'ok') return Promise.resolve(settled.value);
+  const thrown = settled.kind === 'defect' ? settled.defect : settled;
+  console.error(thrown instanceof Error ? thrown.message : String(thrown));
+  return Promise.resolve(2);
 }
 
 if (argv[1] === import.meta.filename) {

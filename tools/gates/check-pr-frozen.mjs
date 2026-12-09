@@ -1,14 +1,6 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
-// packages/kernel/src/result.ts
-function ok(value) {
-  return { kind: "ok", value };
-}
-function err(error) {
-  return { kind: "failure", error };
-}
-
 // packages/kernel/src/named-error.ts
 var messageHooks = /* @__PURE__ */ new WeakMap();
 function NamedError(tag) {
@@ -54,6 +46,16 @@ messageHooks.set(
 function panic(thrown) {
   throw thrown;
 }
+
+// packages/kernel/src/result.ts
+function ok(value) {
+  return { kind: "ok", value };
+}
+function err(error) {
+  return { kind: "failure", error };
+}
+var UnwrapError = class extends NamedError("UnwrapError") {
+};
 
 // packages/kernel/src/internal/context.ts
 var NEVER_ABORTED_SIGNAL = new AbortController().signal;
@@ -131,30 +133,42 @@ function isAborted(signal) {
 
 // packages/kernel/src/internal/ending.ts
 var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
+var ENDING_LISTENERS = /* @__PURE__ */ Symbol.for("@better-effect/kernel/ending-listeners");
 function reportEnding(ctx, record) {
-  const sink = ctx?.[ENDING_SINK];
+  const ending = ctx;
+  const sink = ending?.[ENDING_SINK];
   sink?.(record);
 }
-var DISPATCHERS = /* @__PURE__ */ new WeakMap();
+function isListeners(value) {
+  return value instanceof Set;
+}
+function listenersOf(ctx) {
+  const held = Object.hasOwn(ctx, ENDING_LISTENERS) ? Reflect.get(ctx, ENDING_LISTENERS) : void 0;
+  if (isListeners(held)) {
+    return held;
+  }
+  const fresh = /* @__PURE__ */ new Set();
+  Object.defineProperty(ctx, ENDING_LISTENERS, {
+    value: fresh,
+    writable: false,
+    configurable: false,
+    enumerable: false
+  });
+  Object.defineProperty(ctx, ENDING_SINK, {
+    value: (record) => {
+      for (const each of fresh) {
+        each(record);
+      }
+    },
+    writable: true,
+    configurable: true,
+    enumerable: true
+  });
+  return fresh;
+}
 function attach(ctx, listener) {
   if (ctx !== void 0 && Object.isExtensible(ctx)) {
-    let listeners = DISPATCHERS.get(ctx);
-    if (listeners === void 0) {
-      const fresh = /* @__PURE__ */ new Set();
-      listeners = fresh;
-      DISPATCHERS.set(ctx, fresh);
-      Object.defineProperty(ctx, ENDING_SINK, {
-        value: (record) => {
-          for (const each of fresh) {
-            each(record);
-          }
-        },
-        writable: true,
-        configurable: true,
-        enumerable: true
-      });
-    }
-    const active = listeners;
+    const active = listenersOf(ctx);
     active.add(listener);
     return {
       ctx,

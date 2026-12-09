@@ -82,7 +82,6 @@
   "packages/schema/src/index.ts",
   "packages/schema/src/internal.ts",
   "packages/schema/src/types.ts",
-  "packages/test/src/airlocks/expect.ts",
   "packages/test/src/expect.ts",
   "packages/tools/banned-words/src/airlocks/banned-words-io.ts",
   "packages/tools/banned-words/src/banned-words.ts",

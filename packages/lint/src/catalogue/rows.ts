@@ -1,17 +1,9 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import {
-  GENERIC_ERROR_DEBT,
-  KERNEL,
-  KERNEL_SRC,
-  NAME_CLASS_EXEMPT,
-  SRC,
-  THROW_DEBT,
-  TS,
-} from './globs.ts';
+import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
   GENERIC_ERROR_REASON,
-  THROW_DEBT_REASON,
+  THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
   SOURCES_ONLY,
@@ -1379,8 +1371,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
     plan({
       id: 'no-raw-throw',
       internal: [
-        { gate: 'root', level: 'error', files: KERNEL_SRC },
-        rootOff(THROW_DEBT, THROW_DEBT_REASON),
+        { gate: 'root', level: 'error', files: TS },
+        rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
+        { gate: 'changed', level: 'off', files: THROW_FIXTURES },
       ],
       goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
       severity: 'error',

@@ -1,8 +1,11 @@
-import { err, ok, scope, settle } from '@better-effect/core';
+import { err, ok, panic, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
-import { abortedBy, endWith, refuseCapacity, refuseKey } from './airlocks/memo.ts';
+import { endWith } from './airlocks/memo.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
+
+export const INVALID_MEMO_KEY_MESSAGE =
+  'memo: a key must be a string, number, bigint, boolean, null or undefined; got ';
 
 export const DEFAULT_MEMO_CAPACITY = 1000;
 
@@ -120,14 +123,20 @@ export function memo<Args extends readonly unknown[], A, E, R>(
 ): Memoized<Args, A, E, R> {
   const keyOf = options?.key;
   const capacity = options?.capacity ?? DEFAULT_MEMO_CAPACITY;
-  if (!usableCapacity(capacity)) return refuseCapacity(capacity);
+  if (!usableCapacity(capacity)) {
+    return panic(
+      new RangeError(`memo: capacity must be a positive integer, got ${String(capacity)}`),
+    );
+  }
   const share = options?.shareInFlight ?? DEFAULT_SHARE_IN_FLIGHT;
   const ttl = options?.ttl ?? Number.POSITIVE_INFINITY;
   const slots = new Map<MemoKey, Slot<A, E>>();
 
   const keyFor = (args: Args): MemoKey => {
     const key: unknown = keyOf === undefined ? args[0] : keyOf(...args);
-    return isMemoKey(key) ? key : refuseKey(rejectedKind(key));
+    return isMemoKey(key)
+      ? key
+      : panic(new TypeError(`${INVALID_MEMO_KEY_MESSAGE}${rejectedKind(key)}`));
   };
 
   const put = (key: MemoKey, slot: Slot<A, E>): void => {
@@ -290,7 +299,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
   return (...args: Args): Op<A, E, R> =>
     async (deps: R, ctx?: RunContext): Promise<Done<A, E>> => {
       const signal = ctx?.signal;
-      if (signal?.aborted === true) return await abortedBy(signal.reason);
+      if (signal?.aborted === true) return panic(signal.reason);
       const key = keyFor(args);
       const hit = lookup(key, signal, ctx);
       if (hit !== undefined) return await hit;

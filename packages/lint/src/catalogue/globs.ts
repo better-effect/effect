@@ -21,11 +21,10 @@ export const LIB: readonly string[] = Object.freeze([
   'packages/kernel/src/**/*.ts',
 ]);
 export const KERNEL: readonly string[] = Object.freeze(['packages/kernel/**']);
-export const KERNEL_SRC: readonly string[] = Object.freeze(['packages/kernel/src/**/*.ts']);
-export const THROW_DEBT: readonly string[] = Object.freeze([
-  'packages/kernel/src/internal/ending.ts',
-  'packages/kernel/src/op.ts',
-  'packages/kernel/src/result.ts',
+export const THROW_FIXTURES: readonly string[] = Object.freeze([
+  'tools/fixtures/**',
+  'tools/lint-fixtures/**',
+  'packages/*/test/fixtures/**',
 ]);
 export const TOOLS: readonly string[] = Object.freeze(['tools/**/*.ts']);
 export const TEST: readonly string[] = Object.freeze(['**/test/**', '**/*.spec.ts']);
@@ -55,12 +54,8 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/cli/src/polish/launchers.ts',
   'packages/cli/src/worktree.ts',
   'packages/core/src/resource.ts',
-  'packages/kernel/src/result.ts',
-  'packages/kernel/src/unreachable.ts',
   'packages/lint/src/catalogue.ts',
   'packages/lint/src/catalogue/rows.ts',
-  'packages/lint/src/kit/create-rule.ts',
-  'packages/lint/src/kit/typed.ts',
   'packages/lint/src/presets.ts',
   'packages/lint/src/rules/migrate-gen/sync.ts',
   'packages/wire/src/wire.ts',

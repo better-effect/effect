@@ -62,7 +62,6 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/context.ts` | `sleepOnce`            | `clearTimeout`          | 1     | c      | an abort cancels the pending host timer                                                                   |
 | `src/internal/context.ts` | `sleepOnce`            | `new Promise`           | 1     | c      | wraps one host timer as a promise, the only sleep primitive of the real clock                             |
 | `src/internal/context.ts` | `sleepOnce`            | `setTimeout`            | 1     | c      | starts the host timer for one wait                                                                        |
-| `src/internal/ending.ts`  | `rethrowDefect`        | `throw`                 | 1     | a      | rethrows a defect that must keep winning over the caller's abort                                          |
 | `src/internal/invoke.ts`  | `depth`                | `let`                   | 1     | d      | counts synchronous nesting of calls; it is shared by every call on the thread                             |
 | `src/internal/invoke.ts`  | `invoke`               | `.then`                 | 2     | a, c   | continues one call in a microtask turn, so the stack stays bounded, and maps its outcome                  |
 | `src/internal/invoke.ts`  | `invoke`               | `Promise.resolve`       | 1     | c      | starts a fresh microtask turn once synchronous nesting reaches its limit                                  |
@@ -79,12 +78,9 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/op.ts`               | `op`                   | `.then`                 | 1     | a      | unwraps the settled value of a waitUntil promise                                                          |
 | `src/op.ts`               | `op`                   | `new Promise`           | 1     | a      | the promise of waitUntil must reach the sink before the op starts, so a refusing sink leaves it unstarted |
 | `src/op.ts`               | `op`                   | `Promise.reject`        | 1     | a      | turns a synchronous throw of the body into a rejection without an extra microtask turn                    |
-| `src/op.ts`               | `op`                   | `throw`                 | 8     | a      | throws abort reasons, defects and argument errors as the op protocol requires                             |
 | `src/op.ts`               | `op`                   | `try`                   | 2     | a      | catches throws of the body and of the boundary to classify them                                           |
 | `src/outcome.ts`          | `settle`               | `try`                   | 1     | a      | catches a thrown outcome and turns it into a result value                                                 |
 | `src/panic.ts`            | `panic`                | `throw`                 | 1     | a      | the one throw statement; every other throw calls panic                                                    |
-| `src/result.ts`           | `unwrap`               | `new Error`             | 1     | a      | wraps a typed failure that is not an Error so unwrap can throw it                                         |
-| `src/result.ts`           | `unwrap`               | `throw`                 | 3     | a      | unwrap throws a failure, a defect or an abort reason on purpose                                           |
 | `src/run-main.ts`         | `afterStep`            | `try`                   | 1     | e      | runs a user hook or disposal and turns its throw or rejection into a defect                               |
 | `src/run-main.ts`         | `boundedShutdown`      | `Promise.race`          | 1     | b      | waits for the end of the run or the first signal, whichever comes first                                   |
 | `src/run-main.ts`         | `boundedShutdown`      | `try`                   | 1     | a      | removes the signal listeners however the run and its shutdown end                                         |
