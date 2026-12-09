@@ -32,7 +32,6 @@ async function settleTurns(): Promise<void> {
   }
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- narrows to readonly RunnableOp[], the shared isArray narrows to readonly unknown[]
 function isList(input: Iterable<RunnableOp>): input is readonly RunnableOp[] {
   return Array.isArray(input);
 }
