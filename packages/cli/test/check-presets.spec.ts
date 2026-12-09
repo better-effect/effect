@@ -381,8 +381,12 @@ describe('check: presets by Effect in scope', () => {
     const forward = mergedLevels(standIn, BOTH);
     const backward = mergedLevels(standIn, ['strict', 'migrate-from-effect']);
     expect(forward.size).toBe(6);
-    expect([...forward].toSorted()).toStrictEqual(expected);
-    expect([...backward].toSorted()).toStrictEqual(expected);
+    expect([...forward].toSorted(([left], [right]) => left.localeCompare(right))).toStrictEqual(
+      expected,
+    );
+    expect([...backward].toSorted(([left], [right]) => left.localeCompare(right))).toStrictEqual(
+      expected,
+    );
   });
 
   it('[CP-05] a preset that the plugin has no config for adds no rules', () => {
