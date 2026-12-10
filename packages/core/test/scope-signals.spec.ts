@@ -18,7 +18,7 @@ import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { watcher, failingAs, sleeper, started } from './support/scope.ts';
 
 describe('core/scope', () => {
-  const signalTriggers: ReadonlyArray<readonly [string, unknown]> = [
+  const signalTriggers: readonly (readonly [string, unknown])[] = [
     ["a child fails with 'f'", 'f'],
     ["the caller aborts with 'halt'", 'halt'],
     ["the body calls s.abort('stop')", 'stop'],

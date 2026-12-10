@@ -24,9 +24,9 @@ import type {
 export const INVALID_CONCURRENCY_MESSAGE =
   "concurrency must be 'unbounded' or a positive safe integer";
 
-export const UNBOUNDED_CONCURRENCY = 'unbounded';
+export const DEFAULT_CONCURRENCY = 'unbounded';
 
-type OpInput = Iterable<RunnableOp> | { readonly [key: PropertyKey]: RunnableOp };
+type OpInput = Iterable<RunnableOp> | Readonly<Record<PropertyKey, RunnableOp>>;
 type Mode = 'all' | 'settled';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -40,7 +40,7 @@ interface Entry {
 }
 
 interface Source {
-  next(): Entry | undefined;
+  next: () => Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
 }
 
@@ -54,7 +54,7 @@ interface Plan {
 
 function limitOf(options: AllOptions | undefined): number {
   const wanted: unknown = options?.concurrency;
-  if (wanted === undefined || wanted === UNBOUNDED_CONCURRENCY) {
+  if (wanted === undefined || wanted === DEFAULT_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
   if (isPositiveSafeInteger(wanted)) {

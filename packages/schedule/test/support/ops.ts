@@ -22,7 +22,7 @@ export function blow(thrown: unknown): Step<never, never> {
 
 export interface Scripted<A, E> {
   readonly op: Op<A, E>;
-  runs(): number;
+  runs: () => number;
 }
 
 export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<A, E> {
@@ -44,7 +44,7 @@ export function sequence<A, E>(steps: readonly Step<A, E>[]): (attempt: number) 
 }
 
 interface Mover {
-  advance(ms: number): Promise<void>;
+  advance: (ms: number) => Promise<void>;
 }
 
 const DRIVE_LIMIT = 100_000;

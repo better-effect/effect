@@ -5,6 +5,7 @@ import { coreExportOf, coreNames, isFunctionNode } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { depReadsOf } from './no-unused-deps/reads.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -26,7 +27,7 @@ function literalTypeOf(member: NodeRecord): NodeRecord | undefined {
 
 function membersOf(literal: NodeRecord): readonly NodeRecord[] {
   const members = literal['members'];
-  return Array.isArray(members) ? members.filter(isRecord) : [];
+  return listOf(members).filter(isRecord);
 }
 
 function depsLiteralOf(factory: NodeRecord, names: CoreNames): NodeRecord | undefined {

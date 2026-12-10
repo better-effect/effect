@@ -252,15 +252,11 @@ export function isContextCallee(callee: unknown, access: OpContextAccess, member
 }
 
 export interface CoreImports {
-  read(program: Node): void;
-
-  names(): CoreNames;
-
-  memberOf(callee: unknown): string | undefined;
-
-  isImported(callee: unknown, member: string): boolean;
-
-  isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
+  read: (program: Node) => void;
+  names: () => CoreNames;
+  memberOf: (callee: unknown) => string | undefined;
+  isImported: (callee: unknown, member: string) => boolean;
+  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
 }
 
 export function createCoreImports(context: Context): CoreImports {
