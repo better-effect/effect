@@ -1,13 +1,13 @@
-# Feature: migrate-run builds with retryFailedBuild false (T-1181, SP-14, DL-56, DV-34)
+# Feature: migrate-run builds with onBuildFailure keep (T-1181, SP-14, DL-56, DV-34)
 
 Specs: `packages/lint/test/rules/migrate-run.spec.ts`, `packages/lint/test/kit/wire-options.spec.ts`. Unit tests are generated from this description.
 
 ```gherkin
 @rule:migrate-run @fix:auto @SP-14 @DL-56 @DV-34
-Scenario: the built deps carry retryFailedBuild false
+Scenario: the built deps carry onBuildFailure keep
   Given a factory map const and `run(p, flaky)`
   When the rule runs with --fix
-  Then the wrapper builds `wire(flaky, { retryFailedBuild: false }).deps`
+  Then the wrapper builds `wire(flaky, { onBuildFailure: 'keep' }).deps`
 ```
 
 ```gherkin
@@ -29,6 +29,6 @@ Scenario: an already migrated run is left alone (idempotent)
 @kit:wire-options @SP-14
 Scenario: one shared text of the option
   Given the kit helper
-  Then WIRE_OPTIONS is `{ retryFailedBuild: false }` and wireCall(map) is `wire(map, { retryFailedBuild: false })`
+  Then WIRE_OPTIONS is `{ onBuildFailure: 'keep' }` and wireCall(map) is `wire(map, { onBuildFailure: 'keep' })`
   And an empty map text still yields a call, never a throw
 ```

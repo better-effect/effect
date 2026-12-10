@@ -9,7 +9,7 @@ Router evidence (T-852 run 4, read only): `ensure-endpoint.ts:136` holds `provid
 Scenario: a literal factory map given to provide is built with wire
   Given `export const r = provide(p, { store: () => impl });`
   When the rule runs with --fix
-  Then the call becomes `op<{ errors: ErrorOf<typeof p>; deps: Omit<Deps<typeof p>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))))`
+  Then the call becomes `op<{ errors: ErrorOf<typeof p>; deps: Omit<Deps<typeof p>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(p, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' }).deps))))`
 ```
 
 ```gherkin
@@ -17,7 +17,7 @@ Scenario: a literal factory map given to provide is built with wire
 Scenario: spreads of a local factory function and of a hinted import are built with wire
   Given the option `{ factoryMapImports: ['secrets'] }`, a local `stripeLayer` whose result is a factory map and `provide(p, { ...stripeLayer(key), ...secrets })`
   When the rule runs with --fix
-  Then the whole map is the argument of `wire(..., { retryFailedBuild: false })` inside the wrapper
+  Then the whole map is the argument of `wire(..., { onBuildFailure: 'keep' })` inside the wrapper
 ```
 
 ```gherkin
@@ -33,7 +33,7 @@ Scenario: a hinted import or a constant factory map given to provide is built wi
 Scenario: a literal factory map given to run as deps is built in the wrapper
   Given `run(p, { store: () => impl })`
   When the rule runs with --fix
-  Then the wrapper builds `wire({ store: () => impl }, { retryFailedBuild: false }).deps` in place
+  Then the wrapper builds `wire({ store: () => impl }, { onBuildFailure: 'keep' }).deps` in place
 ```
 
 ```gherkin
@@ -47,7 +47,7 @@ Scenario: plain deps and unknown values are left alone (exceptional)
 ```gherkin
 @rule:migrate-run @T-1361
 Scenario: an already built map is left alone (idempotent)
-  Given `provide(p, await use(wire(flaky, { retryFailedBuild: false }).deps))`
+  Given `provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }).deps))`
   When the rule runs
   Then it reports nothing
 ```

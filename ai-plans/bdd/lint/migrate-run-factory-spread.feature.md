@@ -9,7 +9,7 @@ Router evidence (T-852 run 3, read only): the migrated test harness holds `const
 Scenario: a factory map with a spread of a literal factory map is built with wire
   Given `const flaky = { store: () => impl, ...{ log: () => logger } }` and `export const r = await run(p, flaky);`
   When the rule runs with --fix
-  Then the wiring `const flakyWiring = wire(flaky, { retryFailedBuild: false });` is written before the run and the wrapper reads `flakyWiring.deps`
+  Then the wiring `const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });` is written before the run and the wrapper reads `flakyWiring.deps`
 ```
 
 ```gherkin
@@ -17,7 +17,7 @@ Scenario: a factory map with a spread of a literal factory map is built with wir
 Scenario: the same map in a run inside a function is built in the wrapper
   Given the same map and `return await run(p, flaky);` inside a function
   When the rule runs with --fix
-  Then the wrapper builds `wire(flaky, { retryFailedBuild: false }).deps` in place
+  Then the wrapper builds `wire(flaky, { onBuildFailure: 'keep' }).deps` in place
 ```
 
 ```gherkin

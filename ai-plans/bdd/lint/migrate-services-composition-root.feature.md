@@ -73,7 +73,7 @@ export const live = { store: () => impl, ...base };
 Scenario: a runtime over a layer parameter
   Given `async function start(layer: Layer.Layer<Services, E>) { const rt = ManagedRuntime.make(layer); await rt.dispose(); }`
   When the rule runs with --fix
-  Then the parameter is typed `Record<string, (deps: never) => unknown>` and the runtime is `wire(layer, { retryFailedBuild: false })`, so `wire` receives a map
+  Then the parameter is typed `Record<string, (deps: never) => unknown>` and the runtime is `wire(layer, { onBuildFailure: 'keep' })`, so `wire` receives a map
   And the unread type parameter `<E>` is dropped (T-1391)
 ```
 ```ts
@@ -84,7 +84,7 @@ export async function start<E>(layer: Layer.Layer<Services, E>) {
 ```
 ```ts
 export async function start(layer: Record<string, (deps: never) => unknown>) {
-  const rt = wire(layer, { retryFailedBuild: false });
+  const rt = wire(layer, { onBuildFailure: 'keep' });
   await rt[Symbol.asyncDispose]();
 }
 ```
@@ -94,7 +94,7 @@ export async function start(layer: Record<string, (deps: never) => unknown>) {
 Scenario: a runtime over a pipe
   Given `const rt = ManagedRuntime.make(a.pipe(Layer.provideMerge(b)))` and `await rt.dispose()`
   When the rule runs with --fix
-  Then the runtime is `wire({ ...a, ...b }, { retryFailedBuild: false })`
+  Then the runtime is `wire({ ...a, ...b }, { onBuildFailure: 'keep' })`
 ```
 ```ts
 export async function start() {
@@ -104,7 +104,7 @@ export async function start() {
 ```
 ```ts
 export async function start() {
-  const rt = wire({ ...a, ...b }, { retryFailedBuild: false });
+  const rt = wire({ ...a, ...b }, { onBuildFailure: 'keep' });
   await rt[Symbol.asyncDispose]();
 }
 ```
@@ -173,7 +173,7 @@ export const z = (adapters: Record<string, (deps: never) => unknown>) => ({ ...a
 Scenario: the codemod rewrites the router composition and a second run changes nothing
   Given a real project whose file holds the first scenario's source and a `makeHandler(layer: Layer.Layer<Services, E>)` that builds a `ManagedRuntime`
   When the codemod runs twice
-  Then the file has no `Layer.Layer`, no `.pipe(` on a map, holds `...adapters }` and `wire(layer, { retryFailedBuild: false })`
+  Then the file has no `Layer.Layer`, no `.pipe(` on a map, holds `...adapters }` and `wire(layer, { onBuildFailure: 'keep' })`
   And the second run leaves the text as it was
 ```
 

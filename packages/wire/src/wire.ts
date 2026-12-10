@@ -69,6 +69,7 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
 export interface WireOptions {
   readonly signal?: AbortSignal;
   readonly retryFailedBuild?: boolean;
+  readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
 }
 

@@ -143,7 +143,7 @@ describe('formatFinding', () => {
       'A managed runtime is a `wire` handle, built lazily on first use',
     );
     expect(fixOf('migrate-services', 'autoManagedRuntime')).toBe(
-      'Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`',
+      "Use `wire(factories, { onBuildFailure: 'keep' })` and `unwrap(await run(op, deps))`; see `#services-wire`",
     );
   });
 

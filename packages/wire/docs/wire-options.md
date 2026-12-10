@@ -6,6 +6,7 @@ No summary yet.
 export interface WireOptions {
     readonly signal?: AbortSignal;
     readonly retryFailedBuild?: boolean;
+    readonly onBuildFailure?: 'retry' | 'keep';
     readonly eager?: boolean;
 }
 ```

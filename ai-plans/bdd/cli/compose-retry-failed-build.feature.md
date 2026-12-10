@@ -3,7 +3,7 @@ Feature: compose root keeps a failed build (DV-34, SP-14)
   Scenario: [DV-34] the composed root keeps a failed build for good
     Given an entry that builds its wired app with wire over spread factory maps
     When compose runs
-    Then the wire call that now takes the merged factories also carries the option retryFailedBuild set to false
+    Then the wire call that now takes the merged factories also carries the option onBuildFailure set to 'keep'
     And a Lambda root built from the recipe carries the same option on its app
     And a second run still changes nothing and does not repeat the option
 

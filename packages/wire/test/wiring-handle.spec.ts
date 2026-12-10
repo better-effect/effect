@@ -15,7 +15,7 @@ const settingsMissing = new SettingsMissing();
 
 interface EagerRow {
   readonly title: string;
-  readonly retryFailedBuild: boolean;
+  readonly onBuildFailure: 'retry' | 'keep';
   readonly end: (context: FactoryContext<SettingsMissing>) => never;
   readonly expectEnding: (outcome: Result<unknown, unknown>) => void;
   readonly expectSecond: (outcome: Result<unknown, unknown>) => void;
@@ -47,32 +47,35 @@ const expectReady = (outcome: Result<unknown, unknown>): void => {
 
 const EAGER_ROWS: readonly EagerRow[] = [
   {
-    title: 'a defect and then a new build',
-    retryFailedBuild: true,
+    title:
+      '[WH-07] [regression] the first run reports an eager build that ended with a defect and then a new build',
+    onBuildFailure: 'retry',
     end: endWithDefect,
     expectEnding: expectDefect,
     expectSecond: expectReady,
     calls: 2,
   },
   {
-    title: 'a defect that is kept',
-    retryFailedBuild: false,
+    title: '[WH-07] the first run reports an eager build that ended with a defect that is kept',
+    onBuildFailure: 'keep',
     end: endWithDefect,
     expectEnding: expectDefect,
     expectSecond: expectDefect,
     calls: 1,
   },
   {
-    title: 'a typed failure and then a new build',
-    retryFailedBuild: true,
+    title:
+      '[WH-07] [regression] the first run reports an eager build that ended with a typed failure and then a new build',
+    onBuildFailure: 'retry',
     end: endWithFailure,
     expectEnding: expectFailure,
     expectSecond: expectReady,
     calls: 2,
   },
   {
-    title: 'a typed failure that is kept',
-    retryFailedBuild: false,
+    title:
+      '[WH-07] the first run reports an eager build that ended with a typed failure that is kept',
+    onBuildFailure: 'keep',
     end: endWithFailure,
     expectEnding: expectFailure,
     expectSecond: expectFailure,
@@ -124,7 +127,7 @@ describe('wire/wiring-handle', () => {
   });
 
   it('[WH-03] the named defaults are lazy and retry a failed build', () => {
-    expect(WIRE_DEFAULTS).toEqual({ eager: false, retryFailedBuild: true });
+    expect(WIRE_DEFAULTS).toEqual({ eager: false, onBuildFailure: 'retry' });
   });
 
   it('[WH-04] the built flag is true only while a completed build is current', async () => {
@@ -187,25 +190,22 @@ describe('wire/wiring-handle', () => {
     expect(calls).toBe(3);
   });
 
-  it.each(EAGER_ROWS)(
-    '[WH-07] the first run reports an eager build that ended with $title',
-    async (row) => {
-      let calls = 0;
-      const app = wire(
-        {
-          a: (_deps: object, context: FactoryContext<SettingsMissing>) => {
-            calls += 1;
-            return calls === 1 ? row.end(context) : 'ready';
-          },
+  it.each(EAGER_ROWS)('$title', async (row) => {
+    let calls = 0;
+    const app = wire(
+      {
+        a: (_deps: object, context: FactoryContext<SettingsMissing>) => {
+          calls += 1;
+          return calls === 1 ? row.end(context) : 'ready';
         },
-        { eager: true, retryFailedBuild: row.retryFailedBuild },
-      );
-      await flush();
-      row.expectEnding(await run(app));
-      row.expectSecond(await run(app));
-      expect(calls).toBe(row.calls);
-    },
-  );
+      },
+      { eager: true, onBuildFailure: row.onBuildFailure },
+    );
+    await flush();
+    row.expectEnding(await run(app));
+    row.expectSecond(await run(app));
+    expect(calls).toBe(row.calls);
+  });
 
   it('[WH-08] a run that leaves does not abort the eager build', async () => {
     const opening = gate();
@@ -259,7 +259,7 @@ describe('wire/wiring-handle', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('[WH-09] an eager build aborted by the wiring signal is not kept', async () => {
+  it('[WH-09] [regression] an eager build aborted by the wiring signal is not kept', async () => {
     const opening = gate();
     const shutdown = await abortSource();
     let calls = 0;
@@ -271,7 +271,7 @@ describe('wire/wiring-handle', () => {
           return 1;
         },
       },
-      { eager: true, retryFailedBuild: false, signal: shutdown.signal },
+      { eager: true, onBuildFailure: 'keep', signal: shutdown.signal },
     );
     expect(calls).toBe(1);
     await shutdown.abort();

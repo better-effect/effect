@@ -6,7 +6,7 @@ Router evidence (T-852 run 2, read only; router branch `refactor/stripe-router-b
 
 Idea, two parts.
 1. Rule scope. `wire` runs an op that a factory returns once per build, with the deps of that build (`packages/wire/src/wire.ts`, the branch after `await factory(deps, { signal })`). The body of that op is therefore the factory body: a memo made there is made once per wiring, which is what the rule asks for. The memo reads `deps`, so it cannot move to module level, and rewriting the factory into a synchronous `(deps) => { ...; return service }` would change the op shape that migrate-gen writes and lose `use`; the rule gets the scope right instead. A factory op is an `op(...)(body)` that a function returns (arrow expression body, or `return` at the top of a block) and that function is a member of a factory map (an object literal whose members are all functions; spreads allowed) given to `wire(...)`, held by a variable or returned by a function (`satisfies` and `as` looked through). A handle made directly in it, or in a callback of it, is not reported. An op nested inside it (the service member `get: op(...)`) is an op as before. Maps with a non-function member, objects handed to other calls and plain functions that build ops are not factory maps (the handle there is real).
-2. Wire hoist. A `run` at module level with a factory map `const` declared above it gets its wiring `const <map>Wiring = wire(<map>, { retryFailedBuild: false });` in front of its statement, and the wrapper op reads `<map>Wiring.deps`; the wrapper no longer builds a handle. A run inside a function, a name that is taken, a map declared later, or a second run of the same map in the file keeps the old in-place form (per-run deps; no duplicate names), which the rule still reports: the user decides.
+2. Wire hoist. A `run` at module level with a factory map `const` declared above it gets its wiring `const <map>Wiring = wire(<map>, { onBuildFailure: 'keep' });` in front of its statement, and the wrapper op reads `<map>Wiring.deps`; the wrapper no longer builds a handle. A run inside a function, a name that is taken, a map declared later, or a second run of the same map in the file keeps the old in-place form (per-run deps; no duplicate names), which the rule still reports: the user decides.
 
 ```gherkin
 @rule:no-handle-in-op-body @T-1334 @router:src/secrets.ts:26
@@ -45,7 +45,7 @@ Scenario: an op that only looks like a factory entry still reports (exceptional)
 Scenario: an exported module-level run gets its wiring in front of the export
   Given `const flaky = { store: () => impl }` and `export const r = await run(p, flaky);`
   When the rule runs with --fix
-  Then it reports `autoRunFactoryDeps`, writes `const flakyWiring = wire(flaky, { retryFailedBuild: false });` between the two lines and the run reads `flakyWiring.deps`
+  Then it reports `autoRunFactoryDeps`, writes `const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });` between the two lines and the run reads `flakyWiring.deps`
 ```
 
 ```gherkin
@@ -53,7 +53,7 @@ Scenario: an exported module-level run gets its wiring in front of the export
 Scenario: a run inside a function, a taken name, two runs of one map and a map declared later keep the wiring in the wrapper (exceptional)
   Given each of the four sources
   When the rule runs with --fix
-  Then the wrapper builds `wire(map, { retryFailedBuild: false }).deps` in place and no constant is written
+  Then the wrapper builds `wire(map, { onBuildFailure: 'keep' }).deps` in place and no constant is written
 ```
 
 ```gherkin

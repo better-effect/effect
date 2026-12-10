@@ -69,6 +69,8 @@ export interface WireOptions {
     // (undocumented)
     readonly eager?: boolean;
     // (undocumented)
+    readonly onBuildFailure?: 'retry' | 'keep';
+    // (undocumented)
     readonly retryFailedBuild?: boolean;
     // (undocumented)
     readonly signal?: AbortSignal;
