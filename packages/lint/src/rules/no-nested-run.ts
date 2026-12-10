@@ -82,7 +82,7 @@ export const noNestedRunRule: YagniRule = Object.freeze(
         if (param['type'] !== 'ObjectPattern') return undefined;
         const properties = nodesOf(param['properties']);
         if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
-        const last = properties[properties.length - 1];
+        const last = properties.at(-1);
         const [patternStart, patternEnd] = rangeOf(param);
         return {
           messageId: 'useSubAddBinding',

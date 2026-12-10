@@ -19,9 +19,9 @@ import type {
 } from './vocabulary-model.ts';
 import { isArray, outcomeMessage } from '@better-effect/kernel/guards';
 
-const ALLOW_DATE: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/u;
-const GLOB_CHARACTERS: RegExp = /[*?[{]/u;
-const QUOTED: RegExp = /^(['"])(.*)\1$/u;
+const ALLOW_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
+const GLOB_CHARACTERS = /[*?[{]/u;
+const QUOTED = /^(['"])(.*)\1$/u;
 
 function isStringList(value: unknown): value is readonly string[] {
   return isArray(value) && value.every((item) => typeof item === 'string');
@@ -158,25 +158,25 @@ function parseDecisions(raw: unknown): Readonly<Record<string, string>> {
 
 function checkMeanings(entries: readonly VocabularyEntry[]): void {
   const first = new Map<string, number>();
-  entries.forEach((entry, index) => {
+  for (const [index, entry] of entries.entries()) {
     const key = entry.meaning.trim().toLowerCase();
     const earlier = first.get(key);
     if (earlier !== undefined) {
       fail(`duplicate meaning "${key}" at entries ${String(earlier)} and ${String(index)}`);
     }
     first.set(key, index);
-  });
+  }
 }
 
 function checkDecisions(
   entries: readonly VocabularyEntry[],
   decisions: Readonly<Record<string, string>>,
 ): void {
-  entries.forEach((entry, index) => {
+  for (const [index, entry] of entries.entries()) {
     for (const id of entry.decision) {
       if (!(id in decisions)) fail(`unknown decision id ${id} in entry ${String(index)}`);
     }
-  });
+  }
   const cited = new Set(entries.flatMap((entry) => entry.decision));
   for (const id of Object.keys(decisions)) {
     if (!cited.has(id)) fail(`unused decision id ${id}: remove it or cite it in an entry`);

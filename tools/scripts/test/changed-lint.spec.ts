@@ -4,14 +4,12 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { commitAll } from './support/isolated-git.ts';
 import {
   ASSERTED,
-  ASSERTION_RULE,
   ASSERTION_TEXT,
   BORROWED,
   CLEAN,
   DOUBLE_ASSERTED,
   FINDING,
   FLOATING,
-  HINT,
   MEMO,
   PROCESS_TIMEOUT_MS,
   createFixtures,
@@ -127,30 +125,17 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
-    '[CL-20] a type assertion in a changed file is reported with a hint, while as const and satisfies pass',
+    '[CL-20] a type assertion, as const and satisfies in a changed file give no finding, the root lint gates the assertion',
     () => {
-      const findings = expectFindings(run(changed({ [MEMO]: ASSERTION_TEXT })), 1);
-      const assertion = (line: number): RegExp =>
-        new RegExp(
-          `^packages/cache/src/memo\\.ts:${String(line)}:\\d+ @typescript-eslint/consistent-type-assertions Do not use any type assertions\\. .*${HINT.source}`,
-        );
-      expectLine(findings, assertion(1));
-      expectLine(findings, assertion(4));
-      expect(findings.filter((line) => line.includes(` ${ASSERTION_RULE} `))).toHaveLength(2);
+      expectPass(run(changed({ [MEMO]: ASSERTION_TEXT })), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
 
   it(
-    '[CL-21] a double assertion gives two findings on its line',
+    '[CL-21] a double assertion in a changed file gives no finding',
     () => {
-      const findings = expectFindings(run(changed({ [MEMO]: DOUBLE_ASSERTED })), 1);
-      const onLine = findings.filter(
-        (line) =>
-          line.startsWith('packages/cache/src/memo.ts:1:') && line.includes(` ${ASSERTION_RULE} `),
-      );
-      expect(onLine, findings.join('\n')).toHaveLength(2);
-      for (const line of onLine) expect(line).toMatch(HINT);
+      expectPass(run(changed({ [MEMO]: DOUBLE_ASSERTED })), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );

@@ -17,9 +17,9 @@ export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
 export const LLMS_SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
-export const DEFAULT_NAME: RegExp = /(^|_)DEFAULTS?(_|$)/;
+export const DEFAULT_NAME = /(^|_)DEFAULTS?(_|$)/;
 export const WRITE_TRAPS: readonly string[] = ['set', 'defineProperty', 'deleteProperty'];
-export const RELEASE_VERSION: RegExp =
+export const RELEASE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 export const USAGE = 'node tools/scripts/llms.ts [--out <dir>]';
 export const EXIT_OK = 0;
@@ -78,7 +78,7 @@ function compareText(left: string, right: string): number {
 }
 
 // oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
-function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
+function isJsonObject(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -269,7 +269,7 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
-  return sentence.replace(/\s+/g, ' ').trim();
+  return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
 function exportOf(context: Context, exported: ts.Symbol): ManifestExport {

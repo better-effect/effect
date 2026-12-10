@@ -9,8 +9,8 @@ import { isRecord } from '@better-effect/kernel/guards';
 
 const PACKAGES = 'packages/';
 const MANIFEST = '/package.json';
-const SOURCE: RegExp = /(?:\.d)?\.tsx?$/u;
-const LINE_END: RegExp = /\n$/u;
+const SOURCE = /(?:\.d)?\.tsx?$/u;
+const LINE_END = /\n$/u;
 const VENDOR = 'node_modules';
 const PRIVATE = 'internal';
 const CONDITIONS = ['types', 'import', 'default'] as const;

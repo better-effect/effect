@@ -37,8 +37,28 @@ export function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-export function propertyOf(value: unknown, key: PropertyKey): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+export function propertyOf<T>(
+  value: unknown,
+  key: PropertyKey,
+  is: (candidate: unknown) => candidate is T,
+): T | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const found: unknown = Reflect.get(value, key);
+  return is(found) ? found : undefined;
+}
+
+export function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+export function isNumber(value: unknown): value is number {
+  return typeof value === 'number';
+}
+
+export function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
 }
 
 export function errorMessage(thrown: unknown): string {

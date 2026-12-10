@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, entityPath, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, entityPath, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { soleArgument } from '../../kit/call-shapes.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
@@ -31,10 +31,10 @@ export interface CatchEnv {
 }
 
 function applyEdits(source: string, start: number, end: number, edits: readonly Edit[]): string {
-  const sorted = [...edits].toSorted(
-    (leftEdit, rightEdit) =>
-      leftEdit.range[0] - rightEdit.range[0] || leftEdit.range[1] - rightEdit.range[1],
-  );
+  const sorted = [...edits].toSorted((leftEdit, rightEdit) => {
+    const byStart = leftEdit.range[0] - rightEdit.range[0];
+    return byStart !== 0 ? byStart : leftEdit.range[1] - rightEdit.range[1];
+  });
   let out = '';
   let cursor = start;
   for (const edit of sorted) {
@@ -136,7 +136,7 @@ function bodyLinesOf(
     const [from, to] = rangeOf(body);
     return { lines: [`return ${applyEdits(source, from, to, edits)};`], sourceIndent: '' };
   }
-  const last = statements[statements.length - 1];
+  const last = statements.at(-1);
   if (first === undefined || last === undefined) return { lines: [], sourceIndent: '' };
   const [from] = rangeOf(first);
   const [, to] = rangeOf(last);
@@ -171,8 +171,7 @@ export function settleStatements(
 ): { readonly joined: string; readonly errors: readonly string[]; readonly usesFail: boolean } {
   const { sourceCode, call, parsed, guard, outcome } = env;
   const { operand, body } = parsed;
-  const statements =
-    body['type'] === 'BlockStatement' ? (body['body'] as readonly NodeRecord[]) : [];
+  const statements = body['type'] === 'BlockStatement' ? nodesOf(body['body']) : [];
   const skip = guard === undefined ? 0 : 1;
   const edits = [...env.squash];
   const errors: string[] = [];

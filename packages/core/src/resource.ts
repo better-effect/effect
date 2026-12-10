@@ -1,6 +1,14 @@
-import { NamedError, causeOf, err, op, ok, scope, settle } from '@better-effect/kernel';
 import {
-  NEVER_ABORTED_SIGNAL,
+  DEFAULT_SIGNAL,
+  NamedError,
+  causeOf,
+  err,
+  op,
+  ok,
+  scope,
+  settle,
+} from '@better-effect/kernel';
+import {
   checkMs,
   invoke,
   isAborted,
@@ -109,7 +117,7 @@ async function runResource(
   const resolved = resolveContext(ctx);
   const { signal } = resolved;
   signal.throwIfAborted();
-  const acquired = await endingOf(acquire, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
+  const acquired = await endingOf(acquire, deps, { ...ctx, signal: DEFAULT_SIGNAL });
   if (acquired.kind === 'defect' || acquired.kind === 'aborted') {
     forwardEnding(ctx, acquired);
     return raise(acquired);

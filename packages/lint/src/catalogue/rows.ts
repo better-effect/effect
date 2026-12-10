@@ -1717,7 +1717,9 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'consistent-type-assertions',
-      internal: [changedError({ assertionStyle: 'never' })],
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [{ assertionStyle: 'never' }] },
+      ],
       goal: 'Borrowed: no type assertion hides the real shape of a value (DL-301)',
       severity: 'error',
       needs: 'syntax',

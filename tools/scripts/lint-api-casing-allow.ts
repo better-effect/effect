@@ -74,7 +74,11 @@ export function readExceptions(root: string): Result<readonly CasingException[],
   if (!Array.isArray(list.value)) {
     return err(new CasingAllowError({ message: `${CASING_ALLOW_FILE} holds no array` }));
   }
-  const empty: Result<readonly CasingException[], CasingAllowError> = ok([]);
   const entries: readonly unknown[] = list.value;
-  return entries.reduce(appendEntry, empty);
+  let collected: Result<readonly CasingException[], CasingAllowError> = ok([]);
+  for (const [index, value] of entries.entries()) {
+    collected = appendEntry(collected, value, index);
+    if (collected.kind !== 'ok') return collected;
+  }
+  return collected;
 }

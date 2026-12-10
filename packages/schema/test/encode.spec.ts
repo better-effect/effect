@@ -18,8 +18,12 @@ import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { validator } from './support/validators.ts';
 import { CODEC_FAULT, Event, FaultyCodec } from './airlocks/zod-fixtures.ts';
 
-type MoneyWire = { readonly cents: string };
-type MoneyValue = { readonly cents: number };
+interface MoneyWire {
+  readonly cents: string;
+}
+interface MoneyValue {
+  readonly cents: number;
+}
 
 const Money = validator<MoneyWire, MoneyValue>((input) => {
   const text: unknown =
