@@ -166,6 +166,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
     ],
   },
+  'see-link-resolves': {
+    seeLinkMalformed: [
+      'This @see link is not a page URL of the docs site: {{link}}',
+      'Write "@see {{origin}}/api/<package>/<export>" with https, that origin, no query, no fragment and no trailing slash',
+    ],
+    seeLinkDead: [
+      'This @see link points to a doc page that does not exist: {{link}}',
+      'Create the page with "pnpm nx run tools:doc-pages -- --package <folder>", or correct the package or export name in the link',
+    ],
+  },
   'no-handle-in-op-body': {
     handleInOpBody: [
       '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
