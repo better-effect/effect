@@ -97,10 +97,8 @@ const EXCEPTIONAL = [
 const FILE = 'src/a.ts';
 const siteOf = (source: string, needle: string): string => siteAt(FILE, lineOf(source, needle));
 
-const DELIVER_QUERY =
-  'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
-const PROVIDE_QUERY =
-  "Op<unknown, ErrorOf<ReturnType<typeof audit>>, Omit<Deps<ReturnType<typeof audit>>, 'db'>>";
+const DELIVER_QUERY = 'ReturnType<typeof deliver>';
+const PROVIDE_QUERY = 'ReturnType<typeof audit>';
 
 interface Repaired {
   readonly dir: string;
@@ -155,7 +153,7 @@ describe('repair of a generic core combinator in use(...)', () => {
   it('[T-1371] provide with an object literal gets the remaining deps', async () => {
     const { text } = await valid();
     expect(text).toContain(
-      `op<{ errors: ErrorOf<${PROVIDE_QUERY}>; deps: Deps<${PROVIDE_QUERY}> }>('provided')`,
+      `op<{ errors: ErrorOf<${PROVIDE_QUERY}>; deps: Omit<Deps<${PROVIDE_QUERY}>, 'db'> }>('provided')`,
     );
   });
 

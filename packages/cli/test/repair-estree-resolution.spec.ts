@@ -113,8 +113,7 @@ function member(object: NodeRecord, property: NodeRecord): NodeRecord {
   return { type: 'MemberExpression', computed: false, object, property };
 }
 
-const DELIVER_QUERY =
-  'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
+const DELIVER_QUERY = 'ReturnType<typeof deliver>';
 
 describe('coreCalleeOfFile: namespace members and call-site bindings', () => {
   it('[T-1379] a member of a core namespace import is the core export (valid)', () => {

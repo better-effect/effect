@@ -33,7 +33,7 @@ const DECLARATIONS = [
 
 const SOURCE = [
   "import { Effect } from 'effect';",
-  "import { all } from '@better-effect/core';",
+  "import { all, op } from '@better-effect/core';",
   "import type { Op } from '@better-effect/core';",
   '',
   ...DECLARATIONS,
@@ -53,16 +53,28 @@ const SOURCE = [
   '    return yield* Effect.forEach(targets, svc.deliver);',
   '  });',
   '',
+  'export const optional = Effect.gen(function* () {',
+  "  return yield* op<{ errors?: Boom; deps?: { optional: number } }>('optional')(async () => 1);",
+  '});',
+  '',
+  'export const quoted = Effect.gen(function* () {',
+  `  return yield* op<{ "errors": Lost; 'deps': { quoted: number } }>('quoted')(async () => 1);`,
+  '});',
+  '',
 ];
 
 const CHECK = [
-  "import type { Deps, ErrorOf } from '@better-effect/core';",
-  "import type { Boom, Lost, parity, relay, send } from './a.ts';",
+  "import type { Deps, ErrorOf, SpecDeps, SpecErrors } from '@better-effect/core';",
+  "import type { Boom, Lost, optional, parity, quoted, relay, send } from './a.ts';",
   '',
   'type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;',
   'type S = ReturnType<typeof send>;',
   'type R = ReturnType<typeof relay>;',
   'type P = ReturnType<typeof parity>;',
+  'type O = ReturnType<typeof optional>;',
+  'type Q = ReturnType<typeof quoted>;',
+  'type OptionalSpec = { errors?: Boom; deps?: { optional: number } };',
+  `type QuotedSpec = { "errors": Lost; 'deps': { quoted: number } };`,
   '',
   'export const sendErrors: Same<ErrorOf<S>, Boom> = true;',
   'export const sendDeps: Same<Deps<S>, { delivery: { send: number } }> = true;',
@@ -70,6 +82,10 @@ const CHECK = [
   'export const relayDeps: Same<Deps<R>, { courier: { go: number } }> = true;',
   'export const parityErrors: Same<ErrorOf<P>, Lost> = true;',
   'export const parityDeps: Same<Deps<P>, { courier: { go: number } }> = true;',
+  'export const optionalErrors: Same<ErrorOf<O>, SpecErrors<OptionalSpec>> = true;',
+  'export const optionalDeps: Same<Deps<O>, SpecDeps<OptionalSpec>> = true;',
+  'export const quotedErrors: Same<ErrorOf<Q>, SpecErrors<QuotedSpec>> = true;',
+  'export const quotedDeps: Same<Deps<Q>, SpecDeps<QuotedSpec>> = true;',
   '',
 ];
 
@@ -96,10 +112,8 @@ const MIGRATED_CHECK = [
   '',
 ];
 
-const q = (path: string): string =>
-  `Op<unknown, ErrorOf<ReturnType<typeof ${path}>>, Deps<ReturnType<typeof ${path}>>>`;
 const mappedSpec = (path: string): string =>
-  `<{ errors: ErrorOf<${q(path)}>; deps: Deps<${q(path)}> }>`;
+  `<{ errors: ErrorOf<ReturnType<typeof ${path}>>; deps: Deps<ReturnType<typeof ${path}>> }>`;
 
 interface Migrated {
   readonly first: string;
