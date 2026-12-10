@@ -1398,6 +1398,10 @@ An op declares only the deps its body reads (G2). Severity: warn. Fix: remove th
 
 Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of calling `use`.
 
+### rule-no-wire-deps
+
+A `wire()` result is the op, so `.deps` is removed (DL-221). Severity: error. Fix: use the wiring itself: `run(app)` or `use(app)`
+
 ### rule-race-semantics
 
 `race` is the first to settle; use `any` for the first success (DV-11). Severity: warn. Fix: Use `any` for the first success; keep `race` only where the first to settle is meant.
