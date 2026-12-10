@@ -73,12 +73,15 @@ export const OTHER = 'packages/kernel/src/internal/other.ts';
 export const ENTRY_TEXT = "export { answer } from './internal/answer.ts';\n";
 
 export const DOC_BLOCK =
-  '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
+  '/** Gives the fixed answer. @internal @see https://better-effect.dev/api/kernel/answer */\n';
 
 export const NOT_PUBLIC =
   /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 
 export const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
+
+export const DEAD_LINK =
+  /^packages\/kernel\/src\/internal\/answer\.ts:1:1 @better-effect\/see-link-resolves /;
 
 export const CONFIG_MARKER = 'config boom';
 
