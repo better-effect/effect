@@ -27,6 +27,18 @@ const VALUE = ['error', OPTIONS];
 const FLOATING_VALUE = ['error', { ignoreVoid: false, ignoreIIFE: false }];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
+const TYPED_ERROR_RULES = {
+  '@typescript-eslint/await-thenable': 'error',
+  '@typescript-eslint/return-await': ['error', 'error-handling-correctness-only'],
+  '@typescript-eslint/only-throw-error': 'error',
+  '@typescript-eslint/prefer-promise-reject-errors': 'error',
+  '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
+  '@typescript-eslint/switch-exhaustiveness-check': [
+    'error',
+    { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: false },
+  ],
+  '@typescript-eslint/no-implied-eval': 'error',
+} as const;
 const OXLINT_PRESETS = [
   ['recommended', 55],
   ['migrate-from-effect', 69],
@@ -221,7 +233,7 @@ describe('DL-166 generated presets', () => {
     expect(oxlint[OXLINT_ID]).toBeUndefined();
   });
 
-  it('[TP-01] the typed preset gets a TypeScript-only entry with both promise rules', () => {
+  it('[TP-01] the typed preset gets a TypeScript-only entry with the two promise rules and the seven typed-error rules', () => {
     expect(configs.typed).toHaveLength(2);
     expect(configs.typed[0]?.rules).toStrictEqual(presets.typed);
     const second = configs.typed[1];
@@ -231,6 +243,7 @@ describe('DL-166 generated presets', () => {
     expect(second?.rules).toStrictEqual({
       [FLOATING_ID]: FLOATING_VALUE,
       [MISUSED_ID]: 'error',
+      ...TYPED_ERROR_RULES,
     });
   });
 
