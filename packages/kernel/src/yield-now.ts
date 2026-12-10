@@ -1,5 +1,5 @@
 import { isFunction, propertyOf } from './guards.ts';
-import { REAL_CLOCK } from './internal/context.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
 
 interface PlatformScheduler {
   yield(): Promise<void>;
@@ -15,5 +15,5 @@ export async function yieldNow(): Promise<void> {
     await platform.yield();
     return;
   }
-  await REAL_CLOCK.sleep(0);
+  await DEFAULT_CLOCK.sleep(0);
 }
