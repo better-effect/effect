@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { ExportMigrationError } from './export-migration-error.ts';
 import { findingsOf } from './export-paths-model.ts';
 import type { Finding, FindingKind, MappingFacts } from './export-paths-model.ts';
@@ -93,27 +93,12 @@ const program = (args: readonly string[], cwd: string): Op<Report, ExportMigrati
     const root = rootArg === -1 ? cwd : path.resolve(cwd, args[rootArg + 1] ?? '');
     const loaded = await load(root);
     if (loaded.kind !== 'ok') {
-      return loaded.kind === 'failure' ? ctx.fail(loaded.error) : unreachable(loaded.kind);
+      return loaded.kind === 'failure' ? ctx.fail(loaded.error) : panic(causeOf(loaded));
     }
     const [docs, mapping] = loaded.value;
     const total = docs.reduce((sum, doc) => sum + doc.rows.length, 0);
     return reportOf(args, findingsOf(docs, mapping), total);
   });
-
-function describe(
-  outcome: Exclude<Result<Report, ExportMigrationError>, { readonly kind: 'ok' }>,
-): string {
-  switch (outcome.kind) {
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : 'defect';
-    case 'aborted':
-      return 'aborted';
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
@@ -121,7 +106,7 @@ export async function main(args: readonly string[], cwd: string): Promise<number
     console.log(outcome.value.lines.join('\n'));
     return outcome.value.code;
   }
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 
