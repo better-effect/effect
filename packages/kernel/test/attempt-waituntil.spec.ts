@@ -220,7 +220,7 @@ describe('core/attempt-waituntil', () => {
     });
     await parent({}, { waitUntil: sink });
     await flushAll();
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'out' });
     expect(await seen[1]).toEqual({ kind: 'ok', value: 'in' });
   });
@@ -268,7 +268,7 @@ describe('core/attempt-waituntil', () => {
     );
     controller.abort('stop');
     await expect(running).rejects.toBe('stop');
-    expect(seen.length).toBe(0);
+    expect(seen).toHaveLength(0);
     expect(started).toBe(false);
   });
 

@@ -77,7 +77,7 @@ describe('codemod over a generator yielding generic core combinator calls', () =
     '[T-1362] [regression] the spec reads the operand ops and the consumer type-checks',
     async () => {
       const { first, errors, tsc } = await migrate();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof all');
       expect(first).not.toContain('typeof recover');
       expect(tsc).toBe('');

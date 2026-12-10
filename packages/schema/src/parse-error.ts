@@ -1,11 +1,7 @@
-import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
-import { readable } from './airlocks/readable.ts';
+import { NamedError, settleSync } from '@better-effect/core';
 import type { FormatIssuesOptions, Issue } from './types.ts';
 
-const ParseErrorBase: NamedErrorConstructor<'ParseError'> = Object.freeze(NamedError('ParseError'));
-
-export class ParseError extends ParseErrorBase<{
+export class ParseError extends NamedError('ParseError')<{
   readonly issues: readonly Issue[];
   readonly message: string;
 }> {}
@@ -19,10 +15,10 @@ function shorten(text: string): string {
 
 function show(value: unknown): string {
   if (typeof value === 'string') return `'${shorten(value)}'`;
-  const text = readable(() =>
+  const text = settleSync<unknown>(() =>
     typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value),
   );
-  return text === undefined ? UNREADABLE : shorten(text.value);
+  return text.kind === 'ok' && typeof text.value === 'string' ? shorten(text.value) : UNREADABLE;
 }
 
 function found(
@@ -35,8 +31,8 @@ function found(
       return undefined;
     }
     const holder = current;
-    const step = readable<unknown>(() => Reflect.get(holder, key));
-    if (step === undefined) return { text: UNREADABLE };
+    const step = settleSync<unknown>(() => Reflect.get(holder, key));
+    if (step.kind !== 'ok') return { text: UNREADABLE };
     current = step.value;
   }
   return { text: show(current) };

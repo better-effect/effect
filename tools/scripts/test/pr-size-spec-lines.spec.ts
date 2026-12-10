@@ -116,7 +116,7 @@ describe('[pr-size] spec files are not counted', () => {
 
     const printed = run(repo).stdout.split('\n');
 
-    expect(printed.filter((line) => line.startsWith(NOTICE))).toEqual([notice(4)]);
+    expect(printed.filter((line) => line.startsWith(NOTICE))).toStrictEqual([notice(4)]);
     expect(printed.indexOf(notice(4))).toBeLessThan(
       printed.findIndex((line) => line.startsWith('pr-size: 3 added lines')),
     );
@@ -157,7 +157,7 @@ describe('[pr-size] spec files are not counted', () => {
 
     const counted = countAddedLines(numstat, new Set());
 
-    expect([...counted]).toEqual([
+    expect([...counted]).toStrictEqual([
       ['src/b.ts', 5],
       ['src/d.spec.ts.bak', 1],
       ['src/e.ts', 3],

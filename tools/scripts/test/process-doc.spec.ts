@@ -27,7 +27,7 @@ const LINT_EXCEPTION = [
 ];
 const REPOSITORY_GATES = ['format-check', 'boundaries', 'clean-room', 'changed-lint', 'pr-size'];
 const STUB_CALL = 'return notImplemented();';
-const AMBIENT_LIMIT = 'does not import the kernel yet';
+const KERNEL_IMPORT = "import { notImplemented } from '@better-effect/kernel'";
 const VERIFIED_LINE = 'VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0';
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
@@ -40,12 +40,12 @@ function lineStarting(file: string, start: string): string {
   return line;
 }
 
-function states(file: string, start: string, ...parts: readonly (string | number)[]): void {
+function expectStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
   const line = lineStarting(file, start);
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !line.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !line.includes(part))).toStrictEqual([]);
 }
 
 function blockStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
@@ -59,12 +59,12 @@ function blockStates(file: string, start: string, ...parts: readonly (string | n
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !block.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !block.includes(part))).toStrictEqual([]);
 }
 
 function absent(file: string, ...parts: readonly string[]): void {
   const text = textOf(file);
-  expect(parts.filter((part) => text.includes(part))).toEqual([]);
+  expect(parts.filter((part) => text.includes(part))).toStrictEqual([]);
 }
 
 function gatesSection(): readonly string[] {
@@ -77,7 +77,6 @@ function gatesSection(): readonly string[] {
 const bare = (line: string): string =>
   line
     .replace(/\s+#\s.*$/, '')
-    .replace(/\s--skip-nx-cache/, '')
     .replace(/\s--output-style=\S+/, '')
     .trim();
 
@@ -105,41 +104,52 @@ describe('process documents state the queued decisions', () => {
     expect(bare(local ?? '')).toBe(bare(workflow ?? ''));
     expect(
       localCommands().filter((line) => line.startsWith('pnpm nx run-many -t typecheck')),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[PD-02] the local repository gates are the five of DL-314 and the workflow runs each', () => {
     const local = gateTargets(localCommands(), 'changed-lint');
     const workflow = gateTargets(workflowCommands(), 'changed-lint');
 
-    expect(local).toEqual(REPOSITORY_GATES);
-    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toEqual([]);
+    expect(local).toStrictEqual(REPOSITORY_GATES);
+    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toStrictEqual([]);
   });
 
   it('[PD-03] the rule before every push names the affected projects and DL-314', () => {
-    states(AGENTS, '- **Before every push:**', 'affected projects', 2057);
+    expectStates(AGENTS, '- **Before every push:**', 'affected projects', 2057);
   });
 
   it('[PD-04] one bullet bans as assertions and keeps as const and satisfies', () => {
-    states(AGENTS, '- **No `as` type assertions', '`as const`', '`satisfies`', 2009, 'tests', 2017);
+    expectStates(
+      AGENTS,
+      '- **No `as` type assertions',
+      '`as const`',
+      '`satisfies`',
+      2009,
+      'tests',
+      2017,
+    );
   });
 
   it('[PD-05] the clean-room bullet gives the DL-287 allow reason', () => {
-    states(AGENTS, '- **Clean room', 'generic TS idiom; DL-287; #<issue>', 1737);
+    expectStates(AGENTS, '- **Clean room', 'generic TS idiom; DL-287; #<issue>', 1737);
   });
 
   it('[PD-06] the three RED scope texts say a stub calls the kernel notImplemented', () => {
-    states(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    states(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    states(RED, '3. **Failing spec**', STUB_CALL);
+    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(RED, '3. **Failing spec**', STUB_CALL, KERNEL_IMPORT);
+    absent(AGENTS, 'does not import the kernel yet');
+    absent(PROCESS, 'does not import the kernel yet', 'tools/scripts/not-implemented.d.ts');
+    absent(RED, 'ambient');
   });
 
   it('[PD-07] the GREEN scope bullet lets the file list grow by a conversion file', () => {
-    states(AGENTS, '- **GREEN scope', 1698, 1738, 'row I41');
+    expectStates(AGENTS, '- **GREEN scope', 1698, 1738, 'row I41');
   });
 
   it('[PD-08] a paragraph states the one-line additions of DL-288', () => {
-    states(
+    expectStates(
       PROCESS,
       '**One-line additions',
       'RED or GREEN',
@@ -152,8 +162,8 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-09] the issue table has the rows I41 and I42', () => {
-    states(PROCESS, '| I41 ', 'PLAN GAP (DL-276): <files>', 1698);
-    states(
+    expectStates(PROCESS, '| I41 ', 'PLAN GAP (DL-276): <files>', 1698);
+    expectStates(
       PROCESS,
       '| I42 ',
       'PLAN FILES ADDED (DL-276): <files>',
@@ -164,21 +174,21 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-10] a verify-only or delivered issue closes without a pull request', () => {
-    states(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
-    states(PROCESS, '| I43 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
-    states(
+    expectStates(AGENTS, '- One issue is one concern', 'verify-only', 1700, 2104);
+    expectStates(PROCESS, '| I43 ', VERIFIED_LINE, 'delivered-by=#<PR>', 2104);
+    expectStates(
       PROCESS,
       '| I44 ',
       'VERDICT: APPROVED',
       'another vendor',
       'The supervisor pass closes the issue',
     );
-    states(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I43');
-    states(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I44');
+    expectStates(`${RUNBOOKS}/planning.md`, '   - **Verify-only', 'row I43');
+    expectStates(`${RUNBOOKS}/plan-review.md`, '- **Verify-only', 'row I44');
   });
 
   it('[PD-11] GREEN carries RED commits and a fresh RED reviewer writes the new RED-SHA', () => {
-    states(
+    expectStates(
       PROCESS,
       '**GREEN carries RED commits',
       'RED-SHA',
@@ -187,12 +197,18 @@ describe('process documents state the queued decisions', () => {
       'frozen paths',
       'before code review',
     );
-    states(PROCESS, '| I45 ', 'RED CARRIED sha=<sha>');
-    states(`${RUNBOOKS}/red-review.md`, '   - **Carried RED', 'RED CARRIED', 'frozen paths', 'P02');
+    expectStates(PROCESS, '| I45 ', 'RED CARRIED sha=<sha>');
+    expectStates(
+      `${RUNBOOKS}/red-review.md`,
+      '   - **Carried RED',
+      'RED CARRIED',
+      'frozen paths',
+      'P02',
+    );
   });
 
   it('[PD-12] a pause on new work stops only claims on issues without an open pull request', () => {
-    states(
+    expectStates(
       PROCESS,
       '**A pause on new work',
       'open PR',
@@ -203,7 +219,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-13] every naming decision gets its vocabulary row issue in the same pass', () => {
-    states(
+    expectStates(
       `${RUNBOOKS}/owner-desk.md`,
       '5. **Enforcement**',
       'tools/scripts/vocabulary.json',
@@ -213,11 +229,11 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-14] Effect code held as test input strings is data under the wildcard rule', () => {
-    states(AGENTS, '- **No wildcard module syntax', 'test input strings', 2107);
+    expectStates(AGENTS, '- **No wildcard module syntax', 'test input strings', 2107);
   });
 
   it('[PD-15] a cleanup repair is one commit with the same spec names and passing count', () => {
-    states(
+    expectStates(
       PROCESS,
       '**Cleanup repair',
       'one commit',
@@ -228,11 +244,11 @@ describe('process documents state the queued decisions', () => {
       'bug in a frozen path still needs a failing commit',
       2108,
     );
-    states(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
+    expectStates(RED, '8. **Test repair', 'cleanup repair', 'one commit', 'PR body');
   });
 
   it('[PD-16] a tool that moves into packages/tools has its own issue update the frozen specs in RED', () => {
-    states(
+    expectStates(
       PROCESS,
       '**Tool move',
       'packages/tools/<tool>',
@@ -243,7 +259,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-17] while slots are limited every slot goes to getting open pull requests merged', () => {
-    states(
+    expectStates(
       PROCESS,
       'While slots are limited',
       'provisioner assigns every slot',
@@ -253,7 +269,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-18] no process text names another repository, and the website and benchmark rules stay in AGENTS.md', () => {
-    states(
+    expectStates(
       AGENTS,
       '- **Website and benchmarks',
       'apps/website',
@@ -262,7 +278,7 @@ describe('process documents state the queued decisions', () => {
       2224,
       2229,
     );
-    states(
+    expectStates(
       AGENTS,
       '- **Website and benchmark content',
       'DL-175',
@@ -282,7 +298,7 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-19] the code review step on standards asks a recipe to use the standard API', () => {
-    states(
+    expectStates(
       CODE_REVIEW,
       '4. **Standards.**',
       'A recipe uses the JS or platform standard API and does not rebuild what it provides.',
@@ -292,15 +308,15 @@ describe('process documents state the queued decisions', () => {
 
   it('[PD-20] a pure rename is one commit with Rename-only trailers and has no GREEN step', () => {
     blockStates(PROCESS, '**Rename repair', RENAME_TRAILER, 'one commit', 2263);
-    states(AGENTS, '- **Rename repair (DL-359)', RENAME_TRAILER, 'docs/process.md');
-    states(
+    expectStates(AGENTS, '- **Rename repair (DL-359)', RENAME_TRAILER, 'docs/process.md');
+    expectStates(
       `${RUNBOOKS}/planning.md`,
       '   - A change that only renames',
       'rename repair (DL-359)',
       'no RED/GREEN split',
     );
-    states(`${RUNBOOKS}/red-review.md`, '   - For a rename repair', 'trailer per name');
-    states(
+    expectStates(`${RUNBOOKS}/red-review.md`, '   - For a rename repair', 'trailer per name');
+    expectStates(
       `${RUNBOOKS}/green.md`,
       'A rename repair (DL-359) has no GREEN step',
       'Do not claim it at GREEN',
@@ -309,7 +325,7 @@ describe('process documents state the queued decisions', () => {
 
   it('[PD-21] RED commits the regenerated API report and a changeset, and a hand edit is critical', () => {
     for (const file of [AGENTS, PROCESS]) {
-      states(
+      expectStates(
         file,
         file === AGENTS ? '- **RED scope' : '**RED scope',
         'api-report-write',
@@ -317,7 +333,7 @@ describe('process documents state the queued decisions', () => {
         '(DL-367)',
       );
     }
-    states(
+    expectStates(
       `${RUNBOOKS}/red-review.md`,
       '   - When RED changed a public declaration',
       'api-report-write',
@@ -327,7 +343,70 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-22] a code exception to a lint rule is an inline disable and never a config-level rule off', () => {
-    states(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
-    states(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
+    expectStates(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
+    expectStates(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
+  });
+
+  it('[PD-23] the RED scope texts of AGENTS.md and docs/process.md say generated files never count as out of RED scope and name red-scope', () => {
+    expectStates(
+      AGENTS,
+      '- **RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+    expectStates(
+      PROCESS,
+      '**RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+  });
+
+  it('[PD-24] the Gates table, the preflight and the RED runbooks list red-scope', () => {
+    const gates = gatesSection();
+    expect(gates.find((line) => line.startsWith('| Pull request'))).toContain('`red-scope`');
+    expect(
+      gates.find((line) =>
+        line.startsWith(
+          'node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>',
+        ),
+      ),
+    ).toBeDefined();
+    expectStates(`${RUNBOOKS}/red-review.md`, '4. **Form**', 'check-red-scope.ts');
+    expectStates(RED, '4. Prove RED:', 'check-red-scope.ts');
+  });
+
+  it('[PD-25] a proven rename-only commit is not counted against the size limit', () => {
+    expectStates(AGENTS, '- One issue is one concern', 'Rename-only', 'pr-size', 2426);
+    blockStates(PROCESS, '**Rename repair', 'pr-size', 'not counted', 2426);
+    expectStates(PROCESS, '| I07 ', 'Rename-only', 'pr-size');
+    expectStates(PROCESS, '| P09 ', 'Rename-only', 'pr-size');
+  });
+
+  it('[PD-26] no document or runbook tells a worker to skip the Nx cache, and the shared cache is set up', () => {
+    const files = [AGENTS, PROCESS, RED, CODE_REVIEW];
+    const offending = files.flatMap((file) =>
+      linesOf(file).filter(
+        (line) => line.includes('--skip-nx-cache') && !line.includes('Never add'),
+      ),
+    );
+
+    expect(offending).toStrictEqual([]);
+    expect(textOf(PROCESS)).toContain('NX_CACHE_DIRECTORY');
+    expect(textOf('.claude/settings.json')).toContain('NX_CACHE_DIRECTORY');
+  });
+
+  it('[PD-27] every worktree is inside the main clone and a second copy of the repository is forbidden', () => {
+    const agents = textOf(AGENTS);
+
+    expect(agents).toContain('git worktree add .claude/worktrees/<name> <branch>');
+    expect(agents).toContain('Never make a second clone, a copy of the repository');
+    expect(agents).toContain('outside the main clone');
   });
 });

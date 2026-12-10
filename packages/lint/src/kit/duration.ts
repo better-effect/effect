@@ -26,12 +26,13 @@ function isSimpleOperand(type: string): boolean {
 export function formatNumber(value: number): string {
   const digits = String(value);
   return Number.isInteger(value) && value >= 1_000
-    ? digits.replace(/\B(?=(\d{3})+$)/g, '_')
+    ? digits.replaceAll(/\B(?=(\d{3})+$)/g, '_')
     : digits;
 }
 
 function unitKey(unit: string): string {
-  return unit === 'millis' ? unit : unit.endsWith('s') ? unit : `${unit}s`;
+  if (unit === 'millis' || unit.endsWith('s')) return unit;
+  return `${unit}s`;
 }
 
 export function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {

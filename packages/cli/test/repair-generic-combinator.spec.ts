@@ -132,7 +132,7 @@ function coreTypeImports(text: string): readonly string[] {
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '@better-effect\/core';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 describe('repair of a generic core combinator in use(...)', () => {
@@ -161,12 +161,12 @@ describe('repair of a generic core combinator in use(...)', () => {
 
   it('[T-1371] the valid project ends clean with the needed type imports', async () => {
     const { result, text } = await valid();
-    expect(result.remaining).toEqual([]);
+    expect(result.remaining).toStrictEqual([]);
     expect(result.exitCode).toBe(0);
     expect(text).not.toContain('typeof all');
     expect(text).not.toContain('typeof recover');
     expect(text).not.toContain('typeof provide');
-    expect(coreTypeImports(text)).toEqual(['Deps', 'ErrorOf', 'Op']);
+    expect(coreTypeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op']);
   });
 
   it(
@@ -175,7 +175,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       const { dir, text } = await valid();
       const again = await repairLoop(await projectInfo(dir), realPorts);
       expect(again.rounds).toBe(0);
-      expect(again.changedFiles).toEqual([]);
+      expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     },
@@ -197,7 +197,7 @@ describe('repair of a generic core combinator in use(...)', () => {
     const { result, text } = await invalid();
     expect(text).toContain("op<{ errors: Bang }>('renamed')");
     expect(text).not.toContain('typeof mapError');
-    expect(remainingSites(result)).toEqual([
+    expect(remainingSites(result)).toStrictEqual([
       siteOf(INVALID, "op('unknown_keys')"),
       siteOf(INVALID, "op('renamed')"),
       siteOf(INVALID, "op('via_clients')"),
@@ -219,7 +219,7 @@ describe('repair of a generic core combinator in use(...)', () => {
       expect(text).toContain(
         "op<{ errors: ErrorOf<ReturnType<typeof all>>; deps: Deps<ReturnType<typeof all>> }>('joined')",
       );
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

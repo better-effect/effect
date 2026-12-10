@@ -1,6 +1,6 @@
 [
   {
-    "file": "packages/cli/src/deps.ts",
+    "file": "packages/cli/src/deps-types.ts",
     "name": "DependencyPlan.packageJsonPath",
     "reason": "renamed by #864; remove this entry there",
     "expires": "2026-12-31"
@@ -27,6 +27,12 @@
     "file": "packages/cli/src/types.ts",
     "name": "GeneratedModuleId",
     "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/kernel/src/defaults.ts",
+    "name": "DEFAULT_RANDOM",
+    "reason": "owner name from DL-356 (Q270); PC-063 flags a function value and asks for defaultRandom, and #2789 exempts DEFAULT_* constants in the rule",
     "expires": "2026-12-31"
   },
   {

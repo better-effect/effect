@@ -36,7 +36,7 @@ function migrationSection(migration: Migration, unlisted: readonly string[]): st
 }
 
 export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
-  const targets = [...new Set(upgrade.map((row) => row.target))].sort(byName);
+  const targets = [...new Set(upgrade.map((row) => row.target))].toSorted(byName);
   return [
     '# Upgrade from Effect 3 and 4',
     '',
@@ -57,7 +57,7 @@ export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
       '',
       `## ${destination}`,
       '',
-      ...upgradeTable(upgrade.filter((row) => row.target === destination).sort(byKey)),
+      ...upgradeTable(upgrade.filter((row) => row.target === destination).toSorted(byKey)),
     ]),
     '',
   ].join('\n');

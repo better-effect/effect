@@ -288,7 +288,7 @@ const invalid: InvalidCase[] = [
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
         'export function start(ids: string[]) {',
-        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt.deps)))), {}).then(unwrap);",
+        "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
         '}',
       ),
     ),
@@ -306,7 +306,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },
@@ -323,7 +323,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const rt = wire(layer, { retryFailedBuild: false });',
-        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt.deps)))), {}).then(unwrap);",
+        "export const handler = (e: Ev) => run(op('sample_L3')(async ({ use }) => use(provide(this.route(e), await use(rt)))), {}).then(unwrap);",
       ),
     ),
   },

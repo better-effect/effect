@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { checkApiReport, failsCheck } from '../api-report.ts';
+import { failsCheck } from '../api-report.ts';
 import {
   CHECK_TIMEOUT_MS,
   DECLARATIONS,
@@ -9,6 +9,7 @@ import {
   command,
   fixture,
   read,
+  reportOf,
   reported,
   useApiReportSandbox,
 } from './support/api-report-fixtures.ts';
@@ -19,17 +20,17 @@ const FORGOTTEN =
 useApiReportSandbox();
 
 describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
-  it('[AR-06] a forgotten export is written into the report and does not fail (valid)', () => {
-    const root = reported(
+  it('[AR-06] a forgotten export is written into the report and does not fail (valid)', async () => {
+    const root = await reported(
       'interface Hidden { readonly id: string }\nexport declare function load(): Hidden;\nexport {};\n',
     );
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('unchanged');
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
     expect(read(root, REPORT).split('\n')).toContain(FORGOTTEN);
   });
 
-  it('[AR-06] a declaration API Extractor stops on fails (invalid)', () => {
+  it('[AR-06] a declaration API Extractor stops on fails (invalid)', async () => {
     const root = fixture('export declare const broken: Missing;\n');
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('failed');
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('failed');
     const run = command(root);
     const stopped = run.output
       .split('\n')
@@ -38,7 +39,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(run.status).toBe(1);
   });
 
-  it('[AR-06] the bookkeeping messages do not fail and other warnings do (valid and invalid)', () => {
+  it('[AR-06] [regression] the bookkeeping messages do not fail and other warnings do (valid and invalid)', () => {
     for (const messageId of [
       'console-api-report-not-copied',
       'console-api-report-created',
@@ -52,7 +53,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(failsCheck({ messageId: 'ae-unresolved-link', logLevel: 'warning' })).toBe(true);
   });
 
-  it('[AR-07] another package is an external import read from its published declarations (valid)', () => {
+  it('[AR-07] another package is an external import read from its published declarations (valid)', async () => {
     const root = fixture(
       "import type { Base } from '@better-effect/base';\nexport declare function base(): Base;\n",
       {
@@ -68,7 +69,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
     const scope = path.join(root, 'packages/demo/node_modules/@better-effect');
     mkdirSync(scope, { recursive: true });
     symlinkSync('../../../base', path.join(scope, 'base'), 'dir');
-    const result = checkApiReport(root, 'demo', 'write');
+    const result = await reportOf(root, 'demo', 'write');
     expect(result.status).toBe('written');
     for (const id of ['TS5097', 'ae-wrong-input-file-type', 'ae-forgotten-export']) {
       expect(result.messages.join('\n')).not.toContain(id);
@@ -78,7 +79,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(lines).toContain('export function base(): Base;');
   });
 
-  it("[AR-08] a dependency's non-declaration type file does not fail the check (valid)", () => {
+  it("[AR-08] a dependency's non-declaration type file does not fail the check (valid)", async () => {
     const root = fixture(
       "import type { Host } from 'fake-host';\nexport declare function host(): Host;\n",
       {
@@ -90,8 +91,8 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
           'export interface Host { readonly name: string }\n',
       },
     );
-    checkApiReport(root, 'demo', 'write');
-    expect(checkApiReport(root, 'demo', 'check').status).toBe('unchanged');
+    await reportOf(root, 'demo', 'write');
+    expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
     const wrongType = { messageId: 'ae-wrong-input-file-type', logLevel: 'warning' };
     expect(failsCheck({ ...wrongType, sourceFilePath: '/r/packages/demo/src/x.ts' })).toBe(true);
     expect(

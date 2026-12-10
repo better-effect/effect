@@ -24,8 +24,12 @@ declare module '../../kernel/src/types.ts' {
   }
 }
 
-type Db = { query(sql: string): string };
-type Net = { fetch(url: string): string };
+interface Db {
+  query: (sql: string) => string;
+}
+interface Net {
+  fetch: (url: string) => string;
+}
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
 
@@ -51,7 +55,7 @@ describe('core/types', () => {
       const bad: RunContext = { random: 4 };
       void bad;
     });
-    expect(Object.keys(ctx)).toEqual(['signal', 'clock', 'random']);
+    expect(Object.keys(ctx)).toStrictEqual(['signal', 'clock', 'random']);
   });
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {
@@ -128,7 +132,7 @@ describe('core/types', () => {
       const bad: SleepOptions = { signal: 'x' };
       void bad;
     });
-    expect([a, b, c, d].length).toBe(4);
+    expect([a, b, c, d]).toHaveLength(4);
   });
 
   it('[types:Scope] scope handle and task shapes', () => {

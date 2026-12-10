@@ -50,12 +50,9 @@ typeOnly(() => {
     },
   });
   runMain(pair, {
-    // @ts-expect-error -- the switch misses the name NotFound
+    // @ts-expect-error -- the handler misses the name NotFound
     exitCode: ({ name }) => {
-      switch (name) {
-        case 'Gone':
-          return 5;
-      }
+      if (name === 'Gone') return 5;
       // @ts-expect-error -- NotFound is not handled, so name is not never
       return name satisfies never;
     },

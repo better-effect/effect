@@ -83,9 +83,9 @@ async function migrate(): Promise<{
   });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: FILES, plugin };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/harness.ts');
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await readFileText(dir, 'src/harness.ts') };
 }
 
@@ -102,7 +102,7 @@ describe('codemod over a harness whose layer map holds a spread', () => {
         ['--conditions=@better-effect/source', 'src/check.ts'],
         { cwd: dir },
       );
-      expect(JSON.parse(stdout)).toEqual({ count: 2 });
+      expect(JSON.parse(stdout)).toStrictEqual({ count: 2 });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

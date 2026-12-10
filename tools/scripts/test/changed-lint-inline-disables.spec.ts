@@ -8,7 +8,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -89,7 +89,7 @@ async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
   const ours: unknown = Reflect.get(Object(lintEntry), 'plugin');
   if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
-  const set = changedSet({ ours, local, blocks: await changedBlocks(repoRows()) });
+  const set = changedSet({ ours, local, blocks: await changedBlocks([]) });
   return new ESLint({
     cwd: FOLDER,
     overrideConfigFile: true,
@@ -139,8 +139,8 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     async () => {
       for (const kind of KINDS) {
         const open = await reportsOn(fileOf(kind, 'plain'));
-        expect(linesOf(open, TAG_RULE), kind).toEqual([2, 3]);
-        expect(await reportsOn(fileOf(kind, 'line')), kind).toEqual(
+        expect(linesOf(open, TAG_RULE), kind).toStrictEqual([2, 3]);
+        expect(await reportsOn(fileOf(kind, 'line')), kind).toStrictEqual(
           open.filter((report) => report.line !== 2 || report.rule !== TAG_RULE),
         );
       }
@@ -158,7 +158,7 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
           rule: COMMENT_RULE,
           messageId: 'directiveReason',
         });
-        expect(linesOf(reports, TAG_RULE), kind).toEqual([3]);
+        expect(linesOf(reports, TAG_RULE), kind).toStrictEqual([3]);
       }
     },
     CASE_TIMEOUT_MS,
@@ -168,7 +168,7 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     '[CLD-3] a disable that silences nothing is reported as unused',
     async () => {
       for (const kind of KINDS) {
-        expect(linesOf(await reportsOn(fileOf(kind, 'idle')), UNUSED), kind).toEqual([1]);
+        expect(linesOf(await reportsOn(fileOf(kind, 'idle')), UNUSED), kind).toStrictEqual([1]);
       }
     },
     CASE_TIMEOUT_MS,
@@ -179,8 +179,8 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     async () => {
       for (const kind of KINDS) {
         const reports = await reportsOn(fileOf(kind, 'other'));
-        expect(linesOf(reports, TAG_RULE), kind).toEqual([2]);
-        expect(linesOf(reports, UNUSED), kind).toEqual([1]);
+        expect(linesOf(reports, TAG_RULE), kind).toStrictEqual([2]);
+        expect(linesOf(reports, UNUSED), kind).toStrictEqual([1]);
       }
     },
     CASE_TIMEOUT_MS,
@@ -191,8 +191,8 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     async () => {
       for (const kind of KINDS) {
         const reports = await reportsOn(fileOf(kind, 'whole'));
-        expect(linesOf(reports, TAG_RULE), kind).toEqual([]);
-        expect(linesOf(reports, UNUSED), kind).toEqual([]);
+        expect(linesOf(reports, TAG_RULE), kind).toStrictEqual([]);
+        expect(linesOf(reports, UNUSED), kind).toStrictEqual([]);
       }
     },
     CASE_TIMEOUT_MS,
@@ -202,7 +202,7 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     '[CLD-6] a test file with no disable is reported, and no rule is off for a test file',
     async () => {
       const file = 'packages/a/test/plain.spec.ts';
-      expect(linesOf(await reportsOn(file), TAG_RULE)).toEqual([2, 3]);
+      expect(linesOf(await reportsOn(file), TAG_RULE)).toStrictEqual([2, 3]);
       const eslint = await linter([]);
       const config: unknown = await eslint.calculateConfigForFile(path.join(FOLDER, file));
       const rules: unknown = Reflect.get(Object(config), 'rules');
@@ -211,7 +211,7 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
         const level: unknown = Array.isArray(entry) ? Reflect.get(entry, 0) : entry;
         return [name, level];
       });
-      expect(levels).toEqual(ROOT_OFF_RULES.map((name) => [name, 2]));
+      expect(levels).toStrictEqual(ROOT_OFF_RULES.map((name) => [name, 2]));
     },
     CASE_TIMEOUT_MS,
   );
@@ -221,8 +221,8 @@ describe('[changed-lint-inline-disables][DL-321] a disable works on one line wit
     async () => {
       const forbidding: Linter.Config = { linterOptions: { noInlineConfig: true } };
       const reports = await reportsOn('packages/a/src/line.ts', [forbidding]);
-      expect(linesOf(reports, TAG_RULE)).toEqual([3]);
-      expect(linesOf(reports, UNUSED)).toEqual([]);
+      expect(linesOf(reports, TAG_RULE)).toStrictEqual([3]);
+      expect(linesOf(reports, UNUSED)).toStrictEqual([]);
     },
     CASE_TIMEOUT_MS,
   );

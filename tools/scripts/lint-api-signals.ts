@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isConstructorDeclaration, nameOfDeclaration } from './airlocks/ts-nodes.ts';
 import type { ApiEntry, PublicApi } from './lint-api.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
@@ -202,7 +201,7 @@ function visitProperty(walk: Walk, place: Place, node: ts.PropertyDeclaration): 
 }
 
 function memberName(owner: string, member: ts.ClassElement | ts.TypeElement): string {
-  if (isConstructorDeclaration(member)) return `${owner}.constructor`;
+  if (ts.isConstructorDeclaration(member)) return `${owner}.constructor`;
   return member.name === undefined ? owner : `${owner}.${member.name.getText()}`;
 }
 
@@ -248,7 +247,7 @@ function reach(walk: Walk, place: Place, declaration: ts.Declaration): void {
   if (ts.isTypeParameterDeclaration(declaration) || ts.isParameter(declaration)) return;
   if (ts.isSourceFile(declaration) || walk.exported.has(declaration)) return;
   if (!isOurs(walk.root, declaration) || !isFirstVisit(walk, declaration, place.binding)) return;
-  const name = nameOfDeclaration(declaration)?.getText() ?? place.name;
+  const name = ts.getNameOfDeclaration(declaration)?.getText() ?? place.name;
   visit(walk, { ...place, name }, declaration);
 }
 

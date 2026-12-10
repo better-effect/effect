@@ -1,17 +1,12 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  API_RULES,
-  checkRepository,
-  formatFinding,
-  publicEntries,
-  readPublicApi,
-} from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -24,13 +19,13 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const check = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [syncTwinNaming], SOURCES).findings;
+  reportOk(root, [syncTwinNaming], SOURCES).findings;
 
 const callableNames = (root: string): readonly string[] =>
-  publicCallables(readPublicApi(root, publicEntries(root), SOURCES)).map(({ name }) => name);
+  publicCallables(apiOk(root, SOURCES)).map(({ name }) => name);
 
 function findingNames(findings: readonly ApiFinding[]): readonly string[] {
-  expect(findings.map(({ rule }) => rule)).toEqual(findings.map(() => 'sync-twin-naming'));
+  expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => 'sync-twin-naming'));
   return findings.map(({ name }) => name);
 }
 
@@ -62,7 +57,7 @@ describe('lint:api/sync-twin-naming', () => {
         const { rule, file, line, name } = finding;
         return { rule, file, line, name, message: finding.message };
       });
-      expect(reported).toEqual([
+      expect(reported).toStrictEqual([
         { rule: 'sync-twin-naming', file: INDEX_FILE, line: 1, name: 'readSync', message },
       ]);
       expect(message).toContain('tryRead');
@@ -77,7 +72,7 @@ describe('lint:api/sync-twin-naming', () => {
     '[TW-02] a function-typed constant whose name ends in Sync is a finding (invalid)',
     () => {
       const findings = check(demoRoot('export const flushSync = (): void => {};'));
-      expect(findingNames(findings)).toEqual(['flushSync']);
+      expect(findingNames(findings)).toStrictEqual(['flushSync']);
       expect(messageOf(findings, 'flushSync')).toContain('tryFlush');
     },
     CHECK_TIMEOUT_MS,
@@ -92,7 +87,7 @@ describe('lint:api/sync-twin-naming', () => {
           'export declare class Pool { releaseSync(): void }',
         ),
       );
-      expect(findingNames(findings)).toEqual([
+      expect(findingNames(findings)).toStrictEqual([
         'Channel.closeSync',
         'Channel.drainSync',
         'Pool.releaseSync',
@@ -108,7 +103,7 @@ describe('lint:api/sync-twin-naming', () => {
     '[TW-04] a try member that returns a promise is a finding (invalid)',
     () => {
       const findings = check(demoRoot('export interface Mailbox { tryLater(): Promise<boolean> }'));
-      expect(findingNames(findings)).toEqual(['Mailbox.tryLater']);
+      expect(findingNames(findings)).toStrictEqual(['Mailbox.tryLater']);
       expect(messageOf(findings, 'Mailbox.tryLater')).toContain('returns a promise');
       expect(messageOf(findings, 'Mailbox.tryLater')).toContain('PC-031');
     },
@@ -123,7 +118,7 @@ describe('lint:api/sync-twin-naming', () => {
           'export interface Mailbox { tryThen(): PromiseLike<number | undefined>; tryEither(): boolean | Promise<boolean> }',
         ),
       );
-      expect(findingNames(findings)).toEqual(['Mailbox.tryThen', 'Mailbox.tryEither']);
+      expect(findingNames(findings)).toStrictEqual(['Mailbox.tryThen', 'Mailbox.tryEither']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -138,7 +133,7 @@ describe('lint:api/sync-twin-naming', () => {
           "export function tryMaybe(input: string | number): boolean | Promise<boolean> { return typeof input === 'string' || Promise.resolve(true); }",
         ),
       );
-      expect(findingNames(findings)).toEqual(['tryMaybe']);
+      expect(findingNames(findings)).toStrictEqual(['tryMaybe']);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -151,7 +146,7 @@ describe('lint:api/sync-twin-naming', () => {
         'export interface Channel<T> { trySend(value: T): boolean; tryReceive(): T | undefined; tryReceiveAll(options?: { readonly max?: number }): readonly T[] }',
         'export interface Semaphore { tryAcquire(): Permit | undefined }',
       );
-      expect(check(root)).toEqual([]);
+      expect(check(root)).toStrictEqual([]);
       expect(
         missingFrom(callableNames(root), [
           'Channel.trySend',
@@ -159,7 +154,7 @@ describe('lint:api/sync-twin-naming', () => {
           'Channel.tryReceiveAll',
           'Semaphore.tryAcquire',
         ]),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -170,7 +165,7 @@ describe('lint:api/sync-twin-naming', () => {
       const root = demoRoot(
         'export interface Jobs { retry(): Promise<void>; retryIf?: (value: number) => boolean; trial(): Promise<void>; tryhard(): Promise<void>; syncState(): Promise<void>; entry(): Promise<void>; tryRaw(): unknown; resync(): void; async(): void }',
       );
-      expect(check(root)).toEqual([]);
+      expect(check(root)).toStrictEqual([]);
       expect(
         missingFrom(callableNames(root), [
           'Jobs.retry',
@@ -183,7 +178,7 @@ describe('lint:api/sync-twin-naming', () => {
           'Jobs.resync',
           'Jobs.async',
         ]),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -197,7 +192,7 @@ describe('lint:api/sync-twin-naming', () => {
         'export const tryCount = 3;',
         'export declare class ReadSync {}',
       );
-      expect(check(root)).toEqual([]);
+      expect(check(root)).toStrictEqual([]);
       const excluded = new Set([
         'Flags.trySomething',
         'Flags.lastSync',
@@ -205,7 +200,7 @@ describe('lint:api/sync-twin-naming', () => {
         'Sync',
         'ReadSync',
       ]);
-      expect(callableNames(root).filter((name) => excluded.has(name))).toEqual([]);
+      expect(callableNames(root).filter((name) => excluded.has(name))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -229,10 +224,10 @@ describe('lint:api/sync-twin-naming', () => {
           },
         },
       });
-      expect(findingNames(check(root))).toEqual(['OwnFs.writeSync']);
+      expect(findingNames(check(root))).toStrictEqual(['OwnFs.writeSync']);
       const names = callableNames(root);
       expect(names).toContain('OwnFs.writeSync');
-      expect(names.filter((name) => /^(MirroredFs|Label)\./.test(name))).toEqual([]);
+      expect(names.filter((name) => /^(MirroredFs|Label)\./.test(name))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -240,12 +235,12 @@ describe('lint:api/sync-twin-naming', () => {
   it(
     '[TW-11] the repository passes, and the rule has seen its callables (valid)',
     () => {
-      expect(check(REPO_ROOT).map(formatFinding)).toEqual([]);
+      expect(check(REPO_ROOT).map(formatFinding)).toStrictEqual([]);
       const names = callableNames(REPO_ROOT);
       expect(names.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
       expect(
         missingFrom(names, ['run', 'retry', 'memo', 'fakeClock', 'wire', 'airlock', 'Scope.spawn']),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -276,7 +271,7 @@ describe('lint:api/sync-twin-naming', () => {
         '  use(): void { this.#flushSync(); Vault.#purgeSync(); }',
         '}',
       );
-      expect(findingNames(check(root))).toEqual([
+      expect(findingNames(check(root))).toStrictEqual([
         'Vault.closeSync',
         'Vault.readSync',
         'Vault.tryLoad',
@@ -294,7 +289,7 @@ describe('lint:api/sync-twin-naming', () => {
           'purgeSync',
           'hideSync',
         ]),
-      ).toEqual([]);
+      ).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -321,8 +316,12 @@ describe('lint:api/sync-twin-naming', () => {
           exports: { '.': './src/index.ts', './extra': './src/extra.ts' },
         },
       });
-      expect(findingNames(check(root))).toEqual(['tryStart', 'Pool.releaseSync']);
-      expect(callableNames(root).toSorted()).toEqual(['Pool.releaseSync', 'start', 'tryStart']);
+      expect(findingNames(check(root))).toStrictEqual(['tryStart', 'Pool.releaseSync']);
+      expect(callableNames(root).toSorted()).toStrictEqual([
+        'Pool.releaseSync',
+        'start',
+        'tryStart',
+      ]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -337,11 +336,15 @@ describe('lint:api/sync-twin-naming', () => {
         "export interface Keys { 'file.Sync'(): void; 'Sync'(): void }",
       );
       const findings = check(root);
-      expect(findingNames(findings)).toEqual(['parseURLSync', 'tryReadSync', 'Keys.file.Sync']);
+      expect(findingNames(findings)).toStrictEqual([
+        'parseURLSync',
+        'tryReadSync',
+        'Keys.file.Sync',
+      ]);
       expect(messageOf(findings, 'parseURLSync')).toContain('tryParseURL');
       expect(messageOf(findings, 'tryReadSync')).toContain('tryRead');
       expect(messageOf(findings, 'tryReadSync')).not.toContain('tryTryRead');
-      expect(missingFrom(callableNames(root), ['Sync', 'Keys.Sync'])).toEqual([]);
+      expect(missingFrom(callableNames(root), ['Sync', 'Keys.Sync'])).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -356,13 +359,13 @@ describe('lint:api/sync-twin-naming', () => {
         'export const NAMES: readonly string[] = [];',
         'export const table: Readonly<Record<string, () => void>> = {};',
       );
-      expect(findingNames(check(root))).toEqual([
+      expect(findingNames(check(root))).toStrictEqual([
         'Files.readSync',
         'Files.tryOpen',
         'shared.flushSync',
         'maybe.flushSync',
       ]);
-      expect(callableNames(root).toSorted()).toEqual([
+      expect(callableNames(root).toSorted()).toStrictEqual([
         'Files.readSync',
         'Files.tryOpen',
         'Files.trySize',
@@ -380,14 +383,14 @@ describe('lint:api/sync-twin-naming', () => {
         'export declare const tryStart: (() => Promise<boolean>) | null;',
         "export interface Loader { tryLoad?: (() => Promise<void>) | null; trySize: (() => number) | null; tryPeek(): Promise<void> | null; tryOpen(): { then?: PromiseLike<string>['then'] }; tryMixed(): { then: PromiseLike<string>['then'] | false }; tryLabel(): { then?: string }; tryFlag(): { then: string | false } }",
       );
-      expect(findingNames(check(root))).toEqual([
+      expect(findingNames(check(root))).toStrictEqual([
         'tryStart',
         'Loader.tryLoad',
         'Loader.tryPeek',
         'Loader.tryOpen',
         'Loader.tryMixed',
       ]);
-      expect(callableNames(root).toSorted()).toEqual([
+      expect(callableNames(root).toSorted()).toStrictEqual([
         'Loader.tryFlag',
         'Loader.tryLabel',
         'Loader.tryLoad',
@@ -415,11 +418,11 @@ describe('lint:api/sync-twin-naming', () => {
         });
 
       const typeOnly = rootWith("export type * from './factory.ts';\n");
-      expect(findingNames(check(typeOnly))).toEqual([]);
-      expect(callableNames(typeOnly)).toEqual(['Factory.build']);
+      expect(findingNames(check(typeOnly))).toStrictEqual([]);
+      expect(callableNames(typeOnly)).toStrictEqual(['Factory.build']);
 
       const valued = rootWith("export * from './factory.ts';\n");
-      expect(findingNames(check(valued))).toEqual(['readSync']);
+      expect(findingNames(check(valued))).toStrictEqual(['readSync']);
     },
     CHECK_TIMEOUT_MS,
   );

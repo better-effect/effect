@@ -3,17 +3,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { publicSignatureSites } from '../lint-api-signals.ts';
 import type { SignatureSite } from '../lint-api-signals.ts';
-import {
-  API_RULES,
-  checkRepository,
-  formatFinding,
-  publicEntries,
-  readPublicApi,
-} from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -26,10 +21,10 @@ const SUBJECT_LINE =
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [signalInOptions], SOURCES).findings;
+  reportOk(root, [signalInOptions], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
+  publicSignatureSites(apiOk(root, SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -42,7 +37,7 @@ const expected = (line: number, name: string, file: string = DEMO_FILE) => ({
 });
 
 const byName = <T extends { readonly name: string }>(list: readonly T[]): readonly T[] =>
-  [...list].sort((left, right) => left.name.localeCompare(right.name, 'en'));
+  [...list].toSorted((left, right) => left.name.localeCompare(right.name, 'en'));
 
 function only<T>(list: readonly T[]): T {
   const [first] = list;
@@ -67,7 +62,7 @@ describe('lint-api/signal-in-options', () => {
         demo: lines('export function wait(ms: number, signal: AbortSignal): void {}'),
       });
       const findings = findingsOf(root);
-      expect(brief(findings)).toEqual([expected(1, 'wait')]);
+      expect(brief(findings)).toStrictEqual([expected(1, 'wait')]);
       const finding = only(findings);
       for (const fragment of ['"signal"', 'options.signal', 'PC-102']) {
         expect(finding.message).toContain(fragment);
@@ -90,12 +85,12 @@ describe('lint-api/signal-in-options', () => {
         ),
       });
       const others = findingsOf(stream);
-      expect(brief(others)).toEqual([
+      expect(brief(others)).toStrictEqual([
         expected(2, 'takeUntil', STREAM_FILE),
         expected(3, 'Feed.abortWhen', STREAM_FILE),
       ]);
       for (const finding of others) expect(finding.message).toContain('"signal"');
-      expect(siteOf(sitesOf(stream), 'abortWhen', 'callable').signals).toEqual([
+      expect(siteOf(sitesOf(stream), 'abortWhen', 'callable').signals).toStrictEqual([
         { name: 'signal', index: 0, optional: false, last: true },
       ]);
 
@@ -103,7 +98,7 @@ describe('lint-api/signal-in-options', () => {
         stream: lines('export function abortWhen(reason: string, signal: AbortSignal): void {}'),
       });
       const shiftedFindings = findingsOf(shifted);
-      expect(brief(shiftedFindings)).toEqual([expected(1, 'abortWhen', STREAM_FILE)]);
+      expect(brief(shiftedFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
       expect(only(shiftedFindings).message).toContain('"signal"');
       expect(only(siteOf(sitesOf(shifted), 'abortWhen', 'callable').signals).index).toBe(1);
 
@@ -113,13 +108,13 @@ describe('lint-api/signal-in-options', () => {
         ),
       });
       const secondFindings = findingsOf(second);
-      expect(brief(secondFindings)).toEqual([expected(1, 'abortWhen', STREAM_FILE)]);
+      expect(brief(secondFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
       expect(only(secondFindings).message).toContain('"cancelCall"');
 
       const elsewhere = createFixtureRoot({
         demo: lines('export function abortWhen(signal: AbortSignal): void {}'),
       });
-      expect(brief(findingsOf(elsewhere))).toEqual([expected(1, 'abortWhen')]);
+      expect(brief(findingsOf(elsewhere))).toStrictEqual([expected(1, 'abortWhen')]);
 
       const extraFile = 'packages/stream/src/extra.ts';
       const entries = createFixtureRoot({
@@ -136,7 +131,7 @@ describe('lint-api/signal-in-options', () => {
         },
       });
       const entryFindings = findingsOf(entries);
-      expect(brief(entryFindings)).toEqual([expected(1, 'abortWhen', extraFile)]);
+      expect(brief(entryFindings)).toStrictEqual([expected(1, 'abortWhen', extraFile)]);
       expect(only(entryFindings).message).toContain('"cancelCall"');
       const extraSites = sitesOf(entries).filter((site) => site.file === extraFile);
       expect(siteOf(extraSites, 'abortWhen', 'callable').subpath).toBe('./extra');
@@ -156,7 +151,7 @@ describe('lint-api/signal-in-options', () => {
           'export function d(stop: AbortSignal & { readonly trace: string }): void {}',
         ),
       });
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(2, 'a'),
         expected(3, 'b'),
         expected(4, 'c'),
@@ -184,7 +179,7 @@ describe('lint-api/signal-in-options', () => {
           'export const files: { read(path: string, signal: AbortSignal): void } = { read: () => {} };',
         ),
       });
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(1, 'Sender.send'),
         expected(3, 'Pool.constructor'),
         expected(4, 'Pool.open'),
@@ -204,12 +199,12 @@ describe('lint-api/signal-in-options', () => {
       const signal = createFixtureRoot({
         demo: lines(`${alias} export declare const run: Run<AbortSignal>;`),
       });
-      expect(brief(findingsOf(signal))).toEqual([expected(1, 'run')]);
+      expect(brief(findingsOf(signal))).toStrictEqual([expected(1, 'run')]);
 
       const other = createFixtureRoot({
         demo: lines(`${alias} export declare const run: Run<number>;`),
       });
-      expect(findingsOf(other)).toEqual([]);
+      expect(findingsOf(other)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -227,14 +222,16 @@ describe('lint-api/signal-in-options', () => {
           'export interface Holder { readonly hidden: Hidden }',
         ),
       });
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(1, 'Hidden.stop'),
         expected(1, 'Hidden.stop'),
         expected(2, 'Port.read'),
         expected(4, 'Remote.go'),
       ]);
       const carrying = sitesOf(root).filter((site) => site.signals.length > 0);
-      expect(carrying.map(({ name, exportName }) => `${name} via ${exportName}`).sort()).toEqual([
+      expect(
+        carrying.map(({ name, exportName }) => `${name} via ${exportName}`).toSorted(),
+      ).toStrictEqual([
         'Hidden.stop via Holder',
         'Hidden.stop via use',
         'Port.read via Port',
@@ -256,7 +253,7 @@ describe('lint-api/signal-in-options', () => {
           'export interface Lazy { (signal?: AbortSignal): void; readonly lease: (signal?: AbortSignal) => void }',
         ),
       });
-      expect(byName(brief(findingsOf(root)))).toEqual([
+      expect(byName(brief(findingsOf(root)))).toStrictEqual([
         expected(1, 'Lazy'),
         expected(1, 'Lazy.lease'),
       ]);
@@ -276,7 +273,7 @@ describe('lint-api/signal-in-options', () => {
           'export function all(signals: readonly AbortSignal[]): void {}',
         ),
       });
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
       const body = siteOf(sitesOf(root), 'run(body)', 'callback');
       expect(only(body.signals).last).toBe(true);
     },
@@ -296,7 +293,7 @@ describe('lint-api/signal-in-options', () => {
           'export function both(a: number | string, signal: AbortSignal): void {}',
         ),
       });
-      expect(brief(findingsOf(root))).toEqual([expected(4, 'both'), expected(5, 'both')]);
+      expect(brief(findingsOf(root))).toStrictEqual([expected(4, 'both'), expected(5, 'both')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -321,12 +318,12 @@ describe('lint-api/signal-in-options', () => {
           },
         },
       });
-      const { program } = readPublicApi(library, publicEntries(library), SOURCES);
+      const { program } = apiOk(library, SOURCES);
       expect(
         program.getSourceFiles().some((file) => file.fileName.endsWith('fake-host/index.d.ts')),
       ).toBe(true);
-      expect(brief(findingsOf(library))).toEqual([]);
-      expect(sitesOf(library).map((site) => site.name)).toEqual(['use']);
+      expect(brief(findingsOf(library))).toStrictEqual([]);
+      expect(sitesOf(library).map((site) => site.name)).toStrictEqual(['use']);
 
       const cycle = createFixtureRoot({
         demo: lines(
@@ -335,7 +332,7 @@ describe('lint-api/signal-in-options', () => {
           'export function start(a: A): void {}',
         ),
       });
-      expect(brief(findingsOf(cycle))).toEqual([expected(2, 'B.back')]);
+      expect(brief(findingsOf(cycle))).toStrictEqual([expected(2, 'B.back')]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -343,7 +340,7 @@ describe('lint-api/signal-in-options', () => {
   it(
     '[SO-10] the repository has no positional signal (valid)',
     () => {
-      expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
+      expect(findingsOf(REPO_ROOT).map(formatFinding)).toStrictEqual([]);
       const sites = sitesOf(REPO_ROOT);
       expect(sites.length).toBeGreaterThanOrEqual(REPOSITORY_SITES_AT_LEAST);
       const names = new Set(sites.map((site) => site.name));
@@ -357,7 +354,7 @@ describe('lint-api/signal-in-options', () => {
         'Scope.spawn',
         'Airlock(call)',
       ];
-      expect(wanted.filter((name) => !names.has(name))).toEqual([]);
+      expect(wanted.filter((name) => !names.has(name))).toStrictEqual([]);
       const calls = sites.filter((site) => site.name === 'Airlock(call)');
       for (const site of calls) expect(only(site.signals).last).toBe(true);
     },

@@ -12,7 +12,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { TreeError } from '../export-drift-error.ts';
 import { main } from '../export-drift-report.ts';
+import { readPinnedTree } from '../export-drift-tree.ts';
 import { useConsoleCapture } from './support/console.ts';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
@@ -124,7 +126,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -192,6 +194,19 @@ describe('export-drift', () => {
     expectToolError(result, made.pin, head, fetchCommand(made.checkout, made.pin));
   });
 
+  it('[ACL-52] a checkout that is not the pinned tree gives a TreeError failure, not a throw', () => {
+    const made = fixture(SMALL, SMALL_TABLES);
+    const head = commit(made.checkout, { 'packages/fix/src/Gamma.ts': 'export const g = 1;\n' });
+    const moved = readPinnedTree(made.checkout, made.pin);
+    expect(moved.kind).toBe('failure');
+    const error = moved.kind === 'failure' ? moved.error : undefined;
+    expect(error).toBeInstanceOf(TreeError);
+    expect(error?.message).toContain(head);
+    expect(error?.checkout).toBe(true);
+    const absent = readPinnedTree(path.join(folder, 'absent'), made.pin);
+    expect(absent.kind === 'failure' ? absent.error.checkout : undefined).toBe(true);
+  });
+
   it('[ED-11] a root without the bundles folder is refused', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const bare = path.join(folder, 'bare');
@@ -215,7 +230,7 @@ describe('export-drift', () => {
       expect({
         file,
         named: readFileSync(path.join(REPO_ROOT, file), 'utf8').includes('export-drift'),
-      }).toEqual({ file, named: false });
+      }).toStrictEqual({ file, named: false });
     }
   });
 
@@ -240,5 +255,19 @@ describe('export-drift', () => {
     expect(holds(made.checkout, blob)).toBe(false);
     expect(git(made.checkout, ['cat-file', 'blob', blob])).toBe('export const three = 3;');
     expect(holds(made.checkout, blob)).toBe(true);
+  });
+
+  it('[ED-23] [regression] a manifest that is not JSON ends the run without a clone command', async () => {
+    const made = fixture({ ...SMALL, 'packages/fix/package.json': '{' }, SMALL_TABLES);
+    const result = await run(argumentsOf(made));
+    expectToolError(result, 'JSON');
+    expect(result.err).not.toContain('git clone');
+  });
+
+  it('[ED-24] [regression] a missing source ends the run without a clone command', async () => {
+    const made = fixture(pack('fix', { 'Alpha.ts': "export * from './gone.ts';" }), SMALL_TABLES);
+    const result = await run(argumentsOf(made));
+    expectToolError(result, 'fix/Alpha', './gone.ts');
+    expect(result.err).not.toContain('git clone');
   });
 });

@@ -1,8 +1,7 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NamedError } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Clock, Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
 import { startFakeUpstreams } from './fakes-http.ts';
@@ -10,6 +9,7 @@ import { series } from './stats.ts';
 import type { Series } from './stats.ts';
 import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
+import { errorMessage, isFunction, isNumber, propertyOf } from '@better-effect/kernel/guards';
 
 export interface RuntimeEntry {
   readonly name: string;
@@ -65,13 +65,6 @@ class ColdStartError extends NamedError('ColdStartError')<{ readonly message: st
 
 type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 
-const isFunction = (value: unknown): value is (...args: readonly unknown[]) => unknown =>
-  typeof value === 'function';
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 function percentile(sorted: readonly number[], fraction: number): number {
   const rank = Math.max(1, Math.ceil(fraction * sorted.length));
   return sorted[rank - 1] ?? 0;
@@ -80,16 +73,18 @@ function percentile(sorted: readonly number[], fraction: number): number {
 async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler> {
   const file = isAbsolute(entry.file) ? entry.file : join(side.path, entry.file);
   const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
-  const handler: unknown =
-    typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'handler') : undefined;
-  if (!isFunction(handler)) {
-    return refuse(
+  const handler = propertyOf(loaded, 'handler', isFunction);
+  if (handler === undefined) {
+    return panic(
       new HandlerMissingError({
         message: `entry \`${entry.name}\` exports no \`handler\` function`,
       }),
     );
   }
-  return async (event, context) => await handler(event, context);
+  return async (event, context) => {
+    const outcome: unknown = Reflect.apply(handler, undefined, [event, context]);
+    return await outcome;
+  };
 }
 
 function contextFor(entry: RuntimeEntry): unknown {
@@ -117,10 +112,10 @@ async function measureLive(
   const context = contextFor(entry);
   const events = fixtures.map((fixture) => fixture.event);
   let turn = 0;
-  const invoke = (): Promise<unknown> => {
+  const invoke = async (): Promise<unknown> => {
     const event = events[turn % events.length];
     turn += 1;
-    return handler(event, context);
+    return await handler(event, context);
   };
   await invoke();
   const upstream = await startFakeUpstreams(options.latencyMs);
@@ -139,7 +134,7 @@ async function measureLive(
         { total: options.invocations, warmup: options.warmup, concurrency: options.concurrency },
         preciseClock,
       );
-      const sorted = [...io.latenciesMs].sort((a, b) => a - b);
+      const sorted = [...io.latenciesMs].toSorted((a, b) => a - b);
       throughput.push(io.elapsedMs === 0 ? 0 : (io.completed / io.elapsedMs) * 1000);
       p50.push(percentile(sorted, 0.5));
       p99.push(percentile(sorted, 0.99));
@@ -201,9 +196,9 @@ export async function measureRuntime(
     }
     return await measureLive(side, entry, fixtures, ports, options);
   });
-  return measured.ok
+  return measured.kind === 'ok'
     ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: messageOf(measured.error) };
+    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(causeOf(measured)) };
 }
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
@@ -226,7 +221,7 @@ export async function coldStart(
       process.cwd(),
     );
     if (result.code !== 0) {
-      refuse(
+      panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` failed (exit ${String(result.code)}): ${result.stderr.trim()}`,
         }),
@@ -234,12 +229,9 @@ export async function coldStart(
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
     const parsed: unknown = JSON.parse(last);
-    const value: unknown =
-      typeof parsed === 'object' && parsed !== null
-        ? Reflect.get(parsed, 'coldStartMs')
-        : undefined;
-    if (typeof value !== 'number') {
-      refuse(
+    const value = propertyOf(parsed, 'coldStartMs', isNumber);
+    if (value === undefined) {
+      panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,
         }),

@@ -39,7 +39,7 @@ T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347
 End with the WATCHDOG line the runbook defines.
 ```
 
-The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review, RED (2), RED review and Code review (six Codex sessions, `code-review-2` … `code-review-7`, DL-255). It does not start the GREEN sessions.
+The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review (five `gpt-6-luna` sessions, `plan-review-1` … `plan-review-5`), RED (2), RED review and Code review (five `gpt-6-luna` sessions, `code-review-2` … `code-review-6`, DL-255, #2113). It does not start the GREEN sessions.
 
 Q110 cutover (once). The docs name labels that exist only after the migration, so do these steps in order:
 

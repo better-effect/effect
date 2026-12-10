@@ -1,6 +1,8 @@
 import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 export interface FallbackSite {
   readonly file: string;
@@ -14,12 +16,8 @@ export interface ReportFacts {
 
 const REPORT_FILE = 'report.json';
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function listOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : [];
+  return isArray(value) ? value : [];
 }
 
 function whyOf(fallback: unknown): string {
@@ -42,12 +40,11 @@ function fallbacksOf(record: unknown): readonly FallbackSite[] {
 }
 
 export async function readReport(cwd: string, ports: Ports): Promise<ReportFacts | undefined> {
-  try {
+  const read = await attempt(async () => {
     const text = await ports.fs.readText(join(cwd, REPORT_DIR, REPORT_FILE));
     const parsed: unknown = JSON.parse(text);
-    if (!isRecord(parsed)) return undefined;
-    return { fallbacks: listOf(parsed['files']).flatMap(fallbacksOf) };
-  } catch {
-    return undefined;
-  }
+    return isRecord(parsed) ? parsed : undefined;
+  });
+  if (read.kind !== 'ok' || read.value === undefined) return undefined;
+  return { fallbacks: listOf(read.value['files']).flatMap(fallbacksOf) };
 }

@@ -1,10 +1,18 @@
+import type { HarnessName } from '../polish.ts';
+import { HARNESS_ORDER } from '../polish/launchers.ts';
 import type { ImportStyle } from '../types.ts';
 import type { AirlockTransientSemantics, ParsedUpgradeArgs, TimeoutSemantics } from '../upgrade.ts';
 
-/** The options while the arguments are read; each flag handler writes its field. */
+export const POLISH_HINT =
+  'Use claude-code, codex, cursor or gemini, or --polish alone to detect one.';
+
+const POLISH_FLAG = '--polish';
+const POLISH_PREFIX = `${POLISH_FLAG}=`;
+
 interface ArgState {
   only?: string;
   depsFrom?: string;
+  polishHarness?: 'auto' | HarnessName;
   install: boolean;
   bench: boolean;
   gate: boolean;
@@ -15,7 +23,6 @@ interface ArgState {
   allowNodeMismatch: boolean;
 }
 
-/** Reads a flag's value into the state; resolves with a usage error message, or undefined when the value is fine. */
 type ValueReader = (state: ArgState, value: string) => string | undefined;
 
 const BOOLEAN_FLAGS: ReadonlyMap<string, (state: ArgState) => void> = new Map([
@@ -81,6 +88,28 @@ const readSemantics: ValueReader = (state, value) => {
   return undefined;
 };
 
+function isHarnessName(value: string): value is HarnessName {
+  return HARNESS_ORDER.some((name) => name === value);
+}
+
+function isPolishArg(arg: string): boolean {
+  return arg === POLISH_FLAG || arg.startsWith(POLISH_PREFIX);
+}
+
+function readPolish(state: ArgState, arg: string): string | undefined {
+  if (arg === POLISH_FLAG) {
+    state.polishHarness = 'auto';
+    return undefined;
+  }
+  const value = arg.slice(POLISH_PREFIX.length);
+  if (value === '') return `Option ${POLISH_PREFIX} needs a harness name. ${POLISH_HINT}`;
+  if (value !== 'auto' && !isHarnessName(value)) {
+    return `Bad value for --polish: ${value}. ${POLISH_HINT}`;
+  }
+  state.polishHarness = value;
+  return undefined;
+}
+
 const readImportStyle: ValueReader = (state, value) => {
   if (value !== 'packages' && value !== 'kit') {
     return `Bad value for --import-style: ${value}. Use packages or kit.`;
@@ -115,12 +144,15 @@ const VALUE_FLAGS: ReadonlyMap<string, ValueReader> = new Map<string, ValueReade
   ['--import-style', readImportStyle],
 ]);
 
-/** Reads one flag (with the argument after it, which a value flag takes): the usage error if any, and whether the next argument was used. */
 function readFlag(
   state: ArgState,
   arg: string,
   next: string | undefined,
 ): { readonly error?: string; readonly takesValue: boolean } {
+  if (isPolishArg(arg)) {
+    const polish = readPolish(state, arg);
+    return polish === undefined ? { takesValue: false } : { takesValue: false, error: polish };
+  }
   const setFlag = BOOLEAN_FLAGS.get(arg);
   if (setFlag !== undefined) {
     setFlag(state);
@@ -140,7 +172,6 @@ function readFlag(
   return error === undefined ? { takesValue: true } : { takesValue: true, error };
 }
 
-/** Reads `--only`, `--deps-from`, `--no-install`, `--no-bench`, `--gate`, `--report-dir`, `--semantics`, `--import-style`, `--allow-node-mismatch`; an unknown flag, a missing value or a bad enum is a usage error. */
 export function parseUpgradeArgs(args: readonly string[]): ParsedUpgradeArgs {
   const state: ArgState = {
     install: true,

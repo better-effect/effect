@@ -10,7 +10,7 @@ const DETACHED = rule('no-detached-work');
 const HANDLER = rule('no-catch-all-in-op/handler');
 const PLACE = rule('forward-signal/place');
 const RACE = rule('race-semantics');
-const RAW = rule('no-raw-throwing-call');
+const RAW = rule('no-raw-library-call');
 const FLOATING = rule('no-floating-op');
 const SPAWN = rule('no-floating-spawn');
 const PIPES = rule('no-pipe-chains');
@@ -69,14 +69,14 @@ describe('no clones among the op-body and callee rules', () => {
     '[RL-01] the 24 clone pairs of this slice are gone',
     () => {
       expect(SLICE_PAIRS).toHaveLength(22);
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
 
   it('[RL-02] [regression] the settings of the scan are not loosened', () => {
     const settings = scanSettings();
-    expect(settings['ignore']).toEqual(IGNORED);
+    expect(settings['ignore']).toStrictEqual(IGNORED);
     expect(Number(settings['minTokens'])).toBeLessThanOrEqual(MOST_MIN_TOKENS);
     expect(Number(settings['minLines'])).toBeLessThanOrEqual(MOST_MIN_LINES);
   });

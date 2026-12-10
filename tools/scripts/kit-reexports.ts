@@ -3,6 +3,7 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { readExportedNames } from './airlocks/kit-reexports-io.ts';
 import { parseJson, readText } from './airlocks/script-io.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface PackageExports {
   readonly values: readonly string[];
@@ -28,17 +29,13 @@ function renderList(directory: Directory, names: readonly string[], name: string
 }
 
 export function renderSubpath(name: string, exported: PackageExports): string {
-  const values = [...exported.values].sort();
-  const types = [...exported.types].sort();
+  const values = [...exported.values].toSorted();
+  const types = [...exported.types].toSorted();
   if (values.length === 0 && types.length === 0) return 'export {};\n';
   return [
     values.length === 0 ? '' : renderList('value', values, name),
     types.length === 0 ? '' : renderList('type', types, name),
   ].join('');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 async function readObject(
@@ -71,7 +68,7 @@ export async function discoverKitPackages(root: string): Promise<readonly string
     if (manifest === undefined || manifest['private'] === true) continue;
     names.push(entry.name);
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 function failureLine(name: string, error: string): void {

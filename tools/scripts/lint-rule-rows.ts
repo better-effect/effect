@@ -1,4 +1,6 @@
-export type LintTool = 'eslint' | 'rslint' | 'oxlint';
+import { isRecord, isRecordOrArray } from '@better-effect/kernel/guards';
+
+export type LintTool = 'eslint' | 'oxlint';
 
 export interface MissingRow {
   readonly rule: string;
@@ -10,7 +12,7 @@ export const OXLINT_TYPESCRIPT_PREFIX = 'typescript/';
 export const BETTER_EFFECT_PREFIX = '@better-effect/';
 export const LOCAL_PREFIX = 'local/';
 export const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
-export const LINT_TOOLS: readonly LintTool[] = Object.freeze(['eslint', 'rslint', 'oxlint']);
+export const LINT_TOOLS: readonly LintTool[] = Object.freeze(['eslint', 'oxlint']);
 export const OXLINT_CORE_SCOPE = 'eslint';
 
 const OFF_LEVELS: ReadonlySet<unknown> = new Set(['off', 'allow', 0]);
@@ -28,10 +30,6 @@ export function canonicalId(id: string): string {
   return id.startsWith(OXLINT_TYPESCRIPT_PREFIX)
     ? `${TYPESCRIPT_ESLINT_PREFIX}${id.slice(OXLINT_TYPESCRIPT_PREFIX.length)}`
     : id;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function listOf(value: unknown): readonly unknown[] {
@@ -61,12 +59,45 @@ function rulesOf(config: unknown): unknown {
   return isRecord(config) ? config['rules'] : undefined;
 }
 
-export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {
-  return sortedUnique(configs.flatMap((config) => idsWhere(rulesOf(config), true)));
+function memberOf(value: unknown, key: string): unknown {
+  return isRecordOrArray(value) ? value[key] : undefined;
 }
 
-export function enabledFromRslint(entries: unknown): readonly string[] {
-  return enabledFromEslint(listOf(entries));
+function idsOfRow(row: unknown): readonly unknown[] {
+  const perHost = memberOf(row, 'ids');
+  return [memberOf(row, 'id'), ...(isRecordOrArray(perHost) ? Object.values(perHost) : [])];
+}
+
+function idsOfBlocks(rootBlocks: unknown): readonly string[] {
+  if (typeof rootBlocks !== 'function') return [];
+  return LINT_TOOLS.flatMap((host) => listOf(Reflect.apply(rootBlocks, undefined, [host]))).flatMap(
+    (block) => {
+      const rules = memberOf(block, 'rules');
+      return isRecordOrArray(rules) ? Object.keys(rules) : [];
+    },
+  );
+}
+
+export interface CatalogueModules {
+  readonly catalogue: unknown;
+  readonly borrowed: unknown;
+  readonly rootBlocks: unknown;
+}
+
+export function rowIdsOf({ catalogue, borrowed, rootBlocks }: CatalogueModules): readonly string[] {
+  const rows = [
+    ...listOf(memberOf(catalogue, 'CATALOGUE')),
+    ...listOf(memberOf(borrowed, 'BORROWED_ROWS')),
+  ];
+  const ids = rows.flatMap(idsOfRow);
+  return [
+    ...ids.filter((id) => typeof id === 'string'),
+    ...idsOfBlocks(memberOf(rootBlocks, 'rootBlocks')),
+  ];
+}
+
+export function enabledFromEslint(configs: readonly unknown[]): readonly string[] {
+  return sortedUnique(configs.flatMap((config) => idsWhere(rulesOf(config), true)));
 }
 
 function isOxlintRule(value: unknown): value is OxlintRule {

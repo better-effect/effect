@@ -13,9 +13,9 @@ export function toJson(value: unknown, compact = true): string {
     return `${raw}\n`;
   }
   const text = raw
-    .replace(/\{\n\s+("path": "[^"\n]*")\n\s+\}/g, '{ $1 }')
+    .replaceAll(/\{\n\s+("path": "[^"\n]*")\n\s+\}/g, '{ $1 }')
     .replace(ARRAY_PATTERN, (match, prefix: string, items: string, comma: string) => {
-      const line = `${prefix}[${items.replace(/,\n\s+/g, ', ')}]${comma}`;
+      const line = `${prefix}[${items.replaceAll(/,\n\s+/g, ', ')}]${comma}`;
       return line.length <= MAX_WIDTH ? line : match;
     });
   return `${text}\n`;
@@ -67,7 +67,7 @@ export default defineConfig({
 
 export function kitRslibConfig(peers: readonly string[]): string {
   const entries = [...peers]
-    .sort()
+    .toSorted()
     .map((peer) => `      ${peer}: ['./src/${peer}.ts'],`)
     .join('\n');
   return `import { defineConfig } from '@rslib/core';

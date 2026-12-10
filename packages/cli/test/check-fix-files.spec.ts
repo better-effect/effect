@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
@@ -65,7 +65,7 @@ async function observe(
       interactive: true,
       ask: async (question) => {
         questions.push(question);
-        reads.push([...seen].sort());
+        reads.push([...seen].toSorted());
         return Promise.resolve('n');
       },
     },
@@ -81,8 +81,8 @@ describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIM
       'src/a.ts',
     ]);
 
-    expect(seen.reads).toEqual([['src/a.ts']]);
-    expect(seen.questions).toEqual([
+    expect(seen.reads).toStrictEqual([['src/a.ts']]);
+    expect(seen.questions).toStrictEqual([
       '  src/a.ts (lint)\nApply mechanical fixes to 1 files? [y/N] ',
     ]);
   });
@@ -97,8 +97,8 @@ describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIM
       ['--fix', 'src/one', 'src/one/a.ts'],
     );
 
-    expect(seen.reads).toEqual([['src/one/a.ts', 'src/one/deep/c.ts']]);
-    expect(seen.questions).toEqual([
+    expect(seen.reads).toStrictEqual([['src/one/a.ts', 'src/one/deep/c.ts']]);
+    expect(seen.questions).toStrictEqual([
       '  src/one/a.ts (lint)\n  src/one/deep/c.ts (lint)\nApply mechanical fixes to 2 files? [y/N] ',
     ]);
   });

@@ -151,8 +151,8 @@ describe('check jscpd step', () => {
     '[DL-42 Q-LT-21] the duplicate is a warning in the default mode',
     async () => {
       const { result } = await run(SRC_ONLY, one);
-      expect(result.findings).toEqual([]);
-      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
+      expect(result.findings).toStrictEqual([]);
+      expect(result.warnings.map((entry) => entry.rule)).toStrictEqual(['jscpd/duplicate']);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -162,7 +162,7 @@ describe('check jscpd step', () => {
     '[DL-42 Q-LT-21] strict turns the duplicate into an error',
     async () => {
       const { result } = await run(SRC_ONLY, one, true);
-      expect(result.findings.map((entry) => entry.rule)).toEqual(['jscpd/duplicate']);
+      expect(result.findings.map((entry) => entry.rule)).toStrictEqual(['jscpd/duplicate']);
       expect(result.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -178,7 +178,7 @@ describe('check jscpd step', () => {
         secondLines: [4, 11],
       };
       const { result } = await run(SRC_ONLY, { kind: 'report', clones: [A_TO_B, second] });
-      expect(jscpdEntries(result)).toEqual(['jscpd/duplicate', 'jscpd/duplicate']);
+      expect(jscpdEntries(result)).toStrictEqual(['jscpd/duplicate', 'jscpd/duplicate']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -187,7 +187,7 @@ describe('check jscpd step', () => {
     '[DL-42] a project without repeated code is silent',
     async () => {
       const { result, world } = await run(SRC_ONLY, { kind: 'report', clones: [] });
-      expect(jscpdEntries(result)).toEqual([]);
+      expect(jscpdEntries(result)).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
       expect(world.jscpdCalls).toHaveLength(1);
     },
@@ -225,7 +225,7 @@ describe('check jscpd step', () => {
     async () => {
       const { result, world } = await run({ 'index.ts': SOURCE }, one);
       expect(world.jscpdCalls).toHaveLength(0);
-      expect(jscpdEntries(result)).toEqual([]);
+      expect(jscpdEntries(result)).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -241,7 +241,7 @@ describe('check jscpd step', () => {
       const ignore = argAfter(world.jscpdCalls[0]?.args ?? [], '--ignore') ?? '';
       expect(ignore).toContain('spec');
       expect(ignore).toContain('test');
-      expect(jscpdEntries(result)).toEqual([]);
+      expect(jscpdEntries(result)).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -250,9 +250,9 @@ describe('check jscpd step', () => {
     '[DL-42 EA-03] a missing detector is one warning and never an error',
     async () => {
       const { result } = await run(SRC_ONLY, { kind: 'raw', code: 127, text: undefined }, true);
-      expect(result.findings).toEqual([]);
+      expect(result.findings).toStrictEqual([]);
       expect(result.warnings.filter((entry) => entry.rule === 'jscpd/unavailable')).toHaveLength(1);
-      expect(jscpdEntries(result)).toEqual(['jscpd/unavailable']);
+      expect(jscpdEntries(result)).toStrictEqual(['jscpd/unavailable']);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -262,9 +262,9 @@ describe('check jscpd step', () => {
     '[DL-42] a detector that fails without a report is one warning',
     async () => {
       const { result } = await run(SRC_ONLY, { kind: 'raw', code: 2, text: undefined });
-      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
+      expect(result.warnings.map((entry) => entry.rule)).toStrictEqual(['jscpd/unavailable']);
       expect(result.warnings[0]?.message).toContain('2');
-      expect(result.findings).toEqual([]);
+      expect(result.findings).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -273,8 +273,8 @@ describe('check jscpd step', () => {
     '[DL-42] an unreadable report is one warning',
     async () => {
       const { result } = await run(SRC_ONLY, { kind: 'raw', code: 0, text: 'not json {' });
-      expect(result.warnings.map((entry) => entry.rule)).toEqual(['jscpd/unavailable']);
-      expect(result.findings).toEqual([]);
+      expect(result.warnings.map((entry) => entry.rule)).toStrictEqual(['jscpd/unavailable']);
+      expect(result.findings).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

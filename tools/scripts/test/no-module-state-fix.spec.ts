@@ -1,19 +1,30 @@
 import { describe, expect, it } from '@rstest/core';
 import type { Linter } from 'eslint';
-import { lint, reportsOf } from './support/module-state-lint.ts';
+import { SAMPLE_FILE, lint, reportsOf } from './support/module-state-lint.ts';
 
 const LITERAL_MESSAGE =
   'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too';
 const REGEX_MESSAGE =
   'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`';
+const ERROR_BASE_MESSAGE =
+  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const';
+const CORE_IMPORT = "import { NamedError } from '@better-effect/core';\n";
+const KERNEL_IMPORT = "import { NamedError } from '@better-effect/kernel';\n";
+const KERNEL_FILE = 'packages/kernel/src/named-error.ts';
+const LOCAL_FACTORY =
+  "function NamedError(tag: string): string {\n  return tag;\n}\nconst B = NamedError('B');";
 const FIX_COMMAND = '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
 
 type Rewrite = readonly [source: string, expected: string];
 
 type Carried = readonly [label: string, literal: string, rest: string];
 
-function applyFixes(code: string): string {
-  const fixes = lint(code).flatMap((message) => (message.fix === undefined ? [] : [message.fix]));
+function applyFixes(code: string, filename: string = SAMPLE_FILE): string {
+  const fixes = lint(code, filename).flatMap((message) =>
+    message.fix === undefined ? [] : [message.fix],
+  );
   return fixes
     .toSorted((left, right) => right.range[0] - left.range[0])
     .reduce(
@@ -26,35 +37,42 @@ function firstLine(code: string): readonly Linter.LintMessage[] {
   return lint(code).filter((message) => message.line === 1 && message.messageId !== 'moduleLet');
 }
 
-function rewrites(table: readonly Rewrite[]): void {
+function errorBaseOnly(
+  source: string,
+  filename: string = SAMPLE_FILE,
+): readonly Linter.LintMessage[] {
+  return lint(source, filename).filter((message) => message.messageId !== 'moduleLet');
+}
+
+function expectRewrites(table: readonly Rewrite[]): void {
   for (const [source, expected] of table) {
     expect(applyFixes(source), source).toBe(expected);
-    expect(reportsOf(expected), expected).toEqual([]);
+    expect(reportsOf(expected), expected).toStrictEqual([]);
   }
 }
 
-function keepsFix(table: readonly Carried[]): void {
+function expectFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const code = `const X = ${literal};\n${rest}`;
     expect(
       firstLine(code).map((message) => message.fix !== undefined),
       label,
-    ).toEqual([true]);
+    ).toStrictEqual([true]);
     expect(applyFixes(code).split('\n')[0], label).toBe(`const X = Object.freeze(${literal});`);
   }
 }
 
-function dropsFix(table: readonly Carried[]): void {
+function expectNoFix(table: readonly Carried[]): void {
   for (const [label, literal, rest] of table) {
     const messages = firstLine(`const X = ${literal};\n${rest}`);
     expect(
       messages.map((message) => message.messageId),
       label,
-    ).toEqual(['unfrozenLiteral']);
+    ).toStrictEqual(['unfrozenLiteral']);
     expect(
       messages.map((message) => message.fix),
       label,
-    ).toEqual([undefined]);
+    ).toStrictEqual([undefined]);
   }
 }
 
@@ -162,9 +180,119 @@ const WITHOUT_FIX: readonly (readonly [label: string, source: string])[] = [
   ['an opaque call', 'const made = create();'],
 ];
 
+type NoFix = readonly [label: string, source: string, messageId: string, base: string];
+
+const NO_FIX_MESSAGES: readonly NoFix[] = [
+  ['a mutable array annotation', 'const X: number[] = [1];', 'unfrozenLiteral', LITERAL_MESSAGE],
+  [
+    'an object destructuring declarator',
+    'const { a } = { a: 1 };',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a method that uses this',
+    'const X = { count: 0, bump() { return this.count; } };',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a static class field',
+    'class Holder { static items = [1]; }',
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a module that binds Object',
+    "import { Object } from './fake.ts';\nconst X = [1];",
+    'unfrozenLiteral',
+    LITERAL_MESSAGE,
+  ],
+  [
+    'a static regular expression field',
+    'class Holder { static word = /a/u; }',
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+  [
+    'a regular expression in a module that binds Object',
+    "import { Object } from './fake.ts';\nconst X = /a/u;",
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+  [
+    'a regular expression the module writes',
+    'const X = /a/u;\nX.compile("b");',
+    'unfrozenRegex',
+    REGEX_MESSAGE,
+  ],
+];
+
+const FROZEN_BASE_ROWS: readonly Rewrite[] = [
+  [
+    `${CORE_IMPORT}const ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');\nexport class ParseError extends ParseErrorBase<{ readonly a: string }> {}`,
+    `${CORE_IMPORT}const ParseErrorBase: NamedErrorConstructor<'ParseError'> = Object.freeze(NamedError('ParseError'));\nexport class ParseError extends ParseErrorBase<{ readonly a: string }> {}`,
+  ],
+  [
+    `${KERNEL_IMPORT}const B = NamedError('B');\nclass One extends B {}\nclass Two extends B {}`,
+    `${KERNEL_IMPORT}const B = Object.freeze(NamedError('B'));\nclass One extends B {}\nclass Two extends B {}`,
+  ],
+  [
+    `${CORE_IMPORT}const B = NamedError('B');\nexport const C = class extends B {};`,
+    `${CORE_IMPORT}const B = Object.freeze(NamedError('B'));\nexport const C = class extends B {};`,
+  ],
+  [
+    `${KERNEL_IMPORT}const B = NamedError('B');`,
+    `${KERNEL_IMPORT}const B = Object.freeze(NamedError('B'));`,
+  ],
+  [
+    `${CORE_IMPORT}export const B: NamedErrorConstructor<'B'> = NamedError('B');`,
+    `${CORE_IMPORT}export const B: NamedErrorConstructor<'B'> = Object.freeze(NamedError('B'));`,
+  ],
+  [
+    "import { NamedError } from './named-error.ts';\nconst B = NamedError('B');",
+    "import { NamedError } from './named-error.ts';\nconst B = Object.freeze(NamedError('B'));",
+  ],
+];
+
+const NOT_A_SAFE_BASE: readonly string[] = [
+  `${CORE_IMPORT}const B = NamedError('B');\nclass A extends B {}\nB.extra = 1;`,
+  `${CORE_IMPORT}const B = NamedError(name);`,
+  `${CORE_IMPORT}const B = NamedError('B', extra);`,
+  `${CORE_IMPORT}const B = NamedError();`,
+  `${CORE_IMPORT}const B = NamedError(1);`,
+  `${CORE_IMPORT}const B = makeError('B');`,
+  `${CORE_IMPORT}import { Object } from './fake.ts';\nconst B = NamedError('B');`,
+  `${CORE_IMPORT}class H { static Base = NamedError('B'); }`,
+  `${CORE_IMPORT}const [B] = NamedError('B');`,
+  `${CORE_IMPORT}export default NamedError('B');`,
+];
+
+const UNRESOLVED_FACTORY: readonly string[] = [
+  "const B = NamedError('B');",
+  "import { NamedError } from './fake.ts';\nconst B = NamedError('B');",
+  "import { NamedError } from 'other-package';\nconst B = NamedError('B');",
+  "import { NamedError as Named } from '@better-effect/core';\nconst B = Named('B');",
+  "import { makeError as NamedError } from '@better-effect/core';\nconst B = NamedError('B');",
+  "import type { NamedError } from '@better-effect/core';\nconst B = NamedError('B');",
+  "import NamedError from '@better-effect/core';\nconst B = NamedError('B');",
+  LOCAL_FACTORY,
+  "const NamedError = (tag: string): string => tag;\nconst B = NamedError('B');",
+  "import { core } from './fake.ts';\nconst B = core.NamedError('B');",
+];
+
+const KERNEL_FILES_FIXED: readonly string[] = [KERNEL_FILE, `workspace/${KERNEL_FILE}`];
+
+const KERNEL_FILES_REFUSED: readonly string[] = [
+  SAMPLE_FILE,
+  'packages/kernel/src/other.ts',
+  'packages/lint/src/named-error.ts',
+  `x${KERNEL_FILE}`,
+];
+
 describe('no-module-state autofix', () => {
   it('[MS-15] a flat literal gets one wrap, with as const and satisfies kept inside', () => {
-    rewrites([
+    expectRewrites([
       ["const NAMES = ['a', 'b'];", "const NAMES = Object.freeze(['a', 'b']);"],
       [
         'export const DEFAULTS = { retries: 3 };',
@@ -184,7 +312,7 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-16] one fix wraps the literal and every nested literal', () => {
-    rewrites([
+    expectRewrites([
       [
         'const TABLE = { a: { b: 1 }, c: [1, { d: 2 }] };',
         'const TABLE = Object.freeze({ a: Object.freeze({ b: 1 }), c: Object.freeze([1, Object.freeze({ d: 2 })]) });',
@@ -214,15 +342,15 @@ describe('no-module-state autofix', () => {
   });
 
   it('[MS-17] a regular expression without g or y gets one wrap', () => {
-    rewrites([
+    expectRewrites([
       ['const word = /a+/u;', 'const word = Object.freeze(/a+/u);'],
       ['export const WORD = /a+/iu;', 'export const WORD = Object.freeze(/a+/iu);'],
     ]);
   });
 
   it('[MS-18] a value the module writes keeps no fix, and a value it only reads keeps one', () => {
-    dropsFix(WRITTEN);
-    keepsFix(READ_ONLY);
+    expectNoFix(WRITTEN);
+    expectFix(READ_ONLY);
   });
 
   it('[MS-19] [regression] no fix is offered for a form that cannot be wrapped as written', () => {
@@ -232,7 +360,7 @@ describe('no-module-state autofix', () => {
       expect(
         messages.map((message) => message.fix),
         label,
-      ).toEqual(messages.map(() => undefined));
+      ).toStrictEqual(messages.map(() => undefined));
     }
   });
 
@@ -244,6 +372,86 @@ describe('no-module-state autofix', () => {
       'let depth = 0;\nconst seen = new Set();\nconst word = /a/g;\nconst made = create();',
     )) {
       expect(message.message).not.toContain('--fix');
+    }
+  });
+
+  it('[MS-21] a literal or regex finding with no fix names no command and says how to repair it by hand', () => {
+    for (const [label, literal, rest] of WRITTEN) {
+      const messages = firstLine(`const X = ${literal};\n${rest}`);
+      expect(
+        messages.map((message) => message.message),
+        label,
+      ).toStrictEqual([`${LITERAL_MESSAGE}${HAND_REPAIR}`]);
+    }
+    for (const [label, source, messageId, base] of NO_FIX_MESSAGES) {
+      const messages = lint(source);
+      expect(messages, label).toHaveLength(1);
+      expect(messages[0]?.messageId, label).toBe(messageId);
+      expect(messages[0]?.fix, label).toBeUndefined();
+      expect(messages[0]?.message, label).toBe(`${base}${HAND_REPAIR}`);
+      expect(messages[0]?.message, label).not.toContain('--fix');
+    }
+    const [fixable, written] = lint('const A = [1];\nconst B = [2];\nB.push(3);');
+    expect(fixable?.message).toBe(`${LITERAL_MESSAGE}${FIX_COMMAND}`);
+    expect(written?.message).toBe(`${LITERAL_MESSAGE}${HAND_REPAIR}`);
+  });
+
+  it('[MS-22] a NamedError base const is frozen by the fix, also when classes extend it', () => {
+    expectRewrites(FROZEN_BASE_ROWS);
+    const [source] = FROZEN_BASE_ROWS[0] ?? [''];
+    expect(reportsOf(source)).toStrictEqual([['unfrozenErrorBase', 2, 61]]);
+    expect(lint(source).map((message) => message.message)).toStrictEqual([
+      `${ERROR_BASE_MESSAGE}${FIX_COMMAND}`,
+    ]);
+  });
+
+  it('[MS-23] [regression] a call that is not a safe error base keeps opaqueValue and no fix', () => {
+    for (const source of NOT_A_SAFE_BASE) {
+      const messages = errorBaseOnly(source);
+      expect(
+        messages.map((message) => message.messageId),
+        source,
+      ).toStrictEqual(['opaqueValue']);
+      expect(
+        messages.map((message) => message.fix),
+        source,
+      ).toStrictEqual([undefined]);
+      expect(messages[0]?.message, source).not.toContain('--fix');
+    }
+  });
+
+  it('[MS-24] [regression] a NamedError that is not the approved binding keeps opaqueValue and no fix', () => {
+    for (const source of UNRESOLVED_FACTORY) {
+      const messages = errorBaseOnly(source);
+      expect(
+        messages.map((message) => message.messageId),
+        source,
+      ).toStrictEqual(['opaqueValue']);
+      expect(
+        messages.map((message) => message.fix),
+        source,
+      ).toStrictEqual([undefined]);
+      expect(applyFixes(source), source).toBe(source);
+    }
+  });
+
+  it('[MS-25] the kernel declaration of NamedError is the approved binding only in packages/kernel/src/named-error.ts', () => {
+    const fixed = LOCAL_FACTORY.replace("NamedError('B');", "Object.freeze(NamedError('B'));");
+    for (const filename of KERNEL_FILES_FIXED) {
+      expect(applyFixes(LOCAL_FACTORY, filename), filename).toBe(fixed);
+      expect(reportsOf(fixed, filename), filename).toStrictEqual([]);
+    }
+    for (const filename of KERNEL_FILES_REFUSED) {
+      const messages = errorBaseOnly(LOCAL_FACTORY, filename);
+      expect(
+        messages.map((message) => message.messageId),
+        filename,
+      ).toStrictEqual(['opaqueValue']);
+      expect(
+        messages.map((message) => message.fix),
+        filename,
+      ).toStrictEqual([undefined]);
+      expect(applyFixes(LOCAL_FACTORY, filename), filename).toBe(LOCAL_FACTORY);
     }
   });
 });

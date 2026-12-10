@@ -5,6 +5,7 @@ import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
+import { isArray, isRecordOrArray } from '@better-effect/kernel/guards';
 
 const NAMESPACE = 'be';
 
@@ -39,22 +40,14 @@ export interface LintOutcome {
   readonly filesWithEffect: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
-
 function presetRuleNames(plugin: Readonly<Record<string, unknown>>): readonly string[] {
   const configs = plugin['configs'];
-  const entries = isRecord(configs) ? configs[MIGRATE_PRESET] : undefined;
-  if (!isList(entries)) return [];
+  const entries = isRecordOrArray(configs) ? configs[MIGRATE_PRESET] : undefined;
+  if (!isArray(entries)) return [];
   const names: string[] = [];
   for (const entry of entries) {
-    const rules = isRecord(entry) ? entry['rules'] : undefined;
-    if (!isRecord(rules)) continue;
+    const rules = isRecordOrArray(entry) ? entry['rules'] : undefined;
+    if (!isRecordOrArray(rules)) continue;
     for (const [id, level] of Object.entries(rules)) {
       if (level !== 'off') names.push(id.slice(id.lastIndexOf('/') + 1));
     }
@@ -141,7 +134,7 @@ export async function lintFixes(
   const candidates = results
     .filter((result) => result.output !== undefined)
     .map((result) => result.filePath)
-    .sort();
+    .toSorted();
   const fixes = new Map<string, LintFix>();
   for (const filePath of candidates) {
     if (!(await ports.fs.exists(filePath))) continue;
