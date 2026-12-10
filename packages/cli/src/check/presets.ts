@@ -1,8 +1,8 @@
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset } from '../types.ts';
-import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { isInScope } from './fix-agent-scope.ts';
 
 export type PresetLevel = 'error' | 'warn' | 'off';
