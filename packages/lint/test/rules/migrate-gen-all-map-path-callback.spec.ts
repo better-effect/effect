@@ -82,7 +82,7 @@ const invalid: InvalidCase[] = [
     'settle over a mapped all reads the inner all (exceptional)',
     'k',
     'settle(all(xs.map(deliver)))',
-    `<{ deps: Deps<${q('deliver')}> }>`,
+    `<{ errors: never; deps: Deps<${q('deliver')}> }>`,
   ),
   genCase(
     'race with a second argument has no entry (exceptional)',

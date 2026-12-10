@@ -273,7 +273,7 @@ const generatorCase: InvalidCase = {
   errors: [report('autoGen')],
   output: callLines(
     callHeader,
-    "const make = op<{ deps: (A | B) & Deps<ReturnType<typeof load>> }>('make')(async ({ use }) => {",
+    "const make = op<{ errors: never | ErrorOf<ReturnType<typeof load>>; deps: (A | B) & Deps<ReturnType<typeof load>> }>('make')(async ({ use }) => {",
     "  await use(settle(op<{ deps: A | B }>('inline')(async () => 1)));",
     '  return await use(load());',
     '});',

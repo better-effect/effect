@@ -200,7 +200,7 @@ const invalid: InvalidCase[] = [
     'a recover by an inline arrow inside settle is read as an op type (exceptional)',
     'papa',
     "settle(recover(fanOut(e), { Missing: () => lookup('k') }))",
-    `<{ deps: ${nested.deps} }>`,
+    `<{ errors: never; deps: ${nested.deps} }>`,
   ),
 ];
 

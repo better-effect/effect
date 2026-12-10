@@ -136,7 +136,7 @@ const invalid: InvalidCase[] = [
     'a recover inside settle is read as an op type (exceptional)',
     'n',
     'settle(recover(fanOut(e), { Boom: onBoom }))',
-    `<{ deps: ${nested.deps} }>`,
+    `<{ errors: never; deps: ${nested.deps} }>`,
   ),
 ];
 
