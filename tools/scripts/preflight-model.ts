@@ -22,7 +22,7 @@ export interface GroupResult {
 
 const NX = 'pnpm';
 
-const AFFECTED_TARGETS = 'lint,typecheck,test,build,size,dist-scan,api-report';
+const AFFECTED_TARGETS = 'lint,typecheck,test,e2e,build,size,dist-scan,api-report';
 const REPOSITORY_TARGETS = 'format-check,boundaries,clean-room,changed-lint,pr-size';
 
 export function preflightGroups(base: string = DEFAULT_BASE): readonly PreflightGroup[] {

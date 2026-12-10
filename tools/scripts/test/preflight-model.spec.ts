@@ -50,6 +50,7 @@ describe('preflight model', () => {
       preflightGroups(base).find((group) => group.name === 'affected')?.args ?? [];
     expect(affected()).toContain(`--base=${DEFAULT_BASE}`);
     expect(affected('origin/dev')).toContain('--base=origin/dev');
+    expect(affected()).toContain('lint,typecheck,test,e2e,build,size,dist-scan,api-report');
   });
 
   it('[PF-05] runs the stub check in error mode only', () => {
