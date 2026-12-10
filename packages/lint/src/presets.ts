@@ -230,8 +230,17 @@ function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, Rule
   return switchedOn(name, chosen);
 }
 
+const TYPE_CHECKED_PRESETS: readonly PresetName[] = Object.freeze<PresetName[]>(['typed']);
+
+function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  return TYPE_CHECKED_PRESETS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
+}
+
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
-  const typescriptRules = typescriptBorrowedRules(name);
+  const typescriptRules = {
+    ...typescriptBorrowedRules(name),
+    ...typedBorrowedRules(name),
+  };
   if (Object.keys(typescriptRules).length === 0) return [];
   return [
     Object.freeze({
