@@ -47,7 +47,6 @@ interface Net {
 }
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
-type Offline = NamedError<'Offline'>;
 
 const TYPES_SOURCE = readFileSync(new URL('../../kernel/src/types.ts', import.meta.url), 'utf8');
 
@@ -293,19 +292,6 @@ describe('core/types', () => {
     typeOnly(() => {
       expectEqual<ValueOf<Recovered<O, H>>, number>();
       expectEqual<ErrorOf<Recovered<O, H>>, never>();
-    });
-    expect(true).toBe(true);
-  });
-
-  it('[types:Recovered] a handler that returns an op adds its failures and deps', () => {
-    type O = Op<number, NotFound | Denied, { db: Db }>;
-    interface H {
-      NotFound: () => Op<string, Offline, { net: Net }>;
-    }
-    typeOnly(() => {
-      expectEqual<ValueOf<Recovered<O, H>>, number | string>();
-      expectEqual<ErrorOf<Recovered<O, H>>, Denied | Offline>();
-      expectMutual<Deps<Recovered<O, H>>, { db: Db } & { net: Net }>();
     });
     expect(true).toBe(true);
   });

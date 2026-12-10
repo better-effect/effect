@@ -158,7 +158,7 @@ export interface FakeClockOptions {
 
 // @public (undocumented)
 export type HandlerReturn<H> = {
-    [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+    [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never;
 }[keyof H];
 
 // @public (undocumented)
@@ -295,9 +295,9 @@ export interface OpSpec {
 export function panic(thrown: unknown): never;
 
 // @public (undocumented)
-export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
+export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
-}> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
+}>, Deps<O>>;
 
 // @public (undocumented)
 export interface Resource<T> extends AsyncDisposable {
@@ -449,7 +449,7 @@ export class TimeoutLimitError extends TimeoutBase<{
 }
 
 // @public (undocumented)
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
     // (undocumented)
     readonly orElse: () => X;
 }
@@ -462,6 +462,11 @@ export function unreachable(message?: string): never;
 
 // @public (undocumented)
 export function unwrap<A, E>(result: Result<A, E>): A;
+
+// @public (undocumented)
+export type ValueHandlers<H> = {
+    readonly [K in keyof H]: H[K] extends (error: never) => infer X ? [Extract<Awaited<X>, AnyOp>] extends [never] ? H[K] : 'recover handler returns an op; use orElse for an op or mapError for a new failure' : H[K];
+};
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
