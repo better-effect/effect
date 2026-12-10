@@ -1,8 +1,8 @@
 import { CODE_FENCES } from './vocabulary-model.ts';
 
-const FENCE_OPEN: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
-const FENCE_CLOSE: RegExp = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
-const LIST_ITEM: RegExp = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
+const FENCE_OPEN = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
+const FENCE_CLOSE = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
+const LIST_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
 const COMMENT_OPEN = '<!--';
 const COMMENT_CLOSE = '-->';
 const EMPTY_COMMENT = '<!---->';

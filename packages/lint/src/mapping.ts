@@ -130,7 +130,7 @@ export const GUIDE_PATH = 'docs/migration/effect-to-better-effect.md';
 
 export const GUIDE_REPO_URL = 'https://github.com/better-effect/effect/blob/main/';
 
-export const GUIDE_URL_BASE: string = `${GUIDE_REPO_URL}${GUIDE_PATH}`;
+export const GUIDE_URL_BASE = `${GUIDE_REPO_URL}${GUIDE_PATH}`;
 
 export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   ...Object.freeze(

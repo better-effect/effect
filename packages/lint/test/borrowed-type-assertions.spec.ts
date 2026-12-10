@@ -6,6 +6,7 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, plugin } from '../src/presets.ts';
 import { changedHints, gateBlocks } from '../src/repo/repo-configs.ts';
+import { effectiveRules } from './support/effective-rules.ts';
 
 const ID = 'consistent-type-assertions';
 const ESLINT_ID = `@typescript-eslint/${ID}`;
@@ -14,7 +15,14 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const OXLINT_PRESETS = path.join(PACKAGE_ROOT, 'presets/oxlint');
 const OXLINTRC = '.oxlintrc.json';
-const ROOT_CONFIGS: readonly string[] = ['eslint.config.ts'];
+const ASSERTED_FILES: readonly string[] = [
+  'packages/core/src/a.ts',
+  'packages/core/test/a.spec.ts',
+  'tools/scripts/a.ts',
+  'packages/kernel/src/a.ts',
+  'tools/lint-fixtures/clean/a.ts',
+  'packages/lint/test/fixtures/typed/a.ts',
+];
 const NOT_ASSERTED: readonly string[] = ['no-eval', `@typescript-eslint/no-floating-promises`];
 
 type Blocks = ReturnType<typeof gateBlocks>;
@@ -81,19 +89,13 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     expect(fix).toMatch(/as const/);
   });
 
-  it('[CR-3] its internal is one changed setting at error with the option assertionStyle never', () => {
-    expect(settingsOf(rowOf(ID))).toEqual([{ gate: 'changed', level: 'error', options: [NEVER] }]);
+  it('[CR-3] its internal is one root setting at error on every TypeScript file with the option assertionStyle never and no changed setting', () => {
+    expect(settingsOf(rowOf(ID))).toEqual([
+      { gate: 'root', level: 'error', files: ['**/*.ts'], options: [NEVER] },
+    ]);
   });
 
-  it('[CR-4] [regression] the root configs of the three hosts and the shipped oxlint presets hold no entry for the ban', async () => {
-    for (const file of ROOT_CONFIGS) {
-      const names = ruleNamesOf(await loadRootConfig(file));
-      expect(names.length, file).toBeGreaterThan(0);
-      expect(
-        names.filter((name) => name.endsWith(ID)),
-        file,
-      ).toEqual([]);
-    }
+  it('[CR-4] [regression] the generated oxlint config and the shipped oxlint presets hold no entry for the ban', () => {
     const oxlintFiles = [
       path.join(REPO_ROOT, OXLINTRC),
       ...readdirSync(OXLINT_PRESETS)
@@ -133,9 +135,34 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     }
   });
 
-  it('[CR-7] the changed blocks of ESLint carry the ban under its ESLint spelling with its option', () => {
-    const blocks = gateBlocks('eslint', 'changed', []);
-    expect(entryOf(blocks, ESLINT_ID)).toEqual(['error', NEVER]);
+  it('[CR-7] the root blocks of ESLint carry the ban once under its ESLint spelling with its option, and the changed blocks carry none', () => {
+    const root = gateBlocks('eslint', 'root', []);
+    expect(entryOf(root, ESLINT_ID)).toEqual(['error', NEVER]);
+    expect(ruleNamesOf(root).filter((name) => name.endsWith(ID))).toEqual([ESLINT_ID]);
+    expect(
+      ruleNamesOf(gateBlocks('eslint', 'changed', [])).filter((name) => name.endsWith(ID)),
+    ).toEqual([]);
+  });
+
+  it('[CR-8] eslint.config.ts holds the ban once, at error with its option, after the generated repo blocks load', async () => {
+    const blocks = await loadRootConfig('eslint.config.ts');
+    expect(blocks.length).toBeGreaterThan(0);
     expect(ruleNamesOf(blocks).filter((name) => name.endsWith(ID))).toEqual([ESLINT_ID]);
+    const entries = blocks.flatMap((block) => {
+      const rules = isRecord(block) ? block['rules'] : undefined;
+      return isRecord(rules) && rules[ESLINT_ID] !== undefined ? [rules[ESLINT_ID]] : [];
+    });
+    expect(entries).toEqual([['error', NEVER]]);
+  });
+
+  it('[CR-9] the ESLint host holds the ban at error with its option on a source file, a spec, a tool script, a kernel file and a clean fixture, and the oxlint host holds no entry', async () => {
+    for (const file of ASSERTED_FILES) {
+      expect((await effectiveRules('eslint', file))[ESLINT_ID], file).toEqual(['error', NEVER]);
+      const oxlint = await effectiveRules('oxlint', file);
+      expect(
+        Object.keys(oxlint).filter((name) => name.endsWith(ID)),
+        file,
+      ).toEqual([]);
+    }
   });
 });

@@ -115,11 +115,14 @@ export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 
 // @public (undocumented)
-export type Err<E> = {
-    readonly kind: 'failure';
+export interface Err<E> {
+    // (undocumented)
     readonly error: E;
+    // (undocumented)
     readonly errors?: readonly unknown[];
-};
+    // (undocumented)
+    readonly kind: 'failure';
+}
 
 // @public (undocumented)
 export function err<E>(error: E): Err<E>;
@@ -155,7 +158,7 @@ export interface FakeClockOptions {
 
 // @public (undocumented)
 export type HandlerReturn<H> = {
-    [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+    [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never;
 }[keyof H];
 
 // @public (undocumented)
@@ -233,10 +236,12 @@ export type NameOf<E> = E extends {
 export function notImplemented(): never;
 
 // @public (undocumented)
-export type Ok<A> = {
+export interface Ok<A> {
+    // (undocumented)
     readonly kind: 'ok';
+    // (undocumented)
     readonly value: A;
-};
+}
 
 // @public (undocumented)
 export function ok<A>(value: A): Ok<A>;
@@ -251,9 +256,7 @@ export interface Op<A, E = never, R = {}> {
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
-export type OpCollection = readonly AnyOp[] | {
-    readonly [key: string | symbol]: AnyOp;
-};
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 
 // @public (undocumented)
 export interface OpContext<E, R> {
@@ -292,9 +295,9 @@ export interface OpSpec {
 export function panic(thrown: unknown): never;
 
 // @public (undocumented)
-export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
+export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
-}> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
+}>, Deps<O>>;
 
 // @public (undocumented)
 export interface Resource<T> extends AsyncDisposable {
@@ -446,7 +449,7 @@ export class TimeoutLimitError extends TimeoutBase<{
 }
 
 // @public (undocumented)
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
     // (undocumented)
     readonly orElse: () => X;
 }
@@ -459,6 +462,11 @@ export function unreachable(message?: string): never;
 
 // @public (undocumented)
 export function unwrap<A, E>(result: Result<A, E>): A;
+
+// @public (undocumented)
+export type ValueHandlers<H> = {
+    readonly [K in keyof H]: H[K] extends (error: never) => infer X ? [Extract<Awaited<X>, AnyOp>] extends [never] ? H[K] : 'recover handler returns an op; use orElse for an op or mapError for a new failure' : H[K];
+};
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;

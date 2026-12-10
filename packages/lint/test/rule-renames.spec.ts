@@ -17,7 +17,7 @@ const pluginsOf = (value: unknown): Record<string, ESLint.Plugin> =>
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
 const ALIAS_KIT_NAMES: readonly string[] = ['aliasRule', 'RENAMED_RULE_MESSAGE_ID', 'RULE_ALIASES'];
 
-const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
+const BUILT_RENAMES: readonly (readonly [string, string])[] = [
   ['unique-tag', 'no-duplicate-error-name'],
   ['no-nonexhaustive-tag-switch', 'no-nonexhaustive-switch'],
   ['no-tag-class-mismatch', 'no-name-class-mismatch'],
@@ -25,7 +25,7 @@ const BUILT_RENAMES: ReadonlyArray<readonly [string, string]> = [
   ['no-throw-failure', 'no-throw-in-op'],
   ['no-raw-throwing-call', 'no-raw-library-call'],
 ];
-const ALL_RENAMES: ReadonlyArray<readonly [string, string]> = [
+const ALL_RENAMES: readonly (readonly [string, string])[] = [
   ...BUILT_RENAMES,
   ['consistent-dep-names', 'no-conflicting-dep-names'],
 ];

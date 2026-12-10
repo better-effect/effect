@@ -23,11 +23,11 @@ export interface TextEdit {
   readonly text: string;
 }
 
-export type Addition = {
+export interface Addition {
   readonly kind: 'errors' | 'deps';
   readonly type: string;
   readonly needs: readonly string[];
-};
+}
 
 export interface OpTarget {
   readonly builder: CallExpression;

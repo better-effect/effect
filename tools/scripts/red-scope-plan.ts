@@ -8,12 +8,12 @@ export const COMMENT_PAGE_SIZE = 100;
 export const MAX_COMMENT_PAGES = 20;
 export const TRUSTED_ASSOCIATIONS: readonly string[] = ['MEMBER', 'OWNER'];
 
-const RED_FILES_BLOCK: RegExp = /<!--\s*red-files\b([\s\S]*?)-->/u;
-const CLOSES_LINE: RegExp = /^Closes #(\d+)\b/gmu;
-const BRANCH_PATTERN: RegExp = /^issue-(\d+)$/u;
-const VERDICT_START: RegExp = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
-const VERDICT_STAGE: RegExp = /^stage=plan-review\b/mu;
-const PLAN_READY_START: RegExp = /^PLAN READY\b/u;
+const RED_FILES_BLOCK = /<!--\s*red-files\b([\s\S]*?)-->/u;
+const CLOSES_LINE = /^Closes #(\d+)\b/gmu;
+const BRANCH_PATTERN = /^issue-(\d+)$/u;
+const VERDICT_START = /^VERDICT: (APPROVED|CHANGES_REQUESTED)\b/u;
+const VERDICT_STAGE = /^stage=plan-review\b/mu;
+const PLAN_READY_START = /^PLAN READY\b/u;
 const APPROVED = 'APPROVED';
 const MISSING_VERDICT = 'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER';
 const MISSING_PLAN = 'no PLAN READY comment from a MEMBER or OWNER before the approving verdict';
