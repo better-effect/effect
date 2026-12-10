@@ -12,15 +12,6 @@ export const GATE_BLOCKS_ENTRY = path.resolve(
   '../../packages/lint/src/repo/repo-configs.ts',
 );
 
-export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
-export const LISTED_PASS_SKIPPED_RULES: readonly string[] = Object.freeze([TYPE_ASSERTION_RULE]);
-
-export function listedSkipSet(): readonly Linter.Config[] {
-  const rules: Record<string, Linter.RuleEntry> = {};
-  for (const rule of LISTED_PASS_SKIPPED_RULES) rules[rule] = 'off';
-  return [{ rules }];
-}
-
 type ChangedHints = () => Readonly<Record<string, string>>;
 
 function isChangedHints(value: unknown): value is ChangedHints {

@@ -87,7 +87,10 @@ const calleeName = (call: Expression): string | undefined => {
   return isPropertyAccessExpression(callee) ? callee.name.text : undefined;
 };
 
-export type HintSets = { provided: Set<string>; memos: Set<string> };
+export interface HintSets {
+  provided: Set<string>;
+  memos: Set<string>;
+}
 
 interface Collected {
   readonly sets: Map<string, HintSets>;

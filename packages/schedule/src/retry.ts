@@ -31,7 +31,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
   readonly startedAt: number;
   readonly error?: E;
   readonly value?: A;
-  random(): number;
+  random: () => number;
 }
 
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;

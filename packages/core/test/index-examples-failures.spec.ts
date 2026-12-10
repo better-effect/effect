@@ -12,11 +12,11 @@ interface User {
 }
 
 interface Db {
-  query(
+  query: (
     sql: string,
     args: readonly unknown[],
     options: { readonly signal: AbortSignal },
-  ): Promise<readonly unknown[]>;
+  ) => Promise<readonly unknown[]>;
 }
 
 function isUserRow(row: unknown): row is User {
@@ -208,8 +208,8 @@ describe('core/index', () => {
 
   describe('ex3 compensation', () => {
     interface Payments {
-      charge(orderId: string, options: { readonly signal: AbortSignal }): Promise<string>;
-      refund(chargeId: string): Promise<void>;
+      charge: (orderId: string, options: { readonly signal: AbortSignal }) => Promise<string>;
+      refund: (chargeId: string) => Promise<void>;
     }
     function ex3() {
       class ChargeFailed extends NamedError('ChargeFailed')<{

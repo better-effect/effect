@@ -1,8 +1,16 @@
-# `runMain`
+# runMain
+
+No summary yet.
+
+```dts
+export declare function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+```
+
+## Examples
 
 `runMain` runs one op as the whole program. It handles termination signals, shuts down in a fixed order and sets the process exit code. It returns `undefined` at once, so a program entry needs no `await` and no promise handler.
 
-## Options
+### Options
 
 | Option        | Default                    | What it does                                                           |
 | ------------- | -------------------------- | ---------------------------------------------------------------------- |
@@ -15,7 +23,7 @@
 
 `DEFAULT_SIGNALS` is `['SIGINT', 'SIGTERM']`. `DEFAULT_EXIT_TIMEOUT` is `10000`.
 
-## Exit codes
+### Exit codes
 
 - An ok result exits with 0.
 - A failure exits with the value of `exitCode`, or with 1 when there is no `exitCode`.
@@ -23,7 +31,7 @@
 - A signal exits with 128 plus the number of the signal. SIGINT gives 130 and SIGTERM gives 143.
 - An `exitCode` that throws or returns a value outside 0 to 255 prints the problem once and exits with 1.
 
-## Shutdown order
+### Shutdown order
 
 After the op ends, or after the first signal, `runMain` does these steps. The whole shutdown must end within `exitTimeout`.
 
@@ -36,11 +44,9 @@ After the op ends, or after the first signal, `runMain` does these steps. The wh
 
 A throw in `onShutdown` or in a disposal makes the result a defect. The next steps still run. When the time is up, the result is a defect with a `TimeoutLimitError`, and the process exits at once.
 
-## Switch on `name`
+### Switch on `name`
 
 The example switches on `name`, not on the failure. TypeScript does not narrow an object type that is not a union, so `failure satisfies never` does not compile for an op with one failure. The `name` form compiles for one failure and for many. It fails to compile when a failure has no case.
-
-## Examples
 
 ```ts
 import { NamedError, op, runMain } from '@better-effect/core';

@@ -13,11 +13,11 @@ export interface ArmedTimer {
 
 export interface Host {
   readonly timers: readonly ArmedTimer[];
-  delays(): readonly number[];
-  live(): number;
-  fireOnTime(): Promise<void>;
-  fireAt(elapsed: number): Promise<void>;
-  restore(): void;
+  delays: () => readonly number[];
+  live: () => number;
+  fireOnTime: () => Promise<void>;
+  fireAt: (elapsed: number) => Promise<void>;
+  restore: () => void;
 }
 
 export async function drain(): Promise<void> {
