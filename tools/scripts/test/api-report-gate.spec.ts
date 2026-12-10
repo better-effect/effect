@@ -204,7 +204,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       3,
     );
     expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
-    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => problem.includes('api-report-write'))).toBe(true);
     expect(problems.some((problem) => problem.includes('packages/secret/etc/secret.api.md'))).toBe(
       true,
     );

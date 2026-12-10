@@ -17,12 +17,8 @@ export const sum = (list: readonly number[]): number => {
 
 export type Format = (value: number) => string;
 
-export interface Picker {
-  pick: {
-    (value: string): string;
-    (value: number): number;
-  };
-  other: () => void;
-}
+export declare function pick(value: string): string;
+export declare function pick(value: number): number;
+export declare function other(): void;
 
 export const pad = (text: string, width = 2): string => text.padStart(width);

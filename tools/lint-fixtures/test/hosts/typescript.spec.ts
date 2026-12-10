@@ -98,6 +98,60 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/require-array-sort-compare',
     },
   },
+  {
+    id: 'LH-1802-01',
+    file: 'index-of-check.ts',
+    title: 'indexOf used to check for a value is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-includes' },
+  },
+  {
+    id: 'LH-1802-02',
+    file: 'string-slice-prefix.ts',
+    title: 'slice used to check a string prefix is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-string-starts-ends-with' },
+  },
+  {
+    id: 'LH-1802-03',
+    file: 'match-for-test.ts',
+    title: 'match used to test a regular expression is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-regexp-exec' },
+  },
+  {
+    id: 'LH-1802-04',
+    file: 'filter-first.ts',
+    title: 'filter used to find the first item is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-find' },
+  },
+  {
+    id: 'LH-1802-05',
+    file: 'counting-loop.ts',
+    title: 'a counting loop that reads array items is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-for-of' },
+  },
+  {
+    id: 'LH-1802-06',
+    file: 'call-only-interface.ts',
+    title: 'an interface with only a call signature is reported by eslint',
+    rules: { eslint: '@typescript-eslint/prefer-function-type' },
+  },
+  {
+    id: 'LH-1802-07',
+    file: 'split-overloads.ts',
+    title: 'separated overloads are reported by eslint',
+    rules: { eslint: '@typescript-eslint/adjacent-overload-signatures' },
+  },
+  {
+    id: 'LH-1802-08',
+    file: 'useless-empty-export.ts',
+    title: 'an unnecessary empty export passes when another export exists',
+    rules: {},
+  },
+  {
+    id: 'LH-1802-09',
+    file: 'default-before-required.ts',
+    title: 'a default parameter before a required one is reported by eslint',
+    rules: { eslint: '@typescript-eslint/default-param-last' },
+  },
 ];
 
 describe('lint hosts', () => {
