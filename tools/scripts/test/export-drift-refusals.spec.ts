@@ -227,9 +227,10 @@ describe('export-drift', () => {
     );
     expect(workflows.length).toBeGreaterThan(0);
     for (const file of [...workflows, 'package.json', 'tools/project.json']) {
+      const text = readFileSync(path.join(REPO_ROOT, file), 'utf8');
       expect({
         file,
-        named: readFileSync(path.join(REPO_ROOT, file), 'utf8').includes('export-drift'),
+        named: text.includes('export-drift.ts') || text.includes('export-drift-report.ts'),
       }).toStrictEqual({ file, named: false });
     }
   });

@@ -50,8 +50,8 @@ jobs:
       - name: Build the lint plugin (pnpm nx run-many -t build -p lint)
         run: pnpm nx run-many -t build -p lint
 
-      - name: Affected projects (pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main)
-        run: pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main --output-style=static
+      - name: Affected projects (pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main)
+        run: pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main --output-style=static
 
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
       - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools)
@@ -64,6 +64,9 @@ jobs:
 
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - name: Doc samples (pnpm nx run-many -t doc-samples -p tools)
+        run: pnpm nx run-many -t doc-samples -p tools --output-style=static
 
       - name: RED scope (pnpm nx run-many -t red-scope -p tools)
         run: pnpm nx run-many -t red-scope -p tools --output-style=static
