@@ -21,6 +21,11 @@ import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
 const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
 
+const NAMED_ERROR_MODULES: readonly string[] = Object.freeze([
+  '@better-effect/kernel',
+  'packages/kernel/src/named-error',
+]);
+
 const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
@@ -153,7 +158,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-duplicate-error-name',
-      internal: [{ gate: 'root', level: 'error', files: SRC, options: [{ platformNames: 'all' }] }],
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: SRC,
+          options: [{ platformNames: 'all', namedErrorModules: NAMED_ERROR_MODULES }],
+        },
+      ],
       renamedFrom: 'unique-tag',
       docRow: 'lint-and-tooling-plan §3.1 #4',
       goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
@@ -1625,6 +1637,118 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A promise is passed where a plain value or a synchronous callback is expected',
       how: 'Await the promise first, or pass a synchronous callback',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'await-thenable',
+      goal: 'Borrowed: await is applied only to promises (an op is a function)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'An `await` is applied to a value that is not a promise (an op is a function)',
+      how: 'Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'return-await',
+      goal: 'Borrowed: a promise returned inside try is awaited, so the catch sees its rejection',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is returned without `await` inside `try`, so the `catch` never sees its rejection',
+      how: 'Await the promise inside `try`, and return it without `await` elsewhere',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'only-throw-error',
+      goal: 'Borrowed: only errors are thrown, so recover can match them by name',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A value that is not an `Error` is thrown, so `recover` cannot match it by `name`',
+      how: 'Throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'prefer-promise-reject-errors',
+      goal: 'Borrowed: promises are rejected only with errors',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`',
+      how: 'Pass an `Error` to `reject`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'use-unknown-in-catch-callback-variable',
+      goal: 'Borrowed: a .catch callback takes an unknown error',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'The parameter of a `.catch` callback is typed `any`, so nothing forces a check before it is used',
+      how: 'Write the parameter as `(error: unknown)` and narrow it by `name`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'switch-exhaustiveness-check',
+      goal: 'Borrowed: a switch over a union names every member',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A `switch` over a union has no case for one member, so a new failure falls through',
+      how: 'Add the missing case, or end with `default: return x satisfies never;`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-implied-eval',
+      goal: 'Borrowed: no timer or Function constructor runs a string as code',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A string is passed where a function is expected, so it is run as code',
+      how: 'Pass a function instead of a string',
     }),
   ),
   Object.freeze(

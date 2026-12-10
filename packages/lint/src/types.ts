@@ -142,6 +142,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
     readonly platformNames?: 'errors' | 'all';
+    readonly namedErrorModules?: readonly string[];
   };
   'unwrap-at-edges': {
     readonly edgeDirs?: readonly string[];
