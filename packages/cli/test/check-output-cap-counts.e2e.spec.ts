@@ -6,6 +6,7 @@ import {
   OUTPUT_LIMIT,
   SOURCE_RULE,
   WRITTEN,
+  jsonLine,
   noteOf,
   ports,
   printedOf,
@@ -27,7 +28,7 @@ describe('check text output cap and be-check.jsonl', () => {
         outcome.lines.slice(150, OUTPUT_LIMIT).every((line) => line.startsWith('warning: ')),
       ).toBe(true);
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(50, WRITTEN, `${LOCKFILE_RULE} ×50`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -52,8 +53,8 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(300, 0);
       const json = await runCheckCommand(['--format=json'], project, ports);
-      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
-      expect(JSON.parse(json.lines[0] ?? '[]')).toHaveLength(300);
+      expect(json.lines).toStrictEqual([jsonLine(result)]);
+      expect(Reflect.get(Object(JSON.parse(json.lines[0] ?? '{}')), 'findings')).toHaveLength(300);
 
       const agent = await runCheckCommand(['--format=agent'], project, ports);
       expect(agent.lines).toHaveLength(11);

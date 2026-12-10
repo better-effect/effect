@@ -87,6 +87,10 @@ function textLine(finding: CheckFinding, severity: 'error' | 'warn'): string {
   return severity === 'warn' ? `warning: ${formatFinding(finding)}` : formatFinding(finding);
 }
 
+export function jsonLine(result: CheckResult): string {
+  return JSON.stringify({ presets: result.presets, findings: result.findings });
+}
+
 export function printedOf(result: CheckResult): string[] {
   return [
     ...sortFindings(result.findings).map((finding) => textLine(finding, 'error')),

@@ -37,6 +37,8 @@ import {
   noProgressLine,
   CONFINEMENT,
   dogfoodLine,
+  STRICT_ONLY,
+  BOTH_PRESETS,
   AGENT_ARGS,
   drive,
   idle,
@@ -226,7 +228,10 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
   it('[AG-15] the last line gives the counts of both steps', async () => {
     const files = { 'src/a.ts': DURATION_SOURCE, ...lateFiles(2) };
     const { outcome } = await drive({ files });
-    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([0, dogfoodLine([3, 1, 2, 0])]);
+    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([
+      0,
+      dogfoodLine([3, 1, 2, 0], STRICT_ONLY),
+    ]);
   });
 
   it('[AG-15] a run that stops early counts what is left', async () => {
@@ -237,7 +242,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
       },
     });
     expect(outcome.lines).toContain(noProgressLine(2));
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1], BOTH_PRESETS));
     expect([outcome.exitCode, requests.length]).toStrictEqual([1, 2]);
   });
 
@@ -274,7 +279,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     });
     expect([outcome.exitCode, requests, head(dir)]).toStrictEqual([0, [], base]);
     expect(text).not.toContain(CONFINEMENT);
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([0, 0, 0, 0]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([0, 0, 0, 0], STRICT_ONLY));
   });
 
   it('[AG-18] without a git repository nothing is written and git is asked for', async () => {

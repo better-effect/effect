@@ -206,9 +206,16 @@ export const noProgressLine = (batch: number): string =>
 
 export const CONFINEMENT = 'edits an isolated checkout';
 
-export const dogfoodLine = (counts: readonly [number, number, number, number]): string => {
+export const STRICT_ONLY = 'strict';
+
+export const BOTH_PRESETS = 'migrate-from-effect+strict';
+
+export const dogfoodLine = (
+  counts: readonly [number, number, number, number],
+  presets: typeof STRICT_ONLY | typeof BOTH_PRESETS,
+): string => {
   const [findings, byTool, byAgent, left] = counts.map(String);
-  return `check --fix: DOGFOOD findings=${String(findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)}`;
+  return `check --fix: DOGFOOD findings=${String(findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)} presets=${presets}`;
 };
 
 export const AGENT_ARGS: readonly string[] = Object.freeze(['--fix', '--yes', '--agent=claude']);
@@ -245,6 +252,18 @@ export async function drive(setup: Setup = {}): Promise<Driven> {
 export const idle = async (): Promise<void> => Promise.resolve();
 
 export const OTHER_SOURCE = 'export const other = 1;\n';
+
+export const OUTSIDE_FILE = 'src/outside.ts';
+
+export const OUTSIDE_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  'interface Db { read(): Promise<string> }',
+  'interface Clock { now(): number }',
+  "export const stamp = op<{ deps: { db: Db; clock: Clock } }>('stamp')(async ({ deps }) => {",
+  '  return (await deps.db.read()).length;',
+  '});',
+  '',
+].join('\n');
 
 export const TEST_FILE = 'test/a.spec.ts';
 

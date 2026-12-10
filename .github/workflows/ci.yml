@@ -65,6 +65,9 @@ jobs:
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
 
+      - name: Doc samples (pnpm nx run-many -t doc-samples -p tools)
+        run: pnpm nx run-many -t doc-samples -p tools --output-style=static
+
       - name: RED scope (pnpm nx run-many -t red-scope -p tools)
         run: pnpm nx run-many -t red-scope -p tools --output-style=static
         env:

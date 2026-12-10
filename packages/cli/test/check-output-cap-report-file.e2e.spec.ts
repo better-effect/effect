@@ -180,7 +180,7 @@ describe('check text output cap and be-check.jsonl', () => {
         true,
       );
       expect(outcome.lines[OUTPUT_LIMIT + 1]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
-      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
+      expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 5);
       const remaining = await reportOf(dir);
       expect(remaining).toHaveLength(201);
       expect(remaining.some((line) => line.includes('"file":"f001.ts"'))).toBe(false);

@@ -20,6 +20,7 @@ import {
   expectBytes,
   CONFINEMENT,
   dogfoodLine,
+  STRICT_ONLY,
   drive,
   OTHER_SOURCE,
   MIXED,
@@ -157,6 +158,6 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
     expect(git(dir, 'rev-parse', 'HEAD~1').trim()).toBe(base);
     expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
     expect(text).not.toContain(CONFINEMENT);
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 1, 0, 0]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 1, 0, 0], STRICT_ONLY));
   });
 });

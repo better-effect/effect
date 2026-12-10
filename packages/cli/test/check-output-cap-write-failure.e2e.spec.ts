@@ -15,6 +15,7 @@ import {
   WRITE_WARNING,
   failingReport,
   footerOf,
+  jsonLine,
   noteOf,
   ports,
   printedOf,
@@ -60,13 +61,13 @@ describe('check text output cap and be-check.jsonl', () => {
   );
 
   it(
-    '[CO-09b] [regression] json output stays one array when the file cannot be written',
+    '[CO-09b] [regression] json output stays one object when the file cannot be written',
     async () => {
       const { project, result } = await projectWith(5, 0);
       const asked: string[] = [];
       const outcome = await runCheckCommand(['--format=json'], project, failingReport(asked));
       expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines).toStrictEqual([JSON.stringify(result.findings)]);
+      expect(outcome.lines).toStrictEqual([jsonLine(result)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -90,7 +91,7 @@ describe('check text output cap and be-check.jsonl', () => {
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
 
       const json = await runCheckCommand(['--format=json'], project, failingReport([]));
-      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([jsonLine(result)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

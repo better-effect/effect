@@ -3,7 +3,6 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { FIXTURE_TSCONFIG, cleanupProjects, makeProject } from './support/project.ts';
 import {
   AGENT_TEST_TIMEOUT_MS,
-  LATE_SOURCE,
   DURATION_SOURCE,
   IGNORED_OUTPUT,
   lateName,
@@ -23,6 +22,9 @@ import {
   expectBytes,
   CONFINEMENT,
   dogfoodLine,
+  STRICT_ONLY,
+  OUTSIDE_FILE,
+  OUTSIDE_SOURCE,
   AGENT_ARGS,
   drive,
 } from './support/fix-agent-fixtures.ts';
@@ -31,16 +33,21 @@ afterAll(cleanupProjects);
 
 describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
   it('[AG-28] the output of the whole project comes before the counts of the scope', async () => {
-    const { dir, outcome } = await drive({ files: lateFiles(2), scope: [lateName(1)] });
+    const { dir, outcome } = await drive({
+      files: { ...lateFiles(1), [OUTSIDE_FILE]: OUTSIDE_SOURCE },
+      scope: [lateName(1)],
+    });
     const at = (part: string): number => outcome.lines.findIndex((line) => line.includes(part));
-    const outside = at(`${lateName(2)}:1: `);
+    const outside = at(`${OUTSIDE_FILE}:4: `);
     const summary = at('1 errors, 1 warnings, 0 autofixable.');
     expect(at(CONFINEMENT)).toBeGreaterThanOrEqual(0);
     expect(outside).toBeGreaterThan(at(CONFINEMENT));
     expect(summary).toBeGreaterThan(outside);
-    expect(outcome.lines.slice(summary + 1)).toStrictEqual([dogfoodLine([1, 0, 1, 0])]);
+    expect(outcome.lines.slice(summary + 1)).toStrictEqual([
+      dogfoodLine([1, 0, 1, 0], STRICT_ONLY),
+    ]);
     expect(outcome.exitCode).toBe(0);
-    await expectBytes(dir, { [lateName(2)]: LATE_SOURCE });
+    await expectBytes(dir, { [OUTSIDE_FILE]: OUTSIDE_SOURCE });
   });
 
   for (const [agent, flags] of [
