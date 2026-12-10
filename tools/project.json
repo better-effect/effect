@@ -11,7 +11,9 @@
       "sharedGlobals",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
-      "{workspaceRoot}/tsconfig.json"
+      "{workspaceRoot}/tsconfig.json",
+      { "env": "FORCE_COLOR" },
+      { "env": "NO_COLOR" }
     ],
     "toolsShared": [
       "{projectRoot}/scripts/airlocks/**/*",
