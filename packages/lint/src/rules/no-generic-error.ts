@@ -9,6 +9,8 @@ import { scopeAt } from '../kit/node-guards.ts';
 
 const GENERIC_ERROR_NAME = 'Error';
 
+export const PLATFORM_ERROR_CLASSES: ReadonlySet<string> = new Set();
+
 const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
 
 const bindsValue = (definition: Definition): boolean => !TYPE_DEFINITIONS.has(definition.type);
