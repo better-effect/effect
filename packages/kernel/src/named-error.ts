@@ -17,9 +17,11 @@ export interface NamedErrorConstructor<Tag extends string> {
 }
 
 type FieldRecord = Readonly<Record<PropertyKey, unknown>>;
-type MessageHook = (fields: FieldRecord) => string;
 
-const MESSAGE_HOOK: unique symbol = Symbol.for('@better-effect/kernel/named-error-message');
+interface MessagePreset {
+  readonly owner: () => unknown;
+  readonly build: (fields: FieldRecord) => string;
+}
 
 function isNamedErrorConstructor<Tag extends string>(
   value: unknown,
@@ -27,18 +29,24 @@ function isNamedErrorConstructor<Tag extends string>(
   return typeof value === 'function';
 }
 
-function isMessageHook(value: unknown): value is MessageHook {
-  return typeof value === 'function';
+function defaultMessage(
+  tag: string,
+  preset: MessagePreset | undefined,
+  target: unknown,
+  fields: FieldRecord,
+): string {
+  return preset !== undefined && target === preset.owner() ? preset.build(fields) : tag;
 }
 
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
+function namedBase<Tag extends string>(
+  tag: Tag,
+  preset: MessagePreset | undefined,
+): NamedErrorConstructor<Tag> {
   // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- the class takes its name from the tag at runtime, so the binding name cannot match it
   class NamedBase extends Error {
     constructor(fields: FieldRecord = {}) {
       const own = Reflect.get(fields, 'message');
-      const hook: unknown = Object.getOwnPropertyDescriptor(new.target, MESSAGE_HOOK)?.value;
-      const fallback = isMessageHook(hook) ? hook(fields) : tag;
-      super(typeof own === 'string' ? own : fallback);
+      super(typeof own === 'string' ? own : defaultMessage(tag, preset, new.target, fields));
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === 'name') continue;
@@ -69,13 +77,15 @@ export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<
     : panic(new TypeError('NamedBase is not a class'));
 }
 
-const TimeoutBase: NamedErrorConstructor<'TimeoutLimitError'> = NamedError('TimeoutLimitError');
+export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
+  return namedBase(tag, undefined);
+}
+
+const TimeoutBase: NamedErrorConstructor<'TimeoutLimitError'> = Object.freeze(
+  namedBase('TimeoutLimitError', {
+    owner: () => TimeoutLimitError,
+    build: (fields) => `timed out after ${String(Reflect.get(fields, 'ms'))} ms`,
+  }),
+);
 
 export class TimeoutLimitError extends TimeoutBase<{ readonly ms: number }> {}
-
-Object.defineProperty(TimeoutLimitError, MESSAGE_HOOK, {
-  value: (fields: FieldRecord): string => `timed out after ${String(Reflect.get(fields, 'ms'))} ms`,
-  enumerable: false,
-  writable: false,
-  configurable: false,
-});
