@@ -1,6 +1,7 @@
-import type { Comment, SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, rangeOf } from '../../kit/ast.ts';
+import type { Comment, Node, SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, identifierName, isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 import { isDocBlock } from './doc-shape.ts';
 import type { NoCommentsOptions } from './options.ts';
 
@@ -60,4 +61,17 @@ export function attachedDoc(
     .filter(isDocBlock)
     .filter((comment) => lineOf(comment.range[0]) > previousEnd)
     .at(-1);
+}
+
+export function attachedDocStarts(
+  program: Node,
+  sourceCode: SourceCode,
+  names: ReadonlySet<string>,
+): ReadonlySet<number> {
+  const statements = listOf(asRecord(program)['body']).filter(isRecord);
+  const starts = statements.flatMap((statement, index) => {
+    const doc = attachedDoc(statement, statements[index - 1], sourceCode, names);
+    return doc === undefined ? [] : [doc.range[0]];
+  });
+  return new Set(starts);
 }
