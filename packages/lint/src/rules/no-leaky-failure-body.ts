@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import type { Type, TypeChecker, TypeReference } from 'typescript';
+import type { Type, TypeChecker } from 'typescript';
 import { asNode, asRecord, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -9,6 +9,8 @@ import { listOf } from '../kit/node-guards.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
+import { isUnknownType, typeArgumentsOf, typeTestOf } from '../kit/type-flags.ts';
+import type { TypeTest } from '../kit/type-flags.ts';
 import {
   DEFAULT_RECIPE_DIRS,
   DEFAULT_ROUTE_FUNCTIONS,
@@ -18,24 +20,29 @@ import {
 } from './no-unmapped-failure/recipe.ts';
 import { messagesOf } from '../catalogue.ts';
 
-const FLAG_ANY = 1;
-const FLAG_UNKNOWN = 2;
-const FLAG_NUMBER_LIKE = 8 | 256;
-const FLAG_NEVER = 131072;
-const OBJECT_FLAG_REFERENCE = 4;
-
-function isReferenceType(type: Type): type is TypeReference {
-  return (
-    'objectFlags' in type &&
-    typeof type.objectFlags === 'number' &&
-    (type.objectFlags & OBJECT_FLAG_REFERENCE) !== 0
-  );
+interface TypeTests {
+  readonly isAny: TypeTest;
+  readonly isNever: TypeTest;
+  readonly isNumber: TypeTest;
 }
 
-function errorTypeOf(checker: TypeChecker, op: Type): Type | undefined {
-  const args = isReferenceType(op) ? checker.getTypeArguments(op) : (op.aliasTypeArguments ?? []);
-  const error = args[1];
-  if (error === undefined || (error.flags & (FLAG_ANY | FLAG_UNKNOWN | FLAG_NEVER)) !== 0) {
+function testsOf(checker: TypeChecker): TypeTests | undefined {
+  const isAny = typeTestOf(checker, 'getAnyType');
+  const isNever = typeTestOf(checker, 'getNeverType');
+  const isNumber = typeTestOf(checker, 'getNumberType');
+  return isAny === undefined || isNever === undefined || isNumber === undefined
+    ? undefined
+    : { isAny, isNever, isNumber };
+}
+
+function errorTypeOf(checker: TypeChecker, tests: TypeTests, op: Type): Type | undefined {
+  const error = typeArgumentsOf(checker, op)[1];
+  if (
+    error === undefined ||
+    tests.isAny(error) ||
+    tests.isNever(error) ||
+    isUnknownType(checker, error)
+  ) {
     return undefined;
   }
   return error;
@@ -116,13 +123,18 @@ export const noLeakyFailureBodyRule: YagniRule = Object.freeze(
     createOnce: (context) => {
       let options: NoLeakyFailureBodyOptions = DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS;
 
-      const checkEntry = (services: TypedServices, error: Type, entry: NodeRecord): void => {
+      const checkEntry = (
+        services: TypedServices,
+        tests: TypeTests,
+        error: Type,
+        entry: NodeRecord,
+      ): void => {
         if (entry['type'] !== 'Property' || entry['computed'] === true) return;
         const key = propertyKeyName(entry);
         const value = entry['value'];
         if (key === undefined || !isRecord(value)) return;
         const valueType = services.checker.getTypeAtLocation(services.toTsNode(asNode(value)));
-        if ((valueType.flags & FLAG_NUMBER_LIKE) === 0) return;
+        if (!valueType.isNumberLiteral() && !tests.isNumber(valueType)) return;
         const failure = failureOf(services, error, key, entry);
         if (failure === undefined) return;
         const field = sensitiveFieldOf(services, failure, options.sensitiveFields);
@@ -134,6 +146,21 @@ export const noLeakyFailureBodyRule: YagniRule = Object.freeze(
         });
       };
 
+      const checkFailures = (
+        services: TypedServices,
+        tests: TypeTests,
+        error: Type,
+        node: Node,
+      ): void => {
+        for (const property of failuresProperties(node)) {
+          const map = property['value'];
+          if (!isRecord(map) || map['type'] !== 'ObjectExpression') continue;
+          for (const entry of nodesOf(map['properties'])) {
+            checkEntry(services, tests, error, entry);
+          }
+        }
+      };
+
       return {
         before(): void {
           [options] = readOptions<readonly [NoLeakyFailureBodyOptions]>(context, [
@@ -143,21 +170,17 @@ export const noLeakyFailureBodyRule: YagniRule = Object.freeze(
         CallExpression(node: Node): void {
           if (!isRecipeCall(node, options)) return;
           const services = getTypedServices(context);
-          if (services === undefined) return;
+          const tests = services === undefined ? undefined : testsOf(services.checker);
+          if (services === undefined || tests === undefined) return;
           const first = listOf(asRecord(node)['arguments']).at(0);
           if (!isRecord(first)) return;
           const error = errorTypeOf(
             services.checker,
+            tests,
             services.checker.getTypeAtLocation(services.toTsNode(asNode(first))),
           );
           if (error === undefined) return;
-          for (const property of failuresProperties(node)) {
-            const map = property['value'];
-            if (!isRecord(map) || map['type'] !== 'ObjectExpression') continue;
-            for (const entry of nodesOf(map['properties'])) {
-              checkEntry(services, error, entry);
-            }
-          }
+          checkFailures(services, tests, error, node);
         },
       };
     },
