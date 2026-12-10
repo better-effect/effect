@@ -6,6 +6,8 @@ import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
 class NotFound extends NamedError('NotFound') {}
 
+const returns = <A>(value: A): Op<A> => op('returns')(async () => Promise.resolve(value));
+
 async function kernelSignal(): Promise<AbortSignal> {
   const seen = deferred<AbortSignal>();
   await run(
@@ -32,7 +34,7 @@ const ROWS: readonly Row[] = [
   { name: 'map', fails: false, wrap: (inner) => map(inner, (value) => value + 1) },
   { name: 'mapError', fails: true, wrap: (inner) => mapError(inner, (error) => error) },
   { name: 'tap', fails: false, wrap: (inner) => tap(inner, () => undefined) },
-  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => 0) },
+  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => returns(0)) },
   { name: 'recover', fails: true, wrap: (inner) => recover(inner, { NotFound: () => 0 }) },
 ];
 

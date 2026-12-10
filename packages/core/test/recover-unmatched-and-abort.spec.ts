@@ -42,10 +42,12 @@ type Anything =
   | { _tag: string };
 
 describe('core/recover', () => {
-  it('[B-Effect-coreconc01-81] the value returned by a handler is used as is, a function is run as an op', async () => {
+  it('[new] a function a handler returns is the value and is never run', async () => {
     const source: Op<never, FailA> = failsWith(new FailA({ n: 1 }));
-    const viaOp = recover(source, { FailA: () => returns('from op') });
-    expect(await run(viaOp, {})).toStrictEqual({ kind: 'ok', value: 'from op' });
+    const fn = spy<[], string>(() => 'never');
+    const viaFunction = recover(source, { FailA: () => fn.fn });
+    expect(await run(viaFunction, {})).toStrictEqual({ kind: 'ok', value: fn.fn });
+    expect(fn.calls).toHaveLength(0);
     const viaValue = recover(source, { FailA: () => ({ plain: true }) });
     expect(await run(viaValue, {})).toStrictEqual({
       kind: 'ok',
@@ -150,7 +152,7 @@ describe('core/recover', () => {
 
   it('[B-Effect-coreconc01-59] orElse behaves the same for an aborted op', async () => {
     const log: string[] = [];
-    const handler = spy<[FailA], string>(() => 'handled');
+    const handler = spy<[FailA], Op<string>>(() => returns('handled'));
     const controller = abortController();
     const pending = settledPlain(orElse(cleaningOp(log), handler.fn), {
       signal: controller.signal,
@@ -163,9 +165,13 @@ describe('core/recover', () => {
 
     const recoverLog: string[] = [];
     const recoverController = abortController();
-    const recoverPending = settledPlain(recover(cleaningOp(recoverLog), { FailA: handler.fn }), {
-      signal: recoverController.signal,
-    });
+    const recoverHandler = spy<[FailA], string>(() => 'handled');
+    const recoverPending = settledPlain(
+      recover(cleaningOp(recoverLog), { FailA: recoverHandler.fn }),
+      {
+        signal: recoverController.signal,
+      },
+    );
     await flush();
     recoverController.abort('stop');
     expect(await recoverPending).toStrictEqual({ kind: 'aborted', reason: 'stop' });
