@@ -65,13 +65,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presets[name])));
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
     expect(sorted(left)).toStrictEqual(
-      sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
+      sorted(['explicit-return-type', 'no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
     );
   });
 

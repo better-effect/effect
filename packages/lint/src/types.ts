@@ -88,6 +88,7 @@ export type RuleName =
   | 'race-semantics'
   | 'require-abandon-after'
   | 'require-using'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
   | 'unwrap-at-edges';
