@@ -414,8 +414,13 @@ describe('process documents state the queued decisions', () => {
   it('[PD-28] verdicts use comments and skip formal reviews', () => {
     expectStates(PROCESS, '- Verdicts are comments only', '"Request changes"', 2586);
     expectStates(AGENTS, '- A verdict is one comment', 'Never a formal GitHub', 2586);
-    expectStates(RED_REVIEW, 'One verdict comment on the PR', 'Never a formal GitHub review', 2586);
-    expectStates(CODE_REVIEW, '6. ', 2586, 'never as "Approve" or "Request changes"');
+    expectStates(
+      RED_REVIEW,
+      'One verdict comment on the PR',
+      'Never a formal GitHub review',
+      'DL-400',
+    );
+    expectStates(CODE_REVIEW, '6. ', 'DL-400', 'never as "Approve" or "Request changes"');
   });
 
   it('[PD-29] an older request changes review is dismissed before merge checks', () => {
