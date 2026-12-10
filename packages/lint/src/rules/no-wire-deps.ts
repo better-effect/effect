@@ -76,10 +76,7 @@ function wiredConst(context: Context, matches: ImportedCallMatcher, name: NodeRe
   const called = identifierName(name);
   if (called === undefined) return false;
   const variable = visibleVariable(scopeAt(context.sourceCode, name), called);
-  return (
-    variable !== undefined &&
-    variable.defs.some((definition) => constInitIsWire(definition, matches))
-  );
+  return variable?.defs.some((definition) => constInitIsWire(definition, matches)) ?? false;
 }
 
 function partsOf(type: Type): readonly Type[] {
@@ -104,7 +101,7 @@ function insideWireModule(node: TsNode): boolean {
 }
 
 function symbolIsWire(symbol: TsSymbol | undefined): boolean {
-  if (symbol === undefined || symbol.getName() !== 'Wiring') return false;
+  if (symbol?.getName() !== 'Wiring') return false;
   const declarations = symbol.getDeclarations();
   if (declarations === undefined) return false;
   return declarations.some(
@@ -180,7 +177,6 @@ function createNoWireDepsRule(): YagniRule {
   });
 }
 
-/** Reports `.deps` read from a `wire()` result. The wiring is the op (DL-221). */
 export const noWireDepsRule: YagniRule = Object.freeze(
   withEslintCreate('no-wire-deps', createNoWireDepsRule()),
 );
