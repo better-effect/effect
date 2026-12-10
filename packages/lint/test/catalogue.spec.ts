@@ -150,18 +150,25 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
+      'await-thenable',
       'consistent-type-assertions',
       'consistent-type-imports',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-floating-promises',
+      'no-implied-eval',
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
       'no-promise-executor-return',
       'no-unsafe-finally',
+      'only-throw-error',
+      'prefer-promise-reject-errors',
       'preserve-caught-error',
+      'return-await',
+      'switch-exhaustiveness-check',
+      'use-unknown-in-catch-callback-variable',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
       'no-async-promise-executor',
