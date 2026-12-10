@@ -139,7 +139,7 @@ function lastCoreSpecifier(program: Node): NodeRecord | undefined {
     .filter(isCoreValueImport)
     .flatMap((statement) => listOf(statement['specifiers']))
     .filter(isValueSpecifier);
-  return specifiers[specifiers.length - 1];
+  return specifiers.at(-1);
 }
 
 function thrownClass(argument: NodeRecord): string | undefined {

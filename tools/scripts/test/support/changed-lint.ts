@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
+
 export const BASE_REF = 'refs/remotes/origin/main';
 
 export const NO_CONFIG = '';
@@ -80,18 +82,6 @@ export const NOT_PUBLIC =
   /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 
 export const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
-
-export const PROMISED =
-  'export function load(): Promise<number> {\n  return Promise.resolve(1);\n}\n';
-
-export const AWAITED =
-  'export async function load(): Promise<number> {\n  const value = await Promise.resolve(1);\n  return value;\n}\n\nexport function size(): number {\n  return 1;\n}\n';
-
-export const PROMISE_ASYNC = ' @typescript-eslint/promise-function-async ';
-
-export const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
-
-export const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
 
 export const CONFIG_MARKER = 'config boom';
 
@@ -230,7 +220,7 @@ export function createFixtures(): FixtureSet {
   }
 
   function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
-    const result = spawnSync(execPath, [COMMAND, ...args], {
+    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
       cwd: root,
       env: environment,
       encoding: 'utf8',

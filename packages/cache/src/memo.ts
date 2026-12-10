@@ -1,6 +1,5 @@
-import { err, ok, panic, scope, settle } from '@better-effect/core';
+import { causeOf, err, ok, panic, scope, settle } from '@better-effect/core';
 import type { Err, Ok, Op, Result, RunContext } from '@better-effect/core';
-import { endWith } from './airlocks/memo.ts';
 
 type Done<A, E> = Ok<A> | Err<E>;
 
@@ -98,7 +97,7 @@ function clockNow(ctx: RunContext | undefined): number {
 function deliver<A, E>(outcome: Result<A, E>): Done<A, E> {
   if (outcome.kind === 'ok') return ok(outcome.value);
   if (outcome.kind === 'failure') return err(outcome.error);
-  return endWith(outcome);
+  return panic(causeOf(outcome));
 }
 
 function loadContext(ctx: RunContext | undefined): RunContext {
@@ -187,7 +186,7 @@ export function memo<Args extends readonly unknown[], A, E, R>(
     });
     try {
       const winner = await Promise.race([settled, gone]);
-      return winner.kind === 'aborted' ? endWith(winner) : winner;
+      return winner.kind === 'aborted' ? panic(winner.reason) : winner;
     } finally {
       signal.removeEventListener('abort', onAbort);
     }

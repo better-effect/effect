@@ -20,7 +20,7 @@ export function isEdgePath(path: string, edgeFiles: readonly string[]): boolean 
 }
 
 export function formatMs(ms: number): string {
-  return String(ms).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
+  return String(ms).replaceAll(/\B(?=(\d{3})+(?!\d))/g, '_');
 }
 
 function keyName(property: NodeRecord): string | undefined {
@@ -80,7 +80,7 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
         const text = context.sourceCode.text;
         const [start, end] = span(object);
         const properties = nodesOf(object['properties']);
-        const last = properties[properties.length - 1];
+        const last = properties.at(-1);
         const entry = `abandonAfter: ${value}`;
         if (last === undefined)
           return (fixer) => fixer.replaceTextRange([start, end], `{ ${entry} }`);

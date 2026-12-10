@@ -59,9 +59,9 @@ describe('publishing the kernel', () => {
     expect(readme).not.toMatch(/not published/u);
   });
 
-  it('[KP-3] the kernel is packed and passes the package check (valid)', async () => {
+  it('[KP-3] the kernel is packed and passes the package check (valid)', () => {
     const publishable = listPublishable(PACKAGES_ROOT).map(({ name }) => name);
-    const { checked, findings } = valueOf(await checkPackages(PACKAGES_ROOT));
+    const { checked, findings } = valueOf(checkPackages(PACKAGES_ROOT));
     expect(publishable).toContain(KERNEL);
     expect(checked).toContain(KERNEL);
     expect(findings.filter(({ packageName }) => packageName === KERNEL)).toStrictEqual([]);

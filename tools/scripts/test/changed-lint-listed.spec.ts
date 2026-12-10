@@ -10,6 +10,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -98,7 +99,11 @@ function listing(paths: unknown): Readonly<Record<string, string>> {
 }
 
 function run({ root, environment }: Fixture): Run {
-  const result = spawnSync(execPath, [COMMAND], { cwd: root, env: environment, encoding: 'utf8' });
+  const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND], {
+    cwd: root,
+    env: environment,
+    encoding: 'utf8',
+  });
   return {
     status: result.status,
     lines: result.stdout.split('\n').filter((line) => line !== ''),

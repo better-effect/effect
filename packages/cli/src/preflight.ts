@@ -88,8 +88,8 @@ function rangePartsOf(token: string): RangeParts | undefined {
 function partialOf(major: number, minor: number | undefined, patch: number | undefined): Partial3 {
   const nextMajor: Triple = [major + 1, 0, 0];
   const nextMinor: Triple = [major, (minor ?? 0) + 1, 0];
-  const after: Triple =
-    minor === undefined ? nextMajor : patch === undefined ? nextMinor : [major, minor, patch + 1];
+  const nextPatch: Triple = patch === undefined ? nextMinor : [major, minor ?? 0, patch + 1];
+  const after: Triple = minor === undefined ? nextMajor : nextPatch;
   return { major, minor, patch, low: [major, minor ?? 0, patch ?? 0], after, nextMajor, nextMinor };
 }
 
@@ -150,8 +150,8 @@ export function satisfiesRange(version: string, range: string): boolean {
   const parsed = parseTriple(version);
   if (parsed === undefined) return true;
   const normalised = range
-    .replace(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
-    .replace(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
+    .replaceAll(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
+    .replaceAll(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
   for (const alternative of normalised.split('||')) {
     const tokens = alternative
       .trim()
@@ -175,7 +175,7 @@ async function gitState(
 ): Promise<{ readonly clean: boolean; readonly gitSha: string }> {
   const tree = await attempt(async () => await ports.git.isClean(project.cwd));
   const head = await attempt(async () => await ports.git.headSha(project.cwd));
-  return { clean: tree.ok && tree.value, gitSha: head.ok ? head.value : '' };
+  return { clean: tree.kind === 'ok' && tree.value, gitSha: head.kind === 'ok' ? head.value : '' };
 }
 
 async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {

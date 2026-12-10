@@ -66,7 +66,7 @@ async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
     async (): Promise<unknown> =>
       await import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
   );
-  if (!imported.ok) return undefined;
+  if (imported.kind !== 'ok') return undefined;
   const config = isRecord(imported.value) ? imported.value['default'] : undefined;
   const source = isRecord(config) ? config['source'] : undefined;
   const entry = isRecord(source) ? source['entry'] : undefined;
@@ -95,7 +95,8 @@ export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMa
     const manifest = await attempt(async (): Promise<unknown> =>
       JSON.parse(await ports.fs.readText(manifestPath)),
     );
-    const main = manifest.ok && isRecord(manifest.value) ? manifest.value['main'] : undefined;
+    const main =
+      manifest.kind === 'ok' && isRecord(manifest.value) ? manifest.value['main'] : undefined;
     if (typeof main === 'string' && main !== '') {
       const name = basename(main, extname(main));
       return { [name]: `src/${name}.ts` };

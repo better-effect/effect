@@ -1,9 +1,4 @@
 import ts from 'typescript';
-import {
-  isComputedPropertyName,
-  isMappedTypeNode,
-  nameOfDeclaration,
-} from '../airlocks/ts-nodes.ts';
 import { isPublicMember, noteAliases, originOf, writtenType } from './bytes-walk.ts';
 import type { Walk } from './bytes-walk.ts';
 
@@ -57,8 +52,8 @@ function propertyKeys(
 ): readonly ts.Type[] | undefined {
   const declaration = property.declarations?.[0];
   if (declaration === undefined) return undefined;
-  const written = nameOfDeclaration(declaration);
-  if (written !== undefined && isComputedPropertyName(written)) {
+  const written = ts.getNameOfDeclaration(declaration);
+  if (written !== undefined && ts.isComputedPropertyName(written)) {
     return [checker.getTypeAtLocation(written.expression)];
   }
   const name = property.getName();
@@ -133,7 +128,7 @@ export function genericTypes(walk: Walk, type: ts.Type): readonly ts.Type[] {
 }
 
 export function mappedTemplate(walk: Walk, type: ts.Type): readonly ts.Type[] {
-  const template = (type.getSymbol()?.declarations ?? []).find(isMappedTypeNode)?.type;
+  const template = (type.getSymbol()?.declarations ?? []).find(ts.isMappedTypeNode)?.type;
   if (template === undefined) return [];
   noteAliases(walk, template);
   return [walk.checker.getTypeFromTypeNode(template), ...(type.aliasTypeArguments ?? [])];

@@ -85,7 +85,7 @@ export function duplicateErrorNameRule(): YagniRule {
         },
         Program(program: Node): void {
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
-          const shown = relative(root, file).split('\\').join('/');
+          const shown = relative(root, file).replaceAll('\\', '/');
           const source = context.sourceCode.text;
           const owners = new Map<string, string>(reserved);
           for (const entry of registry.others(key, file)) {
