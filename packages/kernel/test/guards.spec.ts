@@ -4,13 +4,16 @@ import {
   errorCode,
   errorMessage,
   isArray,
+  isBoolean,
   isFunction,
   isNonNegativeFinite,
   isNonNegativeInteger,
   isNonNegativeSafeInteger,
+  isNumber,
   isPositiveSafeInteger,
   isRecord,
   isRecordOrArray,
+  isString,
   outcomeMessage,
   propertyOf,
 } from '../src/guards.ts';
@@ -237,20 +240,21 @@ describe('numeric guards', () => {
 describe('propertyOf', () => {
   it('[KG-16] reads own, inherited and symbol-keyed properties of objects and arrays', () => {
     const key = Symbol('k');
-    expect(propertyOf({ name: 'Boom' }, 'name')).toBe('Boom');
-    expect(propertyOf(new Error('e'), 'message')).toBe('e');
-    expect(propertyOf(new Plain(), 'field')).toBe(1);
-    expect(propertyOf({ [key]: 7 }, key)).toBe(7);
-    expect(propertyOf(['a', 'b'], 'length')).toBe(2);
+    expect(propertyOf({ name: 'Boom' }, 'name', isString)).toBe('Boom');
+    expect(propertyOf(new Error('e'), 'message', isString)).toBe('e');
+    expect(propertyOf(new Plain(), 'field', isNumber)).toBe(1);
+    expect(propertyOf({ [key]: 7 }, key, isNumber)).toBe(7);
+    expect(propertyOf(['a', 'b'], 'length', isNumber)).toBe(2);
+    expect(propertyOf({ run: isString }, 'run', isFunction)).toBe(isString);
   });
 
   it('[KG-17] a missing key, a primitive, a function, null or undefined gives undefined', () => {
-    expect(propertyOf({}, 'missing')).toBeUndefined();
-    expect(propertyOf('text', 'length')).toBeUndefined();
-    expect(propertyOf(5, 'toFixed')).toBeUndefined();
-    expect(propertyOf(() => 1, 'name')).toBeUndefined();
-    expect(propertyOf(null, 'name')).toBeUndefined();
-    expect(propertyOf(undefined, 'name')).toBeUndefined();
+    expect(propertyOf({}, 'missing', isString)).toBeUndefined();
+    expect(propertyOf('text', 'length', isNumber)).toBeUndefined();
+    expect(propertyOf(5, 'toFixed', isFunction)).toBeUndefined();
+    expect(propertyOf(() => 1, 'name', isString)).toBeUndefined();
+    expect(propertyOf(null, 'name', isString)).toBeUndefined();
+    expect(propertyOf(undefined, 'name', isString)).toBeUndefined();
   });
 
   it('[KG-18] a getter that throws makes propertyOf throw the same error', () => {
@@ -260,7 +264,129 @@ describe('propertyOf', () => {
         return panic(boom);
       },
     });
-    expect(() => propertyOf(value, 'bad')).toThrow(boom);
+    expect(() => propertyOf(value, 'bad', isString)).toThrow(boom);
+  });
+
+  it('[KG-31] a property that fails the guard gives undefined', () => {
+    expect(propertyOf({ name: 5 }, 'name', isString)).toBeUndefined();
+    expect(propertyOf({ count: '5' }, 'count', isNumber)).toBeUndefined();
+    expect(propertyOf(['a', 'b'], 'length', isString)).toBeUndefined();
+    expect(propertyOf({ on: 'yes' }, 'on', isFunction)).toBeUndefined();
+    expect(propertyOf({ flag: 1 }, 'flag', isBoolean)).toBeUndefined();
+  });
+
+  it('[KG-32] the result type is the guarded type or undefined', () => {
+    const text = propertyOf({ name: 'Boom' }, 'name', isString);
+    const run = propertyOf({ run: isString }, 'run', isFunction);
+    const flag = propertyOf({ flag: true }, 'flag', isBoolean);
+    expectEqual<typeof text, string | undefined>();
+    expectEqual<typeof run, UnknownFunction | undefined>();
+    expectEqual<typeof flag, boolean | undefined>();
+    expect(text).toBe('Boom');
+    expect(run).toBe(isString);
+    expect(flag).toBe(true);
+  });
+
+  it('[KG-33] the guard is called once with the property value, and not called for a non-object', () => {
+    const seen: unknown[] = [];
+    const record = (candidate: unknown): candidate is number => {
+      seen.push(candidate);
+      return typeof candidate === 'number';
+    };
+    expect(propertyOf({ count: 3 }, 'count', record)).toBe(3);
+    expect(seen).toStrictEqual([3]);
+    expect(propertyOf({}, 'missing', record)).toBeUndefined();
+    expect(seen).toStrictEqual([3, undefined]);
+
+    const untouched: unknown[] = [];
+    const never = (candidate: unknown): candidate is string => {
+      untouched.push(candidate);
+      return true;
+    };
+    expect(propertyOf(null, 'name', never)).toBeUndefined();
+    expect(propertyOf(undefined, 'name', never)).toBeUndefined();
+    expect(propertyOf('text', 'length', never)).toBeUndefined();
+    expect(propertyOf(5, 'toFixed', never)).toBeUndefined();
+    expect(propertyOf(() => 1, 'name', never)).toBeUndefined();
+    expect(untouched).toStrictEqual([]);
+  });
+
+  it('[KG-34] a guard that throws makes propertyOf throw the same error', () => {
+    const boom = new Error('guard failed');
+    const throwing = (candidate: unknown): candidate is string => Object.is(candidate, panic(boom));
+    expect(() => propertyOf({ name: 'x' }, 'name', throwing)).toThrow(boom);
+  });
+});
+
+describe('string, number and boolean guards', () => {
+  it('[KG-35] isString accepts empty and plain text and refuses everything else', () => {
+    expect(misjudged(isString, ['', 'text', 'a b'], true)).toStrictEqual([]);
+    expect(
+      misjudged(
+        isString,
+        [
+          ...PRIMITIVES.filter((value) => typeof value !== 'string'),
+          Object('x'),
+          [],
+          ['x'],
+          {},
+          () => 'x',
+        ],
+        false,
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('[KG-36] isNumber accepts every number value and refuses everything else', () => {
+    expect(
+      misjudged(isNumber, [0, -0, 1, -1, 1.5, Number.NaN, Infinity, -Infinity], true),
+    ).toStrictEqual([]);
+    expect(
+      misjudged(
+        isNumber,
+        [
+          ...PRIMITIVES.filter((value) => typeof value !== 'number'),
+          '1',
+          '',
+          1n,
+          Object(1),
+          [],
+          [1],
+          {},
+        ],
+        false,
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('[KG-37] isBoolean accepts true and false and refuses everything else', () => {
+    expect(misjudged(isBoolean, [true, false], true)).toStrictEqual([]);
+    expect(
+      misjudged(
+        isBoolean,
+        [
+          ...PRIMITIVES.filter((value) => typeof value !== 'boolean'),
+          0,
+          1,
+          'true',
+          'false',
+          Object(true),
+          [],
+          {},
+        ],
+        false,
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('[KG-38] each guard narrows unknown to its own primitive type', () => {
+    const text: unknown = 'a';
+    const count: unknown = 1;
+    const flag: unknown = true;
+    if (isString(text)) expectEqual<typeof text, string>();
+    if (isNumber(count)) expectEqual<typeof count, number>();
+    if (isBoolean(flag)) expectEqual<typeof flag, boolean>();
+    expect([isString(text), isNumber(count), isBoolean(flag)]).toStrictEqual([true, true, true]);
   });
 });
 

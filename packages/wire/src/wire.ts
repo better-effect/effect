@@ -256,7 +256,10 @@ function startBuild(
   for (const [key, factory] of Object.entries(factories)) {
     running.set(key, entry(key, factory));
   }
-  const settled = Promise.all(running.values()).then(releaseDropped);
+  const settled = (async (): Promise<void> => {
+    await Promise.all(running.values());
+    await releaseDropped();
+  })();
   const result = (async (): Promise<Final> => {
     await Promise.race([settled, shutSignal]);
     state.finished = true;
@@ -357,9 +360,9 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     current = fresh;
     lingering.push(
       fresh.settled,
-      fresh.result.then((final) => {
-        settle(fresh, final);
-      }),
+      (async (): Promise<void> => {
+        settle(fresh, await fresh.result);
+      })(),
     );
     return fresh;
   };
@@ -394,6 +397,10 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     return conclude(ctx, first);
   };
 
+  const drain = async (): Promise<void> => {
+    await Promise.all(lingering);
+  };
+
   const release = async (build: Build): Promise<void> => {
     build.abort(new WireDisposedError({ message: DISPOSED_MESSAGE }));
     const final = await build.result;
@@ -405,8 +412,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     const build = current;
     disposed = true;
     current = undefined;
-    disposing ??=
-      build === undefined ? Promise.all(lingering).then(() => undefined) : release(build);
+    disposing ??= build === undefined ? drain() : release(build);
     return disposing;
   };
 

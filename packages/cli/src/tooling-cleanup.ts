@@ -234,9 +234,11 @@ function nextRemoval(
 }
 
 function cut(text: string, spans: readonly Span[]): string {
-  return spans
-    .toSorted((a, b) => b.start - a.start)
-    .reduce((result, span) => `${result.slice(0, span.start)}${result.slice(span.end)}`, text);
+  let result = text;
+  for (const span of spans.toSorted((a, b) => b.start - a.start)) {
+    result = `${result.slice(0, span.start)}${result.slice(span.end)}`;
+  }
+  return result;
 }
 
 export function removeTsconfigPlugins(

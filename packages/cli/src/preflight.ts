@@ -3,7 +3,7 @@ import { attempt } from './airlocks/attempt.ts';
 import { runtimeVersions } from './airlocks/process.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
-import { propertyOf } from '@better-effect/kernel/guards';
+import { isString, propertyOf } from '@better-effect/kernel/guards';
 
 export const LOCKFILE_NAMES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -150,8 +150,8 @@ export function satisfiesRange(version: string, range: string): boolean {
   const parsed = parseTriple(version);
   if (parsed === undefined) return true;
   const normalised = range
-    .replace(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
-    .replace(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
+    .replaceAll(/(\S+)\s+-\s+(\S+)/g, '>=$1 <=$2')
+    .replaceAll(/(\^|~|>=|<=|>|<|=)\s+/g, '$1');
   for (const alternative of normalised.split('||')) {
     const tokens = alternative
       .trim()
@@ -165,8 +165,7 @@ export function satisfiesRange(version: string, range: string): boolean {
 }
 
 function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | undefined {
-  const node = propertyOf(packageJson['engines'], 'node');
-  return typeof node === 'string' ? node : undefined;
+  return propertyOf(packageJson['engines'], 'node', isString);
 }
 
 async function gitState(

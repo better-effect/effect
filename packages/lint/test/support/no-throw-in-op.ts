@@ -46,11 +46,12 @@ export function rewrite(
   ...swaps: readonly Swap[]
 ): Throwing {
   const returned = before.map((row) => row.replace(/throw (new .*);/, `return ${access}($1);`));
-  const after = swaps.reduce((rows, [from, to]) => {
-    const at = rows.findIndex((row) => row.includes(from));
+  let after = returned;
+  for (const [from, to] of swaps) {
+    const at = after.findIndex((row) => row.includes(from));
     assert(at >= 0, `no line holds ${from}`);
-    return rows.map((row, index) => (index === at ? row.replace(from, to) : row));
-  }, returned);
+    after = after.map((row, index) => (index === at ? row.replace(from, to) : row));
+  }
   return { before, after };
 }
 

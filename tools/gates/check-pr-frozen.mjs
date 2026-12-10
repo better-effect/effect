@@ -95,8 +95,8 @@ function outcomeMessage(outcome) {
 function settleSync(call) {
   try {
     return ok(call());
-  } catch (thrown) {
-    return { kind: "defect", defect: thrown };
+  } catch (error) {
+    return { kind: "defect", defect: error };
   }
 }
 
@@ -644,7 +644,10 @@ async function chainProblem(cwd, from, file, groups) {
   if (old.kind !== "ok") return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== "ok") return now;
-  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  let expected = old.value;
+  for (const renames of groups) {
+    expected = applyRenames(expected, renames);
+  }
   const bad = firstUnexplained(expected, now.value);
   return ok(bad === void 0 ? void 0 : `${file}:${String(bad.line)}:${bad.token}`);
 }
