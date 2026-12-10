@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ import type { ScratchProject } from '../../kernel/test/support/scratch-compile.t
 
 const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const REPOSITORY_DIR = join(CORE_DIR, '..', '..');
-const PAGE_PATH = join(CORE_DIR, 'pages', 'run-main.md');
+const PAGE_PATH = join(CORE_DIR, 'docs', 'run-main.md');
 const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
 const PACKAGE_NAME = "'@better-effect/core'";
 const EXPECTED_EXIT_CODE = 78;
@@ -49,4 +49,24 @@ describe('the runMain doc page', () => {
     },
     COMPILE_TIMEOUT_MS,
   );
+
+  it('[RMN-21] the old pages folder of core is gone', () => {
+    expect(existsSync(join(CORE_DIR, 'pages'))).toBe(false);
+  });
+
+  it('[RMN-22] the generated page keeps the prose of the old page below Examples', () => {
+    const [head = '', ...rest] = readText(PAGE_PATH).split('\n## Examples');
+    const tail = rest.join('\n## Examples');
+    expect(head.startsWith('# runMain')).toBe(true);
+    expect(head).toMatch(/```dts\n[\s\S]*runMain[\s\S]*```/u);
+    for (const part of [
+      '### Options',
+      '### Exit codes',
+      '### Shutdown order',
+      '### Switch on `name`',
+      'DEFAULT_EXIT_TIMEOUT',
+    ]) {
+      expect(tail, part).toContain(part);
+    }
+  });
 });

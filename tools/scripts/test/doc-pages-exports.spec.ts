@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -11,6 +11,17 @@ const SOURCE =
   'export class Public {}\nexport interface Shape { readonly side: number }\nexport const val = 1;\n';
 const RUN = 'export function run(): void {}\n';
 const WILDCARD_FORMS = ['*', 'type *', '* as ns', 'type * as ns'] as const;
+const DEPENDENCY_ENTRY = [
+  '/** Says hello. */',
+  'export function greet(): Greeting { return "hi"; }',
+  'export function twice(value: string): string;',
+  'export function twice(value: number): number;',
+  'export function twice(value: string | number): string | number { return value; }',
+  'export type Greeting = string;',
+  '',
+].join('\n');
+const DEPENDENCY_REEXPORT =
+  "export { greet, twice } from '@x/beta';\nexport type { Greeting } from '@x/beta';\n";
 
 let root = '';
 
@@ -35,6 +46,27 @@ const entryOf = (files: Files): string => {
 
 const readOf = (files: Files): EntryRead => {
   const entry = entryOf(files);
+  return readPageSpecs(path.join(root, 'packages/alpha'), entry);
+};
+
+const withDependency = (files: Files, dependency: Files): EntryRead => {
+  const entry = entryOf(files);
+  write(
+    'packages/beta/package.json',
+    JSON.stringify({
+      name: '@x/beta',
+      type: 'module',
+      exports: { '.': { '@better-effect/source': './src/index.ts' } },
+    }),
+  );
+  for (const [name, content] of Object.entries(dependency)) {
+    write(`packages/beta/src/${name}`, content);
+  }
+  mkdirSync(path.join(root, 'packages/alpha/node_modules/@x'), { recursive: true });
+  symlinkSync(
+    path.join(root, 'packages/beta'),
+    path.join(root, 'packages/alpha/node_modules/@x/beta'),
+  );
   return readPageSpecs(path.join(root, 'packages/alpha'), entry);
 };
 
@@ -107,6 +139,51 @@ describe('tools/doc-pages-exports', () => {
     expect(specNamed(specs, 'make')?.summary).toBe('Makes one.');
     expect(specNamed(specs, 'make')?.signature.join('\n')).toContain('make: () => number');
     expect(specs.flatMap((spec) => spec.signature).join('\n')).not.toContain('/**');
+  });
+
+  it('[DP-02] a re-export from a dependency package shows the comment and declaration of the original', () => {
+    const { specs, problems } = withDependency(
+      { 'index.ts': DEPENDENCY_REEXPORT },
+      { 'index.ts': DEPENDENCY_ENTRY },
+    );
+    expect(problems).toEqual([]);
+    expect(specs.map((spec) => spec.name)).toEqual(['Greeting', 'greet', 'twice']);
+    expect(specNamed(specs, 'greet')?.summary).toBe('Says hello.');
+    expect(specNamed(specs, 'greet')?.signature).toEqual([
+      'export declare function greet(): Greeting;',
+    ]);
+    expect(specNamed(specs, 'twice')?.signature).toEqual([
+      'export declare function twice(value: string): string;',
+      'export declare function twice(value: number): number;',
+    ]);
+    expect(specNamed(specs, 'Greeting')?.signature).toEqual(['export type Greeting = string;']);
+  });
+
+  it('[DP-02] a re-export inside the package and one from a dependency both show a signature', () => {
+    const { specs, problems } = withDependency(
+      {
+        'local.ts': 'export function own(): void {}\n',
+        'index.ts': `${DEPENDENCY_REEXPORT}export { own } from './local.js';\n`,
+      },
+      { 'index.ts': DEPENDENCY_ENTRY },
+    );
+    expect(problems).toEqual([]);
+    expect(specNamed(specs, 'own')?.signature).toEqual(['export declare function own(): void;']);
+    expect(specNamed(specs, 'greet')?.signature).toEqual([
+      'export declare function greet(): Greeting;',
+    ]);
+  });
+
+  it('[DP-18] [regression] a wildcard inside a dependency package is not reported against this package', () => {
+    const { specs, problems } = withDependency(
+      { 'index.ts': "export { greet, twice } from '@x/beta';\n" },
+      {
+        'index.ts': `export * from './more.ts';\n${DEPENDENCY_ENTRY}`,
+        'more.ts': 'export const extra = 1;\n',
+      },
+    );
+    expect(problems).toEqual([]);
+    expect(specs.map((spec) => spec.name)).toEqual(['greet', 'twice']);
   });
 
   it('[DP-03] a value and a type with one name share a page that shows both', () => {
