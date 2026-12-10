@@ -34,12 +34,13 @@ function sourceFiles(directory: string): readonly string[] {
 }
 
 describe('banned-words package', () => {
-  it('[BWP-01] the manifest is private and lists only the kernel and typescript (valid)', async () => {
+  it('[BWP-01] the manifest is private and lists only the kernel, the tools io package and typescript (valid)', async () => {
     const data = await manifest('package.json');
     expect(field(data, 'name')).toBe('@better-effect/tools-banned-words');
     expect(field(data, 'private')).toBe(true);
     expect(keysOf(field(data, 'dependencies'))).toStrictEqual([
       '@better-effect/kernel',
+      '@better-effect/tools-io',
       'typescript',
     ]);
     expect(keysOf(field(data, 'exports'))).toStrictEqual(['.', './package.json']);

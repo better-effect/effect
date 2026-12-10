@@ -150,7 +150,7 @@ function lastCoreSpecifier(program: Node): NodeRecord | undefined {
     .filter(isCoreValueImport)
     .flatMap((statement) => statement['specifiers'] as readonly unknown[])
     .filter(isValueSpecifier);
-  return specifiers[specifiers.length - 1];
+  return specifiers.at(-1);
 }
 
 /** What the thrown expression says about its class: the class name of `new X(...)`, else undefined. */

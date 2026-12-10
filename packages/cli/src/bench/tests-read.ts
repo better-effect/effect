@@ -1,7 +1,8 @@
 import { relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { NamedError, panic, settleSync } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 class RunnerOutputError extends NamedError('RunnerOutputError')<{ readonly message: string }> {}
 
@@ -75,11 +76,7 @@ export interface Observed {
   readonly durationMs: number;
 }
 
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+const asArray = (value: unknown): readonly unknown[] => (isArray(value) ? value : []);
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
 const asNumber = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
@@ -90,9 +87,9 @@ function statusOf(raw: unknown): TestStatus {
   return 'skipped';
 }
 
-async function parseJson(text: string): Promise<unknown> {
-  const whole = await attempt((): unknown => JSON.parse(text));
-  if (whole.ok) return whole.value;
+function parseJson(text: string): unknown {
+  const whole = settleSync((): unknown => JSON.parse(text));
+  if (whole.kind === 'ok') return whole.value;
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) {
@@ -103,7 +100,7 @@ async function parseJson(text: string): Promise<unknown> {
 
 export async function rootsOf(path: string, ports: Ports): Promise<readonly string[]> {
   const real = await attempt(async () => (await ports.fs.realpath?.(path)) ?? path);
-  return real.ok && real.value !== path ? [path, real.value] : [path];
+  return real.kind === 'ok' && real.value !== path ? [path, real.value] : [path];
 }
 
 function relativeId(roots: readonly string[], file: string): string {
@@ -152,6 +149,11 @@ function readRstestShape(data: Readonly<Record<string, unknown>>): Map<string, O
   return found;
 }
 
+function mochaStatus(failed: boolean, skipped: boolean): TestStatus {
+  if (failed) return 'failed';
+  return skipped ? 'skipped' : 'passed';
+}
+
 function readMochaShape(
   data: Readonly<Record<string, unknown>>,
   root: readonly string[],
@@ -165,7 +167,7 @@ function readMochaShape(
     const title = asText(test['fullTitle']);
     const failed = isRecord(test['err']) && Object.keys(test['err']).length > 0;
     found.set(`${relativeId(root, asText(test['file']))} > ${title}`, {
-      status: failed ? 'failed' : pending.has(title) ? 'skipped' : 'passed',
+      status: mochaStatus(failed, pending.has(title)),
       durationMs: asNumber(test['duration']),
     });
   }
@@ -221,13 +223,13 @@ function readTap(text: string): Map<string, Observed> {
   return state.found;
 }
 
-export async function readOutput(
+export function readOutput(
   runner: RunnerName,
   stdout: string,
   root: readonly string[],
-): Promise<Map<string, Observed>> {
+): Map<string, Observed> {
   if (runner === 'node-test') return readTap(stdout);
-  const data = await parseJson(stdout);
+  const data = parseJson(stdout);
   if (!isRecord(data)) {
     return panic(new RunnerOutputError({ message: 'the result is not a JSON object' }));
   }
@@ -236,4 +238,7 @@ export async function readOutput(
   return readJestShape(data, root);
 }
 
-export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export const compare = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};

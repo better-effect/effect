@@ -1,10 +1,10 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { listDiffEndpoints, outstandingPaths, frozenChanges } from './frozen-diff.ts';
 import {
-  describeOutcome,
   entryOf,
   EXIT_ERROR,
   historyOf,
@@ -25,7 +25,6 @@ export const DEFAULT_BASE_REF = 'origin/main';
 
 const USAGE = 'usage: check-tests-frozen <red-sha> [--committed]';
 const COMMITTED_FLAG = '--committed';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 
@@ -157,7 +156,7 @@ async function check(args: readonly string[], cwd: string): Promise<Result<numbe
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await check(args, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

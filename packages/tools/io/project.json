@@ -1,0 +1,20 @@
+{
+  "name": "tools-io",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/io/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

@@ -44,7 +44,7 @@ export function opSpecCall(fn: NodeRecord): NodeRecord | undefined {
 
 function appendMember(sourceCode: SourceCode, literal: NodeRecord, member: string): Edit {
   const members = literal['members'] as readonly NodeRecord[];
-  const last = members[members.length - 1];
+  const last = members.at(-1);
   if (last === undefined) return { range: rangeOf(literal), text: `{ ${member} }` };
   const end = rangeOf(last)[1];
   const separator = sourceCode.text.slice(rangeOf(last)[0], end).slice(-1);

@@ -342,7 +342,7 @@ function markLines({ idempotentMarks }: MigrationReport): string[] {
       ? ['-']
       : idempotentMarks.map(
           (mark) =>
-            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
+            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replaceAll(/\s+/gu, ' ')}\``,
         )),
     '',
   ];
@@ -369,14 +369,21 @@ export function renderMarkdown(report: MigrationReport): string {
   ].join('\n');
 }
 
+const finish = (text: string, filter?: (text: string) => string): string =>
+  filter === undefined ? text : filter(text);
+
 export async function writeReport(
   dir: string,
   report: MigrationReport,
   ports: Ports,
+  scrub?: {
+    readonly json: (text: string) => string;
+    readonly markdown: (text: string) => string;
+  },
 ): Promise<{ readonly json: string; readonly markdown: string }> {
   const json = join(dir, REPORT_DIR, 'report.json');
   const markdown = join(dir, REPORT_DIR, 'report.md');
-  await writeAtomic(ports, json, `${JSON.stringify(report, null, 2)}\n`);
-  await writeAtomic(ports, markdown, renderMarkdown(report));
+  await writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json));
+  await writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown));
   return { json, markdown };
 }

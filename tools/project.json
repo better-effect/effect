@@ -68,8 +68,10 @@
     },
     "boundaries": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "node tools/scripts/check-boundaries.ts"
+        "command": "nx run tools-check-boundaries:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "pack": {
@@ -110,7 +112,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-changeset.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-changeset.ts"
       }
     },
     "api-parameter-names": {
@@ -166,7 +168,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/pr-size.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"
       }
     },
     "generated-paths": {
@@ -209,7 +211,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "lint-rule-rows": {
@@ -229,7 +231,8 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/check-built-globals.ts"
+        "command": "nx run tools-global-changes:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "module-state": {

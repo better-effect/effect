@@ -17,6 +17,7 @@ export {
   allSettled,
   any,
   asResult,
+  causeOf,
   err,
   idempotent,
   isTransient,

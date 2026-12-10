@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -50,6 +51,7 @@ import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckResult, ProjectInfo } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
 export type { AgentBatch };
@@ -561,7 +563,7 @@ export async function runCheckCommand(
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   const outcome = await attempt(async () => runParsed(parsed.options, project, ports, hooks));
-  if (outcome.ok) return outcome.value;
-  const message = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+  if (outcome.kind === 'ok') return outcome.value;
+  const message = errorMessage(causeOf(outcome));
   return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
 }

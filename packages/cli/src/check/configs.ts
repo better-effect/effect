@@ -2,8 +2,8 @@ import { join } from 'node:path';
 import { parseConfigFileTextToJson } from 'typescript';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
-import { isList, isRecord } from './jscpd.ts';
 import { isEffectPackage } from './package-json.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 const TEXT_CONFIGS = Object.freeze(
   /^((rslib|rsbuild|rspack|rstest|vite|vitest|webpack|rollup|tsup|esbuild|eslint|oxlint|rslint|jest|babel)\.config\.[cm]?[jt]s|\.eslintrc(\.(json|js|cjs|ya?ml))?|\.oxlintrc\.json|rslint\.json|(vitest|rstest|jest)\.setup\.[cm]?[jt]s|setupTests\.[jt]sx?)$/,
@@ -22,16 +22,16 @@ const EFFECT_LITERAL = Object.freeze(/(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"
 
 function textFindings(file: string, text: string): readonly CheckFinding[] {
   const found: CheckFinding[] = [];
-  text.split(/\r?\n/).forEach((line, index) => {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     const match = EFFECT_LITERAL.exec(line);
-    if (match === null) return;
+    if (match === null) continue;
     found.push({
       rule: 'CK-04',
       file,
       line: index + 1,
       message: `\`${match[2] ?? 'effect'}\` is still referenced here (externals, aliases, plugins or setup); remove the reference.`,
     });
-  });
+  }
   return found;
 }
 
@@ -49,7 +49,7 @@ function pathNames(paths: unknown): readonly ConfigName[] {
   const names: ConfigName[] = [];
   for (const [alias, targets] of Object.entries(paths)) {
     if (isEffectPackage(alias.replace(/\/\*$/, ''))) names.push({ what: 'paths', name: alias });
-    for (const target of isList(targets) ? targets : []) {
+    for (const target of isArray(targets) ? targets : []) {
       if (typeof target === 'string' && EFFECT_PATH_TARGET.test(target)) {
         names.push({ what: 'paths', name: target });
       }
@@ -60,7 +60,7 @@ function pathNames(paths: unknown): readonly ConfigName[] {
 
 function pluginNames(plugins: unknown): readonly ConfigName[] {
   const names: ConfigName[] = [];
-  for (const plugin of isList(plugins) ? plugins : []) {
+  for (const plugin of isArray(plugins) ? plugins : []) {
     const name = isRecord(plugin) ? plugin['name'] : undefined;
     if (typeof name === 'string' && isEffectPackage(name)) names.push({ what: 'plugins', name });
   }

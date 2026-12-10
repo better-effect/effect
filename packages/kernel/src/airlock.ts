@@ -1,6 +1,15 @@
+import {
+  isBoolean,
+  isNonNegativeFinite,
+  isNonNegativeInteger,
+  isNonNegativeSafeInteger,
+  isString,
+  propertyOf,
+} from './guards.ts';
 import { panic } from './panic.ts';
 import { isAborted, monotonicNow, resolveContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
+import { retryAfterOf } from './internal/retry-after.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
 import type { Clock, Op, RunContext, NameOf } from './types.ts';
@@ -54,11 +63,8 @@ interface RetryRules<E> {
   readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
 }
 
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
-
-export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
+export const isTransient = (failure: unknown): boolean =>
+  propertyOf(failure, 'transient', isBoolean) === true;
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
@@ -70,7 +76,7 @@ function isAbortEcho(thrown: unknown, signal: AbortSignal): boolean {
 }
 
 function checkTimes(times: number): void {
-  if (!Number.isSafeInteger(times) || times < 0) {
+  if (!isNonNegativeSafeInteger(times)) {
     return panic(new RangeError(TIMES_MESSAGE));
   }
 }
@@ -80,7 +86,7 @@ function checkSpacing(delay: number | undefined, policy: unknown): void {
   if (policy !== undefined) {
     return panic(new RangeError(SPACING_MESSAGE));
   }
-  if (!Number.isInteger(delay) || delay < 0) {
+  if (!isNonNegativeInteger(delay)) {
     return panic(new RangeError(DELAY_MESSAGE));
   }
 }
@@ -89,7 +95,7 @@ function selects<E>(choice: RetryChoice<E>, error: E): boolean | PromiseLike<boo
   if (choice === false) return false;
   if (typeof choice === 'function') return choice(error);
   const tags: readonly unknown[] = typeof choice === 'string' ? [choice] : choice;
-  return tags.includes(propertyOf(error, 'name'));
+  return tags.includes(propertyOf(error, 'name', isString));
 }
 
 function backoffWait(attempt: number, random: () => number): number {
@@ -103,20 +109,15 @@ function backoffWait(attempt: number, random: () => number): number {
 function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
   if (rules.policy === undefined) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
-  if (asked !== undefined && !(Number.isFinite(asked) && asked >= 0)) {
+  if (asked !== undefined && !isNonNegativeFinite(asked)) {
     return panic(new RangeError(POLICY_MESSAGE));
   }
   return asked;
 }
 
-function hintedWait(error: unknown): number {
-  const hint = propertyOf(error, 'retryAfter');
-  return typeof hint === 'number' && Number.isFinite(hint) && hint > 0 ? hint : 0;
-}
-
 function waitOf<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
   const planned = plannedWait(rules, info);
-  return planned === undefined ? undefined : Math.ceil(Math.max(planned, hintedWait(info.error)));
+  return planned === undefined ? undefined : Math.ceil(Math.max(planned, retryAfterOf(info.error)));
 }
 
 interface AirlockRun {
@@ -176,11 +177,11 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
         let value: A;
         try {
           value = await call(signal);
-        } catch (thrown) {
-          if (isAbortEcho(thrown, signal)) {
+        } catch (error_) {
+          if (isAbortEcho(error_, signal)) {
             return panic(signal.reason);
           }
-          const error = classify(thrown);
+          const error = classify(error_);
           if (await waitedForRetry(rules, current, attempt, error)) continue;
           if (isAborted(signal)) {
             reportEnding(ctx, { kind: 'failure', value: error, errors: [signal.reason] });

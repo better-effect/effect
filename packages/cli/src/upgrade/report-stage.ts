@@ -139,7 +139,7 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
   for (const file of changedSources(inputs)) {
     const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-    if (definesOp(read.ok ? read.value : '', file)) return OPS_SPANS_NOTE;
+    if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
   }
   return undefined;
 }
@@ -166,7 +166,7 @@ async function buildRunReport(
     startedAt: new Date(run.startedAt).toISOString(),
     finishedAt,
     mode: 'default',
-    configHash: sha256(portable.text(JSON.stringify({ ...run.options, stages: undefined }))),
+    configHash: sha256(portable.scrubJson(JSON.stringify({ ...run.options, stages: undefined }))),
     project: {
       root: portable.root,
       tsconfig: inputs.project.tsconfig,
@@ -198,17 +198,22 @@ async function writeReports(
   run: Run,
   built: Parameters<UpgradeStages['writeReport']>[1],
 ): Promise<void> {
-  const report = (await portableFor(run)).scrub(built);
+  const portable = await portableFor(run);
+  const scrub = { json: portable.scrubJson, markdown: portable.text };
   if (run.options.reportDir === REPORT_DIR) {
-    await run.stages.writeReport(run.cwd, report, run.ports);
+    await run.stages.writeReport(run.cwd, built, run.ports, scrub);
     return;
   }
   await writeAtomic(
     run.ports,
     join(run.reportRoot, 'report.json'),
-    `${JSON.stringify(report, null, 2)}\n`,
+    scrub.json(`${JSON.stringify(built, null, 2)}\n`),
   );
-  await writeAtomic(run.ports, join(run.reportRoot, 'report.md'), renderMarkdown(report));
+  await writeAtomic(
+    run.ports,
+    join(run.reportRoot, 'report.md'),
+    scrub.markdown(renderMarkdown(built)),
+  );
 }
 
 export async function reportStage(run: Run, inputs: ReportInputs): Promise<ExitCode> {

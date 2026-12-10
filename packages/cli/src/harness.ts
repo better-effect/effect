@@ -261,6 +261,7 @@ export async function runHarness(
   const comparison = compareTests(was.tests, now.tests);
   const misses = gateMisses(was, now);
   const model = cpus()[0]?.model ?? 'unknown';
+  const gateExit = options.gate && misses.length > 0 ? 5 : 0;
   return {
     machine: {
       ...runtimeVersions(),
@@ -278,6 +279,6 @@ export async function runHarness(
     typecheck: { before: was.typecheck, after: now.typecheck },
     runtime: { before: was.runtime, after: now.runtime },
     gateMisses: misses,
-    exitCode: comparison.exitCode === 4 ? 4 : options.gate && misses.length > 0 ? 5 : 0,
+    exitCode: comparison.exitCode === 4 ? 4 : gateExit,
   };
 }
