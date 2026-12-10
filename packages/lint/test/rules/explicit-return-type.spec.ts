@@ -73,6 +73,16 @@ const valid: ValidCase[] = [
     name: '[explicit-return-type] an annotated name exported later is accepted',
     code: lines('const h = (): number => 1', 'export { h }'),
   },
+  {
+    name: '[explicit-return-type] a constant that declares its function type is accepted',
+    code: lines(
+      'type Handler = () => Promise<number>',
+      'export const f: () => number = () => 1',
+      'export const g: Handler = async function () { return 1 }',
+      'const h: () => number = () => 1',
+      'export { h }',
+    ),
+  },
 ];
 
 const invalid: InvalidCase[] = [

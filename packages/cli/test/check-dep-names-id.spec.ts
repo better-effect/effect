@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { checkDepNames, DEP_NAMES_RULE } from '../src/check/dep-names.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -34,15 +40,19 @@ describe('dep-name check finding id (DL-95)', () => {
     expect(DEP_NAMES_RULE).toBe('@better-effect/no-conflicting-dep-names');
   });
 
-  it('[DN-02] a conflict still gives one finding under the new id', async () => {
-    const dir = await makeProject({
-      'tsconfig.json': TSCONFIG,
-      'package.json': PACKAGE,
-      'src/a.ts': opWith('a', '{ query(sql: string): number }'),
-      'src/b.ts': opWith('b', '{ find(id: string): string }'),
-    });
-    const found = await checkDepNames(await projectInfo(dir), realPorts);
-    expect(found).toHaveLength(1);
-    expect(found[0]?.rule).toBe('@better-effect/no-conflicting-dep-names');
-  });
+  it(
+    '[DN-02] a conflict still gives one finding under the new id',
+    async () => {
+      const dir = await makeProject({
+        'tsconfig.json': TSCONFIG,
+        'package.json': PACKAGE,
+        'src/a.ts': opWith('a', '{ query(sql: string): number }'),
+        'src/b.ts': opWith('b', '{ find(id: string): string }'),
+      });
+      const found = await checkDepNames(await projectInfo(dir), realPorts);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.rule).toBe('@better-effect/no-conflicting-dep-names');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

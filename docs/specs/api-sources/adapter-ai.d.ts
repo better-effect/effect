@@ -42,7 +42,7 @@ import type {
   generateText,
   streamText,
 } from "ai";
-import type { Op, TagOf, NamedError } from "./core.js";
+import type { Op, NameOf, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 0. Helpers (type-only)
@@ -341,10 +341,10 @@ export type ToolModelOutput = Awaited<ReturnType<NonNullable<Tool<any, any>["toM
  * Exhaustive renderers for the declared failures of a tool op: one function per `name` of `E`, each
  * returning the text the model sees. A missing tag and an unknown key are compile errors.
  */
-export type FailureTexts<E> = { readonly [T in TagOf<E>]: (failure: Extract<E, { readonly name: T }>) => string };
+export type FailureTexts<E> = { readonly [T in NameOf<E>]: (failure: Extract<E, { readonly name: T }>) => string };
 
 /** Keys of `F` that are not tags of `E`, each mapped to `never` so that an extra key fails `tsc`. */
-export type NoExtraTags<F, E> = { readonly [K in Exclude<keyof F, TagOf<E>>]: never };
+export type NoExtraTags<F, E> = { readonly [K in Exclude<keyof F, NameOf<E>>]: never };
 
 /** `deps` is required exactly when the op needs some. */
 export type DepsOption<R> = {} extends R ? { readonly deps?: R } : { readonly deps: R };

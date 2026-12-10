@@ -8,7 +8,7 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const HINT = [{ factoryMapImports: ['secrets'] }];
 const STRIPE = 'const stripeLayer = (key: string) => ({ stripe: () => ({ key }) });';
 const FLAKY = 'const flaky = { store: () => impl };';
-const BUILT_FLAKY = 'await use(wire(flaky, { retryFailedBuild: false }).deps)';
+const BUILT_FLAKY = 'await use(wire(flaky, { retryFailedBuild: false }))';
 const JOB_SPEC = 'ErrorOf<typeof job>';
 const FLAKY_DEPS = 'Omit<Deps<typeof job>, keyof typeof flaky>';
 const FLAKY_WRAPPER = `op<{ errors: ${JOB_SPEC} | WireErrors<typeof flaky>; deps: ${FLAKY_DEPS} }>`;
@@ -47,7 +47,7 @@ const invalid: InvalidCase[] = [
       STRIPE,
       `export const main = op<{ errors: ErrorOf<typeof first> | ${ENSURE_ERRORS}; deps: Deps<typeof first> & ${ENSURE_DEPS} }>('main')(async ({ use }) => {`,
       '  const key = await use(first);',
-      `  return await use(op<{ errors: ${ENSURE_ERRORS}; deps: ${ENSURE_DEPS} }>('sample_L4')(async ({ use }) => use(provide(ensure(key), await use(wire({ ...stripeLayer(key), ...secrets }, { retryFailedBuild: false }).deps)))));`,
+      `  return await use(op<{ errors: ${ENSURE_ERRORS}; deps: ${ENSURE_DEPS} }>('sample_L4')(async ({ use }) => use(provide(ensure(key), await use(wire({ ...stripeLayer(key), ...secrets }, { retryFailedBuild: false }))))));`,
       '});',
     ),
   },
@@ -56,7 +56,7 @@ const invalid: InvalidCase[] = [
     code: "export const main = op('main')(async ({ use }) => use(provide(job, { store: () => impl })));",
     filename: 'src/sample.ts',
     errors: [reportAt('autoRunFactoryDeps', 1, 55)],
-    output: `export const main = op<{ errors: ${JOB_SPEC}; deps: Omit<Deps<typeof job>, 'store'> }>('main')(async ({ use }) => use(op<{ errors: ${JOB_SPEC}; deps: Omit<Deps<typeof job>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false }).deps))))));`,
+    output: `export const main = op<{ errors: ${JOB_SPEC}; deps: Omit<Deps<typeof job>, 'store'> }>('main')(async ({ use }) => use(op<{ errors: ${JOB_SPEC}; deps: Omit<Deps<typeof job>, 'store'> }>('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false })))))));`,
   },
   {
     name: '[migrate-run][T-1372] a missing deps member is added to the enclosing spec',
@@ -160,7 +160,7 @@ const invalid: InvalidCase[] = [
     filename: 'src/sample.ts',
     errors: [reportAt('autoRunFactoryDeps', 1, 76)],
     output:
-      "export const main = op<{ errors: Refused }>('main')(async ({ use }) => use(op('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ [key]: () => impl }, { retryFailedBuild: false }).deps))))));",
+      "export const main = op<{ errors: Refused }>('main')(async ({ use }) => use(op('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ [key]: () => impl }, { retryFailedBuild: false })))))));",
   },
 ];
 

@@ -180,7 +180,7 @@ describe('schedule/retry', () => {
   );
 
   it('[s2-only] typing of retry', () => {
-    const s = scripted(sequence([failWith(new SourceDown() as SourceDown | Busy)]));
+    const s = scripted(sequence([failWith<SourceDown | Busy>(new SourceDown())]));
     typeOnly(() => {
       const same: Op<never, SourceDown | Busy> = retry(s.op, { times: 1 });
       // @ts-expect-error -- 'Missing' is not a tag of the op's failure type

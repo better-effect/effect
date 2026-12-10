@@ -36,7 +36,9 @@
     "Q73c": "DatagramSocketFailure, was UdpFailure.",
     "Q73d": "GeolocationFailure and toGeolocationFailure, were GeoFailure and toGeoFailure.",
     "Q73e": "DnsError and toDnsError, were DnsFailed and toDnsFailed.",
-    "Q74": "AsymmetricAlgorithm, JwsAlgorithm, RegisteredClaims and WorkloadIdentityOptions, were SigAlg, Alg, Registered and Wif."
+    "Q74": "AsymmetricAlgorithm, JwsAlgorithm, RegisteredClaims and WorkloadIdentityOptions, were SigAlg, Alg, Registered and Wif.",
+    "DL-335": "Errors are told apart by name, not by tag: NameOf, was TagOf (owner decision Q249).",
+    "DL-381": "A Sync suffix is allowed only on the synchronous twin of a callable that the same entry exports under the base name (owner decision Q295)."
   },
   "entries": [
     {
@@ -62,6 +64,18 @@
         }
       ],
       "decision": "DL-144, Q51"
+    },
+    {
+      "meaning": "the union of the names of an error union",
+      "name": "NameOf",
+      "banned": ["TagOf"],
+      "context": "Errors are told apart by name, not by a tag.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-335"
     },
     {
       "meaning": "run an op and get ok or failure as a value",
@@ -521,6 +535,13 @@
         }
       ],
       "decision": "Q74"
+    },
+    {
+      "meaning": "the synchronous twin of an exported callable",
+      "name": "xSync, only as the twin of an exported x",
+      "banned": [],
+      "context": "A callable may end in Sync only when the same entry exports a callable under the base name, as settle and settleSync or airlock and airlockSync. A lone fooSync stays a lint:api/sync-twin-naming finding.",
+      "decision": "DL-381"
     }
   ]
 }

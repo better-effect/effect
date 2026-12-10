@@ -3,6 +3,7 @@ import { parseConfigFileTextToJson } from 'typescript';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding } from '../types.ts';
 import { isEffectPackage } from './package-json.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
 const TEXT_CONFIGS = Object.freeze(
   /^((rslib|rsbuild|rspack|rstest|vite|vitest|webpack|rollup|tsup|esbuild|eslint|oxlint|rslint|jest|babel)\.config\.[cm]?[jt]s|\.eslintrc(\.(json|js|cjs|ya?ml))?|\.oxlintrc\.json|rslint\.json|(vitest|rstest|jest)\.setup\.[cm]?[jt]s|setupTests\.[jt]sx?)$/,
@@ -19,22 +20,18 @@ export const SETUP_PATHS: readonly string[] = Object.freeze([
 
 const EFFECT_LITERAL = Object.freeze(/(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"`]*)\1/);
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function textFindings(file: string, text: string): readonly CheckFinding[] {
   const found: CheckFinding[] = [];
-  text.split(/\r?\n/).forEach((line, index) => {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     const match = EFFECT_LITERAL.exec(line);
-    if (match === null) return;
+    if (match === null) continue;
     found.push({
       rule: 'CK-04',
       file,
       line: index + 1,
       message: `\`${match[2] ?? 'effect'}\` is still referenced here (externals, aliases, plugins or setup); remove the reference.`,
     });
-  });
+  }
   return found;
 }
 
@@ -52,7 +49,7 @@ function pathNames(paths: unknown): readonly ConfigName[] {
   const names: ConfigName[] = [];
   for (const [alias, targets] of Object.entries(paths)) {
     if (isEffectPackage(alias.replace(/\/\*$/, ''))) names.push({ what: 'paths', name: alias });
-    for (const target of Array.isArray(targets) ? (targets as readonly unknown[]) : []) {
+    for (const target of isArray(targets) ? targets : []) {
       if (typeof target === 'string' && EFFECT_PATH_TARGET.test(target)) {
         names.push({ what: 'paths', name: target });
       }
@@ -63,7 +60,7 @@ function pathNames(paths: unknown): readonly ConfigName[] {
 
 function pluginNames(plugins: unknown): readonly ConfigName[] {
   const names: ConfigName[] = [];
-  for (const plugin of Array.isArray(plugins) ? (plugins as readonly unknown[]) : []) {
+  for (const plugin of isArray(plugins) ? plugins : []) {
     const name = isRecord(plugin) ? plugin['name'] : undefined;
     if (typeof name === 'string' && isEffectPackage(name)) names.push({ what: 'plugins', name });
   }
@@ -87,7 +84,7 @@ function tsconfigFindings(file: string, text: string): readonly CheckFinding[] {
 }
 
 export async function checkConfigs(cwd: string, ports: Ports): Promise<readonly CheckFinding[]> {
-  const names = [...(await ports.fs.list(cwd))].sort();
+  const names = [...(await ports.fs.list(cwd))].toSorted();
   const findings: CheckFinding[] = [];
   for (const name of names) {
     if (TSCONFIGS.test(name)) {

@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "ESNext.Disposable", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "customConditions": ["@better-effect/source"],
+    "paths": { "@better-effect/core": ["../../../../core/src/index.ts"] },
+    "types": []
+  },
+  "include": ["file.ts"]
+}

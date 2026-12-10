@@ -47,7 +47,7 @@ const valid: ValidCase[] = [
       'declare const e: { readonly _tag: string };',
       'declare const tag: string;',
       'const { _tag } = e;',
-      "export type TagOf = (typeof e)['_tag'];",
+      "export type NameOf = (typeof e)['_tag'];",
       'export const dynamic = { _tag: tag };',
       'export { _tag };',
     ),

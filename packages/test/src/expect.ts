@@ -1,7 +1,9 @@
-import type { Result, TagOf } from '@better-effect/core';
-import { failAssertion } from './airlocks/expect.ts';
+import type { Result, NameOf } from '@better-effect/core';
+import { NamedError, causeOf, panic } from '@better-effect/kernel';
 
 export const CIRCULAR_MARK = '[Circular]';
+
+class AssertionError extends NamedError('AssertionError') {}
 
 function read(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
@@ -50,36 +52,42 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
   }
 }
 
-function causeOf(outcome: Result<unknown, unknown>): unknown {
-  if (outcome.kind === 'failure') return outcome.error;
-  if (outcome.kind === 'defect') return outcome.defect;
-  return outcome.kind === 'aborted' ? outcome.reason : undefined;
-}
-
 export function expectOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
-  return failAssertion(describeOutcome(outcome), causeOf(outcome));
+  return panic(new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }));
 }
 
-function isTagged<E, T extends TagOf<E>>(
+function isTagged<E, T extends NameOf<E>>(
   error: E,
   tag: T,
 ): error is Extract<E, { readonly name: T }> {
   return read(error, 'name') === tag;
 }
 
-export function expectFailure<A, E, T extends TagOf<E>>(
+export function expectFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly name: T }> {
-  if (outcome.kind !== 'failure') return failAssertion(describeOutcome(outcome), causeOf(outcome));
+  if (outcome.kind !== 'failure') {
+    const cause = outcome.kind === 'ok' ? undefined : causeOf(outcome);
+    return panic(new AssertionError({ message: describeOutcome(outcome), cause }));
+  }
   const actual = read(outcome.error, 'name');
-  if (actual === undefined)
-    return failAssertion(
-      `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
-      outcome.error,
+  if (actual === undefined) {
+    return panic(
+      new AssertionError({
+        message: `failure has no tag (expected ${tag}): ${describeValue(outcome.error)}`,
+        cause: outcome.error,
+      }),
     );
-  if (!isTagged(outcome.error, tag))
-    return failAssertion(`expected failure ${tag} but got ${describeValue(actual)}`, outcome.error);
+  }
+  if (!isTagged(outcome.error, tag)) {
+    return panic(
+      new AssertionError({
+        message: `expected failure ${tag} but got ${describeValue(actual)}`,
+        cause: outcome.error,
+      }),
+    );
+  }
   return outcome.error;
 }

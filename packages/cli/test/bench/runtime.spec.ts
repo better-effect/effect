@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { hostWait } from '../../../kernel/test/support/host-timers.ts';
 import { runInvocations } from '../../src/bench/driver.ts';
 import { startFakeUpstreams } from '../../src/bench/fakes-http.ts';
 import { RUNTIME_DEFAULTS, coldStart, measureRuntime } from '../../src/bench/runtime.ts';
@@ -10,7 +11,6 @@ import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
 
 const ENTRY: RuntimeEntry = { name: 'lambda', file: '/w/dist/lambda.mjs' };
 
-/** A clock that advances by one millisecond per reading. */
 function steppingClock(): Clock {
   let now = 0;
   return {
@@ -21,16 +21,10 @@ function steppingClock(): Clock {
   };
 }
 
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
-    run: (command, args): Promise<ExecResult> => {
+    run: async (command, args): Promise<ExecResult> => {
       calls.push([command, ...args]);
       const result = results[Math.min(calls.length - 1, results.length - 1)] ?? {
         code: 0,
@@ -46,15 +40,15 @@ function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: s
 function fsWithTestScript(script: string): Fs {
   const text = JSON.stringify({ name: 'x', scripts: { test: script } });
   return {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json')
         ? Promise.resolve(text)
         : Promise.reject(new Error(`missing: ${path}`)),
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path.endsWith('package.json')),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path.endsWith('package.json')),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
 }
 
@@ -94,7 +88,7 @@ describe('bench runtime', () => {
       calls += 1;
       inFlight += 1;
       highest = Math.max(highest, inFlight);
-      await pause(2);
+      await hostWait(2);
       inFlight -= 1;
     };
     const result = await runInvocations(
@@ -112,7 +106,7 @@ describe('bench runtime', () => {
   });
 
   it('[bench-runtime] a rejecting invocation is counted, not thrown', async () => {
-    const invoke = (): Promise<never> => Promise.reject(new Error('nope'));
+    const invoke = async (): Promise<never> => Promise.reject(new Error('nope'));
     const result = await runInvocations(
       invoke,
       {},

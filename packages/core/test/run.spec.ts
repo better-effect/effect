@@ -34,9 +34,9 @@ function lookup(failure: NotFound): Result<number, NotFound> {
   return err(failure);
 }
 
-function brokenResource(error: unknown): AsyncDisposable & { touch(): void } {
+function brokenResource(error: unknown): AsyncDisposable & { touch: () => void } {
   return {
-    [Symbol.asyncDispose]: (): Promise<void> => {
+    [Symbol.asyncDispose]: async (): Promise<void> => {
       const rejected = deferred<undefined>();
       rejected.reject(error);
       return rejected.promise;
@@ -53,7 +53,7 @@ function throwing(thrown: unknown): Op<never, never, object> {
 }
 
 function keysOf(value: unknown): string[] {
-  return typeof value === 'object' && value !== null ? Object.keys(value).sort() : [];
+  return typeof value === 'object' && value !== null ? Object.keys(value).toSorted() : [];
 }
 
 function expectDefect(outcome: Result<unknown, unknown>, error: unknown): void {
@@ -65,7 +65,7 @@ describe('core/run', () => {
   it('[B-Effect-coreconc01-06] run resolves the value as an ok outcome', async () => {
     const one = op('one')(async () => Promise.resolve(1));
     const outcome = await run(one, {});
-    expect(outcome).toEqual({ kind: 'ok', value: 1 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 1 });
     expect('error' in outcome).toBe(false);
     expect('errors' in outcome).toBe(false);
   });
@@ -83,8 +83,8 @@ describe('core/run', () => {
     const ctx: RunContext = {};
     const viaRun = await run(spy, { n: 4 }, ctx);
     const direct = await spy({ n: 4 }, ctx);
-    expect(viaRun).toEqual({ kind: 'ok', value: 8 });
-    expect(direct).toEqual({ kind: 'ok', value: 8 });
+    expect(viaRun).toStrictEqual({ kind: 'ok', value: 8 });
+    expect(direct).toStrictEqual({ kind: 'ok', value: 8 });
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe(ctx);
     expect(seen[1]).toBe(ctx);
@@ -96,9 +96,9 @@ describe('core/run', () => {
       seenDeps = deps;
       return Promise.resolve('x');
     });
-    expect(await run(bare)).toEqual({ kind: 'ok', value: 'x' });
+    expect(await run(bare)).toStrictEqual({ kind: 'ok', value: 'x' });
     expect(seenDeps).toBeDefined();
-    expect(Object.keys(seenDeps ?? { sentinel: true })).toEqual([]);
+    expect(Object.keys(seenDeps ?? { sentinel: true })).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc01-06] extra keys in deps are accepted', async () => {
@@ -108,13 +108,13 @@ describe('core/run', () => {
       return Promise.resolve(deps.a);
     });
     const given = { a: 1, b: 'extra' };
-    expect(await run(reader, given)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(reader, given)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(extra).toBe('extra');
   });
 
   it('[B-Effect-coreconc01-06] a hand-written function is run like any op', async () => {
-    const fn: Op<number, never, { v: number }> = (deps) => Promise.resolve(ok(deps.v + 1));
-    expect(await run(fn, { v: 1 })).toEqual({ kind: 'ok', value: 2 });
+    const fn: Op<number, never, { v: number }> = async (deps) => Promise.resolve(ok(deps.v + 1));
+    expect(await run(fn, { v: 1 })).toStrictEqual({ kind: 'ok', value: 2 });
   });
 
   it('[B-Effect-coreconc01-06] a typed failure resolves as a failure outcome with the very error object', async () => {
@@ -126,7 +126,7 @@ describe('core/run', () => {
     const outcome = await run(failed);
     expect(outcome.kind).toBe('failure');
     expect(outcome.kind === 'failure' && Object.is(outcome.error, failure)).toBe(true);
-    expect(keysOf(outcome)).toEqual(['error', 'kind']);
+    expect(keysOf(outcome)).toStrictEqual(['error', 'kind']);
   });
 
   const failureRows: readonly (readonly [string, unknown])[] = [
@@ -151,7 +151,7 @@ describe('core/run', () => {
       return ctx.fail(failure);
     });
     const outcome = await run(failed);
-    expect(outcome).toEqual({ kind: 'failure', error: failure });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: failure });
     if (outcome.kind === 'failure') {
       expect(Object.is(outcome.error, failure)).toBe(true);
       expect(outcome.error.name).toBe('NotFound');
@@ -179,7 +179,7 @@ describe('core/run', () => {
       return ctx.fail(failure);
     });
     const outcome = await run(settle(failed), {});
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'ok',
       value: { kind: 'failure', error: failure },
     });
@@ -194,7 +194,7 @@ describe('core/run', () => {
     }> {}
     const problem = new ParseProblem({ message: 'bad field', path: 'a.b' });
     const outcome = await run(failing(problem));
-    expect(outcome).toEqual({ kind: 'failure', error: problem });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: problem });
     expect(outcome.kind === 'failure' && Object.is(outcome.error, problem)).toBe(true);
   });
 
@@ -210,7 +210,7 @@ describe('core/run', () => {
     expect(
       outcome.kind === 'defect' && outcome.defect instanceof Error ? outcome.defect.stack : '',
     ).toBe(stackAtCreation);
-    expect(keysOf(outcome)).toEqual(['defect', 'kind']);
+    expect(keysOf(outcome)).toStrictEqual(['defect', 'kind']);
   });
 
   const thrownRows: readonly (readonly [string, () => unknown])[] = [
@@ -239,7 +239,7 @@ describe('core/run', () => {
 
   it('[B-Effect-coreconc01-06] a hand-written op that returns a rejected promise resolves a defect', async () => {
     const rejected = { code: 'rejected' };
-    const fn: Op<never, never, object> = () => {
+    const fn: Op<never, never, object> = async () => {
       const refused = deferred<never>();
       refused.reject(rejected);
       return refused.promise;
@@ -260,7 +260,7 @@ describe('core/run', () => {
         outcome = await run(make());
       });
       expect(outcome).toMatchObject({ kind });
-      expect(unhandled).toEqual([]);
+      expect(unhandled).toStrictEqual([]);
     });
   }
 
@@ -276,7 +276,7 @@ describe('core/run', () => {
       );
     });
     expect(outcome).toMatchObject({ kind: 'aborted' });
-    expect(unhandled).toEqual([]);
+    expect(unhandled).toStrictEqual([]);
   });
 
   it('[B-Effect-coreconc02-13] an already aborted signal never starts the body', async () => {
@@ -289,7 +289,7 @@ describe('core/run', () => {
       return Promise.resolve(1);
     });
     const outcome = await run(target, {}, { signal: controller.signal });
-    expect(outcome).toEqual({ kind: 'aborted', reason });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason });
     expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
     expect(calls).toBe(0);
   });
@@ -316,7 +316,7 @@ describe('core/run', () => {
       return Promise.resolve(1);
     });
     const outcome = await run(settle(target), {}, { signal: controller.signal });
-    expect(outcome).toEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: { kind: 'aborted', reason } });
     expect(calls).toBe(0);
   });
 
@@ -332,9 +332,9 @@ describe('core/run', () => {
       await flush();
       controller.abort(reason);
       const outcome = await running;
-      expect(outcome).toEqual({ kind: 'aborted', reason });
+      expect(outcome).toStrictEqual({ kind: 'aborted', reason });
       expect(outcome.kind === 'aborted' && Object.is(outcome.reason, reason)).toBe(true);
-      expect(await settled).toEqual({
+      expect(await settled).toStrictEqual({
         kind: 'ok',
         value: { kind: 'aborted', reason },
       });
@@ -355,7 +355,7 @@ describe('core/run', () => {
       await flush();
       expect(clock.pending()).toBe(1);
       controller.abort('stop');
-      expect(await running).toEqual({ kind: 'aborted', reason: 'stop' });
+      expect(await running).toStrictEqual({ kind: 'aborted', reason: 'stop' });
       expect(clock.pending()).toBe(0);
     },
     COOPERATIVE_TIMEOUT,
@@ -380,7 +380,7 @@ describe('core/run', () => {
       } finally {
         gate.resolve('open');
       }
-      expect(await running).toEqual({ kind: 'ok', value: 'late' });
+      expect(await running).toStrictEqual({ kind: 'ok', value: 'late' });
     },
     COOPERATIVE_TIMEOUT,
   );
@@ -423,7 +423,7 @@ describe('core/run', () => {
       const running = run(brief, {}, { signal: okController.signal, clock });
       await flush();
       await clock.advance(10);
-      expect(await running).toEqual({ kind: 'ok', value: 'done' });
+      expect(await running).toStrictEqual({ kind: 'ok', value: 'done' });
       expect(abortListenerCount(okController.signal)).toBe(0);
 
       const failController = abortController();
@@ -480,7 +480,7 @@ describe('core/run', () => {
         expectDefect(outcome, cleanupError);
         expect(outcome.kind === 'defect' ? outcome.errors : undefined).toContain('halt');
       });
-      expect(unhandled).toEqual([]);
+      expect(unhandled).toStrictEqual([]);
     },
     COOPERATIVE_TIMEOUT,
   );
@@ -520,15 +520,15 @@ describe('core/run', () => {
       expectDefect(full, bug);
       const lost = full.kind === 'defect' ? (full.errors ?? []) : [];
       expect(lost).toHaveLength(2);
-      expect(new Set(lost)).toEqual(new Set(['f', 'halt']));
+      expect(new Set(lost)).toStrictEqual(new Set(['f', 'halt']));
 
       const noThrow = await runWith([childA, childC], 5);
       expect(noThrow.kind).toBe('failure');
       expect(noThrow.kind === 'failure' ? noThrow.error : undefined).toBe('f');
-      expect(noThrow.kind === 'failure' ? noThrow.errors : undefined).toEqual(['halt']);
+      expect(noThrow.kind === 'failure' ? noThrow.errors : undefined).toStrictEqual(['halt']);
 
       const onlyAbort = await runWith([childC], 5);
-      expect(onlyAbort).toEqual({ kind: 'aborted', reason: 'halt' });
+      expect(onlyAbort).toStrictEqual({ kind: 'aborted', reason: 'halt' });
       expect('errors' in onlyAbort).toBe(false);
       expect(clock.pending()).toBe(0);
     },
@@ -543,17 +543,17 @@ describe('core/run', () => {
       return ctx.fail('e');
     });
     const outcome = await run(failingWithCleanup);
-    expect(keysOf(outcome)).toEqual(['defect', 'errors', 'kind']);
+    expect(keysOf(outcome)).toStrictEqual(['defect', 'errors', 'kind']);
     expectDefect(outcome, cleanupError);
     const lost = outcome.kind === 'defect' ? outcome.errors : undefined;
     expect(Array.isArray(lost)).toBe(true);
-    expect(lost).toEqual(['e']);
+    expect(lost).toStrictEqual(['e']);
     expect('cause' in outcome).toBe(false);
   });
 
   it('[B-Result-coreother04-04] the run module exports run only', async () => {
     const runModule = await import('../../kernel/src/run.ts');
-    expect(Object.keys(runModule)).toEqual(['run']);
+    expect(Object.keys(runModule)).toStrictEqual(['run']);
     expect('runOrThrow' in runModule).toBe(false);
     expect('OpFailure' in runModule).toBe(false);
     expect('TYPED_FAILURE_MESSAGE' in runModule).toBe(false);

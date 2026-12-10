@@ -1,6 +1,20 @@
 import { repoConfigs } from '@better-effect/lint/internal';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import { importX } from 'eslint-plugin-import-x';
+import jest from 'eslint-plugin-jest';
+import node from 'eslint-plugin-n';
+import promise from 'eslint-plugin-promise';
+import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
+import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
+
+const COMMONJS_GLOBALS = {
+  __dirname: 'readonly',
+  __filename: 'readonly',
+  exports: 'writable',
+  module: 'writable',
+  require: 'readonly',
+} as const;
 
 export default defineConfig([
   globalIgnores([
@@ -15,9 +29,21 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
+    plugins: { jest },
+    settings: { jest: { globalPackage: '@rstest/core' } },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
+  {
+    files: ['**/*.ts'],
+    plugins: { import: importX, node, promise, unicorn },
+  },
+  { files: ['**/*.ts'], languageOptions: { globals: COMMONJS_GLOBALS } },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   ...repoConfigs.eslint,
+  {
+    files: ['packages/*/src/**/*.ts'],
+    processor: sideTableDisables(),
+  },
 ]);

@@ -36,13 +36,10 @@ async function unhandledDuring(body: () => Promise<void>): Promise<readonly unkn
   return seen;
 }
 
-function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
-  return early(
-    pending.then((outcome) => {
-      log.push('outcome');
-      return outcome;
-    }),
-  );
+async function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
+  const outcome = await early(pending);
+  log.push('outcome');
+  return outcome;
 }
 
 interface Siblings {
@@ -50,7 +47,7 @@ interface Siblings {
   readonly slow: (deps: object, context: FactoryContext) => Promise<Disposable>;
 }
 
-async function endsWithoutSlowSibling(
+async function expectEndsWithoutSlowSibling(
   kind: 'failure' | 'defect',
   ending: Error,
   depsOf: (siblings: Siblings, clock: VirtualClock) => Op<unknown, unknown>,
@@ -62,7 +59,7 @@ async function endsWithoutSlowSibling(
   const deps = depsOf(
     {
       z: () => releasable(log, 'z'),
-      slow: (_deps, { signal }) => {
+      slow: async (_deps, { signal }) => {
         signal.addEventListener(
           'abort',
           () => {
@@ -98,17 +95,17 @@ async function endsWithoutSlowSibling(
 describe('wire/typed-failures', () => {
   it('[DL-32] a failed build reports without waiting for pending siblings, and disposes what arrives later', async () => {
     const failure = new ConfigInvalid({ field: 'A' });
-    await endsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
+    await expectEndsWithoutSlowSibling('failure', failure, ({ z, slow }, clock) => {
       const app = wire({
         z,
-        a: (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
+        a: async (_deps: object, { use }: FactoryContext<ConfigInvalid>) =>
           use(
             op<{ errors: ConfigInvalid }>('a')(async (ctx) => {
               await ctx.sleep(10, { signal: ctx.signal });
               return ctx.fail(failure);
             }),
           ),
-        b: (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
+        b: async (_deps: object, { use }: FactoryContext<TlsUnavailable>) =>
           use(
             op<{ errors: TlsUnavailable }>('b')(async (ctx) => {
               await clock.sleep(30, { signal: ctx.signal });
@@ -117,19 +114,19 @@ describe('wire/typed-failures', () => {
           ),
         slow,
       });
-      return app.deps;
+      return app;
     });
   });
 
   it('[DL-32] a build that ends in a defect reports without waiting for pending siblings, and disposes what arrives later', async () => {
     const boom = new Error('boom');
-    await endsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
+    await expectEndsWithoutSlowSibling('defect', boom, ({ z, slow }, clock) => {
       const app = wire({
         z,
-        a: () => clock.sleep(10).then((): never => assert.fail(boom)),
+        a: async () => clock.sleep(10).then((): never => assert.fail(boom)),
         slow,
       });
-      return app.deps;
+      return app;
     });
   });
 
@@ -139,7 +136,7 @@ describe('wire/typed-failures', () => {
     const boom = new Error('boom');
     let calls = 0;
     const app = wire({
-      consumer: ({ config: _config }: { readonly config: Url }) => {
+      consumer: async ({ config: _config }: { readonly config: Url }) => {
         calls += 1;
         return answer.promise;
       },
@@ -147,7 +144,7 @@ describe('wire/typed-failures', () => {
       boom: (): never => assert.fail(boom),
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       expect(log).toEqual(['outcome']);
       const outcome = await pending;
@@ -175,15 +172,15 @@ describe('wire/typed-failures', () => {
       },
     };
     const app = wire({
-      failing: () => arrival.promise.then((): never => assert.fail(lateBoom)),
-      consumer: ({ config: _config }: { readonly config: Url }) => {
+      failing: async () => arrival.promise.then((): never => assert.fail(lateBoom)),
+      consumer: async ({ config: _config }: { readonly config: Url }) => {
         calls += 1;
         return arrival.promise.then(() => abandoned);
       },
       config: () => ({ url: 'https://x' }),
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       arrival.resolve();
       await flushAll();
@@ -210,7 +207,7 @@ describe('wire/typed-failures', () => {
     const answer = deferred<Disposable>();
     const failure = invalidUrl();
     const app = wire({
-      consumer: ({ config: _config }: { readonly config: Url }) => answer.promise,
+      consumer: async ({ config: _config }: { readonly config: Url }) => answer.promise,
       config: () => ({ url: 'https://x' }),
       slowToRelease: (): AsyncDisposable => ({
         [Symbol.asyncDispose]: async () => {
@@ -225,7 +222,7 @@ describe('wire/typed-failures', () => {
       },
     });
     const unhandled = await unhandledDuring(async () => {
-      const pending = marking(log, run(app.deps));
+      const pending = marking(log, run(app));
       await flushAll();
       trigger.resolve();
       await flushAll();
@@ -253,7 +250,7 @@ describe('wire/typed-failures', () => {
       c: ({ a: _a }: { readonly a: unknown }, { fail }: FactoryContext<ConfigInvalid>) =>
         fail(invalidUrl()),
     });
-    const outcome = await run(app.deps);
+    const outcome = await run(app);
     expect(defectOf(outcome)).toBe('cleanup bad');
     expect(suppressedOf(outcome)).toContainEqual(expect.any(ConfigInvalid));
   });

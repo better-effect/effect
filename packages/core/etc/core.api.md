@@ -13,12 +13,21 @@ import { AIRLOCK_RETRY_MAX_DELAY } from '@better-effect/kernel';
 import { AIRLOCK_RETRY_TIMES } from '@better-effect/kernel';
 import { AirlockBaseOptions } from '@better-effect/kernel';
 import { AirlockOptions } from '@better-effect/kernel';
+import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
+import { DEFAULT_EXIT_TIMEOUT } from '@better-effect/kernel';
 import { DEFAULT_ON_EXIT } from '@better-effect/kernel';
+import { DEFAULT_RANDOM } from '@better-effect/kernel';
+import { DEFAULT_SIGNAL } from '@better-effect/kernel';
+import { DEFAULT_SIGNALS } from '@better-effect/kernel';
 import { Deps } from '@better-effect/kernel';
 import { DepsOfAll } from '@better-effect/kernel';
 import { Err } from '@better-effect/kernel';
@@ -29,9 +38,13 @@ import { HandlerReturn } from '@better-effect/kernel';
 import { Handlers } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
+import { MainArgs } from '@better-effect/kernel';
+import { MainOptions } from '@better-effect/kernel';
+import { MainSignal } from '@better-effect/kernel';
 import { MemberOf } from '@better-effect/kernel';
 import { NamedError } from '@better-effect/kernel';
 import { NamedErrorConstructor } from '@better-effect/kernel';
+import { NameOf } from '@better-effect/kernel';
 import { Ok } from '@better-effect/kernel';
 import { ok } from '@better-effect/kernel';
 import { Op } from '@better-effect/kernel';
@@ -39,6 +52,7 @@ import { op } from '@better-effect/kernel';
 import { OpCollection } from '@better-effect/kernel';
 import { OpContext } from '@better-effect/kernel';
 import { OpSpec } from '@better-effect/kernel';
+import { panic } from '@better-effect/kernel';
 import { Recovered } from '@better-effect/kernel';
 import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
@@ -50,22 +64,23 @@ import { ReturnedValue } from '@better-effect/kernel';
 import { run } from '@better-effect/kernel';
 import { RunArgs } from '@better-effect/kernel';
 import { RunContext } from '@better-effect/kernel';
+import { runMain } from '@better-effect/kernel';
 import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
 import { ScopeOptions } from '@better-effect/kernel';
 import { settle } from '@better-effect/kernel';
+import { settleSync } from '@better-effect/kernel';
 import { SleepOptions } from '@better-effect/kernel';
 import { SpawnOptions } from '@better-effect/kernel';
 import { SpecDeps } from '@better-effect/kernel';
 import { SpecErrors } from '@better-effect/kernel';
-import { TagOf } from '@better-effect/kernel';
+import { SyncResult } from '@better-effect/kernel';
 import { Task } from '@better-effect/kernel';
 import { TimeoutLimitError } from '@better-effect/kernel';
 import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
-import { UseArg } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -87,6 +102,8 @@ export { AIRLOCK_RETRY_TIMES }
 export { AirlockBaseOptions }
 
 export { AirlockOptions }
+
+export { airlockSync }
 
 // @public (undocumented)
 export function all<const T extends OpCollection>(ops: T, options?: AllOptions): NoInfer<Op<ValuesOf<T>, ErrorOf<MemberOf<T>>, DepsOfAll<T>>>;
@@ -112,14 +129,33 @@ export { AnyOp }
 
 export { asResult }
 
+export { causeOf }
+
 export { Clock }
 
 export { DEFAULT_ABANDON_AFTER }
 
+export { DEFAULT_ATTEMPT }
+
+export { DEFAULT_CLOCK }
+
+// @public (undocumented)
+export const DEFAULT_CONCURRENCY = "unbounded";
+
+export { DEFAULT_DETACH_GRACE }
+
+export { DEFAULT_EXIT_TIMEOUT }
+
 export { DEFAULT_ON_EXIT }
+
+export { DEFAULT_RANDOM }
 
 // @public (undocumented)
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
+
+export { DEFAULT_SIGNAL }
+
+export { DEFAULT_SIGNALS }
 
 export { Deps }
 
@@ -150,6 +186,12 @@ export { Intersect }
 
 export { isTransient }
 
+export { MainArgs }
+
+export { MainOptions }
+
+export { MainSignal }
+
 // @public (undocumented)
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>>;
 
@@ -161,6 +203,8 @@ export { MemberOf }
 export { NamedError }
 
 export { NamedErrorConstructor }
+
+export { NameOf }
 
 export { Ok }
 
@@ -178,6 +222,8 @@ export { OpSpec }
 
 // @public (undocumented)
 export function orElse<A, E, R, X>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+
+export { panic }
 
 // @public (undocumented)
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
@@ -216,6 +262,8 @@ export { RunArgs }
 
 export { RunContext }
 
+export { runMain }
+
 export { Scope }
 
 export { scope }
@@ -223,6 +271,8 @@ export { scope }
 export { ScopeOptions }
 
 export { settle }
+
+export { settleSync }
 
 // @public (undocumented)
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>>;
@@ -235,7 +285,7 @@ export { SpecDeps }
 
 export { SpecErrors }
 
-export { TagOf }
+export { SyncResult }
 
 // @public (undocumented)
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;
@@ -260,8 +310,6 @@ export { UnknownTags }
 export { unreachable }
 
 export { unwrap }
-
-export { UseArg }
 
 export { ValueOf }
 

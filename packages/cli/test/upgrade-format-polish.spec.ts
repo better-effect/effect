@@ -45,8 +45,8 @@ function scriptedPolish(
     name: 'codex',
     promptFile: 'p.md',
     promptHash: 'h',
-    version: () => Promise.resolve('1'),
-    fix: ({ round }) => {
+    version: async () => Promise.resolve('1'),
+    fix: async ({ round }) => {
       log.push('fix');
       const step = script[round - 1];
       if (step === undefined) return Promise.reject(new Error(`no round ${String(round)}`));
@@ -56,13 +56,13 @@ function scriptedPolish(
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve('abc1234'),
-    changes: () => Promise.resolve(pending),
-    commit: () => {
+    head: async () => Promise.resolve('abc1234'),
+    changes: async () => Promise.resolve(pending),
+    commit: async () => {
       pending = [];
       return Promise.resolve('sha');
     },
-    discard: () => {
+    discard: async () => {
       pending = [];
       return Promise.resolve();
     },
@@ -134,7 +134,7 @@ describe('[upgrade-format-polish] polish rounds with fake ports', () => {
     const state = { findings: 3 };
     const w = formatterWorld(log, ['oxfmt']);
     const polish = scriptedPolish(log, state, MIXED_SCRIPT);
-    const check: UpgradeStages['check'] = () => {
+    const check: UpgradeStages['check'] = async () => {
       log.push('check');
       return log.includes('format')
         ? Promise.reject(new Error('boom'))
@@ -178,20 +178,20 @@ function realPolish(dir: string): UpgradePolish {
     name: 'codex',
     promptFile: 'p.md',
     promptHash: 'h',
-    version: () => Promise.resolve('1'),
+    version: async () => Promise.resolve('1'),
     fix: async () => {
       await writeFile(join(dir, 'src', 'polished.ts'), POLISHED);
       pending = [{ file: 'src/polished.ts', after: POLISHED }];
     },
   };
   const git: PolishGit = {
-    head: () => Promise.resolve('abc1234'),
-    changes: () => Promise.resolve(pending),
-    commit: () => {
+    head: async () => Promise.resolve('abc1234'),
+    changes: async () => Promise.resolve(pending),
+    commit: async () => {
       pending = [];
       return Promise.resolve('sha');
     },
-    discard: () => Promise.resolve(),
+    discard: async () => Promise.resolve(),
   };
   return { harness, git };
 }

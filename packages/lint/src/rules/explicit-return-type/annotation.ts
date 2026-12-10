@@ -1,25 +1,28 @@
+import { settleSync } from '@better-effect/kernel';
 import type { Fixer, SourceCode } from '@oxlint/plugins';
-import type { SignatureDeclaration } from 'typescript';
+import type { Node as TsNode, SignatureDeclaration } from 'typescript';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
 
-/** Printed return type of a function, or undefined when it cannot be written faithfully in source. */
-export function printedReturnType(services: TypedServices, fn: NodeRecord): string | undefined {
-  try {
-    const declaration = services.toTsNode(asNode(fn)) as SignatureDeclaration;
-    const signature = services.checker.getSignatureFromDeclaration(declaration);
-    if (signature === undefined) return undefined;
-    const text = services.checker.typeToString(
-      services.checker.getReturnTypeOfSignature(signature),
-    );
-    return text.includes('import(') || /\bany\b/.test(text) || text === '' ? undefined : text;
-  } catch {
-    return undefined;
-  }
+function isSignatureDeclaration(node: TsNode): node is SignatureDeclaration {
+  return 'parameters' in node && Array.isArray(node.parameters);
 }
 
-/** Offset just after the `)` closing the parameter list of `fn`, or undefined when there is none (`x => x`). */
+function printReturnType(services: TypedServices, fn: NodeRecord): string | undefined {
+  const declaration = services.toTsNode(asNode(fn));
+  if (!isSignatureDeclaration(declaration)) return undefined;
+  const signature = services.checker.getSignatureFromDeclaration(declaration);
+  if (signature === undefined) return undefined;
+  const text = services.checker.typeToString(services.checker.getReturnTypeOfSignature(signature));
+  return text.includes('import(') || /\bany\b/.test(text) || text === '' ? undefined : text;
+}
+
+export function printedReturnType(services: TypedServices, fn: NodeRecord): string | undefined {
+  const read = settleSync(() => printReturnType(services, fn));
+  return read.kind === 'ok' ? read.value : undefined;
+}
+
 function afterParameterList(sourceCode: SourceCode, fn: NodeRecord): number | undefined {
   const body = fn['body'];
   if (!isRecord(body)) return undefined;
@@ -35,7 +38,6 @@ function afterParameterList(sourceCode: SourceCode, fn: NodeRecord): number | un
   return arrowOrParen !== null && arrowOrParen.value === ')' ? arrowOrParen.range[1] : undefined;
 }
 
-/** Suggestion fix inserting `: <type>` after the parameter list, or undefined when the position is not found. */
 export function insertReturnType(
   sourceCode: SourceCode,
   fn: NodeRecord,

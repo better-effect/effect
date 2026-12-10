@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -65,7 +66,7 @@ function isObject(value: unknown): value is Loaded {
 
 async function load(name: string): Promise<Loaded> {
   const loaded: unknown = await import(pathToFileURL(rulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
@@ -119,7 +120,7 @@ function expectWorkingReaders(): void {
 
 describe('lint/migrate-combinators-modules', () => {
   it('[SM-01] [regression] the entry keeps its eight runtime exports', async () => {
-    expect(Object.keys(await load(ENTRY_NAME)).sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(Object.keys(await load(ENTRY_NAME)).toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[SM-02] each module exports its own names and the entry passes the same values on', async () => {
@@ -128,13 +129,13 @@ describe('lint/migrate-combinators-modules', () => {
     const passedOn: string[] = [];
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
       const loaded = await load(name);
-      expect(Object.keys(loaded).sort(), name).toEqual([...exported].sort());
+      expect(Object.keys(loaded).toSorted(), name).toEqual([...exported].toSorted());
       for (const shared of exported.filter((symbol) => ENTRY_EXPORTS.includes(symbol))) {
         expect(entry[shared], shared).toBe(loaded[shared]);
         passedOn.push(shared);
       }
     }
-    expect(passedOn.sort()).toEqual([...ENTRY_EXPORTS].sort());
+    expect(passedOn.toSorted()).toEqual([...ENTRY_EXPORTS].toSorted());
   });
 
   it('[SM-03] each file of the folder stays within 400 lines', () => {

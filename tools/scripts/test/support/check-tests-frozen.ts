@@ -227,7 +227,7 @@ export function useFrozenHarness(): FrozenHarness {
   }
 
   async function expectGateAndBothModes(scene: Scene, expected: Output): Promise<void> {
-    expect(await gateRun(scene)).toEqual(expected);
+    expect(await gateRun(scene)).toStrictEqual(expected);
     await expectBothModes(scene, expected);
   }
 
@@ -248,15 +248,15 @@ export function useFrozenHarness(): FrozenHarness {
 
   async function expectBothModes(scene: Scene, expected: Output): Promise<void> {
     for (const mode of MODES) {
-      expect(await localRun(scene, mode), mode.join(' ')).toEqual(expected);
+      expect(await localRun(scene, mode), mode.join(' ')).toStrictEqual(expected);
     }
   }
 
   async function expectWorkingTreeOnly(scene: Scene, files: readonly string[]): Promise<void> {
-    expect(await localRun(scene, [])).toEqual(changed(scene, files));
+    expect(await localRun(scene, [])).toStrictEqual(changed(scene, files));
     const committed = await localRun(scene, ['--committed']);
-    expect(committed).toEqual(clean(scene));
-    expect(committed).toEqual(await gateRun(scene));
+    expect(committed).toStrictEqual(clean(scene));
+    expect(committed).toStrictEqual(await gateRun(scene));
   }
 
   useIsolatedGit();

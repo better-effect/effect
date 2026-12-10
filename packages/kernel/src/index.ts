@@ -9,6 +9,7 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
   OpContext,
@@ -22,26 +23,35 @@ export type {
   ReturnedValue,
   RunArgs,
   RunContext,
+  RunnableOp,
   Scope,
   SleepOptions,
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,
-  UseArg,
   ValueOf,
   ValuesOf,
 } from './types.ts';
-export { err, ok, unwrap } from './result.ts';
+export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
 export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
+export { settleSync } from './settle-sync.ts';
 export { run } from './run.ts';
+export { DEFAULT_CLOCK } from './clock.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from './defaults.ts';
+export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
+export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
 export {
   AIRLOCK_RETRY_BASE,
   AIRLOCK_RETRY_FACTOR,
@@ -51,6 +61,8 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export { airlockSync } from './airlock-sync.ts';
+export type { SyncResult } from './airlock-sync.ts';
 export {
   AbandonedWork,
   DEFAULT_ABANDON_AFTER,
@@ -60,6 +72,7 @@ export {
   scope,
 } from './scope.ts';
 export type { ScopeOptions } from './scope.ts';
+export { panic } from './panic.ts';
 export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
 export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';

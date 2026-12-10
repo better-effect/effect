@@ -405,8 +405,9 @@ The built rules of the preset migrate-from-effect.
 | `no-escaping-lease-value` | `lease.value` is stored or returned past the lease block, so it may be disposed when used | Keep every use inside the lease block | warn | recommended, strict, migrate-from-effect |
 | `no-fail-without-return` | `fail(...)` is not returned, so the code below it still runs and the op may end ok | Write `return fail(...)` | error | recommended, strict, migrate-from-effect |
 | `no-floating-op` | The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost<br>This op is built but never run | Put `await` (or `return`) in front of it<br>Put `await` (or `return`) in front of it<br>Wrap it as `await use(<expr>)` | error | recommended, strict, migrate-from-effect |
-| `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope | error | recommended, strict, migrate-from-effect, typed |
+| `no-floating-promises` | A promise is created and neither awaited nor handled | Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core | error | recommended, strict, migrate-from-effect, typed |
 | `no-floating-spawn` | `s.spawn(...)` is used on a scope handle that outlives the scope body (stored, returned, used in a timer or callback), so the child has no owner to wait for it | Spawn only inside the `scope` callback and keep `s` local | error | recommended, strict, migrate-from-effect |
+| `no-foreign-fail` | this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect | use this op's own `fail` and declare the error in this op's spec | error | recommended, strict, migrate-from-effect |
 | `no-generator-ops` | An op body is a generator (`function*`, `yield*`), but op bodies are plain async functions<br>An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions | Rewrite it as `async` with `await use(...)`<br>Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)` | error | recommended, strict, migrate-from-effect |
 | `no-generic-error` | A bare `new Error(...)` in app code has no name to recover by and no typed fields | Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt | error | recommended, strict, migrate-from-effect |
 | `no-handle-in-op-body` | `memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache | Create it once in a `wire` factory or at module level | warn | recommended, strict, migrate-from-effect |
@@ -424,7 +425,7 @@ The built rules of the preset migrate-from-effect.
 | `no-pipe-chains` | A `pipe(...)` or `flow(...)` chain is used to build an op | Write the steps as named `const`s and plain `await` calls | error | recommended, strict, migrate-from-effect |
 | `no-platform-duplicate` | `{{name}}` from `{{module}}` duplicates a function the platform already has | use `{{platform}}` | error | recommended, strict, migrate-from-effect |
 | `no-promise-all-in-op` | `Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures<br>Run the ops through the core combinator instead of the `Promise` one | Use `await use(all([...]))` (or `allSettled`, `race`, `any`)<br>Replace the call with `use(<combinator>([...]))` of the matching core combinator | warn | recommended, strict, migrate-from-effect |
-| `no-raw-throwing-call` | A third-party call inside an op does not go through an airlock, so its errors arrive untyped | Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
+| `no-raw-library-call` | Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed | Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))` | warn | recommended, strict, migrate-from-effect |
 | `no-renamed-api` | `{{from}}` is the old name of `{{to}}` | Write `{{to}}` | error | recommended, strict, migrate-from-effect |
 | `no-result-in-factory` | A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself<br>A `wire` factory returns an op, which would be stored as the dependency and never run | Return the value, or raise a typed failure through the factory context `fail`<br>Run it with `await use(op)` of the factory context and return its value | error | recommended, strict, migrate-from-effect |
 | `no-retry-if` | `retryIf` decides on the returned value, but the types show this predicate takes the error<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`<br>`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set | Rename the key to `retryOnError`<br>Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one<br>Move this check into `retryOnError` and remove `retryIf` | error | recommended, strict, migrate-from-effect, typed |
@@ -435,6 +436,7 @@ The built rules of the preset migrate-from-effect.
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add a bound, or run it with a signal | warn | recommended, strict, migrate-from-effect |
+| `no-undeclared-use` | use: error not declared: {{name}}<br>use: dep not declared: {{name}} | declare it in the op's spec<br>declare it in the op's spec | error | recommended, strict, migrate-from-effect, typed |
 | `no-underscore-tag` | A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field<br>This reads `_tag` | declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`<br>read `name` instead | error | recommended, strict, migrate-from-effect |
 | `no-unfiltered-retry` | `retry` without `retryOnError` retries permanent failures such as `NotFound` | Add `retryOnError` with the names of the transient errors | warn | recommended, strict, migrate-from-effect |
 | `no-unmapped-failure` | `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check | remove the cast and add the missing tag entry | error | recommended, strict, migrate-from-effect, typed |
@@ -444,7 +446,7 @@ The built rules of the preset migrate-from-effect.
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` (resource, lease) or `using x = ...` (permit) | error | recommended, strict, migrate-from-effect |
-| `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
+| `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border<br>`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there<br>make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
 <!-- /generated:rules -->
 
 ## deviations-touched
@@ -556,6 +558,10 @@ The run of `scenario()` gives this log: `ok:42`, `err:not-found`
 ## promise-interop
 
 Promise APIs and the airlock. A call that returns a promise and may throw anything goes through an airlock: `airlock({ classify })` gives you a function that wraps a call into an op. `classify` turns whatever was thrown into one typed error. The call gets the run's own abort signal, so cancelling the run reaches the library. An airlock retries a failure whose class declares `readonly transient = true`; `retryOnError: false` turns that off, which a database client keeps (preserved behaviour SP-09, SP-12), and migrated calls carry it. When the retries run out, the airlock returns the last classified failure through the typed channel, so `recover` can handle it. When a site has no mapper at all, widen to the generated `UnknownFailure` (fallback F2).
+
+For file reads, glob listings and paths from outside input, use the recipe in [File-system airlocks](file-system-airlocks.md).
+
+For one database transaction, use the recipe in [SQL transaction airlocks](sql-transaction-airlocks.md).
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -861,7 +867,7 @@ The run of `scenario()` gives this log: `first:1`, `second:1`, `calls:1`, `other
 
 ## services-wire
 
-Services and wire. Layers become a plain map of factories handed to `wire`. A factory reads the services it needs from its deps; the build follows that order, runs independent ones in parallel, and disposing the handle closes them in reverse order. The build is lazy: the first run of `app.deps` builds, and a failed build is not kept (SP-14).
+Services and wire. Layers become a plain map of factories handed to `wire`. A factory reads the services it needs from its deps; the build follows that order, runs independent ones in parallel, and disposing the handle closes them in reverse order. The build is lazy: the first run of `app` builds, and a failed build is not kept (SP-14).
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -904,7 +910,7 @@ export async function scenario(): Promise<readonly string[]> {
       },
     }),
   });
-  const built = await run(app.deps);
+  const built = await run(app);
   if (built.kind === 'ok') log.push(`handler:${String(built.value.handler.answer())}`);
   // Disposal runs in the reverse of the build order.
   await app[Symbol.asyncDispose]();
@@ -1242,11 +1248,15 @@ A dropped result loses its failure (G1). Severity: error. Fix: Put `await` (or `
 
 ### rule-no-floating-promises
 
-Borrowed: promises are awaited or handled. Severity: error. Fix: Await it, return it, or hand it to a scope.
+Borrowed: promises are awaited or handled. Severity: error. Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core.
 
 ### rule-no-floating-spawn
 
 Spawned children have an owner (G5). Severity: error. Fix: Spawn only inside the `scope` callback and keep `s` local.
+
+### rule-no-foreign-fail
+
+Only an op's own fail ends that op as a failure (DL-333). Severity: error. Fix: Use this op's own `fail` and declare the error in this op's spec.
 
 ### rule-no-generator-ops
 
@@ -1312,9 +1322,13 @@ Platform functions are used where they exist (QG-11, QG-14). Severity: error. Fi
 
 Concurrency inside ops uses typed combinators (G5). Severity: warn. Fix: Use `await use(all([...]))` (or `allSettled`, `race`, `any`).
 
-### rule-no-raw-throwing-call
+### rule-no-raw-library-call
 
-Third-party calls go through an airlock (G1). Severity: warn. Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`.
+Library promises inside ops go through an airlock (G1, G2). Severity: warn. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`.
+
+The old id `no-raw-throwing-call` no longer exists. Change a config that names it to `no-raw-library-call`.
+
+With type information, the rule skips a call only when its result type rules out `then`. A synchronous helper with an open object result is still reported. Wrap it in an airlock, or add its package to the `allow` option of the rule.
 
 ### rule-no-renamed-api
 
@@ -1359,6 +1373,10 @@ Wire factories are typed so the chain infers (G2). Severity: error. Fix: Add `sa
 ### rule-no-unbounded-repeat
 
 Repeats are bounded (G3). Severity: warn. Fix: Add a bound, or run it with a signal.
+
+### rule-no-undeclared-use
+
+A use() of an op with an undeclared failure or dep names what to declare (G1, DL-309). Severity: error. Fix: declare it in the op's spec.
 
 ### rule-no-underscore-tag
 

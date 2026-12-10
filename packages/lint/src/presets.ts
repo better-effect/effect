@@ -73,7 +73,12 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
-  return out;
+  return Object.freeze({
+    recommended: Object.freeze(out.recommended),
+    strict: Object.freeze(out.strict),
+    'migrate-from-effect': Object.freeze(out['migrate-from-effect']),
+    typed: Object.freeze(out.typed),
+  });
 }
 
 export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
@@ -107,6 +112,30 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'A string is never turned into a function: write the function in the source and pass it, or pick one from a map.',
+    }),
+    Object.freeze({
+      id: 'no-unsafe-finally',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `return` or `throw` in `finally` replaces the outcome of the `try`: move it out and keep `finally` for cleanup.',
+    }),
+    Object.freeze({
+      id: 'no-async-promise-executor',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A throw in an `async` promise executor is not a rejection and the promise stays pending: remove `async` from the executor.',
+    }),
+    Object.freeze({
+      id: 'no-promise-executor-return',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A value returned from the executor is lost: call resolve(value) in a block body and return nothing.',
+    }),
+    Object.freeze({
+      id: 'preserve-caught-error',
+      level: 'warn',
+      options: Object.freeze([]),
+      note: 'A throw in catch drops the caught error: pass it as { cause: error }. A NamedError carries its cause in its own way, so this rule only warns.',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-namespace',
@@ -172,18 +201,21 @@ export const plugin: YagniPlugin = Object.freeze({
 
 function switchedOn(
   name: PresetName,
-  rules: readonly BorrowedRule[],
+  candidates: readonly BorrowedRule[],
 ): Readonly<Record<string, RuleEntry>> {
   const out: Record<string, RuleEntry> = {};
-  for (const rule of rules) {
+  for (const rule of candidates) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
     if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
       continue;
     }
-    out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
+    out[rule.id] =
+      rule.options.length === 0
+        ? rule.level
+        : Object.freeze<[RuleLevel, ...unknown[]]>([rule.level, ...rule.options]);
   }
-  return out;
+  return Object.freeze(out);
 }
 
 function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
@@ -202,22 +234,22 @@ function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
   const typescriptRules = typescriptBorrowedRules(name);
   if (Object.keys(typescriptRules).length === 0) return [];
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}/typescript`,
       files: BORROWED_TYPESCRIPT_FILES,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: typescriptRules,
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze(typescriptRules),
+    }),
   ];
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: { ...presets[name], ...coreBorrowedRules(name) },
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze({ ...presets[name], ...coreBorrowedRules(name) }),
+    }),
     ...typescriptEntries(name),
   ];
 }
