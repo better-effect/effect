@@ -13,6 +13,8 @@ class ConfigProblem extends NamedError('ConfigProblem')<{
   message: string;
 }> {}
 
+const returns = <A>(value: A): Op<A> => op('returns')(async () => Promise.resolve(value));
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 const readKey = (name: string, env: Env): Op<string, ConfigProblem> =>
@@ -53,6 +55,7 @@ describe('core/transform', () => {
       f: (v: string) => string,
       g: (e: string) => string,
       h: (v: string) => string,
+      r: (e: string) => Op<string>,
     ) => unknown;
   }[] = [
     { expression: 'map(source, f)', build: (source, f) => map(source, f) },
@@ -63,11 +66,11 @@ describe('core/transform', () => {
     { expression: 'tap(source, f)', build: (source, f) => tap(source, f) },
     {
       expression: 'orElse(source, f)',
-      build: (source, f) => orElse(source, f),
+      build: (source, _f, _g, _h, r) => orElse(source, r),
     },
     {
       expression: 'map(orElse(mapError(source, g), f), h)',
-      build: (source, f, g, h) => map(orElse(mapError(source, g), f), h),
+      build: (source, _f, g, h, r) => map(orElse(mapError(source, g), r), h),
     },
   ];
   for (const row of lazyRows) {
@@ -91,6 +94,10 @@ describe('core/transform', () => {
           counters.h += 1;
           return v;
         },
+        (e) => {
+          counters.f += 1;
+          return returns(e);
+        },
       );
       expect(typeof built).toBe('function');
       expect(counters).toStrictEqual({ source: 0, f: 0, g: 0, h: 0 });
@@ -111,7 +118,7 @@ describe('core/transform', () => {
         }),
         (e) => {
           counters.h += 1;
-          return `${e}h`;
+          return returns(`${e}h`);
         },
       ),
       (v) => {
@@ -131,7 +138,7 @@ describe('core/transform', () => {
     const recovered = (env: Env): Op<string> =>
       orElse(readKey('PORT', env), (error) => {
         seen.push(error);
-        return `default for ${error.message}`;
+        return returns(`default for ${error.message}`);
       });
     const missing = await run(recovered({}), {});
     expect(seen).toHaveLength(1);
@@ -170,7 +177,7 @@ describe('core/transform', () => {
     expect(problem).toBeInstanceOf(ConfigProblem);
     expect(problem?.path).toBe('PORT');
     const recovered = await run(
-      orElse(body, (e) => e.path),
+      orElse(body, (e) => returns(e.path)),
       {},
     );
     expect(recovered).toStrictEqual({ kind: 'ok', value: 'PORT' });
