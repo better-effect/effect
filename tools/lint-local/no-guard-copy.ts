@@ -21,7 +21,10 @@ export const SHARED_GUARD_NAMES: readonly string[] = Object.freeze([
 
 type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
-type Judged = { readonly node: ESTree.Node; readonly name: string };
+interface Judged {
+  readonly node: ESTree.Node;
+  readonly name: string;
+}
 
 function isFunctionNode(node: ESTree.Node | null | undefined): node is FunctionNode {
   return (

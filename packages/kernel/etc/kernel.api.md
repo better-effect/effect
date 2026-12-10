@@ -115,11 +115,14 @@ export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 
 // @public (undocumented)
-export type Err<E> = {
-    readonly kind: 'failure';
+export interface Err<E> {
+    // (undocumented)
     readonly error: E;
+    // (undocumented)
     readonly errors?: readonly unknown[];
-};
+    // (undocumented)
+    readonly kind: 'failure';
+}
 
 // @public (undocumented)
 export function err<E>(error: E): Err<E>;
@@ -233,10 +236,12 @@ export type NameOf<E> = E extends {
 export function notImplemented(): never;
 
 // @public (undocumented)
-export type Ok<A> = {
+export interface Ok<A> {
+    // (undocumented)
     readonly kind: 'ok';
+    // (undocumented)
     readonly value: A;
-};
+}
 
 // @public (undocumented)
 export function ok<A>(value: A): Ok<A>;
@@ -251,9 +256,7 @@ export interface Op<A, E = never, R = {}> {
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
-export type OpCollection = readonly AnyOp[] | {
-    readonly [key: string | symbol]: AnyOp;
-};
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 
 // @public (undocumented)
 export interface OpContext<E, R> {

@@ -1,8 +1,8 @@
 import { lintRuleNames, registeredRuleNames } from './deviations-lint-rules.ts';
 
 export const DEVIATIONS_DIRECTORY = 'docs/architecture/arc42';
-export const DEVIATIONS_FILE_PATTERN: RegExp = /^effect-deviations(?:-part\d+)?\.md$/u;
-export const DEVIATION_ROW_ID: RegExp = /^DV-\d+$/u;
+export const DEVIATIONS_FILE_PATTERN = /^effect-deviations(?:-part\d+)?\.md$/u;
+export const DEVIATION_ROW_ID = /^DV-\d+$/u;
 export const REASON_HEADERS: readonly string[] = ['reason', 'why'];
 export const ENFORCED_BY_HEADER = 'enforced by';
 export const PLACEHOLDER_CELLS: readonly string[] = ['', '-', '—', '–', '?', 'tbd', 'todo', 'n/a'];

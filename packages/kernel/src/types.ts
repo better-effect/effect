@@ -98,7 +98,7 @@ export interface Scope<E, R> {
   readonly signal: AbortSignal;
 }
 
-export type OpCollection = readonly AnyOp[] | { readonly [key: string | symbol]: AnyOp };
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 export type ValuesOf<T> = { -readonly [K in keyof T]: ValueOf<T[K]> };
