@@ -226,7 +226,7 @@ describe('core/op', () => {
 
   it('[B-Context-coreother02-03] a required dep that is undefined at run time is a defect where it is first used', async () => {
     interface Db {
-      query(text: string): string;
+      query: (text: string) => string;
     }
     const querying = op<{ deps: { db: Db } }>('querying')(async ({ deps }) =>
       Promise.resolve(deps.db.query('q')),

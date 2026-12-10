@@ -73,6 +73,16 @@ const ROWS: readonly HostRow[] = [
     },
   },
   {
+    id: 'LH-1788',
+    file: 'method-signature-style.ts',
+    title: 'a method signature in an interface is reported by its owning tool',
+    owner: 'eslint',
+    rules: {
+      oxlint: 'typescript(method-signature-style)',
+      eslint: '@typescript-eslint/method-signature-style',
+    },
+  },
+  {
     id: 'LH-1937',
     file: 'promise-without-async.ts',
     title: 'a function that returns a promise without async is reported by the typed host',

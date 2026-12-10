@@ -13,7 +13,7 @@ export type Analysis =
 export interface BodyEnv extends FailureScope {
   readonly memos: ReadonlySet<string>;
   readonly opImports: ReadonlySet<string> | undefined;
-  lookup(call: NodeRecord): SiteLookup;
-  analyze(call: NodeRecord): Analysis;
-  pipeUse(call: NodeRecord): PipeUse;
+  lookup: (call: NodeRecord) => SiteLookup;
+  analyze: (call: NodeRecord) => Analysis;
+  pipeUse: (call: NodeRecord) => PipeUse;
 }

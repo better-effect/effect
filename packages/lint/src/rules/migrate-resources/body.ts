@@ -1,7 +1,7 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { calledEffectMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -26,10 +26,6 @@ export interface BodyPlan {
 }
 
 export const FINALIZER_NAME = 'finalizer';
-
-function nodesOf(value: unknown): readonly NodeRecord[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
-}
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;

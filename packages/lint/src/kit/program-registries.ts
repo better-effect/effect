@@ -2,7 +2,7 @@ import { createRegistry } from './program-registry.ts';
 import type { Registry } from './program-registry.ts';
 
 export interface ProgramRegistries<V> {
-  forProgram(program: object | undefined): Registry<V>;
+  forProgram: (program: object | undefined) => Registry<V>;
 }
 
 export function createProgramRegistries<V>(): ProgramRegistries<V> {

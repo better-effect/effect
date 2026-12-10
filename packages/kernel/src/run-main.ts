@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
 import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
-import { REAL_CLOCK, checkMs } from './internal/context.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
+import { checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
 import { run } from './run.ts';
@@ -46,9 +47,9 @@ const EXIT_CODE_MESSAGE = 'runMain: exitCode must return a whole number from 0 t
 
 interface HostProcess {
   exitCode?: number | string | null | undefined;
-  on(event: string, listener: () => void): unknown;
-  off(event: string, listener: () => void): unknown;
-  exit(code?: number): unknown;
+  on: (event: string, listener: () => void) => unknown;
+  off: (event: string, listener: () => void) => unknown;
+  exit: (code?: number) => unknown;
 }
 
 type Attempt<T> =
@@ -151,7 +152,7 @@ async function finished<T>(work: Promise<T>): Promise<Bounded<T>> {
 }
 
 async function elapsed(ms: number, signal: AbortSignal): Promise<Bounded<never>> {
-  await afterStep(async () => REAL_CLOCK.sleep(ms, { signal }));
+  await afterStep(async () => DEFAULT_CLOCK.sleep(ms, { signal }));
   return { late: true };
 }
 

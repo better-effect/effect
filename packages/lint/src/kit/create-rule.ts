@@ -18,7 +18,7 @@ export interface YagniRuleSpec<O extends readonly unknown[], M extends string> {
   readonly name: string;
   readonly meta: YagniRuleMeta<M>;
   readonly defaultOptions: O;
-  createOnce(context: Context): VisitorWithHooks;
+  createOnce: (context: Context) => VisitorWithHooks;
 }
 
 export type YagniRule = Rule;
