@@ -170,10 +170,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'no-restricted-syntax',
       host: ESLINT,
-      internal: [
-        { ...on(TS, ESLINT_SELECTORS), hosts: ESLINT },
-        { ...rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON), hosts: ESLINT },
-      ],
+      internal: [{ ...on(TS, ESLINT_SELECTORS), hosts: ESLINT }],
     },
     {
       id: '@typescript-eslint/require-await',
