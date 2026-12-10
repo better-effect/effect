@@ -20,8 +20,8 @@ const LIST_FOLDER_PREFIX = 'tested-reuse-list-';
 const LIST_FILE = 'cases.json';
 
 export interface WorkspaceReader {
-  listPackageDirs(): readonly string[] | undefined;
-  readText(path: string): string | undefined;
+  listPackageDirs: () => readonly string[] | undefined;
+  readText: (path: string) => string | undefined;
 }
 
 export interface CollectedCase {

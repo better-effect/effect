@@ -176,7 +176,7 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
 
 function referenceEdits(
   env: ForkEnv,
-  reference: { readonly identifier: unknown; isWrite(): boolean },
+  reference: { readonly identifier: unknown; isWrite: () => boolean },
   fn: NodeRecord,
 ): readonly ForkEdit[] | undefined {
   if (!isHostNode(reference.identifier)) return undefined;

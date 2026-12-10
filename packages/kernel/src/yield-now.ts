@@ -2,7 +2,7 @@ import { isFunction, propertyOf } from './guards.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
 
 interface PlatformScheduler {
-  yield(): Promise<void>;
+  yield: () => Promise<void>;
 }
 
 function isPlatformScheduler(value: unknown): value is PlatformScheduler {
