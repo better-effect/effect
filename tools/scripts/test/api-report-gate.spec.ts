@@ -188,7 +188,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       2,
     );
     expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
-    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => problem.includes('api-report-write'))).toBe(true);
   });
 
   it('[AR-11] a project.json that is not JSON is a failure result that names it (exceptional)', async () => {
