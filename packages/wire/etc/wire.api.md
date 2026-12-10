@@ -34,9 +34,7 @@ export interface FactoryContext<E = never> {
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
 // @public (undocumented)
-export type FactoryRecord = {
-    readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;
 
 // @public (undocumented)
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;

@@ -8,7 +8,7 @@ import type {
 } from './vocabulary-model.ts';
 import { unquoted } from './vocabulary-parse.ts';
 
-const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
+const GLOB_SPECIALS = /[.+?^${}()|[\]\\]/gu;
 
 function globRegExp(glob: string): RegExp {
   return new RegExp(`^${glob.replaceAll(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
