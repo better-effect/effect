@@ -10,7 +10,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedBlocks, changedSet, listedSkipSet } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -161,9 +161,9 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
   );
 
   it(
-    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the old listed set',
+    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the changed set',
     async () => {
-      const rules = await effectiveRules([...(await setOf([])), ...listedSkipSet()], LISTED_SAMPLE);
+      const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
       expect(fingerprint(rules)).toStrictEqual(expectedFor('listed', LISTED_SAMPLE));
     },
     CASE_TIMEOUT_MS,

@@ -162,20 +162,16 @@ export interface RuleModule {
     readonly fixable?: 'code';
     readonly hasSuggestions?: boolean;
     readonly schema: readonly object[];
-    readonly messages: { readonly [messageId: string]: string };
+    readonly messages: Readonly<Record<string, string>>;
   };
-  readonly create: (context: unknown) => {
-    readonly [selector: string]: (node: never) => void;
-  };
+  readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
 }
 
 export interface BetterEffectConfigEntry {
   readonly name?: string;
   readonly files?: readonly string[];
-  readonly plugins?: { readonly [namespace: string]: BetterEffectLintPlugin };
-  readonly rules?: {
-    readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]];
-  };
+  readonly plugins?: Readonly<Record<string, BetterEffectLintPlugin>>;
+  readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
 export interface BetterEffectLintPlugin {
@@ -183,7 +179,7 @@ export interface BetterEffectLintPlugin {
     readonly name: '@better-effect/lint';
     readonly version: string;
   };
-  readonly rules: { readonly [K in RuleName]: RuleModule };
+  readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
     readonly all: readonly BetterEffectConfigEntry[];

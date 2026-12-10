@@ -98,6 +98,16 @@ const ROWS: readonly HostRow[] = [
       eslint: '@typescript-eslint/require-array-sort-compare',
     },
   },
+  {
+    id: 'LH-17',
+    file: 'type-assertion.ts',
+    title: 'type assertion is reported by its owning tool',
+    owner: 'eslint',
+    rules: {
+      oxlint: 'typescript(consistent-type-assertions)',
+      eslint: '@typescript-eslint/consistent-type-assertions',
+    },
+  },
 ];
 
 describe('lint hosts', () => {

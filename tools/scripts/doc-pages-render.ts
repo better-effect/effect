@@ -26,7 +26,7 @@ const TITLE_PREFIX = '# ';
 const SECTION_PREFIX = '## ';
 const NO_TITLE = 'the page has no title line';
 
-class PageTitleError extends NamedError('PageTitleError')<{ readonly message: string }> {}
+export class PageTitleError extends NamedError('PageTitleError')<{ readonly message: string }> {}
 
 interface Fence {
   readonly char: string;

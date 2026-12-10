@@ -23,8 +23,8 @@ export type RulesPage =
   | { readonly kind: 'page'; readonly text: string }
   | { readonly kind: 'incomplete'; readonly ids: readonly string[] };
 
-export const RULES_PAGE_FILE: string = 'docs/rules/lint-rules.md';
-export const RULES_CATALOGUE_SOURCE: string = 'packages/lint/src/catalogue.ts';
+export const RULES_PAGE_FILE = 'docs/rules/lint-rules.md';
+export const RULES_CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const WRITE_COMMAND = 'node tools/scripts/render-rules-page.ts --write';
