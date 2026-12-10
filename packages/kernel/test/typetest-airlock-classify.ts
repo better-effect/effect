@@ -4,10 +4,7 @@ import { NamedError } from '../src/named-error.ts';
 import type { Op } from '../src/types.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 
-interface Conn {
-  query(sql: string): Promise<unknown>;
-  close(): Promise<void>;
-}
+type Conn = { query: (sql: string) => Promise<unknown>; close: () => Promise<void> };
 
 class ConnectFailed extends NamedError('ConnectFailed')<{ cause: unknown }> {}
 class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {}

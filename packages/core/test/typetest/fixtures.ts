@@ -1,20 +1,12 @@
 import { NamedError, op } from '../../src/index.ts';
 import type { Op } from '../../src/index.ts';
 
-export interface User {
-  id: string;
-  admin: boolean;
-}
-export interface Db {
-  query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<User[]>;
-}
-export interface Cache {
-  get(key: string): string | undefined;
-}
-export interface Conn {
-  query(sql: string): Promise<unknown>;
-  close(): Promise<void>;
-}
+export type User = { id: string; admin: boolean };
+export type Db = {
+  query: (sql: string, args: unknown[], o: { signal: AbortSignal }) => Promise<User[]>;
+};
+export type Cache = { get: (key: string) => string | undefined };
+export type Conn = { query: (sql: string) => Promise<unknown>; close: () => Promise<void> };
 
 export class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export class DbError extends NamedError('DbError')<{ cause: unknown }> {}

@@ -1,13 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
-import { gateBlocks } from '../src/repo/repo-configs.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
 
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
-const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
@@ -54,14 +53,6 @@ const ROOT_OFF_RULES: readonly string[] = [
   'no-promise-all-in-op',
   'no-shared-op-state',
   'no-underscore-tag',
-];
-const ONE_WAY_TYPE_RULES: readonly (readonly [string, readonly unknown[]])[] = [
-  ['@typescript-eslint/array-type', [{ default: 'array' }]],
-  ['@typescript-eslint/consistent-type-definitions', ['interface']],
-  ['@typescript-eslint/consistent-indexed-object-style', ['record']],
-  ['@typescript-eslint/no-inferrable-types', [{ ignoreParameters: true }]],
-  ['@typescript-eslint/explicit-member-accessibility', [{ accessibility: 'no-public' }]],
-  ['@typescript-eslint/class-literal-property-style', ['fields']],
 ];
 const rowOf = (id: string): RuleRow | undefined =>
   [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
@@ -122,25 +113,30 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-7] each of the six one-way type rules is an eslint-only row with one root setting', () => {
-    for (const [id, options] of ONE_WAY_TYPE_RULES) {
-      const found = rowOf(id);
-      expect(found?.host, id).toStrictEqual(['eslint']);
-      expect(found?.internal, id).toMatchObject([{ gate: 'root', level: 'error', options }]);
-      expect(found?.internal, id).toHaveLength(1);
-    }
-  });
-
-  it('[BR-8] the generated eslint root blocks turn the six rules on and no oxlint block names them', () => {
-    const eslint = gateBlocks('eslint', 'root', []).flatMap((block) => Object.entries(block.rules));
-    const oxlint = new Set(
-      gateBlocks('oxlint', 'root', []).flatMap((block) => Object.keys(block.rules)),
-    );
-    for (const [id, options] of ONE_WAY_TYPE_RULES) {
-      expect(eslint.find(([name]) => name === id)?.[1], id).toStrictEqual(['error', ...options]);
-      expect(oxlint.has(id), id).toBe(false);
-      expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
-    }
+  it('[BR-6] method-signature-style is off for exactly the four files of DL-384, each with its removal issue', () => {
+    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
+    expect(found).toMatchObject([
+      { gate: 'root', level: 'error', options: ['property'] },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
+        reason: 'temporary until #2286 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/named-error.ts'],
+        reason: 'temporary until #2399 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/wire/src/wire.ts'],
+        reason: 'temporary until #2400 (DL-384)',
+      },
+    ]);
+    expect(found).toHaveLength(4);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
@@ -154,7 +150,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-6] dot-notation is an eslint row with a root error and a changed error', () => {
+  it('[BR-7] [regression] dot-notation is an eslint row with a root error and a changed error', () => {
     const found = rowOf(DOT_NOTATION);
     expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([

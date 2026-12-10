@@ -44,7 +44,7 @@ describe('wire/build', () => {
 
   it('[B-Logger-coreother03-01] a wired log port is local to the deps object', async () => {
     interface Log {
-      info(message: string, fields: Record<string, unknown>): void;
+      info: (message: string, fields: Record<string, unknown>) => void;
     }
     const recorded: string[] = [];
     const original: string[] = [];
@@ -87,7 +87,7 @@ describe('wire/build', () => {
 
   it('[Q-RP-02] router composition root and whole-graph override for tests', async () => {
     interface Secrets {
-      get(name: string): string;
+      get: (name: string) => string;
     }
     const started: string[] = [];
     function routerFactories(secretValue: string) {
