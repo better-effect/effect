@@ -33,6 +33,7 @@ export type GeneratedModuleId =
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
+  | 'src/migrated/hash-ring.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
   | 'airlocks/http.ts'

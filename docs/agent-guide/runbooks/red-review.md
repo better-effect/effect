@@ -27,7 +27,7 @@ Pick as in the runbooks README (DL-254 order: `priority:hotfix` first, then open
 
 ## Done
 
-One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`.
+One verdict comment on the PR with `stage=red-review` and `sha=<RED commit>`. Never a formal GitHub review (DL-400).
 
 ## Handoff
 
