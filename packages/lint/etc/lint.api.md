@@ -21,9 +21,7 @@ export interface BetterEffectLintPlugin {
         readonly version: string;
     };
     // (undocumented)
-    readonly rules: {
-        readonly [K in RuleName]: RuleModule;
-    };
+    readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
 // @public (undocumented)
@@ -272,9 +270,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
 
 // @public (undocumented)
-export type NodeRecord = {
-    readonly [key: string]: unknown;
-};
+export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public (undocumented)
 export const OXLINT_PRESET_FILES: readonly PresetName[];
@@ -343,9 +339,7 @@ export interface RuleMeta {
 // @public (undocumented)
 export interface RuleModule {
     // (undocumented)
-    readonly create: (context: unknown) => {
-        readonly [selector: string]: (node: never) => void;
-    };
+    readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
     // (undocumented)
     readonly meta: {
         readonly type: 'problem' | 'suggestion';
@@ -356,9 +350,7 @@ export interface RuleModule {
         readonly fixable?: 'code';
         readonly hasSuggestions?: boolean;
         readonly schema: readonly object[];
-        readonly messages: {
-            readonly [messageId: string]: string;
-        };
+        readonly messages: Readonly<Record<string, string>>;
     };
 }
 
@@ -459,7 +451,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:100:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:90:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
