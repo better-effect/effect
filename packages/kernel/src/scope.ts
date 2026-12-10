@@ -15,7 +15,7 @@ export interface ScopeOptions {
 
 export const DEFAULT_ON_EXIT = 'abort';
 
-export const DEFAULT_ABANDON_AFTER: number = Infinity;
+export const DEFAULT_ABANDON_AFTER = Infinity;
 
 export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =

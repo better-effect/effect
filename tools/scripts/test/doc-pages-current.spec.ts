@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { readPackages, resolveMainEntry } from '../api-map-workspace.ts';
@@ -65,5 +65,17 @@ describe('tools/doc-pages-current', () => {
         },
       },
     });
+  });
+
+  it('[DP-23] the five documented packages have a docs folder with pages and sync has none', () => {
+    expect(DOCUMENTED.map(hasDocs)).toEqual(DOCUMENTED.map(() => true));
+    const pageCounts = DOCUMENTED.map(
+      (folder) =>
+        readdirSync(path.join(REPOSITORY, 'packages', folder, 'docs')).filter((name) =>
+          name.endsWith('.md'),
+        ).length,
+    );
+    expect(pageCounts.map((count) => count > 0)).toEqual(DOCUMENTED.map(() => true));
+    expect(hasDocs('sync')).toBe(false);
   });
 });

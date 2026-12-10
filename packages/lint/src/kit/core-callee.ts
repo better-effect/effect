@@ -17,11 +17,11 @@ import type { CoreNames, OpContextAccess } from './core-ops.ts';
 
 export type CoreCallee = (callee: unknown) => string | undefined;
 
-type DefinitionOf = {
+interface DefinitionOf {
   readonly type?: unknown;
   readonly node?: unknown;
   readonly name?: unknown;
-};
+}
 
 export type ScopeVariable = Scope['variables'][number];
 
