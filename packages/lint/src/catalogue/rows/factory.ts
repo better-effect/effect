@@ -14,7 +14,7 @@ import { deepFreeze } from '../internal-settings.ts';
 
 type Pair = readonly [what: string, fix: string];
 
-type Letter = 'R' | 'RS' | 'S' | 'M' | 'flag' | 'none';
+type Letter = 'R' | 'RS' | 'S' | 'M' | 'T' | 'flag' | 'none';
 
 const SYNTAX_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const TYPED_HOSTS: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
@@ -42,6 +42,7 @@ const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freez
   RS: Object.freeze<PresetName[]>(['recommended', 'strict']),
   S: Object.freeze<PresetName[]>(['strict']),
   M: Object.freeze<PresetName[]>(['migrate-from-effect']),
+  T: Object.freeze<PresetName[]>([]),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),
 });
