@@ -9,3 +9,4 @@ packages/*/etc/*.api.md linguist-generated=true generator=nx:api-report-write ga
 /tools/tsconfig.lib.json linguist-generated=true generator=tool:nx gate=ci:sync:check
 /packages/*/tsconfig.lib.json linguist-generated=true generator=tool:nx gate=ci:sync:check
 packages/*/docs/*.md linguist-generated=true generator=nx:doc-pages gate=spec:tools/scripts/test/doc-pages-current.spec.ts
+docs/agent-guide/llms-migration.txt linguist-generated=true generator=nx:migration-guide gate=spec:tools/scripts/test/migration-guide.spec.ts
