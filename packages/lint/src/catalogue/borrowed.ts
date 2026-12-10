@@ -62,6 +62,11 @@ const PREFER_FOR_OF_DEBT: readonly string[] = Object.freeze([
   'packages/lint/src/rules/no-weakmap-side-table.ts',
 ]);
 const PREFER_FOR_OF_REASON = 'temporary until #2748';
+const PROBE_FILES: readonly string[] = Object.freeze([
+  'packages/tools/global-changes/src/global-changes-probe.ts',
+]);
+const PROBE_REASON =
+  'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -292,7 +297,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/prefer-for-of',
       host: ESLINT,
-      internal: [on(TS), rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON)],
+      internal: [
+        on(TS),
+        rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON),
+        rootOff(PROBE_FILES, PROBE_REASON),
+      ],
     },
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),
