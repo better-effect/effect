@@ -21,10 +21,15 @@ export type EndingContext = RunContext & {
   readonly [ENDING_SINK]?: SinkFn;
 };
 
+function isSink(value: unknown): value is SinkFn {
+  return typeof value === 'function';
+}
+
 export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
-  const ending: EndingContext | undefined = ctx;
-  const sink: SinkFn | undefined = ending?.[ENDING_SINK];
-  sink?.(record);
+  const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
+  if (isSink(sink)) {
+    sink(record);
+  }
 }
 
 export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never {
