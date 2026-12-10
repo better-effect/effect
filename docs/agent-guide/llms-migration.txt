@@ -88,6 +88,7 @@ Rules of the migrate-from-effect preset:
 - no-unsafe-transient
 - no-unused-deps
 - no-use-in-stream-callback
+- no-wire-deps
 - race-semantics
 - require-abandon-after
 - require-using

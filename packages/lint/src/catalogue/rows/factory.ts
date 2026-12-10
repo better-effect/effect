@@ -34,6 +34,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'no-tag-on-data',
     'no-undeclared-use',
     'no-unmapped-failure',
+    'no-wire-deps',
   ]),
 );
 

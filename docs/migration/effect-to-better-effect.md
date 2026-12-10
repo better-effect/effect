@@ -443,6 +443,7 @@ The built rules of the preset migrate-from-effect.
 | `no-unsafe-transient` | The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction<br>`transient` is not a literal list, so the rule cannot check each error | list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry<br>Write the errors out in an array literal of classes declared with the `transient` flag | error | recommended, strict, migrate-from-effect |
 | `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the spec, or read it from `deps` | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
+| `no-wire-deps` | The wiring is the op, so a `wire()` result has no `.deps` (DL-221) | use the wiring itself: `run(app)` or `use(app)` | error | migrate-from-effect |
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` (resource, lease) or `using x = ...` (permit) | error | recommended, strict, migrate-from-effect |
@@ -1397,6 +1398,10 @@ An op declares only the deps its body reads (G2). Severity: warn. Fix: remove th
 ### rule-no-use-in-stream-callback
 
 Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of calling `use`.
+
+### rule-no-wire-deps
+
+A `wire()` result is the op, so `.deps` is removed (DL-221). Severity: error. Fix: use the wiring itself: `run(app)` or `use(app)`
 
 ### rule-race-semantics
 

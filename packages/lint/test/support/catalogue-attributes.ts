@@ -114,6 +114,14 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'no-wire-deps': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    engine: 'L1',
+    status: 'built',
+    presets: ['migrate-from-effect'],
+  },
   'race-semantics': {
     severity: 'warn',
     needs: 'syntax-subset',

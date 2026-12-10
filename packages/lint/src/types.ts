@@ -85,6 +85,7 @@ export type RuleName =
   | 'no-unmapped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
+  | 'no-wire-deps'
   | 'race-semantics'
   | 'require-abandon-after'
   | 'require-using'

@@ -105,6 +105,7 @@ export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-tagged-error',
   'migrate-time',
   'no-effect-import',
+  'no-wire-deps',
   'race-semantics',
 ];
 

@@ -184,6 +184,12 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'return the op instead of calling `use`',
     ],
   },
+  'no-wire-deps': {
+    wireDeps: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'use the wiring itself: `run(app)` or `use(app)`',
+    ],
+  },
   'race-semantics': {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
