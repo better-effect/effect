@@ -424,7 +424,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments
   - Fix: Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`
 - A managed runtime is a `wire` handle, built lazily on first use
-  - Fix: Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`
+  - Fix: Use `wire(factories, { onBuildFailure: 'keep' })` and `unwrap(await run(op, deps))`; see `#services-wire`
 - A static layer of a service class is an exported factory constant
   - Fix: Use the constant named after the service and the member, and import it; see `#services-wire`
 - An imported service class is only a type now
