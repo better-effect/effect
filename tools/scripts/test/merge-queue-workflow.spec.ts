@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { watches } from './support/nx-input-coverage.ts';
+import { expandInputs, watches } from './support/nx-input-coverage.ts';
 import { entryOf, linesOf, stepHolding } from './support/pr-frozen.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -17,6 +17,20 @@ function readJson(relative: string): unknown {
 
 function field(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+type Json = Readonly<Record<string, unknown>>;
+
+function isJson(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function recordOf(value: unknown): Json {
+  return isJson(value) ? value : {};
+}
+
+function listOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value.map((entry: unknown) => entry) : [];
 }
 
 function workflowLines(): readonly string[] {
@@ -61,8 +75,13 @@ describe('merge-queue workflow', () => {
   });
 
   it('[QV-24] the tools test target watches the merge-queue workflow', () => {
-    const inputs = field(field(field(readJson(PROJECT_FILE), 'targets'), 'test'), 'inputs');
-    expect(Array.isArray(inputs)).toBe(true);
-    expect(watches(Array.isArray(inputs) ? inputs : [], WORKFLOW_FILE)).toBe(true);
+    const project = readJson(PROJECT_FILE);
+    const named: Json = {
+      ...recordOf(field(readJson('nx.json'), 'namedInputs')),
+      ...recordOf(field(project, 'namedInputs')),
+    };
+    const inputs = listOf(field(field(field(project, 'targets'), 'test-pr-process'), 'inputs'));
+    const expanded = expandInputs(inputs, named);
+    expect(watches(expanded, WORKFLOW_FILE)).toBe(true);
   });
 });

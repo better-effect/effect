@@ -177,16 +177,20 @@
         "{projectRoot}/scripts/test/gate-bundle*",
         "{projectRoot}/scripts/test/check-test-ids*",
         "{projectRoot}/scripts/test/test-id-map*",
+        "{projectRoot}/scripts/queue-verdict.ts",
+        "{projectRoot}/scripts/red-scope-plan*.ts",
+        "{projectRoot}/scripts/test/red-scope-plan*",
         "{projectRoot}/scripts/test/support/check-tests-frozen.ts",
         "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/red-scope.ts",
+        "{projectRoot}/scripts/test/support/red-scope-plan.ts",
         "{projectRoot}/scripts/test/support/rename-repair.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-pr-frozen scripts/test/check-tests-frozen scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/gate-bundle scripts/test/check-test-ids scripts/test/test-id-map",
+        "command": "rstest run scripts/test/check-pr-frozen scripts/test/check-tests-frozen scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/gate-bundle scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
@@ -373,6 +377,9 @@
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
+        "{projectRoot}/scripts/doc-pages*.ts",
+        "{projectRoot}/scripts/api-map-workspace.ts",
+        "{projectRoot}/scripts/test/doc-pages*",
         "{projectRoot}/scripts/test/docs-samples*",
         "{projectRoot}/scripts/test/migration-guide*",
         "{projectRoot}/scripts/test/render-migration-guide*",
@@ -383,7 +390,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe",
+        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe",
         "cwd": "tools"
       }
     },
