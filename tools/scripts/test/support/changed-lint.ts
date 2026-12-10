@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
+
 export const BASE_REF = 'refs/remotes/origin/main';
 
 export const NO_CONFIG = '';
@@ -39,18 +41,15 @@ export const BORROWED =
 export const ASSERTED = "export const parsed = JSON.parse('1') as number;\n";
 
 export const ASSERTION_TEXT = [
-  "export const parsed = JSON.parse('1') as number;",
-  'export const fixed = [1, 2] as const;',
-  'export const shaped = { size: 1 } satisfies { size: number };',
-  "export const loose = <number>JSON.parse('1');",
+  "export function parsed(): number {\n  return JSON.parse('1') as number;\n}",
+  'export function fixed(): readonly [1, 2] {\n  return [1, 2] as const;\n}',
+  'export function shaped(): { size: number } {\n  return { size: 1 } satisfies { size: number };\n}',
+  "export function loose(): number {\n  return <number>JSON.parse('1');\n}",
   '',
 ].join('\n');
 
-export const DOUBLE_ASSERTED = "export const twice = JSON.parse('1') as unknown as string;\n";
-
-export const ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
-
-export const HINT = /type guard/;
+export const DOUBLE_ASSERTED =
+  "export function twice(): string {\n  return JSON.parse('1') as unknown as string;\n}\n";
 
 export const DID_NOT_LOAD =
   /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
@@ -218,7 +217,7 @@ export function createFixtures(): FixtureSet {
   }
 
   function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
-    const result = spawnSync(execPath, [COMMAND, ...args], {
+    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
       cwd: root,
       env: environment,
       encoding: 'utf8',

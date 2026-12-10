@@ -1,17 +1,14 @@
 import ts from 'typescript';
-import {
-  identifierText,
-  isExportDeclaration,
-  isInterface,
-  isPropertyAssignment,
-  isShorthandPropertyAssignment,
-  isStringLiteral,
-  isTypeAlias,
-  parseSource,
-  visitChildren,
-} from './airlocks/banned-words-io.ts';
 import { MAPPING_DATA_KEYS, ON_EXIT, PLAIN_WORDS } from './model.ts';
 import type { Hit } from './model.ts';
+
+export function parseSource(file: string, text: string): ts.SourceFile {
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+}
+
+function identifierText(node: ts.Node): string | undefined {
+  return ts.isIdentifier(node) ? node.text : undefined;
+}
 
 export function sourceLines(text: string): string[] {
   return text.split(/\r?\n/);
@@ -48,8 +45,8 @@ function exportDeclarationNames(statement: ts.ExportDeclaration): ts.Node[] {
 function declarationNameOf(statement: ts.Statement): ts.Node | undefined {
   return ts.isFunctionDeclaration(statement) ||
     ts.isClassDeclaration(statement) ||
-    isInterface(statement) ||
-    isTypeAlias(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement) ||
     ts.isEnumDeclaration(statement) ||
     ts.isModuleDeclaration(statement)
     ? statement.name
@@ -67,7 +64,7 @@ function exportedStatementNames(statement: ts.Statement): ts.Node[] {
 }
 
 function statementExportNames(statement: ts.Statement): ts.Node[] {
-  if (isExportDeclaration(statement)) {
+  if (ts.isExportDeclaration(statement)) {
     return exportDeclarationNames(statement);
   }
   return hasExport(statement) ? exportedStatementNames(statement) : [];
@@ -98,14 +95,14 @@ const NAMED_DECLARATION_GUARDS: readonly ((node: ts.Node) => boolean)[] = Object
   ts.isPropertyDeclaration,
   ts.isMethodSignature,
   ts.isMethodDeclaration,
-  isPropertyAssignment,
-  isShorthandPropertyAssignment,
+  ts.isPropertyAssignment,
+  ts.isShorthandPropertyAssignment,
   ts.isParameter,
   ts.isVariableDeclaration,
   ts.isFunctionDeclaration,
   ts.isClassDeclaration,
-  isInterface,
-  isTypeAlias,
+  ts.isInterfaceDeclaration,
+  ts.isTypeAliasDeclaration,
   ts.isEnumMember,
   ts.isGetAccessorDeclaration,
   ts.isSetAccessorDeclaration,
@@ -125,18 +122,18 @@ function isScopeOptionsMember(node: ts.Node): boolean {
     return false;
   }
   const owner = node.parent;
-  if (isInterface(owner)) {
+  if (ts.isInterfaceDeclaration(owner)) {
     return owner.name.text === 'ScopeOptions';
   }
   return (
     ts.isTypeLiteralNode(owner) &&
-    isTypeAlias(owner.parent) &&
+    ts.isTypeAliasDeclaration(owner.parent) &&
     owner.parent.name.text === 'ScopeOptions'
   );
 }
 
 function isScopeCallOptions(node: ts.Node): boolean {
-  if (!isPropertyAssignment(node) && !isShorthandPropertyAssignment(node)) {
+  if (!ts.isPropertyAssignment(node) && !ts.isShorthandPropertyAssignment(node)) {
     return false;
   }
   const literal = node.parent;
@@ -175,7 +172,7 @@ export function onExitCodeHits(file: string, text: string, firstLine: number): H
       const line = lineOf(source, name.getStart(source));
       hits.push(onExitHit(file, firstLine + line - 1, lines[line - 1] ?? ''));
     }
-    visitChildren(node, visit);
+    ts.forEachChild(node, visit);
   };
   visit(source);
   return hits;
@@ -184,9 +181,9 @@ export function onExitCodeHits(file: string, text: string, firstLine: number): H
 export function isMappingDataKey(node: ts.Node): boolean {
   const parent = node.parent;
   return (
-    isStringLiteral(node) &&
+    ts.isStringLiteral(node) &&
     node.text === ON_EXIT.word &&
-    isPropertyAssignment(parent) &&
+    ts.isPropertyAssignment(parent) &&
     parent.initializer === node &&
     MAPPING_DATA_KEYS.includes(identifierText(parent.name) ?? '')
   );

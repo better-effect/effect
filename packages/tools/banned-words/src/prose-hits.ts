@@ -13,29 +13,29 @@ function blank(part: string): string {
 }
 
 export function maskAllowed(text: string, word: BannedWord): string {
-  const withoutPhrases = word.allowedPhrases.reduce(
-    (masked, phrase) => masked.split(phrase.toLowerCase()).join(blank(phrase)),
-    text.toLowerCase(),
-  );
-  const withoutModules = withoutPhrases.replace(
+  let withoutPhrases = text.toLowerCase();
+  for (const phrase of word.allowedPhrases) {
+    withoutPhrases = withoutPhrases.split(phrase.toLowerCase()).join(blank(phrase));
+  }
+  const withoutModules = withoutPhrases.replaceAll(
     /(?:\b(?:import|export)\b[^'"]*?\bfrom\s+|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)(['"])([^'"]+)\1/g,
     (whole: string, _quote: string, specifier: string) =>
       specifier.startsWith('.') || specifier.startsWith(OWN_SCOPE) ? whole : blank(whole),
   );
-  return withoutModules.replace(/@[\w.~-]+\/[\w.~-]+/g, (name: string) =>
+  return withoutModules.replaceAll(/@[\w.~-]+\/[\w.~-]+/g, (name: string) =>
     name.startsWith(OWN_SCOPE) ? name : blank(name),
   );
 }
 
 export function proseHits(file: string, lines: readonly string[], firstLine: number): Hit[] {
   const hits: Hit[] = [];
-  lines.forEach((text, index) => {
+  for (const [index, text] of lines.entries()) {
     for (const word of PLAIN_WORDS) {
       if (maskAllowed(text, word).includes(word.word.toLowerCase())) {
         hits.push({ file, line: firstLine + index, word, source: text });
       }
     }
-  });
+  }
   return hits;
 }
 

@@ -1,34 +1,34 @@
 import type { Node } from '@oxlint/plugins';
 import { isEmitted } from '../../kit/emitted-names.ts';
-import { asRecord, isRecord, parentOf } from '../../kit/ast.ts';
+import { asRecord, isHostNode, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreExportOf, isFunctionNode } from '../../kit/core-ops.ts';
 import type { CoreNames } from '../../kit/core-ops.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { inGuardedBranch, isFailureValue } from '../../kit/failure-provenance.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** What the rule knows about one file: names of the failure classes it declares, and the bindings that tell Effect from core. */
 export interface FailureScope {
   readonly classes: ReadonlySet<string>;
-  /** The failure classes and the same-file type aliases whose every member is one of them (T-1596). */
+
   readonly types: ReadonlySet<string>;
   readonly bindings: ReadonlyMap<string, EffectBinding>;
   readonly names: CoreNames;
 }
 
 const NAMED_ERROR = 'NamedError';
-/** The old name of the factory; recognised for one release (DL-123). */
+
 const OLD_NAME = 'Tagged';
 
 function isEffectData(node: unknown, member: string, bindings: FailureScope['bindings']): boolean {
   if (!isRecord(node)) return false;
   if (node['type'] !== 'MemberExpression' && node['type'] !== 'Identifier') return false;
-  const used = resolveEffectMember(node as unknown as Node, bindings);
+  if (!isHostNode(node)) return false;
+  const used = resolveEffectMember(node, bindings);
   return used?.module === 'Data' && used.member === member;
 }
 
-/** True for a call of core `NamedError` (or `Tagged`), imported or written bare (a file that is not migrated yet has no import). */
 function isTaggedCall(callee: unknown, names: CoreNames): boolean {
   if (!isRecord(callee)) return false;
   if (
@@ -40,7 +40,6 @@ function isTaggedCall(callee: unknown, names: CoreNames): boolean {
   return exported === NAMED_ERROR || exported === OLD_NAME;
 }
 
-/** True when the class extends `Data.TaggedError(..)`, `Data.Error` or core `NamedError(..)` (with or without the trailing call). */
 export function isFailureClass(
   cls: NodeRecord,
   bindings: FailureScope['bindings'],
@@ -71,7 +70,6 @@ function classNameOf(cls: NodeRecord): string | undefined {
   return isRecord(id) && typeof id['name'] === 'string' ? id['name'] : undefined;
 }
 
-/** Name of a top-level `class X` / `export class X` that is a failure class, else undefined. */
 function declaredFailureName(
   statement: unknown,
   bindings: FailureScope['bindings'],
@@ -84,7 +82,6 @@ function declaredFailureName(
     : undefined;
 }
 
-/** Name of `const X = class extends ..` when the class expression is a failure class, else undefined. */
 function constFailureName(
   declarator: unknown,
   bindings: FailureScope['bindings'],
@@ -98,7 +95,6 @@ function constFailureName(
   return isFailureClass(init, bindings, names) ? id['name'] : undefined;
 }
 
-/** Names of the failure classes among the declarators of a (possibly exported) `const` statement. */
 function constFailureNames(
   statement: unknown,
   bindings: FailureScope['bindings'],
@@ -109,15 +105,12 @@ function constFailureNames(
       ? statement['declaration']
       : statement;
   if (!isRecord(inner) || inner['type'] !== 'VariableDeclaration') return [];
-  const declarations = Array.isArray(inner['declarations'])
-    ? (inner['declarations'] as readonly unknown[])
-    : [];
+  const declarations = Array.isArray(inner['declarations']) ? listOf(inner['declarations']) : [];
   return declarations
     .map((declarator) => constFailureName(declarator, bindings, names))
     .filter((name): name is string => name !== undefined);
 }
 
-/** Names of the failure classes declared at the top level of the file: `class X`, `export class X`, `const X = class ...`. */
 export function failureClassNames(
   program: Node,
   bindings: FailureScope['bindings'],
@@ -126,7 +119,7 @@ export function failureClassNames(
   const found = new Set<string>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return found;
-  for (const statement of body as readonly unknown[]) {
+  for (const statement of listOf(body)) {
     const declared = declaredFailureName(statement, bindings, names);
     if (declared !== undefined) found.add(declared);
     else for (const name of constFailureNames(statement, bindings, names)) found.add(name);
@@ -134,12 +127,10 @@ export function failureClassNames(
   return found;
 }
 
-/** True for an identifier node called `name`. */
 function isIdentifierNamed(node: unknown, name: string): boolean {
   return isRecord(node) && node['type'] === 'Identifier' && node['name'] === name;
 }
 
-/** True for `<name> instanceof C` where `C` is a failure class of the file. */
 function isInstanceOfClass(test: NodeRecord, name: string, scope: FailureScope): boolean {
   if (test['type'] !== 'BinaryExpression' || test['operator'] !== 'instanceof') return false;
   const { left, right } = test;
@@ -152,7 +143,6 @@ function isInstanceOfClass(test: NodeRecord, name: string, scope: FailureScope):
   );
 }
 
-/** True for `<name> instanceof C` where `C` is a failure class of the file; a `&&` chain counts. */
 function isInstanceTest(test: unknown, name: string, scope: FailureScope): boolean {
   if (!isRecord(test)) return false;
   if (test['type'] === 'LogicalExpression' && test['operator'] === '&&') {
@@ -161,40 +151,32 @@ function isInstanceTest(test: unknown, name: string, scope: FailureScope): boole
   return isInstanceOfClass(test, name, scope);
 }
 
-/** The first parameter of `fn` called `name`, if any. */
 function paramNamed(fn: NodeRecord, name: string): NodeRecord | undefined {
-  const params: readonly unknown[] = Array.isArray(fn['params'])
-    ? (fn['params'] as readonly unknown[])
-    : [];
+  const params: readonly unknown[] = Array.isArray(fn['params']) ? listOf(fn['params']) : [];
   for (const param of params) {
     if (isRecord(param) && param['name'] === name) return param;
   }
   return undefined;
 }
 
-/** Name of a plain type reference (`Type`, with or without type arguments), if `type` is one. */
 function referenceName(type: unknown): string | undefined {
   const typeName =
     isRecord(type) && type['type'] === 'TSTypeReference' ? type['typeName'] : undefined;
   return isRecord(typeName) && typeof typeName['name'] === 'string' ? typeName['name'] : undefined;
 }
 
-/** True when `type` is a failure type: a name in `known`, or a union whose members all are. */
 function isFailureType(type: unknown, known: ReadonlySet<string>): boolean {
   if (isRecord(type) && type['type'] === 'TSUnionType') {
-    const members: readonly unknown[] = Array.isArray(type['types'])
-      ? (type['types'] as readonly unknown[])
-      : [];
+    const members: readonly unknown[] = Array.isArray(type['types']) ? listOf(type['types']) : [];
     return members.length > 0 && members.every((member) => isFailureType(member, known));
   }
   const name = referenceName(type);
   return name !== undefined && known.has(name);
 }
 
-/** The `type X = ...` declarations at the top level of the file that have no type parameters. */
 function plainAliases(program: Node): readonly NodeRecord[] {
   const body = asRecord(program)['body'];
-  const statements: readonly unknown[] = Array.isArray(body) ? (body as readonly unknown[]) : [];
+  const statements: readonly unknown[] = Array.isArray(body) ? listOf(body) : [];
   const found: NodeRecord[] = [];
   for (const statement of statements) {
     const inner =
@@ -212,10 +194,6 @@ function plainAliases(program: Node): readonly NodeRecord[] {
   return found;
 }
 
-/**
- * Names of the failure classes plus the same-file type aliases that are unions of them (an alias of aliases counts,
- * in any order). An imported or generic alias is not seen through, so its name never joins.
- */
 export function failureTypeNames(program: Node, classes: ReadonlySet<string>): ReadonlySet<string> {
   const types = new Set(classes);
   const aliases = plainAliases(program);
@@ -234,12 +212,11 @@ export function failureTypeNames(program: Node, classes: ReadonlySet<string>): R
   return types;
 }
 
-/** The names of the `<T, U>` type parameters of `node`. */
 function typeParameterNames(node: NodeRecord): readonly string[] {
   const typeParameters = node['typeParameters'];
   const params = isRecord(typeParameters) ? typeParameters['params'] : undefined;
   const names: string[] = [];
-  for (const param of Array.isArray(params) ? (params as readonly unknown[]) : []) {
+  for (const param of Array.isArray(params) ? listOf(params) : []) {
     const name = isRecord(param) ? param['name'] : undefined;
     const id = isRecord(name) ? name['name'] : name;
     if (typeof id === 'string') names.push(id);
@@ -247,11 +224,10 @@ function typeParameterNames(node: NodeRecord): readonly string[] {
   return names;
 }
 
-/** The names of the local `type` and `interface` declarations directly in a block. */
 function declaredTypeNames(node: NodeRecord): readonly string[] {
   const body = node['type'] === 'BlockStatement' ? node['body'] : undefined;
   const names: string[] = [];
-  for (const statement of Array.isArray(body) ? (body as readonly unknown[]) : []) {
+  for (const statement of Array.isArray(body) ? listOf(body) : []) {
     if (!isRecord(statement)) continue;
     const id = statement['id'];
     const declares =
@@ -262,7 +238,6 @@ function declaredTypeNames(node: NodeRecord): readonly string[] {
   return names;
 }
 
-/** Type names declared below the top level of the file (local aliases, interfaces, type parameters) that enclose `node`. */
 function localTypeNames(node: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   let ancestor = parentOf(node);
@@ -275,7 +250,6 @@ function localTypeNames(node: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-/** True when the type annotation of `param` is a failure type of the file; a local type of the same name hides it. */
 function isAnnotatedFailure(param: NodeRecord, scope: FailureScope): boolean {
   const annotation = param['typeAnnotation'];
   if (!isRecord(annotation)) return false;
@@ -284,7 +258,6 @@ function isAnnotatedFailure(param: NodeRecord, scope: FailureScope): boolean {
   return isFailureType(annotation['typeAnnotation'], known);
 }
 
-/** True when the first parameter named `name` that encloses `node` is annotated with a failure class, a union of them or an alias of one (T-1596). */
 function isAnnotatedParam(node: NodeRecord, name: string, scope: FailureScope): boolean {
   let ancestor = parentOf(node);
   while (ancestor !== undefined) {
@@ -295,7 +268,6 @@ function isAnnotatedParam(node: NodeRecord, name: string, scope: FailureScope): 
   return false;
 }
 
-/** True for `this` read in an instance method (or accessor, or arrow inside one) of a failure class of the file. */
 function isFailureThis(node: NodeRecord, scope: FailureScope): boolean {
   let ancestor = parentOf(node);
   while (ancestor !== undefined) {
@@ -313,7 +285,6 @@ function isFailureThis(node: NodeRecord, scope: FailureScope): boolean {
   return false;
 }
 
-/** True when `object` is certain to be an error of a failure class declared in this file. */
 function isSameFileFailure(object: NodeRecord, scope: FailureScope): boolean {
   if (object['type'] === 'ThisExpression') return isFailureThis(object, scope);
   if (object['type'] !== 'Identifier' || typeof object['name'] !== 'string') return false;
@@ -324,7 +295,6 @@ function isSameFileFailure(object: NodeRecord, scope: FailureScope): boolean {
   );
 }
 
-/** True when `object` is certain to be a failure value: same-file failure class instance, `recover` handler parameter or `.error` of a failed outcome. */
 export function isProvenFailure(object: unknown, scope: FailureScope): boolean {
   return (
     isRecord(object) && (isFailureValue(object, scope.names) || isSameFileFailure(object, scope))

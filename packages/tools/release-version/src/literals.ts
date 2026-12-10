@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/kernel';
+import { writeFile } from '@better-effect/tools-io';
 import path from 'node:path';
-import { writeFileBytes } from './airlocks/file-system.ts';
 import { LITERAL_SITES, RECORD_ENTRY_SOURCE } from './constants.ts';
 import type { LiteralSite, VersionConstant } from './constants.ts';
 import { fail } from './errors.ts';
@@ -70,7 +70,7 @@ export function syncVersionConstants(root: string, version: string): Step<readon
     .map(({ site, text, rewrite }) => ({ file: site.file, text, next: rewrite(version) }))
     .filter((change) => change.next !== change.text);
   for (const change of changes) {
-    const written = writeFileBytes(path.join(root, change.file), change.next);
+    const written = writeFile(path.join(root, change.file), change.next);
     if (written.kind !== 'ok') return written;
   }
   return ok(changes.map((change) => change.file));

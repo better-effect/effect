@@ -1,5 +1,5 @@
 import type { Reference, SourceCode } from '@oxlint/plugins';
-import { asNode, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
@@ -18,7 +18,8 @@ import {
   stringValue,
   useAt,
 } from './support.ts';
-import type { DeclaredNode, Finding } from './support.ts';
+import type { Finding } from './support.ts';
+import { declaredVariablesAt } from '../../kit/node-guards.ts';
 
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
@@ -27,7 +28,7 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceIds = Array<{ readonly identifier: NodeRecord }>;
+export type ReferenceIds = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 
@@ -74,9 +75,9 @@ function scanDeclaration(
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
   for (const specifier of specifiers) {
-    const references = sourceCode
-      .getDeclaredVariables(specifier as unknown as DeclaredNode)
-      .flatMap((variable) => variable.references);
+    const references = declaredVariablesAt(sourceCode, specifier).flatMap(
+      (variable) => variable.references,
+    );
     const bareAndDead = references.length === 0 && isBareImport(specifier, source);
     const finding = bareAndDead ? undefined : shapeFinding(specifier, source);
     if (finding !== undefined) {
@@ -85,7 +86,8 @@ function scanDeclaration(
     }
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
-      referenceIds.push({ identifier: reference.identifier as unknown as NodeRecord });
+      if (!isHostNode(reference.identifier)) continue;
+      referenceIds.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
@@ -141,7 +143,8 @@ export function scanUnresolved(
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
   for (const reference of through) {
-    const identifier = reference.identifier as unknown as NodeRecord;
+    if (!isHostNode(reference.identifier)) continue;
+    const identifier = asRecord(reference.identifier);
     const name = String(identifier['name']);
     if (RETIRED.has(name)) {
       findings.push({

@@ -24,7 +24,7 @@ export function parseErrors(text: string): readonly string[] {
 export function locate(text: string, needle: string): { line: number; column: number } {
   const index = text.indexOf(needle);
   const before = text.slice(0, index).split('\n');
-  return { line: before.length, column: (before[before.length - 1] ?? '').length + 1 };
+  return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
 }
 
 export function diagnostic(

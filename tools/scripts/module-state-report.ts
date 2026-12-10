@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -192,7 +192,7 @@ const program = (argv: readonly string[]): Op<number, ReportFailure> =>
   op<{ errors: ReportFailure }>('module-state-report')(async (ctx) => {
     const result = await execute(argv);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(argv: readonly string[]): Promise<number> {

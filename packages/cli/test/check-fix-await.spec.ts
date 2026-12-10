@@ -20,7 +20,7 @@ afterAll(cleanupProjects);
 const FILE = 'test/a.spec.ts';
 const NO_FIXES = 'check --fix: no mechanical fixes';
 
-const MECHANICAL: ReadonlyArray<readonly [string, string, string]> = [
+const MECHANICAL: readonly (readonly [string, string, string])[] = [
   ['CFR-01', 'async () => 1', 'async () => Promise.resolve(1)'],
   ['CFR-01', "async () => 'v'", "async () => Promise.resolve('v')"],
   ['CFR-01', 'async () => true', 'async () => Promise.resolve(true)'],
@@ -51,7 +51,7 @@ const MECHANICAL: ReadonlyArray<readonly [string, string, string]> = [
   ['CFR-05', 'async (a = make()) => 1', 'async (a = make()) => Promise.resolve(1)'],
 ];
 
-const LEFT: ReadonlyArray<readonly [string, string, string]> = [
+const LEFT: readonly (readonly [string, string, string])[] = [
   ['CFR-07', 'async () => { throw bug; }', LEFT_NOT_A_SINGLE_RETURN],
   ['CFR-07', 'async () => { const x = 1; return x; }', LEFT_NOT_A_SINGLE_RETURN],
   ['CFR-07', 'async () => { if (flag) { return 1; } return 2; }', LEFT_NOT_A_SINGLE_RETURN],
@@ -78,7 +78,7 @@ const LEFT: ReadonlyArray<readonly [string, string, string]> = [
   ['CFR-09', 'async function () { return 1; }', LEFT_NOT_AN_ARROW],
 ];
 
-const NOT_A_SITE: ReadonlyArray<readonly [string, string]> = [
+const NOT_A_SITE: readonly (readonly [string, string])[] = [
   ['CFR-06', 'async () => {}'],
   ['CFR-10', 'async () => { await make(); }'],
   ['CFR-10', 'async () => Promise.resolve(1)'],

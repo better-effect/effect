@@ -33,6 +33,7 @@ export type GeneratedModuleId =
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
   | 'src/migrated/log.ts'
+  | 'src/migrated/hash-ring.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
   | 'airlocks/http.ts'
@@ -40,6 +41,8 @@ export type GeneratedModuleId =
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
+  | 'airlocks/kysely.ts'
+  | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts';
 
 export interface GeneratedFile {

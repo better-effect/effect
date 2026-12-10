@@ -1,7 +1,9 @@
 import {
+  isBoolean,
   isNonNegativeFinite,
   isNonNegativeInteger,
   isNonNegativeSafeInteger,
+  isString,
   propertyOf,
 } from './guards.ts';
 import { panic } from './panic.ts';
@@ -28,13 +30,13 @@ const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
-type AirlockPolicyInfo<E> = {
+interface AirlockPolicyInfo<E> {
   readonly attempt: number;
   readonly elapsed: number;
   readonly startedAt: number;
   readonly random: () => number;
   readonly error: E;
-};
+}
 
 type AirlockSpacing<E> =
   | { readonly delay?: number; readonly policy?: never }
@@ -61,7 +63,8 @@ interface RetryRules<E> {
   readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
 }
 
-export const isTransient = (failure: unknown): boolean => propertyOf(failure, 'transient') === true;
+export const isTransient = (failure: unknown): boolean =>
+  propertyOf(failure, 'transient', isBoolean) === true;
 
 export type Airlock<E> = <A>(call: (signal: AbortSignal) => PromiseLike<A> | A) => Op<A, E>;
 
@@ -92,7 +95,7 @@ function selects<E>(choice: RetryChoice<E>, error: E): boolean | PromiseLike<boo
   if (choice === false) return false;
   if (typeof choice === 'function') return choice(error);
   const tags: readonly unknown[] = typeof choice === 'string' ? [choice] : choice;
-  return tags.includes(propertyOf(error, 'name'));
+  return tags.includes(propertyOf(error, 'name', isString));
 }
 
 function backoffWait(attempt: number, random: () => number): number {
@@ -174,11 +177,11 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
         let value: A;
         try {
           value = await call(signal);
-        } catch (thrown) {
-          if (isAbortEcho(thrown, signal)) {
+        } catch (error_) {
+          if (isAbortEcho(error_, signal)) {
             return panic(signal.reason);
           }
-          const error = classify(thrown);
+          const error = classify(error_);
           if (await waitedForRetry(rules, current, attempt, error)) continue;
           if (isAborted(signal)) {
             reportEnding(ctx, { kind: 'failure', value: error, errors: [signal.reason] });

@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { nameOfDeclaration } from '../airlocks/ts-nodes.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
 import { entryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
@@ -224,7 +223,7 @@ function walkSignature(walk: Walk, signature: ts.Signature, spot: Spot): void {
 
 function placeOf(walk: Walk, declaration: ts.Declaration): Pick<Spot, 'file' | 'line'> {
   const source = declaration.getSourceFile();
-  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
   return {
     file: relativeFile(walk.root, source.fileName),
     line: source.getLineAndCharacterOfPosition(start).line + 1,

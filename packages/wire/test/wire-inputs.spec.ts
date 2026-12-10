@@ -308,7 +308,7 @@ function expectRetired(id: string, name: string): void {
 }
 
 interface Db {
-  query(sql: string): number;
+  query: (sql: string) => number;
 }
 
 interface AppDeps {

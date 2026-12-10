@@ -17,6 +17,7 @@
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/.husky/*",
         "{workspaceRoot}/.changeset/**/*",
+        "{workspaceRoot}/.gitattributes",
         "{workspaceRoot}/.github/workflows/**/*",
         "{workspaceRoot}/**/tsconfig*.json",
         "{workspaceRoot}/eslint.config.ts",
@@ -112,7 +113,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-changeset.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-changeset.ts"
       }
     },
     "api-parameter-names": {
@@ -168,7 +169,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/pr-size.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"
       }
     },
     "generated-paths": {
@@ -192,6 +193,14 @@
         "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
       }
     },
+    "doc-pages": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/doc-pages.ts"
+      }
+    },
     "vocabulary": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,
@@ -211,7 +220,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/changed-lint.ts --base origin/main"
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
       }
     },
     "lint-rule-rows": {

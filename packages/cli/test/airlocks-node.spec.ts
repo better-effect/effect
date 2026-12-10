@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/core';
+import { causeOf, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import {
@@ -13,6 +13,7 @@ import {
   entryExistsOp,
   entryKindOp,
   execOp,
+  existsOp,
   linkOp,
   listOp,
   nodeClock,
@@ -231,15 +232,47 @@ describe('airlocks/node: exceptional calls', () => {
   });
 });
 
+describe('airlocks/node: exists', () => {
+  it('[ACL-20] exists is true for a file and false for a missing path and for a path under a file', async () => {
+    const { folder, file } = await scratchFile();
+
+    await expect(nodeFs.exists(file)).resolves.toBe(true);
+    await expect(nodeFs.exists(join(folder, 'absent'))).resolves.toBe(false);
+    await expect(nodeFs.exists(join(file, 'below'))).resolves.toBe(false);
+    await expect(run(existsOp(join(file, 'below')))).resolves.toStrictEqual(okWith(false));
+  });
+
+  it('[ACL-21] exists rejects with a NodeFsError for a symlink loop, not false', async () => {
+    const folder = await scratch();
+    const first = join(folder, 'first');
+    await symlink('second', first);
+    await symlink('first', join(folder, 'second'));
+
+    const caught = await attempt(async () => nodeFs.exists(first));
+
+    const error = caught.kind === 'ok' ? undefined : causeOf(caught);
+    expect(error).toBeInstanceOf(NodeFsError);
+    expect(error).toMatchObject({ operation: 'exists', path: first, code: 'ELOOP' });
+    expect((await fsFailure(existsOp(first)))?.code).toBe('ELOOP');
+  });
+
+  it('[ACL-26] exists of a name that is too long is a failure, not false', async () => {
+    const path = join(await scratch(), LONG_NAME);
+
+    expect((await fsFailure(existsOp(path)))?.code).toBe('ENAMETOOLONG');
+  });
+});
+
 describe('airlocks/node: the ports keep their behaviour', () => {
-  it('[AN-16] [regression] nodeFs.readText of a missing file rejects with the Node error', async () => {
+  it('[ACL-22] nodeFs.readText of a missing file rejects with a NodeFsError that keeps the Node error as its cause', async () => {
     const path = join(await scratch(), 'absent.txt');
 
     const caught = await attempt(async () => nodeFs.readText(path));
 
-    const error = caught.ok ? undefined : caught.error;
-    expect(error).toMatchObject({ code: 'ENOENT', path });
-    expect(error).not.toBeInstanceOf(NodeFsError);
+    const error = caught.kind === 'ok' ? undefined : causeOf(caught);
+    expect(error).toBeInstanceOf(NodeFsError);
+    expect(error).toMatchObject({ operation: 'readText', path, code: 'ENOENT' });
+    expect(error).toMatchObject({ cause: { code: 'ENOENT', path } });
   });
 
   it(
@@ -254,14 +287,17 @@ describe('airlocks/node: the ports keep their behaviour', () => {
     CHILD_NODE_TIMEOUT_MS,
   );
 
-  it('[AN-18] [regression] nodeExec.run with a NUL byte rejects with the Node TypeError', async () => {
+  it('[ACL-23] nodeExec.run with a NUL byte rejects with a NodeProcessError that keeps the Node TypeError', async () => {
     const folder = await scratch();
 
     const caught = await attempt(async () => nodeExec.run(NUL_COMMAND, [], folder));
 
-    const error = caught.ok ? undefined : caught.error;
-    expect(error).toBeInstanceOf(TypeError);
-    expect(error).toMatchObject({ code: 'ERR_INVALID_ARG_VALUE' });
+    const error = caught.kind === 'ok' ? undefined : causeOf(caught);
+    expect(error).toBeInstanceOf(NodeProcessError);
+    expect(error).toMatchObject({ command: NUL_COMMAND });
+    const cause = error instanceof NodeProcessError ? error.cause : undefined;
+    expect(cause).toBeInstanceOf(TypeError);
+    expect(cause).toMatchObject({ code: 'ERR_INVALID_ARG_VALUE' });
   });
 
   it('[AN-19] the Node calls live only in the border folder: src/node-ports.ts is gone', () => {
