@@ -14,6 +14,9 @@ import type {
 } from './api-map-model.ts';
 import { countRows, counts } from './api-map-report.ts';
 
+const tableRow = (cells: readonly string[]): string =>
+  `|${cells.map((text) => ` ${cell(text)} |`).join('')}`;
+
 const hasFromEffect = (migration: Migration): boolean =>
   migration.upgrade.length > 0 || migration.docs.length > 0;
 
@@ -60,8 +63,8 @@ const REPLACES_SHOWN = 4;
 const USES_SHOWN = 12;
 
 const refLink = (ref: EffectRef, fromDir: string, root: string): string => {
-  const target = path.relative(fromDir, path.join(root, ref.page.split('#')[0] ?? ''));
-  return link(`\`${ref.label}\``, `${target}#${ref.page.split('#')[1] ?? ''}`);
+  const relative = path.relative(fromDir, path.join(root, ref.page.split('#')[0] ?? ''));
+  return link(`\`${ref.label}\``, `${relative}#${ref.page.split('#')[1] ?? ''}`);
 };
 
 export function refsOf(
@@ -116,7 +119,7 @@ function renderRow(row: Row, report: PackageReport, root: string, migration: Mig
     decisionLinks(row.tracking.decisions),
     notes,
   ];
-  return cells.map(cell).reduce((line, text) => `${line} ${text} |`, '|');
+  return tableRow(cells);
 }
 
 const KIND_GROUPS: readonly (readonly [ExportKind, string])[] = [
@@ -208,7 +211,7 @@ function fromEffectSection(report: PackageReport, root: string, migration: Migra
     '| Export | Becomes (Effect exports) | Used in the replacement of |',
     '| --- | --- | --- |',
     ...rows.map((row) =>
-      [
+      tableRow([
         row.name,
         join(
           row.refs.filter((ref) => ref.primary),
@@ -218,9 +221,7 @@ function fromEffectSection(report: PackageReport, root: string, migration: Migra
           row.refs.filter((ref) => !ref.primary),
           USES_SHOWN,
         ),
-      ]
-        .map(cell)
-        .reduce((line, text) => `${line} ${text} |`, '|'),
+      ]),
     ),
   ];
 }

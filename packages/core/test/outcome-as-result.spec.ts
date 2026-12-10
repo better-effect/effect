@@ -178,7 +178,7 @@ describe('core/outcome', () => {
     expect(failure.name).toBe('NotFound');
     expect(failure.resource).toBe('/test');
     const recovered = recover(source, {
-      NotFound: (e) => 'caught: ' + e.resource,
+      NotFound: (e) => `caught: ${e.resource}`,
     });
     expect(await run(recovered)).toStrictEqual({
       kind: 'ok',

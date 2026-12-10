@@ -2,7 +2,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFile, trackedFiles } from './airlocks/api-report-io.ts';
 import type { ApiReportUsageError } from './api-report-error.ts';
 import {
   CHECK_TARGET,
@@ -15,7 +14,9 @@ import {
   isRecord,
   posix,
   projectRootOf,
+  readJsonFile,
   reportPathOf,
+  trackedFiles,
 } from './api-report-settings.ts';
 import type { JsonRecord } from './api-report-settings.ts';
 

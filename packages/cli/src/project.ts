@@ -26,12 +26,12 @@ export async function readPackageJson(
   const parsed = await attempt(async (): Promise<unknown> =>
     JSON.parse(await ports.fs.readText(join(cwd, 'package.json'))),
   );
-  return parsed.ok && isRecord(parsed.value) ? parsed.value : {};
+  return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
 }
 
 export async function bundlerEntriesOf(cwd: string, ports: Ports): Promise<readonly string[]> {
   const entries = await attempt(async () => readEntries({ path: cwd, gitSha: '' }, ports));
-  return entries.ok ? Object.values(entries.value) : [];
+  return entries.kind === 'ok' ? Object.values(entries.value) : [];
 }
 
 export async function loadProject(
@@ -66,7 +66,7 @@ async function walk(
   into: string[],
 ): Promise<void> {
   const listed = await attempt(async () => ports.fs.list(dir));
-  if (!listed.ok) return;
+  if (listed.kind !== 'ok') return;
   for (const name of [...listed.value].toSorted()) {
     if (name.startsWith('.') || SKIPPED_DIRECTORIES.has(name)) continue;
     const path = relative === '' ? name : posix.join(relative, name);
@@ -98,7 +98,7 @@ export async function listMarkdownFiles(cwd: string, ports: Ports): Promise<read
 
 async function readOrEmpty(ports: Ports, path: string): Promise<string> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok ? read.value : '';
+  return read.kind === 'ok' ? read.value : '';
 }
 
 function effectImports(): RegExp {

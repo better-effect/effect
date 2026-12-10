@@ -156,7 +156,7 @@ function depsType(analysis: EntryAnalysis): string {
   }
   const lines = analysis.graph.factories.map((node) => {
     const map = owner.get(node.key) ?? '';
-    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replace(/"/g, "'")}]>>;`;
+    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replaceAll('"', "'")}]>>;`;
   });
   return `type AppDeps = {\n${lines.join('\n')}\n};`;
 }

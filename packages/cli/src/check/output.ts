@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
@@ -87,8 +88,8 @@ export async function writeOutputFile(
   text: string,
 ): Promise<string | undefined> {
   const written = await attempt(async () => writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text));
-  if (written.ok) return undefined;
-  return errorMessage(written.error);
+  if (written.kind === 'ok') return undefined;
+  return errorMessage(causeOf(written));
 }
 
 export function writeWarningLines(reason: string | undefined): readonly string[] {

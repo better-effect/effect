@@ -1,5 +1,4 @@
-import { NamedError, panic } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
+import { NamedError, panic, settleSync } from '@better-effect/core';
 import { entryPath } from '../airlocks/process.ts';
 import type { check } from '../check.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
@@ -82,11 +81,11 @@ export const childCheck: typeof check = async (project, options, ports) => {
   });
   const detail = output.stderr.trim();
   if (output.code !== 0 && output.code !== 1) return failed(output.code, detail);
-  const parsed = await attempt(() => {
+  const parsed = settleSync(() => {
     const value: unknown = JSON.parse(output.stdout);
     return value;
   });
-  const report = parsed.ok ? reportOf(parsed.value) : undefined;
+  const report = parsed.kind === 'ok' ? reportOf(parsed.value) : undefined;
   if (report === undefined) {
     return failed(output.code, detail === '' ? NOT_FINDINGS_DETAIL : detail);
   }

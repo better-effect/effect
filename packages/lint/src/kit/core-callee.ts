@@ -7,14 +7,21 @@ import {
   contextAccessOf,
   coreNames,
   coreNamespaces,
+  isAirlockCallback,
   isContextCallee,
+  isOpBody,
+  isOpBuild,
   opBodyAt,
 } from './core-ops.ts';
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
 
 export type CoreCallee = (callee: unknown) => string | undefined;
 
-type DefinitionOf = { readonly type?: unknown; readonly node?: unknown };
+interface DefinitionOf {
+  readonly type?: unknown;
+  readonly node?: unknown;
+  readonly name?: unknown;
+}
 
 export type ScopeVariable = Scope['variables'][number];
 
@@ -30,6 +37,18 @@ const firstDefinition = (variable: ScopeVariable): DefinitionOf | undefined => v
 
 const isImport = (variable: ScopeVariable): boolean =>
   firstDefinition(variable)?.type === 'ImportBinding';
+
+function importedExport(
+  sourceCode: SourceCode,
+  node: NodeRecord,
+  names: CoreNames,
+): string | undefined {
+  if (node['type'] !== 'Identifier') return undefined;
+  const name = String(node['name']);
+  const variable = visibleVariable(scopeOf(sourceCode, node), name);
+  if (variable === undefined || !isImport(variable)) return undefined;
+  return names.get(name);
+}
 
 export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
   let current = scope;
@@ -85,10 +104,59 @@ function isCoreBuilder(sourceCode: SourceCode, fn: NodeRecord, names: CoreNames)
   const call = parentOf(fn);
   const factory = call?.['callee'];
   const root = isRecord(factory) ? factory['callee'] : undefined;
-  if (!isRecord(root) || root['type'] !== 'Identifier') return false;
-  const name = String(root['name']);
-  const variable = visibleVariable(scopeOf(sourceCode, root), name);
-  return variable !== undefined && isImport(variable) && names.get(name) === 'op';
+  return isRecord(root) && importedExport(sourceCode, root, names) === 'op';
+}
+
+export function isImportedOpBuild(
+  sourceCode: SourceCode,
+  node: NodeRecord,
+  names: CoreNames,
+): boolean {
+  if (!isOpBuild(node, names)) return false;
+  const factory = node['callee'];
+  const root = isRecord(factory) ? factory['callee'] : undefined;
+  return isRecord(root) && importedExport(sourceCode, root, names) !== undefined;
+}
+
+export function isImportedOpBody(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+): boolean {
+  return isOpBody(fn, names) && isCoreBuilder(sourceCode, fn, names);
+}
+
+function initializedWithAirlock(
+  sourceCode: SourceCode,
+  callee: NodeRecord,
+  names: CoreNames,
+): boolean {
+  const variable = visibleVariable(scopeOf(sourceCode, callee), String(callee['name']));
+  const declarator = variable === undefined ? undefined : firstDefinition(variable);
+  if (declarator?.type !== 'Variable' || !isRecord(declarator.node)) return false;
+  const init = declarator.node['init'];
+  if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
+  const root = init['callee'];
+  return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
+}
+
+function resolvesToAirlock(sourceCode: SourceCode, callee: NodeRecord, names: CoreNames): boolean {
+  if (callee['type'] === 'CallExpression') {
+    const root = callee['callee'];
+    return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
+  }
+  return callee['type'] === 'Identifier' && initializedWithAirlock(sourceCode, callee, names);
+}
+
+export function isImportedAirlockCallback(
+  sourceCode: SourceCode,
+  fn: NodeRecord,
+  names: CoreNames,
+  wrappers: ReadonlySet<string>,
+): boolean {
+  if (!isAirlockCallback(fn, names, wrappers)) return false;
+  const callee = parentOf(fn)?.['callee'];
+  return isRecord(callee) && resolvesToAirlock(sourceCode, callee, names);
 }
 
 function isOwnParameter(
@@ -196,6 +264,18 @@ function replacesUse(variable: ScopeVariable): boolean {
   });
 }
 
+function writtenApartFromDeclaration(variable: ScopeVariable): boolean {
+  const declared = firstDefinition(variable)?.name;
+  const declaredRange = isRecord(declared) ? rangeOf(declared) : undefined;
+  return variable.references.some((reference) => {
+    if (!reference.isWrite()) return false;
+    const identifier = reference.identifier;
+    if (declaredRange === undefined || !isRecord(identifier)) return true;
+    const [start, end] = rangeOf(identifier);
+    return start !== declaredRange[0] || end !== declaredRange[1];
+  });
+}
+
 export function stableOpContext(
   sourceCode: SourceCode,
   node: NodeRecord,
@@ -204,9 +284,7 @@ export function stableOpContext(
   const bound = boundOpContext(sourceCode, node, names);
   if (bound === undefined) return undefined;
   const variable = visibleVariable(scopeOf(sourceCode, node), bound.access.name);
-  if (variable === undefined || variable.references.some((reference) => reference.isWrite())) {
-    return undefined;
-  }
+  if (variable === undefined || writtenApartFromDeclaration(variable)) return undefined;
   return bound.access.kind === 'member' && replacesUse(variable) ? undefined : bound;
 }
 
@@ -228,10 +306,6 @@ function importedResultExport(
   callee: NodeRecord,
   names: CoreNames,
 ): string | undefined {
-  if (callee['type'] !== 'Identifier') return undefined;
-  const name = String(callee['name']);
-  const variable = visibleVariable(scopeOf(sourceCode, callee), name);
-  const exported = names.get(name);
-  const owned = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
-  return owned && variable !== undefined && isImport(variable) ? exported : undefined;
+  const exported = importedExport(sourceCode, callee, names);
+  return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported) ? exported : undefined;
 }

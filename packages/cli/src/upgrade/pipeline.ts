@@ -1,4 +1,4 @@
-import { panic } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import type { check } from '../check.ts';
@@ -206,8 +206,8 @@ async function startPolish(
   call: () => ReturnType<UpgradeStages['polish']>,
 ): Promise<PolishOutcome | undefined> {
   const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  const failure = outcome.error;
+  if (outcome.kind === 'ok') return outcome.value;
+  const failure = causeOf(outcome);
   if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
   run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
   return undefined;
@@ -283,12 +283,12 @@ async function harnessStage(run: Run): Promise<void> {
       run.ports,
     ),
   );
-  if (outcome.ok) {
+  if (outcome.kind === 'ok') {
     run.harness = outcome.value;
     run.results.push(outcome.value.exitCode);
     return;
   }
-  const cause = outcome.error;
+  const cause = causeOf(outcome);
   run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
   run.notes.push(`harness: ${errorMessage(cause)}`);
 }
@@ -345,6 +345,6 @@ export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
   run.notes.push(errorMessage(cause));
   await attempt(async () => formatChanged(run));
   const written = await attempt(async () => writeRecord(run, code));
-  if (written.ok) await attempt(async () => formatRecord(run));
+  if (written.kind === 'ok') await attempt(async () => formatRecord(run));
   return code;
 }

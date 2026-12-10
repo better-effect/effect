@@ -5,20 +5,22 @@ import {
   descendantNodes,
   identifierName,
   isMemberPropertyName,
+  isNode,
   isPlainPropertyKey,
   isRecord,
+  nodesOf,
   parentOf,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { withOpName } from '../../kit/op-naming.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 interface Edit {
   readonly range: readonly [number, number];
   readonly text: string;
 }
 
-/** Concrete suggestion: the span it replaces and the text that replaces it. */
 export interface RetryOnValueFix {
   readonly range: readonly [number, number];
   readonly text: string;
@@ -30,7 +32,6 @@ function isCallOf(node: unknown, name: string): node is NodeRecord {
   );
 }
 
-/** Like `isCallOf` for a better-effect export a fixer wrote, under its alias when the file declares the name itself. */
 function isEmittedCallOf(node: unknown, name: string): node is NodeRecord {
   return (
     isRecord(node) &&
@@ -39,21 +40,19 @@ function isEmittedCallOf(node: unknown, name: string): node is NodeRecord {
   );
 }
 
-/** True for the property `retryOnError: () => true` that the migration writes: it filters nothing, so it goes. */
 function isRetryAll(property: NodeRecord): boolean {
   const value = property['value'];
   return (
     identifierName(property['key']) === 'retryOnError' &&
     isRecord(value) &&
     value['type'] === 'ArrowFunctionExpression' &&
-    (value['params'] as readonly unknown[]).length === 0 &&
+    listOf(value['params']).length === 0 &&
     isRecord(value['body']) &&
     value['body']['type'] === 'Literal' &&
     value['body']['value'] === true
   );
 }
 
-/** Parts of `recover(retry(A, opts), { T: (e) => e.F })`. */
 interface RecoverOverRetry {
   readonly retryCall: NodeRecord;
   readonly operand: string;
@@ -62,11 +61,10 @@ interface RecoverOverRetry {
   readonly handler: NodeRecord;
 }
 
-/** The tag and arrow handler of a handlers object with exactly one entry; undefined otherwise. */
 function soleHandler(
   handlers: NodeRecord,
 ): { readonly tag: string; readonly handler: NodeRecord } | undefined {
-  const properties = handlers['properties'] as readonly NodeRecord[];
+  const properties = nodesOf(handlers['properties']);
   const only = properties.length === 1 ? properties[0] : undefined;
   const tag = identifierName(only?.['key']);
   const handler = only?.['value'];
@@ -76,10 +74,9 @@ function soleHandler(
   return { tag, handler };
 }
 
-/** Parts of `recover(retry(A, opts), { T: (e) => e.F })`, or undefined when the call has another shape. */
 export function recoverOverRetry(node: NodeRecord): RecoverOverRetry | undefined {
   if (!isEmittedCallOf(node, 'recover')) return undefined;
-  const [inner, handlers] = node['arguments'] as readonly NodeRecord[];
+  const [inner, handlers] = nodesOf(node['arguments']);
   if (
     !isEmittedCallOf(inner, 'retry') ||
     !isRecord(handlers) ||
@@ -87,7 +84,7 @@ export function recoverOverRetry(node: NodeRecord): RecoverOverRetry | undefined
   ) {
     return undefined;
   }
-  const [operandNode, options] = inner['arguments'] as readonly NodeRecord[];
+  const [operandNode, options] = nodesOf(inner['arguments']);
   const operand = identifierName(operandNode);
   const sole = soleHandler(handlers);
   if (operand === undefined || options === undefined || sole === undefined) return undefined;
@@ -107,7 +104,6 @@ function unwrapExport(statement: NodeRecord): NodeRecord {
     : statement;
 }
 
-/** True when the statement declares or re-exports its class for other modules. */
 function isExportedDeclaration(statement: NodeRecord): boolean {
   return (
     statement['type'] === 'ExportNamedDeclaration' ||
@@ -117,7 +113,6 @@ function isExportedDeclaration(statement: NodeRecord): boolean {
 
 type UseRole = 'declaration' | 'guarded-new' | 'handler-key' | 'type';
 
-/** Role of one identifier use of the error class, or undefined for a use the rewrite cannot account for. */
 function roleOf(
   use: NodeRecord,
   classNode: NodeRecord | undefined,
@@ -132,14 +127,12 @@ function roleOf(
   return undefined;
 }
 
-/** Range of the whole source lines covered by `[start, end)`, including the trailing newline. */
 function wholeLines(text: string, start: number, end: number): readonly [number, number] {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
   const newline = text.indexOf('\n', end);
   return [lineStart, newline === -1 ? text.length : newline + 1];
 }
 
-/** What the rewrite removes or keeps, for telling the uses of the error class apart. */
 interface UseScope {
   readonly classNode: NodeRecord | undefined;
   readonly constructed: NodeRecord;
@@ -147,10 +140,8 @@ interface UseScope {
   readonly removedSpec: readonly [number, number];
 }
 
-/** How one identifier with the class name fares: `unsafe` blocks the rewrite, `kept` keeps the class, `covered` is fine. */
 type UseVerdict = 'unsafe' | 'kept' | 'covered';
 
-/** True when a use lies outside the removed `op<...>` spec. */
 function isOutside(use: NodeRecord, removedSpec: readonly [number, number]): boolean {
   const [start, end] = rangeOf(use);
   return start < removedSpec[0] || end > removedSpec[1];
@@ -166,12 +157,6 @@ function useVerdict(use: NodeRecord, scope: UseScope): UseVerdict {
   return role === 'type' && isOutside(use, scope.removedSpec) ? 'kept' : 'covered';
 }
 
-/**
- * Classifies every use of the error class by role. The rewrite removes the declaration (when nothing else
- * refers to the class), the type argument of `op<...>`, the guarded `new` and the `recover` handler key; any
- * other value use, a second construction or an export makes the rewrite unsafe (undefined). Type references
- * outside the removed `op<...>` spec stay valid, so the class is kept (`remaining`).
- */
 function classifyUses(
   program: NodeRecord,
   recover: RecoverOverRetry,
@@ -195,7 +180,6 @@ function classifyUses(
   return { remaining };
 }
 
-/** The pattern's op: its top-level class and the call that builds it, the `op<...>()` callee, body and guard. */
 interface OpPattern {
   readonly classNode: NodeRecord | undefined;
   readonly outerCall: NodeRecord;
@@ -207,12 +191,11 @@ interface OpPattern {
   readonly test: NodeRecord;
 }
 
-/** The top-level error class (unexported) and the call that initialises the op const; undefined otherwise. */
 function opSiteOf(
   program: NodeRecord,
   recover: RecoverOverRetry,
 ): Pick<OpPattern, 'classNode' | 'outerCall'> | undefined {
-  const topLevel = program['body'] as readonly NodeRecord[];
+  const topLevel = nodesOf(program['body']);
   const statements = topLevel.map(unwrapExport);
   const classNode = statements.find(
     (statement) =>
@@ -220,7 +203,7 @@ function opSiteOf(
   );
   const opDeclarator = statements
     .filter((statement) => statement['type'] === 'VariableDeclaration')
-    .flatMap((statement) => statement['declarations'] as readonly NodeRecord[])
+    .flatMap((statement) => nodesOf(statement['declarations']))
     .find((declarator) => identifierName(declarator['id']) === recover.operand);
   const outerCall = opDeclarator?.['init'];
   if (!isRecord(outerCall) || outerCall['type'] !== 'CallExpression') return undefined;
@@ -230,21 +213,22 @@ function opSiteOf(
   return exported ? undefined : { classNode, outerCall };
 }
 
-/** The `{ fail }` parameter when it is the only parameter of the op body; undefined otherwise. */
 function failParameter(body: NodeRecord): NodeRecord | undefined {
-  const params = body['params'] as readonly NodeRecord[];
+  const params = nodesOf(body['params']);
   const onlyParam = params.length === 1 ? params[0] : undefined;
-  const destructured = onlyParam?.['type'] === 'ObjectPattern' ? onlyParam['properties'] : [];
-  if (!Array.isArray(destructured) || destructured.length !== 1) return undefined;
-  return identifierName((destructured[0] as NodeRecord)['key']) === 'fail' ? onlyParam : undefined;
+  const destructured = listOf(
+    onlyParam?.['type'] === 'ObjectPattern' ? onlyParam['properties'] : undefined,
+  );
+  if (destructured.length !== 1) return undefined;
+  const first = destructured[0];
+  return isNode(first) && identifierName(first['key']) === 'fail' ? onlyParam : undefined;
 }
 
-/** The `op<...>()` callee, `{ fail }` parameter and block body of `op<...>()(async ({ fail }) => { ... })`. */
 function opPartsOf(
   outerCall: NodeRecord,
 ): Pick<OpPattern, 'typed' | 'param' | 'block'> | undefined {
   const typed = outerCall['callee'];
-  const body = (outerCall['arguments'] as readonly NodeRecord[])[0];
+  const body = nodesOf(outerCall['arguments'])[0];
   if (!isRecord(typed) || typed['type'] !== 'CallExpression') return undefined;
   if (!isEmitted(identifierName(typed['callee']), 'op')) return undefined;
   if (!isRecord(body) || body['type'] !== 'ArrowFunctionExpression') return undefined;
@@ -256,9 +240,8 @@ function opPartsOf(
   return { typed, param, block };
 }
 
-/** The first `if (test) return fail(new T(...))` without an else, with its `new` and test. */
 function guardOf(block: NodeRecord): Pick<OpPattern, 'guard' | 'constructed' | 'test'> | undefined {
-  const guard = (block['body'] as readonly NodeRecord[]).find(
+  const guard = nodesOf(block['body']).find(
     (statement) => statement['type'] === 'IfStatement' && statement['alternate'] === null,
   );
   const guardCall = guard?.['consequent'];
@@ -267,9 +250,9 @@ function guardOf(block: NodeRecord): Pick<OpPattern, 'guard' | 'constructed' | '
       ? guardCall['argument']
       : undefined;
   if (guard === undefined || !isCallOf(returned, 'fail')) return undefined;
-  const constructed = (returned['arguments'] as readonly NodeRecord[])[0];
+  const constructed = nodesOf(returned['arguments'])[0];
   const test = guard['test'];
-  if (constructed === undefined || constructed['type'] !== 'NewExpression' || !isRecord(test)) {
+  if (constructed?.['type'] !== 'NewExpression' || !isRecord(test)) {
     return undefined;
   }
   return { guard, constructed, test };
@@ -283,10 +266,9 @@ function opPatternOf(program: NodeRecord, recover: RecoverOverRetry): OpPattern 
   return { ...site, ...parts, ...guard };
 }
 
-/** Name of the value the fake error carries in its one field, when the handler reads that same field back. */
 function carriedValueName(constructed: NodeRecord, handler: NodeRecord): string | undefined {
-  const fields = (constructed['arguments'] as readonly NodeRecord[])[0];
-  const field = isRecord(fields) ? (fields['properties'] as readonly NodeRecord[])[0] : undefined;
+  const fields = nodesOf(constructed['arguments'])[0];
+  const field = isRecord(fields) ? nodesOf(fields['properties'])[0] : undefined;
   const fieldName = identifierName(field?.['key']);
   const handlerBody = handler['body'];
   const read =
@@ -297,23 +279,19 @@ function carriedValueName(constructed: NodeRecord, handler: NodeRecord): string 
   return identifierName(field?.['value']);
 }
 
-/** Text of the op without its `{ fail }` parameter, error spec and guard; undefined when the guard shares the parameter's line. */
 function rewrittenOpText(text: string, pattern: OpPattern, operand: string): string | undefined {
   const [guardStart, guardEnd] = rangeOf(pattern.guard);
   const [paramStart, paramEnd] = rangeOf(pattern.param);
   const [, typedEnd] = rangeOf(pattern.typed);
   const [guardLineStart, guardLineEnd] = wholeLines(text, guardStart, guardEnd);
-  // A guard that shares its line with the parameter cannot be cut as whole lines.
   if (guardLineStart < paramEnd) return undefined;
   const opEnd = rangeOf(pattern.outerCall)[1];
-  // SP-15: the rewritten op body is named after the const that holds it.
   return withOpName(
     `${identifierName(pattern.typed['callee']) ?? 'op'}()${text.slice(typedEnd, paramStart)}${text.slice(paramEnd, guardLineStart)}${text.slice(guardLineEnd, opEnd)}`,
     operand,
   );
 }
 
-/** Edit that replaces `recover(retry(A, opts), ...)` with `retry(A, opts + retryIf)` without the catch-all filter. */
 function retryEdit(
   sourceCode: SourceCode,
   recover: RecoverOverRetry,
@@ -324,7 +302,7 @@ function retryEdit(
   const [recoverStart, recoverEnd] = rangeOf(parentOf(recover.retryCall) ?? recover.retryCall);
   const [optionsStart, optionsEnd] = rangeOf(recover.options);
   const [retryStart, retryEnd] = rangeOf(recover.retryCall);
-  const keptOptions = (recover.options['properties'] as readonly NodeRecord[])
+  const keptOptions = nodesOf(recover.options['properties'])
     .filter((property) => !isRetryAll(property))
     .map((property) => text.slice(...rangeOf(property)));
   const entries = [
@@ -337,7 +315,6 @@ function retryEdit(
   };
 }
 
-/** One replacement covering every edit, or undefined when two edits overlap. */
 function mergeEdits(text: string, edits: readonly Edit[]): RetryOnValueFix | undefined {
   const sorted = [...edits].toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
@@ -354,11 +331,6 @@ function mergeEdits(text: string, edits: readonly Edit[]): RetryOnValueFix | und
   return { range: [start, end], text: out };
 }
 
-/**
- * Builds the suggestion for the fake-error retry pattern, or undefined when the pattern is not safe:
- * the error class (when declared in the file) must be used only by the one op, the op must hold exactly one
- * guarded `return fail(new T({ F: v }))`, and `retry` options must be an object literal.
- */
 export function buildRetryOnValueFix(
   sourceCode: SourceCode,
   recover: RecoverOverRetry,

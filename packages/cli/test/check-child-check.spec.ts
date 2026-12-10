@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { nodeExec } from '../src/airlocks/node.ts';
 import { attempt } from '../src/airlocks/attempt.ts';
@@ -72,7 +73,7 @@ const replying = (result: ExecResult): ScriptedPorts =>
 
 async function failureOf(scripted: ScriptedPorts, options: CheckOptions = LAX): Promise<unknown> {
   const outcome = await attempt(async () => childCheck(PROJECT, options, scripted.ports));
-  return outcome.ok ? undefined : outcome.error;
+  return outcome.kind === 'ok' ? undefined : causeOf(outcome);
 }
 
 describe('childCheck starts one child process per check', () => {
@@ -181,8 +182,8 @@ describe('childCheck fails loudly', () => {
   it('[CC-03] passes on the error when the process does not start', async () => {
     const scripted = scriptedPorts(async () => Promise.reject(new Error('spawn failed')));
     const outcome = await attempt(async () => childCheck(PROJECT, LAX, scripted.ports));
-    expect(outcome.ok).toBe(false);
-    expect(outcome.ok ? '' : String(outcome.error)).toContain('spawn failed');
+    expect(outcome.kind === 'ok').toBe(false);
+    expect(outcome.kind === 'ok' ? '' : String(causeOf(outcome))).toContain('spawn failed');
   });
 });
 

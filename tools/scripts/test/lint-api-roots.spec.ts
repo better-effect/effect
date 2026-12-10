@@ -14,21 +14,23 @@ import {
   lines,
   parameterView,
   required,
-  thrownBy,
 } from './support/lint-api-spec-helpers.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { reportOk } from './support/lint-api-entries.ts';
 
 describe('lint-api roots and routes', () => {
   afterEach(removeFixtureRoots);
 
   for (const { name, build, fragments } of BROKEN_ROOTS) {
     it(
-      `[LA-08] a root that cannot be checked throws ApiCheckError: ${name} (exceptional)`,
+      `[LA-08] a root that cannot be checked gives an ApiCheckError failure: ${name} (exceptional)`,
       () => {
         const root = build();
-        const error = thrownBy(() => checkRepository(root, []));
-        expect(error.name).toBe('ApiCheckError');
-        for (const fragment of fragments) expect(error.message).toContain(fragment);
+        const result = checkRepository(root, []);
+        expect(result.kind).toBe('failure');
+        const error = result.kind === 'failure' ? result.error : undefined;
+        expect(error?.name).toBe('ApiCheckError');
+        for (const fragment of fragments) expect(error?.message).toContain(fragment);
       },
       CHECK_TIMEOUT_MS,
     );
@@ -49,7 +51,7 @@ describe('lint-api roots and routes', () => {
             },
           },
         });
-        const report = checkRepository(root, []);
+        const report = reportOk(root, []);
         expect(
           report.signatures.map(({ name, kind, file, line }) => ({ name, kind, file, line })),
         ).toStrictEqual([
@@ -69,7 +71,7 @@ describe('lint-api roots and routes', () => {
           'export const parse: typeof parseInt = parseInt;',
         ),
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       const shared = { packageName: '@better-effect/demo', file: INDEX_FILE };
       const inherited = { ...shared, name: 'Derived.constructor', kind: 'constructor', line: 1 };
       const message = { name: 'message', typeText: 'string', optional: true, rest: false };
@@ -112,7 +114,7 @@ describe('lint-api roots and routes', () => {
           'export function open(): void {}',
         ),
       });
-      const report = checkRepository(root, []);
+      const report = reportOk(root, []);
       expect(report.signatures.map(({ name, kind, line }) => ({ name, kind, line }))).toStrictEqual(
         [{ name: 'open', kind: 'function', line: 3 }],
       );
@@ -126,7 +128,7 @@ describe('lint-api roots and routes', () => {
       const source = lines(
         'export function after(callback: () => void = () => {}, label: string): void {}',
       );
-      const report = checkRepository(createFixtureRoot({ demo: source }), []);
+      const report = reportOk(createFixtureRoot({ demo: source }), []);
       expect(report.signatures.map(parameterView)).toStrictEqual([
         {
           name: 'after',
@@ -150,7 +152,7 @@ describe('lint-api roots and routes', () => {
         const root = createFixtureRoot({
           demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
         });
-        const report = checkRepository(root, []);
+        const report = reportOk(root, []);
         expect(
           report.signatures.map(({ name, file, line }) => ({ name, file, line })),
         ).toStrictEqual([{ name: 'Factory.build', file: FACTORY_FILE, line: 1 }]);
@@ -166,7 +168,7 @@ describe('lint-api roots and routes', () => {
         const root = createFixtureRoot({
           demo: { files: { ...files, 'src/factory.ts': FACTORY_LINES } },
         });
-        const report = checkRepository(root, []);
+        const report = reportOk(root, []);
         expect(
           report.signatures.map(({ name, file, line }) => ({ name, file, line })),
         ).toStrictEqual([

@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { gitSync } from './airlocks/git.ts';
 import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-size.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_BASE = 'origin/main';
 export const EXIT_FINDINGS = 1;
@@ -8,7 +9,6 @@ export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
   /^(?:packages\/(?:tools\/)?[^/]+\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
-export const MAX_GIT_OUTPUT_BYTES = 67_108_864;
 export const GIT_VARIABLE_PREFIX = 'GIT_';
 export const KERNEL_MANIFEST = 'packages/kernel/package.json';
 export const WORKTREE_HEAD = 'HEAD';
@@ -35,19 +35,14 @@ export type GitResult =
   | { readonly ok: false; readonly detail: string };
 
 export function git(root: string, args: readonly string[], environment: Environment): GitResult {
-  const result = spawnSync('git', ['-C', root, ...args], {
+  const result = gitSync(root, args, {
     env: Object.fromEntries(
       Object.entries(environment).filter(([name]) => !name.startsWith(GIT_VARIABLE_PREFIX)),
     ),
-    encoding: 'utf8',
-    maxBuffer: MAX_GIT_OUTPUT_BYTES,
   });
-  if (result.status === 0) return { ok: true, output: result.stdout };
-  const detail = result.error?.message ?? result.stderr.trim();
-  return {
-    ok: false,
-    detail: detail === '' ? `git ended with status ${String(result.status)}` : detail,
-  };
+  return result.kind === 'ok'
+    ? { ok: true, output: result.value }
+    : { ok: false, detail: outcomeMessage(result) };
 }
 
 export function inScope(file: string): boolean {

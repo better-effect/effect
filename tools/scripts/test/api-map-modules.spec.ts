@@ -66,7 +66,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
-const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
+const PASSED_ON: readonly (readonly [string, string])[] = [
   ['SPEC_MAP', 'api-map-specs.ts'],
   ['discoverEntries', 'api-map-specs.ts'],
   ['listExports', 'api-map-workspace.ts'],

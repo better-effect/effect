@@ -1,0 +1,26 @@
+# scope
+
+## `scope`
+
+No summary yet.
+
+```dts
+export declare function scope<A, E = never, R = {}>(body: (s: Scope<E, R>) => Promise<A>, options?: ScopeOptions): Op<A, E, R>;
+```
+
+## `Scope`
+
+No summary yet.
+
+```dts
+export interface Scope<E, R> {
+    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+    abort(reason?: unknown): Promise<void>;
+    readonly size: number;
+    readonly signal: AbortSignal;
+}
+```
+
+## Examples
+
+No examples yet.

@@ -40,6 +40,8 @@ export type GeneratedModuleId =
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
+  | 'airlocks/kysely.ts'
+  | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts';
 
 export interface GeneratedFile {
