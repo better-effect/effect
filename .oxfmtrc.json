@@ -16,6 +16,7 @@
     "/tools/tsconfig.lib.json",
     "/packages/*/tsconfig.lib.json",
     "packages/*/docs/*.md",
+    "docs/agent-guide/llms-migration.txt",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",
