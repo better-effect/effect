@@ -18,6 +18,8 @@ const RECOMMENDED_JSON = path.join(PACKAGE_ROOT, 'presets/oxlint/recommended.jso
 const CHILD_TIMEOUT_MS = 30_000;
 
 const FLAT_ID = '@typescript-eslint/consistent-type-imports';
+const FLOATING_ID = '@typescript-eslint/no-floating-promises';
+const MISUSED_ID = '@typescript-eslint/no-misused-promises';
 const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
@@ -51,6 +53,19 @@ const CORE_BORROWED: Readonly<
 const TYPE_ONLY = "import { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const VALUE_USE = "import { Foo } from './b.ts';\nexport const x = new Foo();\n";
+const FLOATING_PROMISES = [
+  'export async function f(): Promise<void> {}',
+  'f();',
+  'void f();',
+  '[1].forEach(async () => {});',
+  '',
+].join('\n');
+const VALID_PROMISES = [
+  'export async function f(): Promise<void> {}',
+  'await f();',
+  '[1].forEach(() => {});',
+  '',
+].join('\n');
 const JS_EVAL = 'export const run = (source) => eval(source);\n';
 const SOURCES = { 'a.ts': TYPE_ONLY, 'b.ts': 'export type Foo = number;\n', 'c.ts': TYPED };
 const TSCONFIG = {
@@ -72,6 +87,24 @@ function eslintConfig(withPlugin: boolean): Linter.Config[] {
     ...(withPlugin ? { plugins: { '@typescript-eslint': tseslint.plugin } } : {}),
   };
   const all: readonly unknown[] = [host, ...configs.recommended];
+  return all.filter(isLinterConfig);
+}
+
+function typeCheckedConfig(withProject: boolean, folder: string, name: string): Linter.Config[] {
+  const host: Linter.Config = {
+    files: TYPESCRIPT_FILES,
+    languageOptions: {
+      parser: tseslint.parser,
+      ...(withProject
+        ? {
+            parserOptions: { project: path.join(folder, 'tsconfig.json'), tsconfigRootDir: folder },
+          }
+        : {}),
+    },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+  };
+  const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+  const all: readonly unknown[] = [host, ...(tiers[name] ?? [])];
   return all.filter(isLinterConfig);
 }
 
@@ -198,6 +231,46 @@ describe('DL-166 generated presets', () => {
     }
     expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
     expect(tiers['typed']).toBeUndefined();
+  });
+
+  it('[TP-06][regression] ESLint reports floating and misused promises in both type-checked tiers', () => {
+    inScratch(
+      {
+        'a.ts': FLOATING_PROMISES,
+        'valid.ts': VALID_PROMISES,
+        'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
+      },
+      (folder) => {
+        const linter = new Linter({ configType: 'flat', cwd: folder });
+        for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+          const config = typeCheckedConfig(true, folder, name);
+          const invalid = linter.verify(FLOATING_PROMISES, config, {
+            filename: path.join(folder, 'a.ts'),
+          });
+          expect(
+            invalid.map((message) => message.ruleId),
+            name,
+          ).toStrictEqual([FLOATING_ID, FLOATING_ID, MISUSED_ID]);
+          expect(
+            linter.verify(VALID_PROMISES, config, { filename: path.join(folder, 'valid.ts') }),
+            name,
+          ).toStrictEqual([]);
+        }
+      },
+    );
+  });
+
+  it('[TP-07][regression] exceptional: type-checked tiers require type information', () => {
+    inScratch({ 'a.ts': FLOATING_PROMISES }, (folder) => {
+      const linter = new Linter({ configType: 'flat', cwd: folder });
+      for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+        expect(() =>
+          linter.verify(FLOATING_PROMISES, typeCheckedConfig(false, folder, name), {
+            filename: path.join(folder, 'a.ts'),
+          }),
+        ).toThrow(/requires type information/);
+      }
+    });
   });
 
   it("[DL-166] the oxlint presets switch the rule on under oxlint's own id", () => {
