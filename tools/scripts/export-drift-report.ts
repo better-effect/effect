@@ -16,7 +16,7 @@ export const DEFAULT_UPSTREAM_DIR = 'ai-plans/upstream/effect-4.2.0';
 const UPSTREAM_URL = 'https://github.com/Effect-TS/effect.git';
 const EXIT_REPORT = 0;
 const EXIT_TOOL_ERROR = 2;
-const PLAIN_WORD: RegExp = /^[\w%+,./:=@-]+$/u;
+const PLAIN_WORD = /^[\w%+,./:=@-]+$/u;
 
 interface Options {
   readonly root: string;

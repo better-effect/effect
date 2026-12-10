@@ -28,7 +28,7 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-export type ReferenceIds = Array<{ readonly identifier: NodeRecord }>;
+export type ReferenceIds = { readonly identifier: NodeRecord }[];
 
 type Bindings = Map<string, EffectBinding>;
 

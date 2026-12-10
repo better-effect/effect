@@ -28,7 +28,9 @@ class FailA extends NamedError('FailA')<{ n: number }> {}
 class FailB extends NamedError('FailB')<{ n: number }> {}
 class NotFound extends NamedError('NotFound')<{ resource: string }> {}
 
-type InheritedTag = { name: string };
+interface InheritedTag {
+  name: string;
+}
 
 type Anything =
   | FailA
@@ -55,7 +57,7 @@ describe('core/recover', () => {
     });
   });
 
-  const unmatched: ReadonlyArray<readonly [string, Anything]> = [
+  const unmatched: readonly (readonly [string, Anything])[] = [
     ['FailB', new FailB({ n: 1 })],
     ['a plain object, no tag', { code: 7 }],
     ['a plain string', 'plain string'],

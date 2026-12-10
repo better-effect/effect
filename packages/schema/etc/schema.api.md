@@ -51,10 +51,12 @@ export interface Issue {
 export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
 // @public (undocumented)
-export type JSONSchemaDocument = {
+export interface JSONSchemaDocument {
+    // (undocumented)
     readonly $schema: string;
+    // (undocumented)
     readonly [keyword: string]: unknown;
-};
+}
 
 // @public (undocumented)
 export interface JSONSchemaOptions {

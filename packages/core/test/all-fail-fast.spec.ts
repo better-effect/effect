@@ -220,7 +220,7 @@ describe('core/all', () => {
     expect(suppressedOf(outcome)).toStrictEqual(['boom']);
   });
 
-  const wrapperRows: ReadonlyArray<string> = [
+  const wrapperRows: readonly string[] = [
     'orElse(all, spy)',
     'recover(all, { Boom: spy }) with a tagged failure',
     'map(orElse(all, onFailure), onSuccess)',

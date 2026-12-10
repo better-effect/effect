@@ -6,7 +6,7 @@ export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
 export const MIRRORS_TAG = 'mirrors';
 
-export const MIRRORS_TARGET: RegExp =
+export const MIRRORS_TARGET =
   /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/;
 
 const MESSAGE =
