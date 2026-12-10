@@ -41,14 +41,15 @@ export const BORROWED =
 export const ASSERTED = "export const parsed = JSON.parse('1') as number;\n";
 
 export const ASSERTION_TEXT = [
-  "export const parsed = JSON.parse('1') as number;",
-  'export const fixed = [1, 2] as const;',
-  'export const shaped = { size: 1 } satisfies { size: number };',
-  "export const loose = <number>JSON.parse('1');",
+  "export function parsed(): number {\n  return JSON.parse('1') as number;\n}",
+  'export function fixed(): readonly [1, 2] {\n  return [1, 2] as const;\n}',
+  'export function shaped(): { size: number } {\n  return { size: 1 } satisfies { size: number };\n}',
+  "export function loose(): number {\n  return <number>JSON.parse('1');\n}",
   '',
 ].join('\n');
 
-export const DOUBLE_ASSERTED = "export const twice = JSON.parse('1') as unknown as string;\n";
+export const DOUBLE_ASSERTED =
+  "export function twice(): string {\n  return JSON.parse('1') as unknown as string;\n}\n";
 
 export const DID_NOT_LOAD =
   /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
