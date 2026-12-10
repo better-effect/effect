@@ -173,6 +173,7 @@ function propertyState(owner: object, key: PropertyKey): PropertyState {
 function ownerState(owner: object): OwnerState {
   const properties = new KeptMap<PropertyKey, PropertyState>();
   const keys = ownKeys(owner);
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- index loop avoids the array iterator that probed code can replace
   for (let index = 0; index < keys.length; index += 1) {
     const key = keys[index];
     if (key !== undefined) store(properties, key, propertyState(owner, key));
@@ -182,6 +183,7 @@ function ownerState(owner: object): OwnerState {
 
 export function snapshotObjects(objects: readonly object[]): Snapshot {
   const result = new KeptMap<object, OwnerState>();
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- index loop avoids the array iterator that probed code can replace
   for (let index = 0; index < objects.length; index += 1) {
     const owner = objects[index];
     if (owner !== undefined) store(result, owner, ownerState(owner));
@@ -190,6 +192,7 @@ export function snapshotObjects(objects: readonly object[]): Snapshot {
 }
 
 function differs(before: ComparedState, after: ComparedState | undefined): boolean {
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- index loop avoids the array iterator that probed code can replace
   for (let index = 0; index < COMPARED_FIELDS.length; index += 1) {
     const field = COMPARED_FIELDS[index];
     if (field !== undefined && !sameValue(before[field], after?.[field])) return true;
