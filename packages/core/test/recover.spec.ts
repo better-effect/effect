@@ -61,7 +61,7 @@ const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   );
 
 describe('core/recover', () => {
-  const dispatch: ReadonlyArray<readonly [string, FailA | FailB, number, 'FailA' | 'FailB']> = [
+  const dispatch: readonly (readonly [string, FailA | FailB, number, 'FailA' | 'FailB'])[] = [
     ['FailA', new FailA({ n: 10 }), 1, 'FailA'],
     ['FailB', new FailB({ n: 20 }), 2, 'FailB'],
   ];

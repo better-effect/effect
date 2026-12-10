@@ -53,7 +53,7 @@ describe('core/recover', () => {
     });
   });
 
-  const unmatched: ReadonlyArray<readonly [string, Anything]> = [
+  const unmatched: readonly (readonly [string, Anything])[] = [
     ['FailB', new FailB({ n: 1 })],
     ['a plain object, no tag', { code: 7 }],
     ['a plain string', 'plain string'],
