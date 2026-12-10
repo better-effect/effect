@@ -34,7 +34,7 @@ function lookup(failure: NotFound): Result<number, NotFound> {
   return err(failure);
 }
 
-function brokenResource(error: unknown): AsyncDisposable & { touch(): void } {
+function brokenResource(error: unknown): AsyncDisposable & { touch: () => void } {
   return {
     [Symbol.asyncDispose]: async (): Promise<void> => {
       const rejected = deferred<undefined>();

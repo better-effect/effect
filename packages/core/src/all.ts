@@ -40,7 +40,7 @@ interface Entry {
 }
 
 interface Source {
-  next(): Entry | undefined;
+  next: () => Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
 }
 
