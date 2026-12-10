@@ -140,6 +140,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'race-semantics': true,
   'require-abandon-after': true,
   'require-using': true,
+  'see-link-resolves': true,
   'suggest-extract': true,
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
