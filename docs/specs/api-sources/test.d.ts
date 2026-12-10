@@ -19,7 +19,7 @@
  *
  * In the published package the core import below reads `"@better-effect/core"`.
  */
-import type { Clock, Result, TagOf } from "./core.js";
+import type { Clock, Result, NameOf } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. fakeClock
@@ -199,7 +199,7 @@ export declare function expectOk<A>(result: Result<A, unknown>): A;
  * ⚑ D-53 / Q-C40-03 (recommended, not decided).
  */
 export declare function expectFailure<E>(result: Result<unknown, E>): E;
-export declare function expectFailure<E, T extends TagOf<E>>(
+export declare function expectFailure<E, T extends NameOf<E>>(
   result: Result<unknown, E>,
   name: T,
 ): Extract<E, { readonly name: T }>;

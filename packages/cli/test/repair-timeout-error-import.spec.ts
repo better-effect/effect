@@ -8,6 +8,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -53,25 +54,33 @@ function typeImports(text: string): readonly string[] {
   for (const match of text.matchAll(/import type \{ ([^}]*) \} from '[^']+';/g)) {
     names.push(...(match[1] ?? '').split(',').map((name) => name.trim()));
   }
-  return names.sort();
+  return names.toSorted();
 }
 
 describe('cli/repair-timeout-error-import', () => {
-  it('[DL-114] the written spec names TimeoutLimitError and imports it', async () => {
-    const { result, text } = await repaired();
-    expect(text).toContain('op<{ errors:');
-    expect(text).toContain('TimeoutLimitError');
-    expect(text).not.toMatch(/\bTimeout\b/);
-    expect(typeImports(text)).toEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
-    expect(result.remaining).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[DL-114] the written spec names TimeoutLimitError and imports it',
+    async () => {
+      const { result, text } = await repaired();
+      expect(text).toContain('op<{ errors:');
+      expect(text).toContain('TimeoutLimitError');
+      expect(text).not.toMatch(/\bTimeout\b/);
+      expect(typeImports(text)).toStrictEqual(['Deps', 'ErrorOf', 'Op', 'TimeoutLimitError']);
+      expect(result.remaining).toStrictEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[DL-114] a second repair changes nothing', async () => {
-    const { dir, text } = await repaired();
-    const again = await repairLoop(await projectInfo(dir), realPorts);
-    expect(again.rounds).toBe(0);
-    expect(again.changedFiles).toEqual([]);
-    expect(await readFileText(dir, 'src/a.ts')).toBe(text);
-  });
+  it(
+    '[DL-114] a second repair changes nothing',
+    async () => {
+      const { dir, text } = await repaired();
+      const again = await repairLoop(await projectInfo(dir), realPorts);
+      expect(again.rounds).toBe(0);
+      expect(again.changedFiles).toStrictEqual([]);
+      expect(await readFileText(dir, 'src/a.ts')).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

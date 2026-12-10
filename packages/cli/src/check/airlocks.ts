@@ -45,7 +45,7 @@ export async function checkAirlocks(
     .filter(
       (name) => name.endsWith('.ts') && !name.endsWith('.d.ts') && !name.endsWith(PROBE_SUFFIX),
     )
-    .sort();
+    .toSorted();
   const findings: CheckFinding[] = [];
   const probes: Probe[] = [];
   try {
@@ -84,7 +84,7 @@ export async function checkAirlocks(
     }
   } finally {
     for (const { probe } of probes) {
-      await attempt(() => ports.fs.remove(join(project.cwd, probe)));
+      await attempt(async () => ports.fs.remove(join(project.cwd, probe)));
     }
   }
   return findings;

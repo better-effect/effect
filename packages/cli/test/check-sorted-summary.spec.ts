@@ -1,3 +1,4 @@
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   check,
@@ -14,7 +15,13 @@ import {
 } from '../src/check/catalogue.ts';
 import type { CatalogueLookup } from '../src/check/catalogue.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
-import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import {
+  cleanupProjects,
+  makeProject,
+  projectInfo,
+  realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const MISSING_RULE = 'be/catalogue-missing';
 
@@ -96,26 +103,44 @@ function summaryOfPlace(found: CheckFinding): string {
 }
 
 function asSet(findings: readonly CheckFinding[]): readonly string[] {
-  return findings.map(summaryOfPlace).sort();
+  return findings.map(summaryOfPlace).toSorted();
 }
 
+const isFinding = (value: unknown): value is CheckFinding =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'rule') === 'string' &&
+  typeof Reflect.get(value, 'file') === 'string' &&
+  typeof Reflect.get(value, 'message') === 'string';
+
 function parseFindings(line: string | undefined): readonly CheckFinding[] {
-  return JSON.parse(String(line)) as readonly CheckFinding[];
+  const parsed: unknown = JSON.parse(String(line));
+  if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
+    return unreachable('the json output is not a list of findings');
+  }
+  return parsed;
 }
 
 afterAll(cleanupProjects);
 
 describe('check sorted output and summary', () => {
-  it('[CS-01] the text output orders errors by file and prints warnings after them', async () => {
-    const dir = await makeProject(UNORDERED_PROJECT);
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings.map((found) => found.file)).toEqual(['src/late.ts', 'package.json']);
-    expect(result.warnings.map((warning) => warning.rule)).toEqual(['CK-03']);
-    const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
-    expect(outcome.lines[0]).toMatch(/^package\.json: CK-02: /);
-    expect(outcome.lines[1]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
-    expect(outcome.lines[2]).toMatch(/^warning: pnpm-lock\.yaml: CK-03: /);
-  });
+  it(
+    '[CS-01] the text output orders errors by file and prints warnings after them',
+    async () => {
+      const dir = await makeProject(UNORDERED_PROJECT);
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings.map((found) => found.file)).toStrictEqual([
+        'src/late.ts',
+        'package.json',
+      ]);
+      expect(result.warnings.map((warning) => warning.rule)).toStrictEqual(['CK-03']);
+      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      expect(outcome.lines[0]).toMatch(/^package\.json: CK-02: /);
+      expect(outcome.lines[1]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
+      expect(outcome.lines[2]).toMatch(/^warning: pnpm-lock\.yaml: CK-03: /);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CS-02] findings are ordered by file, line, rule and message without changing the input', () => {
     const input = [
@@ -126,47 +151,59 @@ describe('check sorted output and summary', () => {
       finding('A', 'src/a.ts', 3, 'k'),
     ];
     const before = input.map(summaryOfPlace);
-    expect(sortFindings(input).map(summaryOfPlace)).toEqual([
+    expect(sortFindings(input).map(summaryOfPlace)).toStrictEqual([
       'src/a.ts:3 A k',
       'src/a.ts:3 A z',
       'src/a.ts:3 B m',
       'src/a.ts:9 B m',
       'src/b.ts:1 B m',
     ]);
-    expect(input.map(summaryOfPlace)).toEqual(before);
+    expect(input.map(summaryOfPlace)).toStrictEqual(before);
   });
 
-  it('[CS-03] the output ends with the progress line and a summary without a next step', async () => {
-    const dir = await makeProject(LATE_PROJECT);
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
-    expect(outcome.lines.slice(-2)).toEqual([
-      `1 of ${String(result.progress.files)} files still use Effect`,
-      '1 errors, 0 warnings, 0 autofixable.',
-    ]);
-  });
+  it(
+    '[CS-03] the output ends with the progress line and a summary without a next step',
+    async () => {
+      const dir = await makeProject(LATE_PROJECT);
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      expect(outcome.lines.slice(-2)).toStrictEqual([
+        `1 of ${String(result.progress.files)} files still use Effect`,
+        '1 errors, 0 warnings, 0 autofixable.',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CS-03] the summary names the fix command when a finding is autofixable', async () => {
-    const dir = await makeProject({ 'src/tag.ts': TAG_SOURCE, 'package.json': CLEAN_PACKAGE });
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings.map((found) => found.rule)).toEqual([
-      '@better-effect/no-underscore-tag',
-    ]);
-    const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
-    expect(outcome.lines.slice(-2)).toEqual([
-      `1 of ${String(result.progress.files)} files still use Effect`,
-      '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
-    ]);
-  });
+  it(
+    '[CS-03] the summary names the fix command when a finding is autofixable',
+    async () => {
+      const dir = await makeProject({ 'src/tag.ts': TAG_SOURCE, 'package.json': CLEAN_PACKAGE });
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings.map((found) => found.rule)).toStrictEqual([
+        '@better-effect/no-underscore-tag',
+      ]);
+      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      expect(outcome.lines.slice(-2)).toStrictEqual([
+        `1 of ${String(result.progress.files)} files still use Effect`,
+        '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CS-04] a clean project prints the progress line and an empty summary', async () => {
-    const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-    const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
-    expect(outcome).toEqual({
-      exitCode: 0,
-      lines: ['0 of 1 files still use Effect', '0 errors, 0 warnings, 0 autofixable.'],
-    });
-  });
+  it(
+    '[CS-04] a clean project prints the progress line and an empty summary',
+    async () => {
+      const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
+      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      expect(outcome).toStrictEqual({
+        exitCode: 0,
+        lines: ['0 of 1 files still use Effect', '0 errors, 0 warnings, 0 autofixable.'],
+      });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CS-05] only findings whose catalogue row says fix are autofixable', () => {
     const lookup = lookupOf({ fixable: 'fix', suggested: 'suggestion', plain: 'none' });
@@ -182,22 +219,30 @@ describe('check sorted output and summary', () => {
     expect(autofixableCount([], lookup)).toBe(0);
   });
 
-  it('[CS-06] the json output is sorted like the text output', async () => {
-    const dir = await makeProject(UNORDERED_PROJECT);
-    const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
-    expect(parseFindings(outcome.lines[0]).map((found) => found.file)).toEqual([
-      'package.json',
-      'src/late.ts',
-    ]);
-  });
+  it(
+    '[CS-06] the json output is sorted like the text output',
+    async () => {
+      const dir = await makeProject(UNORDERED_PROJECT);
+      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      expect(parseFindings(outcome.lines[0]).map((found) => found.file)).toStrictEqual([
+        'package.json',
+        'src/late.ts',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CS-06b] [regression] the json output holds the findings of the check', async () => {
-    const dir = await makeProject(UNORDERED_PROJECT);
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
-    expect(outcome.lines).toHaveLength(1);
-    expect(asSet(parseFindings(outcome.lines[0]))).toEqual(asSet(result.findings));
-  });
+  it(
+    '[CS-06b] [regression] the json output holds the findings of the check',
+    async () => {
+      const dir = await makeProject(UNORDERED_PROJECT);
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      expect(outcome.lines).toHaveLength(1);
+      expect(asSet(parseFindings(outcome.lines[0]))).toStrictEqual(asSet(result.findings));
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CS-07] each rule without a catalogue row gives one finding that says to add the row', () => {
     const missing = catalogueMissingFindings(
@@ -209,7 +254,7 @@ describe('check sorted output and summary', () => {
       ],
       NO_ROWS,
     );
-    expect(missing.map((found) => `${found.rule} ${found.file}`).sort()).toEqual([
+    expect(missing.map((found) => `${found.rule} ${found.file}`).toSorted()).toStrictEqual([
       `${MISSING_RULE} @better-effect/made-up`,
       `${MISSING_RULE} @better-effect/made-up-too`,
     ]);
@@ -227,60 +272,74 @@ describe('check sorted output and summary', () => {
       finding('jscpd/duplicate'),
       finding('@better-effect/no-effect-import'),
     ];
-    expect(catalogueMissingFindings(findings, lookupOf({ 'no-effect-import': 'none' }))).toEqual(
-      [],
-    );
+    expect(
+      catalogueMissingFindings(findings, lookupOf({ 'no-effect-import': 'none' })),
+    ).toStrictEqual([]);
   });
 
   it('[CS-09] an empty list gives nothing and a bare package prefix counts as a missing rule', () => {
-    expect(catalogueMissingFindings([], NO_ROWS)).toEqual([]);
+    expect(catalogueMissingFindings([], NO_ROWS)).toStrictEqual([]);
     const missing = catalogueMissingFindings([finding('@better-effect/')], NO_ROWS);
-    expect(missing.map((found) => `${found.rule} ${found.file}`)).toEqual([
+    expect(missing.map((found) => `${found.rule} ${found.file}`)).toStrictEqual([
       `${MISSING_RULE} @better-effect/`,
     ]);
   });
 
-  it('[CS-10] a check whose catalogue lacks the rule of a finding fails with one more error', async () => {
-    const dir = await makeProject(LATE_PROJECT);
-    const result = await checkWithLookup(
-      await projectInfo(dir),
-      NO_FLAGS,
-      realPorts,
-      undefined,
-      NO_ROWS,
-    );
-    expect(result.findings.map((found) => found.rule)).toEqual([
-      '@better-effect/no-effect-import',
-      MISSING_RULE,
-    ]);
-    expect(result.findings[1]?.file).toBe('@better-effect/no-effect-import');
-    expect(result.warnings).toEqual([]);
-    expect(autofixableCount(result.findings, NO_ROWS)).toBe(0);
-    expect(result.clean).toBe(false);
-    expect(result.exitCode).toBe(1);
-    const report = textReport(result, NO_ROWS);
-    expect(report).toHaveLength(4);
-    expect(report.slice(-2)).toEqual([
-      `1 of ${String(result.progress.files)} files still use Effect`,
-      '2 errors, 0 warnings, 0 autofixable.',
-    ]);
-  });
+  it(
+    '[CS-10] a check whose catalogue lacks the rule of a finding fails with one more error',
+    async () => {
+      const dir = await makeProject(LATE_PROJECT);
+      const result = await checkWithLookup(
+        await projectInfo(dir),
+        NO_FLAGS,
+        realPorts,
+        undefined,
+        NO_ROWS,
+      );
+      expect(result.findings.map((found) => found.rule)).toStrictEqual([
+        '@better-effect/no-effect-import',
+        MISSING_RULE,
+      ]);
+      expect(result.findings[1]?.file).toBe('@better-effect/no-effect-import');
+      expect(result.warnings).toStrictEqual([]);
+      expect(autofixableCount(result.findings, NO_ROWS)).toBe(0);
+      expect(result.clean).toBe(false);
+      expect(result.exitCode).toBe(1);
+      const report = textReport(result, NO_ROWS);
+      expect(report).toHaveLength(4);
+      expect(report.slice(-2)).toStrictEqual([
+        `1 of ${String(result.progress.files)} files still use Effect`,
+        '2 errors, 0 warnings, 0 autofixable.',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CS-11a] [regression] the agent output keeps its batch and last line', async () => {
-    const dir = await makeProject(UNORDERED_PROJECT);
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts);
-    expect(outcome.lines).toEqual([
-      ...result.findings.map(formatFinding).sort(),
-      'This batch holds the last 2 findings; fix them, commit, then run `better-effect check --format=agent` again to confirm that none remain.',
-    ]);
-  });
+  it(
+    '[CS-11a] [regression] the agent output keeps its batch and last line',
+    async () => {
+      const dir = await makeProject(UNORDERED_PROJECT);
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts);
+      expect(outcome.lines).toStrictEqual([
+        ...result.findings.map(formatFinding).toSorted(),
+        'This batch holds the last 2 findings; fix them, commit, then run `better-effect check --format=agent` again to confirm that none remain.',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[CS-11b] [regression] a run whose rules are all in the catalogue reports no missing row', async () => {
-    const dir = await makeProject(LATE_PROJECT);
-    const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-    expect(result.findings.map((found) => found.rule)).toEqual(['@better-effect/no-effect-import']);
-  });
+  it(
+    '[CS-11b] [regression] a run whose rules are all in the catalogue reports no missing row',
+    async () => {
+      const dir = await makeProject(LATE_PROJECT);
+      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      expect(result.findings.map((found) => found.rule)).toStrictEqual([
+        '@better-effect/no-effect-import',
+      ]);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[CS-13] a warning of a rule without a catalogue row fails the run and stays a warning', () => {
     const warning = finding('@better-effect/made-up');
@@ -292,10 +351,10 @@ describe('check sorted output and summary', () => {
       exitCode: 0,
     };
     const checked = withCatalogueCheck(result, { findings: [], warnings: [warning] }, NO_ROWS);
-    expect(checked.findings.map((found) => `${found.rule} ${found.file}`)).toEqual([
+    expect(checked.findings.map((found) => `${found.rule} ${found.file}`)).toStrictEqual([
       `${MISSING_RULE} @better-effect/made-up`,
     ]);
-    expect(checked.warnings).toEqual([warning]);
+    expect(checked.warnings).toStrictEqual([warning]);
     expect(checked.clean).toBe(false);
     expect(checked.exitCode).toBe(1);
   });
@@ -311,8 +370,8 @@ describe('check sorted output and summary', () => {
       exitCode: 1,
     };
     const checked = withCatalogueCheck(result, { findings: [error], warnings: [warning] }, NO_ROWS);
-    expect(checked.findings.map((found) => found.rule)).toEqual([error.rule, MISSING_RULE]);
-    expect(checked.warnings).toEqual([warning]);
+    expect(checked.findings.map((found) => found.rule)).toStrictEqual([error.rule, MISSING_RULE]);
+    expect(checked.warnings).toStrictEqual([warning]);
   });
 
   it('[CS-13] a result whose rules all have rows is returned unchanged', () => {
@@ -325,7 +384,7 @@ describe('check sorted output and summary', () => {
       exitCode: 0,
     };
     const known = lookupOf({ 'made-up': 'none' });
-    expect(withCatalogueCheck(result, { findings: [], warnings: [warning] }, known)).toEqual(
+    expect(withCatalogueCheck(result, { findings: [], warnings: [warning] }, known)).toStrictEqual(
       result,
     );
   });

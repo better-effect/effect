@@ -26,7 +26,7 @@ import type {
   RouteGenericInterface,
   RouteHandlerMethod,
 } from "fastify";
-import type { Op, TagOf } from "./core.js";
+import type { Op, NameOf } from "./core.js";
 import type { InferOutput, ParseError, StandardSchema } from "./schema.js";
 
 // ── Shared op → handler contract (identical to adapter-hono; see adapter-http.md §A) ──
@@ -42,7 +42,7 @@ export interface Reply {
 export type FailureEntry<F> = number | ((failure: F) => Response | Reply | PromiseLike<Response | Reply>);
 
 /** Exactly one entry per `name` of `E` (⚑ D-54 option a). */
-export type Failures<E> = { readonly [T in TagOf<E>]: FailureEntry<Extract<E, { readonly name: T }>> };
+export type Failures<E> = { readonly [T in NameOf<E>]: FailureEntry<Extract<E, { readonly name: T }>> };
 
 /**
  * Deps per request: an object, or a function called once per request with the request signal

@@ -18,7 +18,6 @@ const SLICE_PAIRS: readonly ClonePair[] = [
   { first: `${KIT}/scan.ts`, second: `${RULES}/no-leaked-secret/sinks.ts` },
 ];
 const CONFIG_FILE = '.jscpd.json';
-/** Enough statements for a clone well above the configured token and line minima. */
 const CLONE_STATEMENTS = 12;
 const FAILED_EXIT = 3;
 
@@ -30,7 +29,6 @@ function temporaryDir(): string {
   return dir;
 }
 
-/** A tree outside git with the repository settings, a baseline ref added, and no source file yet. */
 function emptyTree(): string {
   const root = temporaryDir();
   const settings: unknown = JSON.parse(readFileSync(join(REPO_ROOT, CONFIG_FILE), 'utf8'));
@@ -65,7 +63,6 @@ function treeWithOneClone(): string {
   return root;
 }
 
-/** An executable that stands in for jscpd and runs `body`; `report` is the path jscpd would write. */
 function standIn(body: string): string {
   const file = join(temporaryDir(), 'jscpd-stand-in');
   const script = [
@@ -84,7 +81,7 @@ const reporting = (report: unknown): string => `write(${JSON.stringify(JSON.stri
 
 const counted = (sources: number): unknown => ({ total: { sources } });
 
-const BROKEN_RUNS: ReadonlyArray<readonly [string, RegExp]> = [
+const BROKEN_RUNS: readonly (readonly [string, RegExp])[] = [
   [`process.exit(${String(FAILED_EXIT)});`, /jscpd failed\njscpd exit 3/],
   ['', /jscpd wrote no report/],
   ["write('{ not json');", /malformed report/],
@@ -102,7 +99,7 @@ describe('no clones between the lint kit and the rules', () => {
   it(
     '[KC-01] the 8 clone pairs of the kit slice are gone',
     () => {
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );
@@ -157,9 +154,9 @@ describe('no clones between the lint kit and the rules', () => {
     const across: ClonePair = { first: 'a.ts', second: 'b.ts' };
     const within: ClonePair = { first: 'c.ts', second: 'c.ts' };
     const pairs = [across, within];
-    expect(pairsAmong(pairs, [{ first: 'b.ts', second: 'a.ts' }])).toEqual([across]);
-    expect(pairsAmong(pairs, [{ first: 'c.ts', second: 'c.ts' }])).toEqual([within]);
-    expect(pairsAmong(pairs, [{ first: 'a.ts', second: 'c.ts' }])).toEqual([]);
-    expect(pairsAmong(pairs, [])).toEqual([]);
+    expect(pairsAmong(pairs, [{ first: 'b.ts', second: 'a.ts' }])).toStrictEqual([across]);
+    expect(pairsAmong(pairs, [{ first: 'c.ts', second: 'c.ts' }])).toStrictEqual([within]);
+    expect(pairsAmong(pairs, [{ first: 'a.ts', second: 'c.ts' }])).toStrictEqual([]);
+    expect(pairsAmong(pairs, [])).toStrictEqual([]);
   });
 });

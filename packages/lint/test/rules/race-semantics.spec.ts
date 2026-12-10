@@ -11,7 +11,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] valid: `any` is the first-success combinator and needs no confirmation',
     code: lines(
@@ -21,7 +20,6 @@ const valid: ValidCase[] = [
       'export const win = any([a, b]);',
     ),
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] valid: `Promise.race` and a `race` of another library',
     code: lines(
@@ -32,7 +30,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] exceptional: a local binding shadows the import',
     code: lines(
@@ -47,7 +44,6 @@ const valid: ValidCase[] = [
       'export const keep = typeof race;',
     ),
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] exceptional: a type-only import and a reference that is not a call',
     code: lines(
@@ -61,7 +57,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] `race([a, b])` with core `race` is reported',
     code: lines(
@@ -73,7 +68,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('raceSemantics', 4, 22), [])],
     output: null,
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] an aliased import is followed',
     code: lines(
@@ -85,7 +79,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('raceSemantics', 4, 20), [])],
     output: null,
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] a namespace member and a call with options and a record are reported',
     code: lines(
@@ -100,7 +93,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] every call is reported, also inside an op body',
     code: lines(
@@ -119,7 +111,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:race-semantics @phase3 @catalogue:P2 @fix:none @QG-15 @DV-11 @DL-59 @⚑LB-01
   {
     name: '[race-semantics] same output in all hosts',
     code: lines(

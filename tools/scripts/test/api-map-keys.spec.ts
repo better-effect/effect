@@ -24,7 +24,7 @@ const writeSpecs = (files: readonly string[]): void => {
 const sharedKey = (key: string, specs: readonly string[]): string =>
   `spec key "${key}" is shared by ${String(specs.length)} spec entries (${specs.join(', ')}); give every entry its own key`;
 const pagesOf = (keys: readonly string[]): readonly string[] =>
-  ['README.md', ...keys.map((key) => `${key}.md`)].sort();
+  ['README.md', ...keys.map((key) => `${key}.md`)].toSorted();
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'api-map-keys-'));
@@ -70,14 +70,18 @@ describe('every spec entry of the API map has its own key', () => {
   it('[AK-04] [regression] writes the map of the tool with two more drafts', async () => {
     writeSpecs([...MAP_SPECS, ...DRAFTS.map((key) => `${key}.d.ts`)]);
     expect(await main(['--root', root], root)).toBe(0);
-    expect(capture.logs).toEqual([`api-map: wrote ${String(SPEC_MAP.length + 3)} files to ${OUT}`]);
-    expect(readdirSync(path.join(root, OUT)).sort()).toEqual(pagesOf([...MAP_KEYS, ...DRAFTS]));
+    expect(capture.logs).toStrictEqual([
+      `api-map: wrote ${String(SPEC_MAP.length + 3)} files to ${OUT}`,
+    ]);
+    expect(readdirSync(path.join(root, OUT)).toSorted()).toStrictEqual(
+      pagesOf([...MAP_KEYS, ...DRAFTS]),
+    );
   });
 
   it('[AK-05] [regression] generates one page per entry of the map of the tool', async () => {
     writeSpecs(MAP_SPECS);
     const out = valueOf(await generate(root));
-    expect([...out.keys()].sort()).toEqual(pagesOf(MAP_KEYS));
+    expect([...out.keys()].toSorted()).toStrictEqual(pagesOf(MAP_KEYS));
     expect(out.size).toBe(SPEC_MAP.length + 1);
   });
 });

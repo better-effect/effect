@@ -1,9 +1,9 @@
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
-import ts from 'typescript';
+import { causeOf, NamedError, panic } from '@better-effect/core';
+import ts, { createSourceFile } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import type { Fs } from './ports.ts';
+import { isArray, propertyOf } from '@better-effect/kernel/guards';
 
 export const NO_TOP_LEVEL_AWAIT_ID = 'be/no-top-level-await';
 export const SIDE_EFFECTS_ID = 'be/side-effects';
@@ -99,7 +99,7 @@ function isUsing(node: ts.Node): boolean {
 
 function parse(file: string, text: string): ts.SourceFile {
   const kind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  return ts.createSourceFile(file, `${text}${MODULE_MARKER}`, ts.ScriptTarget.Latest, true, kind);
+  return createSourceFile(file, `${text}${MODULE_MARKER}`, ts.ScriptTarget.Latest, true, kind);
 }
 
 function findingAt(source: ts.SourceFile, node: ts.Node, message: string): DistFinding {
@@ -115,17 +115,19 @@ export function scanBuiltText(file: string, text: string): readonly DistFinding[
   return [
     ...awaits.map((node) => findingAt(source, node, AWAIT_MESSAGE)),
     ...usings.map((node) => findingAt(source, node, USING_MESSAGE)),
-  ].sort((left, right) => left.line - right.line);
+  ].toSorted((left, right) => left.line - right.line);
 }
 
 function sideEffectsFinding(file: string, message: string): DistFinding {
   return { id: SIDE_EFFECTS_ID, file, line: 1, message };
 }
 
-function declaredSideEffects(manifest: unknown): unknown {
-  return typeof manifest === 'object' && manifest !== null && 'sideEffects' in manifest
-    ? manifest.sideEffects
-    : undefined;
+function isSideEffectsShape(candidate: unknown): candidate is false | readonly unknown[] {
+  return candidate === false || isArray(candidate);
+}
+
+function declaredSideEffects(manifest: unknown): false | readonly unknown[] | undefined {
+  return propertyOf(manifest, 'sideEffects', isSideEffectsShape);
 }
 
 function isPackageRelative(entry: string): boolean {
@@ -151,8 +153,8 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
 
 async function orRefuse<Value>(call: () => Promise<Value>, failure: string): Promise<Value> {
   const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  return refuse(new DistScanError({ message: `dist scan: ${failure}`, cause: outcome.error }));
+  if (outcome.kind === 'ok') return outcome.value;
+  return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
 }
 
 interface Place {
@@ -170,9 +172,12 @@ function childOf(folder: Place, name: string): Place {
 }
 
 async function refuseLink(place: Place, fs: DistFs): Promise<void> {
-  const actual = await orRefuse(() => fs.realpath(place.path), `cannot inspect ${place.shown}`);
+  const actual = await orRefuse(
+    async () => await fs.realpath(place.path),
+    `cannot inspect ${place.shown}`,
+  );
   if (actual !== place.resolved) {
-    refuse(
+    panic(
       new DistScanError({
         message: `dist scan: ${place.shown} is a symbolic link; replace it with the real file or folder`,
       }),
@@ -182,12 +187,18 @@ async function refuseLink(place: Place, fs: DistFs): Promise<void> {
 
 async function scanFile(file: Place, fs: DistFs): Promise<readonly DistFinding[]> {
   await refuseLink(file, fs);
-  const text = await orRefuse(() => fs.readText(file.path), `cannot read ${file.shown}`);
+  const text = await orRefuse(
+    async () => await fs.readText(file.path),
+    `cannot read ${file.shown}`,
+  );
   return scanBuiltText(file.shown, text);
 }
 
 async function walkFolder(folder: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const names = await orRefuse(() => fs.list(folder.path), `cannot list ${folder.shown}`);
+  const names = await orRefuse(
+    async () => await fs.list(folder.path),
+    `cannot list ${folder.shown}`,
+  );
   const findings: DistFinding[] = [];
   for (const name of names) {
     findings.push(...(await scanEntry(childOf(folder, name), fs)));
@@ -196,9 +207,12 @@ async function walkFolder(folder: Place, fs: DistFs): Promise<readonly DistFindi
 }
 
 async function scanEntry(entry: Place, fs: DistFs): Promise<readonly DistFinding[]> {
-  const kind = await orRefuse(() => fs.entryKind(entry.path), `cannot inspect ${entry.shown}`);
+  const kind = await orRefuse(
+    async () => await fs.entryKind(entry.path),
+    `cannot inspect ${entry.shown}`,
+  );
   if (kind === 'missing') {
-    return refuse(
+    return panic(
       new DistScanError({ message: `dist scan: ${entry.shown} disappeared during the scan` }),
     );
   }
@@ -225,10 +239,10 @@ async function checkNamedFile(
   ];
   const failure = `cannot inspect ${entry}`;
   const target = join(packageDir, entry);
-  const kind = await orRefuse(() => fs.entryKind(target), failure);
+  const kind = await orRefuse(async () => await fs.entryKind(target), failure);
   if (kind !== 'file') return refused(NOT_A_FILE[kind]);
-  const realTarget = await orRefuse(() => fs.realpath(target), failure);
-  const realPackage = await orRefuse(() => fs.realpath(packageDir), failure);
+  const realTarget = await orRefuse(async () => await fs.realpath(target), failure);
+  const realPackage = await orRefuse(async () => await fs.realpath(packageDir), failure);
   return isOutside(realPackage, realTarget) ? refused('which resolves outside the package') : [];
 }
 
@@ -249,10 +263,10 @@ function noDist(message: string): DistFinding {
 export async function scanDist(packageDir: string, fs: DistFs): Promise<readonly DistFinding[]> {
   const path = join(packageDir, DIST_DIR);
   const failure = `cannot inspect ${DIST_DIR}`;
-  const kind = await orRefuse(() => fs.entryKind(path), failure);
+  const kind = await orRefuse(async () => await fs.entryKind(path), failure);
   if (kind === 'missing') return [noDist('no dist folder; build the package first')];
   if (kind !== 'directory') return [noDist('dist is not a folder; build the package first')];
-  const resolved = await orRefuse(() => fs.realpath(path), failure);
+  const resolved = await orRefuse(async () => await fs.realpath(path), failure);
   const built = await walkFolder({ path, resolved, shown: DIST_DIR }, fs);
   return [...built, ...(await checkManifestFile(packageDir, fs))];
 }

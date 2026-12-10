@@ -79,7 +79,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -92,14 +92,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The `migrate-cache` `fallbackCacheShape` sites the run left for the user. */
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
     (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',

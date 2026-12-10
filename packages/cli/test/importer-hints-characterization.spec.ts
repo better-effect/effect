@@ -49,7 +49,7 @@ const mapsWith = (importers: Readonly<Record<string, string>>): ReadonlyMap<stri
 describe('scanFactoryMapImports (characterization)', () => {
   it('[T-1365] lists object maps, spreads, aliases and calls of local arrows', () => {
     const found = scanFactoryMapImports(mapsWith({ '/p/use.ts': ACCEPTED }));
-    expect([...found.entries()]).toEqual([
+    expect([...found.entries()]).toStrictEqual([
       ['/p/use.ts', ['aliased', 'called', 'direct', 'factory', 'parens', 'shallow', 'spread']],
     ]);
   });
@@ -66,7 +66,7 @@ describe('scanFactoryMapImports (characterization)', () => {
         '/p/a.ts': "import { direct } from './maps.ts';\nexport const a = direct;",
       }),
     );
-    expect([...found.entries()]).toEqual([
+    expect([...found.entries()]).toStrictEqual([
       ['/p/a.ts', ['direct']],
       ['/p/z.ts', ['renamed']],
     ]);
@@ -109,10 +109,10 @@ describe('scanClockRuntimeFactories (characterization)', () => {
         ],
       ]),
     );
-    expect([...found.exports.entries()]).toEqual([
+    expect([...found.exports.entries()]).toStrictEqual([
       ['/p/handler.ts', ['makeRuntime', 'overloaded']],
     ]);
-    expect([...found.imports.entries()]).toEqual([
+    expect([...found.imports.entries()]).toStrictEqual([
       ['/p/a.ts', ['makeRuntime', 'overloaded']],
       ['/p/b.ts', ['mk']],
     ]);

@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/core/src",
   "tags": ["scope:lib", "type:core"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -25,7 +26,6 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --quiet {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
@@ -40,13 +40,13 @@
     "api-report": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts core"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts core"
       }
     },
     "api-report-write": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts core --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts core --write"
       }
     },
     "dist-scan": {

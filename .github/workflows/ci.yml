@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
@@ -40,7 +41,7 @@ jobs:
       - name: Fetch the clean-room reference (git clone <reference> && git checkout <pin>)
         run: >-
           git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src &&
-          git -C ai-plans/upstream/effect-src checkout 584c9e090c744210543fae05d03ef1082a0f5489
+          git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
 
       - name: Nx workspace is in sync (pnpm nx sync:check)
         run: pnpm nx sync:check
@@ -53,8 +54,8 @@ jobs:
         run: pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main --output-style=static
 
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
-      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals -p tools)
-        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals -p tools --output-style=static
+      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools)
+        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools --output-style=static
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
 
@@ -63,6 +64,12 @@ jobs:
 
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - name: RED scope (pnpm nx run-many -t red-scope -p tools)
+        run: pnpm nx run-many -t red-scope -p tools --output-style=static
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:

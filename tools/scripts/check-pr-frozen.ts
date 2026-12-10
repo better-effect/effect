@@ -1,28 +1,30 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { outcomeMessage } from '@better-effect/kernel/guards';
+import { SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import {
-  describeOutcome,
   EXIT_ERROR,
   historyOf,
   isAncestor,
   isInheritedFromBase,
   knowsCommit,
+  mergeBase,
   ownFrozenChanges,
   refuse,
   runAsEntry,
 } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
+import { RENAME_FAIL_HEADING, RENAME_PASS_NOTICE, renameRepair } from './frozen-rename.ts';
 
-export const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
-export const ENV_BODY = 'PR_BODY';
-export const ENV_DRAFT = 'PR_DRAFT';
-export const ENV_BASE = 'BASE_SHA';
+const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const ENV_BODY = 'PR_BODY';
+const ENV_DRAFT = 'PR_DRAFT';
+const ENV_BASE = 'BASE_SHA';
 
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
-const SHORT_SHA_LENGTH = 7;
 const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
 const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
 const NEEDS_BASELINE =
@@ -50,7 +52,7 @@ function readBaseline(body: string): Result<string | undefined, GateFailure> {
 
 function report(heading: string, files: readonly string[]): number {
   console.log(heading);
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     console.log(file);
   }
   return EXIT_VIOLATION;
@@ -70,7 +72,26 @@ async function checkWithoutBaseline(
   const endpoints = await readDiffEndpoints(cwd, [`${baseSha}...HEAD`]);
   if (endpoints.kind !== 'ok') return endpoints;
   const prFrozen = frozenChanges(endpoints.value);
-  return ok(prFrozen.length === 0 ? pass(NOT_NEEDED_NOTICE) : report(NEEDS_BASELINE, prFrozen));
+  if (prFrozen.length === 0) return ok(pass(NOT_NEEDED_NOTICE));
+  return checkRenameRepair(cwd, baseSha, prFrozen);
+}
+
+async function checkRenameRepair(
+  cwd: string,
+  baseSha: string,
+  prFrozen: readonly string[],
+): Promise<Result<number, GateFailure>> {
+  const from = await mergeBase(cwd, baseSha, 'HEAD');
+  if (from.kind !== 'ok') return from;
+  const verdict = await renameRepair(cwd, from.value);
+  if (verdict.kind !== 'ok') return verdict;
+  if (verdict.value === undefined) return ok(report(NEEDS_BASELINE, prFrozen));
+  const { names, problems } = verdict.value;
+  return ok(
+    problems.length === 0
+      ? pass(`${RENAME_PASS_NOTICE} (${String(names)} names)`)
+      : report(RENAME_FAIL_HEADING, problems),
+  );
 }
 
 async function verifyBaseline(
@@ -109,7 +130,7 @@ async function checkAgainstBaseline(
   if (history.kind !== 'ok') return history;
   const endpoints = await readDiffEndpoints(cwd, [redSha, 'HEAD']);
   if (endpoints.kind !== 'ok') return endpoints;
-  const violations = await ownFrozenChanges(endpoints.value, (file) =>
+  const violations = await ownFrozenChanges(endpoints.value, async (file) =>
     isInheritedFromBase(cwd, file, history.value),
   );
   if (violations.kind !== 'ok') return violations;
@@ -136,11 +157,11 @@ async function gate(env: Environment, cwd: string): Promise<Result<number, GateF
 export async function main(env: Environment, cwd: string): Promise<number> {
   const outcome = await gate(env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 
-const code = await runAsEntry(argv[1], import.meta.filename, () =>
+const code = await runAsEntry(argv[1], import.meta.filename, async () =>
   main(process.env, process.cwd()),
 );
 if (code !== undefined) process.exitCode = code;

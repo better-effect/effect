@@ -34,9 +34,7 @@ export interface FactoryContext<E = never> {
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
 // @public (undocumented)
-export type FactoryRecord = {
-    readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;
 
 // @public (undocumented)
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
@@ -46,14 +44,9 @@ export function wire<const F extends FactoryRecord>(factories: F, options?: Wire
 
 // @public (undocumented)
 export const WIRE_DEFAULTS: {
+    readonly eager: false;
     readonly retryFailedBuild: true;
 };
-
-// @public (undocumented)
-export interface Wired<D, E = never> extends AsyncDisposable {
-    // (undocumented)
-    readonly deps: Op<D, E>;
-}
 
 // @public (undocumented)
 export type WiredDeps<F> = {
@@ -74,6 +67,8 @@ export interface WireInputError<K> {
 // @public (undocumented)
 export interface WireOptions {
     // (undocumented)
+    readonly eager?: boolean;
+    // (undocumented)
     readonly retryFailedBuild?: boolean;
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -82,7 +77,13 @@ export interface WireOptions {
 // Warning: (ae-forgotten-export) The symbol "WireProblems" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type WireResult<F> = [WireProblems<F>] extends [never] ? Wired<WiredDeps<F>, WireErrors<F>> : WireInputError<WireProblems<F>>;
+export type WireResult<F> = [WireProblems<F>] extends [never] ? Wiring<F> : WireInputError<WireProblems<F>>;
+
+// @public (undocumented)
+export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
+    // (undocumented)
+    readonly built: boolean;
+}
 
 // (No @packageDocumentation comment for this package)
 

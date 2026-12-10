@@ -13,8 +13,8 @@ import { settledProbe } from './support/unhandled.ts';
 describe('core/attempt-waituntil', () => {
   it('[DL-102] a sub-op started with use reaches the same sink', async () => {
     const { sink, seen } = recordingSink();
-    const detached = op('detached')(() => Promise.resolve('later'));
-    const child = op('child')((ctx) => {
+    const detached = op('detached')(async () => Promise.resolve('later'));
+    const child = op('child')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
@@ -26,7 +26,7 @@ describe('core/attempt-waituntil', () => {
       kind: 'ok',
       value: 'parent',
     });
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'later' });
   });
 
@@ -35,7 +35,7 @@ describe('core/attempt-waituntil', () => {
     const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const child = op('child')((ctx) => {
+    const child = op('child')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
@@ -61,7 +61,7 @@ describe('core/attempt-waituntil', () => {
       await first.promise;
       ctx.waitUntil(inner);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(outer);
       return Promise.resolve('parent');
     });
@@ -80,12 +80,12 @@ describe('core/attempt-waituntil', () => {
     const detached = op('detached')(async () => {
       await gate.promise;
     });
-    const inner = op('inner')((ctx) => {
+    const inner = op('inner')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
     const seenContexts: unknown[] = [];
-    const spy: Op<number> = (deps, received) => {
+    const spy: Op<number> = async (deps, received) => {
       seenContexts.push(received);
       return inner(deps, received);
     };
@@ -101,40 +101,40 @@ describe('core/attempt-waituntil', () => {
   });
 
   it('[DL-102] only an op is accepted', async () => {
-    const fine = op('fine')(() => Promise.resolve(1));
+    const fine = op('fine')(async () => Promise.resolve(1));
     const failing = op<{ errors: NotFound }>('failing')((ctx) =>
       ctx.fail(new NotFound({ id: 'x' })),
     );
-    const needsTag = op<{ deps: { tag: string } }>('needsTag')(({ deps }) =>
+    const needsTag = op<{ deps: { tag: string } }>('needsTag')(async ({ deps }) =>
       Promise.resolve(deps.tag),
     );
     const { sink, seen } = recordingSink();
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(fine);
       return Promise.resolve(null);
     });
-    const refused = op('refused')((ctx) => {
+    const refused = op('refused')(async (ctx) => {
       // @ts-expect-error -- a promise is not an op
       ctx.waitUntil(Promise.resolve(1));
       // @ts-expect-error -- a plain function is not an op
       ctx.waitUntil(() => 1);
       return Promise.resolve(null);
     });
-    const typedError = op('typedError')((ctx) => {
+    const typedError = op('typedError')(async (ctx) => {
       ctx.waitUntil(failing);
       return Promise.resolve(null);
     });
-    const missingDeps = op('missingDeps')((ctx) => {
+    const missingDeps = op('missingDeps')(async (ctx) => {
       // @ts-expect-error -- the context declares no deps, the detached op needs { tag }
       ctx.waitUntil(needsTag);
       return Promise.resolve(null);
     });
-    const wrongDeps = op<{ deps: { other: number } }>('wrongDeps')((ctx) => {
+    const wrongDeps = op<{ deps: { other: number } }>('wrongDeps')(async (ctx) => {
       // @ts-expect-error -- the context declares { other }, the detached op needs { tag }
       ctx.waitUntil(needsTag);
       return Promise.resolve(null);
     });
-    const declaredDeps = op<{ deps: { tag: string } }>('declaredDeps')((ctx) => {
+    const declaredDeps = op<{ deps: { tag: string } }>('declaredDeps')(async (ctx) => {
       ctx.waitUntil(needsTag);
       return Promise.resolve(null);
     });
@@ -144,7 +144,7 @@ describe('core/attempt-waituntil', () => {
     expect(typeof wrongDeps).toBe('function');
     expect(typeof declaredDeps).toBe('function');
     await parent({}, { waitUntil: sink });
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
   });
 
   it('[DL-102] detached work gets the owner’s signal, not a fresh one', async () => {
@@ -157,7 +157,7 @@ describe('core/attempt-waituntil', () => {
       started.resolve(undefined);
       return await untilAborted(signal);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -180,7 +180,7 @@ describe('core/attempt-waituntil', () => {
       started.resolve(undefined);
       return await untilAborted(signal);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve('parent');
     });
@@ -231,7 +231,7 @@ describe('core/attempt-waituntil', () => {
       detachedSignal = signal;
       await gate.promise;
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -246,11 +246,11 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-102] waitUntil with no sink and no run is a programming error', async () => {
     let started = false;
-    const detached = op('detached')(() => {
+    const detached = op('detached')(async () => {
       started = true;
       return Promise.resolve(1);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -259,9 +259,9 @@ describe('core/attempt-waituntil', () => {
   });
 
   it('[DL-102] waitUntil after the op has settled is a defect', async () => {
-    const detached = op('detached')(() => Promise.resolve(1));
+    const detached = op('detached')(async () => Promise.resolve(1));
     const kept: { fn?: (sub: Op<unknown, unknown>) => void } = {};
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       kept.fn = (sub) => {
         ctx.waitUntil(sub);
       };
@@ -270,7 +270,7 @@ describe('core/attempt-waituntil', () => {
     const { sink, seen } = recordingSink();
     await run(parent, {}, { waitUntil: sink });
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
-    expect(seen.length).toBe(0);
+    expect(seen).toHaveLength(0);
     await run(parent, {});
     expect(() => kept.fn?.(detached)).toThrow(TypeError);
   });
@@ -284,7 +284,7 @@ describe('core/attempt-waituntil', () => {
       started.resolve(undefined);
       return await untilAborted(ctx.signal);
     });
-    const parent = op('parent')((ctx) => {
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
@@ -300,7 +300,7 @@ describe('core/attempt-waituntil', () => {
     const clock = manualClock();
     const controller = abortController();
     const shared: Ctx = { clock, signal: controller.signal, detachGraceMs: 50 };
-    const quick = op('quick')(() => Promise.resolve(1));
+    const quick = op('quick')(async () => Promise.resolve(1));
     const gate = deferred<undefined>();
     const started = deferred<undefined>();
     let detachedSignal: AbortSignal | undefined;
@@ -326,8 +326,8 @@ describe('core/attempt-waituntil', () => {
   });
 
   it('[DL-102] an invalid grace period is a defect, not a hang', async () => {
-    const detached = op('detached')(() => Promise.resolve(1));
-    const parent = op('parent')((ctx) => {
+    const detached = op('detached')(async () => Promise.resolve(1));
+    const parent = op('parent')(async (ctx) => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
