@@ -742,11 +742,11 @@ This is the one place for these rules. The planning, plan-review, RED, RED-revie
 
 ## Gates
 
-| Where         | What runs                                                                                                                                                                                                                                                                                                                               | Who waits                                       |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Local machine | the local preflight below (affected projects and repository gates), before every push                                                                                                                                                                                                                                                   | the worker                                      |
-| Pull request  | `nx affected` over the same targets, base `origin/main`. `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA` | the reviewer picks the PR only when CI is green |
-| Merge queue   | the full `STUBS=error pnpm check` on the `merge_group` commit (the workflow sets error mode with #1731). The step `Code verdict on every queued pull request` fails a PR with no successful `review/verdict` on its head (#1972)                                                                                                        | nobody. The queue merges or ejects              |
+| Where         | What runs                                                                                                                                                                                                                                                                                                                                                                                        | Who waits                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Local machine | the local preflight below (affected projects and repository gates), before every push                                                                                                                                                                                                                                                                                                            | the worker                                      |
+| Pull request  | the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA` | the reviewer picks the PR only when CI is green |
+| Merge queue   | the full `STUBS=error pnpm check` on the `merge_group` commit (the workflow sets error mode with #1731). The step `Code verdict on every queued pull request` fails a PR with no successful `review/verdict` on its head (#1972)                                                                                                                                                                 | nobody. The queue merges or ejects              |
 
 Local preflight, in the worktree: the affected projects and the repository gates, as PR CI runs them ([owner decision DL-314](https://github.com/better-effect/effect/issues/2057)). The preflight must finish in under 5 minutes. Never add `--skip-nx-cache` to any command, in a doc or in a run.
 
@@ -766,6 +766,21 @@ STUBS=error pnpm nx run tools:no-stubs          # GREEN and later (Q97)
 node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>   # RED and RED review
 node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of row P10)
 ```
+
+**PR CI runs as parallel jobs**, each on its own runner, and the repeated setup lives in the local action `.github/actions/setup/action.yml` (Node, pnpm, `pnpm install --frozen-lockfile`, the clean-room clone at the pin, `pnpm nx sync:check`, the lint plugin build, and a restored `.nx/cache`). The jobs are:
+
+| Job id          | What it runs                                                                                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `static`        | `pnpm nx affected -t lint,typecheck,build,size,dist-scan,api-report --base=origin/main`                                                                     |
+| `unit`          | `pnpm nx affected -t test --exclude=cli,tools --base=origin/main`                                                                                           |
+| `cli-test`      | `pnpm nx run cli:test`, only when `pnpm nx show projects --affected` lists `cli`                                                                            |
+| `cli-e2e`       | `pnpm nx run cli:e2e`, with the same guard                                                                                                                  |
+| `tools-test`    | `pnpm nx run tools:test`, only when `pnpm nx show projects --affected` lists `tools`                                                                        |
+| `gates`         | the repository gates, `no-stubs`, `vocabulary`, `doc-samples` and `red-scope`, every time (`tools` has no Nx dependency on the packages)                    |
+| `runtime-smoke` | `pnpm nx run tools:runtime-smoke` on Bun and Deno                                                                                                           |
+| `ci`            | the job named `CI`, the check that branch protection requires. It needs every job above, runs `always()`, and fails unless each one finished with `success` |
+
+The local preflight below stays one `nx affected` command over all the targets. A new CI job is a new line in the jobs table and in `needs` of the `ci` job. Never rename the `ci` job: branch protection reads the name `CI`.
 
 PR CI runs further repository gates (`.github/workflows/ci.yml`), and the merge queue runs the full check. A failure outside the affected set comes back there (row I24). The `no-stubs` line is GREEN's error-mode run before its handoff. The merge queue runs `STUBS=error pnpm check` (owner decision Q97, and the workflow sets error mode with #1731).
 
