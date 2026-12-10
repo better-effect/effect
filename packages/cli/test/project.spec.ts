@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   bundlerEntriesOf,
   effectStillImported,
+  filesImportingEffect,
   listMarkdownFiles,
   listSourceFiles,
   loadProject,
@@ -106,6 +107,14 @@ describe('effectStillImported', () => {
 
     await expect(effectStillImported(ROOT, files, ports)).resolves.toStrictEqual(expected);
     await expect(effectStillImported(ROOT, files, ports)).resolves.toStrictEqual(expected);
+  });
+
+  it('[CP-03] [regression] an Effect import inside a source string does not count as an import', async () => {
+    const ports = withFiles({
+      'a.ts': `const example = "import { Schedule } from 'effect/Schedule';";`,
+    });
+
+    await expect(filesImportingEffect(ROOT, ['a.ts'], ports)).resolves.toStrictEqual([]);
   });
 });
 
