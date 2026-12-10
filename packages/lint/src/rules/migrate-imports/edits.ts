@@ -1,5 +1,5 @@
-import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, rangeOf } from '../../kit/ast.ts';
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { AdditionPlan } from './plan.ts';
 import type { DeadDeclaration } from './scan.ts';
@@ -138,7 +138,9 @@ export function removalFindings(
   for (const entry of deadDeclarations) {
     const edit = declarationEdits.get(entry.declaration);
     for (const specifier of entry.dead) {
-      const local = asRecord(specifier['local'] as Node);
+      const localNode = specifier['local'];
+      if (!isHostNode(localNode)) continue;
+      const local = asRecord(localNode);
       findings.push({
         node: asNode(specifier),
         position: rangeOf(specifier)[0],
