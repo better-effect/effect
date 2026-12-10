@@ -144,6 +144,13 @@
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
+    "export-paths": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/export-paths.ts"
+      }
+    },
     "banned-words": {
       "cache": false,
       "executor": "nx:run-commands",
