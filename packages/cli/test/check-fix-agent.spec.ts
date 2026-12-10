@@ -215,9 +215,15 @@ const noProgressLine = (batch: number): string =>
 
 const CONFINEMENT = 'edits an isolated checkout';
 
-const dogfoodLine = (counts: readonly [number, number, number, number]): string => {
+const STRICT_ONLY = 'strict';
+const BOTH_PRESETS = 'migrate-from-effect+strict';
+
+const dogfoodLine = (
+  counts: readonly [number, number, number, number],
+  presets: typeof STRICT_ONLY | typeof BOTH_PRESETS,
+): string => {
   const [findings, byTool, byAgent, left] = counts.map(String);
-  return `check --fix: DOGFOOD findings=${String(findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)}`;
+  return `check --fix: DOGFOOD findings=${String(findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)} presets=${presets}`;
 };
 
 const AGENT_ARGS: readonly string[] = Object.freeze(['--fix', '--yes', '--agent=claude']);
@@ -246,6 +252,16 @@ async function drive(setup: Setup = {}) {
 const idle = async (): Promise<void> => Promise.resolve();
 
 const OTHER_SOURCE = 'export const other = 1;\n';
+const OUTSIDE_FILE = 'src/outside.ts';
+const OUTSIDE_SOURCE = [
+  "import { op } from '@better-effect/core';",
+  'interface Db { read(): Promise<string> }',
+  'interface Clock { now(): number }',
+  "export const stamp = op<{ deps: { db: Db; clock: Clock } }>('stamp')(async ({ deps }) => {",
+  '  return (await deps.db.read()).length;',
+  '});',
+  '',
+].join('\n');
 const TEST_FILE = 'test/a.spec.ts';
 const WEAKENED = TEST_SOURCE.replace('toEqual(2)', 'toBeTruthy()');
 const FENCED = { ...lateFiles(1), 'src/other.ts': OTHER_SOURCE, [TEST_FILE]: TEST_SOURCE };
@@ -460,7 +476,7 @@ describe('check --fix: when the agent step runs', { timeout: AGENT_TEST_TIMEOUT_
     expect(git(dir, 'rev-parse', 'HEAD~1').trim()).toBe(base);
     expect(committedFiles(dir)).toStrictEqual(['src/a.ts']);
     expect(text).not.toContain(CONFINEMENT);
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 1, 0, 0]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([1, 1, 0, 0], STRICT_ONLY));
   });
 });
 
@@ -639,7 +655,10 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
   it('[AG-15] the last line gives the counts of both steps', async () => {
     const files = { 'src/a.ts': DURATION_SOURCE, ...lateFiles(2) };
     const { outcome } = await drive({ files });
-    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([0, dogfoodLine([3, 1, 2, 0])]);
+    expect([outcome.exitCode, outcome.lines.at(-1)]).toStrictEqual([
+      0,
+      dogfoodLine([3, 1, 2, 0], STRICT_ONLY),
+    ]);
   });
 
   it('[AG-15] a run that stops early counts what is left', async () => {
@@ -650,7 +669,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
       },
     });
     expect(outcome.lines).toContain(noProgressLine(2));
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([2, 0, 1, 1], BOTH_PRESETS));
     expect([outcome.exitCode, requests.length]).toStrictEqual([1, 2]);
   });
 
@@ -687,7 +706,7 @@ describe('check --fix: the agent loop', { timeout: AGENT_TEST_TIMEOUT_MS }, () =
     });
     expect([outcome.exitCode, requests, head(dir)]).toStrictEqual([0, [], base]);
     expect(text).not.toContain(CONFINEMENT);
-    expect(outcome.lines.at(-1)).toBe(dogfoodLine([0, 0, 0, 0]));
+    expect(outcome.lines.at(-1)).toBe(dogfoodLine([0, 0, 0, 0], STRICT_ONLY));
   });
 
   it('[AG-18] without a git repository nothing is written and git is asked for', async () => {
@@ -794,7 +813,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(outcome.lines).toContain(
       `check --fix: this batch may also change: ${KERNEL_HELPER}, ${SPEC_CONFIG}`,
     );
-    expect(outcome.lines).toContain(dogfoodLine([1, 0, 1, 0]));
+    expect(outcome.lines).toContain(dogfoodLine([1, 0, 1, 0], STRICT_ONLY));
     expect([outcome.exitCode, requests.length, subjects(dir)]).toStrictEqual([
       0,
       1,
@@ -831,7 +850,7 @@ describe('check --fix: what a batch may bring back', { timeout: AGENT_TEST_TIMEO
     expect(requests[0]?.batch).toContain(`${AIRLOCK_FILE}:4: `);
     expect(requests[1]?.batch).toContain(`${AIRLOCK_FILE}:2: `);
     expect(requests[1]?.batch).not.toContain(`${AIRLOCK_FILE}:4: `);
-    expect(outcome.lines).toContain(dogfoodLine([2, 0, 1, 1]));
+    expect(outcome.lines).toContain(dogfoodLine([2, 0, 1, 1], STRICT_ONLY));
     expect(subjects(dir)).toStrictEqual(['base', batchSubject(2, 2, 1)]);
     expect(existsSync(join(dir, SPEC_CONFIG))).toBe(false);
     await expectBytes(dir, { [AIRLOCK_FILE]: AIRLOCK_SOURCE });
@@ -1018,16 +1037,21 @@ describe(
 
 describe('check --fix: the agent and the output', { timeout: AGENT_TEST_TIMEOUT_MS }, () => {
   it('[AG-28] the output of the whole project comes before the counts of the scope', async () => {
-    const { dir, outcome } = await drive({ files: lateFiles(2), scope: [lateName(1)] });
+    const { dir, outcome } = await drive({
+      files: { ...lateFiles(1), [OUTSIDE_FILE]: OUTSIDE_SOURCE },
+      scope: [lateName(1)],
+    });
     const at = (part: string): number => outcome.lines.findIndex((line) => line.includes(part));
-    const outside = at(`${lateName(2)}:1: `);
+    const outside = at(`${OUTSIDE_FILE}:4: `);
     const summary = at('1 errors, 1 warnings, 0 autofixable.');
     expect(at(CONFINEMENT)).toBeGreaterThanOrEqual(0);
     expect(outside).toBeGreaterThan(at(CONFINEMENT));
     expect(summary).toBeGreaterThan(outside);
-    expect(outcome.lines.slice(summary + 1)).toStrictEqual([dogfoodLine([1, 0, 1, 0])]);
+    expect(outcome.lines.slice(summary + 1)).toStrictEqual([
+      dogfoodLine([1, 0, 1, 0], STRICT_ONLY),
+    ]);
     expect(outcome.exitCode).toBe(0);
-    await expectBytes(dir, { [lateName(2)]: LATE_SOURCE });
+    await expectBytes(dir, { [OUTSIDE_FILE]: OUTSIDE_SOURCE });
   });
 
   for (const [agent, flags] of [
