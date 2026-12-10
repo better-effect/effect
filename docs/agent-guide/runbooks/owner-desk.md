@@ -21,6 +21,7 @@ Take only the issues the relayed answer names. They carry `wait:owner`. No claim
 5. **Enforcement** (rows I04 and I05, before you close the decision issue and before you unblock the work). Create or reuse the enforcing issue: a lint or CI issue under #872 where a tool can check the decision, otherwise a process issue for the next process PR. Link it from the decision issue (`docs/process.md`, "Owner questions", DL-219). A naming decision also gets its row in `tools/scripts/vocabulary.json`: file the row issue in the same pass as the decision issue ([owner decision DL-306](https://github.com/better-effect/effect/issues/2024)).
 6. **Follow-ups.** Work the answer promises becomes its own issue (section "Follow-up work" of `docs/process.md`).
 7. **Owner merge** (row P07) and Drive edits are the owner's own. The desk never does them.
+8. **Audit `SETTLED` comments** ([owner decision DL-461](https://github.com/better-effect/effect/issues/2888)). Check each `SETTLED` comment that the supervisor lists in #731 against the rule it names. A wrong one gets a correction comment and a follow-up issue (`docs/process.md`, "Owner questions").
 
 ## Done
 
