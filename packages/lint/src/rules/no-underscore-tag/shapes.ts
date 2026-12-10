@@ -43,7 +43,8 @@ function isIgnoredSwitch(
 
 export function isIgnoredRead(member: NodeRecord, ignored: readonly string[]): boolean {
   const chain = parentOf(member);
-  const isChain = chain !== undefined && chain['type'] === 'ChainExpression';
+  if (chain === undefined) return false;
+  const isChain = chain['type'] === 'ChainExpression';
   const parent = isChain ? parentOf(chain) : chain;
   const self = isChain ? chain : member;
   if (parent === undefined) return false;

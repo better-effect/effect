@@ -148,7 +148,7 @@ export const noSignalSwallowRule: YagniRule = Object.freeze(
           const block = clause['body'];
           const owner = parentOf(clause);
           if (!isRecord(block) || listOf(block['body']).length === 0) return;
-          if (owner === undefined || owner['type'] !== 'TryStatement') return;
+          if (owner?.['type'] !== 'TryStatement') return;
           const reach = reachAt(clause);
           if (reach === undefined) return;
           const tried = childOf(owner, 'block');

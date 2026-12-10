@@ -53,11 +53,7 @@ export const noPipeChainsRule: YagniRule = Object.freeze(
           if (entry === undefined || !isImportedCallee(context, callee)) return false;
           if (entry.source === 'effect') return CHAIN_HELPERS.has(entry.imported);
           const resolved = resolveEffectMember(asNode(callee), bindings);
-          return (
-            resolved !== undefined &&
-            resolved.module === 'Function' &&
-            CHAIN_HELPERS.has(resolved.member)
-          );
+          return resolved?.module === 'Function' && CHAIN_HELPERS.has(resolved.member);
         }
         const resolved = resolveEffectMember(asNode(callee), bindings);
         return (

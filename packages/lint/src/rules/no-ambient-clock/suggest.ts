@@ -26,7 +26,7 @@ function destructuredAccessRewrite(
   replace: Replace,
 ): FixBuilder | undefined {
   const access = accessOfParam(param, member);
-  if (access === undefined || access.name !== member) return undefined;
+  if (access?.name !== member) return undefined;
   const def = variable?.defs.at(0);
   if (variable !== undefined && !(def?.type === 'Parameter' && asRecord(def.node) === body)) {
     return undefined;

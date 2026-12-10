@@ -64,7 +64,7 @@ function carriers(expression: unknown): readonly NodeRecord[] {
 
 function runsLater(fn: NodeRecord): boolean {
   const call = parentOf(fn);
-  if (call === undefined || call['type'] !== 'CallExpression') return false;
+  if (call?.['type'] !== 'CallExpression') return false;
   if (!listOf(call['arguments']).includes(fn)) return false;
   const callee = call['callee'];
   if (!isRecord(callee)) return false;

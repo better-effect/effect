@@ -41,7 +41,7 @@ function isExport(
   name: string,
 ): boolean {
   const found = beCallee(callee, names, namespaces);
-  return found !== undefined && found.name === name && pkgs.includes(found.pkg);
+  return found?.name === name && pkgs.includes(found.pkg);
 }
 
 export const noDynamicSpanNameRule: YagniRule = Object.freeze(

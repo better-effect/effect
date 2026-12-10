@@ -45,7 +45,7 @@ export const noGenericErrorRule: YagniRule = Object.freeze(
         const scope = scopeAt(context.sourceCode, callee);
         const reference = referenceTo(callee, scope);
         if (reference === undefined) return false;
-        return reference.resolved === null || !reference.resolved.defs.some(bindsValue);
+        return reference.resolved?.defs.some(bindsValue) !== true;
       };
 
       const check = (node: Node): void => {

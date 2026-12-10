@@ -128,7 +128,7 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
         const array = args[0];
         const useText = contextAccessOf(judge)?.text;
         const texts =
-          args.length === 1 && array !== undefined && array['type'] === 'ArrayExpression'
+          args.length === 1 && array?.['type'] === 'ArrayExpression'
             ? useArguments(array, useText)
             : undefined;
         if (local === undefined || texts === undefined || useText === undefined) return undefined;
