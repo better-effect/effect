@@ -1,9 +1,8 @@
 import { isFunction, isNumber, propertyOf } from '../guards.ts';
 import { panic } from '../panic.ts';
 import type { RunContext, Work } from '../types.ts';
-import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
-
-export const DEFAULT_DETACH_GRACE_MS = 30_000;
+import { DEFAULT_CLOCK } from '../clock.ts';
+import { DEFAULT_DETACH_GRACE, DEFAULT_SIGNAL } from '../defaults.ts';
 
 export const JOIN_LIST: unique symbol = Symbol.for('@better-effect/core/join');
 
@@ -50,13 +49,13 @@ export function sinkOf(ctx: RunContext): (work: Work) => void {
 
 export function detachedSignalOf(ctx: RunContext): AbortSignal {
   if (ctx.waitUntil !== undefined) {
-    return ctx.shutdown ?? NEVER_ABORTED_SIGNAL;
+    return ctx.shutdown ?? DEFAULT_SIGNAL;
   }
-  return joinOf(ctx)?.signal() ?? NEVER_ABORTED_SIGNAL;
+  return joinOf(ctx)?.signal() ?? DEFAULT_SIGNAL;
 }
 
 function checkedGrace(ctx: RunContext | undefined): number {
-  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
+  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE;
   if (!(grace >= 0)) {
     return panic(new RangeError('detachGraceMs must be 0 or more (Infinity waits)'));
   }
@@ -76,7 +75,7 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
   const owner = AbortSignal.any(owners);
   const begin = (): void => {
     // eslint-disable-next-line promise/prefer-await-to-then -- the grace timer settles with no caller to await it
-    (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
+    (ctx?.clock ?? DEFAULT_CLOCK).sleep(grace, { signal: stop.signal }).then(
       () => {
         controller.abort(owner.reason);
       },
