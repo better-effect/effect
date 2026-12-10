@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 106 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 107 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1091,6 +1091,15 @@ Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
 
 - A promise is returned without `await` inside `try`, so the `catch` never sees its rejection
   - Fix: Await the promise inside `try`, and return it without `await` elsewhere
+
+## see-link-resolves
+
+Severity: error. Autofix: none. Presets: none.
+
+- This @see link is not a page URL of the docs site: {{link}}
+  - Fix: Write "@see {{origin}}/api/\<package>/\<export>" with https, that origin, no query, no fragment and no trailing slash
+- This @see link points to a doc page that does not exist: {{link}}
+  - Fix: Create the page with "pnpm nx run tools:doc-pages -- --package \<folder>", or correct the package or export name in the link
 
 ## suggest-extract
 
