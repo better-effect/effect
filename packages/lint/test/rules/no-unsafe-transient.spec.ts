@@ -40,7 +40,7 @@ function entry(body: readonly string[], name: string, id: Id = 'transientUnjusti
     const from = mark < 0 ? 0 : mark + 'transient'.length;
     const found = row
       .slice(from)
-      .search(new RegExp(`(?<![\\w$])${name.replace(/\./g, '\\.')}(?![\\w$])`));
+      .search(new RegExp(`(?<![\\w$])${name.replaceAll('.', '\\.')}(?![\\w$])`));
     if (found >= 0) return [id, index + 1, from + found + 1];
   }
   return panic(new Error(`entry not found: ${name}`));

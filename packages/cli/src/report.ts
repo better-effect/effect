@@ -342,7 +342,7 @@ function markLines({ idempotentMarks }: MigrationReport): string[] {
       ? ['-']
       : idempotentMarks.map(
           (mark) =>
-            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
+            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replaceAll(/\s+/gu, ' ')}\``,
         )),
     '',
   ];

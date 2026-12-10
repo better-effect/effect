@@ -49,7 +49,7 @@ function parseDiagnostics(output: string): Diagnostic[] {
       });
       continuation.push([]);
     } else if (/^\s+\S/.test(text)) {
-      continuation[continuation.length - 1]?.push(text);
+      continuation.at(-1)?.push(text);
     }
   }
   return found.map((diagnostic, index) => ({
