@@ -276,7 +276,12 @@ const invalid: readonly InvalidCase[] = [
 
 const fetchSpy = rs.spyOn(globalThis, 'fetch');
 
-runRuleCases(NAME, seeLinkResolvesRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'see-link-resolves',
+  seeLinkResolvesRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 describe(`${NAME} options`, () => {
   it('[SL-16][regression] ESLint rejects a wrong option shape (exceptional)', () => {
