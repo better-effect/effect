@@ -15,13 +15,10 @@ import { messagesOf } from '../catalogue.ts';
 
 export { DEFAULT_RECIPE_DIRS, DEFAULT_ROUTE_FUNCTIONS } from './no-unmapped-failure/recipe.ts';
 
-/** Options of `no-unmapped-failure`. */
 export type NoUnmappedFailureOptions = RecipeOptions;
 
-/** Default options of the rule: the repository's route functions and recipe directories. */
 export const DEFAULT_NO_UNMAPPED_FAILURE_OPTIONS: NoUnmappedFailureOptions = DEFAULT_RECIPE_OPTIONS;
 
-/** Reports a `failures` map of a route recipe whose type was widened (`any`, `Record<string, ...>`); needs types. */
 export const noUnmappedFailureRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unmapped-failure',
