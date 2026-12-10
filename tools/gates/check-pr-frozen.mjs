@@ -441,30 +441,207 @@ async function ownFrozenChanges(endpoints, isInherited) {
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
 
-// tools/scripts/frozen-rename.ts
+// tools/scripts/rename-text.ts
 var RENAME_TRAILER_KEY = "Rename-only";
 var LINE_ADDED = "line added";
 var LINE_REMOVED = "line removed";
 var FINAL_NEWLINE = "final newline";
-var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
-var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
 var ARROW = "->";
 var IDENTIFIER = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
 var NO_TOKEN = "";
-function parseRenameTrailer(text) {
+var REGEX_PREFIX_WORDS = /* @__PURE__ */ new Set([
+  "await",
+  "case",
+  "delete",
+  "do",
+  "else",
+  "in",
+  "instanceof",
+  "new",
+  "of",
+  "return",
+  "throw",
+  "typeof",
+  "void",
+  "yield"
+]);
+function renameOf(text) {
   const parts = text.split(ARROW).map((part) => part.trim());
   const [oldName = NO_TOKEN, newName = NO_TOKEN] = parts;
   const valid = parts.length === 2 && IDENTIFIER.test(oldName) && IDENTIFIER.test(newName) && oldName !== newName;
-  return valid ? ok({ oldName, newName }) : refuse(
-    `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`
-  );
+  return valid ? { oldName, newName } : void 0;
+}
+var isQuote = (char) => char === "'" || char === '"';
+var BACKSLASH = "\\";
+var BLOCK_COMMENT_END = "*/";
+function markTo(mask, from, to) {
+  mask.fill(1, from, Math.min(to, mask.length));
+  return to;
+}
+function endOfQuoted(text, start, quote) {
+  let index = start + 1;
+  while (index < text.length && text[index] !== "\n") {
+    if (text[index] === BACKSLASH) index += 1;
+    else if (text[index] === quote) return index + 1;
+    index += 1;
+  }
+  return Math.min(index, text.length);
+}
+function endOfLine(text, start) {
+  const end = text.indexOf("\n", start);
+  return end === -1 ? text.length : end;
+}
+function endOfBlock(text, start) {
+  const end = text.indexOf(BLOCK_COMMENT_END, start + 2);
+  return end === -1 ? text.length : end + BLOCK_COMMENT_END.length;
+}
+function endOfRegex(text, start) {
+  let index = start + 1;
+  let inClass = false;
+  while (index < text.length && text[index] !== "\n") {
+    const char = text[index] ?? "";
+    if (char === "/" && !inClass) return regexFlagsEnd(text, index + 1);
+    if (char === BACKSLASH) index += 1;
+    if (char === "[") inClass = true;
+    if (char === "]" && inClass) inClass = false;
+    index += 1;
+  }
+  return Math.min(index, text.length);
+}
+function regexFlagsEnd(text, start) {
+  let index = start;
+  while (/[A-Za-z]/u.test(text[index] ?? "")) index += 1;
+  return index;
+}
+function wordEnd(text, start) {
+  let index = start + 1;
+  while (/[\w$]/u.test(text[index] ?? "")) index += 1;
+  return index;
+}
+function numberEnd(text, start) {
+  let index = start + 1;
+  while (/[\w.]/u.test(text[index] ?? "")) index += 1;
+  return index;
+}
+function scanTemplate(text, start, mask) {
+  let index = start + 1;
+  let opaque = start;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === BACKSLASH) {
+      index += 2;
+    } else if (char === "`") {
+      return markTo(mask, opaque, index + 1);
+    } else if (char === "$" && text[index + 1] === "{") {
+      markTo(mask, opaque, index + 2);
+      index = scanCode(text, index + 2, mask, true);
+      opaque = index;
+    } else {
+      index += 1;
+    }
+  }
+  return markTo(mask, opaque, index);
+}
+function opaqueEnd(text, index, mask) {
+  const char = text[index] ?? "";
+  const next = text[index + 1];
+  if (isQuote(char)) return markTo(mask, index, endOfQuoted(text, index, char));
+  if (char === "`") return scanTemplate(text, index, mask);
+  if (char === "/" && next === "/") return markTo(mask, index, endOfLine(text, index));
+  if (char === "/" && next === "*") return markTo(mask, index, endOfBlock(text, index));
+  return void 0;
+}
+function skipOpaqueToken(text, state, mask) {
+  if (mask[state.index] === 1) {
+    return { ...state, index: state.index + 1 };
+  }
+  if (/\s/u.test(text[state.index] ?? "")) {
+    return { ...state, index: state.index + 1 };
+  }
+  const end = opaqueEnd(text, state.index, mask);
+  if (end === void 0) return void 0;
+  const char = text[state.index] ?? "";
+  const comment = char === "/" && (text[state.index + 1] === "/" || text[state.index + 1] === "*");
+  return { ...state, index: end, regexAllowed: comment ? state.regexAllowed : false };
+}
+function regexEnd(text, state, mask) {
+  if (text[state.index] !== "/") return void 0;
+  if (state.regexAllowed === true) {
+    const end = markTo(mask, state.index, endOfRegex(text, state.index));
+    return { ...state, index: end, regexAllowed: false };
+  }
+  if (state.regexAllowed === void 0) {
+    const end = markTo(mask, state.index, endOfLine(text, state.index));
+    return { ...state, index: end };
+  }
+  return { ...state, index: state.index + 1, regexAllowed: true };
+}
+function wordState(text, state) {
+  const char = text[state.index] ?? "";
+  if (!/[A-Za-z_$]/u.test(char)) return void 0;
+  const end = wordEnd(text, state.index);
+  const word = text.slice(state.index, end);
+  return { ...state, index: end, regexAllowed: REGEX_PREFIX_WORDS.has(word) };
+}
+function numberState(text, state) {
+  if (!/[0-9]/u.test(text[state.index] ?? "")) return void 0;
+  return { ...state, index: numberEnd(text, state.index), regexAllowed: false };
+}
+function regexStateAfter(char) {
+  if ("([{".includes(char)) return true;
+  if (")]}".includes(char)) return void 0;
+  if (char === ".") return false;
+  return ",;:?=+-*%!&|^~<>/".includes(char) ? true : void 0;
+}
+function depthAfter(char, depth) {
+  if (char === "{") return depth + 1;
+  return char === "}" ? depth - 1 : depth;
+}
+function punctuationState(text, state) {
+  const char = text[state.index] ?? "";
+  const depth = depthAfter(char, state.depth);
+  return { ...state, index: state.index + 1, depth, regexAllowed: regexStateAfter(char) };
+}
+function scanCode(text, from, mask, nested) {
+  let state = { index: from, depth: 0, regexAllowed: true };
+  while (state.index < text.length) {
+    const opaque = skipOpaqueToken(text, state, mask);
+    if (opaque !== void 0) {
+      state = opaque;
+      continue;
+    }
+    const char = text[state.index] ?? "";
+    if (nested && char === "}" && state.depth === 0) return state.index + 1;
+    const regex = regexEnd(text, state, mask);
+    if (regex !== void 0) {
+      state = regex;
+      continue;
+    }
+    const word = wordState(text, state);
+    if (word !== void 0) {
+      state = word;
+      continue;
+    }
+    const number = numberState(text, state);
+    state = number ?? punctuationState(text, state);
+  }
+  return state.index;
+}
+function opaqueMask(text) {
+  const mask = new Uint8Array(text.length);
+  scanCode(text, 0, mask, false);
+  return mask;
 }
 function applyRenames(text, renames) {
   if (renames.length === 0) return text;
   const replacement = new Map(renames.map((rename) => [rename.oldName, rename.newName]));
   const names = [...replacement.keys()].toSorted((left, right) => right.length - left.length).map((name) => name.replaceAll("$", String.raw`\$`));
   const pattern = new RegExp(`(?<![\\w$])(?:${names.join("|")})(?![\\w$])`, "gu");
-  return text.replace(pattern, (name) => replacement.get(name) ?? name);
+  const mask = opaqueMask(text);
+  return text.replace(
+    pattern,
+    (name, offset) => mask[offset] === 1 ? name : replacement.get(name) ?? name
+  );
 }
 function linesOf(text) {
   const lines = text.split("\n");
@@ -494,6 +671,16 @@ function firstUnexplained(expected, actual) {
 }
 function explainChange(before, after, renames) {
   return firstUnexplained(applyRenames(before, renames), after);
+}
+
+// tools/scripts/frozen-rename.ts
+var RENAME_PASS_NOTICE = "frozen paths changed only by Rename-only trailers";
+var RENAME_FAIL_HEADING = "frozen paths changed beyond the Rename-only trailers:";
+function parseRenameTrailer(text) {
+  const rename = renameOf(text);
+  return rename === void 0 ? refuse(
+    `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`
+  ) : ok(rename);
 }
 var shortOf = (sha) => sha.slice(0, SHORT_SHA_LENGTH);
 async function trailersOf(cwd, sha) {
