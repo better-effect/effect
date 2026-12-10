@@ -77,7 +77,7 @@ One row for each group of raw primitives in `src`: the file, the outermost decla
 | `src/internal/join.ts`    | `startGrace`      | `.then`                 | 1     | c      | reacts when the grace sleep on the clock ends or is stopped                                               |
 | `src/internal/join.ts`    | `startGrace`      | `AbortSignal.any`       | 1     | b      | joins the run and shutdown signals into one owner signal                                                  |
 | `src/internal/join.ts`    | `startGrace`      | `new AbortController`   | 1     | b      | the handle that stops the grace timer and its listener                                                    |
-| `src/named-error.ts`      | `NamedError`      | `extends Error`         | 1     | f      | the base class of every named error, so instanceof Error holds                                            |
+| `src/named-error.ts`      | `namedBase`       | `extends Error`         | 1     | f      | the base class of every named error, so instanceof Error holds                                            |
 | `src/op.ts`               | `op`              | `.then`                 | 1     | a      | unwraps the settled value of a waitUntil promise                                                          |
 | `src/op.ts`               | `op`              | `new Promise`           | 1     | a      | the promise of waitUntil must reach the sink before the op starts, so a refusing sink leaves it unstarted |
 | `src/op.ts`               | `op`              | `Promise.reject`        | 1     | a      | turns a synchronous throw of the body into a rejection without an extra microtask turn                    |
