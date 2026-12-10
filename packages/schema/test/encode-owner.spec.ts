@@ -6,8 +6,12 @@ import { valueOf } from '../../kernel/test/support/ops.ts';
 import { unreachable } from '../../kernel/src/unreachable.ts';
 import { validator } from './support/validators.ts';
 
-type MoneyWire = { readonly cents: string };
-type MoneyValue = { readonly cents: number };
+interface MoneyWire {
+  readonly cents: string;
+}
+interface MoneyValue {
+  readonly cents: number;
+}
 
 const Money = validator<MoneyWire, MoneyValue>((input) => {
   const cents: unknown =
@@ -76,7 +80,7 @@ describe('schema/encode-owner', () => {
     expect(() => encode(standardSchema(proxy))).toThrow(TypeError);
   });
 
-  it('[MW-05] a proxy that exposes only its standard protocol has no encoder', () => {
+  it('[MW-05] [regression] a proxy that exposes only its standard protocol has no encoder', () => {
     const proxy = new Proxy(Paired, {
       get: (target, key, receiver) =>
         key === '~standard' ? Reflect.get(target, key, receiver) : undefined,

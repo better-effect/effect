@@ -27,11 +27,11 @@ describe('kernel/timeout-message', () => {
     expect(new SlowTimeout({ ms: 5 }).message).toBe('TimeoutLimitError');
   });
 
-  it('[MW-03] [regression] a proxy of TimeoutLimitError uses the plain timeout tag as its message', () => {
+  it('[MW-03] a proxy of TimeoutLimitError uses the plain timeout tag as its message', () => {
     expect(new ProxyTimeout({ ms: 5 }).message).toBe('TimeoutLimitError');
   });
 
-  it('[MW-03] [regression] a proxy with a throwing descriptor trap uses the plain timeout tag as its message', () => {
+  it('[MW-03] a proxy with a throwing descriptor trap uses the plain timeout tag as its message', () => {
     expect(new TrappedTimeout({ ms: 5 }).message).toBe('TimeoutLimitError');
   });
 });

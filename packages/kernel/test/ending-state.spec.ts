@@ -93,7 +93,8 @@ describe('kernel/ending-state', () => {
     );
     const first = withSink(ctx);
     const second = withSink(ctx);
-    expect([first.ctx, second.ctx]).toEqual([ctx, ctx]);
+    expect(first.ctx).toBe(ctx);
+    expect(second.ctx).toBe(ctx);
     expect(reads).toBe(0);
   });
 
