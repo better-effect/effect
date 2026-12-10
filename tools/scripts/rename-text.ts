@@ -188,9 +188,14 @@ function regexStateAfter(char: string): boolean | undefined {
   return ',;:?=+-*%!&|^~<>/'.includes(char) ? true : undefined;
 }
 
+function depthAfter(char: string, depth: number): number {
+  if (char === '{') return depth + 1;
+  return char === '}' ? depth - 1 : depth;
+}
+
 function punctuationState(text: string, state: ScanState): ScanState {
   const char = text[state.index] ?? '';
-  const depth = char === '{' ? state.depth + 1 : char === '}' ? state.depth - 1 : state.depth;
+  const depth = depthAfter(char, state.depth);
   return { ...state, index: state.index + 1, depth, regexAllowed: regexStateAfter(char) };
 }
 

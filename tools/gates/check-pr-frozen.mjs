@@ -593,9 +593,13 @@ function regexStateAfter(char) {
   if (char === ".") return false;
   return ",;:?=+-*%!&|^~<>/".includes(char) ? true : void 0;
 }
+function depthAfter(char, depth) {
+  if (char === "{") return depth + 1;
+  return char === "}" ? depth - 1 : depth;
+}
 function punctuationState(text, state) {
   const char = text[state.index] ?? "";
-  const depth = char === "{" ? state.depth + 1 : char === "}" ? state.depth - 1 : state.depth;
+  const depth = depthAfter(char, state.depth);
   return { ...state, index: state.index + 1, depth, regexAllowed: regexStateAfter(char) };
 }
 function scanCode(text, from, mask, nested) {
