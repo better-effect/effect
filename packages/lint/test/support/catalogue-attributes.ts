@@ -73,6 +73,14 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'see-link-resolves': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',
