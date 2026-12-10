@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  AGGREGATOR_JOB,
   GATE_COMMANDS,
   SYNC_COMMAND,
   checkScript,
@@ -10,6 +11,7 @@ import {
   readRepoFile,
   sampleJob,
   sampleStep,
+  setupSteps,
   stepsOf,
   under,
   valueOf,
@@ -23,8 +25,12 @@ function reproductionOf(step: Step): string {
   return (commandList(step.run)[0] ?? '').split(/\s+/).slice(0, 2).join(' ');
 }
 
-function unreproducible(text: string): readonly string[] {
-  return stepsOf(text)
+function unreproducible(
+  text: string,
+  skipJobs: readonly string[] = [],
+  extra: readonly Step[] = [],
+): readonly string[] {
+  return [...stepsOf(text, skipJobs), ...extra]
     .filter((step) => step.run !== '')
     .filter((step) => !/pnpm|git|npm/.test(step.name) || !step.name.includes(reproductionOf(step)))
     .map((step) => step.name);
@@ -34,14 +40,30 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-08] the one job has the name of the required check', () => {
     const jobs = jobsOf(workflow());
     const ids = ownKeys(jobs);
-    expect(ids).toHaveLength(1);
-    expect(ids.map((id) => valueOf(under(jobs, id), 'name'))).toStrictEqual(['CI']);
+    const names = ids.map((id) => valueOf(under(jobs, id), 'name'));
+    expect(names.filter((name) => name === 'CI')).toStrictEqual(['CI']);
+    expect(valueOf(under(jobs, AGGREGATOR_JOB), 'name')).toBe('CI');
+    expect(ids.at(-1)).toBe(AGGREGATOR_JOB);
+
+    const aggregator = under(jobs, AGGREGATOR_JOB);
+    const needs = valueOf(aggregator, 'needs');
+    const others = ids.filter((id) => id !== AGGREGATOR_JOB);
+    expect(others.length).toBeGreaterThan(1);
+    expect(others.filter((id) => !needs.split(/[\s,[\]]+/).includes(id))).toStrictEqual([]);
+    expect(valueOf(aggregator, 'if')).toBe('${{ always() }}');
+    const script = stepsOf(workflow())
+      .filter((step) => step.name === 'Every job succeeded')
+      .flatMap((step) => step.lines)
+      .join('\n');
+    for (const word of ['toJSON(needs)', "'failure'", "'cancelled'", '.result == "success"']) {
+      expect(script).toContain(word);
+    }
   });
 
   it('[CI-09] the name of a failing step says how to reproduce it', () => {
     const text = workflow();
     expect(stepsOf(text).filter((step) => step.run !== '').length).toBeGreaterThan(0);
-    expect(unreproducible(text)).toStrictEqual([]);
+    expect(unreproducible(text, [AGGREGATOR_JOB], setupSteps())).toStrictEqual([]);
 
     const install = 'pnpm install --frozen-lockfile';
     const named = sampleJob([
