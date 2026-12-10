@@ -65,7 +65,7 @@ async function gate(
     const result = await runRedScopeAsync(repo, [], gateVariables(fake.origin, body, overrides));
     return {
       ...result,
-      lines: linesOf(result.output),
+      lines: linesOf(result.output).filter((line) => line.trim() !== ''),
       requests: fake.requests.map((request) => request.path),
     };
   } finally {
