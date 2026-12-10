@@ -9,6 +9,7 @@ const PROCESS = 'docs/process.md';
 const WORKFLOW = '.github/workflows/ci.yml';
 const RUNBOOKS = 'docs/agent-guide/runbooks';
 const RED = `${RUNBOOKS}/red.md`;
+const RED_REVIEW = `${RUNBOOKS}/red-review.md`;
 const CODE_REVIEW = `${RUNBOOKS}/code-review.md`;
 const RENAME_TRAILER = 'Rename-only: <old> -> <new>';
 const CROSS_REPOSITORY_TEXT = [
@@ -408,5 +409,31 @@ describe('process documents state the queued decisions', () => {
     expect(agents).toContain('git worktree add .claude/worktrees/<name> <branch>');
     expect(agents).toContain('Never make a second clone, a copy of the repository');
     expect(agents).toContain('outside the main clone');
+  });
+
+  it('[PD-28] verdicts use comments and skip formal reviews', () => {
+    expectStates(PROCESS, '- Verdicts are comments only', '"Request changes"', 2586);
+    expectStates(AGENTS, '- A verdict is one comment', 'Never a formal GitHub', 2586);
+    expectStates(RED_REVIEW, 'One verdict comment on the PR', 'Never a formal GitHub review', 2586);
+    expectStates(CODE_REVIEW, '6. ', 2586, 'never as "Approve" or "Request changes"');
+  });
+
+  it('[PD-29] an older request changes review is dismissed before merge checks', () => {
+    blockStates(
+      PROCESS,
+      '- **An old "Request changes" review**',
+      'older commit',
+      'head commit is never dismissed',
+      '/dismissals',
+      'superseded by VERDICT: APPROVED ROUND <n> at <sha>',
+    );
+    expectStates(CODE_REVIEW, '- `APPROVED`: first dismiss', 'older commit', '--auto');
+    absent(CODE_REVIEW, '--squash --auto');
+  });
+
+  it('[PD-30] a standing request changes review blocks merge readiness', () => {
+    expectStates(PROCESS, '  5. no unanswered', 'reviewDecision', 'CHANGES_REQUESTED');
+    expectStates(PROCESS, '| I34 ', '"Request changes" review');
+    expectStates(PROCESS, '| I35 ', 'standing "Request changes" review');
   });
 });
