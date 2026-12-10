@@ -3,9 +3,7 @@
 No summary yet.
 
 ```dts
-export type FactoryRecord = {
-    readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;
 ```
 
 ## Examples

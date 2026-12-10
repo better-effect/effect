@@ -3,10 +3,10 @@
 No summary yet.
 
 ```dts
-export type JSONSchemaDocument = {
+export interface JSONSchemaDocument {
     readonly $schema: string;
     readonly [keyword: string]: unknown;
-};
+}
 ```
 
 ## Examples
