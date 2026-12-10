@@ -22,6 +22,8 @@
       "inputs": [
         "default",
         "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
         "lintConfig",
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/packages/*/src/**/*.ts"

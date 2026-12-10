@@ -10,6 +10,8 @@
       "inputs": [
         "default",
         "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
         "{workspaceRoot}/nx.json",
