@@ -1,13 +1,7 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  API_RULES,
-  checkRepository,
-  formatFinding,
-  publicEntries,
-  readPublicApi,
-} from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding, PublicSignature } from '../lint-api.ts';
 import {
   bareUnknownParameterMessage,
@@ -15,6 +9,7 @@ import {
   noBareUnknown,
   UNKNOWN_ROLE_NAMES,
 } from '../lint-api-no-bare-unknown.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -25,10 +20,9 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [noBareUnknown]).findings;
+  reportOk(root, [noBareUnknown]).findings;
 
-const signaturesOf = (root: string): readonly PublicSignature[] =>
-  readPublicApi(root, publicEntries(root)).signatures;
+const signaturesOf = (root: string): readonly PublicSignature[] => apiOk(root).signatures;
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -240,7 +234,7 @@ describe('lint-api/no-bare-unknown', () => {
   it(
     '[NB-13] the repository has no finding (valid)',
     () => {
-      const report = checkRepository(REPO_ROOT, [noBareUnknown]);
+      const report = reportOk(REPO_ROOT, [noBareUnknown]);
       expect(report.findings.map(formatFinding)).toEqual([]);
       expect(report.signatures.length).toBeGreaterThan(0);
     },
@@ -252,22 +246,26 @@ describe('lint-api/no-bare-unknown', () => {
     () => {
       expect(API_RULES).toContain(noBareUnknown);
       const root = demoRoot('export function f(x: unknown): void {}');
-      const own = checkRepository(root).findings.filter(
-        (finding) => finding.rule === 'no-bare-unknown',
-      );
+      const own = reportOk(root).findings.filter((finding) => finding.rule === 'no-bare-unknown');
       expect(brief(own)).toEqual([expected(1, 'f')]);
     },
     CHECK_TIMEOUT_MS,
   );
 
   it(
-    '[NB-15] an unknown return passes when a role-named unknown parameter exists (valid)',
+    '[NB-15] an unknown return is reported even when a role-named unknown parameter exists (invalid)',
     () => {
-      const root = demoRoot(
-        'export function readValue(value: unknown): unknown { return value; }',
-        'export function readThrown(thrown: unknown): unknown { return thrown; }',
+      const findings = findingsOf(
+        demoRoot(
+          'export function readValue(value: unknown): unknown { return value; }',
+          'export function readThrown(thrown: unknown): unknown { return thrown; }',
+        ),
       );
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findings)).toEqual([expected(1, 'readValue'), expected(2, 'readThrown')]);
+      expect(findings.map((finding) => finding.message)).toEqual([
+        bareUnknownReturnMessage,
+        bareUnknownReturnMessage,
+      ]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -285,4 +283,10 @@ describe('lint-api/no-bare-unknown', () => {
     },
     CHECK_TIMEOUT_MS,
   );
+
+  it('[NB-17] the return message names the type guard fix and offers no role-named exception (valid)', () => {
+    expect(bareUnknownReturnMessage).toContain('type guard');
+    expect(bareUnknownReturnMessage).toContain('T | undefined');
+    expect(bareUnknownReturnMessage).not.toContain('role');
+  });
 });
