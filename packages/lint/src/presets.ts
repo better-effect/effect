@@ -43,9 +43,25 @@ export const PLUGIN_PREFIX = '@better-effect';
 const PLUGIN_VERSION = '0.1.0-alpha.0';
 const PRESET_NAMES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
+]);
+
+const BASE_TIER: Readonly<Record<PresetName, PresetName | undefined>> = Object.freeze({
+  recommended: undefined,
+  'recommended-type-checked': 'recommended',
+  strict: undefined,
+  'strict-type-checked': 'strict',
+  'migrate-from-effect': undefined,
+  adopt: undefined,
+});
+
+const TYPE_CHECKED_TIERS: readonly PresetName[] = Object.freeze<PresetName[]>([
+  'recommended-type-checked',
+  'strict-type-checked',
 ]);
 
 const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
@@ -55,15 +71,20 @@ function isPresetName(value: string): value is PresetName {
 }
 
 function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
-  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
+  if (preset === 'adopt') return 'warn';
+  return preset === 'strict' || preset === 'strict-type-checked' || preset === 'migrate-from-effect'
+    ? 'error'
+    : row.severity;
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const out: Record<PresetName, Record<string, RuleLevel>> = {
     recommended: {},
+    'recommended-type-checked': {},
     strict: {},
+    'strict-type-checked': {},
     'migrate-from-effect': {},
-    typed: {},
+    adopt: {},
   };
   const shipped = catalogue.filter(
     (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
@@ -73,11 +94,14 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
+  for (const id of Object.keys(out.strict)) out.adopt[id] = 'warn';
   return Object.freeze({
     recommended: Object.freeze(out.recommended),
+    'recommended-type-checked': Object.freeze(out['recommended-type-checked']),
     strict: Object.freeze(out.strict),
+    'strict-type-checked': Object.freeze(out['strict-type-checked']),
     'migrate-from-effect': Object.freeze(out['migrate-from-effect']),
-    typed: Object.freeze(out.typed),
+    adopt: Object.freeze(out.adopt),
   });
 }
 
@@ -207,13 +231,17 @@ function switchedOn(
   for (const rule of candidates) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
-    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
+    if (row?.kind !== 'borrowed' || row.status !== 'built') {
       continue;
     }
+    const enabled =
+      row.presets.includes(name) || (name === 'adopt' && row.presets.includes('strict'));
+    if (!enabled) continue;
+    const level: RuleLevel = name === 'adopt' ? 'warn' : rule.level;
     out[rule.id] =
       rule.options.length === 0
-        ? rule.level
-        : Object.freeze<[RuleLevel, ...unknown[]]>([rule.level, ...rule.options]);
+        ? level
+        : Object.freeze<[RuleLevel, ...unknown[]]>([level, ...rule.options]);
   }
   return Object.freeze(out);
 }
@@ -230,10 +258,8 @@ function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, Rule
   return switchedOn(name, chosen);
 }
 
-const TYPE_CHECKED_PRESETS: readonly PresetName[] = Object.freeze<PresetName[]>(['typed']);
-
 function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
-  return TYPE_CHECKED_PRESETS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
+  return TYPE_CHECKED_TIERS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
 }
 
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
@@ -253,7 +279,9 @@ function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
+  const baseTier = BASE_TIER[name];
   return [
+    ...(baseTier === undefined ? [] : flatConfigs(baseTier)),
     Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
@@ -265,9 +293,11 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
 
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = Object.freeze({
   recommended: Object.freeze(flatConfigs('recommended')),
+  'recommended-type-checked': Object.freeze(flatConfigs('recommended-type-checked')),
   strict: Object.freeze(flatConfigs('strict')),
+  'strict-type-checked': Object.freeze(flatConfigs('strict-type-checked')),
   'migrate-from-effect': Object.freeze(flatConfigs('migrate-from-effect')),
-  typed: Object.freeze(flatConfigs('typed')),
+  adopt: Object.freeze(flatConfigs('adopt')),
 });
 
 function oxlintRules(name: PresetName): PresetRules {

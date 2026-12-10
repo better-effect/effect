@@ -1,6 +1,12 @@
 import { ALL_ROWS } from './catalogue/rows.ts';
 
-export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
+export type PresetName =
+  | 'recommended'
+  | 'recommended-type-checked'
+  | 'strict'
+  | 'strict-type-checked'
+  | 'migrate-from-effect'
+  | 'adopt';
 
 export type RuleKind = 'migrate' | 'enforce' | 'borrowed';
 
