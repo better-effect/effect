@@ -18,6 +18,8 @@ import {
   verifyAll,
 } from './pr-size-claims.ts';
 import type { Context, FormatterClaim, PrSizeEnvironment, Result } from './pr-size-claims.ts';
+import { RENAME_REFUSAL_MARK, renameCredit, renameLines, verifyRenames } from './pr-size-rename.ts';
+import type { RenameClaim } from './pr-size-rename.ts';
 import { SIZE_EXCEPTIONS } from './size-exceptions.ts';
 import type { SizeException } from './size-exceptions.ts';
 
@@ -210,7 +212,8 @@ function claimLines(claims: readonly FormatterClaim[], applied: number): readonl
 function annotate(line: string, actions: boolean): readonly string[] {
   if (!actions) return [line];
   if (line.includes(FAILURE_MARK) || line.includes(REFUSAL_MARK)) return [line, `::error::${line}`];
-  return line.includes(WARNING_MARK) ? [line, `::warning::${line}`] : [line];
+  const warns = line.includes(WARNING_MARK) || line.includes(RENAME_REFUSAL_MARK);
+  return warns ? [line, `::warning::${line}`] : [line];
 }
 
 function stop(message: string): number {
@@ -236,7 +239,9 @@ function total(
 interface Measurement {
   readonly identity: PrIdentity;
   readonly claims: readonly FormatterClaim[];
+  readonly renames: readonly RenameClaim[];
   readonly counted: Reconciliation;
+  readonly renamed: number;
   readonly specLines: number;
 }
 
@@ -260,17 +265,27 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   if (!shas.ok) return shas;
   const claims = verifyAll(context, formatter, mergeBase, shas.value);
   if (!claims.ok) return claims;
+  const proof = verifyRenames(context, mergeBase, shas.value);
+  if (!proof.ok) return proof;
   const raw = countAddedLines(diff.value, generated.value);
   const counted = total(context, mergeBase, raw, claims.value);
   if (!counted.ok) return counted;
+  const { applied: renamed } = reconcile(raw, proof.value.others, renameCredit(proof.value.claims));
   const specLines = countSpecLines(diff.value, generated.value);
-  return succeed({ identity, claims: claims.value, counted: counted.value, specLines });
+  return succeed({
+    identity,
+    claims: claims.value,
+    renames: proof.value.claims,
+    counted: { total: counted.value.total - renamed, applied: counted.value.applied },
+    renamed,
+    specLines,
+  });
 }
 
 function report(
   context: Context,
   exceptions: readonly SizeException[],
-  { identity, claims, counted, specLines }: Measurement,
+  { identity, claims, renames, counted, renamed, specLines }: Measurement,
 ): number {
   const verdict = evaluate({
     added: counted.total,
@@ -286,7 +301,13 @@ function report(
     specLines > 0
       ? [`pr-size: ${SPEC_SUFFIX} files not counted: ${String(specLines)} added lines`]
       : [];
-  const lines = [...note, ...claimLines(claims, counted.applied), ...skipped, ...verdict.lines];
+  const lines = [
+    ...note,
+    ...claimLines(claims, counted.applied),
+    ...renameLines(renames, renamed),
+    ...skipped,
+    ...verdict.lines,
+  ];
   const actions = context.env['GITHUB_ACTIONS'] === 'true';
   for (const line of lines.flatMap((entry) => annotate(entry, actions))) console.log(line);
   const refused = claims.some((claim) => claim.refusedPath !== undefined);
