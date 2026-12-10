@@ -84,6 +84,7 @@ import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
+import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
@@ -173,6 +174,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
+  'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
