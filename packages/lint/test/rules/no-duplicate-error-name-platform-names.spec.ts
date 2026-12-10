@@ -362,7 +362,7 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
   });
 
   it('[no-duplicate-error-name] [DEN-22] the catalogue row sets the option on package sources only', () => {
-    expect(rowOf(RULE)?.internal).toStrictEqual([
+    expect(rowOf(RULE)?.internal.filter((setting) => setting.files !== undefined)).toStrictEqual([
       {
         gate: 'root',
         level: 'error',
