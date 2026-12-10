@@ -163,9 +163,14 @@ function changesBetween(
     .toSorted((a, b) => a.localeCompare(b))
     .map((file) => ({
       file,
-      change:
-        before[file] === undefined ? 'added' : after[file] === undefined ? 'removed' : 'changed',
+      change: changeKind(before[file], after[file]),
     }));
+}
+
+function changeKind(before: string | undefined, after: string | undefined): string {
+  if (before === undefined) return 'added';
+  if (after === undefined) return 'removed';
+  return 'changed';
 }
 
 function field(value: unknown, key: string): unknown {
