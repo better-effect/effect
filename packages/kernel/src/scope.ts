@@ -21,7 +21,7 @@ export const INVALID_ON_EXIT_MESSAGE = "onExit must be 'abort' or 'join'";
 export const INVALID_ABANDON_AFTER_MESSAGE =
   'abandonAfter must be a positive number of milliseconds, or Infinity';
 
-// eslint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
+// oxlint-disable-next-line @better-effect/no-name-class-mismatch -- defect class by design
 export class AbandonedWork extends Error {
   override readonly name = 'AbandonedWork' as const;
   readonly names: readonly string[];
@@ -96,6 +96,7 @@ async function runScope<A, E, R>(
       const done: Promise<Result<B, E>> = settle(target)(deps, {
         ...ctx,
         signal,
+        // eslint-disable-next-line promise/prefer-await-to-then -- the running set is updated when the child settles, with no awaiting caller
       }).then((outcome) => {
         const result = unwrap(outcome);
         running.delete(index);
@@ -138,6 +139,7 @@ async function runScope<A, E, R>(
     scopeSignal.addEventListener(
       'abort',
       () => {
+        // eslint-disable-next-line promise/prefer-await-to-then -- the abandon timer fires with no awaiting caller
         clock.sleep(abandonAfter, { signal: stop.signal }).then(() => {
           if (running.size > 0) {
             resolve(new AbandonedWork({ names: [...running.values()], ms: abandonAfter }));
@@ -155,13 +157,13 @@ async function runScope<A, E, R>(
       if (!join) {
         halt(new DOMException('the scope body has returned', 'AbortError'));
       }
-    } catch (thrown) {
-      if (!scopeSignal.aborted || !Object.is(thrown, scopeSignal.reason)) {
-        observed.push({ kind: 'defect', value: thrown });
+    } catch (error) {
+      if (!scopeSignal.aborted || !Object.is(error, scopeSignal.reason)) {
+        observed.push({ kind: 'defect', value: error });
       } else if (observed.length === 0 && !isAborted(caller)) {
-        observed.push({ kind: 'aborted', value: thrown });
+        observed.push({ kind: 'aborted', value: error });
       }
-      halt(thrown);
+      halt(error);
     }
     await drain();
     return undefined;

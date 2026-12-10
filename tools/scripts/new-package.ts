@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readText } from './airlocks/script-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
@@ -15,6 +15,7 @@ import {
   TSCONFIG,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
@@ -125,11 +126,8 @@ function manifest(options: PackageOptions): string {
 function project(options: PackageOptions): string {
   const plugin = options.kind === 'plugin';
   const kit = options.kind === 'kit';
-  const tags = plugin
-    ? ['scope:tooling', 'type:plugin']
-    : kit
-      ? ['scope:kit', 'type:kit']
-      : ['scope:lib', `type:${options.kind}`];
+  const libraryTags = kit ? ['scope:kit', 'type:kit'] : ['scope:lib', `type:${options.kind}`];
+  const tags = plugin ? ['scope:tooling', 'type:plugin'] : libraryTags;
   const base = {
     build: {
       executor: 'nx:run-commands',
@@ -426,28 +424,13 @@ const program = (args: readonly string[], cwd: string): Op<number, ScaffoldFailu
   op<{ errors: ScaffoldFailure }>('new-package')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, ScaffoldFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' && outcome.error.name === 'UsageError'
     ? EXIT_USAGE
     : EXIT_FAILED;

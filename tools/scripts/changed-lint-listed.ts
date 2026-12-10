@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { parseJsonText, readTextFile } from './airlocks/listed-io.ts';
+import { parseJson, readText } from './airlocks/script-io.ts';
+import { settled } from './changed-lint-sweep.ts';
+import { isArray } from '@better-effect/kernel/guards';
 
 export const LISTED_FILE = 'tools/scripts/changed-lint-listed.json';
 export const INLINE_DISABLE = 'inline disable';
@@ -19,16 +21,16 @@ export type Listed =
   | { readonly ok: false; readonly reason: string };
 
 function isStringList(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+  return isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
 export async function readListed(root: string): Promise<Listed> {
   const file = path.join(root, LISTED_FILE);
   if (!existsSync(file)) return { ok: true, files: [] };
-  const text = await readTextFile(file, LISTED_FILE);
-  if (!text.ok) return { ok: false, reason: text.reason };
-  const parsed = await parseJsonText(text.value, LISTED_FILE);
-  if (!parsed.ok) return { ok: false, reason: parsed.reason };
+  const text = settled(await readText(file, LISTED_FILE));
+  if (!text.ok) return text;
+  const parsed = settled(await parseJson(text.value, LISTED_FILE));
+  if (!parsed.ok) return parsed;
   if (!isStringList(parsed.value)) {
     return { ok: false, reason: `${LISTED_FILE} is not an array of strings` };
   }
@@ -46,7 +48,7 @@ export async function directiveFindings(
       lines.push(`${file} ${MISSING_LISTED}`);
       continue;
     }
-    const text = await readTextFile(location, file);
+    const text = settled(await readText(location, file));
     if (!text.ok) {
       lines.push(text.reason);
     } else if (DIRECTIVE_NAMES.some((name) => text.value.includes(name))) {

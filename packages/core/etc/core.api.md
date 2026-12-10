@@ -17,10 +17,16 @@ import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
 import { DEFAULT_EXIT_TIMEOUT } from '@better-effect/kernel';
 import { DEFAULT_ON_EXIT } from '@better-effect/kernel';
+import { DEFAULT_RANDOM } from '@better-effect/kernel';
+import { DEFAULT_SIGNAL } from '@better-effect/kernel';
 import { DEFAULT_SIGNALS } from '@better-effect/kernel';
 import { Deps } from '@better-effect/kernel';
 import { DepsOfAll } from '@better-effect/kernel';
@@ -75,7 +81,6 @@ import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
-import { UseArg } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -124,16 +129,31 @@ export { AnyOp }
 
 export { asResult }
 
+export { causeOf }
+
 export { Clock }
 
 export { DEFAULT_ABANDON_AFTER }
+
+export { DEFAULT_ATTEMPT }
+
+export { DEFAULT_CLOCK }
+
+// @public (undocumented)
+export const DEFAULT_CONCURRENCY = "unbounded";
+
+export { DEFAULT_DETACH_GRACE }
 
 export { DEFAULT_EXIT_TIMEOUT }
 
 export { DEFAULT_ON_EXIT }
 
+export { DEFAULT_RANDOM }
+
 // @public (undocumented)
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
+
+export { DEFAULT_SIGNAL }
 
 export { DEFAULT_SIGNALS }
 
@@ -290,8 +310,6 @@ export { UnknownTags }
 export { unreachable }
 
 export { unwrap }
-
-export { UseArg }
 
 export { ValueOf }
 

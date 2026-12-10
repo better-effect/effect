@@ -225,9 +225,9 @@ describe('core/airlock-retry: policy fields', () => {
     expect(records.map((record) => record.startedAt)).toEqual([500, 500, 500]);
     expect(records.map((record) => record.elapsed)).toEqual([0, 10, 30]);
     expect(records.map((record) => record.random)).toEqual([0.5, 0.5, 0.5]);
-    records.forEach((record, index) => {
+    for (const [index, record] of records.entries()) {
       expect(record.error).toBe(made[index]);
-    });
+    }
   });
 
   for (const { times, failing, calls, ok } of COUNTED_POLICIES) {

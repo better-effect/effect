@@ -9,7 +9,7 @@ class NotFound extends NamedError('NotFound') {}
 async function kernelSignal(): Promise<AbortSignal> {
   const seen = deferred<AbortSignal>();
   await run(
-    op('call-through-signal')((ctx) => {
+    op('call-through-signal')(async (ctx) => {
       seen.resolve(ctx.signal);
       return Promise.resolve();
     }),
@@ -43,7 +43,7 @@ describe('core/call-through', () => {
     "[regression] $name hands its caller's deps and context to the inner op unchanged",
     async (row) => {
       const seen: { deps: Wiring; ctx: RunContext | undefined }[] = [];
-      const inner = (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
+      const inner = async (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
         seen.push({ deps, ctx });
         return Promise.resolve(row.fails ? err(new NotFound()) : ok(1));
       };

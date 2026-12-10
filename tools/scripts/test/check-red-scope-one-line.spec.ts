@@ -16,6 +16,18 @@ const TWO_LINES = 'one\ntwo\n';
 
 const THREE_LINES = 'one\ntwo\nthree\n';
 
+const LIST_FILE = 'tools/tsconfig.spec.json';
+
+const PLAIN_LIST_FILE = 'tools/list.txt';
+
+function listText(entries: readonly string[]): string {
+  const lines = entries.map((entry, index) => {
+    const comma = index === entries.length - 1 ? '' : ',';
+    return `    "${entry}"${comma}`;
+  });
+  return `{\n  "include": [\n${lines.join('\n')}\n  ]\n}\n`;
+}
+
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
@@ -79,5 +91,57 @@ describe('check-red-scope on one-line additions (DL-288)', () => {
     const result = runRedScope(repo, [repo.redSha]);
     expectEnding(result, 1, headerLine(repo.redSha));
     expect(listedFiles(result)).toEqual(['package.json']);
+  });
+});
+
+describe('check-red-scope on a list entry appended to a JSON file (DL-288)', () => {
+  it('[RL-08] one entry appended at the end of a JSON list, where the line before gains only a comma, is not listed (valid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: listText(['a']) },
+      red: { [LIST_FILE]: listText(['a', 'b']) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 0, passedLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([]);
+  });
+
+  it('[RL-09] [regression] an append where the line before changes in more than the comma is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: listText(['a']) },
+      red: { [LIST_FILE]: listText(['changed', 'b']) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([LIST_FILE]);
+  });
+
+  it('[RL-10] [regression] an append of two entries is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: listText(['a']) },
+      red: { [LIST_FILE]: listText(['a', 'b', 'c']) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([LIST_FILE]);
+  });
+
+  it('[RL-11] [regression] the same append in a file that is not JSON is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [PLAIN_LIST_FILE]: listText(['a']) },
+      red: { [PLAIN_LIST_FILE]: listText(['a', 'b']) },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([PLAIN_LIST_FILE]);
+  });
+
+  it('[RL-12] [regression] an object property appended in a JSON file, where the line before gains only a comma, is listed (invalid)', () => {
+    const repo = makeRepo({
+      base: { [LIST_FILE]: '{\n  "name": "x"\n}\n' },
+      red: { [LIST_FILE]: '{\n  "name": "x",\n  "version": "0.1.0"\n}\n' },
+    });
+    const result = runRedScope(repo, [repo.redSha]);
+    expectEnding(result, 1, headerLine(repo.redSha));
+    expect(listedFiles(result)).toEqual([LIST_FILE]);
   });
 });

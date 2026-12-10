@@ -8,6 +8,14 @@ import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
 
+const COMMONJS_GLOBALS = {
+  __dirname: 'readonly',
+  __filename: 'readonly',
+  exports: 'writable',
+  module: 'writable',
+  require: 'readonly',
+} as const;
+
 export default defineConfig([
   globalIgnores([
     '**/node_modules/**',
@@ -31,6 +39,8 @@ export default defineConfig([
     files: ['**/*.ts'],
     plugins: { import: importX, node, promise, unicorn },
   },
+  { files: ['**/*.ts'], languageOptions: { globals: COMMONJS_GLOBALS } },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   ...repoConfigs.eslint,
   {
     files: ['packages/*/src/**/*.ts'],

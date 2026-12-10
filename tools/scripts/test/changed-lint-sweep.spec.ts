@@ -12,6 +12,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -115,7 +116,7 @@ function run(
   args: readonly string[] = [],
   extra: GitEnvironment = {},
 ): Run {
-  return spawnSync(execPath, [COMMAND, ...args], {
+  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
     cwd: root,
     env: { ...environment, ...extra },
     encoding: 'utf8',

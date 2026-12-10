@@ -1,5 +1,6 @@
+import { isNonNegativeFinite } from './guards.ts';
 import { panic } from './panic.ts';
-import { REAL_CLOCK } from './internal/context.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
 export const DEFAULT_FAKE_CLOCK_START = 0;
@@ -79,7 +80,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
 
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
     if (real || !(ms > 0)) {
-      return REAL_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
+      return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
     }
     return virtualSleep(ms, sleepOptions?.signal);
   }
@@ -102,7 +103,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   }
 
   function advance(ms: number): Promise<void> {
-    if (!Number.isFinite(ms) || ms < 0) {
+    if (!isNonNegativeFinite(ms)) {
       return panic(new RangeError(`advance: invalid duration ${String(ms)}`));
     }
     return moveTo(time + ms);

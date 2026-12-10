@@ -58,6 +58,9 @@ const API_REPORT_SOURCES: string[] = [
   '{workspaceRoot}/tools/scripts/api-report-error.ts',
   '{workspaceRoot}/tools/scripts/api-report-settings.ts',
   '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/git.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/script-io.ts',
+  '{workspaceRoot}/tools/scripts/script-io-error.ts',
   '{workspaceRoot}/packages/core/package.json',
   '{workspaceRoot}/packages/core/src/**/*',
   '{workspaceRoot}/packages/kernel/package.json',
@@ -138,7 +141,7 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(valueOf(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
   });
 
-  it.each([
+  for (const [what, tree, named] of [
     ['no api-report target', { targets: { 'api-report-write': WRITE_TARGET } }, CHECK_NAMED],
     ['no api-report-write target', { targets: { 'api-report': CHECK_TARGET } }, WRITE_NAMED],
     [
@@ -168,16 +171,15 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
       },
       CHECK_NAMED,
     ],
-  ])(
-    '[AR-10] a package that leaves the report gate is a problem: %s (invalid)',
-    async (_what, tree, named) => {
+  ] as const) {
+    it(`[AR-10] a package that leaves the report gate is a problem: ${what} (invalid)`, async () => {
       expect(valueOf(await reportProblems(gateTree()))).toEqual([]);
       const problems = valueOf(await reportProblems(gateTree(tree)));
       expect(problems).toHaveLength(1);
       expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);
       expect(problems[0]).toMatch(named);
-    },
-  );
+    });
+  }
 
   it('[AR-11] a package without project.json has one problem per target (exceptional)', async () => {
     const problems = valueOf(await reportProblems(gateTree({ projectText: null })));

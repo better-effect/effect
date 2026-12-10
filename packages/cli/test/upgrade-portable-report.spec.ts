@@ -143,11 +143,12 @@ async function readReportDir(project: string, dir = 'be-migration'): Promise<Wri
 }
 
 function pathOf(value: unknown, ...keys: readonly string[]): unknown {
-  return keys.reduce<unknown>(
-    (current, key) =>
-      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined,
-    value,
-  );
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
 }
 
 function rootOf(written: Written): string | undefined {
@@ -265,6 +266,31 @@ describe('what the written files may quote', () => {
     expect(record).toContain('cannot write airlocks/x.ts');
     expect(record).not.toContain(where.project);
     expect(record).not.toContain(MARKER);
+  });
+
+  it('[portable-report] [regression] report.md quotes no machine path in the default and in a custom report directory', async () => {
+    for (const reportDir of ['be-migration', 'out/rep']) {
+      const where = await place('root');
+      const reason = `see ${where.project}/scripts/x.sh`;
+      const base = stubs();
+      const stages: Partial<UpgradeStages> = {
+        ...base,
+        applyDependencies: async (_project, plan) =>
+          Promise.resolve({
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+            tooling: [
+              { kind: 'script-left', file: 'package.json', name: 'build', before: 'tsc', reason },
+            ],
+          }),
+      };
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      const written = await readReportDir(where.project, reportDir);
+      expectNoLeak(written, where);
+      expect(written['report.md']).toContain('see scripts/x.sh');
+    }
   });
 });
 

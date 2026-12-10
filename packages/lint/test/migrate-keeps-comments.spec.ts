@@ -4,6 +4,7 @@ import { Linter } from 'eslint';
 import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { plugin } from '../src/index.ts';
+import { rulesOf } from './harness.ts';
 
 interface Fixture {
   readonly rule: string;
@@ -153,7 +154,7 @@ function sweep(rules: Rules, fixture: Fixture, comment: Marked): Failure[] {
   return failures;
 }
 
-const sweptRules = plugin.rules as unknown as Rules;
+const sweptRules = rulesOf(plugin);
 
 describe('migrate rules keep comments', () => {
   it('[MK-01] [regression] has a fixture for every migrate rule of the plugin', () => {
@@ -189,11 +190,7 @@ describe('migrate rules keep comments', () => {
       }),
     });
     const compat = eslintCompatPlugin({ meta: { name: 'be' }, rules: { [rule]: probe } });
-    const failures = sweep(
-      compat.rules as unknown as Rules,
-      { rule, code: 'old(a);' },
-      blockComment,
-    );
+    const failures = sweep(rulesOf(compat), { rule, code: 'old(a);' }, blockComment);
     expect(failures.map((failure) => `${failure.rule} ${failure.kind} ${failure.comment}`)).toEqual(
       ['migrate-probe dropped kept1', 'migrate-probe dropped kept2', 'migrate-probe dropped kept3'],
     );

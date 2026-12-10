@@ -6,7 +6,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-04',
     file: 'value-import-of-type.ts',
-    title: 'value import used only as a type is reported by every host',
+    title: 'value import used only as a type is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(consistent-type-imports)',
       eslint: '@typescript-eslint/consistent-type-imports',
@@ -15,7 +16,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-05',
     file: 'explicit-any.ts',
-    title: 'explicit any is reported by every host',
+    title: 'explicit any is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-explicit-any)',
       eslint: '@typescript-eslint/no-explicit-any',
@@ -24,7 +26,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-06',
     file: 'non-null-assertion.ts',
-    title: 'non-null assertion is reported by every host',
+    title: 'non-null assertion is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(no-non-null-assertion)',
       eslint: '@typescript-eslint/no-non-null-assertion',
@@ -33,7 +36,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1787',
     file: 'prefer-nullish-coalescing.ts',
-    title: 'a nullable default written with || is reported by the typed hosts',
+    title: 'a nullable default written with || is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       eslint: '@typescript-eslint/prefer-nullish-coalescing',
     },
@@ -66,6 +70,22 @@ const ROWS: readonly HostRow[] = [
     title: 'a switch on a non-union value without a default is reported by the typed hosts',
     rules: {
       eslint: '@typescript-eslint/switch-exhaustiveness-check',
+    },
+  },
+  {
+    id: 'LH-1937',
+    file: 'promise-without-async.ts',
+    title: 'a function that returns a promise without async is reported by the typed host',
+    rules: {
+      eslint: '@typescript-eslint/promise-function-async',
+    },
+  },
+  {
+    id: 'LH-1789',
+    file: 'require-array-sort-compare.ts',
+    title: 'sorting numbers without a compare function is reported by eslint',
+    rules: {
+      eslint: '@typescript-eslint/require-array-sort-compare',
     },
   },
 ];
