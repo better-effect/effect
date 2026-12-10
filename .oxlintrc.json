@@ -92,7 +92,13 @@
     {
       "files": ["packages/*/src/**/*.ts"],
       "rules": {
-        "@better-effect/no-duplicate-error-name": ["error", { "platformNames": "all" }]
+        "@better-effect/no-duplicate-error-name": [
+          "error",
+          {
+            "platformNames": "all",
+            "namedErrorModules": ["@better-effect/kernel", "packages/kernel/src/named-error"]
+          }
+        ]
       }
     },
     {
