@@ -1,5 +1,5 @@
-// Compile-time fixtures for @better-effect/adapter-kysely and @better-effect/adapter-drizzle
-// (adapter-kysely.md, adapter-drizzle.md, adapter-sql-common.md). Nothing here runs.
+// Compile-time fixtures for @better-effect/recipe-kysely and @better-effect/recipe-drizzle
+// (recipe-kysely.md, recipe-drizzle.md, recipe-sql-common.md). Nothing here runs.
 // Real third-party declarations: kysely@0.29.9, drizzle-orm@0.45.4, @types/pg@8.23.1,
 // @libsql/client@0.18.0, @types/better-sqlite3@9.6.0, mysql2@3.24.6 (scratch install, see §10).
 // Type-check: phase2/scripts/api-sql/tc/tsconfig.json (paths point at the scratch install).
@@ -19,8 +19,8 @@ import { eq } from "drizzle-orm";
 
 import { NamedError, op, recover, type Op } from "./core.js";
 import { retry } from "./schedule.js";
-import * as K from "./adapter-kysely.js";
-import * as D from "./adapter-drizzle.js";
+import * as K from "./recipe-kysely.js";
+import * as D from "./recipe-drizzle.js";
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y ? 1 : 2 ? true : false;
 declare function expectType<T extends true>(): void;

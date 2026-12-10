@@ -1,8 +1,8 @@
 /**
- * Shared SQL integration contract — declarations common to `@better-effect/adapter-kysely` and
- * `@better-effect/adapter-drizzle` (API spec, phase 2 step 2; prose in adapter-sql-common.md).
+ * Shared SQL integration contract — declarations common to `@better-effect/recipe-kysely` and
+ * `@better-effect/recipe-drizzle` (API spec, phase 2 step 2; prose in recipe-sql-common.md).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-01 Postgres classifier, `airlocks/pg.ts`, R-02 MySQL classifier, `airlocks/mysql.ts`, R-03 SQLite classifier, `airlocks/sqlite.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -170,7 +170,7 @@ export type TransientDbFailure = ConnectionFailed | Deadlock | SerializationFail
 
 /**
  * Turns a rejection from a driver or query builder into exactly one `DbFailure`
- * (tables in adapter-sql-common.md §5; ⚑ D-57 / Q-C29-02, Q-API-sql-04).
+ * (tables in recipe-sql-common.md §5; ⚑ D-57 / Q-C29-02, Q-API-sql-04).
  *
  * - Never throws, never returns `undefined`; unknown input gives `DbError` with that input as `cause`.
  * - Reads only own data fields (`code`, `errno`, `errcode`, `rawCode`, `extendedCode`, `number`,

@@ -1,7 +1,7 @@
 /**
- * @better-effect/adapter-node — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-node — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-15 Process main (Node, Bun, Deno), `airlocks/main.ts`; plus R-09 File-system errors, `airlocks/fs.ts`, R-10 Running a command, `airlocks/process.ts`, R-11 Sockets as Web Streams, `airlocks/socket.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -15,10 +15,10 @@
  * The package is the process entry point for Node, Bun and Deno (⚑ D-25 / Q-C33-01, Q-U-P02-27):
  * one function, `runMain`, plus its named defaults (CC-15). Nothing else ships here: file-system
  * errors, a process helper and a WebSocket bridge are recipes (⚑ D-14 / Q-C09-03, Q-C30-01;
- * ⚑ D-45 / Q-C30-02), see adapter-node.md §6.
+ * ⚑ D-45 / Q-C30-02), see recipe-node.md §6.
  *
  * Runtime exports: 2 (`runMain`, `RUN_MAIN_DEFAULTS`). Budget: 1 function (⚑ D-14 / D-25
- * "runMain only") + 1 named-defaults constant (CC-15) = 2 (⚑ Q-API-adapter-node-02).
+ * "runMain only") + 1 named-defaults constant (CC-15) = 2 (⚑ Q-API-recipe-node-02).
  * Type-only exports: 6 (do not count, ⚑ D-36).
  *
  * Runtime floor: Node ≥ 24 and the Bun and Deno versions that parse `using` (D-13 decided, DL-36).
@@ -58,7 +58,7 @@ export declare const RUN_MAIN_DEFAULTS: {
 /**
  * Signals `runMain` can listen for. A string union rather than `NodeJS.Signals`, so the
  * declarations need no `@types/node` (Bun and Deno users included). SIGBREAK is the Windows
- * console break; SIGTERM is never delivered on Windows (platform fact, see adapter-node.md §9).
+ * console break; SIGTERM is never delivered on Windows (platform fact, see recipe-node.md §9).
  */
 export type ShutdownSignal = "SIGINT" | "SIGTERM" | "SIGHUP" | "SIGQUIT" | "SIGBREAK";
 
@@ -89,8 +89,8 @@ export interface ExitContext<A, E> {
 
 /**
  * Options of `runMain` (⚑ D-25 / Q-U-P02-26 named `exitCode` and a cleanup callback, which is `onShutdown` since DL-55; `report` and
- * `exitTimeoutMs` are added here: ⚑ Q-API-adapter-node-01, Q-B-misc01-02; `signals` is
- * ⚑ Q-API-adapter-node-03). All optional.
+ * `exitTimeoutMs` are added here: ⚑ Q-API-recipe-node-01, Q-B-misc01-02; `signals` is
+ * ⚑ Q-API-recipe-node-03). All optional.
  */
 export interface RunMainOptions<A, E> {
   /**
@@ -105,7 +105,7 @@ export interface RunMainOptions<A, E> {
    * `errors` list) is written once to stderr; `ok` and a signal-caused abort print nothing.
    * `false`: print nothing (the app reports elsewhere, C11:217/218). A function replaces the
    * default printer; a throw from it is written to stderr and changes nothing else.
-   * ⚑ Q-API-adapter-node-01 (P03 page option name, not in R5).
+   * ⚑ Q-API-recipe-node-01 (P03 page option name, not in R5).
    */
   readonly report?: boolean | ((outcome: Result<A, E>, info: ExitInfo) => void);
   /**
@@ -121,7 +121,7 @@ export interface RunMainOptions<A, E> {
    * ⚑ Q-B-misc01-02 (option name and default 5 000 assumed by the batch, not decided).
    */
   readonly exitTimeoutMs?: number;
-  /** Signals that start a graceful shutdown. Default `RUN_MAIN_DEFAULTS.signals`. ⚑ Q-API-adapter-node-03. */
+  /** Signals that start a graceful shutdown. Default `RUN_MAIN_DEFAULTS.signals`. ⚑ Q-API-recipe-node-03. */
   readonly signals?: readonly ShutdownSignal[];
 }
 
@@ -146,15 +146,15 @@ export type RunMainArgs<A, E, R> = {} extends R
  * 3. The first listened-for signal aborts the root signal with a `DOMException` named
  *    `AbortError` whose message names the signal. The op winds down through its own cleanup
  *    while the deps are still alive (⚑ D-25 / Q-B-coreconc02-09). A second signal ends the
- *    process at once with that signal's code (⚑ Q-API-adapter-node-04).
+ *    process at once with that signal's code (⚑ Q-API-recipe-node-04).
  * 4. When the op has settled, its `Result` is reported (`report`).
  * 5. The deps are disposed if they are `AsyncDisposable` or `Disposable` (for example from
  *    `@better-effect/wire`). A disposal error is reported and turns exit code 0 into
- *    `failureExitCode` (⚑ Q-API-adapter-node-05).
+ *    `failureExitCode` (⚑ Q-API-recipe-node-05).
  * 6. `onShutdown` runs, bounded by `exitTimeoutMs`.
  * 7. `process.exitCode` is set, the signal listeners are removed, and the returned promise
  *    resolves to the code. `runMain` never calls `process.exit` on this path, so buffered
- *    stdout and stderr are written out (⚑ Q-API-adapter-node-06).
+ *    stdout and stderr are written out (⚑ Q-API-recipe-node-06).
  *
  * The returned promise never rejects. Exit codes (⚑ D-25 / Q-U-P02-26): 0 for `ok`;
  * 128 + signal number for `aborted` after a signal (130 for SIGINT, 143 for SIGTERM);
@@ -162,7 +162,7 @@ export type RunMainArgs<A, E, R> = {} extends R
  *
  * Not handled here: uncaught exceptions and unhandled rejections outside the op (the runtime's
  * default stays: the process ends with its own code), browser page lifecycle (`run` with a
- * controller aborted on `pagehide`), serverless hosts (`@better-effect/adapter-lambda`,
- * `@better-effect/adapter-workers`).
+ * controller aborted on `pagehide`), serverless hosts (`@better-effect/recipe-lambda`,
+ * `@better-effect/recipe-workers`).
  */
 export declare function runMain<A, E, R>(op: Op<A, E, R>, ...args: RunMainArgs<A, E, R>): Promise<number>;

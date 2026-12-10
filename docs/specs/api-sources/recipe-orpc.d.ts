@@ -1,7 +1,7 @@
 /**
- * @better-effect/adapter-orpc — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-orpc — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-14 oRPC procedure, `airlocks/orpc-server.ts`, and R-06 oRPC client, `airlocks/orpc-client.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -78,7 +78,7 @@ export interface OpHandlerOptions<E, R, C, M extends ErrorMap> {
  * failure after items were sent, the generator *returns* `err(failure)` (core `err`); the
  * integration maps it through the same `failures` record and the client receives one terminal
  * defined error. A throw from the iterable is a defect (generic error event, no detail, DL-27).
- * ⚑ Q-API-adapter-orpc-02 (return-value convention; new, not decided).
+ * ⚑ Q-API-recipe-orpc-02 (return-value convention; new, not decided).
  */
 export type StreamEnd<E> = void | undefined | Err<E>;
 
@@ -158,7 +158,7 @@ export type MappedFailure<M, K> = K extends keyof M ? (M[K] extends (...args: an
 /**
  * Value of a lifted call: a streaming procedure gives an async iterable of `Result` items:
  * `ok(item)` per item, then at most one terminal `err(failure)` for a defined error or a
- * transport failure after the head (⚑ D-56 option a, D-06; ⚑ Q-API-adapter-orpc-03).
+ * transport failure after the head (⚑ D-56 option a, D-06; ⚑ Q-API-recipe-orpc-03).
  */
 export type LiftedValue<O, F> = O extends AsyncIterable<infer T> ? AsyncIterable<Result<T, F>> : O;
 

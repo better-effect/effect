@@ -1,6 +1,6 @@
-// @better-effect/adapter-workers — compile-time fixtures, checked with @cloudflare/workers-types as the global environment.
+// @better-effect/recipe-workers — compile-time fixtures, checked with @cloudflare/workers-types as the global environment.
 import { NamedError, type Op } from "./core.js";
-import { workerHandler, WORKER_DEFAULTS, type WorkerHandler } from "./adapter-workers.js";
+import { workerHandler, WORKER_DEFAULTS, type WorkerHandler } from "./recipe-workers.js";
 
 interface Env {
   KV: KVNamespace;

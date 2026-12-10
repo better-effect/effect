@@ -1,6 +1,6 @@
-// @better-effect/adapter-workers — examples and recipes (API spec, phase 2 step 2).
+// @better-effect/recipe-workers — examples and recipes (API spec, phase 2 step 2).
 // Type-checked against @cloudflare/workers-types 5.20261129.1 as the global environment (no DOM lib),
-// hono 4.13.23, drizzle-orm 0.45.4, @opentelemetry/sdk-trace 3.1.1 (see adapter-workers.md §3).
+// hono 4.13.23, drizzle-orm 0.45.4, @opentelemetry/sdk-trace 3.1.1 (see recipe-workers.md §3).
 // Clean room (ST-46): written for better-effect. §6.4–6.6 are recipes, not exports (⚑ D-14, D-57, D-44).
 import { DurableObject } from "cloudflare:workers";
 import { Hono } from "hono";
@@ -12,8 +12,8 @@ import { eq, sql } from "drizzle-orm";
 import { TracerProvider } from "@opentelemetry/sdk-trace";
 import { NamedError, op, recover, run, unwrap, airlock, type Op } from "./core.js";
 import { wire } from "./wire.js";
-import { workerHandler } from "./adapter-workers.js";
-import { opRoute } from "./adapter-hono.js";
+import { workerHandler } from "./recipe-workers.js";
+import { opRoute } from "./recipe-hono.js";
 
 interface Env {
   DB: D1Database;
@@ -46,7 +46,7 @@ app.get("/users/:id", async (c) => {
   return r.value ? c.json(r.value) : c.notFound();
 });
 
-// 6.1b The same route through @better-effect/adapter-hono: the deps function receives the Hono context,
+// 6.1b The same route through @better-effect/recipe-hono: the deps function receives the Hono context,
 //      so it reads the per-invocation view that workerHandler passes to app.fetch (S-workers-04).
 type AppEnv = { Bindings: { deps: AppDeps } };
 const getUserResponse = (id: string) =>

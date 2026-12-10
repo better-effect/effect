@@ -1,5 +1,5 @@
-// @better-effect/adapter-node — examples and recipes (API spec, phase 2 step 2).
-// Type-checked with @types/node 24.19.4 and @opentelemetry/sdk-node 0.301.2 (see adapter-node.md §3).
+// @better-effect/recipe-node — examples and recipes (API spec, phase 2 step 2).
+// Type-checked with @types/node 24.19.4 and @opentelemetry/sdk-node 0.301.2 (see recipe-node.md §3).
 // Clean room (ST-46): written for better-effect. Recipes (§6.4–6.6) are docs, not exports (⚑ D-14).
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { NamedError, airlock, op, run, type Op, type Result } from "./core.js";
 import { wire } from "./wire.js";
-import { runMain } from "./adapter-node.js";
+import { runMain } from "./recipe-node.js";
 
 declare function openDb(url: string): Promise<Db & AsyncDisposable>;
 interface Db {

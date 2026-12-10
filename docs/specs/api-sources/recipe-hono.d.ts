@@ -1,13 +1,13 @@
 /**
- * @better-effect/adapter-hono — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-hono — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-12 HTTP route (Hono), `airlocks/hono.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
  *
  * Status: specification, not an implementation. Every ⚑ marks a recommended answer from
- * R5 (reconcile/R5-decision-list.md) or a new Q-API-adapter-* question; none is decided.
+ * R5 (reconcile/R5-decision-list.md) or a new Q-API-recipe-* question; none is decided.
  * Clean room (ST-46). Erasable syntax only (C-09).
  *
  * Runtime exports: 1 (`opRoute`; budget 1 per ⚑ D-54 option a / Q-C22-04).
@@ -19,7 +19,7 @@ import type { Op, NameOf } from "./core.js";
 import type { InferOutput, ParseError, StandardSchema } from "./schema.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Shared op → handler contract (identical in adapter-fastify; see adapter-http.md §A)
+// Shared op → handler contract (identical in recipe-fastify; see recipe-http.md §A)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -63,8 +63,8 @@ export type Failures<E> = { readonly [T in NameOf<E>]: FailureEntry<Extract<E, {
  *   fits directly (it ignores the second argument); on Workers, `(_signal, c) => c.env.deps` reads
  *   the per-invocation deps view that `workerHandler` passes to `app.fetch` (S-workers-04).
  * A throw or rejection from the function is a defect. The integration never disposes deps.
- * Same shape as adapter-fastify (`FastifyRequest`) and adapter-orpc `ProcedureDeps` (oRPC context)
- * (consistency pass, 29 Nov; ⚑ Q-API-adapter-workers-07, recommended, not decided).
+ * Same shape as recipe-fastify (`FastifyRequest`) and recipe-orpc `ProcedureDeps` (oRPC context)
+ * (consistency pass, 29 Nov; ⚑ Q-API-recipe-workers-07, recommended, not decided).
  */
 export type DepsSource<R, C = unknown> = R | ((signal: AbortSignal, context: C) => R | PromiseLike<R>);
 

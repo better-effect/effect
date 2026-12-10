@@ -1,14 +1,14 @@
 /**
- * @better-effect/adapter-ai — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-ai — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-07 AI SDK calls, `airlocks/ai.ts`, and R-18 AI tool, `airlocks/ai-tools.ts`; the MCP part: R-08 MCP client calls, `airlocks/mcp-client.ts`, and R-19 MCP tool, `airlocks/mcp-server.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
  *
  * Status: specification, not an implementation. Every place marked ⚑ uses a recommended answer
  * from R5 (reconcile/R5-decision-list.md) or a question added by this spec (Q-API-ai-nn,
- * adapter-ai.md §8). Nothing marked ⚑ is decided. The package itself exists only under
+ * recipe-ai.md §8). Nothing marked ⚑ is decided. The package itself exists only under
  * ⚑ D-14 / Q-C07-01 (integration admission rule, user-owned, recommended: ship it).
  * Clean room (ST-46): written from the better-effect design docs, the conversion ledgers (C01–C07)
  * and the behaviour spec (B-ai-01..04) only. Erasable syntax only (C-09): ambient declarations,
@@ -67,7 +67,7 @@ export type TextOutput = Output.Output<string, string>;
  * - `maxRetries`: always 0; retries live in `@better-effect/schedule` (CC-06, ⚑ D-58);
  * - `timeout`: deadlines are core `timeout(op, ms)` and stream `idleTimeout` (DL-04, ⚑ Q-API-ai-05).
  */
-export type AdapterOwnedOption = "model" | "abortSignal" | "maxRetries" | "timeout";
+export type RecipeOwnedOption = "model" | "abortSignal" | "maxRetries" | "timeout";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Failures (flat NamedError family, N-C07-03, ⚑ D-58 / Q-C07-03)
@@ -80,7 +80,7 @@ export type AdapterOwnedOption = "model" | "abortSignal" | "maxRetries" | "timeo
  *   an own NON-enumerable property: never in `toJSON()`, never in `String(failure)`, never in
  *   `util.inspect(failure)` (custom inspect shows tag, message and the declared fields only).
  * - `toJSON()` returns `{ name, ...declared fields }`; `cause`, `stack` and request data never appear.
- * - `message` is built from the declared fields only (wording in adapter-ai.md §5), never from
+ * - `message` is built from the declared fields only (wording in recipe-ai.md §5), never from
  *   request headers, URL or body.
  */
 export interface AiFailureBase<Tag extends string> extends NamedError<Tag> {
@@ -180,7 +180,7 @@ export type AiFailure =
 export type AiClassifier = (cause: unknown) => AiFailure;
 
 /**
- * The default classifier (N-C07-03, ⚑ D-58 / Q-C07-03; table in adapter-ai.md S-ai-03).
+ * The default classifier (N-C07-03, ⚑ D-58 / Q-C07-03; table in recipe-ai.md S-ai-03).
  *
  * - A value that already is an `AiFailure` (by `name`, also across module copies) is returned unchanged.
  * - SDK errors are mapped by class and HTTP status; a retry wrapper error is classified by its last error.
@@ -218,14 +218,14 @@ export type SdkGenerateOptions<TOOLS extends ToolSet, OUTPUT extends AiOutput> =
 >[0];
 
 /**
- * Options of `generate`: the SDK's `generateText` options without the adapter-owned ones, plus
+ * Options of `generate`: the SDK's `generateText` options without the recipe-owned ones, plus
  * `classify`. Everything else (`prompt` / `messages`, `instructions`, `tools`, `toolChoice`,
  * `activeTools`, `toolCallConcurrency`, `stopWhen`, `output`, `toolApproval`, `providerOptions`,
  * `telemetry`, `prepareStep`, callbacks …) is passed to the SDK unchanged (⚑ Q-C07-04, B-LanguageModel-ai01-17).
  */
 export type GenerateOptions<TOOLS extends ToolSet, OUTPUT extends AiOutput> = DistributiveOmit<
   SdkGenerateOptions<TOOLS, OUTPUT>,
-  AdapterOwnedOption
+  RecipeOwnedOption
 > &
   ClassifyOption;
 
@@ -258,7 +258,7 @@ export declare function generate<TOOLS extends ToolSet = {}, OUTPUT extends AiOu
 /** Options of `stream`: as `generate`, over `streamText`. */
 export type StreamOptions<TOOLS extends ToolSet, OUTPUT extends AiOutput> = DistributiveOmit<
   Parameters<typeof streamText<TOOLS, AiRuntimeContext, OUTPUT>>[0],
-  AdapterOwnedOption
+  RecipeOwnedOption
 > &
   ClassifyOption;
 
@@ -300,8 +300,8 @@ export declare function stream<TOOLS extends ToolSet = {}, OUTPUT extends AiOutp
 // 5. embed (N-C07-02)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Options of `embed`: the SDK's `embedMany` options without `values` and the adapter-owned ones. */
-export type EmbedOptions = DistributiveOmit<Parameters<typeof embedMany>[0], AdapterOwnedOption | "values"> & ClassifyOption;
+/** Options of `embed`: the SDK's `embedMany` options without `values` and the recipe-owned ones. */
+export type EmbedOptions = DistributiveOmit<Parameters<typeof embedMany>[0], RecipeOwnedOption | "values"> & ClassifyOption;
 
 /** Value of `embed`: one vector per input value, in input order, and the token usage. */
 export interface Embeddings {

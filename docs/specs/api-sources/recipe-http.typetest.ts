@@ -1,4 +1,4 @@
-// Type tests for @better-effect/adapter-hono, adapter-fastify and adapter-orpc (API spec).
+// Type tests for @better-effect/recipe-hono, recipe-fastify and recipe-orpc (API spec).
 // Checked with real hono 4.13.23, fastify 5.12.8, @orpc/* 1.16.7, valibot 1.5.0.
 // Lines marked @ts-expect-error must fail; everything else must compile.
 import { Hono } from "hono";
@@ -12,9 +12,9 @@ import type { Op } from "./core.js";
 import { err, op, NamedError } from "./core.js";
 import { decode } from "./schema.js";
 import type { ParseError } from "./schema.js";
-import { opRoute as honoRoute } from "./adapter-hono.js";
-import { opRoute as fastifyRoute } from "./adapter-fastify.js";
-import { clientOps, opHandler, RpcUnavailable } from "./adapter-orpc.js";
+import { opRoute as honoRoute } from "./recipe-hono.js";
+import { opRoute as fastifyRoute } from "./recipe-fastify.js";
+import { clientOps, opHandler, RpcUnavailable } from "./recipe-orpc.js";
 
 class UserNotFound extends NamedError("UserNotFound")<{ id: string }> {}
 class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
@@ -46,7 +46,7 @@ app.get(
 // deps as a per-request function
 app.get("/u2/:id", honoRoute((c) => getUser(c.req.param("id")!), { deps: async () => ({ db }), failures: { UserNotFound: 404, RateLimited: 429 } }));
 
-// deps from the framework context (consistency pass, 29 Nov; ⚑ Q-API-adapter-workers-07): on Workers,
+// deps from the framework context (consistency pass, 29 Nov; ⚑ Q-API-recipe-workers-07): on Workers,
 // workerHandler calls app.fetch(request, { deps }, ctx) and the route reads the per-invocation view.
 // Hono does not pass the app's Env into a generic handler's context, so the route names it once.
 type WorkersEnv = { Bindings: { deps: { db: Db } } };

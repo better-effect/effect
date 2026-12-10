@@ -1,7 +1,7 @@
 /**
- * MCP recipe surface of @better-effect/adapter-ai (API spec, phase 2 step 2).
+ * MCP recipe surface of @better-effect/recipe-ai (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-08 MCP client calls, `airlocks/mcp-client.ts`, and R-19 MCP tool, `airlocks/mcp-server.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -12,7 +12,7 @@
  * `@better-effect/labs-mcp` package only if the pilot needs `mcpTool` (DL-06 labs tier). The
  * declarations below are the contract of the recipe code on the page "MCP: serve and call tools"
  * and, if promoted, the export list of that labs package. They are NOT exports of
- * `@better-effect/adapter-ai` and do not count toward its budget.
+ * `@better-effect/recipe-ai` and do not count toward its budget.
  *
  * If promoted: 3 functions (`mcpTool`, `toMcpFailure`, `elicit`) + 7 classes (6 `McpFailure`
  * classes + `ElicitationDeclined`) = 10 runtime exports (⚑ Q-API-ai-10).
@@ -23,7 +23,7 @@
  */
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import type { Op, NamedError } from "./core.js";
-import type { DepsOption, FailureTexts, FailuresOption } from "./adapter-ai.js";
+import type { DepsOption, FailureTexts, FailuresOption } from "./recipe-ai.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Failures of MCP calls (client side and server-to-client requests)

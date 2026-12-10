@@ -1,11 +1,11 @@
-// @better-effect/adapter-lambda — examples (API spec, phase 2 step 2).
+// @better-effect/recipe-lambda — examples (API spec, phase 2 step 2).
 // Type-checked with @types/aws-lambda 8.10.164, @types/node 24.19.4 and @opentelemetry/sdk-trace 3.1.1.
 // Clean room (ST-46): written for better-effect.
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2, SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { TracerProvider } from "@opentelemetry/sdk-trace";
 import { NamedError, allSettled, op, run, type Op } from "./core.js";
 import { wire } from "./wire.js";
-import { lambdaHandler } from "./adapter-lambda.js";
+import { lambdaHandler } from "./recipe-lambda.js";
 
 interface Db {
   insertOrder(order: { id: string; total: number }, signal: AbortSignal): Promise<void>;

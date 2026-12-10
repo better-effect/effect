@@ -1,8 +1,8 @@
 /**
- * @better-effect/adapter-kysely — public type surface (API spec, phase 2 step 2; prose in
- * adapter-kysely.md, shared contract in adapter-sql-common.md).
+ * @better-effect/recipe-kysely — public type surface (API spec, phase 2 step 2; prose in
+ * recipe-kysely.md, shared contract in recipe-sql-common.md).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-04 SQL transaction (Kysely; Drizzle), `airlocks/sql.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -24,7 +24,7 @@
  */
 import type { IsolationLevel as KyselyIsolationLevel, Kysely } from "kysely";
 import type { Op } from "./core.js";
-import type { DbFailure } from "./adapter-sql-common.js";
+import type { DbFailure } from "./recipe-sql-common.js";
 
 export {
   ConnectionFailed,
@@ -35,14 +35,14 @@ export {
   ConstraintViolation,
   DbError,
   toDbFailure,
-} from "./adapter-sql-common.js";
+} from "./recipe-sql-common.js";
 export type {
   DbFailure,
   TransientDbFailure,
   DbFailureFields,
   ConstraintFields,
   DbFailureJson,
-} from "./adapter-sql-common.js";
+} from "./recipe-sql-common.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Deps

@@ -1,7 +1,7 @@
-// Examples of @better-effect/adapter-kysely and @better-effect/adapter-drizzle (adapter-kysely.md §6,
-// adapter-drizzle.md §6), compiled with the declarations. Nothing here runs.
-// In the docs the imports read "@better-effect/core", "@better-effect/adapter-kysely",
-// "@better-effect/adapter-drizzle", "@better-effect/schedule", "@better-effect/schema",
+// Examples of @better-effect/recipe-kysely and @better-effect/recipe-drizzle (recipe-kysely.md §6,
+// recipe-drizzle.md §6), compiled with the declarations. Nothing here runs.
+// In the docs the imports read "@better-effect/core", "@better-effect/recipe-kysely",
+// "@better-effect/recipe-drizzle", "@better-effect/schedule", "@better-effect/schema",
 // "@better-effect/opentelemetry", "@better-effect/sync", "@better-effect/wire", "valibot", "kysely",
 // "drizzle-orm", "pg". Erasable syntax only.
 import { Kysely, PostgresDialect, type Generated } from "kysely";
@@ -21,8 +21,8 @@ import { decode, type ParseError } from "./schema.js";
 import { topic } from "./sync.js";
 import { wire, keyed } from "./wire.js";
 import { traced } from "./otel.js";
-import * as K from "./adapter-kysely.js";
-import * as D from "./adapter-drizzle.js";
+import * as K from "./recipe-kysely.js";
+import * as D from "./recipe-drizzle.js";
 
 declare const env: { DATABASE_URL: string };
 

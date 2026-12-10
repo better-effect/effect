@@ -1,7 +1,7 @@
 /**
- * @better-effect/adapter-workers — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-workers — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-16 Cloudflare Workers handler, `airlocks/workers.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -16,13 +16,13 @@
  * background tasks and the telemetry flush handed to `ctx.waitUntil` (⚑ D-05, D-25).
  * Durable Object helpers, a Kysely dialect for Durable Object SQLite, a D1 `transaction`
  * and a tracer provider are NOT here (⚑ D-14 / Q-C15-01, Q-C37-01; ⚑ D-57 / Q-C36-02;
- * ⚑ D-44 / Q-C24-02): see adapter-workers.md §6 and §8.
+ * ⚑ D-44 / Q-C24-02): see recipe-workers.md §6 and §8.
  *
  * Runtime exports: 2 (`workerHandler`, `WORKER_DEFAULTS`). Budget: 1 function + 1 named-defaults
- * constant (⚑ Q-API-adapter-node-02, same rule for every runtime integration). Type-only: 9.
+ * constant (⚑ Q-API-recipe-node-02, same rule for every runtime integration). Type-only: 9.
  *
  * Host types are written structurally (a subset of `@cloudflare/workers-types` 5.20261129.1,
- * checked in adapter-workers.typetest.ts), so the declarations do not depend on that package
+ * checked in recipe-workers.typetest.ts), so the declarations do not depend on that package
  * or on `wrangler types` output. Peer dependencies: `@better-effect/core`, `@better-effect/wire`
  * (the per-isolate deps use `lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
@@ -36,7 +36,7 @@ import type { Op } from "./core.js";
 /**
  * Every default of `workerHandler`, by name.
  * - `queueConcurrency`: messages of one batch processed at once; `'unbounded'` as `all`
- *   (⚑ D-61 / Q-B-coreconc01-11 applied to queues: ⚑ Q-API-adapter-workers-04).
+ *   (⚑ D-61 / Q-B-coreconc01-11 applied to queues: ⚑ Q-API-recipe-workers-04).
  */
 export declare const WORKER_DEFAULTS: {
   readonly queueConcurrency: "unbounded";
@@ -93,7 +93,7 @@ export interface WorkerInvocation<Env> {
    * The signal ops of this invocation run with. `fetch`: `request.signal`, which aborts when the
    * client disconnects only with the `enable_request_signal` compatibility flag (platform fact;
    * without it, it never aborts). `scheduled` and `queue`: a signal that never aborts
-   * (the platform offers none) (⚑ Q-API-adapter-workers-03).
+   * (the platform offers none) (⚑ Q-API-recipe-workers-03).
    */
   readonly signal: AbortSignal;
 }
@@ -126,7 +126,7 @@ export interface WorkerOptions<Env, D, Body, QE, SE> {
   readonly deps: (env: Env, signal: AbortSignal) => D | PromiseLike<D>;
   /**
    * HTTP entry. A plain function, so any fetch-style router fits (`app.fetch` of Hono,
-   * with `@better-effect/adapter-hono` routes inside); typed-failure → `Response` mapping is the
+   * with `@better-effect/recipe-hono` routes inside); typed-failure → `Response` mapping is the
    * router integration's job (⚑ D-54). Receives the per-invocation deps view (S-workers-04).
    */
   readonly fetch?: (request: Request, deps: NoInfer<D>, inv: WorkerInvocation<Env>) => Response | PromiseLike<Response>;
@@ -160,7 +160,7 @@ export interface WorkerHandler<Env, Body> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Builds a Workers module handler (⚑ Q-API-adapter-workers-01: name and shape are new here).
+ * Builds a Workers module handler (⚑ Q-API-recipe-workers-01: name and shape are new here).
  *
  *     export default workerHandler({
  *       deps: (env: Env) => wire({ db: () => drizzle(env.DB) }),
@@ -178,7 +178,7 @@ export interface WorkerHandler<Env, Body> {
  *   a defect rejects with the thrown value, an abort with its reason.
  * - `queue`: each message's op runs; `ok` → `ack()`, typed failure → `retry({ delaySeconds })`,
  *   defect → `retry()` plus `onError`; the handler itself resolves, so one bad message does
- *   not redeliver the batch (⚑ Q-API-adapter-workers-02).
+ *   not redeliver the batch (⚑ Q-API-recipe-workers-02).
  * - `flush`: once per invocation, through `ctx.waitUntil`, after the response or the op and
  *   every background task of the invocation have ended.
  * - Deps are never disposed: an isolate has no shutdown hook (platform fact).

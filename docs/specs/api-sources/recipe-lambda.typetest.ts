@@ -1,7 +1,7 @@
-// @better-effect/adapter-lambda — compile-time fixtures, checked against @types/aws-lambda.
+// @better-effect/recipe-lambda — compile-time fixtures, checked against @types/aws-lambda.
 import type { Handler, Context } from "aws-lambda";
 import { NamedError, type Op } from "./core.js";
-import { lambdaHandler, LAMBDA_DEFAULTS, type LambdaContext } from "./adapter-lambda.js";
+import { lambdaHandler, LAMBDA_DEFAULTS, type LambdaContext } from "./recipe-lambda.js";
 
 class Gone extends NamedError("Gone")<{ id: string }> {}
 type Deps = { url: string };

@@ -1,7 +1,7 @@
 /**
- * @better-effect/adapter-lambda — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-lambda — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-17 AWS Lambda handler, `airlocks/lambda.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -18,10 +18,10 @@
  * longer waits for unresolved promises after the handler returns: platform fact, nodejs24.x).
  *
  * Runtime exports: 2 (`lambdaHandler`, `LAMBDA_DEFAULTS`). Budget: 1 function + 1 named-defaults
- * constant (⚑ Q-API-adapter-node-02). Type-only exports: 5.
+ * constant (⚑ Q-API-recipe-node-02). Type-only exports: 5.
  *
  * Host types are written structurally (a subset of `@types/aws-lambda` 8.10.164 `Context`,
- * checked in adapter-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
+ * checked in recipe-lambda.typetest.ts). Peer dependencies: `@better-effect/core`,
  * `@better-effect/wire` (`lazy`). In the published package the core import reads
  * `"@better-effect/core"`; here it is the sibling spec file.
  */
@@ -35,7 +35,7 @@ import type { Op } from "./core.js";
  * Every default of `lambdaHandler`, by name. Values marked "proposed" are not decided.
  * - `deadlineMarginMs`: the invocation's signal aborts this many ms before the function's
  *   timeout, leaving time to wind down, wait for background tasks and flush telemetry
- *   (⚑ Q-API-adapter-lambda-02; 1 000 proposed).
+ *   (⚑ Q-API-recipe-lambda-02; 1 000 proposed).
  */
 export declare const LAMBDA_DEFAULTS: {
   readonly deadlineMarginMs: 1000;
@@ -80,7 +80,7 @@ export interface LambdaOptions<Event, Out, E, D> {
   /**
    * Turns a typed failure into a return value (for example an API Gateway 4xx response).
    * Without it the recipe rejects the handler with the typed failure itself, through `unwrap` (DL-62)
-   * (the recipe's own throw at the platform edge; core's `run` never rejects, DL-27) (⚑ Q-API-adapter-lambda-03).
+   * (the recipe's own throw at the platform edge; core's `run` never rejects, DL-27) (⚑ Q-API-recipe-lambda-03).
    * A throw inside it is a defect.
    */
   readonly onFailure?: (error: E, event: Event) => Out | PromiseLike<Out>;
@@ -104,7 +104,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Builds a Lambda handler (⚑ Q-API-adapter-lambda-01: name and shape are new here).
+ * Builds a Lambda handler (⚑ Q-API-recipe-lambda-01: name and shape are new here).
  *
  *     export const handler = lambdaHandler({
  *       deps: () => wire({ db: () => openDb(process.env.DB_URL) }),
@@ -119,7 +119,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
  *    `waitUntil` records each task (⚑ D-05 / Q-C08-04).
  * 3. The op runs once: `handle(event, inv)(depsView, { signal: inv.signal })`.
  * 4. Background tasks recorded in step 2 are awaited; when `inv.signal` aborts, those still
- *    running are aborted and awaited (⚑ Q-API-adapter-lambda-04).
+ *    running are aborted and awaited (⚑ Q-API-recipe-lambda-04).
  * 5. `flush` is awaited; a rejection goes to `onError`.
  * 6. `ok` → resolves with the value. Typed failure → `onFailure` result, or rejects with
  *    failure itself (`unwrap`, DL-62). Defect → rejects with the thrown value. Abort → rejects with the reason.

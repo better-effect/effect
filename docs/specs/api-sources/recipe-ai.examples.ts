@@ -1,5 +1,5 @@
 /**
- * Examples for adapter-ai.md §6. Compiled with the real `ai` 7.0.184, `@ai-sdk/otel` 1.0.184,
+ * Examples for recipe-ai.md §6. Compiled with the real `ai` 7.0.184, `@ai-sdk/otel` 1.0.184,
  * `@modelcontextprotocol/server` / `-client` 2.4.0, `valibot` 1.5.0 and `@valibot/to-json-schema` 1.8.0
  * (phase2/scripts/api-ai/tc). Conventions: `zod/mini` (`z.`, DL-104), curried `decode(schema)(input)`,
  * `settle(op)` → `{ kind }`, `traced('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
@@ -22,8 +22,8 @@ import { batch } from "./cache.js";
 import { decode } from "./schema.js";
 import { traced } from "./otel.js";
 import { lazy } from "./wire.js";
-import { embed, generate, opTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./adapter-ai.js";
-import { McpToolError, mcpTool, toMcpFailure, type McpFailure } from "./adapter-ai.mcp.js";
+import { embed, generate, opTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
+import { McpToolError, mcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 // ── Example 1: structured output, retry by tag, history checked on the way in ──
 // Composition root, once: `registerTelemetry(new OpenTelemetry())` (GenAI spans, ⚑ D-58 / Q-C07-05).

@@ -1,8 +1,8 @@
 /**
- * Type fixtures for @better-effect/adapter-ai (adapter-ai.d.ts) and the MCP recipe surface
- * (adapter-ai.mcp.d.ts). Compile-only: `tsc --noEmit --strict --erasableSyntaxOnly` against `ai` 7.0.184,
+ * Type fixtures for @better-effect/recipe-ai (recipe-ai.d.ts) and the MCP recipe surface
+ * (recipe-ai.mcp.d.ts). Compile-only: `tsc --noEmit --strict --erasableSyntaxOnly` against `ai` 7.0.184,
  * `@modelcontextprotocol/server` 2.4.0, `valibot` 1.5.0 and `@valibot/to-json-schema` 1.8.0
- * (phase2/scripts/api-ai/tc/tsconfig.json). Every `@ts-expect-error` pins a rule of adapter-ai.md.
+ * (phase2/scripts/api-ai/tc/tsconfig.json). Every `@ts-expect-error` pins a rule of recipe-ai.md.
  */
 import { Output, isStepCount, jsonSchema, type LanguageModel, type EmbeddingModel } from "ai";
 import { McpServer, type CallToolResult, type ServerContext } from "@modelcontextprotocol/server";
@@ -18,8 +18,8 @@ import {
   type AiFailure,
   type ModelDeps,
   type ToolFailureOutput,
-} from "./adapter-ai.js";
-import { elicit, mcpTool, toMcpFailure, type McpFailure } from "./adapter-ai.mcp.js";
+} from "./recipe-ai.js";
+import { elicit, mcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 class InvoiceNotFound extends NamedError("InvoiceNotFound")<{ id: string }> {}
 class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
@@ -40,13 +40,13 @@ const Input = z.toJSONSchema(z.object({ id: z.string() }));
 // ── T1 generate: value, failure union and deps are inferred ─────────────────
 const g1 = generate({ prompt: "Summarise" });
 const g1check: Op<{ readonly text: string }, AiFailure, ModelDeps> = g1;
-// @ts-expect-error adapter-owned option: the model comes from deps (S-ai-01)
+// @ts-expect-error recipe-owned option: the model comes from deps (S-ai-01)
 generate({ prompt: "x", model });
-// @ts-expect-error adapter-owned option: retries live in @better-effect/schedule (S-ai-02)
+// @ts-expect-error recipe-owned option: retries live in @better-effect/schedule (S-ai-02)
 generate({ prompt: "x", maxRetries: 2 });
-// @ts-expect-error adapter-owned option: the signal is the op's (S-ai-01)
+// @ts-expect-error recipe-owned option: the signal is the op's (S-ai-01)
 generate({ prompt: "x", abortSignal: new AbortController().signal });
-// @ts-expect-error adapter-owned option: deadlines are core `timeout` (⚑ Q-API-ai-05)
+// @ts-expect-error recipe-owned option: deadlines are core `timeout` (⚑ Q-API-ai-05)
 generate({ prompt: "x", timeout: 1000 });
 
 // ── T2 structured output keeps its type ─────────────────────────────────────
@@ -165,7 +165,7 @@ const callRemote = (ctxSignalUser: (signal: AbortSignal) => Promise<CallToolResu
   });
 const Contact = z.toJSONSchema(z.object({ name: z.string() }));
 const askName = (ctx: ServerContext) => elicit(ctx, { message: "Who are you?", schema: Contact });
-const askNameCheck: Op<{ name: string }, import("./adapter-ai.mcp.js").ElicitationDeclined | McpFailure, {}> = askName(null as unknown as ServerContext);
+const askNameCheck: Op<{ name: string }, import("./recipe-ai.mcp.js").ElicitationDeclined | McpFailure, {}> = askName(null as unknown as ServerContext);
 
 export { g1check, useG2, g3check, g4, g6, answer, e8, e8bad, edge, clockToolOutput, callRemote, askNameCheck };
 

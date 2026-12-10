@@ -1,7 +1,7 @@
 /**
- * @better-effect/adapter-fastify — public type surface (API spec, phase 2 step 2).
+ * @better-effect/recipe-fastify — public type surface (API spec, phase 2 step 2).
  *
- * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/adapter-*` package ships.
+ * Superseded by DL-05 → recipe (29 Nov 2026): no `@better-effect/recipe-*` package ships.
  * These declarations are the draft of a user-owned recipe: R-13 HTTP route (Fastify), `airlocks/fastify.ts`
  * (phase3/recipes-plan.md §2). They still type-check against core after the propagation pass
  * (DL-27, DL-28, DL-29, DL-32).
@@ -9,7 +9,7 @@
  * Status: specification, not an implementation. ⚑ marks recommended, not decided answers.
  * Admission: Fastify is one of the eight integrations of G2 §5.1, which ⚑ D-14 option b keeps
  * (recommended, not decided); RISK-05 caps core-owned integrations at six, so its owner/labs
- * status is open (Q-API-adapter-http-08).
+ * status is open (Q-API-recipe-http-08).
  * Clean room (ST-46). Erasable syntax only (C-09).
  *
  * Runtime exports: 1 (`opRoute`; budget 1 per ⚑ D-54 option a / Q-C22-04).
@@ -29,9 +29,9 @@ import type {
 import type { Op, NameOf } from "./core.js";
 import type { InferOutput, ParseError, StandardSchema } from "./schema.js";
 
-// ── Shared op → handler contract (identical to adapter-hono; see adapter-http.md §A) ──
+// ── Shared op → handler contract (identical to recipe-hono; see recipe-http.md §A) ──
 
-/** A response described as data (⚑ Q-B-http02-08). Same rules as in adapter-hono. */
+/** A response described as data (⚑ Q-B-http02-08). Same rules as in recipe-hono. */
 export interface Reply {
   readonly status: number;
   readonly headers?: { readonly [name: string]: string | undefined };
@@ -46,8 +46,8 @@ export type Failures<E> = { readonly [T in NameOf<E>]: FailureEntry<Extract<E, {
 
 /**
  * Deps per request: an object, or a function called once per request with the request signal
- * and the framework context (here the `FastifyRequest`). Same shape as adapter-hono and
- * adapter-orpc (consistency pass, 29 Nov; ⚑ Q-API-adapter-workers-07, recommended, not decided).
+ * and the framework context (here the `FastifyRequest`). Same shape as recipe-hono and
+ * recipe-orpc (consistency pass, 29 Nov; ⚑ Q-API-recipe-workers-07, recommended, not decided).
  */
 export type DepsSource<R, C = unknown> = R | ((signal: AbortSignal, context: C) => R | PromiseLike<R>);
 
@@ -70,7 +70,7 @@ export type DecodedInput<I extends InputSchemas> = {
 /** Ends with `ParseError` only when at least one input slot is declared. */
 export type WithInputFailure<E, I> = [keyof I] extends [never] ? E : E | ParseError;
 
-/** Options of `opRoute`; see adapter-hono `RouteOptions`. */
+/** Options of `opRoute`; see recipe-hono `RouteOptions`. */
 export interface RouteOptions<E, R, I extends InputSchemas, C = unknown> {
   readonly input?: I;
   readonly deps: DepsSource<R, C>;
@@ -90,7 +90,7 @@ export type OpRouteHandler<RG extends RouteGenericInterface> = RouteHandlerMetho
  *
  *     app.get('/users/:id', opRoute((req) => getUser(req.params.id), { deps, failures: { UserNotFound: 404 } }))
  *
- * Same per-request contract as adapter-hono `opRoute` (adapter-http.md §A), with Fastify's
+ * Same per-request contract as recipe-hono `opRoute` (recipe-http.md §A), with Fastify's
  * names: the signal is `request.signal`; a defect is rethrown so `setErrorHandler` sees it once;
  * the result is sent with `reply.send(response)`; an abort sends an empty 499 unless the
  * connection is already gone.
