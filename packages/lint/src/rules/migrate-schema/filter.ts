@@ -110,7 +110,7 @@ function returnsOf(node: NodeRecord, found: NodeRecord[] = []): readonly NodeRec
 function everyResultIsProvable(body: NodeRecord): boolean {
   if (body['type'] !== 'BlockStatement') return isTrueOrMessage(body);
   const statements = body['body'] as readonly NodeRecord[];
-  const last = statements[statements.length - 1];
+  const last = statements.at(-1);
   return (
     last !== undefined &&
     last['type'] === 'ReturnStatement' &&

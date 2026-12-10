@@ -1,6 +1,6 @@
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Clock, Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
@@ -9,7 +9,7 @@ import { series } from './stats.ts';
 import type { Series } from './stats.ts';
 import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
-import { errorMessage, isFunction, propertyOf } from '@better-effect/kernel/guards';
+import { errorMessage, isFunction, isNumber, propertyOf } from '@better-effect/kernel/guards';
 
 export interface RuntimeEntry {
   readonly name: string;
@@ -73,8 +73,8 @@ function percentile(sorted: readonly number[], fraction: number): number {
 async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler> {
   const file = isAbsolute(entry.file) ? entry.file : join(side.path, entry.file);
   const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
-  const handler = propertyOf(loaded, 'handler');
-  if (!isFunction(handler)) {
+  const handler = propertyOf(loaded, 'handler', isFunction);
+  if (handler === undefined) {
     return panic(
       new HandlerMissingError({
         message: `entry \`${entry.name}\` exports no \`handler\` function`,
@@ -196,9 +196,9 @@ export async function measureRuntime(
     }
     return await measureLive(side, entry, fixtures, ports, options);
   });
-  return measured.ok
+  return measured.kind === 'ok'
     ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(measured.error) };
+    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(causeOf(measured)) };
 }
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
@@ -229,8 +229,8 @@ export async function coldStart(
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
     const parsed: unknown = JSON.parse(last);
-    const coldStartMs = propertyOf(parsed, 'coldStartMs');
-    if (typeof coldStartMs !== 'number') {
+    const coldStartMs = propertyOf(parsed, 'coldStartMs', isNumber);
+    if (coldStartMs === undefined) {
       panic(
         new ColdStartError({
           message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,

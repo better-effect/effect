@@ -42,18 +42,36 @@ function importedOf(specifier: NodeRecord, local: string): string | undefined {
   return type === 'ImportSpecifier' ? (nameOrValueOf(specifier['imported']) ?? local) : undefined;
 }
 
-export function resolvesToImport(scope: Scope | null, name: string): boolean {
-  const variable = variableNamed(scope, name);
-  if (variable === undefined) return false;
+const TYPE_DEFINITION = 'Type';
+
+function isImportBinding(variable: Variable): boolean {
   const first = variable.defs.at(0);
   return first?.type === 'ImportBinding';
 }
 
-export function variableNamed(scope: Scope | null, name: string): Variable | undefined {
+function definitionKind(definition: { readonly type: string }): string {
+  return definition.type;
+}
+
+function bindsValue(variable: Variable): boolean {
+  if (variable.defs.length === 0) return true;
+  return variable.defs.some((definition) => definitionKind(definition) !== TYPE_DEFINITION);
+}
+
+export function resolvesToImport(scope: Scope | null, name: string): boolean {
+  const variable = variableNamed(scope, name);
+  return variable !== undefined && isImportBinding(variable);
+}
+
+export function variableNamed(
+  scope: Scope | null,
+  name: string,
+  accepts?: (variable: Variable) => boolean,
+): Variable | undefined {
   let current = scope;
   while (current !== null) {
     const variable = current.set.get(name);
-    if (variable !== undefined) return variable;
+    if (variable !== undefined && accepts?.(variable) !== false) return variable;
     current = current.upper;
   }
   return undefined;
@@ -86,7 +104,8 @@ export function isImportedFromBetterEffect(
 export function isImportedCallee(context: Context, callee: NodeRecord): boolean {
   const root = callee['type'] === 'MemberExpression' ? callee['object'] : callee;
   if (!isRecord(root) || root['type'] !== 'Identifier') return false;
-  return resolvesToImport(scopeOf(context, callee), String(root['name']));
+  const variable = variableNamed(scopeOf(context, callee), String(root['name']), bindsValue);
+  return variable !== undefined && isImportBinding(variable);
 }
 
 export function importedLocalNames(statement: unknown): readonly string[] {

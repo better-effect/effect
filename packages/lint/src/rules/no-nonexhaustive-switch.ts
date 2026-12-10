@@ -79,7 +79,7 @@ export const noNonexhaustiveSwitchRule: YagniRule = Object.freeze(
           if (target === undefined) return;
           const fallback = clauses.find((clause) => clause['test'] === null);
           if (fallback !== undefined && endsExhaustively(fallback)) return;
-          const last = clauses[clauses.length - 1];
+          const last = clauses.at(-1);
           const fixable = canInsertDefault(statement, target, fallback, last);
           const text = context.sourceCode.text;
           context.report({

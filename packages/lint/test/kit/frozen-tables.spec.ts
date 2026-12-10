@@ -6,7 +6,7 @@ import { coreCalleeOf } from '../../src/kit/core-callee.ts';
 import { collectEffectBindings, declaredBy } from '../../src/kit/effect-bindings.ts';
 import { CONSTRUCTOR_UNIT_MS, GRAMMAR_UNIT_MS } from '../../src/kit/duration-grammar.ts';
 import { DURATION_UNIT_MS, scaled } from '../../src/kit/duration.ts';
-import { DEFAULT_EDGE_DIRS, DEFAULT_HARD_DEADLINE_EDGES } from '../../src/kit/edges.ts';
+import { DEFAULT_EDGE_DIRS } from '../../src/kit/edges.ts';
 import { declaredNames, emittedName } from '../../src/kit/emitted-names.ts';
 import { FAILURE_TAG_KEYS } from '../../src/kit/failure-tag.ts';
 import { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES } from '../../src/kit/handles.ts';
@@ -27,7 +27,6 @@ const TABLES: ReadonlyArray<readonly [string, unknown]> = [
   ['CONSTRUCTOR_UNIT_MS', CONSTRUCTOR_UNIT_MS],
   ['DURATION_UNIT_MS', DURATION_UNIT_MS],
   ['DEFAULT_EDGE_DIRS', DEFAULT_EDGE_DIRS],
-  ['DEFAULT_HARD_DEADLINE_EDGES', DEFAULT_HARD_DEADLINE_EDGES],
   ['FAILURE_TAG_KEYS', FAILURE_TAG_KEYS],
   ['RESOURCE_FACTORIES', RESOURCE_FACTORIES],
   ['LEASE_METHODS', LEASE_METHODS],

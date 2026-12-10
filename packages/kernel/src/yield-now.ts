@@ -6,7 +6,7 @@ interface PlatformScheduler {
 }
 
 function isPlatformScheduler(value: unknown): value is PlatformScheduler {
-  return isFunction(propertyOf(value, 'yield'));
+  return propertyOf(value, 'yield', isFunction) !== undefined;
 }
 
 export async function yieldNow(): Promise<void> {
