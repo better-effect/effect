@@ -26,7 +26,7 @@ export interface Occurrence {
 }
 
 function normalise(text: string): string {
-  return text.replace(/\s+/g, '').replace(/(?<=\d)_(?=\d)/g, '');
+  return text.replaceAll(/\s+/g, '').replaceAll(/(?<=\d)_(?=\d)/g, '');
 }
 
 export function policyText(chain: readonly WrapperLink[], source: string): string | undefined {
@@ -72,7 +72,7 @@ function memberChain(
   if (!isRecord(current) || current['type'] !== 'Identifier' || parts.length === 0)
     return undefined;
   const root = String(current['name']);
-  return { text: [root, ...parts].join('.'), root, last: parts[parts.length - 1] ?? '' };
+  return { text: [root, ...parts].join('.'), root, last: parts.at(-1) ?? '' };
 }
 
 function isLibrarySource(source: string): boolean {

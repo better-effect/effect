@@ -44,9 +44,7 @@ function isTestCallback(fn: NodeRecord): boolean {
   const call = parentOf(fn);
   if (call?.['type'] !== 'CallExpression') return false;
   const args = call['arguments'] as readonly unknown[];
-  return (
-    args[args.length - 1] === fn && TEST_CALLBACK_CALLEES.has(testCalleeName(call['callee']) ?? '')
-  );
+  return args.at(-1) === fn && TEST_CALLBACK_CALLEES.has(testCalleeName(call['callee']) ?? '');
 }
 
 /** The edits that make `fn` async: none when it already is, undefined when its async-ness is not safe to change. */
