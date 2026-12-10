@@ -7,6 +7,7 @@ import {
   readRepoFile,
   sampleJob,
   sampleStep,
+  setupSteps,
   stepsOf,
   targetsOfStep,
   workflow,
@@ -50,7 +51,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-02] the workflow runs the same gate targets as pnpm check', () => {
     const text = workflow();
     expect(targetsIn(text)).toStrictEqual([...checkTargets()].toSorted());
-    const steps = stepsOf(text);
+    const steps = [...stepsOf(text), ...setupSteps()];
     const owners = GATE_COMMANDS.map((command) =>
       steps.findIndex((step) => gateScript(step) === command),
     );
