@@ -81,6 +81,10 @@ const IGNORE_PATTERNS: readonly string[] = Object.freeze([
   'ai-plans/**',
   'artifacts/**',
 ]);
+export const OXLINT_OPTIONS = Object.freeze({
+  reportUnusedDisableDirectives: 'error',
+  respectEslintDisableDirectives: false,
+});
 
 function isTopLevel({ files }: HostBlock): boolean {
   return files === undefined || sameFiles(files, TS);
@@ -101,6 +105,7 @@ export function renderOxlintrc(): string {
     categories: CATEGORIES,
     env: ENVIRONMENTS,
     ignorePatterns: IGNORE_PATTERNS,
+    options: OXLINT_OPTIONS,
     rules,
     overrides,
   });

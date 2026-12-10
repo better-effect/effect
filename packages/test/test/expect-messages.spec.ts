@@ -81,6 +81,7 @@ describe('test/expect-messages', () => {
     const thrown = await thrownBy(() => expectOk(failed(cause)));
     expect(thrown).toBeInstanceOf(Error);
     expect(thrown instanceof Error && thrown.name).toBe('AssertionError');
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(thrown))).toMatchObject({
       name: 'AssertionError',
       message: 'Missing',

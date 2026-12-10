@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/kernel';
+import { listEntries } from '@better-effect/tools-io';
 import path from 'node:path';
-import { listNames, pathExists } from './airlocks/file-system.ts';
 import {
   CHANGESET_DIR,
   CONTINUATION_LINE,
@@ -14,12 +14,11 @@ import type { Step } from './errors.ts';
 import { readText } from './manifests.ts';
 
 export function markdownFiles(root: string, folder: string): Step<readonly string[]> {
-  const full = path.join(root, folder);
-  if (!pathExists(full)) return ok([]);
-  const names = listNames(full);
-  if (names.kind !== 'ok') return names;
+  const listed = listEntries(path.join(root, folder));
+  if (listed.kind !== 'ok') return listed;
+  const names = listed.value.map((entry) => entry.name);
   return ok(
-    names.value
+    names
       .filter((name) => name.endsWith('.md') && !NOT_A_CHANGESET.test(name))
       .map((name) => `${folder}/${name}`),
   );

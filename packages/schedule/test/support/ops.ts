@@ -1,13 +1,9 @@
-import { op, panic, yieldNow } from '@better-effect/core';
+import { op, unreachable } from '@better-effect/core';
 import type { Op, OpContext } from '@better-effect/core';
+import { flush, throwNow } from '../../../kernel/test/support/ops.ts';
+import { observe } from '../../../kernel/test/support/probes.ts';
 
-export async function flush(): Promise<void> {
-  await yieldNow();
-}
-
-export function throwNow(thrown: unknown): never {
-  return panic(thrown);
-}
+export { flush, throwNow };
 
 export type Step<A, E> =
   | { readonly kind: 'ok'; readonly value: A; readonly wait?: number }
@@ -26,7 +22,7 @@ export function blow(thrown: unknown): Step<never, never> {
 
 export interface Scripted<A, E> {
   readonly op: Op<A, E>;
-  runs(): number;
+  runs: () => number;
 }
 
 export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<A, E> {
@@ -34,7 +30,7 @@ export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<
   const target = op<{ errors: E }>('target')(async (ctx: OpContext<E, object>): Promise<A> => {
     started += 1;
     const step = plan(started);
-    if (step.kind === 'throw') return panic(step.thrown);
+    if (step.kind === 'throw') return throwNow(step.thrown);
     if (step.wait !== undefined) await ctx.sleep(step.wait, { signal: ctx.signal });
     if (step.kind === 'fail') return ctx.fail(step.error);
     return step.value;
@@ -43,30 +39,21 @@ export function scripted<A, E>(plan: (attempt: number) => Step<A, E>): Scripted<
 }
 
 export function sequence<A, E>(steps: readonly Step<A, E>[]): (attempt: number) => Step<A, E> {
-  return (attempt) => {
-    const step = steps[Math.min(attempt, steps.length) - 1];
-    if (step === undefined) return panic(new RangeError('sequence needs at least one step'));
-    return step;
-  };
+  return (attempt) =>
+    steps[Math.min(attempt, steps.length) - 1] ?? unreachable('sequence needs at least one step');
 }
 
 interface Mover {
-  advance(ms: number): Promise<void>;
+  advance: (ms: number) => Promise<void>;
 }
 
 const DRIVE_LIMIT = 100_000;
 
 export async function driven<T>(clock: Mover, work: Promise<T>, step = 0): Promise<T> {
-  const state = { done: false };
-  async function watch(): Promise<void> {
-    await Promise.allSettled([work]);
-    state.done = true;
-  }
-  const watched = watch();
-  for (let i = 0; i < DRIVE_LIMIT && !state.done; i += 1) {
+  const seen = observe(work);
+  for (let i = 0; i < DRIVE_LIMIT && seen().state === 'pending'; i += 1) {
     await clock.advance(step);
   }
-  if (!state.done) return panic(new Error('work did not settle while the clock was driven'));
-  await watched;
+  if (seen().state === 'pending') unreachable('work did not settle while the clock was driven');
   return work;
 }

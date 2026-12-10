@@ -37,12 +37,9 @@ async function unhandledDuring(body: () => Promise<void>): Promise<readonly unkn
 }
 
 async function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
-  return early(
-    pending.then((outcome) => {
-      log.push('outcome');
-      return outcome;
-    }),
-  );
+  const outcome = await early(pending);
+  log.push('outcome');
+  return outcome;
 }
 
 interface Siblings {

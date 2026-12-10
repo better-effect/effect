@@ -1,5 +1,5 @@
 import type { NodeRecord } from '../../kit/ast.ts';
-import { entityPath, identifierName, isRecord } from '../../kit/ast.ts';
+import { entityPath, identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
 
 export type Args = readonly NodeRecord[];
 
@@ -41,7 +41,7 @@ export function providedKeys(node: NodeRecord): string | undefined {
     return path === undefined ? undefined : `keyof typeof ${path}`;
   }
   const keys: string[] = [];
-  for (const property of node['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(node['properties'])) {
     const key = literalKeyText(property);
     if (key === undefined) return undefined;
     keys.push(key);

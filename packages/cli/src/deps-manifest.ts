@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { writeAtomic } from './atomic-write.ts';
-import { isRecord } from './deps-types.ts';
 import type { DependencyPlan } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 import { removeTsconfigPlugins } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
 
@@ -23,9 +23,12 @@ function sortedIfSorted(
   const addedNames = Object.keys(added).toSorted();
   for (const name of addedNames) merged[name] = added[name];
   if (!isSorted(Object.keys(existing))) return merged;
-  return Object.fromEntries(
-    Object.entries(merged).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
+  return Object.fromEntries(Object.entries(merged).toSorted(([a], [b]) => byName(a, b)));
+}
+
+function byName(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 function pnpmWithout(pnpm: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {

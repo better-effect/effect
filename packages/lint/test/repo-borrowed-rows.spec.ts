@@ -4,6 +4,7 @@ import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
 
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
@@ -21,6 +22,12 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
+const EVERY_TS: readonly string[] = ['**/*.ts'];
+const OUTCOME_LOSS_RULES: readonly string[] = [
+  'no-unsafe-finally',
+  'no-promise-executor-return',
+  'preserve-caught-error',
+];
 const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-empty', [{ allowEmptyCatch: false }]],
   ['consistent-type-imports', [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }]],
@@ -104,5 +111,52 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         id,
       ).toStrictEqual([]);
     }
+  });
+
+  it('[BR-6] method-signature-style is off for exactly the four files of DL-384, each with its removal issue', () => {
+    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
+    expect(found).toMatchObject([
+      { gate: 'root', level: 'error', options: ['property'] },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
+        reason: 'temporary until #2286 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/named-error.ts'],
+        reason: 'temporary until #2399 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/wire/src/wire.ts'],
+        reason: 'temporary until #2400 (DL-384)',
+      },
+    ]);
+    expect(found).toHaveLength(4);
+  });
+
+  it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
+    for (const id of OUTCOME_LOSS_RULES) {
+      const found = rowOf(id);
+      expect(found?.host, id).toStrictEqual(['eslint']);
+      expect(found?.internal, id).toMatchObject([
+        { gate: 'root', level: 'error', files: EVERY_TS },
+        { gate: 'changed', level: 'error' },
+      ]);
+    }
+  });
+
+  it('[BR-7] [regression] dot-notation is an eslint row with a root error and a changed error', () => {
+    const found = rowOf(DOT_NOTATION);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 });

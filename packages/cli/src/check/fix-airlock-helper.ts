@@ -1,6 +1,7 @@
 import { join, posix } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
+import { settleSync } from '@better-effect/core';
 import type { FixContext } from './fix.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const HELPER_FILE = 'classifying-airlock.ts';
 
@@ -10,15 +11,11 @@ export const SPEC_CONFIG = 'tsconfig.spec.json';
 
 export const KERNEL_DIRECTORY = 'kernel';
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 async function referencesKernel(context: FixContext, directory: string): Promise<boolean> {
   const config = await context.read(posix.join(directory, SPEC_CONFIG));
   if (config === undefined) return false;
-  const read = await attempt((): unknown => JSON.parse(config));
-  const parsed: unknown = read.ok ? read.value : undefined;
+  const read = settleSync((): unknown => JSON.parse(config));
+  const parsed: unknown = read.kind === 'ok' ? read.value : undefined;
   const references = isRecord(parsed) ? parsed['references'] : undefined;
   if (!Array.isArray(references)) return false;
   const kernel = posix.join(posix.dirname(directory), KERNEL_DIRECTORY);

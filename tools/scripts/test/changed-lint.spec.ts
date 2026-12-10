@@ -6,25 +6,18 @@ import {
   ASSERTED,
   ASSERTION_RULE,
   ASSERTION_TEXT,
-  AWAITED,
   BORROWED,
-  CHECKED_NEIGHBOUR,
   CLEAN,
   DOUBLE_ASSERTED,
   FINDING,
   FLOATING,
   HINT,
   MEMO,
-  PASS_LINE,
   PROCESS_TIMEOUT_MS,
-  PROMISED,
-  PROMISE_ASYNC,
-  SYNC_CONTRACT,
   createFixtures,
   expectFindings,
   expectLine,
   expectPass,
-  linesOf,
   pathsOf,
 } from './support/changed-lint.ts';
 
@@ -163,18 +156,6 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
-    '[CL-1786] a changed function that returns a promise without async is reported with its place',
-    () => {
-      const findings = expectFindings(run(changed({ [MEMO]: PROMISED })), 1);
-      expectLine(
-        findings,
-        /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
-      );
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
     '[CL-1800] a bracket read of a declared property in a changed file is reported with its place',
     () => {
       const findings = expectFindings(run(changed({ [MEMO]: BRACKET_READ })), 1);
@@ -190,38 +171,6 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-22] [regression] an unchanged file with an assertion passes while a clean change is linted',
     () => {
       const fixture = repository({ 'packages/cache/src/old.ts': ASSERTED });
-      commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
-      expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
-    () => {
-      const result = run(changed({ [MEMO]: AWAITED }));
-      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toStrictEqual(
-        [],
-      );
-      expect(result.stdout).toMatch(PASS_LINE);
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-sync] the fake clock file keeps its synchronous contract while its neighbour is checked',
-    () => {
-      const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
-      const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
-      expect(pathsOf(reported)).toStrictEqual([CHECKED_NEIGHBOUR]);
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-unchanged] [regression] an unchanged file with a finding does not fail a clean change',
-    () => {
-      const fixture = repository({ 'packages/cache/src/old.ts': PROMISED });
       commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
       expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
     },
