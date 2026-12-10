@@ -29,7 +29,7 @@ const SOURCE = [
   'export const route = (targets: readonly string[]) =>',
   '  Effect.gen(function* () {',
   "    const sent = yield* all(targets.map((t) => deliver(t)), { concurrency: 'unbounded' });",
-  "    const fanned = yield* recover(fanOut('x'), { Boom: () => Effect.succeed([1]) });",
+  "    const fanned = yield* recover(fanOut('x'), { Boom: () => [1] });",
   '    return [sent, fanned];',
   '  });',
   '',
@@ -74,10 +74,10 @@ async function migrate(): Promise<{
 
 describe('codemod over a generator yielding generic core combinator calls', () => {
   it(
-    '[T-1362] the spec reads the operand ops and the consumer type-checks',
+    '[T-1362] [regression] the spec reads the operand ops and the consumer type-checks',
     async () => {
       const { first, errors, tsc } = await migrate();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof all');
       expect(first).not.toContain('typeof recover');
       expect(tsc).toBe('');
@@ -86,7 +86,7 @@ describe('codemod over a generator yielding generic core combinator calls', () =
   );
 
   it(
-    '[T-1362] a second run changes nothing',
+    '[T-1362] [regression] a second run changes nothing',
     async () => {
       const { first, second } = await migrate();
       expect(second).toBe(first);

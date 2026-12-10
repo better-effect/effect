@@ -10,6 +10,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -98,7 +99,11 @@ function listing(paths: unknown): Readonly<Record<string, string>> {
 }
 
 function run({ root, environment }: Fixture): Run {
-  const result = spawnSync(execPath, [COMMAND], { cwd: root, env: environment, encoding: 'utf8' });
+  const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND], {
+    cwd: root,
+    env: environment,
+    encoding: 'utf8',
+  });
   return {
     status: result.status,
     lines: result.stdout.split('\n').filter((line) => line !== ''),
@@ -121,12 +126,12 @@ describe('[changed-lint] the listed files are linted on every run', () => {
     () => {
       const fixture = repository({ [LISTED]: FINDING });
       const quiet = run(fixture);
-      expect(quiet.lines, explain(quiet)).toEqual([NO_CHANGE_LINE]);
+      expect(quiet.lines, explain(quiet)).toStrictEqual([NO_CHANGE_LINE]);
       expect(quiet.status, quiet.stderr).toBe(0);
 
       commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
       const changed = run(fixture);
-      expect(changed.lines, explain(changed)).toEqual(['changed-lint: 1 files, 0 findings']);
+      expect(changed.lines, explain(changed)).toStrictEqual(['changed-lint: 1 files, 0 findings']);
       expect(changed.status, changed.stderr).toBe(0);
     },
     PROCESS_TIMEOUT_MS,
@@ -137,7 +142,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
     () => {
       const result = run(repository({ ...listing([LISTED]), [LISTED]: CLEAN }));
 
-      expect(result.lines, explain(result)).toEqual([NO_CHANGE_LINE, LISTED_ONE_CLEAN]);
+      expect(result.lines, explain(result)).toStrictEqual([NO_CHANGE_LINE, LISTED_ONE_CLEAN]);
       expect(result.status, result.stderr).toBe(0);
     },
     PROCESS_TIMEOUT_MS,
@@ -150,7 +155,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
       commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
       const result = run(fixture);
 
-      expect(result.lines, explain(result)).toEqual([
+      expect(result.lines, explain(result)).toStrictEqual([
         'changed-lint: 1 files, 0 findings',
         LISTED_ONE_CLEAN,
       ]);
@@ -194,7 +199,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
       const result = run(repository({ ...listing([ABSENT, LISTED]), [LISTED]: CLEAN }));
 
       expect(result.lines, explain(result)).toContain(`${ABSENT} listed file is missing`);
-      expect(result.lines.filter((line) => line.startsWith(LISTED))).toEqual([]);
+      expect(result.lines.filter((line) => line.startsWith(LISTED))).toStrictEqual([]);
       expect(result.status, result.stderr).toBe(EXIT_FINDINGS);
     },
     PROCESS_TIMEOUT_MS,
@@ -205,7 +210,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
     () => {
       const fixture = repository({ ...listing([LISTED]), [LISTED]: ASSERTED });
       const listed = run(fixture);
-      expect(listed.lines, explain(listed)).toEqual([NO_CHANGE_LINE, LISTED_ONE_CLEAN]);
+      expect(listed.lines, explain(listed)).toStrictEqual([NO_CHANGE_LINE, LISTED_ONE_CLEAN]);
       expect(listed.status, listed.stderr).toBe(0);
 
       commitAll(fixture.root, { [MEMO]: ASSERTED }, fixture.environment);
@@ -213,7 +218,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
       const assertions = changed.lines.filter((line) => line.includes(` ${ASSERTION_RULE} `));
       expect(assertions, explain(changed)).toHaveLength(1);
       expect(assertions.every((line) => line.startsWith(`${MEMO}:`))).toBe(true);
-      expect(changed.lines.filter((line) => line.startsWith(LISTED))).toEqual([]);
+      expect(changed.lines.filter((line) => line.startsWith(LISTED))).toStrictEqual([]);
       expect(changed.status, changed.stderr).toBe(EXIT_FINDINGS);
     },
     PROCESS_TIMEOUT_MS,

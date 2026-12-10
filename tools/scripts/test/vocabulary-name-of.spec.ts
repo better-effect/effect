@@ -34,7 +34,7 @@ describe('vocabulary', () => {
     const banned = entriesOf().filter((entry) =>
       stringsOf(field(entry, 'banned')).includes('TagOf'),
     );
-    expect(banned.length).toBe(1);
+    expect(banned).toHaveLength(1);
     const [entry] = banned;
     expect(field(entry, 'name')).toBe('NameOf');
     expect(field(entry, 'decision')).toBe('DL-335');

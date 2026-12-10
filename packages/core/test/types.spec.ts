@@ -39,8 +39,8 @@ import {
 } from '../../kernel/test/support/expect-type.ts';
 import type { KeysOfUnion } from '../../kernel/test/support/expect-type.ts';
 
-type Db = { query(sql: string): string };
-type Net = { fetch(url: string): string };
+type Db = { query: (sql: string) => string };
+type Net = { fetch: (url: string) => string };
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
 type Offline = NamedError<'Offline'>;
@@ -92,7 +92,7 @@ describe('core/types', () => {
     typeOnly(() => {
       expectEqual<RunArgs<{}>, [deps?: {}, ctx?: RunContext]>();
     });
-    expect(await run(noDeps)).toEqual({ kind: 'ok', value: 1 });
+    expect(await run(noDeps)).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   it('[types:RunArgs] deps are required when the op needs some', async () => {
@@ -108,7 +108,7 @@ describe('core/types', () => {
       run(needsDb, {}),
       run(needsDb, { db, extra: 1 }),
     ]);
-    expect(await run(needsDb, { db })).toEqual({
+    expect(await run(needsDb, { db })).toStrictEqual({
       kind: 'ok',
       value: 'select 1',
     });
@@ -148,7 +148,7 @@ describe('core/types', () => {
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
-    expect(await run(hand, { n: 1 })).toEqual({ kind: 'ok', value: 2 });
+    expect(await run(hand, { n: 1 })).toStrictEqual({ kind: 'ok', value: 2 });
   });
 
   it('[types:Op] an op has no brand', () => {

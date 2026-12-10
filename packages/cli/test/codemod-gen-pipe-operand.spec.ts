@@ -57,7 +57,10 @@ const RECOVERED = [
   'export class Boom {',
   "  readonly name = 'Boom';",
   '}',
-  'declare const fanOut: (e: string) => Op<number, Boom, { fan: { go: number } }>;',
+  'export class Missing {',
+  "  readonly name = 'Missing';",
+  '}',
+  'declare const fanOut: (e: string) => Op<number, Boom | Missing, { fan: { go: number } }>;',
   'declare const onBoom: (e: Boom) => Op<number>;',
   'export const data = (e: string) =>',
   '  Effect.gen(function* () {',
@@ -116,7 +119,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -131,7 +134,7 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
 
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
@@ -171,7 +174,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     await expectCleanAndStable(dir, 'src/ops.ts', text);
   }, 120_000);
 
-  it('[T-1403] a pipeline that recovers by a named handler is typed from the handler', async () => {
+  it('[T-1403] [regression] a pipeline that recovers by a named handler is typed from the handler', async () => {
     const { dir, text } = await migrate('src/recovered.ts', RECOVERED);
     expect(
       text.match(/Exclude<ErrorOf<ReturnType<typeof fanOut>>, \{ readonly name: 'Boom' \}>/g),
@@ -187,7 +190,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     expect(text).toContain('yield* job.pipe(mine)');
     expect(text).not.toContain('typeof pipe');
     expect(text).not.toContain('op(');
-    expect(residualOf(result).sort()).toEqual([
+    expect(residualOf(result).toSorted()).toStrictEqual([
       'migrate-gen:fallbackYield',
       'migrate-gen:fallbackYield',
       'migrate-imports:fallbackModule',

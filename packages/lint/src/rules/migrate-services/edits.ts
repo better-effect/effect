@@ -10,7 +10,9 @@ export function spanningReplacement(
   source: string,
   edits: readonly Edit[],
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
-  const sorted = [...edits].sort((leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0]);
+  const sorted = [...edits].toSorted(
+    (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
+  );
   const first = sorted[0];
   if (first === undefined) return undefined;
   const start = first.range[0];
@@ -25,7 +27,7 @@ export function spanningReplacement(
 }
 
 export function descendantsOf(root: NodeRecord): readonly NodeRecord[] {
-  return [...descendantNodes(root)].sort(
+  return [...descendantNodes(root)].toSorted(
     (leftNode, rightNode) => rangeOf(leftNode)[0] - rangeOf(rightNode)[0],
   );
 }

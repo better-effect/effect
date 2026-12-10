@@ -1,0 +1,159 @@
+import { posix } from 'node:path';
+import type {
+  CallExpression,
+  PropertySignature,
+  SourceFile,
+  TypeLiteralNode,
+  TypeNode,
+} from 'typescript';
+import {
+  ScriptTarget,
+  createSourceFile,
+  isImportDeclaration,
+  isNamedImports,
+  isPropertySignature,
+  isTypeAliasDeclaration,
+  isTypeLiteralNode,
+} from 'typescript';
+import type { ImportExtension } from './types.ts';
+
+export interface TextEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly text: string;
+}
+
+export type Addition = {
+  readonly kind: 'errors' | 'deps';
+  readonly type: string;
+  readonly needs: readonly string[];
+};
+
+export interface OpTarget {
+  readonly builder: CallExpression;
+  readonly spec: TypeLiteralNode | undefined;
+}
+
+function memberOf(spec: TypeLiteralNode, name: string): PropertySignature | undefined {
+  return spec.members.find(
+    (member): member is PropertySignature =>
+      isPropertySignature(member) && member.name.getText() === name,
+  );
+}
+
+export function importedNames(file: SourceFile): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const statement of file.statements) {
+    const bindings = isImportDeclaration(statement)
+      ? statement.importClause?.namedBindings
+      : undefined;
+    if (bindings !== undefined && isNamedImports(bindings)) {
+      for (const element of bindings.elements) names.add(element.name.text);
+    }
+  }
+  return names;
+}
+
+export function importEdit(file: SourceFile, line: string): TextEdit {
+  const imports = file.statements.filter((statement) => isImportDeclaration(statement));
+  const last = imports.at(-1);
+  return last === undefined
+    ? { start: 0, end: 0, text: `${line} ` }
+    : { start: last.getEnd(), end: last.getEnd(), text: ` ${line}` };
+}
+
+function extensionOf(path: string, extension: ImportExtension): string {
+  return `${path.slice(0, path.length - posix.extname(path).length)}${extension}`;
+}
+
+export function relativeSpecifier(
+  from: string,
+  target: string,
+  extension: ImportExtension,
+): string {
+  const relative = posix.relative(posix.dirname(from), target);
+  return extensionOf(/^\.\.?\//.test(relative) ? relative : `./${relative}`, extension);
+}
+
+function specMember(spec: SourceFile, kind: Addition['kind']): PropertySignature | undefined {
+  const literal = spec.statements[0];
+  const typeNode =
+    literal !== undefined && isTypeAliasDeclaration(literal) ? literal.type : undefined;
+  return typeNode !== undefined && isTypeLiteralNode(typeNode)
+    ? memberOf(typeNode, kind)
+    : undefined;
+}
+
+function withMember(
+  text: string | undefined,
+  spec: SourceFile | undefined,
+  type: TypeNode | undefined,
+  kind: Addition['kind'],
+  next: string,
+): string {
+  if (type !== undefined && text !== undefined && spec !== undefined) {
+    const offset = 'type S = '.length;
+    return `${text.slice(0, type.getStart(spec) - offset)}${next}${text.slice(type.getEnd() - offset)}`;
+  }
+  if (text === undefined) return `{ ${kind}: ${next} }`;
+  return `${text.slice(0, text.lastIndexOf('}')).trimEnd()}; ${kind}: ${next} }`;
+}
+
+function joinTypes(
+  existing: string | undefined,
+  fresh: readonly string[],
+  kind: Addition['kind'],
+): string {
+  const empty = existing === undefined || existing === 'never' || existing === '{}';
+  return [...(empty ? [] : [existing]), ...fresh].join(kind === 'errors' ? ' | ' : ' & ');
+}
+
+function widenSpecText(
+  text: string | undefined,
+  kind: Addition['kind'],
+  types: readonly string[],
+): string | undefined {
+  const spec =
+    text === undefined
+      ? undefined
+      : createSourceFile('spec.ts', `type S = ${text};`, ScriptTarget.Latest, true);
+  const current = spec === undefined ? undefined : specMember(spec, kind);
+  const existing = current?.type?.getText(spec);
+  const fresh = types.filter((type) => existing?.includes(type) !== true);
+  if (fresh.length === 0) return undefined;
+  return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
+}
+
+function specReplacement(file: SourceFile, target: OpTarget, text: string): TextEdit {
+  if (target.spec !== undefined) {
+    return { start: target.spec.getStart(file), end: target.spec.getEnd(), text };
+  }
+  const at = target.builder.expression.getEnd();
+  return { start: at, end: at, text: `<${text}>` };
+}
+
+export function specEdit(
+  file: SourceFile,
+  target: OpTarget,
+  additions: readonly Addition[],
+): TextEdit | undefined {
+  let text = target.spec?.getText(file);
+  let changed = false;
+  for (const kind of ['errors', 'deps'] as const) {
+    const types = [...new Set(additions.filter((a) => a.kind === kind).map((a) => a.type))];
+    if (types.length === 0) continue;
+    const widened = widenSpecText(text, kind, types);
+    if (widened === undefined) continue;
+    text = widened;
+    changed = true;
+  }
+  return !changed || text === undefined ? undefined : specReplacement(file, target, text);
+}
+
+export function applyEdits(source: string, edits: readonly TextEdit[]): string {
+  let text = source;
+  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+    text = `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`;
+  }
+  return text;
+}

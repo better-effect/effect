@@ -22,11 +22,17 @@ import type { HostName } from './hosts/expectations.ts';
 const idFor = (host: HostName, rule: string): string =>
   host === 'oxlint' ? `@better-effect(${rule})` : `@better-effect/${rule}`;
 
-const PROBES: readonly { readonly id: string; readonly file: string; readonly rule: string }[] = [
-  { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op' },
-  { id: 'YP-01', file: 'fail-without-return.ts', rule: 'no-fail-without-return' },
-  { id: 'YP-01', file: 'duration-string.ts', rule: 'no-duration-string' },
-  { id: 'YP-01', file: 'generic-error.ts', rule: 'no-generic-error' },
+const PROBES: readonly {
+  readonly id: string;
+  readonly file: string;
+  readonly rule: string;
+  readonly owner: HostName;
+}[] = [
+  { id: 'YP-01', file: 'floating-op.ts', rule: 'no-floating-op', owner: 'eslint' },
+  { id: 'YP-05', file: 'fail-without-return.ts', rule: 'no-fail-without-return', owner: 'oxlint' },
+  { id: 'YP-06', file: 'duration-string.ts', rule: 'no-duration-string', owner: 'oxlint' },
+  { id: 'YP-07', file: 'generic-error.ts', rule: 'no-generic-error', owner: 'oxlint' },
+  { id: 'YP-08', file: 'raw-library-call.ts', rule: 'no-raw-library-call', owner: 'eslint' },
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
@@ -62,27 +68,31 @@ describe('lint hosts load the recommended preset', () => {
   });
 
   for (const probe of PROBES) {
-    it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by every host`, () => {
-      for (const host of HOSTS) {
-        const run = runFor(key(host, 'violations'));
-        expect(violationVerdict(host, run, probe.file, idFor(host, probe.rule))).toEqual(
-          completedViolation(host),
-        );
-      }
+    it(`[${probe.id}] ${probe.rule} is reported on ${probe.file} by its owning tool only`, () => {
+      const verdicts = HOSTS.map((host) =>
+        violationVerdict(
+          host,
+          runFor(key(host, 'violations')),
+          probe.file,
+          idFor(host, probe.rule),
+        ),
+      );
+      expect(verdicts).toEqual(
+        HOSTS.map((host) =>
+          host === probe.owner ? completedViolation(host) : { host, problems: [], reported: false },
+        ),
+      );
     });
   }
 
-  it('[YP-03] the three root configs switch no-generic-error off with one block each, for the same exact files (until #609)', async () => {
+  it('[YP-03] only the oxlint root config switches no-generic-error off with one block for exact files (until #609)', async () => {
     const eslintBlocks = offBlocks(await loadFlatConfig('eslint.config.ts'));
-    const rslintBlocks = offBlocks(await loadFlatConfig('rslint.config.ts'));
     const oxlintConfig: unknown = await parsePayload(
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
-    expect([eslintBlocks.length, rslintBlocks.length, oxlintBlocks.length]).toEqual([1, 1, 1]);
-    const listed = filesOfOnlyBlock(eslintBlocks);
-    expect(filesOfOnlyBlock(rslintBlocks)).toEqual(listed);
-    expect(filesOfOnlyBlock(oxlintBlocks)).toEqual(listed);
+    expect([eslintBlocks.length, oxlintBlocks.length]).toEqual([0, 1]);
+    const listed = filesOfOnlyBlock(oxlintBlocks);
     expect(listed.length).toBeGreaterThan(0);
     const notExactFiles = listed.filter(
       (entry) =>
@@ -107,17 +117,17 @@ describe('lint hosts load the recommended preset', () => {
 
 describe('preset host verdicts', () => {
   it('[YP-04] findings from a crashed engine are not a completed run', () => {
-    const rule = idFor('rslint', 'no-floating-op');
+    const rule = idFor('eslint', 'no-floating-op');
     const verdict = (status: number) => {
       const run = {
         result: syntheticRun({ status }),
         findings: [{ file: 'floating-op.ts', rule }],
       };
-      return violationVerdict('rslint', run, 'floating-op.ts', rule);
+      return violationVerdict('eslint', run, 'floating-op.ts', rule);
     };
-    expect(verdict(1)).toEqual(completedViolation('rslint'));
+    expect(verdict(1)).toEqual(completedViolation('eslint'));
     expect(verdict(137)).toEqual({
-      host: 'rslint',
+      host: 'eslint',
       problems: ['exit status 137, expected 1'],
       reported: true,
     });

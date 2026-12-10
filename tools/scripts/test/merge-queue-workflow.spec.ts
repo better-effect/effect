@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { watches } from './support/nx-input-coverage.ts';
 import { entryOf, linesOf, stepHolding } from './support/pr-frozen.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -9,7 +10,6 @@ const PROJECT_FILE = 'tools/project.json';
 const PACKAGE_FILE = 'package.json';
 const STEP_NAME = 'Code verdict on every queued pull request';
 const COMMAND = 'node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts';
-const MERGE_QUEUE_INPUT = '{workspaceRoot}/.github/workflows/merge-queue.yml';
 
 function readJson(relative: string): unknown {
   return JSON.parse(readFileSync(path.join(ROOT, relative), 'utf8'));
@@ -63,6 +63,6 @@ describe('merge-queue workflow', () => {
   it('[QV-24] the tools test target watches the merge-queue workflow', () => {
     const inputs = field(field(field(readJson(PROJECT_FILE), 'targets'), 'test'), 'inputs');
     expect(Array.isArray(inputs)).toBe(true);
-    expect(inputs).toContain(MERGE_QUEUE_INPUT);
+    expect(watches(Array.isArray(inputs) ? inputs : [], WORKFLOW_FILE)).toBe(true);
   });
 });

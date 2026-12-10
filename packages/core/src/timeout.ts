@@ -1,4 +1,4 @@
-import { TimeoutLimitError, err, ok, scope, settle } from '@better-effect/kernel';
+import { TimeoutLimitError, causeOf, err, ok, scope, settle } from '@better-effect/kernel';
 import {
   checkMs,
   endWith,
@@ -19,6 +19,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunContext,
+  RunnableOp,
   Scope,
   Task,
   TimeoutOptions,
@@ -30,30 +31,17 @@ type Outcome = Result<unknown, unknown>;
 type Ending = Exclude<Outcome, Ok<unknown>>;
 type Racing = { expired: boolean; work: Task<Outcome, unknown> | undefined };
 
-function valueOf(outcome: Ending): unknown {
-  switch (outcome.kind) {
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return outcome.defect;
-    case 'aborted':
-      return outcome.reason;
-    default:
-      return outcome satisfies never;
-  }
-}
-
 function lostWith(outcome: Ending, expiry: TimeoutLimitError): readonly unknown[] {
   const lost = outcome.errors ?? [];
   return lost.includes(expiry) ? lost : [...lost, expiry];
 }
 
 function surfaced(outcome: Ending, expiry: TimeoutLimitError): boolean {
-  return outcome.kind !== 'failure' && !Object.is(valueOf(outcome), expiry);
+  return outcome.kind !== 'failure' && !Object.is(causeOf(outcome), expiry);
 }
 
 function passThrough(ctx: RunContext | undefined, outcome: Ending): OpResult<never, unknown> {
-  const value = valueOf(outcome);
+  const value = causeOf(outcome);
   reportEnding(ctx, { kind: outcome.kind, value, errors: outcome.errors ?? [] });
   return endWith(ctx, [{ kind: outcome.kind, value }]);
 }
@@ -63,7 +51,7 @@ function endsWithDefect(
   outcome: Ending,
   expiry: TimeoutLimitError,
 ): OpResult<never, unknown> {
-  const value = valueOf(outcome);
+  const value = causeOf(outcome);
   reportEnding(ctx, { kind: 'defect', value, errors: lostWith(outcome, expiry) });
   return endWith(ctx, [{ kind: 'defect', value }]);
 }
@@ -96,7 +84,7 @@ async function afterDeadline(
 }
 
 async function runTimeout(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   ms: number,
   options: TimeoutOptions<unknown> | undefined,
   deps: unknown,
@@ -146,11 +134,7 @@ export function timeout<A, E, R, X>(
   ms: number,
   options: TimeoutOptions<X>,
 ): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
-export function timeout(
-  op: Op<unknown, unknown, unknown>,
-  ms: number,
-  options?: TimeoutOptions<unknown>,
-): Op<unknown, unknown, unknown> {
+export function timeout(op: RunnableOp, ms: number, options?: TimeoutOptions<unknown>): RunnableOp {
   const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;

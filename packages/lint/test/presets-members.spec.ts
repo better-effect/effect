@@ -1,0 +1,128 @@
+import { describe, expect, it } from '@rstest/core';
+import { CATALOGUE } from '../src/catalogue.ts';
+import { rules } from '../src/rules/index.ts';
+import { presets } from '../src/presets.ts';
+import {
+  BACKLOG_IDS,
+  INTERNAL_EXTRA,
+  MIGRATE_EXTRA,
+  RECOMMENDED_IDS,
+  RECOMMENDED_WARN,
+  STRICT_EXTRA,
+  TYPES_ROWS,
+  plainIds,
+  sorted,
+} from './support/preset-members.ts';
+import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
+
+describe('[presets] literal member lists (T-990 drift test)', () => {
+  it('[presets] recommended holds exactly the listed rules (53) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(53);
+    expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
+    for (const id of RECOMMENDED_IDS) {
+      expect(presets.recommended[fullId(id)], id).toBe(
+        RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
+      );
+    }
+  });
+
+  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+    expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
+    expect(Object.keys(presets.strict)).toHaveLength(59);
+    expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
+  });
+
+  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
+    expect(MIGRATE_EXTRA).toHaveLength(18);
+    expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
+      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
+    );
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(71);
+    expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
+      new Set(['error']),
+    );
+  });
+
+  it('[presets] typed holds exactly the six needs-types rows', () => {
+    expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
+  });
+
+  it('[presets] race-semantics is in migrate-from-effect only', () => {
+    expect(row('race-semantics')?.status).toBe('built');
+    expect(Object.keys(rules)).toContain('race-semantics');
+    expect(presets['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
+    for (const name of ['recommended', 'strict', 'typed'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('race-semantics'));
+    }
+  });
+
+  it('[presets] no-unused-deps is registered, built, and in recommended (warn), strict and migrate-from-effect', () => {
+    expect(row('no-unused-deps')?.status).toBe('built');
+    expect(Object.keys(rules)).toContain('no-unused-deps');
+    expect(presets.recommended[fullId('no-unused-deps')]).toBe('warn');
+    expect(presets.strict[fullId('no-unused-deps')]).toBe('error');
+    expect(presets['migrate-from-effect'][fullId('no-unused-deps')]).toBe('error');
+    expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
+  });
+
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
+    const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presets[name])));
+    const left = CATALOGUE.filter(
+      (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
+    ).map((r) => r.id);
+    expect(sorted(left)).toStrictEqual(
+      sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
+    );
+  });
+
+  it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {
+    expect(Object.keys(rules)).not.toContain('explicit-concurrency');
+    expect(row('explicit-concurrency')).toBeUndefined();
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
+    }
+  });
+
+  it('[Q22] the dropped no-effect-construct is not registered, has no row and is in no preset (exceptional)', () => {
+    expect(Object.keys(rules)).not.toContain('no-effect-construct');
+    expect(row('no-effect-construct')).toBeUndefined();
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-effect-construct'));
+    }
+  });
+
+  it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
+    expect(row('no-conflicting-dep-names')?.presets).toContain('recommended');
+    expect(row('no-conflicting-dep-names')?.severity).toBe('error');
+    expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-conflicting-dep-names'));
+    }
+  });
+
+  it('[presets] the backlog rows are not registered and in no preset (exceptional)', () => {
+    for (const id of BACKLOG_IDS) {
+      expect(Object.keys(rules), id).not.toContain(id);
+      expect(row(id)?.status, id).toBe('backlog');
+      for (const name of PRESET_NAMES) {
+        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+      }
+    }
+  });
+
+  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
+    expect(Object.keys(rules)).toContain('explicit-return-type');
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
+    }
+  });
+
+  it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
+    const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
+      (r) => r.id,
+    );
+    expect(Object.keys(rules)).not.toContain('no-empty-catch');
+    expect(sorted(Object.keys(rules))).toStrictEqual(sorted(built));
+    expect(built).toHaveLength(Object.keys(rules).length);
+  });
+});

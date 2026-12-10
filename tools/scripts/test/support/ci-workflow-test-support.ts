@@ -8,7 +8,7 @@ const WORKFLOW_FILE = '.github/workflows/ci.yml';
 export const SYNC_COMMAND = 'pnpm nx sync:check';
 
 export const TOOLS_COMMAND =
-  'pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals -p tools';
+  'pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools';
 
 export const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
@@ -97,7 +97,7 @@ function runOf(lines: readonly string[]): string {
   return found.nested
     .map((line) => line.trim())
     .join(separator)
-    .replace(/\s*\\\n/g, ' ');
+    .replaceAll(/\s*\\\n/g, ' ');
 }
 
 function isUnconditional(lines: readonly string[]): boolean {

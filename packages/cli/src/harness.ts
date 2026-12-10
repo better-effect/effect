@@ -8,29 +8,28 @@ import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
 import { measureTypecheck } from './bench/typecheck.ts';
 import type { TypecheckSeries } from './bench/typecheck.ts';
+import { runtimeVersions } from './airlocks/process.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
 
-/** Limits of the gates of migration-automatic section 7.5 (after against before). */
-export const GATE_LIMITS = {
-  /** Bundle size: after must not be larger. */
+export const GATE_LIMITS: {
+  readonly bundle: 1;
+  readonly throughput: 0.9;
+  readonly loop: 1.1;
+  readonly heap: 1.1;
+  readonly typecheck: 1.3;
+  readonly coldStart: 1.1;
+} = Object.freeze({
   bundle: 1,
-  /** I/O throughput: after at least 0.90 times before. */
   throughput: 0.9,
-  /** Tight loop time per invocation: at most 1.10 times before. */
   loop: 1.1,
-  /** Steady-state heap: at most 1.10 times before. */
   heap: 1.1,
-  /** Type-check `Check time`: at most 1.30 times before. */
   typecheck: 1.3,
-  /** Cold start median: at most 1.10 times before. */
   coldStart: 1.1,
-} as const;
+});
 
-/** Runs per measurement when the caller gives none. */
 export const DEFAULT_HARNESS_RUNS = 3;
 
-/** The measuring functions the harness calls; tests replace them. */
 export interface HarnessMeasures {
   readonly runTests: typeof runTests;
   readonly readEntries: typeof readEntries;
@@ -39,17 +38,13 @@ export interface HarnessMeasures {
   readonly measureRuntime: typeof measureRuntime;
 }
 
-/** Options of one before/after run. */
 export interface HarnessOptions {
-  /** Runs per measurement (tests, type-check). */
   readonly runs: number;
-  /** `--gate`: a gate miss turns the exit code into 5. */
   readonly gate: boolean;
   readonly measures?: Partial<HarnessMeasures>;
   readonly runtime?: RuntimeOptions;
 }
 
-/** Machine and tool facts recorded with every result (migration-automatic section 7.3). */
 export interface MachineInfo {
   readonly node: string;
   readonly v8: string;
@@ -62,22 +57,17 @@ export interface MachineInfo {
   readonly gitAfter: string;
 }
 
-const BUNDLE_MEASURES = ['min', 'minGzip'] as const;
+const BUNDLE_MEASURES = Object.freeze(['min', 'minGzip'] as const);
 
-/** A gate of section 7.5 that after missed. */
 export interface GateMiss {
-  /** `bundle`, `typecheck`, `throughput`, `loop`, `heap` or `coldStart`. */
   readonly gate: string;
-  /** Entry name for per-entry gates. */
   readonly entry?: string;
-  /** Bundle gate only: the size measure that grew. */
   readonly measure?: 'min' | 'minGzip';
   readonly before: number;
   readonly after: number;
   readonly limit: number;
 }
 
-/** Everything measured on both sides plus the verdicts. */
 export interface HarnessResult {
   readonly machine: MachineInfo;
   readonly tests: {
@@ -92,13 +82,10 @@ export interface HarnessResult {
     readonly before: readonly RuntimeSeries[];
     readonly after: readonly RuntimeSeries[];
   };
-  /** Gate misses, recorded whether or not `--gate` is on. */
   readonly gateMisses: readonly GateMiss[];
-  /** 0, 4 (tests differ; wins over 5) or 5 (a gate missed and `gate` is on). */
   readonly exitCode: 0 | 4 | 5;
 }
 
-/** Everything one side measures. */
 interface SideMeasure {
   readonly tests: TestRun;
   readonly bundle: BundleSizes;
@@ -106,7 +93,6 @@ interface SideMeasure {
   readonly runtime: readonly RuntimeSeries[];
 }
 
-/** Built module of an entry: `dist/<name>` with the first extension that exists. */
 async function builtFile(side: Worktree, name: string, ports: Ports): Promise<string> {
   for (const extension of ['.mjs', '.js', '.cjs']) {
     const file = join(side.path, 'dist', `${name}${extension}`);
@@ -122,7 +108,6 @@ async function measureSide(
   measures: HarnessMeasures,
   ports: Ports,
 ): Promise<SideMeasure> {
-  // The bundle first: tests may read the built output (e.g. dist/lambda.mjs), which a fresh worktree lacks.
   const bundle = await measures.measureBundles(side, entries, ports);
   const tests = await measures.runTests(side, options.runs, ports);
   const typecheck = await measures.measureTypecheck(side, options.runs, ports);
@@ -146,7 +131,6 @@ function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeri
   return runtime.find((item) => item.entry === entry);
 }
 
-/** A miss of a gate where after must be at most `factor` times before. */
 function atMost(
   gate: string,
   was: number,
@@ -159,7 +143,6 @@ function atMost(
   return { gate, ...(entry === undefined ? {} : { entry }), before: was, after: now, limit };
 }
 
-/** A miss of a gate where after must be at least `factor` times before. */
 function atLeast(
   gate: string,
   was: number,
@@ -171,7 +154,6 @@ function atLeast(
   return now < limit ? { gate, entry, before: was, after: now, limit } : undefined;
 }
 
-/** One per-entry runtime gate: the median it reads from a series and the limit it applies. */
 interface RuntimeGate {
   readonly gate: string;
   readonly pick: (series: RuntimeSeries) => number | undefined;
@@ -179,34 +161,33 @@ interface RuntimeGate {
   readonly direction: 'atMost' | 'atLeast';
 }
 
-const RUNTIME_GATES: readonly RuntimeGate[] = [
-  {
+const RUNTIME_GATES: readonly RuntimeGate[] = Object.freeze([
+  Object.freeze<RuntimeGate>({
     gate: 'throughput',
     pick: (series) => series.io?.throughput.median,
     factor: GATE_LIMITS.throughput,
     direction: 'atLeast',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'loop',
     pick: (series) => series.loop?.median,
     factor: GATE_LIMITS.loop,
     direction: 'atMost',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'heap',
     pick: (series) => series.memory?.heapAfterGc.median,
     factor: GATE_LIMITS.heap,
     direction: 'atMost',
-  },
-  {
+  }),
+  Object.freeze<RuntimeGate>({
     gate: 'coldStart',
     pick: (series) => series.coldStart?.median,
     factor: GATE_LIMITS.coldStart,
     direction: 'atMost',
-  },
-];
+  }),
+]);
 
-/** Bundle gate: every measure of every entry that exists on both sides. */
 function bundleMisses(before: BundleSizes, after: BundleSizes): readonly GateMiss[] {
   const misses: GateMiss[] = [];
   for (const [entry, was] of Object.entries(before)) {
@@ -229,7 +210,6 @@ function bundleMisses(before: BundleSizes, after: BundleSizes): readonly GateMis
   return misses;
 }
 
-/** Runtime gates of one entry; a gate is judged only when both sides measured it. */
 function runtimeMisses(was: RuntimeSeries, now: RuntimeSeries): readonly GateMiss[] {
   const misses: GateMiss[] = [];
   for (const { gate, pick, factor, direction } of RUNTIME_GATES) {
@@ -245,7 +225,6 @@ function runtimeMisses(was: RuntimeSeries, now: RuntimeSeries): readonly GateMis
   return misses;
 }
 
-/** The gates of section 7.5 that `after` missed. */
 function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[] {
   const misses: GateMiss[] = [...bundleMisses(before.bundle, after.bundle)];
   const typecheck = atMost(
@@ -262,7 +241,6 @@ function gateMisses(before: SideMeasure, after: SideMeasure): readonly GateMiss[
   return misses;
 }
 
-/** Measures `before` and `after` one side at a time (bundle, tests, type-check, runtime), compares and applies the gates; a failing measurement rejects with its `BenchError`. */
 export async function runHarness(
   before: Worktree,
   after: Worktree,
@@ -283,10 +261,10 @@ export async function runHarness(
   const comparison = compareTests(was.tests, now.tests);
   const misses = gateMisses(was, now);
   const model = cpus()[0]?.model ?? 'unknown';
+  const gateExit = options.gate && misses.length > 0 ? 5 : 0;
   return {
     machine: {
-      node: process.version,
-      v8: process.versions.v8,
+      ...runtimeVersions(),
       platform: platform(),
       arch: arch(),
       cpuModel: model,
@@ -301,6 +279,6 @@ export async function runHarness(
     typecheck: { before: was.typecheck, after: now.typecheck },
     runtime: { before: was.runtime, after: now.runtime },
     gateMisses: misses,
-    exitCode: comparison.exitCode === 4 ? 4 : options.gate && misses.length > 0 ? 5 : 0,
+    exitCode: comparison.exitCode === 4 ? 4 : gateExit,
   };
 }

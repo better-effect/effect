@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface RulesPageMessage {
   readonly what: string;
@@ -42,6 +43,8 @@ const RUN_COMMANDS = [
 ].join('\n');
 const QUIET_WARNING =
   'Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.';
+const SPEC_RULES_NOTE =
+  'The test files of this repository also run eight `jest/*` rules on `@rstest/core` tests: `jest/` is the name of the lint plugin, not of the test runner.';
 const CODE_SPAN = /(`[^`]*`)/;
 const FAILED = 1;
 const MISUSED = 2;
@@ -88,6 +91,7 @@ function introOf(count: number): string {
     '---\ntitle: Lint rules\n---',
     `This page lists the ${String(count)} rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run \`${WRITE_COMMAND}\`.`,
     QUIET_WARNING,
+    SPEC_RULES_NOTE,
     `\`\`\`sh\n${RUN_COMMANDS}\n\`\`\``,
   ].join('\n\n');
 }
@@ -103,10 +107,6 @@ export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
   const blocks = [introOf(built.length), ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isMessage(value: unknown): boolean {

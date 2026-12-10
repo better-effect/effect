@@ -34,7 +34,7 @@ export function discoverEntries(
     key: file.slice(0, -'.d.ts'.length),
     spec: file,
   }));
-  return ok([...map, ...found].sort((left, right) => byName(left.key, right.key)));
+  return ok([...map, ...found].toSorted((left, right) => byName(left.key, right.key)));
 }
 
 const countOf = (entries: readonly SpecEntry[], key: string): number =>

@@ -106,15 +106,15 @@ const REFUSALS = RUN_SITES.flatMap((site) =>
 describe('[conformance] count and capacity bounds of the library packages', () => {
   it('[PC-042:1] [regression] every scope:lib package is classified once', () => {
     const counted = new Set(COUNT_SITES.map(({ packageName }) => packageName));
-    expect([...counted].filter((name) => NO_COUNT_PACKAGES.includes(name))).toEqual([]);
-    expect([...counted, ...NO_COUNT_PACKAGES].toSorted()).toEqual(libraryPackages(REPO_ROOT));
+    expect([...counted].filter((name) => NO_COUNT_PACKAGES.includes(name))).toStrictEqual([]);
+    expect([...counted, ...NO_COUNT_PACKAGES].toSorted()).toStrictEqual(libraryPackages(REPO_ROOT));
   });
 
   it('[PC-042:1] [regression] every count site names a spec file that exists', () => {
     const missing = COUNT_SITES.filter(
       ({ provedIn }) => !existsSync(path.join(REPO_ROOT, provedIn)),
     );
-    expect(missing).toEqual([]);
+    expect(missing).toStrictEqual([]);
   });
 
   for (const [site, name, count] of REFUSALS) {
