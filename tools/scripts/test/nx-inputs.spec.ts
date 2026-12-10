@@ -41,8 +41,23 @@ function missing(inputs: readonly unknown[]): readonly string[] {
 
 const toolsTest = field(field(readJson('tools/project.json'), 'targets'), 'test');
 const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
+const cliTest = field(field(readJson('packages/cli/project.json'), 'targets'), 'test');
+const lintTest = field(field(readJson('packages/lint/project.json'), 'targets'), 'test');
 
 describe('[nx-inputs] tools:test cache inputs', () => {
+  it('[nx-inputs] every test input list tracks both color environment variables', () => {
+    const inputLists = [
+      inputsOf(defaultTest),
+      inputsOf(toolsTest),
+      inputsOf(cliTest),
+      inputsOf(lintTest),
+    ];
+    for (const inputs of inputLists) {
+      expect(inputs).toBeDefined();
+      expect(inputs).toEqual(expect.arrayContaining([{ env: 'FORCE_COLOR' }, { env: 'NO_COLOR' }]));
+    }
+  });
+
   it('[nx-inputs] the effective tools:test inputs cover every path the tools specs read', () => {
     const effective = inputsOf(toolsTest) ?? inputsOf(defaultTest) ?? [];
     expect(missing(effective)).toStrictEqual([]);
