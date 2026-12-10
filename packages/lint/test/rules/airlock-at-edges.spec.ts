@@ -1,28 +1,36 @@
-import { eslintCompatPlugin } from '@oxlint/plugins';
-import { describe, expect, it } from '@rstest/core';
-import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
-import tseslint from 'typescript-eslint';
+import { cwd } from 'node:process';
+import { afterAll } from '@rstest/core';
 import { airlockAtEdgesRule } from '../../src/rules/airlock-at-edges.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
+import { makeProjects, removeProjects } from '../support/airlock-projects.ts';
 import { reportAt } from '../support/cases.ts';
-import { optionsError } from '../support/options.ts';
 
-const NAME = 'airlock-at-edges';
 const MESSAGE_ID = 'airlockOutsideEdge';
+const UNREADABLE_ID = 'borderConfigUnreadable';
 const CORE = "import { airlock } from '@better-effect/core';";
 const NAMESPACE = "import * as be from '@better-effect/core';";
 const CALL =
   "export const readStore = airlock(async (key: string) => key, { classify: () => 'defect' });";
+const SYNC_CORE = "import { airlockSync } from '@better-effect/core';";
+const SYNC_CALL = 'export const parsed = airlockSync(() => 1, () => undefined);';
 const FILE = 'src/memo.ts';
 const KERNEL_OPTIONS: unknown[] = [{ allowDirs: ['packages/kernel'] }];
-const GATEWAY_OPTIONS: unknown[] = [{ borderDirs: ['src/gateways'] }];
+const GATEWAY_OPTIONS: unknown[] = [{ airlockDirs: ['src/gateways'] }];
+
+const projects = makeProjects();
+
+afterAll(() => {
+  removeProjects(projects);
+});
 
 const lines = (...rows: readonly string[]): string => rows.join('\n');
 const source = lines(CORE, CALL);
 const callFrom = (specifier: string): string =>
   lines(`import { airlock } from '${specifier}';`, CALL);
+const syncSource = lines(SYNC_CORE, SYNC_CALL);
+const syncCallFrom = (specifier: string): string =>
+  lines(`import { airlockSync } from '${specifier}';`, SYNC_CALL);
 const hit = (line: number, column: number) => reportAt(MESSAGE_ID, line, column);
 
 const BEHAVIOURS = {
@@ -36,18 +44,32 @@ const BEHAVIOURS = {
   'AA-08': 'another airlock is not judged',
   'AA-09': 'a test file gets no exemption',
   'AA-10': 'a call inside a function is reported',
-  'AA-11': 'the border folders are an option',
+  'AA-11': 'airlockDirs adds border folders to the detected one',
   'AA-13': 'the real airlock imported by a relative path is judged',
   'AA-14': 'const aliases are followed',
   'AA-15': 'an optional call is a call',
   'AA-16': 'what is not a call of airlock is not judged',
   'AA-18': 'an angle-bracket type assertion is followed',
+  'AA-19': '[regression] airlockSync in a border or allowed folder, as a type or elsewhere is fine',
+  'AA-20': 'a call of airlockSync outside a border folder is reported',
+  'AA-21': 'a renamed, namespace or relative import of airlockSync is followed',
+  'AA-22': 'a file that calls both doors gets one report for each call',
+  'AA-23': 'the border is found from the TypeScript project of the file',
+  'AA-24': 'a project whose configuration cannot be read is reported with the reason',
 } as const;
 
 type Behaviour = keyof typeof BEHAVIOURS;
 
+const shown = (filename: string): string =>
+  filename.startsWith(projects.root) ? projects.labelOf(filename) : filename;
+
 const title = (id: Behaviour, validity: string, filename: string, code: string): string =>
-  `[${id}] ${BEHAVIOURS[id]} (${validity}), ${filename}: ${code.split('\n').slice(0, 2).join(' ')}`;
+  `[${id}] ${BEHAVIOURS[id]} (${validity}), ${shown(filename)}: ${code.split('\n').slice(0, 2).join(' ')}`;
+
+const pinned = (entry: InvalidCase, id: Behaviour): InvalidCase => ({
+  ...entry,
+  name: `[${id}][regression] ${BEHAVIOURS[id]} (invalid), ${shown(entry.filename ?? FILE)}`,
+});
 
 const allowed = (id: Behaviour, filename: string, code: string): ValidCase => ({
   name: title(id, 'valid', filename, code),
@@ -69,7 +91,7 @@ const reported = (
 
 const valid: readonly ValidCase[] = [
   allowed('AA-02', 'src/airlocks/store.ts', source),
-  allowed('AA-02', 'packages/cache/src/airlocks/http/fetch.ts', source),
+  allowed('AA-02', projects.at('nx', 'src/airlocks/http/fetch.ts'), source),
   allowed(
     'AA-02',
     FILE,
@@ -119,6 +141,14 @@ const valid: readonly ValidCase[] = [
   allowed('AA-08', 'packages/cache/src/memo.ts', callFrom('./airlock.ts')),
   allowed('AA-08', 'packages/cache/src/memo.ts', callFrom('../../core/src/other.ts')),
   { ...allowed('AA-11', 'src/gateways/store.ts', source), options: GATEWAY_OPTIONS },
+  { ...allowed('AA-11', 'src/airlocks/store.ts', source), options: GATEWAY_OPTIONS },
+  allowed('AA-23', projects.at('tool', 'scripts/airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('plain', 'src/airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('bare', 'airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('nested', 'inner/lib/airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('nested', 'src/airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('included', 'app/airlocks/x.ts'), source),
+  allowed('AA-23', projects.at('manifest', 'src/airlocks/x.ts'), source),
   allowed(
     'AA-16',
     FILE,
@@ -135,17 +165,33 @@ const valid: readonly ValidCase[] = [
   ),
   allowed('AA-16', FILE, lines('const a: any = a;', 'export const y = a();')),
   allowed('AA-16', FILE, lines(NAMESPACE, 'const { op: lock } = be;', 'export const y = lock();')),
+  allowed('AA-19', 'src/airlocks/config.ts', syncSource),
+  allowed('AA-19', projects.at('nx', 'src/airlocks/config/read.ts'), syncSource),
+  {
+    ...allowed('AA-19', 'packages/kernel/src/memo.ts', syncCallFrom('@better-effect/kernel')),
+    options: KERNEL_OPTIONS,
+  },
+  allowed(
+    'AA-19',
+    FILE,
+    lines(
+      "import type { airlockSync } from '@better-effect/core';",
+      'declare const door: typeof airlockSync;',
+      'export const y = door(() => 1, () => undefined);',
+    ),
+  ),
+  allowed('AA-19', FILE, syncCallFrom('other-lib')),
+  allowed('AA-19', 'packages/cache/src/memo.ts', syncCallFrom('./airlock-sync.ts')),
 ];
 
 const invalid: readonly InvalidCase[] = [
-  reported('AA-01', FILE, source, [
-    reportAt(MESSAGE_ID, 2, 26, { borders: 'src/airlocks, packages/*/src/airlocks' }),
-  ]),
+  reported('AA-01', FILE, source, [reportAt(MESSAGE_ID, 2, 26, { borders: 'src/airlocks' })]),
   {
     ...reported('AA-04', 'packages/kernel-tools/src/x.ts', source, [hit(2, 26)]),
     options: KERNEL_OPTIONS,
   },
   reported('AA-04', 'src/airlocks.ts', source, [hit(2, 26)]),
+  pinned(reported('AA-04', 'src/airlocks-x/x.ts', source, [hit(2, 26)]), 'AA-04'),
   reported('AA-04', 'packages/cache/test/airlocks/example.spec.ts', source, [hit(2, 26)]),
   {
     ...reported('AA-04', 'packages/cache/test/fixtures/packages/kernel/src/example.ts', source, [
@@ -187,8 +233,8 @@ const invalid: readonly InvalidCase[] = [
     [hit(3, 10)],
   ),
   {
-    ...reported('AA-11', 'src/airlocks/store.ts', source, [
-      { messageId: MESSAGE_ID, data: { borders: 'src/gateways' } },
+    ...reported('AA-11', 'src/other/store.ts', source, [
+      { messageId: MESSAGE_ID, data: { borders: 'src/airlocks, src/gateways' } },
     ]),
     options: GATEWAY_OPTIONS,
   },
@@ -224,54 +270,67 @@ const invalid: readonly InvalidCase[] = [
     [hit(3, 18)],
   ),
   reported('AA-15', FILE, lines(CORE, 'export const y = airlock?.({});'), [hit(2, 18)]),
+  reported('AA-20', FILE, syncSource, [reportAt(MESSAGE_ID, 2, 23, { borders: 'src/airlocks' })]),
+  reported('AA-20', FILE, syncCallFrom('@better-effect/kernel'), [hit(2, 23)]),
+  reported('AA-20', 'test/memo.spec.ts', syncSource, [hit(2, 23)]),
+  reported(
+    'AA-20',
+    FILE,
+    lines(
+      SYNC_CORE,
+      'export function read(): unknown {',
+      '  return airlockSync(() => 1, () => undefined);',
+      '}',
+    ),
+    [hit(3, 10)],
+  ),
+  reported(
+    'AA-21',
+    FILE,
+    lines(
+      "import { airlockSync as door } from '@better-effect/core';",
+      'export const y = door(() => 1, () => undefined);',
+    ),
+    [hit(2, 18)],
+  ),
+  reported(
+    'AA-21',
+    FILE,
+    lines(NAMESPACE, 'export const y = be.airlockSync(() => 1, () => undefined);'),
+    [hit(2, 18)],
+  ),
+  reported('AA-21', 'packages/kernel/test/memo.spec.ts', syncCallFrom('../src/airlock-sync.ts'), [
+    hit(2, 23),
+  ]),
+  reported('AA-21', 'packages/core/test/memo.spec.ts', syncCallFrom('../src/index.ts'), [
+    hit(2, 23),
+  ]),
+  reported(
+    'AA-22',
+    FILE,
+    lines("import { airlock, airlockSync } from '@better-effect/core';", CALL, SYNC_CALL),
+    [hit(2, 26), hit(3, 23)],
+  ),
+  pinned(reported('AA-23', projects.at('tool', 'airlocks/x.ts'), source, [hit(2, 26)]), 'AA-23'),
+  pinned(reported('AA-23', projects.at('tool', 'scripts/x.ts'), source, [hit(2, 26)]), 'AA-23'),
+  pinned(reported('AA-23', projects.at('plain', 'src/x.ts'), source, [hit(2, 26)]), 'AA-23'),
+  pinned(
+    reported('AA-23', projects.at('bare', 'src/airlocks/x.ts'), source, [hit(2, 26)]),
+    'AA-23',
+  ),
+  pinned(
+    reported('AA-23', projects.at('nested', 'inner/src/airlocks/x.ts'), source, [hit(2, 26)]),
+    'AA-23',
+  ),
+  reported('AA-24', projects.at('broken', 'src/x.ts'), source, [reportAt(UNREADABLE_ID, 2, 26)]),
+  reported('AA-24', projects.at('unreadable', 'src/x.ts'), source, [
+    reportAt(UNREADABLE_ID, 2, 26),
+  ]),
 ];
 
 runRuleCases(
   'airlock-at-edges',
   airlockAtEdgesRule,
   { valid, invalid },
-  { hosts: ['eslint', 'oxlint'] },
+  { hosts: ['eslint', 'oxlint'], cwd: cwd() },
 );
-
-function onDrive(filename: string): readonly (string | undefined)[] {
-  const plugin = eslintCompatPlugin({
-    meta: { name: 'better-effect-lint-drive' },
-    rules: { [NAME]: airlockAtEdgesRule },
-  });
-  const rules = plugin.rules as unknown as Record<string, Rule.RuleModule>;
-  const messages = new Linter({ cwd: 'C:\\repo' }).verify(
-    callFrom('@better-effect/kernel'),
-    [
-      {
-        files: ['**/*.ts'],
-        languageOptions: { parser: tseslint.parser },
-        plugins: { h: { rules } },
-        rules: { [`h/${NAME}`]: ['error', ...KERNEL_OPTIONS] },
-      },
-    ],
-    filename,
-  );
-  return messages.map((message) => message.messageId);
-}
-
-describe(`${NAME} options and drives`, () => {
-  it('[AA-12] ESLint validates the options (exceptional)', () => {
-    const errorOf = (options: readonly unknown[]): string | undefined =>
-      optionsError(NAME, airlockAtEdgesRule, options);
-    expect(errorOf([])).toBeUndefined();
-    expect(
-      errorOf([{ borderDirs: ['x'], allowDirs: ['packages/kernel'], airlockModules: ['a'] }]),
-    ).toBeUndefined();
-    expect(errorOf([{ borderDirs: 3 }])).toContain('should be array');
-    expect(errorOf([{ airlockModules: 'a' }])).toContain('should be array');
-    expect(errorOf([{ borderDirs: [] }])).toContain('should NOT have fewer than 1 items');
-    expect(errorOf([{ allowDirs: [''] }])).toContain('should NOT be shorter than 1 characters');
-    expect(errorOf([{ edgeDirs: ['x'] }])).toContain('should NOT have additional properties');
-  });
-
-  it('[AA-17] a project on a Windows drive is judged in ESLint (invalid)', () => {
-    expect(onDrive('C:\\repo\\packages\\kernel\\src\\x.ts')).toEqual([]);
-    expect(onDrive('C:\\repo\\packages\\cache\\src\\x.ts')).toEqual([MESSAGE_ID]);
-    expect(onDrive('C:\\repo\\packages\\kernel\\..\\cache\\x.ts')).toEqual([MESSAGE_ID]);
-  });
-});

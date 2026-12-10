@@ -153,7 +153,7 @@ describe('core/op', () => {
     expect(result.kind === 'failure' && result.error).toBe(
       loaded.kind === 'failure' && loaded.error,
     );
-    expect(Object.keys(result).sort()).toEqual(['error', 'kind']);
+    expect(Object.keys(result).toSorted()).toEqual(['error', 'kind']);
   });
 
   it('[B-Effect-coreconc01-11] a successful Result is read as a value', async () => {

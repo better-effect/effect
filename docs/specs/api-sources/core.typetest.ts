@@ -38,6 +38,7 @@ const adminPage = (id: string) =>
 type Conn = { query(sql: string): Promise<unknown>; close(): Promise<void> };
 declare const dial: (url: string, o: { signal: AbortSignal }) => Promise<Conn>;
 declare const db: Db;
+const returns = <A>(value: A): Op<A> => op("returns")(async () => value);
 declare const cache: Cache;
 
 // ── 1. NamedError ────────────────────────────────────────────────────────────────
@@ -245,13 +246,17 @@ async function running() {
   // @ts-expect-error TimeoutError is not among the failures of adminPage
   recover(adminPage("42"), { Forbidden: () => 0, TimeoutError: () => 0 });
 
-  // a handler may return an op: its failures and deps join the result (Q-API-core-01)
-  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>("fallback")(async () => "cached");
-  const viaOp = recover(loadUser("1"), { NotFound: () => fallback });
-  expectType<Op<User | string, DbError | Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
+  // a recover handler returns a value only; a function it returns is the value (DL-337)
+  // @ts-expect-error a recover handler that returns an op is a compile error: use orElse
+  recover(loadUser("1"), { NotFound: () => returns(1) });
 
-  // orElse replaces every typed failure
-  const safe = orElse(loadUser("1"), () => undefined);
+  // orElse replaces every typed failure; its handler returns an op: its failures and deps join the result (Q-API-core-01)
+  const fallback = op<{ errors: Forbidden; deps: { cache: Cache } }>("fallback")(async () => "cached");
+  const viaOp = orElse(loadUser("1"), (e) => { expectType<NotFound | DbError>()(e); return fallback; });
+  expectType<Op<User | string, Forbidden, { db: Db } & { cache: Cache }>>()(viaOp);
+  // @ts-expect-error an orElse handler that returns a plain value is a compile error
+  orElse(loadUser("1"), () => 1);
+  const safe = orElse(loadUser("1"), () => returns(undefined));
   expectType<Op<User | undefined, never, { db: Db }>>()(safe);
   const chained = orElse(loadUser("1"), (e) => { expectType<NotFound | DbError>()(e); return fallback; });
   expectType<Op<User | string, Forbidden, { db: Db } & { cache: Cache }>>()(chained);
@@ -414,7 +419,7 @@ async function observing() {
   const bare = timeout(loadUser("1"), 5_000);
   expectType<Op<User, NotFound | DbError | TimeoutError, { db: Db }>>()(bare);
 
-  const withFallback = timeout(loadUser("1"), 5_000, { orElse: () => undefined });
+  const withFallback = timeout(loadUser("1"), 5_000, { orElse: () => returns(undefined) });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
 
   // TimeoutError is a NamedError failure: recover removes it
@@ -520,26 +525,25 @@ async function observing() {
   op<{ errors: NotFound | DbError; deps: { db: Db } }>("conn")(async ({ use }) => {
     const a = await use(recover(timeout(loadUser("1"), 2_000), { TimeoutError: () => undefined }));
     expectType<User | undefined>()(a);
-    const b = await use(timeout(loadUser("1"), 2_000, { orElse: () => 1 }));
+    const b = await use(timeout(loadUser("1"), 2_000, { orElse: () => returns(1) }));
     expectType<User | number>()(b);
     const c = await use(map(all([loadUser("1"), loadUser("2")]), ([x, y]) => x.id + y.id));
     expectType<string>()(c);
     const d = await use(recover(race([loadUser("1"), timeout(loadUser("2"), 1)]), { TimeoutError: (e) => e.ms }));
     expectType<User | number>()(d);
-    const f = await use(orElse(settle(loadUser("1")), () => 1));
+    const f = await use(orElse(settle(loadUser("1")), () => returns(1)));
     expectType<Result<User, NotFound | DbError> | number>()(f);
     const g = await use(shield(tap(provide(loadUser("1"), {}), () => {})));
     expectType<User>()(g);
-    // a handler may be asynchronous: its promise is awaited
-    const i = await use(orElse(loadUser("1"), async () => "later"));
+    const i = await use(orElse(loadUser("1"), () => returns("later")));
     expectType<User | string>()(i);
     // a handler that only throws (returns never) adds no deps and no failures
     const h = await use(orElse(loadUser("1"), (cause) => { throw new Error("bug", { cause }); }));
     expectType<User>()(h);
-    // a handler returning a value on one branch and an op on the other needs that op's deps
+    // a handler that returns one of two ops needs the deps of both
     const cached = op<{ deps: { cache: Cache } }>("cached")(async () => "cached");
     // @ts-expect-error the fallback op needs cache, which this parent does not declare
-    await use(orElse(loadUser("1"), (err2) => (err2.name === "NotFound" ? cached : 0)));
+    await use(orElse(loadUser("1"), (err2) => (err2.name === "NotFound" ? cached : returns(0))));
     return 1;
   });
   op<{ deps: { db: Db } }>("cached")(async ({ use }) => {

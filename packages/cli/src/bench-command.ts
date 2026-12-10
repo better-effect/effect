@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
@@ -10,6 +11,7 @@ import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { REPORT_DIR } from './report.ts';
 import { addBeforeWorktree, removeWorktree } from './worktree.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface BenchOptions {
   readonly runs: number;
@@ -24,7 +26,11 @@ export type ParsedBenchArgs =
 const RUNS_MESSAGE = 'Option --runs needs a whole number of at least 1.';
 const ENTRY_MESSAGE = 'Option --entry needs a source file path, for example --entry src/app.ts.';
 
-type ArgState = { runs: number; gate: boolean; entry: string | undefined };
+interface ArgState {
+  runs: number;
+  gate: boolean;
+  entry: string | undefined;
+}
 
 function readBenchArg(
   args: readonly string[],
@@ -67,7 +73,7 @@ export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs {
 }
 
 function reportFailure(cause: unknown, io: Io): ExitCode {
-  io.err(`better-effect bench: ${cause instanceof Error ? cause.message : String(cause)}\n`);
+  io.err(`better-effect bench: ${errorMessage(cause)}\n`);
   return cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL;
 }
 
@@ -83,7 +89,7 @@ async function measureAgainst(
     {
       runs: options.runs,
       gate: options.gate,
-      measures: { readEntries: () => Promise.resolve(entries) },
+      measures: { readEntries: async () => await Promise.resolve(entries) },
     },
     io,
   );
@@ -99,15 +105,15 @@ export async function runBenchCommand(args: readonly string[], io: Io): Promise<
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const entries = await attempt(() => resolveBenchEntries(io.cwd, parsed.options.entry, io));
-  if (!entries.ok) return reportFailure(entries.error, io);
-  const before = await attempt(() => addBeforeWorktree(io.cwd, io));
-  if (!before.ok) return reportFailure(before.error, io);
+  const entries = await attempt(async () => resolveBenchEntries(io.cwd, parsed.options.entry, io));
+  if (entries.kind !== 'ok') return reportFailure(causeOf(entries), io);
+  const before = await attempt(async () => addBeforeWorktree(io.cwd, io));
+  if (before.kind !== 'ok') return reportFailure(causeOf(before), io);
   try {
-    const measured = await attempt(() =>
+    const measured = await attempt(async () =>
       measureAgainst(before.value, parsed.options, entries.value, io),
     );
-    return measured.ok ? measured.value : reportFailure(measured.error, io);
+    return measured.kind === 'ok' ? measured.value : reportFailure(causeOf(measured), io);
   } finally {
     await removeWorktree(io.cwd, before.value.root, io);
   }

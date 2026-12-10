@@ -143,7 +143,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const { project, result } = await projectWith(300, 0);
       const outcome = await runCheckCommand([], project, ports);
       const printed = printedOf(result);
-      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toEqual(printed.slice(0, OUTPUT_LIMIT));
+      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, WRITTEN, `${SOURCE_RULE} ×100`));
       expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 3);
       expect(footerOf(outcome.lines)[0]).toMatch(/ of \d+ files still use Effect$/);
@@ -158,13 +158,13 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const exact = await projectWith(OUTPUT_LIMIT, 0);
       const full = await runCheckCommand([], exact.project, ports);
-      expect(full.lines.slice(0, OUTPUT_LIMIT)).toEqual(printedOf(exact.result));
+      expect(full.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printedOf(exact.result));
       expect(full.lines).toHaveLength(OUTPUT_LIMIT + 2);
       expect(full.lines.some((line) => line.includes('more not shown'))).toBe(false);
 
       const over = await projectWith(OUTPUT_LIMIT + 1, 0);
       const capped = await runCheckCommand([], over.project, ports);
-      expect(capped.lines.slice(0, OUTPUT_LIMIT)).toEqual(
+      expect(capped.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
         printedOf(over.result).slice(0, OUTPUT_LIMIT),
       );
       expect(capped.lines[OUTPUT_LIMIT]).toBe(noteOf(1, WRITTEN, `${SOURCE_RULE} ×1`));
@@ -179,7 +179,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const { project, result } = await projectWith(150, 100);
       const outcome = await runCheckCommand([], project, ports);
       const printed = printedOf(result);
-      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toEqual(printed.slice(0, OUTPUT_LIMIT));
+      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines.slice(0, 150).some((line) => line.startsWith('warning: '))).toBe(false);
       expect(
         outcome.lines.slice(150, OUTPUT_LIMIT).every((line) => line.startsWith('warning: ')),
@@ -195,7 +195,7 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(203, 4);
       const outcome = await runCheckCommand([], project, ports);
-      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toEqual(
+      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
         printedOf(result).slice(0, OUTPUT_LIMIT),
       );
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(
@@ -219,7 +219,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const { dir, project, result } = await fixtureOf(files);
       expect(result.findings).toHaveLength(201);
       expect(result.findings.at(-1)?.rule).toBe(MANIFEST_RULE);
-      expect(result.warnings.map((warning) => warning.rule)).toEqual([UNAVAILABLE_RULE]);
+      expect(result.warnings.map((warning) => warning.rule)).toStrictEqual([UNAVAILABLE_RULE]);
       expect(sortFindings(result.findings).at(-1)?.file).toBe('src/late.ts');
       const expected = [
         ...sortFindings(result.findings).map((finding) => ({ severity: 'error', ...finding })),
@@ -228,18 +228,20 @@ describe('check text output cap and be-check.jsonl', () => {
 
       const text = await runCheckCommand([], project, ports);
       const fromText = await reportOf(dir);
-      expect(fromText.map((line): unknown => JSON.parse(line))).toEqual(expected);
-      expect(text.lines.slice(0, OUTPUT_LIMIT)).toEqual(printedOf(result).slice(0, OUTPUT_LIMIT));
+      expect(fromText.map((line): unknown => JSON.parse(line))).toStrictEqual(expected);
+      expect(text.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
+        printedOf(result).slice(0, OUTPUT_LIMIT),
+      );
       expect(text.lines[OUTPUT_LIMIT]).toBe(
         noteOf(2, WRITTEN, `${SOURCE_RULE} ×1, ${UNAVAILABLE_RULE} ×1`),
       );
       const hiddenFromFile = fromText.slice(OUTPUT_LIMIT).map((line): unknown => JSON.parse(line));
-      expect(hiddenFromFile).toEqual(expected.slice(OUTPUT_LIMIT));
+      expect(hiddenFromFile).toStrictEqual(expected.slice(OUTPUT_LIMIT));
 
       for (const format of ['--format=json', '--format=agent']) {
         await writeTree(dir, { [REPORT_FILE]: STALE_REPORT });
         await runCheckCommand([format], project, ports);
-        expect(await reportOf(dir)).toEqual(fromText);
+        expect(await reportOf(dir)).toStrictEqual(fromText);
       }
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -264,8 +266,8 @@ describe('check text output cap and be-check.jsonl', () => {
         Object.keys(
           entries.find((entry) => entry['file'] === file && entry['severity'] === 'error') ?? {},
         );
-      expect(keysOf('src/late.ts')).toEqual(['severity', 'rule', 'file', 'line', 'message']);
-      expect(keysOf('package.json')).toEqual(['severity', 'rule', 'file', 'message']);
+      expect(keysOf('src/late.ts')).toStrictEqual(['severity', 'rule', 'file', 'line', 'message']);
+      expect(keysOf('package.json')).toStrictEqual(['severity', 'rule', 'file', 'message']);
       const warning = entries.find((entry) => entry['severity'] === 'warn');
       expect(warning?.['rule']).toBe(UNAVAILABLE_RULE);
     },
@@ -344,8 +346,8 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(asked.length).toBeGreaterThan(0);
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
       expect(outcome.exitCode).toBe(plain.exitCode);
-      expect(outcome.lines.slice(0, 5)).toEqual(printedOf(result));
-      expect(footerOf(outcome.lines)).toEqual(footerOf(plain.lines));
+      expect(outcome.lines.slice(0, 5)).toStrictEqual(printedOf(result));
+      expect(footerOf(outcome.lines)).toStrictEqual(footerOf(plain.lines));
       expect(outcome.lines.at(-3)).toMatch(WRITE_WARNING);
       expect(outcome.lines).toHaveLength(plain.lines.length + 1);
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
@@ -362,7 +364,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const outcome = await runCheckCommand(['--format=agent'], project, failingReport(asked));
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
       expect(outcome.exitCode).toBe(plain.exitCode);
-      expect(outcome.lines.slice(0, -1)).toEqual(plain.lines);
+      expect(outcome.lines.slice(0, -1)).toStrictEqual(plain.lines);
       expect(outcome.lines.at(-1)).toMatch(WRITE_WARNING);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -375,7 +377,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const asked: string[] = [];
       const outcome = await runCheckCommand(['--format=json'], project, failingReport(asked));
       expect(outcome.exitCode).toBe(1);
-      expect(outcome.lines).toEqual([JSON.stringify(result.findings)]);
+      expect(outcome.lines).toStrictEqual([JSON.stringify(result.findings)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -385,7 +387,7 @@ describe('check text output cap and be-check.jsonl', () => {
     async () => {
       const { project, result } = await projectWith(300, 0);
       const json = await runCheckCommand(['--format=json'], project, ports);
-      expect(json.lines).toEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
       expect(JSON.parse(json.lines[0] ?? '[]')).toHaveLength(300);
 
       const agent = await runCheckCommand(['--format=agent'], project, ports);
@@ -433,7 +435,7 @@ describe('check text output cap and be-check.jsonl', () => {
       const asked: string[] = [];
       const outcome = await runCheckCommand([], project, failingReport(asked));
       expect(asked.some((path) => path.includes(REPORT_FILE))).toBe(true);
-      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toEqual(
+      expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(
         printedOf(result).slice(0, OUTPUT_LIMIT),
       );
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, NOT_WRITTEN, `${SOURCE_RULE} ×100`));
@@ -444,7 +446,7 @@ describe('check text output cap and be-check.jsonl', () => {
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);
 
       const json = await runCheckCommand(['--format=json'], project, failingReport([]));
-      expect(json.lines).toEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

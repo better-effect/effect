@@ -1,12 +1,13 @@
 import ts from 'typescript';
-import { isHidden, isValueExport, relativeFile } from '../lint-api-symbols.ts';
+import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
+import type { EntryExport } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
-export const SYNC_SUFFIX: RegExp = /.Sync$/;
+export const SYNC_SUFFIX = /.Sync$/;
 
-export const TRY_PREFIX: RegExp = /^try[A-Z0-9]/;
+export const TRY_PREFIX = /^try[A-Z0-9]/;
 
 const SYNC_ENDING = 'Sync';
 const TRY = 'try';
@@ -29,11 +30,7 @@ interface Found {
   readonly callable: PublicCallable;
 }
 
-interface Exported extends Pick<ApiFinding, 'packageName' | 'subpath'> {
-  readonly name: string;
-  readonly target: ts.Symbol;
-  readonly value: boolean;
-}
+interface Exported extends EntryExport, Pick<ApiFinding, 'packageName' | 'subpath'> {}
 
 type Identity = ts.Symbol | ts.Declaration;
 
@@ -224,31 +221,33 @@ function membersFound(api: PublicApi, level: Level, path: Path): readonly Found[
   });
 }
 
+function isOwnCallable({ target, value }: Exported): boolean {
+  const { Function: Func, Variable } = ts.SymbolFlags;
+  return value && (target.flags & (Func | Variable)) !== 0;
+}
+
+function ownCallablesOf(api: PublicApi, exported: Exported): readonly Found[] {
+  if (!isOwnCallable(exported)) return [];
+  const { name, target, packageName, subpath } = exported;
+  return callableOf(api, target, { packageName, subpath, exportName: name, name, member: name });
+}
+
 function callablesOf(api: PublicApi, exported: Exported): readonly Found[] {
   const checker = api.program.getTypeChecker();
-  const { name, target, value, packageName, subpath } = exported;
+  const { name, packageName, subpath } = exported;
   const binding = { packageName, subpath, exportName: name };
-  const { Function: Func, Variable } = ts.SymbolFlags;
-  const own = value && (target.flags & (Func | Variable)) !== 0;
   const members = memberTypes(checker, exported).flatMap((type) =>
     membersFound(api, { type, prefix: name, binding }, entered(checker, undefined, { type })),
   );
-  const whole = { ...binding, name, member: name };
-  return [...(own ? callableOf(api, target, whole) : []), ...members];
+  return [...ownCallablesOf(api, exported), ...members];
 }
 
 function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
-    packageName: entry.packageName,
-    subpath: entry.subpath,
-    name: exported.name,
-    target:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
-    value: isValueExport(checker, moduleSymbol, exported.name),
+  const { packageName, subpath } = entry;
+  return entryExports(api.program, entry).map((exported) => ({
+    packageName,
+    subpath,
+    ...exported,
   }));
 }
 
@@ -310,12 +309,50 @@ function breachOf(checker: ts.TypeChecker, callable: PublicCallable): string | u
   return waits ? WAITING_TRY_MESSAGE : undefined;
 }
 
+function exportedCallables(api: PublicApi): readonly PublicCallable[] {
+  return api.entries
+    .flatMap((entry) => exportsOf(api, entry))
+    .flatMap((one) => ownCallablesOf(api, one).map(({ callable }) => callable));
+}
+
+function isSameCallable(one: PublicCallable, other: PublicCallable): boolean {
+  const { packageName, exportName, file, line } = other;
+  const same = one.packageName === packageName && one.exportName === exportName;
+  return same && one.file === file && one.line === line;
+}
+
+function entryWithoutBase(
+  exported: readonly PublicCallable[],
+  twin: PublicCallable,
+): string | undefined {
+  const base = twin.exportName.slice(0, -SYNC_ENDING.length);
+  const withBase = new Set(
+    exported
+      .filter((one) => one.packageName === twin.packageName && one.exportName === base)
+      .map(({ subpath }) => subpath),
+  );
+  const twinAt = exported.filter((one) => isSameCallable(one, twin)).map(({ subpath }) => subpath);
+  return twinAt.find((subpath) => !withBase.has(subpath));
+}
+
+function reportedEntry(
+  checker: ts.TypeChecker,
+  exported: readonly PublicCallable[],
+  callable: PublicCallable,
+): string | undefined {
+  const top = callable.name === callable.exportName && SYNC_SUFFIX.test(callable.name);
+  if (!top || returnsThenable(checker, callable)) return callable.subpath;
+  return entryWithoutBase(exported, callable);
+}
+
 function check(api: PublicApi): readonly ApiFinding[] {
   const checker = api.program.getTypeChecker();
+  const exported = exportedCallables(api);
   return publicCallables(api).flatMap((callable) => {
     const message = breachOf(checker, callable);
-    if (message === undefined) return [];
-    const { packageName, subpath, exportName, name, file, line } = callable;
+    const subpath = reportedEntry(checker, exported, callable);
+    if (message === undefined || subpath === undefined) return [];
+    const { packageName, exportName, name, file, line } = callable;
     const binding = { packageName, subpath, exportName };
     return [{ rule: SYNC_TWIN_NAMING_RULE, ...binding, file, line, name, message }];
   });

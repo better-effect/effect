@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ApiMapError } from './api-map-error.ts';
 import { staleMessages } from './api-map-check.ts';
@@ -14,6 +14,7 @@ import { refsOf, renderPackage } from './api-map-page.ts';
 import { buildReport, exportListsOf } from './api-map-report.ts';
 import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
 import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export {
   buildReport,
@@ -34,7 +35,7 @@ function checkKeys(entries: readonly SpecEntry[]): Result<void, ApiMapError> {
   }
   const [shared] = [...specsByKey]
     .filter(([, specs]) => specs.length > 1)
-    .sort(([left], [right]) => byName(left, right));
+    .toSorted(([left], [right]) => byName(left, right));
   if (shared === undefined) return ok(undefined);
   const [key, specs] = shared;
   const files = specs.toSorted(byName).join(', ');
@@ -85,14 +86,14 @@ function reportsOf(
   tracking: Tracking,
 ): readonly ReturnType<typeof buildReport>[] {
   return entries.map((entry, index) => {
-    const main = mains[index];
-    const file = main?.file;
+    const entryMain = mains[index];
+    const file = entryMain?.file;
     return buildReport(
       entry,
       exported.get(path.join(specsDir, entry.spec)) ?? [],
       file === undefined ? undefined : exported.get(file),
       tracking,
-      main?.absent,
+      entryMain?.absent,
     );
   });
 }
@@ -119,10 +120,10 @@ function pagesOf(
     'README.md',
     renderIndex(
       reports,
-      [...packages.keys()].filter((name) => !specced.has(name)).sort(byName),
+      [...packages.keys()].filter((name) => !specced.has(name)).toSorted(byName),
       Object.keys(tracking)
         .filter((key) => !keys.has(key))
-        .sort(byName)
+        .toSorted(byName)
         .map((key) => `${key}: no such spec key`),
       linked,
     ),
@@ -237,28 +238,13 @@ const program = (args: readonly string[], cwd: string): Op<number, ApiMapError> 
   op<{ errors: ApiMapError }>('api-map')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, ApiMapError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

@@ -1,0 +1,81 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { readPackages, resolveMainEntry } from '../api-map-workspace.ts';
+import { checkPages, planPages } from '../doc-pages.ts';
+
+const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
+const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'test', 'wire'];
+
+const hasDocs = (folder: string): boolean =>
+  existsSync(path.join(REPOSITORY, 'packages', folder, 'docs'));
+
+describe('tools/doc-pages-current', () => {
+  it('[DP-15] pages are current, the small packages plan cleanly and nothing is written', () => {
+    const before = DOCUMENTED.map(hasDocs);
+    expect(checkPages(REPOSITORY, [])).toEqual([]);
+    expect(planPages(REPOSITORY, DOCUMENTED).map((plan) => plan.problems)).toEqual(
+      DOCUMENTED.map(() => []),
+    );
+    expect(DOCUMENTED.map(hasDocs)).toEqual(before);
+    expect(hasDocs('sync')).toBe(false);
+  });
+
+  it('[DP-22] only a page directly inside the docs folder of a package counts as generated', () => {
+    const paths = [
+      'packages/cache/docs/memo.md',
+      'packages/cache/docs/sub/memo.md',
+      'packages/cache/README.md',
+      'docs/memo.md',
+    ];
+    const answer = spawnSync('git', ['check-attr', 'linguist-generated', '--', ...paths], {
+      cwd: REPOSITORY,
+      encoding: 'utf8',
+    });
+    expect(answer.stdout).toBe(
+      [
+        'packages/cache/docs/memo.md: linguist-generated: true',
+        'packages/cache/docs/sub/memo.md: linguist-generated: unspecified',
+        'packages/cache/README.md: linguist-generated: unspecified',
+        'docs/memo.md: linguist-generated: unspecified',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('[DP-16] [regression] the workspace readers that the generator reuses are still exported', () => {
+    const folder = readPackages(REPOSITORY).get('@better-effect/cache');
+    expect(folder).toBe(path.join(REPOSITORY, 'packages/cache'));
+    expect(resolveMainEntry(String(folder), '.').file).toBe(
+      path.join(REPOSITORY, 'packages/cache/src/index.ts'),
+    );
+  });
+
+  it('[DP-17] the doc-pages target runs the generator without a cache', () => {
+    const project: unknown = JSON.parse(
+      readFileSync(path.join(REPOSITORY, 'tools/project.json'), 'utf8'),
+    );
+    expect(project).toMatchObject({
+      targets: {
+        'doc-pages': {
+          cache: false,
+          executor: 'nx:run-commands',
+          options: { command: 'node tools/scripts/doc-pages.ts' },
+        },
+      },
+    });
+  });
+
+  it('[DP-23] the five documented packages have a docs folder with pages and sync has none', () => {
+    expect(DOCUMENTED.map(hasDocs)).toEqual(DOCUMENTED.map(() => true));
+    const pageCounts = DOCUMENTED.map(
+      (folder) =>
+        readdirSync(path.join(REPOSITORY, 'packages', folder, 'docs')).filter((name) =>
+          name.endsWith('.md'),
+        ).length,
+    );
+    expect(pageCounts.map((count) => count > 0)).toEqual(DOCUMENTED.map(() => true));
+    expect(hasDocs('sync')).toBe(false);
+  });
+});

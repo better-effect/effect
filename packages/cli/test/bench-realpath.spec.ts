@@ -9,8 +9,7 @@ import { realPorts } from './support/project.ts';
 
 const SIDE: Worktree = { path: '/var/x', gitSha: 'aaa111' };
 
-/** Resolves like macOS: `/var` is a symlink to `/private/var`. */
-const macResolve = (path: string): Promise<string> =>
+const macResolve = async (path: string): Promise<string> =>
   Promise.resolve(path.startsWith('/var') ? `/private${path}` : path);
 
 function portsReporting(files: readonly string[], realpath: Fs['realpath']): Ports {
@@ -22,10 +21,10 @@ function portsReporting(files: readonly string[], realpath: Fs['realpath']): Por
   });
   const fs: Fs = {
     ...realPorts.fs,
-    readText: () => Promise.resolve(JSON.stringify({ scripts: { test: 'vitest run' } })),
+    readText: async () => Promise.resolve(JSON.stringify({ scripts: { test: 'vitest run' } })),
     realpath,
   };
-  const exec: Exec = { run: () => Promise.resolve({ code: 0, stdout, stderr: '' }) };
+  const exec: Exec = { run: async () => Promise.resolve({ code: 0, stdout, stderr: '' }) };
   return { ...realPorts, fs, exec };
 }
 
@@ -54,7 +53,7 @@ describe('bench test ids under a symlinked temp directory', () => {
   });
 
   it('[bench-tmpdir-realpath] a root that cannot be resolved falls back to the plain prefix check', async () => {
-    const ids = await idsOf(['/var/x/test/a.test.ts', '/private/var/x/test/b.test.ts'], () =>
+    const ids = await idsOf(['/var/x/test/a.test.ts', '/private/var/x/test/b.test.ts'], async () =>
       Promise.reject(new Error('ENOENT')),
     );
     expect(ids).toEqual(['/private/var/x/test/b.test.ts > adds', 'test/a.test.ts > adds']);
@@ -64,7 +63,7 @@ describe('bench test ids under a symlinked temp directory', () => {
     const w = fakeWorld();
     const fs: Fs = {
       ...w.ports.fs,
-      realpath: (path) => Promise.resolve(path === tmpdir() ? '/real-tmp' : path),
+      realpath: async (path) => Promise.resolve(path === tmpdir() ? '/real-tmp' : path),
     };
     const before = await addBeforeWorktree('/repo', { ...w.ports, fs });
     const add = w.execCalls.find((c) => c.args.includes('worktree') && c.args.includes('add'));
@@ -74,7 +73,7 @@ describe('bench test ids under a symlinked temp directory', () => {
 
   it('[bench-tmpdir-realpath] an unresolvable temp directory falls back to the plain temp directory', async () => {
     const w = fakeWorld();
-    const fs: Fs = { ...w.ports.fs, realpath: () => Promise.reject(new Error('EACCES')) };
+    const fs: Fs = { ...w.ports.fs, realpath: async () => Promise.reject(new Error('EACCES')) };
     const before = await addBeforeWorktree('/repo', { ...w.ports, fs });
     expect(before.root.startsWith(`${tmpdir()}/be-before-`)).toBe(true);
   });

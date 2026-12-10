@@ -6,8 +6,11 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
   text: ({ importStyle }) =>
     [
       ...importLines(importStyle, [
-        { from: 'core', values: ['run'], types: ['Op', 'Result', 'RunContext'] },
-        { from: 'wire', types: ['Wired'] },
+        {
+          from: 'core',
+          values: ['causeOf', 'panic', 'run'],
+          types: ['Op', 'Result', 'RunContext'],
+        },
       ]),
       '',
       '/** What the platform hands the handler: the time left of the invocation. */',
@@ -23,7 +26,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
       '',
       'export interface LambdaOptions<Ev, A, F, D, E> {',
       '  /** The lazy wired app; built on first use and reused while the container is warm. */',
-      '  readonly app: Wired<D, E>;',
+      '  readonly app: Op<D, E, {}>;',
       '  /** The op for one event. */',
       '  readonly handle: (event: Ev) => Op<A, F, NoInfer<D>>;',
       '  /** Milliseconds to wait, after the remaining time ran out, for an op that ignores the abort before giving up. */',
@@ -50,7 +53,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
       '): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {',
       '  return async (event, context) => {',
       '    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {',
-      '      const built = await options.app.deps({}, ctx);',
+      '      const built = await options.app({}, ctx);',
       "      if (built.kind !== 'ok') return built;",
       '      return options.handle(event)(built.value, ctx);',
       '    };',
@@ -74,7 +77,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
       "      if (outcome.kind === 'failure') {",
       '        return { statusCode: FAILURE_STATUS, body: describeFailure(outcome.error) };',
       '      }',
-      "      throw outcome.kind === 'aborted' ? outcome.reason : outcome.defect;",
+      '      return panic(causeOf(outcome));',
       '    } finally {',
       '      for (const timer of timers) clearTimeout(timer);',
       '    }',

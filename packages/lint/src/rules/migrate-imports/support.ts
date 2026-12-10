@@ -1,5 +1,5 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { aliasBase } from '../../kit/emitted-names.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
@@ -98,9 +98,7 @@ export function isEffectSource(source: string): boolean {
 }
 
 export function specifiersOf(declaration: NodeRecord): readonly NodeRecord[] {
-  return Array.isArray(declaration['specifiers'])
-    ? (declaration['specifiers'] as readonly NodeRecord[])
-    : [];
+  return Array.isArray(declaration['specifiers']) ? nodesOf(declaration['specifiers']) : [];
 }
 
 export function importedName(specifier: NodeRecord): string {
@@ -139,7 +137,7 @@ export function firstInsertPosition(text: string, firstStatementStart: number): 
 }
 
 export function groupText(group: ImportGroup): string {
-  const names = [...group.names].sort();
+  const names = [...group.names].toSorted();
   const keyword = group.kind === 'type' ? 'import type' : 'import';
   return `${keyword} { ${names.join(', ')} } from '${group.source}';`;
 }
@@ -178,7 +176,7 @@ export function moduleFate(module: string): string {
 }
 
 export function reexportFindings(program: NodeRecord, into: Finding[]): void {
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     if (
       statement['type'] !== 'ExportNamedDeclaration' &&
       statement['type'] !== 'ExportAllDeclaration'

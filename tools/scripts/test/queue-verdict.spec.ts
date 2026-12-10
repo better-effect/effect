@@ -23,6 +23,8 @@ const SHORT_LENGTH = 7;
 const PULL_A = 11;
 const PULL_B = 12;
 const SUCCESS = 'success';
+const ABORT_REASON = new Error('the request was stopped');
+const DEFECT = new TypeError('getJson blew up');
 const ENVIRONMENT: Readonly<Record<string, string | undefined>> = {
   GITHUB_REPOSITORY: REPOSITORY,
   GITHUB_TOKEN: TOKEN,
@@ -118,7 +120,7 @@ describe('queue-verdict', () => {
     );
     const outcome = await run(sources);
     expect(outcome.code).toBe(EXIT_PASS);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     const [line = ''] = outcome.lines;
     expect(line).toContain(`#${String(PULL_A)}`);
     expect(line).toContain(HEAD_A.slice(0, SHORT_LENGTH));
@@ -142,7 +144,7 @@ describe('queue-verdict', () => {
       );
       const outcome = await run(sources);
       expect(outcome.code).toBe(EXIT_MISSING);
-      expect(outcome.lines.length).toBe(1);
+      expect(outcome.lines).toHaveLength(1);
       const [line = ''] = outcome.lines;
       expect(line).toContain(`#${String(PULL_A)}`);
       expect(line).toContain(HEAD_A.slice(0, SHORT_LENGTH));
@@ -182,7 +184,7 @@ describe('queue-verdict', () => {
     );
     const outcome = await run(sources);
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain('none');
   });
 
@@ -194,7 +196,7 @@ describe('queue-verdict', () => {
     ]);
     const outcome = await run(tableSources(subjects, secondFails));
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain(`#${String(PULL_B)}`);
     expect(outcome.lines[0]).not.toContain(`#${String(PULL_A)}`);
     const bothFail = new Map([
@@ -203,24 +205,20 @@ describe('queue-verdict', () => {
     ]);
     const both = await run(tableSources(subjects, bothFail));
     expect(both.code).toBe(EXIT_MISSING);
-    expect(both.lines.length).toBe(2);
+    expect(both.lines).toHaveLength(2);
   });
 
-  it('[QV-09] a status request that rejects, answers an error or returns a non-array is unreadable', async () => {
+  it('[QV-09] a status request that answers an error or returns a non-array is unreadable', async () => {
     const pullPath = `/pulls/${String(PULL_A)}`;
-    const rejecting = sourcesFor([subjectOf(PULL_A)], async (path) => {
-      if (path.endsWith(pullPath)) return ok({ head: { sha: HEAD_A } });
-      return await Promise.reject(new ScriptIoError({ message: 'statuses failed' }));
-    });
-    const failed = await run(rejecting);
-    expect(failed.code).toBe(EXIT_UNREADABLE);
-    expect(failed.lines.join('\n')).toContain(`#${String(PULL_A)}`);
     const answeredError = sourcesFor([subjectOf(PULL_A)], (path) =>
       path.endsWith(pullPath)
         ? ok({ head: { sha: HEAD_A } })
         : err(new ScriptIoError({ message: 'GET the statuses: 500' })),
     );
-    expect((await run(answeredError)).code).toBe(EXIT_UNREADABLE);
+    const failed = await run(answeredError);
+    expect(failed.code).toBe(EXIT_UNREADABLE);
+    expect(failed.lines.join('\n')).toContain(`#${String(PULL_A)}`);
+    expect(failed.lines.join('\n')).toContain('GET the statuses: 500');
     const notAnArray = sourcesFor([subjectOf(PULL_A)], (path) =>
       path.endsWith(pullPath) ? ok({ head: { sha: HEAD_A } }) : ok({ message: 'not an array' }),
     );
@@ -284,7 +282,7 @@ describe('queue-verdict', () => {
       seen,
     );
     await run(sources);
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     for (const request of seen) {
       expect(request.origin).toBe(GITHUB_API_ORIGIN);
       expect(request.path.startsWith(`/repos/${REPOSITORY}/`)).toBe(true);
@@ -303,7 +301,7 @@ describe('queue-verdict', () => {
     ]);
     const outcome = await run(tableSources(subjects, firstFails));
     expect(outcome.code).toBe(EXIT_MISSING);
-    expect(outcome.lines.length).toBe(1);
+    expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain(`#${String(PULL_A)}`);
   });
 
@@ -327,4 +325,50 @@ describe('queue-verdict', () => {
       }
     }
   });
+
+  it('[ACL-33] [regression] a getJson failure for the pull request or its statuses gives the verdict unreadable with the message', async () => {
+    const pullFails = sourcesFor([subjectOf(PULL_A)], () =>
+      err(new ScriptIoError({ message: 'GET the pull request: 404' })),
+    );
+    const first = await run(pullFails);
+    expect(first.code).toBe(EXIT_UNREADABLE);
+    expect(first.lines.join('\n')).toContain('GET the pull request: 404');
+  });
+
+  const stoppedReads: readonly {
+    readonly id: string;
+    readonly what: string;
+    readonly stopped: Answer;
+    readonly sameObject: unknown;
+  }[] = [
+    {
+      id: 'ACL-34',
+      what: 'an aborted getJson',
+      stopped: { kind: 'aborted', reason: ABORT_REASON },
+      sameObject: ABORT_REASON,
+    },
+    {
+      id: 'ACL-35',
+      what: 'a defect of getJson',
+      stopped: { kind: 'defect', defect: DEFECT },
+      sameObject: DEFECT,
+    },
+  ];
+  for (const { id, what, stopped, sameObject } of stoppedReads) {
+    it(`[${id}] ${what} rejects with the same object and gives no verdict`, async () => {
+      const reports: string[] = [];
+      const headStops = sourcesFor([subjectOf(PULL_A)], () => stopped);
+      await expect(main(ENVIRONMENT, headStops, (line) => reports.push(line))).rejects.toBe(
+        sameObject,
+      );
+      const pullPath = `/pulls/${String(PULL_A)}`;
+      const statusStops = sourcesFor([subjectOf(PULL_A)], (path) =>
+        path.endsWith(pullPath) ? ok({ head: { sha: HEAD_A } }) : stopped,
+      );
+      await expect(main(ENVIRONMENT, statusStops, (line) => reports.push(line))).rejects.toBe(
+        sameObject,
+      );
+      expect(reports).toEqual([]);
+    });
+  }
 });

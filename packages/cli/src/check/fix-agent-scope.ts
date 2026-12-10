@@ -1,4 +1,7 @@
+import { causeOf } from '@better-effect/core';
+import { errorCode } from '@better-effect/kernel/guards';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { MechanicalFixes } from './fix.ts';
@@ -6,6 +9,8 @@ import type { MechanicalFixes } from './fix.ts';
 export type ScopeResult =
   | { readonly ok: true; readonly scope: readonly string[] }
   | { readonly ok: false; readonly line: string };
+
+export const UNKNOWN_CODE = 'unknown error';
 
 export const NO_REALPATH_LINE =
   'check --fix: the file system port cannot confirm that paths stay inside the project; nothing was written';
@@ -26,6 +31,16 @@ export function scopeFixes(fixes: MechanicalFixes, scope: readonly string[]): Me
   };
 }
 
+export function leftOutLines(fixes: MechanicalFixes, scope: readonly string[]): readonly string[] {
+  return [...fixes.producers]
+    .filter(([file]) => !isInScope(file, scope))
+    .toSorted(([left], [right]) => (left < right ? -1 : 1))
+    .map(
+      ([file, producers]) =>
+        `check --fix: ${file} (${producers.join(', ')}): not selected, so this edit was not applied. Add the file to the file arguments to apply it.`,
+    );
+}
+
 export function escapes(relativePath: string): boolean {
   return relativePath === '..' || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath);
 }
@@ -44,9 +59,12 @@ async function refusalOf(
   if (escapes(relative(project.cwd, absolute))) {
     return `check --fix: ${argument} is outside the project; nothing was written`;
   }
-  if (!(await ports.fs.exists(absolute))) {
-    return `check --fix: ${argument} does not exist; nothing was written`;
+  const probed = await attempt(async () => ports.fs.exists(absolute));
+  if (probed.kind !== 'ok') {
+    const code = errorCode(causeOf(probed)) ?? UNKNOWN_CODE;
+    return `check --fix: ${argument} cannot be read (${code}); nothing was written`;
   }
+  if (!probed.value) return `check --fix: ${argument} does not exist; nothing was written`;
   const inside = insideOf(await realpath(project.cwd), await realpath(absolute));
   return inside
     ? undefined

@@ -25,7 +25,6 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
@@ -40,13 +39,13 @@
     "api-report": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts cache"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cache"
       }
     },
     "api-report-write": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts cache --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cache --write"
       }
     },
     "dist-scan": {

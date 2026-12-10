@@ -66,7 +66,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
-const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
+const PASSED_ON: readonly (readonly [string, string])[] = [
   ['SPEC_MAP', 'api-map-specs.ts'],
   ['discoverEntries', 'api-map-specs.ts'],
   ['listExports', 'api-map-workspace.ts'],
@@ -240,7 +240,7 @@ const modulePath = (name: string): string => path.join(SCRIPTS_DIR, name);
 const generatorFiles = (): readonly string[] =>
   readdirSync(SCRIPTS_DIR)
     .filter((name) => name.startsWith(FILE_PREFIX) && name.endsWith('.ts'))
-    .sort();
+    .toSorted();
 
 const lineCount = (name: string): number =>
   readFileSync(modulePath(name), 'utf8').split('\n').length - 1;
@@ -321,8 +321,8 @@ describe('api-map input modules', () => {
       writeEverySpec();
       const result = runCommand();
       expect(result.status).toBe(0);
-      const expected = ['README.md', ...SPEC_MAP.map((entry) => `${entry.key}.md`)].sort();
-      expect(readdirSync(path.join(root, OUT)).sort()).toEqual(expected);
+      const expected = ['README.md', ...SPEC_MAP.map((entry) => `${entry.key}.md`)].toSorted();
+      expect(readdirSync(path.join(root, OUT)).toSorted()).toEqual(expected);
       expect(result.stdout).toBe(`api-map: wrote ${String(expected.length)} files to ${OUT}\n`);
     },
     COMMAND_TIMEOUT_MS,
@@ -347,7 +347,7 @@ describe('api-map input modules', () => {
     const modules = new Map<string, Readonly<Record<string, unknown>>>();
     for (const name of MODULE_NAMES) modules.set(name, await load(modulePath(name)));
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(modules.get(name) ?? {}).sort()).toEqual([...exported].sort());
+      expect(Object.keys(modules.get(name) ?? {}).toSorted()).toEqual([...exported].toSorted());
     }
     for (const [exported, owner] of PASSED_ON) {
       expect(entry[exported]).toBeDefined();
@@ -385,7 +385,7 @@ describe('api-map input modules', () => {
     const expected = ['cast', 'dynamic', 'parenthesized', 'passed', 'plain', 'typed'].map((name) =>
       path.join(root, 'scan', `${name}.ts`),
     );
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].toSorted()).toEqual(expected);
   });
 
   it('[AMM-08] the dependency scan of AMM-06 sees a literal behind type syntax that is erased (invalid)', () => {
@@ -400,7 +400,7 @@ describe('api-map input modules', () => {
     const expected = ['asserted', 'marked', 'wrapped'].map((name) =>
       path.join(root, 'scan', `${name}.ts`),
     );
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].toSorted()).toEqual(expected);
   });
 
   it('[AMM-09] the dependency scan of AMM-06 sees a namespace re-export (invalid)', () => {
@@ -409,6 +409,6 @@ describe('api-map input modules', () => {
       lines("export * as whole from './value.ts';", "export type * as shapes from './types.ts';"),
     );
     const expected = ['types', 'value'].map((name) => path.join(root, 'scan', `${name}.ts`));
-    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].sort()).toEqual(expected);
+    expect([...relativeTargets(path.join(root, 'scan', 'module.ts'))].toSorted()).toEqual(expected);
   });
 });

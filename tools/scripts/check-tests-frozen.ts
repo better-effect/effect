@@ -1,16 +1,17 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { listDiffEndpoints, outstandingPaths, frozenChanges } from './frozen-diff.ts';
 import {
-  describeOutcome,
   entryOf,
   EXIT_ERROR,
   historyOf,
   isAncestor,
   isInheritedFromBase,
   knowsCommit,
+  mergeBase,
   ownFrozenChanges,
   refuse,
   runAsEntry,
@@ -18,12 +19,12 @@ import {
   worktreeEntry,
 } from './frozen-history.ts';
 import type { GateFailure, History } from './frozen-history.ts';
+import { RENAME_FAIL_HEADING, RENAME_PASS_NOTICE, renameRepair } from './frozen-rename.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
 const USAGE = 'usage: check-tests-frozen <red-sha> [--committed]';
 const COMMITTED_FLAG = '--committed';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 
@@ -70,17 +71,24 @@ async function holdsHeadEntry(cwd: string, file: string): Promise<Result<boolean
   return head.kind === 'ok' ? ok(sameEntry(disk.value, head.value)) : head;
 }
 
+interface Findings {
+  readonly violations: readonly string[];
+  readonly repairable: boolean;
+}
+
 async function findings(
   cwd: string,
   sha: string,
   committed: boolean,
-): Promise<Result<readonly string[], GateFailure>> {
+): Promise<Result<Findings, GateFailure>> {
   const history = await exemption(cwd, sha);
   if (history.kind !== 'ok') return history;
   const endpoints = await listDiffEndpoints({ cwd, sha, committed });
   if (endpoints.kind !== 'ok') return endpoints;
   const base = history.value;
-  if (base === undefined) return ok(frozenChanges(endpoints.value));
+  if (base === undefined) {
+    return ok({ violations: frozenChanges(endpoints.value), repairable: committed });
+  }
   const outstanding = committed ? ok(new Set<string>()) : await outstandingPaths(cwd);
   if (outstanding.kind !== 'ok') return outstanding;
   const inherited = async (file: string): Promise<Result<boolean, GateFailure>> => {
@@ -89,7 +97,33 @@ async function findings(
     if (fromBase.kind !== 'ok' || !fromBase.value || committed) return fromBase;
     return holdsHeadEntry(cwd, file);
   };
-  return ownFrozenChanges(endpoints.value, inherited);
+  const own = await ownFrozenChanges(endpoints.value, inherited);
+  return own.kind === 'ok' ? ok({ violations: own.value, repairable: false }) : own;
+}
+
+async function repairFrom(cwd: string): Promise<Result<string | undefined, GateFailure>> {
+  const known = await knowsCommit(cwd, DEFAULT_BASE_REF);
+  if (known.kind !== 'ok') return known;
+  if (!known.value) return ok(undefined);
+  const fork = await mergeBase(cwd, DEFAULT_BASE_REF, 'HEAD');
+  return fork.kind === 'ok' ? fork : refuse(`cannot compare with ${DEFAULT_BASE_REF}`);
+}
+
+async function repaired(cwd: string): Promise<Result<number | undefined, GateFailure>> {
+  const from = await repairFrom(cwd);
+  if (from.kind !== 'ok') return from;
+  if (from.value === undefined) return ok(undefined);
+  const verdict = await renameRepair(cwd, from.value);
+  if (verdict.kind !== 'ok') return verdict;
+  if (verdict.value === undefined) return ok(undefined);
+  const { names, problems } = verdict.value;
+  if (problems.length === 0) {
+    console.log(`${RENAME_PASS_NOTICE} (${String(names)} names)`);
+    return ok(EXIT_PASS);
+  }
+  console.error(RENAME_FAIL_HEADING);
+  for (const problem of problems) console.error(problem);
+  return ok(EXIT_VIOLATION);
 }
 
 function report(full: string, violations: readonly string[]): number {
@@ -109,17 +143,24 @@ async function check(args: readonly string[], cwd: string): Promise<Result<numbe
   const full = await resolveCommit(cwd, parsed.sha);
   if (full.kind !== 'ok') return full;
   const outcome = await findings(cwd, full.value, parsed.committed);
-  return outcome.kind === 'ok' ? ok(report(full.value, outcome.value)) : outcome;
+  if (outcome.kind !== 'ok') return outcome;
+  if (outcome.value.repairable && outcome.value.violations.length > 0) {
+    const fixed = await repaired(cwd);
+    if (fixed.kind !== 'ok' || fixed.value !== undefined) {
+      return fixed.kind === 'ok' ? ok(fixed.value ?? EXIT_ERROR) : fixed;
+    }
+  }
+  return ok(report(full.value, outcome.value.violations));
 }
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await check(args, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 
-const code = await runAsEntry(argv[1], import.meta.filename, () =>
+const code = await runAsEntry(argv[1], import.meta.filename, async () =>
   main(argv.slice(2), process.cwd()),
 );
 if (code !== undefined) process.exitCode = code;

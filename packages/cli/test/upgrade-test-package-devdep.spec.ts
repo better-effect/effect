@@ -1,8 +1,10 @@
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
+import { isManifest, readJson } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -24,7 +26,7 @@ function manifest(fields: Readonly<Record<string, Readonly<Record<string, string
 
 function releaseVersionOf(name: string): string {
   const version = RELEASE_VERSIONS[name];
-  if (version === undefined) throw new Error(`no release version for ${name}`);
+  assert(version !== undefined, `no release version for ${name}`);
   return version;
 }
 
@@ -93,17 +95,14 @@ describe('upgrade-test-package-devdep', () => {
     const outcome = await applyDependencies(await projectInfo(dir), plan, realPorts);
     expect(outcome.changes.filter((change) => change.action === 'removed')).toHaveLength(1);
     expect(outcome.changes.filter((change) => change.action === 'added')).toHaveLength(1);
-    const after = JSON.parse(await readFileText(dir, 'package.json')) as Record<
-      string,
-      Record<string, string>
-    >;
-    expect(Object.keys(after['dependencies'] ?? {})).toEqual([
+    const after = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    expect(Object.keys(after.dependencies ?? {})).toEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
       '@better-effect/wire',
     ]);
-    expect(after['devDependencies']).toEqual({
+    expect(after.devDependencies).toEqual({
       '@better-effect/test': tarball('test'),
       typescript: '5.9.3',
     });

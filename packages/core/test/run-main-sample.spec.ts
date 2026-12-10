@@ -10,7 +10,7 @@ import type { ScratchProject } from '../../kernel/test/support/scratch-compile.t
 
 const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
 const REPOSITORY_DIR = join(CORE_DIR, '..', '..');
-const PAGE_PATH = join(CORE_DIR, 'docs', 'run-main.md');
+const PAGE_PATH = join(CORE_DIR, 'pages', 'run-main.md');
 const ENTRY_PATH = join(CORE_DIR, 'src', 'index.ts');
 const PACKAGE_NAME = "'@better-effect/core'";
 const EXPECTED_EXIT_CODE = 78;
@@ -35,7 +35,7 @@ describe('the runMain doc page', () => {
       const sample = exampleOf(readText(PAGE_PATH));
       expect(sample).toContain(PACKAGE_NAME);
       const typed = sample.replaceAll(PACKAGE_NAME, "'../../src/index.ts'");
-      expect(compileScratch(SCRATCH_PROJECT, typed)).toEqual({ status: 0, codes: [] });
+      expect(compileScratch(SCRATCH_PROJECT, typed)).toStrictEqual({ status: 0, codes: [] });
       const dir = mkdtempSync(join(tmpdir(), 'run-main-sample-'));
       try {
         const file = join(dir, 'sample.ts');
