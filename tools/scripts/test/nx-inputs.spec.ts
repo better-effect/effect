@@ -2,12 +2,22 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { redundantInputs, watches } from './support/nx-input-coverage.ts';
+import { expandInputs, redundantInputs, watches } from './support/nx-input-coverage.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const ROOT = '{workspaceRoot}';
 const WORKFLOW_DIRECTORY = '.github/workflows';
-const REQUIRED: readonly string[] = [
+const GROUP_PREFIX = 'test-';
+const NO_PACKAGES_GROUPS: readonly string[] = ['test-pr-process'];
+const EVERY_GROUP: readonly string[] = [
+  '{projectRoot}/**/*',
+  '{workspaceRoot}/nx.json',
+  '{workspaceRoot}/pnpm-lock.yaml',
+  '{workspaceRoot}/.husky/*',
+  '{workspaceRoot}/docs/**/*',
+];
+const PACKAGES = '{workspaceRoot}/packages/**/*';
+const REQUIRED_BY_DEFAULT: readonly string[] = [
   'default',
   '{workspaceRoot}/packages/**/*',
   '{workspaceRoot}/docs/**/*',
@@ -35,44 +45,101 @@ function inputsOf(target: unknown): readonly unknown[] | undefined {
   return Array.isArray(inputs) ? inputs.map((entry: unknown) => entry) : undefined;
 }
 
-function missing(inputs: readonly unknown[]): readonly string[] {
-  return REQUIRED.filter((entry) => !inputs.includes(entry));
+function recordOf(value: unknown): Json {
+  return isRecord(value) ? value : {};
 }
 
-const toolsTest = field(field(readJson('tools/project.json'), 'targets'), 'test');
+const project = readJson('tools/project.json');
+const targets = recordOf(field(project, 'targets'));
+const workspaceNamed = recordOf(field(readJson('nx.json'), 'namedInputs'));
+const named: Json = { ...workspaceNamed, ...recordOf(field(project, 'namedInputs')) };
+const toolsTest = field(targets, 'test');
 const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
+const groupNames = Object.keys(targets)
+  .filter((name) => name.startsWith(GROUP_PREFIX))
+  .toSorted();
 
-describe('[nx-inputs] tools:test cache inputs', () => {
-  it('[nx-inputs] the effective tools:test inputs cover every path the tools specs read', () => {
-    const effective = inputsOf(toolsTest) ?? inputsOf(defaultTest) ?? [];
-    expect(missing(effective)).toStrictEqual([]);
+function effective(name: string): readonly unknown[] {
+  return expandInputs(inputsOf(targets[name]) ?? [], named);
+}
+
+function missing(inputs: readonly unknown[], required: readonly string[]): readonly string[] {
+  return required.filter((entry) => !inputs.includes(entry));
+}
+
+function unknownNames(inputs: readonly unknown[]): readonly string[] {
+  return inputs.filter(
+    (entry): entry is string =>
+      typeof entry === 'string' && !entry.startsWith('{') && !entry.startsWith('!'),
+  );
+}
+
+describe('[nx-inputs] tools test group cache inputs', () => {
+  it('[nx-inputs] there are several test groups and each one has an inputs list', () => {
+    expect(groupNames.length).toBeGreaterThan(1);
+    expect(groupNames.filter((name) => inputsOf(targets[name]) === undefined)).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] every test group watches the project, nx.json, the lock file, the hooks and docs', () => {
+    const lacking = groupNames.flatMap((name) =>
+      missing(effective(name), EVERY_GROUP).map((entry) => `${name}: ${entry}`),
+    );
+    expect(lacking).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] every test group except the process group watches the packages', () => {
+    const lacking = groupNames
+      .filter((name) => !NO_PACKAGES_GROUPS.includes(name))
+      .filter((name) => !effective(name).includes(PACKAGES));
+    expect(lacking).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] every name a group input uses is a named input that exists', () => {
+    const raw = groupNames.flatMap((name) => unknownNames(inputsOf(targets[name]) ?? []));
+    expect(raw.filter((entry) => !Object.hasOwn(named, entry))).toStrictEqual([]);
+    expect(groupNames.flatMap((name) => unknownNames(effective(name)))).toStrictEqual([]);
   });
 
   it('[nx-inputs] the nx.json targetDefaults.test inputs alone miss those paths', () => {
-    expect(missing(inputsOf(defaultTest) ?? [])).toStrictEqual([
+    expect(missing(inputsOf(defaultTest) ?? [], REQUIRED_BY_DEFAULT)).toStrictEqual([
       '{workspaceRoot}/packages/**/*',
       '{workspaceRoot}/docs/**/*',
       '{workspaceRoot}/pnpm-lock.yaml',
     ]);
   });
 
-  it('[nx-inputs] tools:test stays cacheable with a well-formed inputs list', () => {
+  it('[nx-inputs] tools:test stays cacheable and only runs the test groups', () => {
     expect(field(toolsTest, 'cache')).not.toBe(false);
-    const inputs = inputsOf(toolsTest) ?? [];
-    expect(inputs.every((entry) => typeof entry === 'string' || isRecord(entry))).toBe(true);
+    expect(field(toolsTest, 'executor')).toBe('nx:noop');
+    const depends = field(toolsTest, 'dependsOn');
+    const listed = Array.isArray(depends) ? depends.map((entry: unknown) => entry) : [];
+    expect(listed.map(String).toSorted()).toStrictEqual(groupNames);
   });
 
-  it('[nx-inputs] [regression] the tools:test inputs watch every workflow file', () => {
-    const inputs = inputsOf(toolsTest) ?? [];
+  it('[nx-inputs] every group inputs list is well formed', () => {
+    for (const name of groupNames) {
+      const inputs = inputsOf(targets[name]) ?? [];
+      expect(field(targets[name], 'cache')).not.toBe(false);
+      expect(inputs.every((entry) => typeof entry === 'string' || isRecord(entry))).toBe(true);
+    }
+  });
+
+  it('[nx-inputs] [regression] every group watches every workflow file', () => {
     const files = readdirSync(path.join(REPO_ROOT, WORKFLOW_DIRECTORY));
     expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((file) => !watches(inputs, `${WORKFLOW_DIRECTORY}/${file}`))).toStrictEqual(
-      [],
+    const unwatched = groupNames.flatMap((name) =>
+      files
+        .filter((file) => !watches(effective(name), `${WORKFLOW_DIRECTORY}/${file}`))
+        .map((file) => `${name}: ${file}`),
     );
+    expect(unwatched).toStrictEqual([]);
   });
 
-  it('[nx-inputs] no tools:test input is covered by another one', () => {
-    expect(redundantInputs(inputsOf(toolsTest) ?? [])).toStrictEqual([]);
+  it('[nx-inputs] no group input is covered by another one', () => {
+    const redundant = groupNames.flatMap((name) =>
+      redundantInputs(effective(name)).map((entry) => `${name}: ${entry}`),
+    );
+    expect(redundant).toStrictEqual([]);
   });
 
   it('[nx-inputs] [regression] a workflow file outside every input is not watched', () => {
@@ -101,5 +168,21 @@ describe('[nx-inputs] tools:test cache inputs', () => {
     expect(watches(inputs, 'tsconfig.base.json')).toBe(true);
     expect(watches(inputs, 'packages/core/tsconfig.json')).toBe(true);
     expect(watches(inputs, 'packages/core/tsconfigXjson')).toBe(false);
+  });
+
+  it('[nx-inputs] a named input expands to its entries, also through another named input', () => {
+    const names = { a: ['x', 'b'], b: ['y', { env: 'CI' }] };
+    expect(expandInputs(['a', 'z'], names)).toStrictEqual(['x', 'y', { env: 'CI' }, 'z']);
+  });
+
+  it('[nx-inputs] an unknown name, an object and a name that is no list stay as they are or vanish', () => {
+    expect(expandInputs(['nope', { env: 'CI' }], {})).toStrictEqual(['nope', { env: 'CI' }]);
+    expect(expandInputs(['broken'], { broken: 'text' })).toStrictEqual([]);
+    expect(expandInputs([], { a: ['x'] })).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] a named input that refers to itself does not loop', () => {
+    expect(expandInputs(['a'], { a: ['x', 'a'] })).toStrictEqual(['x']);
+    expect(expandInputs(['a'], { a: ['b'], b: ['a', 'y'] })).toStrictEqual(['y']);
   });
 });
