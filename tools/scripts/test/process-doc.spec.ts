@@ -87,6 +87,24 @@ const workflowCommands = (): readonly string[] =>
     .filter((line) => line.startsWith('run: '))
     .map((line) => line.slice('run: '.length));
 
+const AFFECTED_FORM = /^pnpm nx affected -t (\S+)(?: --exclude=\S+)? (--base=\S+)$/;
+
+const PROJECT_TARGET = /pnpm nx run [\w-]+:(test|e2e) --output-style=static/g;
+
+const workflowAffected = (): {
+  readonly targets: readonly string[];
+  readonly bases: readonly string[];
+} => {
+  const forms = workflowCommands()
+    .map((line) => AFFECTED_FORM.exec(bare(line)))
+    .filter((form) => form !== null);
+  const alone = [...textOf(WORKFLOW).matchAll(PROJECT_TARGET)].map(([, target = '']) => target);
+  return {
+    targets: [...new Set([...forms.flatMap((form) => form[1]?.split(',') ?? []), ...alone])],
+    bases: [...new Set(forms.map((form) => form[2] ?? ''))],
+  };
+};
+
 const targetsOf = (command: string): readonly string[] =>
   / -t (\S+)/.exec(command)?.[1]?.split(',') ?? [];
 
@@ -99,10 +117,12 @@ const localCommands = (): readonly string[] =>
 describe('process documents state the queued decisions', () => {
   it('[PD-01] the local affected command is the one of the pull request workflow', () => {
     const local = localCommands().find((line) => line.startsWith('pnpm nx affected -t'));
-    const workflow = workflowCommands().find((line) => line.startsWith('pnpm nx affected -t'));
+    const localForm = AFFECTED_FORM.exec(bare(local ?? ''));
+    const workflow = workflowAffected();
 
     expect(local).toBeDefined();
-    expect(bare(local ?? '')).toBe(bare(workflow ?? ''));
+    expect(workflow.targets.toSorted()).toStrictEqual(localForm?.[1]?.split(',').toSorted());
+    expect(workflow.bases).toStrictEqual([localForm?.[2]]);
     expect(
       localCommands().filter((line) => line.startsWith('pnpm nx run-many -t typecheck')),
     ).toStrictEqual([]);
