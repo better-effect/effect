@@ -65,13 +65,13 @@ function fencedLines(lines: readonly string[]): readonly boolean[] {
 
 function namesOfLines(lines: readonly string[]): readonly string[] {
   const fenced = fencedLines(lines);
-  const names: string[] = [];
-  lines.forEach((line, index) => {
-    if (fenced[index] === true) return;
-    const name = (index === 0 ? titleName(line) : undefined) ?? headingName(line);
-    if (name !== undefined) names.push(name);
-  });
-  return names;
+  return lines
+    .map((line, index) =>
+      fenced[index] === true
+        ? undefined
+        : ((index === 0 ? titleName(line) : undefined) ?? headingName(line)),
+    )
+    .filter((name) => name !== undefined);
 }
 
 export function namesOnPage(text: string): readonly string[] {
@@ -220,7 +220,7 @@ export function pageFileName(name: string): string | undefined {
     .flatMap((part) => part.split(WORD_BOUNDARY_PATTERN))
     .filter((part) => part !== '')
     .map((part) => part.toLowerCase());
-  return `${words.join(WORD_JOINER).replace(/^-+|-+$/gu, '')}${PAGE_SUFFIX}`;
+  return `${words.join(WORD_JOINER).replaceAll(/^-+|-+$/gu, '')}${PAGE_SUFFIX}`;
 }
 
 export function pageFileNameFor(pages: readonly Page[], exportName: string): string | undefined {
