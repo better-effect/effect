@@ -15,7 +15,7 @@ import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
-const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
 const EXIT_PASS = 0;
