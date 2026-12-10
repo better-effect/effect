@@ -4,6 +4,8 @@ Planning turns an issue stub into a plan that RED and GREEN can follow without g
 
 **Writing** ([owner decision DL-323](https://github.com/better-effect/effect/issues/2083)): Before you write any prose (issue, PR body, verdict, comment, doc page, commit message), read and apply `.claude/skills/ste80-humanizer/SKILL.md` in the default mode. Runbooks and safety text use strict mode.
 
+**Blocked** ([owner decisions DL-461](https://github.com/better-effect/effect/issues/2888), [DL-445](https://github.com/better-effect/effect/issues/2826)): Before row I03, do the self-settle check of `docs/process.md`, "Owner questions". A gate failure in files that match `origin/main` first gets the merge steps of `docs/process.md`, "Gates".
+
 ## Trigger
 
 A pickable `stage:plan` issue. A FLEX wake from the supervisor also sends RED and GREEN workers here until their own stage has pickable work.
