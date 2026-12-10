@@ -101,10 +101,10 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-17',
     file: 'type-assertion.ts',
-    title: 'type assertion is reported by every host',
+    title: 'type assertion is reported by its owning tool',
+    owner: 'eslint',
     rules: {
       oxlint: 'typescript(consistent-type-assertions)',
-      rslint: '@typescript-eslint/consistent-type-assertions',
       eslint: '@typescript-eslint/consistent-type-assertions',
     },
   },
