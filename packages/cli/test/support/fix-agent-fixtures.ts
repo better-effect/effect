@@ -222,7 +222,15 @@ export interface Setup {
   readonly prepare?: (dir: string) => Promise<void>;
 }
 
-export async function drive(setup: Setup = {}) {
+export interface Driven {
+  readonly dir: string;
+  readonly base: string;
+  readonly requests: readonly PolishRequest[];
+  readonly outcome: Awaited<ReturnType<typeof runAgent>>;
+  readonly text: string;
+}
+
+export async function drive(setup: Setup = {}): Promise<Driven> {
   const dir = await gitProject(setup.files ?? lateFiles(1));
   await setup.prepare?.(dir);
   const base = head(dir);

@@ -1,3 +1,4 @@
+import { settleSync } from '@better-effect/kernel';
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,14 +19,13 @@ import type { GroupResult, PreflightGroup } from './preflight-model.ts';
 const FAILED_TO_START = 1;
 
 function commonDirOf(root: string): string {
-  try {
-    return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+  const settled = settleSync(() =>
+    execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
       cwd: root,
       encoding: 'utf8',
-    });
-  } catch {
-    return '';
-  }
+    }),
+  );
+  return settled.kind === 'ok' ? settled.value : '';
 }
 
 async function runGroup(

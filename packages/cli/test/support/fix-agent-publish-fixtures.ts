@@ -124,7 +124,14 @@ interface PublicationFixture {
   readonly prepare?: (dir: string) => Promise<void>;
 }
 
-export async function drive(fixture: PublicationFixture) {
+export interface Driven {
+  readonly dir: string;
+  readonly base: string;
+  readonly requests: readonly PolishRequest[];
+  readonly outcome: Awaited<ReturnType<typeof runCheckCommand>>;
+}
+
+export async function drive(fixture: PublicationFixture): Promise<Driven> {
   const dir = await gitProject(fixture.files ?? lateFiles(1));
   await fixture.prepare?.(dir);
   const base = head(dir);
@@ -163,7 +170,7 @@ export const failureLine = (start: string, end: string): string =>
 export type Step = (dir: string) => Promise<ExecResult | undefined>;
 
 export const atGit =
-  (command: string, ...steps: readonly Step[]) =>
+  (command: string, ...steps: readonly Step[]): ((dir: string) => Ports) =>
   (dir: string): Ports => {
     let seen = 0;
     return interceptingPorts(async (call) => {
