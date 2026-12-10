@@ -747,7 +747,7 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 
 ```sh
 pnpm nx run-many -t build -p lint
-pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main
+pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main
 pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools   # clean-room must print "0 shared lines"
 STUBS=error pnpm nx run tools:no-stubs          # GREEN and later (Q97)
 node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>   # RED and RED review
