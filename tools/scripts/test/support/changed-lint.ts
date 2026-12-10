@@ -50,10 +50,6 @@ export const ASSERTION_TEXT = [
 
 export const DOUBLE_ASSERTED = "export const twice = JSON.parse('1') as unknown as string;\n";
 
-export const ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
-
-export const HINT = /type guard/;
-
 export const DID_NOT_LOAD =
   /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
 
