@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
+import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
-import { REAL_CLOCK, checkMs } from './internal/context.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
+import { checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
 import { run } from './run.ts';
@@ -65,11 +67,9 @@ interface Listening {
 
 function isHostProcess(value: unknown): value is HostProcess {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'on') === 'function' &&
-    typeof Reflect.get(value, 'off') === 'function' &&
-    typeof Reflect.get(value, 'exit') === 'function'
+    propertyOf(value, 'on', isFunction) !== undefined &&
+    propertyOf(value, 'off', isFunction) !== undefined &&
+    propertyOf(value, 'exit', isFunction) !== undefined
   );
 }
 
@@ -100,8 +100,8 @@ function print(value: unknown): void {
 function guardedCode<T>(call: () => T): Attempt<T> {
   try {
     return { done: true, value: call() };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -109,8 +109,8 @@ async function afterStep(step: () => unknown): Promise<Attempt<void>> {
   try {
     await step();
     return { done: true, value: undefined };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -152,7 +152,7 @@ async function finished<T>(work: Promise<T>): Promise<Bounded<T>> {
 }
 
 async function elapsed(ms: number, signal: AbortSignal): Promise<Bounded<never>> {
-  await afterStep(async () => REAL_CLOCK.sleep(ms, { signal }));
+  await afterStep(async () => DEFAULT_CLOCK.sleep(ms, { signal }));
   return { late: true };
 }
 
@@ -185,9 +185,9 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
       host.on(name, listener);
       installed.push([name, listener]);
     }
-  } catch (thrown) {
+  } catch (error) {
     release();
-    return panic(thrown);
+    return panic(error);
   }
   return { signal: controller.signal, received, arrival: arrival.promise, release };
 }
@@ -202,7 +202,7 @@ function mappedCode<E>(error: E, exitCode: ((failure: E) => number) | undefined)
     return FAILURE_EXIT_CODE;
   }
   const code = mapped.value;
-  if (Number.isInteger(code) && code >= 0 && code <= LARGEST_EXIT_CODE) {
+  if (isNonNegativeInteger(code) && code <= LARGEST_EXIT_CODE) {
     return code;
   }
   print(new RangeError(`${EXIT_CODE_MESSAGE}, got ${String(code)}`));
@@ -303,7 +303,8 @@ export function runMain(
   const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
   checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
   const host = currentHost();
-  supervise(host, main, options, exitTimeout).catch((thrown: unknown) => {
-    crashed(host, thrown);
+  // eslint-disable-next-line promise/prefer-await-to-then -- the process edge ends the chain, nothing can await it
+  supervise(host, main, options, exitTimeout).catch((error: unknown) => {
+    crashed(host, error);
   });
 }

@@ -101,10 +101,11 @@ export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const ordered = [...edits].toSorted((a, b) =>
     a.start === b.start ? b.end - a.end : b.start - a.start,
   );
-  return ordered.reduce(
-    (current, edit) => `${current.slice(0, edit.start)}${edit.text}${current.slice(edit.end)}`,
-    text,
-  );
+  let current = text;
+  for (const edit of ordered) {
+    current = `${current.slice(0, edit.start)}${edit.text}${current.slice(edit.end)}`;
+  }
+  return current;
 }
 
 export function siteLinter(cwd: string, setup: SiteLinter): ESLint {

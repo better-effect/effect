@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { posix, resolve } from 'node:path';
 import {
   ScriptTarget,
@@ -6,10 +7,11 @@ import {
   isImportDeclaration,
   isNamedImports,
   isStringLiteral,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type { ImportClause, ImportDeclaration, SourceFile } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import type { Ports } from './ports.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 interface Edit {
   readonly start: number;
@@ -193,13 +195,9 @@ export async function formatFiles(
     const paths = files.map((file) => resolve(cwd, file));
     return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd);
   });
-  if (!ran.ok) return { formatter: plan.name, formatError: reasonOf(ran.error) };
+  if (ran.kind !== 'ok') return { formatter: plan.name, formatError: errorMessage(causeOf(ran)) };
   if (ran.value.code === 0) return { formatter: plan.name };
   const stderr = ran.value.stderr.trim();
   const formatError = stderr === '' ? `exit ${String(ran.value.code)}` : stderr;
   return { formatter: plan.name, formatError };
-}
-
-function reasonOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }

@@ -1,29 +1,34 @@
 import { localNameOf } from '../../kit/core-ops.ts';
 import { emittedName } from '../../kit/emitted-names.ts';
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  asNode,
+  asRecord,
+  childNodes,
+  isHostNode,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { canIntroduceName } from '../../kit/names.ts';
 import { indentBefore } from '../../kit/text.ts';
+import { declaredVariablesAt, listOf, scopeAt } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
-type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
-type ScopeArgument = Parameters<SourceCode['getScope']>[0];
 
-/** Name of the scope parameter introduced by the rewrite. */
 export const SCOPE_NAME = 's';
 
-/** What the fork rewrite needs from the rule. */
 export interface ForkEnv {
   readonly sourceCode: SourceCode;
   readonly bindings: Bindings;
-  /** Fiber calls (`Fiber.join`, `Fiber.interrupt`, ...) that belong to a fork and are reported with it. */
+
   readonly consumed: WeakSet<object>;
 }
 
-/** One replacement of the source. */
 export interface ForkEdit {
   readonly range: readonly [number, number];
   readonly text: string;
@@ -60,42 +65,35 @@ function isSoleArgument(args: unknown, inner: NodeRecord): boolean {
   return Array.isArray(args) && args.length === 1 && args[0] === inner;
 }
 
-/** The `use(<arg>)` call that directly wraps `inner` (`inner` is its only argument), `use` being the local name its function binds. */
 function useCallOf(inner: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(inner);
-  if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
+  if (parent?.['type'] !== 'CallExpression') return undefined;
   const useName = localNameOf(enclosingFunction(inner), 'use');
   return isUseCallee(parent['callee'], useName) && isSoleArgument(parent['arguments'], inner)
     ? parent
     : undefined;
 }
 
-/** The `await use(<inner>)` expression around `inner`, if that is the exact shape. */
 function awaitedUse(inner: NodeRecord): NodeRecord | undefined {
   const use = useCallOf(inner);
   const awaited = use === undefined ? undefined : parentOf(use);
-  return awaited !== undefined &&
-    awaited['type'] === 'AwaitExpression' &&
-    awaited['argument'] === use
+  return awaited?.['type'] === 'AwaitExpression' && awaited['argument'] === use
     ? awaited
     : undefined;
 }
 
-/** Statement shape that holds an awaited expression. */
 interface Holder {
   readonly kind: 'bare' | 'declared' | 'returned';
   readonly statement: NodeRecord;
   readonly awaited: NodeRecord;
-  /** Declarator of a `declared` holder. */
   readonly declarator?: NodeRecord;
 }
 
 function isSingleConstDeclaration(declaration: NodeRecord | undefined): declaration is NodeRecord {
   return (
-    declaration !== undefined &&
-    declaration['type'] === 'VariableDeclaration' &&
+    declaration?.['type'] === 'VariableDeclaration' &&
     declaration['kind'] === 'const' &&
-    (declaration['declarations'] as readonly unknown[]).length === 1
+    listOf(declaration['declarations']).length === 1
   );
 }
 
@@ -115,7 +113,6 @@ function holderOf(awaited: NodeRecord): Holder | undefined {
   return undefined;
 }
 
-/** True when the statements hold a `return <value>` that is not inside a nested function. */
 function returnsValue(nodes: readonly NodeRecord[]): boolean {
   const stack = [...nodes];
   while (stack.length > 0) {
@@ -133,19 +130,21 @@ function freshName(
   base: string,
   claimed: Set<string>,
 ): string {
-  const scope = sourceCode.getScope(asNode(at) as unknown as ScopeArgument);
+  const scope = scopeAt(sourceCode, at);
   let name = base;
-  for (let counter = 2; claimed.has(name) || !canIntroduceName(scope, name); counter += 1) {
+  for (
+    let counter = 2;
+    claimed.has(name) || (scope !== null && !canIntroduceName(scope, name));
+    counter += 1
+  ) {
     name = `${base}${String(counter)}`;
   }
   claimed.add(name);
   return name;
 }
 
-/** Rewrite of one fork: a single replacement of the fork statement through the end of its block. */
 export type ForkPlan = ForkEdit;
 
-/** Where a fork sits: its holder statement, the statements from there to the block end, and the enclosing function. */
 interface ForkSite {
   readonly operand: NodeRecord;
   readonly holder: Holder;
@@ -153,9 +152,8 @@ interface ForkSite {
   readonly fn: NodeRecord;
 }
 
-/** The only argument of the fork call, unless the call has zero, several or a spread argument. */
 function soleOperand(call: NodeRecord): NodeRecord | undefined {
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const operand = args[0];
   return args.length === 1 && operand !== undefined && operand['type'] !== 'SpreadElement'
     ? operand
@@ -171,20 +169,18 @@ function forkSite(call: NodeRecord): ForkSite | undefined {
   }
   const block = parentOf(holder.statement);
   const fn = block === undefined ? undefined : parentOf(block);
-  if (block === undefined || block['type'] !== 'BlockStatement' || !isFunction(fn)) {
-    return undefined;
-  }
-  const statements = block['body'] as readonly NodeRecord[];
+  if (block?.['type'] !== 'BlockStatement' || !isFunction(fn)) return undefined;
+  const statements = nodesOf(block['body']);
   return statements.includes(holder.statement) ? { operand, holder, statements, fn } : undefined;
 }
 
-/** Edits for one reference to the fiber variable; undefined when the use is unsupported. */
 function referenceEdits(
   env: ForkEnv,
   reference: { readonly identifier: unknown; isWrite(): boolean },
   fn: NodeRecord,
 ): readonly ForkEdit[] | undefined {
-  const identifier = reference.identifier as NodeRecord;
+  if (!isHostNode(reference.identifier)) return undefined;
+  const identifier = asRecord(reference.identifier);
   const fiberCall = parentOf(identifier);
   const member = fiberCall === undefined ? undefined : memberOf(fiberCall, env.bindings);
   if (fiberCall !== undefined && member?.startsWith('Fiber.') === true) {
@@ -195,7 +191,6 @@ function referenceEdits(
     : fiberEdits(env, fiberCall, identifier, member, fn);
 }
 
-/** Name of the fiber variable of a `declared` holder, when its declarator is a plain identifier. */
 function fiberIdOf(holder: Holder): NodeRecord | undefined {
   const id = holder.declarator?.['id'];
   return isRecord(id) && id['type'] === 'Identifier' && typeof id['name'] === 'string'
@@ -203,7 +198,10 @@ function fiberIdOf(holder: Holder): NodeRecord | undefined {
     : undefined;
 }
 
-/** Edits for the fiber variable of a `declared` holder, or undefined when any use is unsupported. */
+function sameNode(left: object, right: object): boolean {
+  return left === right;
+}
+
 function declaredEdits(
   env: ForkEnv,
   site: ForkSite,
@@ -216,13 +214,13 @@ function declaredEdits(
   const edits: ForkEdit[] = [
     { range: rangeOf(holder.statement), text: `const ${fiberName} = ${spawn};` },
   ];
-  const variable = env.sourceCode
-    .getDeclaredVariables(holder.declarator as unknown as DeclaredNode)
-    .find((candidate) => candidate.name === fiberName);
+  const variable = declaredVariablesAt(env.sourceCode, holder.declarator).find(
+    (candidate) => candidate.name === fiberName,
+  );
   if (variable === undefined) return undefined;
   let usable = true;
   for (const reference of variable.references) {
-    if ((reference.identifier as unknown as NodeRecord) === id) continue;
+    if (sameNode(reference.identifier, id)) continue;
     const edit = referenceEdits(env, reference, fn);
     if (edit === undefined) usable = false;
     else edits.push(...edit);
@@ -230,7 +228,6 @@ function declaredEdits(
   return usable ? edits : undefined;
 }
 
-/** Applies the edits to the fork statement through the end of its block; undefined when they overlap. */
 function rewrittenBody(
   sourceCode: SourceCode,
   site: ForkSite,
@@ -238,7 +235,7 @@ function rewrittenBody(
 ): { readonly start: number; readonly end: number; readonly text: string } | undefined {
   const { holder, statements } = site;
   const start = rangeOf(holder.statement)[0];
-  const lastStatement = statements[statements.length - 1] ?? holder.statement;
+  const lastStatement = statements.at(-1) ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
   const ordered = [...edits].toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],
@@ -254,12 +251,6 @@ function rewrittenBody(
   return { start, end, text: body };
 }
 
-/**
- * Plans the `scope` rewrite for `Effect.fork(x)` / `Effect.forkChild(x)` written `await use(...)` as a statement or
- * the initialiser of a `const`. The fiber may only be joined or interrupted by `await use(Fiber.join(f))` /
- * `await use(Fiber.interrupt(f))` statements of the same function; any other use makes the plan undefined
- * (reported as an escaping fiber). Every `Fiber` call that mentions the fiber is added to `env.consumed`.
- */
 export function planFork(env: ForkEnv, call: NodeRecord): ForkPlan | undefined {
   const { sourceCode } = env;
   const site = forkSite(call);
@@ -296,11 +287,10 @@ function isSupportedFiberUse(
 ): boolean {
   if (fiberCall['type'] !== 'CallExpression') return false;
   if (member !== 'Fiber.join' && member !== 'Fiber.interrupt') return false;
-  const callArgs = fiberCall['arguments'] as readonly unknown[];
+  const callArgs = listOf(fiberCall['arguments']);
   return callArgs.length === 1 && callArgs[0] === identifier && enclosingFunction(fiberCall) === fn;
 }
 
-/** Edits for one use of the fiber variable, or undefined when the use is not a supported join or interrupt. */
 function fiberEdits(
   env: ForkEnv,
   fiberCall: NodeRecord,
@@ -325,7 +315,6 @@ function fiberEdits(
         ]
       : undefined;
   }
-  // `unwrap` returns the value or throws the failure, the defect or the abort reason: Effect's join, kept at this edge.
   return [
     {
       range: rangeOf(holder.awaited),
@@ -334,7 +323,6 @@ function fiberEdits(
   ];
 }
 
-/** True when `node` is a fork call that the rule handles (`Effect.fork` or `Effect.forkChild`). */
 export function isForkCall(call: NodeRecord, bindings: Bindings): boolean {
   const member = memberOf(call, bindings);
   return member === 'Effect.fork' || member === 'Effect.forkChild';

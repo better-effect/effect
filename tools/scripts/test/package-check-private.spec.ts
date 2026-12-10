@@ -38,16 +38,14 @@ const privateFinding = (packageName: string, field: string, dep: string): Packag
   fix: `publish ${dep} or move it to devDependencies`,
 });
 
-async function findingsIn(
-  folders: Readonly<Record<string, unknown>>,
-): Promise<readonly PackageFinding[]> {
+function findingsIn(folders: Readonly<Record<string, unknown>>): readonly PackageFinding[] {
   const root = mkdtempSync(path.join(tmpdir(), 'package-check-private-'));
   try {
     for (const [folder, content] of Object.entries(folders)) {
       mkdirSync(path.join(root, folder), { recursive: true });
       writeFileSync(path.join(root, folder, 'package.json'), JSON.stringify(content));
     }
-    return valueOf(await checkPackages(root)).findings;
+    return valueOf(checkPackages(root)).findings;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -59,8 +57,8 @@ describe('package-check private dependencies', () => {
     ['PDK-02', FIELDS[1]],
     ['PDK-03', FIELDS[2]],
   ] as const) {
-    it(`[${id}] a published package that lists a private package in ${field} is a finding (invalid)`, async () => {
-      const found = await findingsIn({
+    it(`[${id}] a published package that lists a private package in ${field} is a finding (invalid)`, () => {
+      const found = findingsIn({
         app: published('@demo/app', { [field]: { [PRIVATE_NAME]: 'workspace:*' } }),
         internal: internal(PRIVATE_NAME),
       });
@@ -72,33 +70,33 @@ describe('package-check private dependencies', () => {
     });
   }
 
-  it('[PDK-04] [regression] a private package in devDependencies is not a finding', async () => {
-    const found = await findingsIn({
+  it('[PDK-04] [regression] a private package in devDependencies is not a finding', () => {
+    const found = findingsIn({
       app: published('@demo/app', { devDependencies: { [PRIVATE_NAME]: 'workspace:*' } }),
       internal: internal(PRIVATE_NAME),
     });
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-05] [regression] a published package that depends on a published one is not a finding', async () => {
-    const found = await findingsIn({
+  it('[PDK-05] [regression] a published package that depends on a published one is not a finding', () => {
+    const found = findingsIn({
       app: published('@demo/app', { dependencies: { '@demo/lib': 'workspace:*' } }),
       lib: published('@demo/lib'),
     });
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-06] [regression] a private package that depends on a private one is not checked', async () => {
-    const found = await findingsIn({
+  it('[PDK-06] [regression] a private package that depends on a private one is not checked', () => {
+    const found = findingsIn({
       app: internal('@demo/app', { dependencies: { [PRIVATE_NAME]: 'workspace:*' } }),
       internal: internal(PRIVATE_NAME),
     });
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-07] several entries are reported once each, in folder, field and manifest order (invalid)', async () => {
+  it('[PDK-07] several entries are reported once each, in folder, field and manifest order (invalid)', () => {
     const [first, second] = ['@demo/first', '@demo/second'];
-    const found = await findingsIn({
+    const found = findingsIn({
       a: published('@demo/a', {
         optionalDependencies: { [second]: '1.0.0' },
         peerDependencies: { [first]: '1.0.0' },
@@ -117,8 +115,8 @@ describe('package-check private dependencies', () => {
     ]);
   });
 
-  it('[PDK-08] [regression] a dependency that is not in the folder is not judged (exceptional)', async () => {
-    const found = await findingsIn({
+  it('[PDK-08] [regression] a dependency that is not in the folder is not judged (exceptional)', () => {
+    const found = findingsIn({
       app: published('@demo/app', {
         dependencies: { '@external/tool': '^1.0.0', [PRIVATE_NAME]: 'workspace:*' },
       }),
@@ -126,8 +124,8 @@ describe('package-check private dependencies', () => {
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-09] [regression] a dependency field that is not an object is skipped (exceptional)', async () => {
-    const found = await findingsIn({
+  it('[PDK-09] [regression] a dependency field that is not an object is skipped (exceptional)', () => {
+    const found = findingsIn({
       app: published('@demo/app', {
         dependencies: PRIVATE_NAME,
         peerDependencies: null,
@@ -138,9 +136,9 @@ describe('package-check private dependencies', () => {
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-10] export findings come before private dependency findings (invalid)', async () => {
+  it('[PDK-10] export findings come before private dependency findings (invalid)', () => {
     const broken = { './extra': ENTRY_WITHOUT_TYPES };
-    const found = await findingsIn({
+    const found = findingsIn({
       a: {
         ...manifestRecord('@demo/a', broken),
         dependencies: { [PRIVATE_NAME]: 'workspace:*' },
@@ -157,8 +155,8 @@ describe('package-check private dependencies', () => {
     ]);
   });
 
-  it('[PDK-11] [regression] a name that only starts like a private name is not a finding (exceptional)', async () => {
-    const found = await findingsIn({
+  it('[PDK-11] [regression] a name that only starts like a private name is not a finding (exceptional)', () => {
+    const found = findingsIn({
       app: published('@demo/app', {
         dependencies: { [`${PRIVATE_NAME}-extra`]: '^1.0.0', '@demo/intern': '^1.0.0' },
       }),
@@ -167,8 +165,8 @@ describe('package-check private dependencies', () => {
     expect(found).toStrictEqual([]);
   });
 
-  it('[PDK-12] a private package without a name is known by its folder name (exceptional)', async () => {
-    const found = await findingsIn({
+  it('[PDK-12] a private package without a name is known by its folder name (exceptional)', () => {
+    const found = findingsIn({
       app: published('@demo/app', { dependencies: { shared: 'workspace:*' } }),
       shared: {
         private: true,

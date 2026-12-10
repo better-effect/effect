@@ -10,7 +10,9 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { main } from '../staged-checks.ts';
+import { err, ok, settleSync } from '@better-effect/core';
+import { ScriptIoError } from '../script-io-error.ts';
+import { main, toolRunOf } from '../staged-checks.ts';
 import type { TextRun, ToolRun, Tools } from '../staged-checks.ts';
 import { isFormattable, isLintTarget, partition, splitNul } from '../staged-files.ts';
 import {
@@ -75,7 +77,7 @@ afterAll(() => {
 });
 
 function formatted(text: string): string {
-  return `${text.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
+  return `${text.replaceAll(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
 }
 
 function done(status: number): ToolRun {
@@ -511,5 +513,30 @@ describe('[staged-files] selection of the staged files', () => {
     const rejected = ['logo.png', 'notes.txt', 'pnpm-lock.lock', 'Makefile', 'archive.tar.gz'];
     expect(accepted.filter((file) => !isFormattable(file))).toEqual([]);
     expect(rejected.filter((file) => isFormattable(file))).toEqual([]);
+  });
+});
+
+describe('[staged-checks] a tool run keeps a defect and an abort apart from a missing tool', () => {
+  it('[ACL-30] a finished run is done and a failure is a missing tool with its message', () => {
+    expect(toolRunOf(ok(3))).toEqual({ kind: 'done', status: 3 });
+    expect(toolRunOf(err(new ScriptIoError({ message: 'spawn ENOENT' })))).toEqual({
+      kind: 'missing',
+      detail: 'spawn ENOENT',
+    });
+  });
+
+  it('[ACL-31] a defect is rethrown as the same object, not reported as a missing tool', () => {
+    const defects: readonly unknown[] = [new RangeError('boom'), 'plain text', undefined];
+    for (const defect of defects) {
+      const settled = settleSync(() => toolRunOf({ kind: 'defect', defect }));
+      expect(settled).toEqual({ kind: 'defect', defect });
+    }
+  });
+
+  it('[ACL-32] an abort reason is rethrown as the same object, not reported as a missing tool', () => {
+    const reason = new Error('stopped');
+    const settled = settleSync(() => toolRunOf({ kind: 'aborted', reason }));
+    expect(settled.kind).toBe('defect');
+    expect(settled.kind === 'defect' && settled.defect).toBe(reason);
   });
 });

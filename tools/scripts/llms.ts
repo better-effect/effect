@@ -2,17 +2,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
-import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
-import {
-  isCallExpression,
-  isNumericLiteral,
-  isPropertyAccessExpression,
-  isPropertyAssignment,
-} from './airlocks/ts-syntax.ts';
+import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
@@ -82,16 +77,13 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
+// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
 function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
+  return isArray(value);
 }
 
 function stripWrappers(node: ts.Expression): ts.Expression {
@@ -118,7 +110,7 @@ function resolvedSymbol(context: Context, node: ts.Node): ts.Symbol | undefined 
 }
 
 function isBuiltIn(context: Context, node: ts.Expression, name: string): boolean {
-  if (!isIdentifier(node) || node.text !== name) return false;
+  if (!ts.isIdentifier(node) || node.text !== name) return false;
   const declarations = context.checker.getSymbolAtLocation(node)?.declarations ?? [];
   return (
     declarations.length > 0 &&
@@ -136,15 +128,15 @@ function constInitializer(symbol: ts.Symbol | undefined): ts.VariableDeclaration
 }
 
 function readLiteral(node: ts.Expression): Static {
-  if (isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (isNumericLiteral(node)) return Number(node.text);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isNumericLiteral(node)) return Number(node.text);
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
   if (
     ts.isPrefixUnaryExpression(node) &&
     node.operator === ts.SyntaxKind.MinusToken &&
-    isNumericLiteral(node.operand)
+    ts.isNumericLiteral(node.operand)
   ) {
     return -Number(node.operand.text);
   }
@@ -165,14 +157,14 @@ function readElements(context: Context, elements: readonly ts.Expression[]): Sta
 }
 
 function propertyName(name: ts.PropertyName): string | undefined {
-  if (isIdentifier(name) || isStringLiteral(name) || isNumericLiteral(name)) {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) {
     return name.text === '__proto__' ? undefined : name.text;
   }
   return undefined;
 }
 
 function readMember(context: Context, member: ts.ObjectLiteralElementLike): Static {
-  if (isPropertyAssignment(member)) return readStatic(context, member.initializer);
+  if (ts.isPropertyAssignment(member)) return readStatic(context, member.initializer);
   if (!ts.isShorthandPropertyAssignment(member)) return NOT_STATIC;
   return readDeclaration(
     context,
@@ -213,7 +205,7 @@ function readProperty(context: Context, node: ts.PropertyAccessExpression): Stat
 
 function writesOnly(context: Context, handler: ts.Expression): boolean {
   const target = stripWrappers(handler);
-  const resolved = isIdentifier(target)
+  const resolved = ts.isIdentifier(target)
     ? constInitializer(resolvedSymbol(context, target))?.initializer
     : target;
   const literal = resolved === undefined ? undefined : stripWrappers(resolved);
@@ -229,7 +221,7 @@ function readCall(context: Context, node: ts.CallExpression): Static {
   const callee = node.expression;
   const [argument, ...rest] = node.arguments;
   const frozen =
-    isPropertyAccessExpression(callee) &&
+    ts.isPropertyAccessExpression(callee) &&
     callee.name.text === 'freeze' &&
     isBuiltIn(context, callee.expression, 'Object');
   return frozen && argument !== undefined && rest.length === 0
@@ -252,9 +244,9 @@ function readStatic(context: Context, expression: ts.Expression): Static {
   const node = stripWrappers(expression);
   if (ts.isArrayLiteralExpression(node)) return readElements(context, node.elements);
   if (ts.isObjectLiteralExpression(node)) return readObject(context, node);
-  if (isIdentifier(node)) return readDeclaration(context, resolvedSymbol(context, node));
-  if (isPropertyAccessExpression(node)) return readProperty(context, node);
-  if (isCallExpression(node)) return readCall(context, node);
+  if (ts.isIdentifier(node)) return readDeclaration(context, resolvedSymbol(context, node));
+  if (ts.isPropertyAccessExpression(node)) return readProperty(context, node);
+  if (ts.isCallExpression(node)) return readCall(context, node);
   if (ts.isNewExpression(node)) return readNew(context, node);
   return readLiteral(node);
 }
@@ -277,7 +269,7 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
-  return sentence.replace(/\s+/g, ' ').trim();
+  return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
 function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
@@ -357,9 +349,17 @@ function packageOf(
   };
 }
 
+function apiFailure(result: Result<unknown, { readonly message: string }>): never {
+  return panic(new ManifestError({ message: outcomeMessage(result) }));
+}
+
 export function buildManifest(root: string): ApiManifest {
-  const entries = publicEntries(root);
-  const { program } = readPublicApi(root, entries);
+  const found = publicEntries(root);
+  if (found.kind !== 'ok') return apiFailure(found);
+  const entries = found.value;
+  const api = readPublicApi(root, entries);
+  if (api.kind !== 'ok') return apiFailure(api);
+  const { program } = api.value;
   const context: Context = { program, checker: program.getTypeChecker(), active: new Set() };
   const byPackage = Map.groupBy(entries, (entry) => entry.packageName);
   const packages = [...byPackage]
@@ -458,8 +458,7 @@ export function main(args: readonly string[], options?: { readonly root?: string
     generate(args, options?.root ?? process.cwd());
   });
   if (settled.kind === 'ok') return EXIT_OK;
-  const thrown = settled.kind === 'defect' ? settled.defect : settled;
-  console.error(thrown instanceof Error ? thrown.message : String(thrown));
+  console.error(errorMessage(settled.defect));
   return EXIT_ERROR;
 }
 

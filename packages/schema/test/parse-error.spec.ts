@@ -143,6 +143,7 @@ describe('schema/parse-error', () => {
 
   it('[D-32] the wire form of a ParseError', async () => {
     const failure = await parseFailure([{ message: 'm', path: ['a'] }]);
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(failure))).toEqual({
       name: 'ParseError',
       issues: [{ message: 'm', path: ['a'] }],
