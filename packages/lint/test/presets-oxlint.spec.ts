@@ -201,4 +201,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
     }
   });
+
+  it('[SL-20][regression] see-link-resolves is in no generated preset and in neither oxlint JSON preset', () => {
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('see-link-resolves'));
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('see-link-resolves'));
+    }
+  });
 });
