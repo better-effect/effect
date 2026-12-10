@@ -46,6 +46,36 @@ function thrownCode(root: string): unknown {
 }
 
 describe('banned-words', () => {
+  it('[BW-spec-folder] the recipe specs folder is scanned and neighboring spec folders are skipped', () => {
+    const found = valueOf(
+      scan({
+        root: workspace({
+          'docs/specs/api-sources/recipe-x.d.ts': 'export type Adapter = number;\n',
+        }),
+        today: TODAY,
+      }),
+    );
+    expect(found.map((finding) => [finding.file, finding.line, finding.word])).toStrictEqual([
+      ['docs/specs/api-sources/recipe-x.d.ts', 1, 'adapter'],
+    ]);
+    const other = valueOf(
+      scan({
+        root: workspace({ 'docs/specs/other/recipe-x.d.ts': 'export type Adapter = number;\n' }),
+        today: TODAY,
+      }),
+    );
+    expect(other).toStrictEqual([]);
+    const clean = valueOf(
+      scan({
+        root: workspace({
+          'docs/specs/api-sources/recipe-x.d.ts': 'export type Recipe = number;\n',
+        }),
+        today: TODAY,
+      }),
+    );
+    expect(clean).toStrictEqual([]);
+  });
+
   it('[BW-01] the word in an exported name is a finding (DL-51)', () => {
     const root = workspace({
       'packages/demo/src/index.ts': [

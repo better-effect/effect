@@ -117,7 +117,7 @@ function writeSpecs(): void {
   write(`${SPECS}/alpha-types.d.ts`, lines("export type Mode = 'a';", 'export interface Shape {}'));
   write(`${SPECS}/beta.d.ts`, lines('export interface Cfg {}'));
   write(`${SPECS}/gamma.d.ts`, lines('export declare function lost(): void;'));
-  write(`${SPECS}/adapter-x.d.ts`, lines('export declare function adapt(): void;'));
+  write(`${SPECS}/recipe-x.d.ts`, lines('export declare function adapt(): void;'));
 }
 
 function writePackages(): void {
