@@ -1,10 +1,12 @@
+import { causeOf, panic } from '@better-effect/core';
 import { basename, extname, join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
+import { UNKNOWN_CODE } from '../check/fix-agent-scope.ts';
 import type { Ports } from '../ports.ts';
 import { configEntries } from './bundle.ts';
 import type { EntryMap } from './bundle.ts';
 import { BenchError } from './types.ts';
+import { errorCode, isRecord } from '@better-effect/kernel/guards';
 
 export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/index.ts',
@@ -15,10 +17,6 @@ export const CONVENTIONAL_ENTRIES: readonly string[] = Object.freeze([
   'src/server.ts',
   'index.ts',
 ]);
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function missing(message: string): BenchError {
   return new BenchError('entry/missing', 2, message);
@@ -50,7 +48,7 @@ async function manifestEntry(dir: string, ports: Ports): Promise<EntryMap | unde
   const manifest = await attempt(async (): Promise<unknown> =>
     JSON.parse(await ports.fs.readText(join(dir, 'package.json'))),
   );
-  if (!manifest.ok) return undefined;
+  if (manifest.kind !== 'ok') return undefined;
   for (const target of manifestTargets(manifest.value)) {
     const source = `src/${basename(target, extname(target))}.ts`;
     if (await ports.fs.exists(join(dir, source))) return named(source);
@@ -64,8 +62,13 @@ export async function resolveBenchEntries(
   ports: Ports,
 ): Promise<EntryMap> {
   if (flag !== undefined) {
-    if (await ports.fs.exists(join(dir, flag))) return named(flag);
-    return refuse(missing(`--entry ${flag}: no such file in ${dir}`));
+    const probed = await attempt(async () => ports.fs.exists(join(dir, flag)));
+    if (probed.kind !== 'ok') {
+      const code = errorCode(causeOf(probed)) ?? UNKNOWN_CODE;
+      return panic(missing(`--entry ${flag}: cannot be read in ${dir} (${code})`));
+    }
+    if (probed.value) return named(flag);
+    return panic(missing(`--entry ${flag}: no such file in ${dir}`));
   }
   const fromConfig = await configEntries({ path: dir, gitSha: '' }, ports);
   if (fromConfig !== undefined) return fromConfig;
@@ -74,7 +77,7 @@ export async function resolveBenchEntries(
   for (const source of CONVENTIONAL_ENTRIES) {
     if (await ports.fs.exists(join(dir, source))) return named(source);
   }
-  return refuse(
+  return panic(
     missing(
       `no entry found to bundle (tried the rslib config, package.json exports/module/main, ${CONVENTIONAL_ENTRIES.join(', ')}); name it with --entry <path>`,
     ),

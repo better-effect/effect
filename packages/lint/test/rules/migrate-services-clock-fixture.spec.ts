@@ -3,7 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
-// The scenarios omit imports; this header is prepended to code and output.
 const HEADER = "import { Clock, Effect, Layer } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -22,7 +21,6 @@ const invalid: InvalidCase[] = [
         'export const adapters = Layer.mergeAll(Layer.succeed(Store, impl), fixedClock(NOW_MS));',
       ),
     ),
-    // The helper's own `Layer.succeed(Clock.Clock, ...)` is a fallback here; migrate-time owns and rewrites it.
     errors: [report('fallbackLayer'), report('autoLayerMerge')],
     followUp: true,
     output: withHeader(

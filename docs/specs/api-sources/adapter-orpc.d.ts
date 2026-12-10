@@ -19,7 +19,7 @@
 import type { Client, ORPCError } from "@orpc/client";
 import type { ErrorMap, InferSchemaInput, Meta, Schema } from "@orpc/contract";
 import type { Context, ORPCErrorConstructorMap, ProcedureHandler, ProcedureHandlerOptions } from "@orpc/server";
-import type { Err, Op, Result, TagOf, NamedError } from "./core.js";
+import type { Err, Op, Result, NameOf, NamedError } from "./core.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Server: opHandler
@@ -61,7 +61,7 @@ export type ProcedureFailureEntry<F, M extends ErrorMap> =
 
 /** Exactly one entry per `name` of `E` (⚑ D-54 option a). `ParseError` appears only if the op decodes. */
 export type ProcedureFailures<E, M extends ErrorMap> = {
-  readonly [T in TagOf<E>]: ProcedureFailureEntry<Extract<E, { readonly name: T }>, M>;
+  readonly [T in NameOf<E>]: ProcedureFailureEntry<Extract<E, { readonly name: T }>, M>;
 };
 
 /** Deps per call: an object, or a function of the call signal and the oRPC context. */

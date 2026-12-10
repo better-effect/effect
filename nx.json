@@ -9,7 +9,6 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/tools/scripts/not-implemented.d.ts",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
@@ -26,12 +25,7 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/rslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*",
-      "{workspaceRoot}/tools/scripts/run-rslint.ts",
-      "{workspaceRoot}/tools/scripts/rslint-report.ts",
-      "{workspaceRoot}/tools/scripts/rslint-error.ts",
-      "{workspaceRoot}/tools/scripts/airlocks/rslint-io.ts"
+      "{workspaceRoot}/tools/lint-local/**/*"
     ]
   },
   "plugins": [
@@ -95,7 +89,17 @@
       "inputs": [
         "production",
         "^production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/tools/scripts/api-report-error.ts",
+        "{workspaceRoot}/tools/scripts/api-report-settings.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },

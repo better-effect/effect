@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import { MAPPING } from '../src/mapping.ts';
 import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 
-/** Message ids whose report can sit on text that names no `Module.member` (a read of a construction, an aliased receiver). */
 const OFF_MEMBER_MESSAGES: readonly string[] = [
   'migrate-cache/autoMemo',
   'migrate-cache/autoCacheGet',
@@ -22,7 +21,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     const stale = Object.entries(MESSAGE_KEYS).filter(
       ([id, key]) => !id.startsWith('migrate-') || !messages.has(id) || !rows.has(key),
     );
-    expect(stale).toEqual([]);
+    expect(stale).toStrictEqual([]);
   });
 
   for (const id of OFF_MEMBER_MESSAGES) {

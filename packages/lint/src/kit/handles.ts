@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord, rootIdentifier } from './ast.ts';
+import { asNode, childNodes, isRecord, nodesOf, rootIdentifier } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import {
   coreMemberOf,
@@ -13,24 +13,17 @@ import { importedNames, isImportedFromBetterEffect } from './imports.ts';
 import type { ImportedName } from './imports.ts';
 import { memberName } from './scan.ts';
 
-/** Names of the functions whose call creates a resource (released with `await using`). */
-export const RESOURCE_FACTORIES: readonly string[] = ['resource'];
+export const RESOURCE_FACTORIES: readonly string[] = Object.freeze(['resource']);
 
-/** Names of the methods that take a lease (released with `await using`). */
-export const LEASE_METHODS: readonly string[] = ['lease'];
+export const LEASE_METHODS: readonly string[] = Object.freeze(['lease']);
 
-/** Names of the methods that take a permit (released with `using`). */
-export const PERMIT_METHODS: readonly string[] = ['acquire'];
+export const PERMIT_METHODS: readonly string[] = Object.freeze(['acquire']);
 
-/** What an acquisition hands out. */
 export type AcquisitionKind = 'resource' | 'lease' | 'permit';
 
-/** Recogniser of handle acquisitions for one file. */
 export interface HandleMatcher {
-  /** Kind of the acquisition in `init` (one optional outer `await`), or undefined when it is not one. */
-  acquisitionKind(init: unknown): AcquisitionKind | undefined;
-  /** True when `init` acquires a resource, lease or permit. */
-  isAcquisition(init: unknown): boolean;
+  acquisitionKind: (init: unknown) => AcquisitionKind | undefined;
+  isAcquisition: (init: unknown) => boolean;
 }
 
 export interface AcquiredBinding {
@@ -42,10 +35,8 @@ export function acquiredBindings(
   declaration: NodeRecord,
   matcher: HandleMatcher,
 ): readonly AcquiredBinding[] {
-  const declarators = declaration['declarations'];
-  if (!Array.isArray(declarators)) return [];
   const found: AcquiredBinding[] = [];
-  for (const declarator of (declarators as readonly unknown[]).filter(isRecord)) {
+  for (const declarator of nodesOf(declaration['declarations'])) {
     const id = declarator['id'];
     if (isRecord(id) && id['type'] === 'Identifier' && matcher.isAcquisition(declarator['init'])) {
       found.push({ declarator, id });
@@ -54,13 +45,11 @@ export function acquiredBindings(
   return found;
 }
 
-/** Builds the matcher of the file whose program node is `program`. */
 export function createHandleMatcher(context: Context, program: NodeRecord): HandleMatcher {
-  const names: CoreNames = coreNames(program as unknown as Parameters<typeof coreNames>[0]);
-  const namespaces = coreNamespaces(program as unknown as Parameters<typeof coreNamespaces>[0]);
-  const imports: ReadonlyMap<string, ImportedName> = importedNames(
-    program as unknown as Parameters<typeof importedNames>[0],
-  );
+  const programNode = asNode(program);
+  const names: CoreNames = coreNames(programNode);
+  const namespaces = coreNamespaces(programNode);
+  const imports: ReadonlyMap<string, ImportedName> = importedNames(programNode);
   const resourceConstants = new Set<string>();
   const handleSources = new Set<string>();
 
@@ -87,7 +76,7 @@ export function createHandleMatcher(context: Context, program: NodeRecord): Hand
     }
     for (const child of childNodes(node)) collect(child);
   };
-  collect(asRecord(program as unknown as Parameters<typeof asRecord>[0]));
+  collect(program);
 
   const isResourceAcquisition = (call: NodeRecord): boolean => {
     const callee = call['callee'];

@@ -11,6 +11,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -154,23 +155,26 @@ async function repairMigrated(): Promise<Repaired> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
-/** The `op<...>('name')` spec text the codemod wrote for op `name`, or undefined when it wrote none. */
 function specOf(text: string, name: string): string | undefined {
   return new RegExp(`op(<\\{.*\\}>)\\('${name}'\\)`).exec(text)?.[1];
 }
 
 describe('codemod over generators yielding core all over a list mapped by a path callback', () => {
-  it('[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof all');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('typeof all');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1382] the core form reads like the Effect form', async () => {
     const { first } = await migrated();
@@ -182,7 +186,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
   it('[T-1382] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 
@@ -191,11 +195,15 @@ describe('codemod over generators yielding core all over a list mapped by a path
     expect(second).toBe(first);
   });
 
-  it('[T-1382] repair writes the mapped entries for an already migrated op (exceptional)', async () => {
-    const { result, text } = await repairMigrated();
-    expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
-    expect(text).not.toContain('typeof all');
-    expect(result.remaining).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1382] repair writes the mapped entries for an already migrated op (exceptional)',
+    async () => {
+      const { result, text } = await repairMigrated();
+      expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
+      expect(text).not.toContain('typeof all');
+      expect(result.remaining).toStrictEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

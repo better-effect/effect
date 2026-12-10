@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { calledDeclarator, effectMemberOf, isMember } from '../../src/kit/call-shapes.ts';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
@@ -6,7 +7,7 @@ import { nodeOf, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
 function recordOf(parsed: Parsed, type: string, text?: string): NodeRecord {
-  return nodeOf(parsed, type, text) as unknown as NodeRecord;
+  return asRecord(nodeOf(parsed, type, text));
 }
 
 function calleeOf(parsed: Parsed, text: string): unknown {

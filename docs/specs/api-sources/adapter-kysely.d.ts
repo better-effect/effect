@@ -98,7 +98,7 @@ export interface KyselyTransactionOptions {
 export declare function transaction<A, E, R extends AnyKyselyDeps>(
   body: Op<A, E, R>,
   options?: KyselyTransactionOptions,
-): Op<A, E | DbFailure, R>;
+): NoInfer<Op<A, E | DbFailure, R>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. query

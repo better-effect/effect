@@ -10,6 +10,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
@@ -101,7 +102,7 @@ describe('tools/not-implemented placeholder', () => {
       const compiled = spawnSync(execPath, [COMPILER, '-p', project, '--pretty', 'false'], {
         encoding: 'utf8',
       });
-      expect({ status: compiled.status, stdout: compiled.stdout }, compiled.stderr).toEqual({
+      expect({ status: compiled.status, stdout: compiled.stdout }, compiled.stderr).toStrictEqual({
         status: 0,
         stdout: '',
       });
@@ -121,12 +122,12 @@ describe('tools/not-implemented placeholder', () => {
       commitAll(root, base, environment);
       fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
       commitAll(root, { [PLACEHOLDER_PATH]: PLACEHOLDER }, environment);
-      const linted = spawnSync(execPath, [COMMAND], {
+      const linted = spawnSync(execPath, [SOURCE_CONDITION, COMMAND], {
         cwd: root,
         env: environment,
         encoding: 'utf8',
       });
-      expect({ status: linted.status, stdout: linted.stdout }, linted.stderr).toEqual({
+      expect({ status: linted.status, stdout: linted.stdout }, linted.stderr).toStrictEqual({
         status: 0,
         stdout: 'changed-lint: 1 files, 0 findings\n',
       });

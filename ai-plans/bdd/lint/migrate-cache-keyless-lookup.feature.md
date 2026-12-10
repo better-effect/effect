@@ -1,6 +1,6 @@
 # T-1335: a cache read over a lookup without parameters is a call without a key
 
-Task T-1335 (found by the router upgrade T-852, run 2). The scenarios are also in the header of `packages/lint/test/rules/migrate-cache.spec.ts`. CLI scenario: `packages/cli/test/codemod-cache-keyless.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/cache-keyless.ts`. The scenarios use `Cache`, `Duration`, `Effect`, `Exit` imported from effect, as the Background says.
+Task T-1335 (found by the router upgrade T-852, run 2). The cases are in `packages/lint/test/rules/migrate-cache-keyless-lookups.spec.ts`. CLI scenario: `packages/cli/test/codemod-cache-keyless.spec.ts`; parity fixture: `tools/fixtures/lint-parity/migrate/{src,expected}/cache-keyless.ts`. The scenarios use `Cache`, `Duration`, `Effect`, `Exit` imported from effect, as the Background says.
 
 Why: the migrated `memo(() => load())` takes no argument and its entry key is `undefined` (H7 cache contract: a single op is written `memo(() => op)`). The rewrite of `Cache.get(cache, 'active')` to `cache('active')` therefore does not type-check (TS2554, expected 0 arguments); the same holds for `cache.invalidate('active')` (the key type is `undefined`).
 

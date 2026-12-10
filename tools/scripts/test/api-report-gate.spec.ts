@@ -1,0 +1,237 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
+import {
+  CHECK_TIMEOUT_MS,
+  DEMO_MANIFEST,
+  MANIFEST,
+  REPORT,
+  REPOSITORY_ROOT,
+  SOURCE_CONDITION,
+  read,
+  tempDir,
+  useApiReportSandbox,
+  write,
+} from './support/api-report-fixtures.ts';
+
+interface Target {
+  readonly executor: string;
+  readonly options: { readonly command: string };
+  readonly cache?: boolean;
+}
+
+type Targets = Readonly<Record<string, Target>>;
+
+interface GateTree {
+  readonly targets?: Targets;
+  readonly projectText?: string | null;
+  readonly checkDefault?: object;
+  readonly writeDefault?: object;
+  readonly tracked?: boolean;
+  readonly privateRootEntry?: boolean;
+}
+
+const PROJECT = 'packages/demo/project.json';
+
+const SOURCE_COMMAND = `node ${SOURCE_CONDITION} tools/scripts/api-report.ts demo`;
+
+const OLD_COMMAND = 'node tools/scripts/api-report.ts demo';
+
+const CHECK_COMMAND = SOURCE_COMMAND;
+
+const CHECK_TARGET: Target = { executor: 'nx:run-commands', options: { command: CHECK_COMMAND } };
+
+const WRITE_TARGET: Target = {
+  executor: 'nx:run-commands',
+  options: { command: `${CHECK_COMMAND} --write` },
+};
+
+const BOTH_TARGETS: Targets = { 'api-report': CHECK_TARGET, 'api-report-write': WRITE_TARGET };
+
+const BUILT = ['build', '^build'];
+
+const API_REPORT_SOURCES: string[] = [
+  '{workspaceRoot}/tools/scripts/api-report.ts',
+  '{workspaceRoot}/tools/scripts/api-report-error.ts',
+  '{workspaceRoot}/tools/scripts/api-report-settings.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/git.ts',
+  '{workspaceRoot}/tools/scripts/airlocks/script-io.ts',
+  '{workspaceRoot}/tools/scripts/script-io-error.ts',
+  '{workspaceRoot}/packages/core/package.json',
+  '{workspaceRoot}/packages/core/src/**/*',
+  '{workspaceRoot}/packages/kernel/package.json',
+  '{workspaceRoot}/packages/kernel/src/**/*',
+];
+
+const CHECK_NAMED = /api-report(?!-write)/;
+
+const WRITE_NAMED = /api-report-write/;
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function git(root: string, ...args: readonly string[]): void {
+  execFileSync('git', [...args], { cwd: root, stdio: 'pipe' });
+}
+
+function projectText(tree: GateTree): string | null {
+  if (tree.projectText !== undefined) {
+    return tree.projectText;
+  }
+  return JSON.stringify({ name: 'demo', targets: tree.targets ?? BOTH_TARGETS });
+}
+
+function secretManifest(tree: GateTree): string {
+  const rootEntry = tree.privateRootEntry === true ? { exports: { '.': './src/index.ts' } } : {};
+  return JSON.stringify({ name: '@better-effect/secret', private: true, ...rootEntry });
+}
+
+function gateTree(tree: GateTree = {}): string {
+  const root = tempDir('gate');
+  const project = projectText(tree);
+  write(root, {
+    'nx.json': JSON.stringify({
+      targetDefaults: {
+        'api-report': tree.checkDefault ?? { cache: true, dependsOn: BUILT },
+        'api-report-write': tree.writeDefault ?? { cache: false, dependsOn: BUILT },
+      },
+    }),
+    [MANIFEST]: DEMO_MANIFEST,
+    'packages/secret/package.json': secretManifest(tree),
+    ...(project === null ? {} : { [PROJECT]: project }),
+  });
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '--all');
+  write(root, { [REPORT]: '## API Report File for "@better-effect/demo"\n' });
+  if (tree.tracked ?? true) {
+    git(root, 'add', '--', REPORT);
+  }
+  return root;
+}
+
+function isReportable(manifest: unknown): boolean {
+  const published = field(field(manifest, 'publishConfig'), 'exports');
+  return (
+    field(manifest, 'private') !== true ||
+    field(field(manifest, 'exports'), '.') !== undefined ||
+    field(published, '.') !== undefined
+  );
+}
+
+function reportableFolders(): readonly string[] {
+  const packages = path.join(REPOSITORY_ROOT, 'packages');
+  return readdirSync(packages)
+    .filter((folder) => existsSync(path.join(packages, folder, 'package.json')))
+    .filter((folder) => isReportable(JSON.parse(read(packages, `${folder}/package.json`))))
+    .toSorted();
+}
+
+useApiReportSandbox();
+
+describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () => {
+  it('[AR-09] every published package and every private package with a root entry takes part in the report gate (valid)', async () => {
+    const reported = valueOf(await reportedPackages(REPOSITORY_ROOT));
+    expect(reported).toStrictEqual(reportableFolders());
+    expect(reported).toContain('kernel');
+    expect(valueOf(await reportProblems(REPOSITORY_ROOT))).toEqual([]);
+  });
+
+  for (const [what, tree, named] of [
+    ['no api-report target', { targets: { 'api-report-write': WRITE_TARGET } }, CHECK_NAMED],
+    ['no api-report-write target', { targets: { 'api-report': CHECK_TARGET } }, WRITE_NAMED],
+    [
+      'a write command without --write',
+      { targets: { ...BOTH_TARGETS, 'api-report-write': CHECK_TARGET } },
+      WRITE_NAMED,
+    ],
+    ['a report git does not track', { tracked: false }, /packages\/demo\/etc\/demo\.api\.md/],
+    ['a write default without cache false', { writeDefault: { dependsOn: BUILT } }, WRITE_NAMED],
+    [
+      'a write target that sets cache true',
+      { targets: { ...BOTH_TARGETS, 'api-report-write': { ...WRITE_TARGET, cache: true } } },
+      WRITE_NAMED,
+    ],
+    [
+      'an api-report default without ^build',
+      { checkDefault: { cache: true, dependsOn: ['build'] } },
+      CHECK_NAMED,
+    ],
+    [
+      'a command without the source condition',
+      {
+        targets: {
+          ...BOTH_TARGETS,
+          'api-report': { executor: 'nx:run-commands', options: { command: OLD_COMMAND } },
+        },
+      },
+      CHECK_NAMED,
+    ],
+  ] as const) {
+    it(`[AR-10] a package that leaves the report gate is a problem: ${what} (invalid)`, async () => {
+      expect(valueOf(await reportProblems(gateTree()))).toEqual([]);
+      const problems = valueOf(await reportProblems(gateTree(tree)));
+      expect(problems).toHaveLength(1);
+      expect(problems[0]?.startsWith('@better-effect/demo:')).toBe(true);
+      expect(problems[0]).toMatch(named);
+    });
+  }
+
+  it('[AR-11] a package without project.json has one problem per target (exceptional)', async () => {
+    const problems = valueOf(await reportProblems(gateTree({ projectText: null })));
+    expect(problems).toHaveLength(2);
+    expect(problems.filter((problem) => problem.startsWith('@better-effect/demo:'))).toHaveLength(
+      2,
+    );
+    expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+  });
+
+  it('[AR-11] a project.json that is not JSON is a failure result that names it (exceptional)', async () => {
+    const result = await reportProblems(gateTree({ projectText: '{ not json' }));
+    expect(result.kind === 'failure' ? result.error.name : result.kind).toBe('ApiReportUsageError');
+    expect(messageOf(result)).toContain(PROJECT);
+  });
+
+  it('[AR-17] a private package with a root entry takes part in the report gate (invalid)', async () => {
+    const problems = valueOf(await reportProblems(gateTree({ privateRootEntry: true })));
+    expect(problems).toHaveLength(3);
+    expect(problems.filter((problem) => problem.startsWith('@better-effect/secret:'))).toHaveLength(
+      3,
+    );
+    expect(problems.some((problem) => CHECK_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => WRITE_NAMED.test(problem))).toBe(true);
+    expect(problems.some((problem) => problem.includes('packages/secret/etc/secret.api.md'))).toBe(
+      true,
+    );
+  });
+
+  it('[AR-18] [regression] a private package with no root entry stays out (valid)', async () => {
+    const root = gateTree();
+    expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-19] the kernel is published and the kit package stays private (valid)', () => {
+    const privacy = ['kernel', 'kit'].map((folder) => {
+      const manifest: unknown = JSON.parse(
+        read(REPOSITORY_ROOT, `packages/${folder}/package.json`),
+      );
+      return [folder, field(manifest, 'private')];
+    });
+    expect(privacy).toStrictEqual([
+      ['kernel', undefined],
+      ['kit', true],
+    ]);
+  });
+
+  it('[AR-14] the report cache key covers every file the script loads and the core and kernel sources', () => {
+    const nx: unknown = JSON.parse(read(REPOSITORY_ROOT, 'nx.json'));
+    const inputs = field(field(field(nx, 'targetDefaults'), 'api-report'), 'inputs');
+    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining(API_REPORT_SOURCES));
+  });
+});
