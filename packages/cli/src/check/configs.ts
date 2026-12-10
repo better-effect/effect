@@ -40,7 +40,10 @@ function lineOf(text: string, needle: string): number | undefined {
   return index < 0 ? undefined : index + 1;
 }
 
-type ConfigName = { what: string; name: string };
+interface ConfigName {
+  what: string;
+  name: string;
+}
 
 const EFFECT_PATH_TARGET = Object.freeze(/(^|\/)(@effect\/|effect(\/|$))/);
 

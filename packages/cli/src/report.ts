@@ -232,7 +232,10 @@ const countsLine = (
 const listOrDash = (items: readonly string[]): string =>
   items.length === 0 ? '-' : items.join(', ');
 
-type SiteEntry = { readonly file: string; readonly site: SiteRecord };
+interface SiteEntry {
+  readonly file: string;
+  readonly site: SiteRecord;
+}
 
 function polishLines(report: MigrationReport): string[] {
   const { polish } = report;
