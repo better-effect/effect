@@ -380,6 +380,7 @@ export interface RuleOptions {
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
+        readonly namedErrorModules?: readonly string[];
     };
     // (undocumented)
     'no-handle-in-op-body': {
@@ -451,7 +452,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:90:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:91:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
