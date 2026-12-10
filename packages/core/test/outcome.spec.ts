@@ -30,7 +30,7 @@ async function rejecting(reason: unknown): Promise<never> {
   return pending.promise;
 }
 
-function disposer(fn: () => Promise<void>): AsyncDisposable & { touch(): void } {
+function disposer(fn: () => Promise<void>): AsyncDisposable & { touch: () => void } {
   return { [Symbol.asyncDispose]: fn, touch: () => undefined };
 }
 

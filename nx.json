@@ -97,6 +97,9 @@
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },

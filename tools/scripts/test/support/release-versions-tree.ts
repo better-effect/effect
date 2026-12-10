@@ -11,7 +11,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { settleSync, unreachable } from '@better-effect/core';
+import { causeOf, unreachable } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import { expect } from '@rstest/core';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -243,12 +244,18 @@ export function consume(root: string, version: string): void {
   renameSync(path.join(root, PENDING), path.join(root, CONSUMED));
 }
 
-export function caughtFrom(action: () => unknown): unknown {
-  const outcome = settleSync(action);
-  return outcome.kind === 'defect' ? outcome.defect : unreachable('expected the call to throw');
+export function stepValue<A>(step: Result<A, unknown>): A {
+  return step.kind === 'ok'
+    ? step.value
+    : unreachable(`expected the step to be ok, got ${step.kind}`);
 }
 
-export function errorOf(action: () => unknown): string {
+export function caughtFrom(action: () => Result<unknown, unknown>): unknown {
+  const outcome = action();
+  return outcome.kind === 'ok' ? unreachable('expected the call to fail') : causeOf(outcome);
+}
+
+export function errorOf(action: () => Result<unknown, unknown>): string {
   const thrown = caughtFrom(action);
   return thrown instanceof Error ? thrown.message : String(thrown);
 }

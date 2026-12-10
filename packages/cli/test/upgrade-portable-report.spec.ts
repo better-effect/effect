@@ -142,11 +142,12 @@ async function readReportDir(project: string, dir = 'be-migration'): Promise<Wri
 }
 
 function pathOf(value: unknown, ...keys: readonly string[]): unknown {
-  return keys.reduce<unknown>(
-    (current, key) =>
-      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined,
-    value,
-  );
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
 }
 
 function rootOf(written: Written): string | undefined {

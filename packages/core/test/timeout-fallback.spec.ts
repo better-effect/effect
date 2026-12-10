@@ -4,6 +4,7 @@ import { settle } from '../../kernel/src/outcome.ts';
 import { provide } from '../src/provide.ts';
 import { run } from '../../kernel/src/run.ts';
 import { timeout } from '../src/timeout.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -50,7 +51,7 @@ describe('core/timeout-fallback', () => {
       const guarded = timeout(neverWithLog(log), 0, {
         orElse: () => {
           log.push('fallback');
-          return token;
+          return returns(token);
         },
       });
       const first = await started(guarded, { clock });
@@ -77,7 +78,7 @@ describe('core/timeout-fallback', () => {
         const guarded = timeout(stoppingOnGate(gate), 10, {
           orElse: () => {
             called += 1;
-            return 'fallback';
+            return returns('fallback');
           },
         });
         const { pending, probe } = await started(guarded, { clock });
@@ -98,7 +99,7 @@ describe('core/timeout-fallback', () => {
     async () => {
       const clock = manualClock();
       const { pending } = await started(
-        timeout(delayed(60_000, 'slow'), 10, { orElse: () => undefined }),
+        timeout(delayed(60_000, 'slow'), 10, { orElse: () => returns(undefined) }),
         { clock },
       );
       await clock.advance(10);
@@ -310,9 +311,9 @@ describe('core/timeout-fallback', () => {
     async () => {
       const clock = manualClock();
       const seen: { count: number; self: unknown }[] = [];
-      function orElseFn(this: unknown, ...args: unknown[]): number {
+      function orElseFn(this: unknown, ...args: unknown[]): Op<number> {
         seen.push({ count: args.length, self: this });
-        return 1;
+        return returns(1);
       }
       const { pending } = await started(timeout(abortAware(), 1, { orElse: orElseFn }), { clock });
       await clock.advance(1);

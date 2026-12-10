@@ -8,10 +8,10 @@ import type {
 } from './vocabulary-model.ts';
 import { unquoted } from './vocabulary-parse.ts';
 
-const GLOB_SPECIALS: RegExp = /[.+?^${}()|[\]\\]/gu;
+const GLOB_SPECIALS = /[.+?^${}()|[\]\\]/gu;
 
 function globRegExp(glob: string): RegExp {
-  return new RegExp(`^${glob.replace(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
+  return new RegExp(`^${glob.replaceAll(GLOB_SPECIALS, '\\$&').replaceAll('*', '.*')}$`, 'u');
 }
 
 export function matchesGlob(globs: readonly string[], text: string): boolean {
@@ -52,7 +52,7 @@ export function findBanned(
   occurrences: readonly Occurrence[],
 ): readonly Finding[] {
   const found = new Map<string, Finding>();
-  vocabulary.entries.forEach((entry, index) => {
+  for (const [index, entry] of vocabulary.entries.entries()) {
     for (const occurrence of occurrences) {
       const key = `${String(index)}|${occurrence.file}|${String(occurrence.line)}|${String(occurrence.column)}|${occurrence.name}`;
       const matches =
@@ -70,7 +70,7 @@ export function findBanned(
         });
       }
     }
-  });
+  }
   return [...found.values()].toSorted(comparePlace);
 }
 

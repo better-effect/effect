@@ -38,7 +38,6 @@ export const UNREACHABLE_SPEC: readonly string[] = Object.freeze([
   'packages/core/test/unreachable.spec.ts',
 ]);
 export const NAME_CLASS_EXEMPT: readonly string[] = Object.freeze([
-  'packages/kernel/src/named-error.ts',
   'packages/cli/src/**',
   'tools/scripts/**',
 ]);
@@ -59,8 +58,6 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
   'packages/lint/src/presets.ts',
   'packages/lint/src/rules/migrate-gen/sync.ts',
   'packages/wire/src/wire.ts',
-  'tools/scripts/check-boundaries.ts',
-  'tools/scripts/lint-parity.ts',
 ]);
 export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
 export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);

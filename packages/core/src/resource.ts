@@ -1,6 +1,14 @@
-import { NamedError, err, op, ok, scope, settle } from '@better-effect/kernel';
 import {
-  NEVER_ABORTED_SIGNAL,
+  DEFAULT_SIGNAL,
+  NamedError,
+  causeOf,
+  err,
+  op,
+  ok,
+  scope,
+  settle,
+} from '@better-effect/kernel';
+import {
   checkMs,
   invoke,
   isAborted,
@@ -62,31 +70,18 @@ async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
   return invoke(async () => Promise.resolve(ending), undefined, undefined);
 }
 
-function valueOf(ending: Exclude<Ending, { readonly kind: 'ok' }>): unknown {
-  switch (ending.kind) {
-    case 'failure':
-      return ending.error;
-    case 'defect':
-      return ending.defect;
-    case 'aborted':
-      return ending.reason;
-    default:
-      return ending satisfies never;
-  }
-}
-
 function forwardEnding(ctx: RunContext | undefined, ending: Ending): void {
   if (ending.kind === 'ok') {
     return;
   }
   const caller = ctx?.signal;
   if (ending.kind !== 'failure' && isAborted(caller)) {
-    reportEnding(ctx, { kind: 'defect', value: valueOf(ending), errors: [caller?.reason] });
+    reportEnding(ctx, { kind: 'defect', value: causeOf(ending), errors: [caller?.reason] });
     return;
   }
   const errors = ending.errors ?? [];
   if (errors.length > 0) {
-    reportEnding(ctx, { kind: ending.kind, value: valueOf(ending), errors });
+    reportEnding(ctx, { kind: ending.kind, value: causeOf(ending), errors });
   }
 }
 
@@ -122,7 +117,7 @@ async function runResource(
   const resolved = resolveContext(ctx);
   const { signal } = resolved;
   signal.throwIfAborted();
-  const acquired = await endingOf(acquire, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
+  const acquired = await endingOf(acquire, deps, { ...ctx, signal: DEFAULT_SIGNAL });
   if (acquired.kind === 'defect' || acquired.kind === 'aborted') {
     forwardEnding(ctx, acquired);
     return raise(acquired);

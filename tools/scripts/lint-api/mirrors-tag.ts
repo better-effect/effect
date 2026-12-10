@@ -1,10 +1,4 @@
 import ts from 'typescript';
-import {
-  isClassDeclaration,
-  isInterfaceDeclaration,
-  isTypeAliasDeclaration,
-  isTypeLiteralNode,
-} from '../airlocks/ts-nodes.ts';
 import { relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
@@ -12,7 +6,7 @@ export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
 export const MIRRORS_TAG = 'mirrors';
 
-export const MIRRORS_TARGET: RegExp =
+export const MIRRORS_TARGET =
   /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/;
 
 const MESSAGE =
@@ -45,7 +39,11 @@ interface NamedNode {
 }
 
 function isTypeDeclaration(node: ts.Declaration): node is TypeDeclaration {
-  return isInterfaceDeclaration(node) || isTypeAliasDeclaration(node) || isClassDeclaration(node);
+  return (
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isClassDeclaration(node)
+  );
 }
 
 function isOurs(program: ts.Program, node: ts.Node): boolean {
@@ -101,8 +99,8 @@ function placeOf(root: string, node: ts.Node): Pick<ApiFinding, 'file' | 'line'>
 }
 
 function membersOf(declaration: TypeDeclaration): readonly (ts.TypeElement | ts.ClassElement)[] {
-  if (!isTypeAliasDeclaration(declaration)) return declaration.members;
-  return isTypeLiteralNode(declaration.type) ? declaration.type.members : [];
+  if (!ts.isTypeAliasDeclaration(declaration)) return declaration.members;
+  return ts.isTypeLiteralNode(declaration.type) ? declaration.type.members : [];
 }
 
 function memberName(member: ts.TypeElement | ts.ClassElement): string {

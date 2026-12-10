@@ -99,10 +99,10 @@ describe('bin better-effect', () => {
     const offenders: string[] = [];
     for (const file of files) {
       const lines = (await readFile(file, 'utf8')).split('\n');
-      lines.forEach((line, index) => {
+      for (const [index, line] of lines.entries()) {
         if (OLD_COMMAND.test(line))
           offenders.push(`${file.slice(CLI_DIR.length + 1)}:${String(index + 1)}`);
-      });
+      }
     }
     expect(offenders).toStrictEqual([]);
   });

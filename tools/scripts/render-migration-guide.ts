@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import type { MigrationGuideError } from './migration-guide-error.ts';
 import { failure, loadInput } from './render-guide-input.ts';
@@ -356,7 +356,7 @@ const program = (write: boolean): Op<number, MigrationGuideError> =>
   op<{ errors: MigrationGuideError }>('render-migration-guide')(async (ctx) => {
     const result = await execute(write);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function runCli(args: readonly string[]): Promise<number> {

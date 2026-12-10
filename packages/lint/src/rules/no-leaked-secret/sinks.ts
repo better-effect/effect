@@ -58,8 +58,8 @@ function inTracedAttributes(
 ): boolean {
   const callee = beCallee(call['callee'], context.names, context.namespaces);
   if (callee?.pkg !== 'otel' || callee.name !== 'traced') return false;
-  const object = trail[trail.length - 1];
-  const property = trail[trail.length - 2];
+  const object = trail.at(-1);
+  const property = trail.at(-2);
   if (object?.['type'] !== 'ObjectExpression' || property === undefined) return false;
   return propertyKeyName(property) === 'attributes';
 }
@@ -79,7 +79,7 @@ function stepIsSink(
   context: SinkContext,
 ): boolean {
   const type = String(current['type']);
-  const child = trail[trail.length - 1];
+  const child = trail.at(-1);
   if (type === 'TemplateLiteral') {
     const outer = parentOf(current);
     return outer?.['type'] !== 'TaggedTemplateExpression' || outer['quasi'] !== current;

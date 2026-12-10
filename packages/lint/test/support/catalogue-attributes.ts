@@ -163,7 +163,7 @@ export const CK05_IDS: readonly string[] = [
   'no-effect-data-shape',
 ];
 
-export const RENAMES: ReadonlyArray<readonly [string, string]> = [
+export const RENAMES: readonly (readonly [string, string])[] = [
   ['no-raw-library-call', 'no-raw-throwing-call'],
   ['no-name-class-mismatch', 'no-tag-class-mismatch'],
   ['no-duplicate-error-name', 'unique-tag'],

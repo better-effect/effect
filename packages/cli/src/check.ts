@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
@@ -560,7 +561,7 @@ export async function runCheckCommand(
   const parsed = parseCheckArgs(args);
   if (!parsed.ok) return { exitCode: 2, lines: [parsed.message] };
   const outcome = await attempt(async () => runParsed(parsed.options, project, ports, hooks));
-  if (outcome.ok) return outcome.value;
-  const message = errorMessage(outcome.error);
+  if (outcome.kind === 'ok') return outcome.value;
+  const message = errorMessage(causeOf(outcome));
   return { exitCode: 7, lines: [`better-effect check: internal error: ${message}`] };
 }

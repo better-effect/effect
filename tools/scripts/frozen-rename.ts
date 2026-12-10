@@ -4,29 +4,30 @@ import { git, mergeTree, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import { entryOf, mergeBase, refuse, sameEntry } from './frozen-history.ts';
 import type { GateFailure, TreeEntry } from './frozen-history.ts';
+import {
+  RENAME_TRAILER_KEY,
+  applyRenames,
+  explainChange,
+  firstUnexplained,
+  renameOf,
+} from './rename-text.ts';
+import type { Rename } from './rename-text.ts';
 
-export const RENAME_TRAILER_KEY = 'Rename-only';
-export const LINE_ADDED = 'line added';
-export const LINE_REMOVED = 'line removed';
-export const FINAL_NEWLINE = 'final newline';
+export {
+  FINAL_NEWLINE,
+  LINE_ADDED,
+  LINE_REMOVED,
+  RENAME_TRAILER_KEY,
+  applyRenames,
+  explainChange,
+  firstUnexplained,
+} from './rename-text.ts';
+export type { Rename, Unexplained } from './rename-text.ts';
+
 export const RENAME_PASS_NOTICE = 'frozen paths changed only by Rename-only trailers';
 export const RENAME_FAIL_HEADING = 'frozen paths changed beyond the Rename-only trailers:';
 
-const ARROW = '->';
-const IDENTIFIER: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
-const NO_TOKEN = '';
-
-export interface Rename {
-  readonly oldName: string;
-  readonly newName: string;
-}
-
 export type RenameFailure = GateFailure;
-
-export interface Unexplained {
-  readonly line: number;
-  readonly token: string;
-}
 
 export interface RenameVerdict {
   readonly names: number;
@@ -48,67 +49,12 @@ interface Proof {
 type Checked<Value> = Promise<Result<Value, GateFailure>>;
 
 export function parseRenameTrailer(text: string): Result<Rename, RenameFailure> {
-  const parts = text.split(ARROW).map((part) => part.trim());
-  const [oldName = NO_TOKEN, newName = NO_TOKEN] = parts;
-  const valid =
-    parts.length === 2 &&
-    IDENTIFIER.test(oldName) &&
-    IDENTIFIER.test(newName) &&
-    oldName !== newName;
-  return valid
-    ? ok({ oldName, newName })
-    : refuse(
+  const rename = renameOf(text);
+  return rename === undefined
+    ? refuse(
         `invalid ${RENAME_TRAILER_KEY} trailer "${text}": write <old> -> <new> with two different identifiers`,
-      );
-}
-
-export function applyRenames(text: string, renames: readonly Rename[]): string {
-  if (renames.length === 0) return text;
-  const replacement = new Map(renames.map((rename) => [rename.oldName, rename.newName]));
-  const names = [...replacement.keys()]
-    .toSorted((left, right) => right.length - left.length)
-    .map((name) => name.replaceAll('$', String.raw`\$`));
-  const pattern = new RegExp(`(?<![\\w$])(?:${names.join('|')})(?![\\w$])`, 'gu');
-  return text.replace(pattern, (name) => replacement.get(name) ?? name);
-}
-
-function linesOf(text: string): readonly string[] {
-  const lines = text.split('\n');
-  return lines.at(-1) === '' ? lines.slice(0, -1) : lines;
-}
-
-function tokensOf(line: string): readonly string[] {
-  return line.match(/[\w$]+|[^\s\w$]/gu) ?? [];
-}
-
-function tokenOf(expected: string, actual: string): string {
-  const known = new Set(tokensOf(expected));
-  const found = tokensOf(actual).find((token) => !known.has(token));
-  return found ?? (actual.trim() === '' ? LINE_REMOVED : actual.trim());
-}
-
-function lengthDifference(want: number, got: number): Unexplained | undefined {
-  const common = Math.min(want, got);
-  if (got > want) return { line: common + 1, token: LINE_ADDED };
-  return want > got ? { line: common + 1, token: LINE_REMOVED } : undefined;
-}
-
-export function firstUnexplained(expected: string, actual: string): Unexplained | undefined {
-  const want = linesOf(expected);
-  const got = linesOf(actual);
-  const at = want.findIndex((line, index) => line !== got[index] && index < got.length);
-  if (at !== -1) return { line: at + 1, token: tokenOf(want[at] ?? '', got[at] ?? '') };
-  const counted = lengthDifference(want.length, got.length);
-  if (counted !== undefined || expected === actual) return counted;
-  return { line: got.length, token: FINAL_NEWLINE };
-}
-
-export function explainChange(
-  before: string,
-  after: string,
-  renames: readonly Rename[],
-): Unexplained | undefined {
-  return firstUnexplained(applyRenames(before, renames), after);
+      )
+    : ok(rename);
 }
 
 const shortOf = (sha: string): string => sha.slice(0, SHORT_SHA_LENGTH);
@@ -302,7 +248,10 @@ async function chainProblem(
   if (old.kind !== 'ok') return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== 'ok') return now;
-  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  let expected = old.value;
+  for (const renames of groups) {
+    expected = applyRenames(expected, renames);
+  }
   const bad = firstUnexplained(expected, now.value);
   return ok(bad === undefined ? undefined : `${file}:${String(bad.line)}:${bad.token}`);
 }

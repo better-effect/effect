@@ -1,12 +1,5 @@
 import { spawn } from 'node:child_process';
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { tmpdir } from 'node:os';
@@ -59,34 +52,6 @@ async function inTempDirectory<A>(
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-}
-
-export async function readJsonFile(file: string): Promise<Result<unknown, CleanRoomError>> {
-  return await attempt((): unknown => JSON.parse(readFileSync(file, 'utf8')));
-}
-
-export async function pathExists(target: string): Promise<boolean> {
-  const found = await attempt(() => existsSync(target));
-  return found.kind === 'ok' && found.value;
-}
-
-export async function resolveRealPath(target: string): Promise<Result<string, CleanRoomError>> {
-  return await attempt(() => realpathSync(target));
-}
-
-export async function writeTextFile(
-  file: string,
-  text: string,
-): Promise<Result<void, CleanRoomError>> {
-  return await attempt(() => {
-    writeFileSync(file, text);
-  });
-}
-
-export async function removeFile(file: string): Promise<Result<void, CleanRoomError>> {
-  return await attempt(() => {
-    rmSync(file, { force: true });
-  });
 }
 
 export async function withTempDirectory<A>(

@@ -1,6 +1,6 @@
-import { propertyOf } from '../guards.ts';
+import { isNumber, propertyOf } from '../guards.ts';
 
 export function retryAfterOf(failure: unknown): number {
-  const hint = propertyOf(failure, 'retryAfter');
-  return typeof hint === 'number' && Number.isFinite(hint) && hint > 0 ? hint : 0;
+  const hint = propertyOf(failure, 'retryAfter', isNumber);
+  return hint !== undefined && Number.isFinite(hint) && hint > 0 ? hint : 0;
 }

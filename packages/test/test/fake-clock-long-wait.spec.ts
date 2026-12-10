@@ -50,7 +50,7 @@ function abortListeners(signal: AbortSignal): number {
 
 interface Waiting {
   readonly target: Op<never>;
-  isAborted(): boolean;
+  isAborted: () => boolean;
 }
 
 function waitingForAbort(): Waiting {

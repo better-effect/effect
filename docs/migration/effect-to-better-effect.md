@@ -560,6 +560,8 @@ Promise APIs and the airlock. A call that returns a promise and may throw anythi
 
 For file reads, glob listings and paths from outside input, use the recipe in [File-system airlocks](file-system-airlocks.md).
 
+For one database transaction, use the recipe in [SQL transaction airlocks](sql-transaction-airlocks.md).
+
 Before (Effect style, a sketch in plain text, not compiled):
 
 ```text

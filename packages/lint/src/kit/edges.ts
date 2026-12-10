@@ -3,12 +3,6 @@ import { projectRelativePath } from './generated.ts';
 
 export const DEFAULT_EDGE_DIRS: readonly string[] = Object.freeze(['airlocks']);
 
-export const DEFAULT_HARD_DEADLINE_EDGES: readonly string[] = Object.freeze([
-  'airlocks/lambda',
-  'airlocks/workers',
-  'airlocks/main',
-]);
-
 function segmentsOf(path: string): readonly string[] {
   return path.split('/').filter((segment) => segment !== '' && segment !== '.');
 }

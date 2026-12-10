@@ -1,11 +1,12 @@
 import type { Node } from '@oxlint/plugins';
 import { asRecord, childNodes, declaratorsOf, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 const CORE_SOURCE = '@better-effect/core';
 
 function arrayOf(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? (value as readonly unknown[]) : [];
+  return Array.isArray(value) ? listOf(value) : [];
 }
 
 function valueSpecifierNames(statement: NodeRecord): readonly string[] {
@@ -22,12 +23,11 @@ function valueSpecifierNames(statement: NodeRecord): readonly string[] {
   return found;
 }
 
-/** Local names bound by value imports from `@better-effect/core`, plus same-file constants built by a core call. */
 export function coreImportNames(program: Node): ReadonlySet<string> {
   const names = new Set<string>();
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return names;
-  for (const statement of body as readonly unknown[]) {
+  for (const statement of listOf(body)) {
     if (!isRecord(statement)) continue;
     for (const name of valueSpecifierNames(statement)) names.add(name);
   }
@@ -35,7 +35,6 @@ export function coreImportNames(program: Node): ReadonlySet<string> {
   return names;
 }
 
-/** Adds the declarator's name when it is a not-yet-known core-call constant; true when it grew the set. */
 function addIfWrapper(declarator: unknown, names: Set<string>): boolean {
   if (!isRecord(declarator)) return false;
   const id = declarator['id'];
@@ -46,7 +45,6 @@ function addIfWrapper(declarator: unknown, names: Set<string>): boolean {
   return true;
 }
 
-/** One pass over the top-level constants; true when it added a name. */
 function wrapperPass(body: readonly unknown[], names: Set<string>): boolean {
   let grew = false;
   for (const statement of body) {
@@ -57,12 +55,10 @@ function wrapperPass(body: readonly unknown[], names: Set<string>): boolean {
   return grew;
 }
 
-/** Top-level constants initialised by a core call (e.g. an airlock wrapper); calling them counts as a core call. */
 function addWrapperConstants(body: readonly unknown[], names: Set<string>): void {
   while (wrapperPass(body, names)) continue;
 }
 
-/** True for a call whose innermost callee is an identifier (or a member of one) imported from the core package. */
 function isCoreCall(node: unknown, names: ReadonlySet<string>): boolean {
   let current: unknown = node;
   if (!isRecord(current) || current['type'] !== 'CallExpression') return false;
@@ -96,7 +92,6 @@ function returnsCoreCall(node: NodeRecord, names: ReadonlySet<string>): boolean 
   return false;
 }
 
-/** True when the function's expression body, or a return of its block body, is a call of a core import. */
 export function returnsCoreOp(fn: NodeRecord, names: ReadonlySet<string>): boolean {
   const body = fn['body'];
   if (!isRecord(body)) return false;

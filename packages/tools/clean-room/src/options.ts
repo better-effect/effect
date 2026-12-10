@@ -1,5 +1,5 @@
+import { pathExists, readJsonFile } from '@better-effect/tools-io';
 import path from 'node:path';
-import { pathExists, readJsonFile } from './airlocks/clean-room-io.ts';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
@@ -67,9 +67,9 @@ function parseAllowEntry(entry: unknown): AllowEntry | undefined {
   return ISSUE_PATTERN.test(reason) ? { ours, upstream } : undefined;
 }
 
-export async function loadAllowed(file: string): Promise<readonly AllowEntry[] | string> {
-  if (!(await pathExists(file))) return [];
-  const data = await readJsonFile(file);
+export function loadAllowed(file: string): readonly AllowEntry[] | string {
+  if (!pathExists(file)) return [];
+  const data = readJsonFile(file);
   if (data.kind !== 'ok') return `${file}: ${outcomeMessage(data)}`;
   const entries = isRecord(data.value) ? data.value['clones'] : undefined;
   if (!Array.isArray(entries)) {
@@ -86,8 +86,8 @@ export async function loadAllowed(file: string): Promise<readonly AllowEntry[] |
   return allowed;
 }
 
-export async function loadSize(): Promise<Size | string> {
-  const data = await readJsonFile(path.join(repoRoot(), SIZE_CONFIG));
+export function loadSize(): Size | string {
+  const data = readJsonFile(path.join(repoRoot(), SIZE_CONFIG));
   if (data.kind !== 'ok') return `${SIZE_CONFIG}: ${outcomeMessage(data)}`;
   if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
   const { minTokens, minLines } = data.value;
@@ -96,5 +96,3 @@ export async function loadSize(): Promise<Size | string> {
   }
   return { minTokens, minLines };
 }
-
-export { outcomeMessage as describeFailure } from '@better-effect/kernel/guards';

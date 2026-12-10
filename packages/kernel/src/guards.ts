@@ -1,3 +1,4 @@
+import { causeOf } from './result.ts';
 import type { Result } from './result.ts';
 
 export type UnknownRecord = Readonly<Record<string, unknown>>;
@@ -36,8 +37,28 @@ export function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-export function propertyOf(value: unknown, key: PropertyKey): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+export function propertyOf<T>(
+  value: unknown,
+  key: PropertyKey,
+  is: (candidate: unknown) => candidate is T,
+): T | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const found: unknown = Reflect.get(value, key);
+  return is(found) ? found : undefined;
+}
+
+export function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+export function isNumber(value: unknown): value is number {
+  return typeof value === 'number';
+}
+
+export function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
 }
 
 export function errorMessage(thrown: unknown): string {
@@ -51,16 +72,6 @@ export function errorCode(thrown: unknown): string | undefined {
 }
 
 export function outcomeMessage(outcome: Result<unknown, { readonly message: string }>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return errorMessage(outcome.defect);
-    case 'aborted':
-      return errorMessage(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
+  if (outcome.kind === 'ok') return '';
+  return outcome.kind === 'failure' ? outcome.error.message : errorMessage(causeOf(outcome));
 }

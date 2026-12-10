@@ -2,17 +2,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {
-  forEachChild,
-  isClassDeclaration,
-  isFunctionDeclaration,
-  isIdentifier,
-  isInterfaceDeclaration,
-  isObjectLiteralExpression,
-  isStringLiteral,
-  isTypeAliasDeclaration,
-  isVariableDeclaration,
-} from './airlocks/vocabulary-ts.ts';
-import {
   PACKAGE_PREFIX,
   SOURCE_CONDITION,
   SPEC_FOLDER,
@@ -20,6 +9,7 @@ import {
   fail,
   isRecord,
 } from './vocabulary-model.ts';
+import { baseCompilerOptions, programOf } from './typescript-source.ts';
 import type { Json, Occurrence, ScopeKind } from './vocabulary-model.ts';
 
 export interface Declared {
@@ -30,7 +20,7 @@ export interface Declared {
 }
 
 export function textOf(name: ts.Node | undefined): string | undefined {
-  if (name !== undefined && (isIdentifier(name) || isStringLiteral(name))) return name.text;
+  if (name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteral(name))) return name.text;
   return undefined;
 }
 
@@ -40,9 +30,9 @@ function isHidden(node: ts.Declaration): boolean {
 }
 
 function declaredNameOf(node: ts.Node): ts.Node | undefined {
-  if (ts.isClassLike(node) || isFunctionDeclaration(node)) return node.name;
-  if (isInterfaceDeclaration(node) || isTypeAliasDeclaration(node)) return node.name;
-  return isVariableDeclaration(node) ? node.name : undefined;
+  if (ts.isClassLike(node) || ts.isFunctionDeclaration(node)) return node.name;
+  if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) return node.name;
+  return ts.isVariableDeclaration(node) ? node.name : undefined;
 }
 
 function ownerNameOf(node: ts.Node): string | undefined {
@@ -65,19 +55,16 @@ function namedErrorTag(node: ts.Node): ts.StringLiteral | undefined {
   if (!ts.isCallExpression(node) || !ts.isExpressionWithTypeArguments(node.parent))
     return undefined;
   const callee = node.expression;
-  const called = isIdentifier(callee)
-    ? callee.text
-    : ts.isPropertyAccessExpression(callee)
-      ? callee.name.text
-      : '';
+  const member = ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
+  const called = ts.isIdentifier(callee) ? callee.text : member;
   const [tag] = node.arguments;
-  return called === 'NamedError' && tag !== undefined && isStringLiteral(tag) ? tag : undefined;
+  return called === 'NamedError' && tag !== undefined && ts.isStringLiteral(tag) ? tag : undefined;
 }
 
 function memberOf(node: ts.ClassElement | ts.TypeElement): Declared | undefined {
   const name = textOf(node.name);
   if (name === undefined || isHidden(node)) return undefined;
-  const written = isObjectLiteralExpression(node.parent);
+  const written = ts.isObjectLiteralExpression(node.parent);
   return {
     at: node.name ?? node,
     kind: 'member',
@@ -94,16 +81,16 @@ function keyOf(node: ts.ObjectLiteralElementLike): Declared | undefined {
 }
 
 export function declaredBy(node: ts.Node): Declared | undefined {
-  if (isObjectLiteralExpression(node.parent) && ts.isObjectLiteralElementLike(node)) {
+  if (ts.isObjectLiteralExpression(node.parent) && ts.isObjectLiteralElementLike(node)) {
     return keyOf(node);
   }
   if (isMember(node)) return memberOf(node);
-  if (ts.isParameter(node) && isIdentifier(node.name)) {
+  if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
     return { at: node.name, kind: 'param', name: node.name.text, owner: ownerNameOf(node) };
   }
   if (
     ts.isLiteralTypeNode(node) &&
-    isStringLiteral(node.literal) &&
+    ts.isStringLiteral(node.literal) &&
     !ts.isImportTypeNode(node.parent)
   ) {
     return { at: node.literal, kind: 'literal', name: node.literal.text, owner: ownerNameOf(node) };
@@ -119,7 +106,7 @@ function declarationNames(node: ts.Declaration): readonly Declared[] {
   const text = textOf(name);
   if (text === undefined || name === undefined) return [];
   const root: Declared = { at: name, kind: 'export', name: text, owner: undefined };
-  return isClassDeclaration(node) ? [root, { ...root, kind: 'class' }] : [root];
+  return ts.isClassDeclaration(node) ? [root, { ...root, kind: 'class' }] : [root];
 }
 
 export function statementNames(statement: ts.Statement): readonly Declared[] {
@@ -127,10 +114,10 @@ export function statementNames(statement: ts.Statement): readonly Declared[] {
     return statement.declarationList.declarations.flatMap(declarationNames);
   }
   const isDeclaration =
-    isClassDeclaration(statement) ||
-    isInterfaceDeclaration(statement) ||
-    isTypeAliasDeclaration(statement) ||
-    isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isInterfaceDeclaration(statement) ||
+    ts.isTypeAliasDeclaration(statement) ||
+    ts.isFunctionDeclaration(statement) ||
     ts.isEnumDeclaration(statement);
   return isDeclaration ? declarationNames(statement) : [];
 }
@@ -194,11 +181,11 @@ function referenceName(node: ts.Node): ts.Node | undefined {
 
 function isReachable(node: ts.Node): boolean {
   return (
-    isClassDeclaration(node) ||
-    isInterfaceDeclaration(node) ||
-    isTypeAliasDeclaration(node) ||
-    isFunctionDeclaration(node) ||
-    isVariableDeclaration(node)
+    ts.isClassDeclaration(node) ||
+    ts.isInterfaceDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isVariableDeclaration(node)
   );
 }
 
@@ -217,7 +204,7 @@ function isSkipped(child: ts.Node): boolean {
   const { parent } = child;
   const inFunction = ts.isFunctionLike(parent);
   if (inFunction && (ts.isBlock(child) || ('body' in parent && parent.body === child))) return true;
-  const holder = isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent);
+  const holder = ts.isVariableDeclaration(parent) || ts.isPropertyDeclaration(parent);
   const initialiser = holder && parent.initializer === child;
   return initialiser && !(ts.isArrowFunction(child) || ts.isFunctionExpression(child));
 }
@@ -226,7 +213,7 @@ function scan(reader: Reader, node: ts.Node): void {
   const declared = declaredBy(node);
   if (declared !== undefined) record(reader, declared);
   for (const target of targetsOf(reader, node)) reach(reader, target);
-  forEachChild(node, (child) => {
+  ts.forEachChild(node, (child) => {
     if (!isSkipped(child)) scan(reader, child);
   });
 }
@@ -246,7 +233,7 @@ function nameNodeFor(exported: ts.Symbol, declaration: ts.Declaration): ts.Node 
 function recordBinding(reader: Reader, exported: ts.Symbol, declaration: ts.Declaration): void {
   const at = nameNodeFor(exported, declaration);
   record(reader, { at, kind: 'export', name: exported.name, owner: undefined });
-  if (isClassDeclaration(declaration)) {
+  if (ts.isClassDeclaration(declaration)) {
     record(reader, { at, kind: 'class', name: exported.name, owner: undefined });
   }
 }
@@ -270,19 +257,14 @@ function readExports(reader: Reader, file: ts.SourceFile): void {
 }
 
 function compilerOptions(root: string): ts.CompilerOptions {
-  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
-  if (!isRecord(raw)) {
+  const base = baseCompilerOptions(root);
+  if (base === undefined) {
     return fail(
       `tsconfig.base.json not found or not valid in ${root}: the vocabulary check reads its compilerOptions`,
     );
   }
-  const converted = ts.convertCompilerOptionsFromJson(raw, root);
   return {
-    ...converted.options,
+    ...base,
     types: [],
     noLib: true,
     noEmit: true,
@@ -315,7 +297,7 @@ function walkProgram(
 ): readonly Occurrence[] {
   const files = groups.flatMap((group) => group.files);
   if (files.length === 0) return [];
-  const program = ts.createProgram(files, compilerOptions(root));
+  const program = programOf(files, compilerOptions(root));
   const merged = new Map<string, Occurrence>();
   for (const group of groups) {
     const reader: Reader = {

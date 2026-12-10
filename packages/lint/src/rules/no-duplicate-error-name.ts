@@ -4,7 +4,9 @@ import { asNode, rangeOf } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createRegistry, packageKeyOf } from '../kit/program-registry.ts';
+import { createProgramRegistries } from '../kit/program-registries.ts';
+import { programOf } from '../kit/program-of.ts';
+import { packageKeyOf } from '../kit/program-registry.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   ALL_RESERVED_FAILURE_NAMES,
@@ -62,7 +64,8 @@ export function duplicateErrorNameRule(): YagniRule {
     },
     defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
-      const registry = createRegistry<TagSite>();
+      const registries = createProgramRegistries<TagSite>();
+      let registry = registries.forProgram(undefined);
       let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
       let reserved = RESERVED_FAILURE_NAMES;
       let file = '';
@@ -70,6 +73,7 @@ export function duplicateErrorNameRule(): YagniRule {
 
       return {
         before(): void {
+          registry = registries.forProgram(programOf(context));
           const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
             DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
           ]);
@@ -81,7 +85,7 @@ export function duplicateErrorNameRule(): YagniRule {
         },
         Program(program: Node): void {
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
-          const shown = relative(root, file).split('\\').join('/');
+          const shown = relative(root, file).replaceAll('\\', '/');
           const source = context.sourceCode.text;
           const owners = new Map<string, string>(reserved);
           for (const entry of registry.others(key, file)) {
