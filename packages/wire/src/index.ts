@@ -10,6 +10,6 @@ export type {
   WireInputError,
   WireOptions,
   WireResult,
-  Wired,
   WiredDeps,
+  Wiring,
 } from './wire.ts';

@@ -112,145 +112,152 @@ function coreOpsOf(cache: CoreOpCache, services: TypedServices): ReadonlySet<TsS
   return found;
 }
 
-export const noFloatingOpRule: YagniRule = defineYagniRule({
-  name: 'no-floating-op',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    hasSuggestions: true,
-    schema: [],
-    docs: {
-      description:
-        'Report a dropped result of use, settle or run, also in a compound statement, or an op that is never run.',
-    },
-    messages: messagesOf('no-floating-op'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let names: CoreNames = new Map();
-    const coreOps: CoreOpCache = new WeakMap();
-
-    const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
-
-    const canAwait = (statement: NodeRecord): boolean => {
-      let current = parentOf(statement);
-      while (current !== undefined) {
-        if (current['type'] === 'StaticBlock') return false;
-        if (isFunctionNode(current)) return current['async'] === true;
-        current = parentOf(current);
-      }
-      return true;
-    };
-
-    const checkCompound = (statement: NodeRecord): void => {
-      const expression = statement['expression'];
-      if (!isRecord(expression)) return;
-      const voided = expression['type'] === 'UnaryExpression' && expression['operator'] === 'void';
-      const dropped = voided ? expression['argument'] : expression;
-      if (!isRecord(dropped)) return;
-      const access = stableOpContext(context.sourceCode, statement, names)?.access;
-      for (const value of droppedValues(dropped)) {
-        if (value['type'] !== 'CallExpression') continue;
-        const owned = floatingOwnedCall(context.sourceCode, value, names);
-        if (owned !== undefined) reportCall(statement, value, value, access, owned);
-      }
-    };
-
-    const checkStatement = (node: Node): void => {
-      const statement = asRecord(node);
-      const found = droppedCallOf(statement);
-      if (found === undefined) {
-        checkCompound(statement);
-        return;
-      }
-      const { expression, call: dropped } = found;
-      if (isOpBuild(dropped, names)) {
-        context.report({ node: asNode(expression), messageId: 'floatingOp' });
-        return;
-      }
-      const access = opContextAt(statement, names);
-      const callee = dropped['callee'];
-      const exported = coreExportOf(callee, names);
-      const isResult = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
-      if (isResult || (access !== undefined && isContextCallee(callee, access, 'use'))) {
-        reportCall(statement, expression, dropped, access, exported);
-        return;
-      }
-      reportTypedOp(statement, expression, dropped, access);
-    };
-
-    const reportCall = (
-      statement: NodeRecord,
-      expression: NodeRecord,
-      call: NodeRecord,
-      access: OpContextAccess | undefined,
-      exported: string | undefined,
-    ): void => {
-      const wrapInUse = exported !== undefined && OP_RETURNING.has(exported);
-      const fixable = canAwait(statement) && (!wrapInUse || access !== undefined);
-      const text =
-        wrapInUse && access !== undefined ? `${access.text}(${textOf(call)})` : textOf(call);
-      const [start, end] = rangeOf(expression);
-      context.report({
-        node: asNode(expression),
-        messageId: 'floatingCall',
-        ...(fixable
-          ? { fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `await ${text}`) }
-          : {}),
-      });
-    };
-
-    const reportTypedOp = (
-      statement: NodeRecord,
-      expression: NodeRecord,
-      call: NodeRecord,
-      access: OpContextAccess | undefined,
-    ): void => {
-      const services = getTypedServices(context);
-      if (services === undefined) return;
-      const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(call)));
-      if (!isOpType(services.checker, type, 0, coreOpsOf(coreOps, services))) return;
-      const [start, end] = rangeOf(expression);
-      const suggestible = access !== undefined && canAwait(statement);
-      context.report({
-        node: asNode(expression),
-        messageId: 'floatingOp',
-        ...(suggestible
-          ? {
-              suggest: [
-                {
-                  messageId: 'awaitUse',
-                  fix: (fixer: Fixer) =>
-                    fixer.replaceTextRange([start, end], `await ${access.text}(${textOf(call)})`),
-                },
-              ],
-            }
-          : {}),
-      });
-    };
-
-    const checkDeclaration = (node: Node): void => {
-      const declaration = asRecord(node);
-      const parent = parentOf(declaration);
-      if (parent?.['type'] !== 'Program' || !Array.isArray(declaration['declarations'])) return;
-      for (const declarator of nodesOf(declaration['declarations'])) {
-        const id = declarator['id'];
-        if (!isRecord(id) || id['type'] !== 'Identifier' || !isOpBuild(declarator['init'], names)) {
-          continue;
-        }
-        const used = declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
-          variable.references.some((reference) => asRecord(reference.identifier) !== id),
-        );
-        if (!used) context.report({ node: asNode(id), messageId: 'floatingOp' });
-      }
-    };
-
-    return {
-      Program(program: Node): void {
-        names = coreNames(program);
+export const noFloatingOpRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-floating-op',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      hasSuggestions: true,
+      schema: [],
+      docs: {
+        description:
+          'Report a dropped result of use, settle or run, also in a compound statement, or an op that is never run.',
       },
-      ExpressionStatement: checkStatement,
-      VariableDeclaration: checkDeclaration,
-    };
-  },
-});
+      messages: messagesOf('no-floating-op'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let names: CoreNames = new Map();
+      const coreOps: CoreOpCache = new WeakMap();
+
+      const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
+
+      const canAwait = (statement: NodeRecord): boolean => {
+        let current = parentOf(statement);
+        while (current !== undefined) {
+          if (current['type'] === 'StaticBlock') return false;
+          if (isFunctionNode(current)) return current['async'] === true;
+          current = parentOf(current);
+        }
+        return true;
+      };
+
+      const checkCompound = (statement: NodeRecord): void => {
+        const expression = statement['expression'];
+        if (!isRecord(expression)) return;
+        const voided =
+          expression['type'] === 'UnaryExpression' && expression['operator'] === 'void';
+        const dropped = voided ? expression['argument'] : expression;
+        if (!isRecord(dropped)) return;
+        const access = stableOpContext(context.sourceCode, statement, names)?.access;
+        for (const value of droppedValues(dropped)) {
+          if (value['type'] !== 'CallExpression') continue;
+          const owned = floatingOwnedCall(context.sourceCode, value, names);
+          if (owned !== undefined) reportCall(statement, value, value, access, owned);
+        }
+      };
+
+      const checkStatement = (node: Node): void => {
+        const statement = asRecord(node);
+        const found = droppedCallOf(statement);
+        if (found === undefined) {
+          checkCompound(statement);
+          return;
+        }
+        const { expression, call: dropped } = found;
+        if (isOpBuild(dropped, names)) {
+          context.report({ node: asNode(expression), messageId: 'floatingOp' });
+          return;
+        }
+        const access = opContextAt(statement, names);
+        const callee = dropped['callee'];
+        const exported = coreExportOf(callee, names);
+        const isResult = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
+        if (isResult || (access !== undefined && isContextCallee(callee, access, 'use'))) {
+          reportCall(statement, expression, dropped, access, exported);
+          return;
+        }
+        reportTypedOp(statement, expression, dropped, access);
+      };
+
+      const reportCall = (
+        statement: NodeRecord,
+        expression: NodeRecord,
+        call: NodeRecord,
+        access: OpContextAccess | undefined,
+        exported: string | undefined,
+      ): void => {
+        const wrapInUse = exported !== undefined && OP_RETURNING.has(exported);
+        const fixable = canAwait(statement) && (!wrapInUse || access !== undefined);
+        const text =
+          wrapInUse && access !== undefined ? `${access.text}(${textOf(call)})` : textOf(call);
+        const [start, end] = rangeOf(expression);
+        context.report({
+          node: asNode(expression),
+          messageId: 'floatingCall',
+          ...(fixable
+            ? { fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `await ${text}`) }
+            : {}),
+        });
+      };
+
+      const reportTypedOp = (
+        statement: NodeRecord,
+        expression: NodeRecord,
+        call: NodeRecord,
+        access: OpContextAccess | undefined,
+      ): void => {
+        const services = getTypedServices(context);
+        if (services === undefined) return;
+        const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(call)));
+        if (!isOpType(services.checker, type, 0, coreOpsOf(coreOps, services))) return;
+        const [start, end] = rangeOf(expression);
+        const suggestible = access !== undefined && canAwait(statement);
+        context.report({
+          node: asNode(expression),
+          messageId: 'floatingOp',
+          ...(suggestible
+            ? {
+                suggest: [
+                  {
+                    messageId: 'awaitUse',
+                    fix: (fixer: Fixer) =>
+                      fixer.replaceTextRange([start, end], `await ${access.text}(${textOf(call)})`),
+                  },
+                ],
+              }
+            : {}),
+        });
+      };
+
+      const checkDeclaration = (node: Node): void => {
+        const declaration = asRecord(node);
+        const parent = parentOf(declaration);
+        if (parent?.['type'] !== 'Program' || !Array.isArray(declaration['declarations'])) return;
+        for (const declarator of nodesOf(declaration['declarations'])) {
+          const id = declarator['id'];
+          if (
+            !isRecord(id) ||
+            id['type'] !== 'Identifier' ||
+            !isOpBuild(declarator['init'], names)
+          ) {
+            continue;
+          }
+          const used = declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
+            variable.references.some((reference) => asRecord(reference.identifier) !== id),
+          );
+          if (!used) context.report({ node: asNode(id), messageId: 'floatingOp' });
+        }
+      };
+
+      return {
+        Program(program: Node): void {
+          names = coreNames(program);
+        },
+        ExpressionStatement: checkStatement,
+        VariableDeclaration: checkDeclaration,
+      };
+    },
+  }),
+);

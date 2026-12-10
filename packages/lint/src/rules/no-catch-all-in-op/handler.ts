@@ -15,7 +15,7 @@ function isFailCall(node: unknown, access: OpContextAccess): boolean {
 export function endsWithReturnedFail(block: unknown, access: OpContextAccess): boolean {
   if (!isRecord(block) || !Array.isArray(block['body'])) return false;
   const body = listOf(block['body']);
-  const last = body[body.length - 1];
+  const last = body.at(-1);
   return (
     isRecord(last) && last['type'] === 'ReturnStatement' && isFailCall(last['argument'], access)
   );

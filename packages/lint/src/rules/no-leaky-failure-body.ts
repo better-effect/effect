@@ -5,10 +5,10 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { FAILURE_TAG_KEYS } from '../kit/failure-tag.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { propertyKeyName } from '../kit/options.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
-import { listOf } from '../kit/node-guards.ts';
 import {
   DEFAULT_RECIPE_DIRS,
   DEFAULT_ROUTE_FUNCTIONS,
@@ -24,16 +24,16 @@ const FLAG_NUMBER_LIKE = 8 | 256;
 const FLAG_NEVER = 131072;
 const OBJECT_FLAG_REFERENCE = 4;
 
-function hasObjectFlags(type: Type): type is Type & { readonly objectFlags: number } {
-  return 'objectFlags' in type && typeof type.objectFlags === 'number';
-}
-
-function isTypeReference(type: Type): type is TypeReference {
-  return hasObjectFlags(type) && (type.objectFlags & OBJECT_FLAG_REFERENCE) !== 0;
+function isReferenceType(type: Type): type is TypeReference {
+  return (
+    'objectFlags' in type &&
+    typeof type.objectFlags === 'number' &&
+    (type.objectFlags & OBJECT_FLAG_REFERENCE) !== 0
+  );
 }
 
 function errorTypeOf(checker: TypeChecker, op: Type): Type | undefined {
-  const args = isTypeReference(op) ? checker.getTypeArguments(op) : (op.aliasTypeArguments ?? []);
+  const args = isReferenceType(op) ? checker.getTypeArguments(op) : (op.aliasTypeArguments ?? []);
   const error = args[1];
   if (error === undefined || (error.flags & (FLAG_ANY | FLAG_UNKNOWN | FLAG_NEVER)) !== 0) {
     return undefined;
@@ -94,70 +94,72 @@ export const DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS: NoLeakyFailureBodyOptions = 
   recipeDirs: DEFAULT_RECIPE_DIRS,
 });
 
-export const noLeakyFailureBodyRule: YagniRule = defineYagniRule({
-  name: 'no-leaky-failure-body',
-  meta: {
-    type: 'suggestion',
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          sensitiveFields: { type: 'array', items: { type: 'string' } },
-          ...RECIPE_OPTION_PROPERTIES,
+export const noLeakyFailureBodyRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-leaky-failure-body',
+    meta: {
+      type: 'suggestion',
+      schema: [
+        {
+          type: 'object',
+          properties: {
+            sensitiveFields: { type: 'array', items: { type: 'string' } },
+            ...RECIPE_OPTION_PROPERTIES,
+          },
+          additionalProperties: false,
         },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Report a numeric status entry that sends a sensitive failure field.' },
-    messages: messagesOf('no-leaky-failure-body'),
-  },
-  defaultOptions: [DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS],
-  createOnce: (context) => {
-    let options: NoLeakyFailureBodyOptions = DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS;
+      ],
+      docs: { description: 'Report a numeric status entry that sends a sensitive failure field.' },
+      messages: messagesOf('no-leaky-failure-body'),
+    },
+    defaultOptions: [DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS],
+    createOnce: (context) => {
+      let options: NoLeakyFailureBodyOptions = DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS;
 
-    const checkEntry = (services: TypedServices, error: Type, entry: NodeRecord): void => {
-      if (entry['type'] !== 'Property' || entry['computed'] === true) return;
-      const key = propertyKeyName(entry);
-      const value = entry['value'];
-      if (key === undefined || !isRecord(value)) return;
-      const valueType = services.checker.getTypeAtLocation(services.toTsNode(asNode(value)));
-      if ((valueType.flags & FLAG_NUMBER_LIKE) === 0) return;
-      const failure = failureOf(services, error, key, entry);
-      if (failure === undefined) return;
-      const field = sensitiveFieldOf(services, failure, options.sensitiveFields);
-      if (field === undefined) return;
-      context.report({
-        node: asNode(entry),
-        messageId: 'leakyFailureBody',
-        data: { tag: key, field },
-      });
-    };
+      const checkEntry = (services: TypedServices, error: Type, entry: NodeRecord): void => {
+        if (entry['type'] !== 'Property' || entry['computed'] === true) return;
+        const key = propertyKeyName(entry);
+        const value = entry['value'];
+        if (key === undefined || !isRecord(value)) return;
+        const valueType = services.checker.getTypeAtLocation(services.toTsNode(asNode(value)));
+        if ((valueType.flags & FLAG_NUMBER_LIKE) === 0) return;
+        const failure = failureOf(services, error, key, entry);
+        if (failure === undefined) return;
+        const field = sensitiveFieldOf(services, failure, options.sensitiveFields);
+        if (field === undefined) return;
+        context.report({
+          node: asNode(entry),
+          messageId: 'leakyFailureBody',
+          data: { tag: key, field },
+        });
+      };
 
-    return {
-      before(): void {
-        [options] = readOptions<readonly [NoLeakyFailureBodyOptions]>(context, [
-          DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS,
-        ]);
-      },
-      CallExpression(node: Node): void {
-        if (!isRecipeCall(node, options)) return;
-        const services = getTypedServices(context);
-        if (services === undefined) return;
-        const first: unknown = listOf(asRecord(node)['arguments'])[0];
-        if (!isRecord(first)) return;
-        const error = errorTypeOf(
-          services.checker,
-          services.checker.getTypeAtLocation(services.toTsNode(asNode(first))),
-        );
-        if (error === undefined) return;
-        for (const property of failuresProperties(node)) {
-          const map = property['value'];
-          if (!isRecord(map) || map['type'] !== 'ObjectExpression') continue;
-          for (const entry of nodesOf(map['properties'])) {
-            checkEntry(services, error, entry);
+      return {
+        before(): void {
+          [options] = readOptions<readonly [NoLeakyFailureBodyOptions]>(context, [
+            DEFAULT_NO_LEAKY_FAILURE_BODY_OPTIONS,
+          ]);
+        },
+        CallExpression(node: Node): void {
+          if (!isRecipeCall(node, options)) return;
+          const services = getTypedServices(context);
+          if (services === undefined) return;
+          const first = listOf(asRecord(node)['arguments']).at(0);
+          if (!isRecord(first)) return;
+          const error = errorTypeOf(
+            services.checker,
+            services.checker.getTypeAtLocation(services.toTsNode(asNode(first))),
+          );
+          if (error === undefined) return;
+          for (const property of failuresProperties(node)) {
+            const map = property['value'];
+            if (!isRecord(map) || map['type'] !== 'ObjectExpression') continue;
+            for (const entry of nodesOf(map['properties'])) {
+              checkEntry(services, error, entry);
+            }
           }
-        }
-      },
-    };
-  },
-});
+        },
+      };
+    },
+  }),
+);

@@ -7,9 +7,9 @@ import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { isImportedCallee } from '../kit/imports.ts';
+import { childOf, listOf } from '../kit/node-guards.ts';
 import { numericValue } from '../kit/options.ts';
 import { isTestFile } from '../kit/test-file.ts';
-import { childOf, listOf } from '../kit/node-guards.ts';
 
 export const INLINE_ALLOWED_VALUES: ReadonlySet<number> = new Set([0, 1]);
 
@@ -114,60 +114,62 @@ function joinPath(prefix: string, segment: string): string {
   return segment.startsWith('[') ? `${prefix}${segment}` : `${prefix}.${segment}`;
 }
 
-export const noMagicOptionValuesRule: YagniRule = defineYagniRule({
-  name: 'no-magic-option-values',
-  meta: {
-    type: 'suggestion',
-    schema: [],
-    docs: {
-      description: 'Name the numbers passed to our functions instead of writing them inline.',
+export const noMagicOptionValuesRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-magic-option-values',
+    meta: {
+      type: 'suggestion',
+      schema: [],
+      docs: {
+        description: 'Name the numbers passed to our functions instead of writing them inline.',
+      },
+      messages: messagesOf('no-magic-option-values'),
     },
-    messages: messagesOf('no-magic-option-values'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let exempt = false;
-    let names: ReadonlyMap<string, BeName> = new Map();
-    let namespaces: ReadonlyMap<string, string> = new Map();
+    defaultOptions: [],
+    createOnce: (context) => {
+      let exempt = false;
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
 
-    const checkObject = (object: NodeRecord, prefix: string): void => {
-      for (const property of nodesOf(object['properties'])) {
-        if (property['type'] !== 'Property') continue;
-        const name = joinPath(prefix, keySegment(context, property));
-        const value = property['value'];
-        const inner = withoutTypeSyntax(value);
-        if (inner?.['type'] === 'ObjectExpression') checkObject(inner, name);
-        else if (isMagic(value)) {
-          context.report({ node: asNode(value), messageId: 'magicOptionValue', data: { name } });
+      const checkObject = (object: NodeRecord, prefix: string): void => {
+        for (const property of nodesOf(object['properties'])) {
+          if (property['type'] !== 'Property') continue;
+          const name = joinPath(prefix, keySegment(context, property));
+          const value = property['value'];
+          const inner = withoutTypeSyntax(value);
+          if (inner?.['type'] === 'ObjectExpression') checkObject(inner, name);
+          else if (isMagic(value)) {
+            context.report({ node: asNode(value), messageId: 'magicOptionValue', data: { name } });
+          }
         }
-      }
-    };
+      };
 
-    const checkDeadline = (target: BeName, deadline: unknown): void => {
-      if (target.pkg !== 'core' || target.name !== 'timeout' || !isMagic(deadline)) return;
-      context.report({ node: asNode(deadline), messageId: 'magicTimeout' });
-    };
+      const checkDeadline = (target: BeName, deadline: unknown): void => {
+        if (target.pkg !== 'core' || target.name !== 'timeout' || !isMagic(deadline)) return;
+        context.report({ node: asNode(deadline), messageId: 'magicTimeout' });
+      };
 
-    return {
-      before(): void {
-        exempt = isTestFile(context.filename);
-      },
-      Program(program: Node): void {
-        names = importedNames(program, OWN_PACKAGES);
-        namespaces = importedNamespaces(program, OWN_PACKAGES);
-      },
-      CallExpression(node: Node): void {
-        if (exempt) return;
-        const call = asRecord(node);
-        const own = ownCallee(call['callee'], names, namespaces);
-        if (own === undefined || !isImportedCallee(context, own.root)) return;
-        const given = listOf(call['arguments']);
-        for (const argument of given) {
-          const object = withoutTypeSyntax(argument);
-          if (object?.['type'] === 'ObjectExpression') checkObject(object, '');
-        }
-        checkDeadline(own.target, given[1]);
-      },
-    };
-  },
-});
+      return {
+        before(): void {
+          exempt = isTestFile(context.filename);
+        },
+        Program(program: Node): void {
+          names = importedNames(program, OWN_PACKAGES);
+          namespaces = importedNamespaces(program, OWN_PACKAGES);
+        },
+        CallExpression(node: Node): void {
+          if (exempt) return;
+          const call = asRecord(node);
+          const own = ownCallee(call['callee'], names, namespaces);
+          if (own === undefined || !isImportedCallee(context, own.root)) return;
+          const given = listOf(call['arguments']);
+          for (const argument of given) {
+            const object = withoutTypeSyntax(argument);
+            if (object?.['type'] === 'ObjectExpression') checkObject(object, '');
+          }
+          checkDeadline(own.target, given[1]);
+        },
+      };
+    },
+  }),
+);

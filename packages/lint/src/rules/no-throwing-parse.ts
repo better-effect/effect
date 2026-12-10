@@ -49,8 +49,7 @@ function namespacedParse(scope: ParseScope, callee: NodeRecord): string | undefi
   if (parts === undefined) return undefined;
   const [object, property] = parts;
   const entry = scope.imports.get(String(object['name']));
-  return entry !== undefined &&
-    entry.imported === '*' &&
+  return entry?.imported === '*' &&
     scope.modules.includes(entry.source) &&
     THROWING_PARSE_NAMES.includes(String(property['name'])) &&
     isImportedCallee(scope.context, callee)
@@ -68,11 +67,12 @@ function parseNameOfCallee(scope: ParseScope, callee: unknown): string | undefin
 function plainParseArgs(call: NodeRecord): readonly [NodeRecord, NodeRecord] | undefined {
   const args = call['arguments'];
   if (!Array.isArray(args) || args.length !== 2) return undefined;
-  if (nodesOf(args).some((arg) => arg['type'] === 'SpreadElement')) {
+  const list = nodesOf(args);
+  if (list.some((arg) => arg['type'] === 'SpreadElement')) {
     return undefined;
   }
   if (parentOf(call)?.['type'] === 'AwaitExpression') return undefined;
-  const [schema, input] = nodesOf(args);
+  const [schema, input] = list;
   return schema === undefined || input === undefined ? undefined : [schema, input];
 }
 
@@ -93,68 +93,70 @@ function decodeSuggestion(
   return (fixer) => fixer.replaceText(asNode(call), text);
 }
 
-export const noThrowingParseRule: YagniRule = defineYagniRule({
-  name: 'no-throwing-parse',
-  meta: {
-    type: 'suggestion',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { modules: { type: 'array', items: { type: 'string', minLength: 1 } } },
-        additionalProperties: false,
+export const noThrowingParseRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-throwing-parse',
+    meta: {
+      type: 'suggestion',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { modules: { type: 'array', items: { type: 'string', minLength: 1 } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report a schema parse that throws inside an op body.' },
+      messages: {
+        throwingParse:
+          '`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+        useDecode:
+          'A typed `ParseError` replaces the thrown library error. Fix: Use `await use(decode(schema)(input))`',
       },
-    ],
-    docs: { description: 'Report a schema parse that throws inside an op body.' },
-    messages: {
-      throwingParse:
-        '`v.parse` throws, so bad input becomes a defect. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`',
-      useDecode:
-        'A typed `ParseError` replaces the thrown library error. Fix: Use `await use(decode(schema)(input))`',
     },
-  },
-  defaultOptions: [{ modules: DEFAULT_PARSE_MODULES }],
-  createOnce: (context) => {
-    let modules: readonly string[] = DEFAULT_PARSE_MODULES;
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [NoThrowingParseOptions]>(context, [
-          { modules: DEFAULT_PARSE_MODULES },
-        ]);
-        modules = options.modules ?? DEFAULT_PARSE_MODULES;
-      },
-      Program(program: Node): void {
-        const opNames = coreNames(program);
-        const imports = importedNames(program);
-        const sourceCode = context.sourceCode;
-        const decodeLocal = [...imports].find(
-          ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
-        )?.[0];
-        const parseNameOf = (callee: unknown): string | undefined =>
-          parseNameOfCallee({ context, imports, modules }, callee);
-        const suggestionFor = (
-          call: NodeRecord,
-          name: string,
-          body: NodeRecord,
-        ): ((fixer: Fixer) => ReturnType<Fixer['replaceText']>) | undefined =>
-          decodeSuggestion(sourceCode, decodeLocal, call, name, body);
-        const reportCall = (node: NodeRecord): void => {
-          const name = parseNameOf(node['callee']);
-          const body = name === undefined ? undefined : opBodyAt(node, opNames);
-          if (name === undefined || body === undefined) return;
-          const fix = suggestionFor(node, name, body);
-          context.report({
-            node: asNode(node),
-            messageId: 'throwingParse',
-            ...(fix === undefined ? {} : { suggest: [{ messageId: 'useDecode', fix }] }),
-          });
-        };
-        const visit = (node: NodeRecord): void => {
-          if (node['type'] === 'CallExpression') reportCall(node);
-          for (const child of childNodes(node)) visit(child);
-        };
-        visit(asRecord(program));
-      },
-    };
-  },
-});
+    defaultOptions: [{ modules: DEFAULT_PARSE_MODULES }],
+    createOnce: (context) => {
+      let modules: readonly string[] = DEFAULT_PARSE_MODULES;
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [NoThrowingParseOptions]>(context, [
+            { modules: DEFAULT_PARSE_MODULES },
+          ]);
+          modules = options.modules ?? DEFAULT_PARSE_MODULES;
+        },
+        Program(program: Node): void {
+          const opNames = coreNames(program);
+          const imports = importedNames(program);
+          const sourceCode = context.sourceCode;
+          const decodeLocal = [...imports].find(
+            ([, entry]) => entry.source === '@better-effect/schema' && entry.imported === 'decode',
+          )?.[0];
+          const parseNameOf = (callee: unknown): string | undefined =>
+            parseNameOfCallee({ context, imports, modules }, callee);
+          const suggestionFor = (
+            call: NodeRecord,
+            name: string,
+            body: NodeRecord,
+          ): ((fixer: Fixer) => ReturnType<Fixer['replaceText']>) | undefined =>
+            decodeSuggestion(sourceCode, decodeLocal, call, name, body);
+          const reportCall = (node: NodeRecord): void => {
+            const name = parseNameOf(node['callee']);
+            const body = name === undefined ? undefined : opBodyAt(node, opNames);
+            if (name === undefined || body === undefined) return;
+            const fix = suggestionFor(node, name, body);
+            context.report({
+              node: asNode(node),
+              messageId: 'throwingParse',
+              ...(fix === undefined ? {} : { suggest: [{ messageId: 'useDecode', fix }] }),
+            });
+          };
+          const visit = (node: NodeRecord): void => {
+            if (node['type'] === 'CallExpression') reportCall(node);
+            for (const child of childNodes(node)) visit(child);
+          };
+          visit(asRecord(program));
+        },
+      };
+    },
+  }),
+);

@@ -91,7 +91,7 @@ export function editFor(listing: SecretsListing, path: readonly string[]): TextE
       return { range: rangeOf(listing.object), text: `{ secrets: [${literal}] }` };
     case 'object': {
       const properties = nodesOf(listing.object['properties']);
-      const last = properties[properties.length - 1];
+      const last = properties.at(-1);
       if (last === undefined) return undefined;
       const end = rangeOf(last)[1];
       return { range: [end, end], text: `, secrets: [${literal}]` };

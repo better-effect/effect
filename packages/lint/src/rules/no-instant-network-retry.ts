@@ -13,145 +13,146 @@ export const DEFAULT_NETWORK_CALLS: readonly string[] = Object.freeze(['fetch', 
 
 export const AIRLOCK_DIR = 'airlocks';
 
-export const noInstantNetworkRetryRule: YagniRule = defineYagniRule({
-  name: 'no-instant-network-retry',
-  meta: {
-    type: 'suggestion',
-    schema: [
-      {
-        type: 'object',
-        properties: { networkCalls: { type: 'array', items: { type: 'string' } } },
-        additionalProperties: false,
-      },
-    ],
-    docs: { description: 'Report a retry of a network call that has no delay or policy.' },
-    messages: messagesOf('no-instant-network-retry'),
-  },
-  defaultOptions: [{ networkCalls: DEFAULT_NETWORK_CALLS }],
-  createOnce: (context) => {
-    let networkCalls: readonly string[] = DEFAULT_NETWORK_CALLS;
-    const core = createCoreImports(context);
-    let imports: ReadonlyMap<string, ImportedName> = new Map();
-    let wrappers: ReadonlySet<string> = new Set();
-    let bindings: ReadonlyMap<string, NodeRecord> = new Map();
+export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-instant-network-retry',
+    meta: {
+      type: 'suggestion',
+      schema: [
+        {
+          type: 'object',
+          properties: { networkCalls: { type: 'array', items: { type: 'string' } } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report a retry of a network call that has no delay or policy.' },
+      messages: messagesOf('no-instant-network-retry'),
+    },
+    defaultOptions: [{ networkCalls: DEFAULT_NETWORK_CALLS }],
+    createOnce: (context) => {
+      let networkCalls: readonly string[] = DEFAULT_NETWORK_CALLS;
+      const core = createCoreImports(context);
+      let imports: ReadonlyMap<string, ImportedName> = new Map();
+      let wrappers: ReadonlySet<string> = new Set();
+      let bindings: ReadonlyMap<string, NodeRecord> = new Map();
 
-    const collectBindings = (node: NodeRecord, into: Map<string, NodeRecord>): void => {
-      const id = node['id'];
-      if (
-        isRecord(id) &&
-        id['type'] === 'Identifier' &&
-        ((node['type'] === 'VariableDeclarator' && isRecord(node['init'])) ||
-          node['type'] === 'FunctionDeclaration')
-      ) {
-        const value = node['type'] === 'VariableDeclarator' ? node['init'] : node;
-        if (isRecord(value)) into.set(String(id['name']), value);
-      }
-      for (const child of childNodes(node)) collectBindings(child, into);
-    };
+      const collectBindings = (node: NodeRecord, into: Map<string, NodeRecord>): void => {
+        const id = node['id'];
+        if (
+          isRecord(id) &&
+          id['type'] === 'Identifier' &&
+          ((node['type'] === 'VariableDeclarator' && isRecord(node['init'])) ||
+            node['type'] === 'FunctionDeclaration')
+        ) {
+          const value = node['type'] === 'VariableDeclarator' ? node['init'] : node;
+          if (isRecord(value)) into.set(String(id['name']), value);
+        }
+        for (const child of childNodes(node)) collectBindings(child, into);
+      };
 
-    const hasNetworkCall = (node: NodeRecord): boolean => {
-      if (node['type'] === 'CallExpression') {
-        const callee = node['callee'];
-        if (isRecord(callee)) {
-          const name =
-            callee['type'] === 'Identifier'
-              ? callee['name']
-              : callee['type'] === 'MemberExpression' && callee['computed'] !== true
+      const hasNetworkCall = (node: NodeRecord): boolean => {
+        if (node['type'] === 'CallExpression') {
+          const callee = node['callee'];
+          if (isRecord(callee)) {
+            const member =
+              callee['type'] === 'MemberExpression' && callee['computed'] !== true
                 ? childOf(callee, 'property')?.['name']
                 : undefined;
-          if (typeof name === 'string' && networkCalls.includes(name)) return true;
+            const name = callee['type'] === 'Identifier' ? callee['name'] : member;
+            if (typeof name === 'string' && networkCalls.includes(name)) return true;
+          }
         }
-      }
-      return childNodes(node).some(hasNetworkCall);
-    };
+        return childNodes(node).some(hasNetworkCall);
+      };
 
-    const isOpBuildCall = (node: NodeRecord): boolean =>
-      node['type'] === 'CallExpression' &&
-      isRecord(node['callee']) &&
-      node['callee']['type'] === 'CallExpression' &&
-      core.memberOf(node['callee']['callee']) === 'op';
+      const isOpBuildCall = (node: NodeRecord): boolean =>
+        node['type'] === 'CallExpression' &&
+        isRecord(node['callee']) &&
+        node['callee']['type'] === 'CallExpression' &&
+        core.memberOf(node['callee']['callee']) === 'op';
 
-    const buildsNetworkOp = (node: NodeRecord): boolean => {
-      if (isOpBuildCall(node)) {
-        const args = node['arguments'];
-        const body: unknown = Array.isArray(args) ? args[0] : undefined;
-        if (isRecord(body) && isFunctionNode(body) && hasNetworkCall(body)) return true;
-      }
-      return childNodes(node).some(buildsNetworkOp);
-    };
+      const buildsNetworkOp = (node: NodeRecord): boolean => {
+        if (isOpBuildCall(node)) {
+          const args = node['arguments'];
+          const body: unknown = Array.isArray(args) ? args[0] : undefined;
+          if (isRecord(body) && isFunctionNode(body) && hasNetworkCall(body)) return true;
+        }
+        return childNodes(node).some(buildsNetworkOp);
+      };
 
-    const isAirlockCallee = (callee: NodeRecord): boolean => {
-      if (core.isLocalAirlock(callee, wrappers)) return true;
-      if (callee['type'] !== 'Identifier') return false;
-      const entry = imports.get(String(callee['name']));
-      return entry !== undefined && entry.source.split('/').includes(AIRLOCK_DIR);
-    };
+      const isAirlockCallee = (callee: NodeRecord): boolean => {
+        if (core.isLocalAirlock(callee, wrappers)) return true;
+        if (callee['type'] !== 'Identifier') return false;
+        const entry = imports.get(String(callee['name']));
+        return entry?.source.split('/').includes(AIRLOCK_DIR) === true;
+      };
 
-    const isNetworkCall = (target: NodeRecord): boolean => {
-      const callee = target['callee'];
-      if (!isRecord(callee)) return false;
-      if (isAirlockCallee(callee)) return true;
-      if (isOpBuildCall(target)) return buildsNetworkOp(target);
-      if (callee['type'] !== 'Identifier') return false;
-      const bound = bindings.get(String(callee['name']));
-      return bound !== undefined && isFunctionNode(bound) && buildsNetworkOp(bound);
-    };
+      const isNetworkCall = (target: NodeRecord): boolean => {
+        const callee = target['callee'];
+        if (!isRecord(callee)) return false;
+        if (isAirlockCallee(callee)) return true;
+        if (isOpBuildCall(target)) return buildsNetworkOp(target);
+        if (callee['type'] !== 'Identifier') return false;
+        const bound = bindings.get(String(callee['name']));
+        return bound !== undefined && isFunctionNode(bound) && buildsNetworkOp(bound);
+      };
 
-    const isNetworkTarget = (target: NodeRecord, depth = 0): boolean => {
-      if (depth > 2) return false;
-      if (target['type'] === 'CallExpression') return isNetworkCall(target);
-      if (target['type'] === 'Identifier') {
-        const bound = bindings.get(String(target['name']));
-        return bound !== undefined && !isFunctionNode(bound) && isNetworkTarget(bound, depth + 1);
-      }
-      return false;
-    };
+      const isNetworkTarget = (target: NodeRecord, depth = 0): boolean => {
+        if (depth > 2) return false;
+        if (target['type'] === 'CallExpression') return isNetworkCall(target);
+        if (target['type'] === 'Identifier') {
+          const bound = bindings.get(String(target['name']));
+          return bound !== undefined && !isFunctionNode(bound) && isNetworkTarget(bound, depth + 1);
+        }
+        return false;
+      };
 
-    const lacksWait = (options: unknown): boolean => {
-      if (options === undefined) return true;
-      if (!isRecord(options) || options['type'] !== 'ObjectExpression') return false;
-      const properties = nodesOf(options['properties']);
-      if (properties.some((property) => property['type'] === 'SpreadElement')) return false;
-      const keyed = (key: string): NodeRecord | undefined =>
-        properties.find((property) => {
-          const name = property['key'];
-          return (
-            property['computed'] !== true &&
-            isRecord(name) &&
-            (name['name'] === key || name['value'] === key)
+      const lacksWait = (options: unknown): boolean => {
+        if (options === undefined) return true;
+        if (!isRecord(options) || options['type'] !== 'ObjectExpression') return false;
+        const properties = nodesOf(options['properties']);
+        if (properties.some((property) => property['type'] === 'SpreadElement')) return false;
+        const keyed = (key: string): NodeRecord | undefined =>
+          properties.find((property) => {
+            const name = property['key'];
+            return (
+              property['computed'] !== true &&
+              isRecord(name) &&
+              (name['name'] === key || name['value'] === key)
+            );
+          });
+        if (keyed('policy') !== undefined) return false;
+        const delay = keyed('delay');
+        if (delay === undefined) return true;
+        const value = delay['value'];
+        return isRecord(value) && value['type'] === 'Literal' && value['value'] === 0;
+      };
+
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly networkCalls: readonly string[] }]>(
+            context,
+            [{ networkCalls: DEFAULT_NETWORK_CALLS }],
           );
-        });
-      if (keyed('policy') !== undefined) return false;
-      const delay = keyed('delay');
-      if (delay === undefined) return true;
-      const value = delay['value'];
-      return isRecord(value) && value['type'] === 'Literal' && value['value'] === 0;
-    };
-
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly networkCalls: readonly string[] }]>(
-          context,
-          [{ networkCalls: DEFAULT_NETWORK_CALLS }],
-        );
-        networkCalls = options.networkCalls;
-      },
-      Program(program: Node): void {
-        core.read(program);
-        imports = importedNames(program);
-        wrappers = airlockWrappers(program, core.names());
-        const found = new Map<string, NodeRecord>();
-        collectBindings(asRecord(program), found);
-        bindings = found;
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        if (core.memberOf(call['callee']) !== 'retry') return;
-        const args = Array.isArray(call['arguments']) ? listOf(call['arguments']) : [];
-        const target = args[0];
-        if (!isRecord(target) || !lacksWait(args[1]) || !isNetworkTarget(target)) return;
-        context.report({ node: asNode(call), messageId: 'instantNetworkRetry' });
-      },
-    };
-  },
-});
+          networkCalls = options.networkCalls;
+        },
+        Program(program: Node): void {
+          core.read(program);
+          imports = importedNames(program);
+          wrappers = airlockWrappers(program, core.names());
+          const found = new Map<string, NodeRecord>();
+          collectBindings(asRecord(program), found);
+          bindings = found;
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          if (core.memberOf(call['callee']) !== 'retry') return;
+          const args = listOf(call['arguments']);
+          const target = args[0];
+          if (!isRecord(target) || !lacksWait(args[1]) || !isNetworkTarget(target)) return;
+          context.report({ node: asNode(call), messageId: 'instantNetworkRetry' });
+        },
+      };
+    },
+  }),
+);

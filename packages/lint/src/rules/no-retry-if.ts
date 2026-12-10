@@ -144,61 +144,63 @@ function renameKey(fixer: Fixer, found: Predicate, keyText: string): Fix {
   return fixer.replaceText(asNode(found.key), `${quote}${ERROR_KEY}${quote}`);
 }
 
-export const noRetryIfRule: YagniRule = defineYagniRule({
-  name: 'no-retry-if',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [],
-    messages: messagesOf('no-retry-if'),
-    docs: {
-      description:
-        'Report a retryIf predicate that the types show takes the error; type-aware ESLint only (oxlint and rslint skip it).',
+export const noRetryIfRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-retry-if',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      messages: messagesOf('no-retry-if'),
+      docs: {
+        description:
+          'Report a retryIf predicate that the types show takes the error; type-aware ESLint only (oxlint and rslint skip it).',
+      },
     },
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let names: ReadonlyMap<string, BeName> = new Map();
-    let namespaces: ReadonlyMap<string, string> = new Map();
+    defaultOptions: [],
+    createOnce: (context) => {
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
 
-    const isScheduleRetry = (call: NodeRecord): boolean => {
-      const callee = call['callee'];
-      if (!isBeCall(call, names, namespaces, 'schedule', 'retry')) return false;
-      return isRecord(callee) && isImportedCallee(context, callee);
-    };
+      const isScheduleRetry = (call: NodeRecord): boolean => {
+        const callee = call['callee'];
+        if (!isBeCall(call, names, namespaces, 'schedule', 'retry')) return false;
+        return isRecord(callee) && isImportedCallee(context, callee);
+      };
 
-    const report = (found: Predicate, fits: boolean): void => {
-      const node = asNode(found.key);
-      if (objectProperty(found.options, ERROR_KEY) !== undefined) {
-        context.report({ node, messageId: 'retryOnErrorAlreadySet' });
-      } else if (!fits) {
-        context.report({ node, messageId: 'retryIfDoesNotFitRetryOnError' });
-      } else if (!isOnlySpelling(found.options)) {
-        context.report({ node, messageId: 'retryIfTakesError' });
-      } else {
-        const keyText = context.sourceCode.getText(node);
-        context.report({
-          node,
-          messageId: 'retryIfTakesError',
-          fix: (fixer) => renameKey(fixer, found, keyText),
-        });
-      }
-    };
+      const report = (found: Predicate, fits: boolean): void => {
+        const node = asNode(found.key);
+        if (objectProperty(found.options, ERROR_KEY) !== undefined) {
+          context.report({ node, messageId: 'retryOnErrorAlreadySet' });
+        } else if (!fits) {
+          context.report({ node, messageId: 'retryIfDoesNotFitRetryOnError' });
+        } else if (!isOnlySpelling(found.options)) {
+          context.report({ node, messageId: 'retryIfTakesError' });
+        } else {
+          const keyText = context.sourceCode.getText(node);
+          context.report({
+            node,
+            messageId: 'retryIfTakesError',
+            fix: (fixer) => renameKey(fixer, found, keyText),
+          });
+        }
+      };
 
-    return {
-      Program(program: Node): void {
-        names = betterEffectNames(program);
-        namespaces = betterEffectNamespaces(program);
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        if (!isScheduleRetry(call)) return;
-        const found = predicateOf(call);
-        const services = getTypedServices(context);
-        if (found === undefined || services === undefined) return;
-        const fits = judge(services, node, found.holder);
-        if (fits !== undefined) report(found, fits);
-      },
-    };
-  },
-});
+      return {
+        Program(program: Node): void {
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          if (!isScheduleRetry(call)) return;
+          const found = predicateOf(call);
+          const services = getTypedServices(context);
+          if (found === undefined || services === undefined) return;
+          const fits = judge(services, node, found.holder);
+          if (fits !== undefined) report(found, fits);
+        },
+      };
+    },
+  }),
+);

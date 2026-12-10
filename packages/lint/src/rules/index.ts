@@ -37,6 +37,7 @@ import { noEffectImportRule } from './no-effect-import.ts';
 import { noEscapingLeaseValueRule } from './no-escaping-lease-value.ts';
 import { noFailWithoutReturnRule } from './no-fail-without-return.ts';
 import { noFloatingOpRule } from './no-floating-op.ts';
+import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
@@ -54,7 +55,8 @@ import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
 import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
-import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
+import { noRawLibraryCallRule } from './no-raw-library-call.ts';
+import { noRawThrowRule } from './no-raw-throw.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
@@ -124,6 +126,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-escaping-lease-value': noEscapingLeaseValueRule,
   'no-fail-without-return': noFailWithoutReturnRule,
   'no-floating-op': noFloatingOpRule,
+  'no-foreign-fail': noForeignFailRule,
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
@@ -141,7 +144,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
   'no-promise-all-in-op': noPromiseAllInOpRule,
-  'no-raw-throwing-call': noRawThrowingCallRule,
+  'no-raw-library-call': noRawLibraryCallRule,
+  'no-raw-throw': noRawThrowRule,
   'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,

@@ -23,42 +23,44 @@ function referenceTo(identifier: unknown, innermost: Scope | null): Reference | 
   return undefined;
 }
 
-export const noGenericErrorRule: YagniRule = defineYagniRule({
-  name: 'no-generic-error',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: {
-      description:
-        'Report a bare Error built in non-test code; declare a NamedError class instead.',
-    },
-    messages: messagesOf('no-generic-error'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let exempt = false;
-
-    const isGlobalError = (callee: unknown): callee is NodeRecord => {
-      if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
-      if (callee['name'] !== GENERIC_ERROR_NAME) return false;
-      const scope = scopeAt(context.sourceCode, callee);
-      const reference = referenceTo(callee, scope);
-      if (reference === undefined) return false;
-      return reference.resolved === null || !reference.resolved.defs.some(bindsValue);
-    };
-
-    const check = (node: Node): void => {
-      if (exempt) return;
-      if (!isGlobalError(asRecord(node)['callee'])) return;
-      context.report({ node, messageId: 'genericError' });
-    };
-
-    return {
-      before(): void {
-        exempt = isTestFile(context.filename);
+export const noGenericErrorRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-generic-error',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: {
+        description:
+          'Report a bare Error built in non-test code; declare a NamedError class instead.',
       },
-      NewExpression: check,
-      CallExpression: check,
-    };
-  },
-});
+      messages: messagesOf('no-generic-error'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let exempt = false;
+
+      const isGlobalError = (callee: unknown): callee is NodeRecord => {
+        if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
+        if (callee['name'] !== GENERIC_ERROR_NAME) return false;
+        const scope = scopeAt(context.sourceCode, callee);
+        const reference = referenceTo(callee, scope);
+        if (reference === undefined) return false;
+        return reference.resolved === null || !reference.resolved.defs.some(bindsValue);
+      };
+
+      const check = (node: Node): void => {
+        if (exempt) return;
+        if (!isGlobalError(asRecord(node)['callee'])) return;
+        context.report({ node, messageId: 'genericError' });
+      };
+
+      return {
+        before(): void {
+          exempt = isTestFile(context.filename);
+        },
+        NewExpression: check,
+        CallExpression: check,
+      };
+    },
+  }),
+);

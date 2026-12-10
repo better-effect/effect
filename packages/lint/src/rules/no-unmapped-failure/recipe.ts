@@ -2,8 +2,8 @@ import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { importedNames } from '../../kit/imports.ts';
-import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 import { listOf } from '../../kit/node-guards.ts';
+import { nameOfCallee, objectProperty } from '../../kit/options.ts';
 
 export const DEFAULT_ROUTE_FUNCTIONS: readonly string[] = Object.freeze(['opRoute', 'opHandler']);
 
@@ -19,25 +19,10 @@ export const DEFAULT_RECIPE_OPTIONS: RecipeOptions = Object.freeze({
   recipeDirs: DEFAULT_RECIPE_DIRS,
 });
 
-interface ListSchema {
-  readonly type: 'array';
-  readonly items: { readonly type: 'string' };
-}
-
-interface RecipeOptionProperties {
-  readonly routeFunctions: ListSchema;
-  readonly recipeDirs: ListSchema;
-}
-
-const LIST_OF_NAMES: ListSchema = Object.freeze({
-  type: 'array',
-  items: Object.freeze({ type: 'string' }),
-});
-
-export const RECIPE_OPTION_PROPERTIES: RecipeOptionProperties = Object.freeze({
-  routeFunctions: LIST_OF_NAMES,
-  recipeDirs: LIST_OF_NAMES,
-});
+export const RECIPE_OPTION_PROPERTIES = Object.freeze({
+  routeFunctions: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+  recipeDirs: Object.freeze({ type: 'array', items: Object.freeze({ type: 'string' }) }),
+} as const);
 
 function programOf(node: NodeRecord): NodeRecord | undefined {
   let current: NodeRecord | undefined = node;

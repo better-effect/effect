@@ -28,6 +28,9 @@ export const ANNOTATABLE_COLLECTION_NAMES: readonly string[] = Object.freeze(['M
 export const FIX_COMMAND =
   '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 
+export const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
+
 export const PLATFORM_OBJECT = 'Object';
 
 export const SYMBOL_CALLEES: readonly string[] = Object.freeze(['Symbol', 'Symbol.for']);
@@ -341,12 +344,14 @@ function judgeStatement(statement: ESTree.Node, walk: Walk): void {
 const MESSAGES: Readonly<Record<ModuleStateMessageId, string>> = Object.freeze({
   moduleLet:
     'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope',
-  unfrozenLiteral: `Any caller can change this module-level object or array. Fix: wrap it in \`Object.freeze\`, and each nested literal too${FIX_COMMAND}`,
+  unfrozenLiteral:
+    'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too{{ next }}',
   mutableCollection:
     'Any caller can change this module-level collection, and `Object.freeze` does not stop that. Fix: type a `Map` or `Set` as `ReadonlyMap` or `ReadonlySet` on a `const` or a `static readonly` field, or move the collection into a function, an op or a scope',
   statefulRegex:
     'A regular expression with the `g` or `y` flag keeps `lastIndex` between calls, and a frozen one throws. Fix: create it inside the function that uses it',
-  unfrozenRegex: `Any caller can change this module-level regular expression. Fix: wrap it in \`Object.freeze\`${FIX_COMMAND}`,
+  unfrozenRegex:
+    'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`{{ next }}',
   opaqueValue:
     'Nothing shows that this module-level value is immutable. Fix: freeze the result with the built-in `Object.freeze`, keep the platform names unshadowed, or create the value inside a function, an op or a scope',
 });
@@ -363,8 +368,9 @@ export const noModuleState: CreateOnceRule = {
     return {
       Program(program): void {
         const emit: Reporter = (node, messageId, wraps) => {
-          if (wraps === undefined) context.report({ node, messageId });
-          else context.report({ node, messageId, fix: (fixer) => freezing(fixer, wraps) });
+          const data = { next: wraps === undefined ? HAND_REPAIR : FIX_COMMAND };
+          if (wraps === undefined) context.report({ node, messageId, data });
+          else context.report({ node, messageId, data, fix: (fixer) => freezing(fixer, wraps) });
         };
         const walk: Walk = {
           context,

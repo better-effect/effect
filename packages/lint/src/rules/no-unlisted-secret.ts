@@ -35,67 +35,69 @@ function topLevelConstants(program: Node): ReadonlyMap<string, NodeRecord> {
   return constants;
 }
 
-export const noUnlistedSecretRule: YagniRule = defineYagniRule({
-  name: 'no-unlisted-secret',
-  meta: {
-    type: 'suggestion',
-    hasSuggestions: true,
-    schema: [],
-    docs: {
-      description: 'Report a wrapped config secret whose path is not listed in `secrets`.',
+export const noUnlistedSecretRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-unlisted-secret',
+    meta: {
+      type: 'suggestion',
+      hasSuggestions: true,
+      schema: [],
+      docs: {
+        description: 'Report a wrapped config secret whose path is not listed in `secrets`.',
+      },
+      messages: messagesOf('no-unlisted-secret'),
     },
-    messages: messagesOf('no-unlisted-secret'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let discover: DiscoverContext | undefined;
+    defaultOptions: [],
+    createOnce: (context) => {
+      let discover: DiscoverContext | undefined;
 
-    return {
-      before(): void {
-        discover = undefined;
-      },
-      Program(program: Node): void {
-        discover = {
-          names: betterEffectNames(program),
-          namespaces: betterEffectNamespaces(program),
-          constants: topLevelConstants(program),
-        };
-      },
-      CallExpression(node: Node): void {
-        if (discover === undefined) return;
-        const call = asRecord(node);
-        if (!isBeCall(call, discover.names, discover.namespaces, 'config', 'config')) return;
-        const args = call['arguments'];
-        let schema: unknown = listOf(args)[0];
-        if (isRecord(schema) && schema['type'] === 'Identifier') {
-          schema = discover.constants.get(String(schema['name']));
-        }
-        const found: FoundSecret[] = [];
-        discoverSecrets(schema, [], undefined, discover, found);
-        const listing = readListing(call);
-        for (const secret of found) {
-          if (isListed(listing, secret.path)) continue;
-          const path = secret.path.join('.');
-          const edit = editFor(listing, secret.path);
-          context.report({
-            node: asNode(secret.property),
-            messageId: 'unlistedSecret',
-            data: { path },
-            ...(edit === undefined
-              ? {}
-              : {
-                  suggest: [
-                    {
-                      messageId: 'addSecretPath',
-                      data: { path },
-                      fix: (fixer) =>
-                        fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
-                    },
-                  ],
-                }),
-          });
-        }
-      },
-    };
-  },
-});
+      return {
+        before(): void {
+          discover = undefined;
+        },
+        Program(program: Node): void {
+          discover = {
+            names: betterEffectNames(program),
+            namespaces: betterEffectNamespaces(program),
+            constants: topLevelConstants(program),
+          };
+        },
+        CallExpression(node: Node): void {
+          if (discover === undefined) return;
+          const call = asRecord(node);
+          if (!isBeCall(call, discover.names, discover.namespaces, 'config', 'config')) return;
+          const args = call['arguments'];
+          let schema: unknown = listOf(args)[0];
+          if (isRecord(schema) && schema['type'] === 'Identifier') {
+            schema = discover.constants.get(String(schema['name']));
+          }
+          const found: FoundSecret[] = [];
+          discoverSecrets(schema, [], undefined, discover, found);
+          const listing = readListing(call);
+          for (const secret of found) {
+            if (isListed(listing, secret.path)) continue;
+            const path = secret.path.join('.');
+            const edit = editFor(listing, secret.path);
+            context.report({
+              node: asNode(secret.property),
+              messageId: 'unlistedSecret',
+              data: { path },
+              ...(edit === undefined
+                ? {}
+                : {
+                    suggest: [
+                      {
+                        messageId: 'addSecretPath',
+                        data: { path },
+                        fix: (fixer) =>
+                          fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text),
+                      },
+                    ],
+                  }),
+            });
+          }
+        },
+      };
+    },
+  }),
+);

@@ -1,5 +1,5 @@
 import type { InternalSetting } from '../catalogue.ts';
-import { SRC, TEST, TOOLING_PACKAGES } from './globs.ts';
+import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './globs.ts';
 
 export const TEST_SHAPES_REASON =
   'test code builds floating ops, Effect-shaped data and plain failure classes on purpose';
@@ -7,6 +7,7 @@ export const TEST_PROBES_REASON = 'T-990';
 export const OLD_TAG_REASON = 'T-1139';
 export const UNREACHABLE_REASON = 'T-1525';
 export const GENERIC_ERROR_REASON = 'until #609';
+export const THROW_FIXTURES_REASON = 'rule fixtures throw on purpose (#2593)';
 
 export function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null) return value;
@@ -27,8 +28,14 @@ export function changedError(options: Readonly<Record<string, unknown>>): Intern
   return Object.freeze({ gate: 'changed', level: 'error', options: fixed });
 }
 
+export const CHANGED_ON: InternalSetting = Object.freeze({ gate: 'changed', level: 'error' });
+
 const OFF_EVERYWHERE: InternalSetting = Object.freeze({ gate: 'changed', level: 'off' });
-const ON_SOURCES: InternalSetting = Object.freeze({ gate: 'changed', level: 'error', files: SRC });
+const ON_SOURCES: InternalSetting = Object.freeze({
+  gate: 'changed',
+  level: 'error',
+  files: CHANGED_SOURCES,
+});
 const OFF_IN_TOOLING: InternalSetting = Object.freeze({
   gate: 'changed',
   level: 'off',

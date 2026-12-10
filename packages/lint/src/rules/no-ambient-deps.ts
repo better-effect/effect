@@ -29,87 +29,97 @@ const NAME_LIST = Object.freeze({
   items: Object.freeze({ type: 'string', minLength: 1 }),
 } as const);
 
-export const noAmbientDepsRule: YagniRule = defineYagniRule({
-  name: 'no-ambient-deps',
-  meta: {
-    type: 'suggestion',
-    schema: [
-      {
-        type: 'object',
-        properties: { allow: NAME_LIST, globals: NAME_LIST },
-        additionalProperties: false,
+export const noAmbientDepsRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-ambient-deps',
+    meta: {
+      type: 'suggestion',
+      schema: [
+        {
+          type: 'object',
+          properties: { allow: NAME_LIST, globals: NAME_LIST },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description:
+          'Report an op that reads a global or module-level singleton instead of its deps.',
       },
-    ],
-    docs: {
-      description:
-        'Report an op that reads a global or module-level singleton instead of its deps.',
+      messages: messagesOf('no-ambient-deps'),
     },
-    messages: messagesOf('no-ambient-deps'),
-  },
-  defaultOptions: [DEFAULT_NO_AMBIENT_DEPS_OPTIONS],
-  createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let imports: ReadonlyMap<string, string> = new Map();
-    let allow: ReadonlySet<string> = new Set(DEFAULT_ALLOW);
-    let globals: ReadonlySet<string> = new Set(DEFAULT_GLOBALS);
+    defaultOptions: [DEFAULT_NO_AMBIENT_DEPS_OPTIONS],
+    createOnce: (context) => {
+      let names: CoreNames = new Map();
+      let imports: ReadonlyMap<string, string> = new Map();
+      let allow: ReadonlySet<string> = new Set(DEFAULT_ALLOW);
+      let globals: ReadonlySet<string> = new Set(DEFAULT_GLOBALS);
 
-    const isProcessEnv = (identifier: NodeRecord): boolean => {
-      const parent = identifier['parent'];
-      if (identifier['name'] !== 'process' || !isRecord(parent)) return false;
-      if (parent['type'] !== 'MemberExpression' || parent['object'] !== identifier) return false;
-      const property = parent['property'];
-      if (!isRecord(property)) return false;
-      return parent['computed'] === true ? property['value'] === 'env' : property['name'] === 'env';
-    };
+      const isProcessEnv = (identifier: NodeRecord): boolean => {
+        const parent = identifier['parent'];
+        if (identifier['name'] !== 'process' || !isRecord(parent)) return false;
+        if (parent['type'] !== 'MemberExpression' || parent['object'] !== identifier) return false;
+        const property = parent['property'];
+        if (!isRecord(property)) return false;
+        return parent['computed'] === true
+          ? property['value'] === 'env'
+          : property['name'] === 'env';
+      };
 
-    const isModuleSingleton = (variable: Variable): boolean => {
-      if (variable.scope.type !== 'module' && variable.scope.type !== 'global') return false;
-      const declarator: unknown = variable.defs[0]?.node;
-      if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return false;
-      const declaration = declarator['parent'];
-      if (!isRecord(declaration) || declaration['kind'] !== 'const') return false;
-      return isSingletonInit(declarator['init'], imports, (name) => {
-        const declared = variableNamed(variable.scope, name);
-        return declared !== undefined && declared.defs.length > 0;
-      });
-    };
+      const isModuleSingleton = (variable: Variable): boolean => {
+        if (variable.scope.type !== 'module' && variable.scope.type !== 'global') return false;
+        const declarator: unknown = variable.defs[0]?.node;
+        if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return false;
+        const declaration = declarator['parent'];
+        if (!isRecord(declaration) || declaration['kind'] !== 'const') return false;
+        return isSingletonInit(declarator['init'], imports, (name) => {
+          const declared = variableNamed(variable.scope, name);
+          return declared !== undefined && declared.defs.length > 0;
+        });
+      };
 
-    const isAmbient = (variable: Variable | null, identifier: NodeRecord, name: string): boolean =>
-      variable === null || variable.defs.length === 0
-        ? globals.has(name) || isProcessEnv(identifier)
-        : isModuleSingleton(variable);
+      const isAmbient = (
+        variable: Variable | null,
+        identifier: NodeRecord,
+        name: string,
+      ): boolean =>
+        variable === null || variable.defs.length === 0
+          ? globals.has(name) || isProcessEnv(identifier)
+          : isModuleSingleton(variable);
 
-    const checkBody = (fn: Node): void => {
-      const record = asRecord(fn);
-      if (!isFunctionNode(record) || !isOpBody(record, names)) return;
-      if (opBodyAt(record, names) !== undefined) return;
-      const reported = new Set<string>();
-      for (const reference of scopeAt(context.sourceCode, fn)?.through ?? []) {
-        const identifier = asRecord(reference.identifier);
-        const name = String(identifier['name']);
-        const [start] = rangeOf(identifier);
-        const key = String(start);
-        if (reported.has(key) || allow.has(name)) continue;
-        if (!isAmbient(reference.resolved, identifier, name)) continue;
-        reported.add(key);
-        context.report({ node: asNode(identifier), messageId: 'ambientDep', data: { name } });
-      }
-    };
+      const checkBody = (fn: Node): void => {
+        const record = asRecord(fn);
+        if (!isFunctionNode(record) || !isOpBody(record, names)) return;
+        if (opBodyAt(record, names) !== undefined) return;
+        const reported = new Set<string>();
+        const scope = scopeAt(context.sourceCode, fn);
+        if (scope === null) return;
+        for (const reference of scope.through) {
+          const identifier = asRecord(reference.identifier);
+          const name = String(identifier['name']);
+          const [start] = rangeOf(identifier);
+          const key = String(start);
+          if (reported.has(key) || allow.has(name)) continue;
+          if (!isAmbient(reference.resolved, identifier, name)) continue;
+          reported.add(key);
+          context.report({ node: asNode(identifier), messageId: 'ambientDep', data: { name } });
+        }
+      };
 
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [NoAmbientDepsOptions]>(context, [
-          DEFAULT_NO_AMBIENT_DEPS_OPTIONS,
-        ]);
-        allow = new Set(options.allow);
-        globals = new Set(options.globals);
-      },
-      Program(program: Node): void {
-        names = coreNames(program);
-        imports = importSources(program);
-      },
-      ArrowFunctionExpression: checkBody,
-      FunctionExpression: checkBody,
-    };
-  },
-});
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [NoAmbientDepsOptions]>(context, [
+            DEFAULT_NO_AMBIENT_DEPS_OPTIONS,
+          ]);
+          allow = new Set(options.allow);
+          globals = new Set(options.globals);
+        },
+        Program(program: Node): void {
+          names = coreNames(program);
+          imports = importSources(program);
+        },
+        ArrowFunctionExpression: checkBody,
+        FunctionExpression: checkBody,
+      };
+    },
+  }),
+);

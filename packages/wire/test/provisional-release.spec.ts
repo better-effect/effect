@@ -12,8 +12,8 @@ import type { Res } from './support/resources.ts';
 
 const FLUSHES = 8;
 
-function label(prefix: string, count: number): string {
-  return `${prefix} ${String(count)}`;
+function label(prefix: string, index: number): string {
+  return `${prefix} ${String(index)}`;
 }
 
 async function marking<T>(log: string[], pending: Promise<T>): Promise<T> {
@@ -70,7 +70,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     const outcome = await pending;
@@ -107,7 +107,7 @@ describe('wire/provisional-release', () => {
         return 'second';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     expect(count(log, 'acquire client 2')).toBe(1);
     secondGate.resolve();
@@ -139,7 +139,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     valueOf(await pending);
@@ -161,7 +161,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     valueOf(await pending);
@@ -184,7 +184,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     valueOf(await pending);
@@ -210,7 +210,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     const outcome = valueOf(await pending);
@@ -236,7 +236,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     expect(defectOf(await pending)).toBe(boom);
@@ -268,7 +268,7 @@ describe('wire/provisional-release', () => {
         return assert.fail(boom);
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     boomGate.resolve();
     expect(defectOf(await pending)).toBe(boom);
@@ -292,7 +292,7 @@ describe('wire/provisional-release', () => {
         return 'cfg';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     valueOf(await pending);
@@ -324,7 +324,7 @@ describe('wire/provisional-release', () => {
         return 'second';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     secondGate.resolve();
     valueOf(await pending);
@@ -351,7 +351,7 @@ describe('wire/provisional-release', () => {
       },
       boom: (): string => assert.fail(boom),
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     expect(defectOf(await pending)).toBe(boom);
     lateGate.resolve();
@@ -386,7 +386,7 @@ describe('wire/provisional-release', () => {
         return 'second';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     firstGate.resolve();
     await flushAll(FLUSHES);
@@ -420,7 +420,7 @@ describe('wire/provisional-release', () => {
         return shared;
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     const outcome = valueOf(await pending);
@@ -449,7 +449,7 @@ describe('wire/provisional-release', () => {
         return assert.fail(boom);
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     configGate.resolve();
     await flushAll(FLUSHES);
@@ -479,7 +479,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
     valueOf(await pending);
@@ -507,7 +507,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
     await flushAll(FLUSHES);
@@ -552,7 +552,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
     await flushAll(FLUSHES);
@@ -596,7 +596,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     boomGate.resolve();
     expect(defectOf(await pending)).toBe(boom);
@@ -639,7 +639,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll();
     laterGate.resolve();
     await flushAll(FLUSHES);
@@ -687,7 +687,7 @@ describe('wire/provisional-release', () => {
         return 'b';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     gateB.resolve();
     await flushAll(FLUSHES);
@@ -724,7 +724,7 @@ describe('wire/provisional-release', () => {
       },
       b: ({ a: _a }: { readonly a: unknown }) => 'b',
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     aReturns.resolve();
     await flushAll(FLUSHES);
@@ -759,7 +759,7 @@ describe('wire/provisional-release', () => {
         return 'later';
       },
     });
-    const pending = marking(log, run(app.deps));
+    const pending = marking(log, run(app));
     await flushAll(FLUSHES);
     expect(defectOf(await pending)).toBe(boom);
     lateReturn.resolve();

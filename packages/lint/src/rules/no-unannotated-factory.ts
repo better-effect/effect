@@ -18,78 +18,80 @@ export interface NoUnannotatedFactoryOptions {
   readonly depsTypeName?: string;
 }
 
-export const noUnannotatedFactoryRule: YagniRule = defineYagniRule({
-  name: 'no-unannotated-factory',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { depsTypeName: { type: 'string', minLength: 1 } },
-        additionalProperties: false,
+export const noUnannotatedFactoryRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-unannotated-factory',
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { depsTypeName: { type: 'string', minLength: 1 } },
+          additionalProperties: false,
+        },
+      ],
+      docs: { description: 'Report a wire factory that reads its deps without a type annotation.' },
+      messages: {
+        unannotatedFactory:
+          'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain. Fix: Add `satisfies Factories<AppDeps>` to the map',
+        addSatisfies:
+          'The map has no type that anchors inference of its factories. Fix: Add `satisfies Factories<AppDeps>` after the map',
       },
-    ],
-    docs: { description: 'Report a wire factory that reads its deps without a type annotation.' },
-    messages: {
-      unannotatedFactory:
-        'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain. Fix: Add `satisfies Factories<AppDeps>` to the map',
-      addSatisfies:
-        'The map has no type that anchors inference of its factories. Fix: Add `satisfies Factories<AppDeps>` after the map',
     },
-  },
-  defaultOptions: [{ depsTypeName: DEFAULT_DEPS_TYPE_NAME }],
-  createOnce: (context) => {
-    let depsTypeName = DEFAULT_DEPS_TYPE_NAME;
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [NoUnannotatedFactoryOptions]>(context, [
-          { depsTypeName: DEFAULT_DEPS_TYPE_NAME },
-        ]);
-        depsTypeName = options.depsTypeName ?? DEFAULT_DEPS_TYPE_NAME;
-      },
-      Program(program: Node): void {
-        const names = betterEffectNames(program);
-        const namespaces = betterEffectNamespaces(program);
-        const factoriesLocal = [...importedNames(program)].find(
-          ([, entry]) => entry.source === '@better-effect/wire' && entry.imported === 'Factories',
-        )?.[0];
-        const declared = declaresType(asRecord(program), depsTypeName);
-        const walk = (node: NodeRecord): void => {
-          const map = wireMapOf(node, (callee) => {
-            const found = beCallee(callee, names, namespaces);
-            return found?.pkg === 'wire' && found.name === 'wire';
-          });
-          if (map !== undefined) {
-            const anchored = declared && factoriesLocal !== undefined;
-            for (const param of unannotatedParams(map, context)) {
-              context.report({
-                node: asNode(param),
-                messageId: 'unannotatedFactory',
-                ...(anchored
-                  ? {
-                      suggest: [
-                        {
-                          messageId: 'addSatisfies',
-                          fix: (fixer: Fixer) =>
-                            fixer.insertTextAfterRange(
-                              [rangeOf(map)[0], rangeOf(map)[1]],
-                              ` satisfies ${factoriesLocal}<${depsTypeName}>`,
-                            ),
-                        },
-                      ],
-                    }
-                  : {}),
-              });
+    defaultOptions: [{ depsTypeName: DEFAULT_DEPS_TYPE_NAME }],
+    createOnce: (context) => {
+      let depsTypeName = DEFAULT_DEPS_TYPE_NAME;
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [NoUnannotatedFactoryOptions]>(context, [
+            { depsTypeName: DEFAULT_DEPS_TYPE_NAME },
+          ]);
+          depsTypeName = options.depsTypeName ?? DEFAULT_DEPS_TYPE_NAME;
+        },
+        Program(program: Node): void {
+          const names = betterEffectNames(program);
+          const namespaces = betterEffectNamespaces(program);
+          const factoriesLocal = [...importedNames(program)].find(
+            ([, entry]) => entry.source === '@better-effect/wire' && entry.imported === 'Factories',
+          )?.[0];
+          const declared = declaresType(asRecord(program), depsTypeName);
+          const walk = (node: NodeRecord): void => {
+            const map = wireMapOf(node, (callee) => {
+              const found = beCallee(callee, names, namespaces);
+              return found?.pkg === 'wire' && found.name === 'wire';
+            });
+            if (map !== undefined) {
+              const anchored = declared && factoriesLocal !== undefined;
+              for (const param of unannotatedParams(map, context)) {
+                context.report({
+                  node: asNode(param),
+                  messageId: 'unannotatedFactory',
+                  ...(anchored
+                    ? {
+                        suggest: [
+                          {
+                            messageId: 'addSatisfies',
+                            fix: (fixer: Fixer) =>
+                              fixer.insertTextAfterRange(
+                                [rangeOf(map)[0], rangeOf(map)[1]],
+                                ` satisfies ${factoriesLocal}<${depsTypeName}>`,
+                              ),
+                          },
+                        ],
+                      }
+                    : {}),
+                });
+              }
             }
-          }
-          for (const child of childNodes(node)) walk(child);
-        };
-        walk(asRecord(program));
-      },
-    };
-  },
-});
+            for (const child of childNodes(node)) walk(child);
+          };
+          walk(asRecord(program));
+        },
+      };
+    },
+  }),
+);
 
 function declaresType(program: NodeRecord, name: string): boolean {
   const body = program['body'];

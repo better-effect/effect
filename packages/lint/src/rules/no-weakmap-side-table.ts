@@ -1,11 +1,11 @@
 import type { Context, Scope } from '@oxlint/plugins';
-import { asNode, asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
+import { asNode, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { ERASED_WRAPPERS, globalRoots } from '../kit/platform-globals.ts';
 import type { GlobalRoot, GlobalScope } from '../kit/platform-globals.ts';
-import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
 const RULE_NAME = 'no-weakmap-side-table';
@@ -96,8 +96,9 @@ function enqueueReads(
 ): void {
   for (const reference of variable.references) {
     if (!reference.isRead()) continue;
+    if (!isRecord(reference.identifier)) continue;
     pending.push({
-      node: asRecord(reference.identifier),
+      node: reference.identifier,
       globalName,
     });
   }
@@ -182,8 +183,8 @@ function pruneUnstable(
 function recordResolved(variable: ScopeVariable, found: Map<NodeRecord, ScopeVariable>): void {
   for (const reference of variable.references) {
     const bound = reference.resolved;
-    if (bound === null) continue;
-    found.set(asRecord(reference.identifier), bound);
+    if (bound === null || !isRecord(reference.identifier)) continue;
+    found.set(reference.identifier, bound);
   }
 }
 
@@ -226,7 +227,9 @@ function reportSideTables(context: Context, globalScope: GlobalScope): void {
   for (const [variable, globalName] of aliases) {
     for (const reference of variable.references) {
       if (!reference.isRead()) continue;
-      reportConstruction(context, asRecord(reference.identifier), globalName, seen);
+      if (isRecord(reference.identifier)) {
+        reportConstruction(context, reference.identifier, globalName, seen);
+      }
     }
   }
 }
@@ -255,21 +258,23 @@ function reportDirectives(context: Context): void {
   }
 }
 
-export const noWeakmapSideTableRule: YagniRule = defineYagniRule({
-  name: RULE_NAME,
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: { description: 'Report a module-level WeakMap or WeakSet side table.' },
-    messages: messagesOf(RULE_NAME),
-  },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    Program(): void {
-      reportDirectives(context);
-      const { globalScope } = context.sourceCode.scopeManager;
-      if (globalScope === null) return;
-      reportSideTables(context, globalScope);
+export const noWeakmapSideTableRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: { description: 'Report a module-level WeakMap or WeakSet side table.' },
+      messages: messagesOf(RULE_NAME),
     },
+    defaultOptions: [],
+    createOnce: (context) => ({
+      Program(): void {
+        reportDirectives(context);
+        const { globalScope } = context.sourceCode.scopeManager;
+        if (globalScope === null) return;
+        reportSideTables(context, globalScope);
+      },
+    }),
   }),
-});
+);

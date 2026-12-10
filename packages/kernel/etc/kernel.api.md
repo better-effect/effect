@@ -51,6 +51,9 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
+
+// @public (undocumented)
 export interface AllOptions {
     // (undocumented)
     readonly concurrency?: number | 'unbounded';
@@ -61,6 +64,9 @@ export type AnyOp = Op<unknown, unknown, never>;
 
 // @public (undocumented)
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
+
+// @public (undocumented)
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown;
 
 // @public (undocumented)
 export interface Clock {
@@ -76,6 +82,15 @@ export interface Clock {
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
+export const DEFAULT_ATTEMPT = 1;
+
+// @public (undocumented)
+export const DEFAULT_CLOCK: Clock;
+
+// @public (undocumented)
+export const DEFAULT_DETACH_GRACE = 30000;
+
+// @public (undocumented)
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public (undocumented)
@@ -83,6 +98,12 @@ export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
+
+// @public (undocumented)
+export const DEFAULT_RANDOM: () => number;
+
+// @public (undocumented)
+export const DEFAULT_SIGNAL: AbortSignal;
 
 // @public (undocumented)
 export const DEFAULT_SIGNALS: readonly MainSignal[];
@@ -251,7 +272,7 @@ export interface OpContext<E, R> {
     // (undocumented)
     sleep(ms: number, options?: SleepOptions): Promise<void>;
     // (undocumented)
-    use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+    use<A>(sub: Op<A, E, R>): Promise<A>;
     // (undocumented)
     waitUntil(sub: Op<unknown, unknown, R>): void;
 }
@@ -266,6 +287,9 @@ export interface OpSpec {
     // (undocumented)
     readonly errors?: unknown;
 }
+
+// @public (undocumented)
+export function panic(thrown: unknown): never;
 
 // @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
@@ -332,12 +356,17 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
+    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+    readonly waitUntil?: (work: Work) => void;
 }
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {
@@ -366,6 +395,12 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
+export function settleSync<A>(call: () => A): Ok<A> | {
+    readonly kind: 'defect';
+    readonly defect: unknown;
+};
+
+// @public (undocumented)
 export interface SleepOptions {
     // (undocumented)
     readonly signal?: AbortSignal | null | undefined;
@@ -388,6 +423,11 @@ export type SpecDeps<S> = S extends {
 export type SpecErrors<S> = S extends {
     readonly errors: infer E;
 } ? E : never;
+
+// @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
 
 // @public (undocumented)
 export interface Task<A, E> {
@@ -419,9 +459,6 @@ export function unreachable(message?: string): never;
 
 // @public (undocumented)
 export function unwrap<A, E>(result: Result<A, E>): A;
-
-// @public (undocumented)
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;

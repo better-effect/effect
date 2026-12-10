@@ -50,70 +50,72 @@ function escapes(identifier: NodeRecord): boolean {
   return false;
 }
 
-export const requireUsingRule: YagniRule = defineYagniRule({
-  name: 'require-using',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [],
-    docs: { description: 'Require `using` / `await using` for resources, leases and permits.' },
-    messages: messagesOf('require-using'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let matcher: HandleMatcher | undefined;
+export const requireUsingRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'require-using',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      docs: { description: 'Require `using` / `await using` for resources, leases and permits.' },
+      messages: messagesOf('require-using'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let matcher: HandleMatcher | undefined;
 
-    const keywordOf = (init: unknown): Keyword | undefined => {
-      const kind = matcher?.acquisitionKind(init);
-      if (kind === undefined) return undefined;
-      return kind === 'permit' ? 'using' : 'await using';
-    };
+      const keywordOf = (init: unknown): Keyword | undefined => {
+        const kind = matcher?.acquisitionKind(init);
+        if (kind === undefined) return undefined;
+        return kind === 'permit' ? 'using' : 'await using';
+      };
 
-    const handleEscapes = (declarator: NodeRecord): boolean =>
-      declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
-        variable.references.some((reference) => {
-          const identifier = asRecord(reference.identifier);
-          return identifier !== declarator['id'] && escapes(identifier);
-        }),
-      );
+      const handleEscapes = (declarator: NodeRecord): boolean =>
+        declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
+          variable.references.some((reference) => {
+            const identifier = asRecord(reference.identifier);
+            return identifier !== declarator['id'] && escapes(identifier);
+          }),
+        );
 
-    const isFixable = (declarators: readonly NodeRecord[]): boolean => {
-      const [declarator] = declarators;
-      const id = declarator?.['id'];
-      return (
-        declarators.length === 1 &&
-        isRecord(id) &&
-        id['type'] === 'Identifier' &&
-        declarator !== undefined &&
-        !handleEscapes(declarator)
-      );
-    };
+      const isFixable = (declarators: readonly NodeRecord[]): boolean => {
+        const [declarator] = declarators;
+        const id = declarator?.['id'];
+        return (
+          declarators.length === 1 &&
+          isRecord(id) &&
+          id['type'] === 'Identifier' &&
+          declarator !== undefined &&
+          !handleEscapes(declarator)
+        );
+      };
 
-    return {
-      Program(program: Node): void {
-        matcher = createHandleMatcher(context, asRecord(program));
-      },
-      VariableDeclaration(node: Node): void {
-        const declaration = asRecord(node);
-        const kind = declaration['kind'];
-        if (kind !== 'const' && kind !== 'let' && kind !== 'var') return;
-        const declarators = nodesOf(declaration['declarations']);
-        const keywords = declarators.map((declarator) => keywordOf(declarator['init']));
-        if (keywords.every((keyword) => keyword === undefined)) return;
-        const keyword = keywords[0];
-        const fixable = kind === 'const' && keyword !== undefined && isFixable(declarators);
-        const [start] = rangeOf(declaration);
-        context.report({
-          node,
-          messageId: 'requireUsing',
-          ...(fixable
-            ? {
-                fix: (fixer: Fixer) =>
-                  fixer.replaceTextRange([start, start + 'const'.length], keyword),
-              }
-            : {}),
-        });
-      },
-    };
-  },
-});
+      return {
+        Program(program: Node): void {
+          matcher = createHandleMatcher(context, asRecord(program));
+        },
+        VariableDeclaration(node: Node): void {
+          const declaration = asRecord(node);
+          const kind = declaration['kind'];
+          if (kind !== 'const' && kind !== 'let' && kind !== 'var') return;
+          const declarators = nodesOf(declaration['declarations']);
+          const keywords = declarators.map((declarator) => keywordOf(declarator['init']));
+          if (keywords.every((keyword) => keyword === undefined)) return;
+          const keyword = keywords[0];
+          const fixable = kind === 'const' && keyword !== undefined && isFixable(declarators);
+          const [start] = rangeOf(declaration);
+          context.report({
+            node,
+            messageId: 'requireUsing',
+            ...(fixable
+              ? {
+                  fix: (fixer: Fixer) =>
+                    fixer.replaceTextRange([start, start + 'const'.length], keyword),
+                }
+              : {}),
+          });
+        },
+      };
+    },
+  }),
+);

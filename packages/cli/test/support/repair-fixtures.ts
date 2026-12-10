@@ -21,13 +21,10 @@ export function parseErrors(text: string): readonly string[] {
   return (out.diagnostics ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
 
-export const NOT_DECLARED_ERROR = (name: string): string =>
-  `Argument of type 'Op<string, ${name}, {}>' is not assignable to parameter of type '"use: error not declared: ${name}"'.`;
-
 export function locate(text: string, needle: string): { line: number; column: number } {
   const index = text.indexOf(needle);
   const before = text.slice(0, index).split('\n');
-  return { line: before.length, column: (before[before.length - 1] ?? '').length + 1 };
+  return { line: before.length, column: (before.at(-1) ?? '').length + 1 };
 }
 
 export function diagnostic(
@@ -42,7 +39,7 @@ export function diagnostic(
 export function scriptedTsc(outputs: readonly string[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
-    run: (command, args): Promise<ExecResult> => {
+    run: async (command, args): Promise<ExecResult> => {
       calls.push([command, ...args]);
       const stdout = outputs[Math.min(calls.length - 1, outputs.length - 1)] ?? '';
       return Promise.resolve({ code: stdout === '' ? 0 : 2, stdout, stderr: '' });

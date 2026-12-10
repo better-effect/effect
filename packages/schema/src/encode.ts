@@ -1,9 +1,9 @@
-import { op } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { guarded } from './airlocks/guard.ts';
-import { refuseNoEncode } from './airlocks/refuse.ts';
 import { encodedByZod } from './airlocks/zod.ts';
 import { assertStandard, parseError } from './internal.ts';
+import { NO_ENCODE_MESSAGE } from './messages.ts';
 import type { ParseError } from './parse-error.ts';
 import type { InferInput, InferOutput, StandardSchema } from './types.ts';
 
@@ -43,7 +43,7 @@ export function encode<S extends StandardSchema>(
   const own = encoderOf(schema);
   const viaZod = own === undefined && schema['~standard'].vendor === 'zod';
   if (own === undefined && !viaZod) {
-    return refuseNoEncode();
+    return panic(new TypeError(NO_ENCODE_MESSAGE));
   }
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {
