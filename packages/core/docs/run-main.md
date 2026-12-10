@@ -48,7 +48,7 @@ A throw in `onShutdown` or in a disposal makes the result a defect. The next ste
 
 The example switches on `name`, not on the failure. TypeScript does not narrow an object type that is not a union, so `failure satisfies never` does not compile for an op with one failure. The `name` form compiles for one failure and for many. It fails to compile when a failure has no case.
 
-```ts
+```ts exit=78
 import { NamedError, op, runMain } from '@better-effect/core';
 
 class ConfigInvalid extends NamedError('ConfigInvalid')<{ readonly path: string }> {}

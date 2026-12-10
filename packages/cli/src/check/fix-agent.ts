@@ -3,7 +3,7 @@ import type { HarnessName, PolishHarness } from '../polish.ts';
 import { resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
-import type { CheckResult, ProjectInfo } from '../types.ts';
+import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
 import type { CheckFixHooks } from './fix.ts';
 import { commitFiles, gitRun } from './fix-agent-git.ts';
 import { runAgentStep, scopedCheck } from './fix-agent-loop.ts';
@@ -190,10 +190,14 @@ export function scopedCount(result: CheckResult, scope: readonly string[]): numb
   return result.findings.filter((entry) => isInScope(entry.file, scope)).length;
 }
 
-export function dogfoodLine(steps: FixSteps, left: number): string {
+export function dogfoodLine(
+  steps: FixSteps,
+  left: number,
+  presets: readonly CheckPreset[],
+): string {
   const byTool = steps.findings - steps.afterStepOne;
   const byAgent = steps.afterStepOne - left;
-  return `check --fix: DOGFOOD findings=${String(steps.findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)}`;
+  return `check --fix: DOGFOOD findings=${String(steps.findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)} presets=${presets.join('+')}`;
 }
 
 const refused = (refusal: string): FixSteps => ({
