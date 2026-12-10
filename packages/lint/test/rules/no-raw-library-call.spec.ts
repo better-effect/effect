@@ -50,7 +50,7 @@ function invalid1(
   name: string,
   head: readonly string[],
   body: readonly string[],
-  errors: ReadonlyArray<readonly [number, number]>,
+  errors: readonly (readonly [number, number])[],
   options?: unknown[],
 ): InvalidCase {
   return {
@@ -323,7 +323,7 @@ const reported = (name: string, code: string): InvalidCase => ({
 
 const COUNT = "import { count } from 'sync-helpers';";
 
-const CONSUMED: ReadonlyArray<readonly [label: string, body: string]> = [
+const CONSUMED: readonly (readonly [label: string, body: string])[] = [
   ['returned', 'op()(async () => {\n  return count();\n});'],
   ['an arrow body', 'op()(async () => count());'],
 ];

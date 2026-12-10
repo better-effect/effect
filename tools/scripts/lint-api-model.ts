@@ -16,7 +16,7 @@ export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
-export const METADATA_EXPORT: RegExp = /\.json$/;
+export const METADATA_EXPORT = /\.json$/;
 
 export const RULE_PREFIX = 'lint:api/';
 

@@ -26,14 +26,15 @@ function expectRange(make: () => unknown, message: string): void {
   expect(make).toThrow(message);
 }
 
-const ABORTED_OPTIONS: ReadonlyArray<readonly [string, { readonly times?: number }]> = [
+const ABORTED_OPTIONS: readonly (readonly [string, { readonly times?: number }])[] = [
   ['the default options', {}],
   ['times 0', { times: 0 }],
 ];
 
-const FAILING_CALLBACKS: ReadonlyArray<
-  readonly [string, (classify: (thrown: unknown) => Failure, broken: Error) => Airlock<Failure>]
-> = [
+const FAILING_CALLBACKS: readonly (readonly [
+  string,
+  (classify: (thrown: unknown) => Failure, broken: Error) => Airlock<Failure>,
+])[] = [
   [
     'a predicate that throws',
     (classify, broken) => airlock({ classify, retryOnError: () => throwNow(broken) }),

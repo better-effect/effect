@@ -80,9 +80,13 @@ const decodeLike = (
     return Promise.resolve(options.validValue ?? input);
   });
 
-type Fallbacks = { fallback: string };
+interface Fallbacks {
+  fallback: string;
+}
 
-type Defaults = { defaults: Fallbacks };
+interface Defaults {
+  defaults: Fallbacks;
+}
 
 const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   op<{ deps: Defaults }>('lookupDefault')(async ({ deps }) =>
@@ -90,7 +94,7 @@ const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   );
 
 describe('core/recover', () => {
-  const dispatch: ReadonlyArray<readonly [string, FailA | FailB, number, 'FailA' | 'FailB']> = [
+  const dispatch: readonly (readonly [string, FailA | FailB, number, 'FailA' | 'FailB'])[] = [
     ['FailA', new FailA({ n: 10 }), 1, 'FailA'],
     ['FailB', new FailB({ n: 20 }), 2, 'FailB'],
   ];

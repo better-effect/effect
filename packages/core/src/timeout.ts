@@ -29,7 +29,10 @@ export const INVALID_TIMEOUT_MESSAGE = 'timeout needs a limit of 0 or more milli
 
 type Outcome = Result<unknown, unknown>;
 type Ending = Exclude<Outcome, Ok<unknown>>;
-type Racing = { expired: boolean; work: Task<Outcome, unknown> | undefined };
+interface Racing {
+  expired: boolean;
+  work: Task<Outcome, unknown> | undefined;
+}
 
 function lostWith(outcome: Ending, expiry: TimeoutLimitError): readonly unknown[] {
   const lost = outcome.errors ?? [];
@@ -56,13 +59,13 @@ function endsWithDefect(
   return endWith(ctx, [{ kind: 'defect', value }]);
 }
 
-type Expired = {
+interface Expired {
   readonly expiry: TimeoutLimitError;
   readonly caller: AbortSignal;
   readonly options: TimeoutOptions<RunnableOp> | undefined;
   readonly deps: unknown;
   readonly ctx: RunContext | undefined;
-};
+}
 
 async function afterDeadline(
   outcome: Outcome,

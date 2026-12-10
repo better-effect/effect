@@ -20,7 +20,9 @@ async function kernelSignal(): Promise<AbortSignal> {
   return seen.promise;
 }
 
-type Wiring = { readonly tag: string };
+interface Wiring {
+  readonly tag: string;
+}
 
 interface Row {
   readonly name: string;

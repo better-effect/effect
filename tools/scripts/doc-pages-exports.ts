@@ -29,7 +29,7 @@ const NODE_MODULES = 'node_modules';
 const POSIX_SEPARATOR = '/';
 const FIRST_LINE = 1;
 
-class EntryReadError extends NamedError('EntryReadError')<{ readonly message: string }> {}
+export class EntryReadError extends NamedError('EntryReadError')<{ readonly message: string }> {}
 
 interface Located {
   readonly file: string;
@@ -271,7 +271,12 @@ function exportsOf(checker: ts.TypeChecker, entry: ts.SourceFile): readonly ts.S
 }
 
 export function readPageSpecs(packageDir: string, entryFile: string): EntryRead {
-  const program = ts.createProgram([entryFile], PAGE_COMPILER_OPTIONS);
+  const first = ts.createProgram([entryFile], PAGE_COMPILER_OPTIONS);
+  const outside = first
+    .getSourceFiles()
+    .filter((file) => !file.isDeclarationFile && first.isSourceFileFromExternalLibrary(file))
+    .map((file) => file.fileName);
+  const program = ts.createProgram([entryFile, ...outside], PAGE_COMPILER_OPTIONS);
   const entry = program.getSourceFile(entryFile);
   if (entry === undefined) {
     return panic(

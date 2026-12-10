@@ -75,11 +75,11 @@ async function startSettled<A, E>(target: Op<A, E>, controller: AbortController)
 
 describe('core/shield', () => {
   const failureX = new Error('x-source');
-  const transparentRows: ReadonlyArray<{
+  const transparentRows: readonly {
     readonly name: string;
     readonly source: () => Op<unknown, string>;
     readonly expected: Result<unknown, string>;
-  }> = [
+  }[] = [
     {
       name: 'returns 7',
       source: () => returning(7),

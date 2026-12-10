@@ -26,7 +26,11 @@ export type ParsedBenchArgs =
 const RUNS_MESSAGE = 'Option --runs needs a whole number of at least 1.';
 const ENTRY_MESSAGE = 'Option --entry needs a source file path, for example --entry src/app.ts.';
 
-type ArgState = { runs: number; gate: boolean; entry: string | undefined };
+interface ArgState {
+  runs: number;
+  gate: boolean;
+  entry: string | undefined;
+}
 
 function readBenchArg(
   args: readonly string[],
