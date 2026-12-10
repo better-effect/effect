@@ -9,9 +9,9 @@ import { scopeAt } from '../kit/node-guards.ts';
 
 const GENERIC_ERROR_NAME = 'Error';
 
-const TYPE_DEFINITION: string = 'Type';
+const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
 
-const bindsValue = (definition: Definition): boolean => definition.type !== TYPE_DEFINITION;
+const bindsValue = (definition: Definition): boolean => !TYPE_DEFINITIONS.has(definition.type);
 
 function referenceTo(identifier: unknown, innermost: Scope | null): Reference | undefined {
   for (let scope: Scope | null = innermost; scope !== null; scope = scope.upper) {

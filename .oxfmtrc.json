@@ -15,6 +15,7 @@
     "packages/*/etc/*.api.md",
     "/tools/tsconfig.lib.json",
     "/packages/*/tsconfig.lib.json",
+    "packages/*/docs/*.md",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",

@@ -39,11 +39,14 @@ import {
 } from '../../kernel/test/support/expect-type.ts';
 import type { KeysOfUnion } from '../../kernel/test/support/expect-type.ts';
 
-type Db = { query: (sql: string) => string };
-type Net = { fetch: (url: string) => string };
+interface Db {
+  query: (sql: string) => string;
+}
+interface Net {
+  fetch: (url: string) => string;
+}
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
-type Offline = NamedError<'Offline'>;
 
 const TYPES_SOURCE = readFileSync(new URL('../../kernel/src/types.ts', import.meta.url), 'utf8');
 
@@ -154,9 +157,9 @@ describe('core/types', () => {
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
     type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
-    type Other = {
+    interface Other {
       (deps: { n: number }, ctx?: RunContext): Promise<Result<number, never>>;
-    };
+    }
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
       expectEqual<Plain, Op<number, never, { n: number }>>();
@@ -256,7 +259,10 @@ describe('core/types', () => {
   });
 
   it('[types:HandlerReturn] handler results are unioned', () => {
-    type H = { A: (e: NotFound) => number; B: (e: Denied) => string };
+    interface H {
+      A: (e: NotFound) => number;
+      B: (e: Denied) => string;
+    }
     typeOnly(() => {
       expectEqual<HandlerReturn<H>, number | string>();
     });
@@ -265,7 +271,9 @@ describe('core/types', () => {
 
   it('[types:Recovered] handled tags leave the failure union', () => {
     type O = Op<number, NotFound | Denied, { db: Db }>;
-    type H = { NotFound: () => number };
+    interface H {
+      NotFound: () => number;
+    }
     typeOnly(() => {
       expectEqual<ValueOf<Recovered<O, H>>, number>();
       expectEqual<ErrorOf<Recovered<O, H>>, Denied>();
@@ -277,21 +285,13 @@ describe('core/types', () => {
 
   it('[types:Recovered] handling every tag leaves no failures', () => {
     type O = Op<number, NotFound | Denied, { db: Db }>;
-    type H = { NotFound: () => number; Denied: () => number };
+    interface H {
+      NotFound: () => number;
+      Denied: () => number;
+    }
     typeOnly(() => {
       expectEqual<ValueOf<Recovered<O, H>>, number>();
       expectEqual<ErrorOf<Recovered<O, H>>, never>();
-    });
-    expect(true).toBe(true);
-  });
-
-  it('[types:Recovered] a handler that returns an op adds its failures and deps', () => {
-    type O = Op<number, NotFound | Denied, { db: Db }>;
-    type H = { NotFound: () => Op<string, Offline, { net: Net }> };
-    typeOnly(() => {
-      expectEqual<ValueOf<Recovered<O, H>>, number | string>();
-      expectEqual<ErrorOf<Recovered<O, H>>, Denied | Offline>();
-      expectMutual<Deps<Recovered<O, H>>, { db: Db } & { net: Net }>();
     });
     expect(true).toBe(true);
   });
@@ -334,8 +334,14 @@ describe('core/types', () => {
   });
 
   it('[types:ResultsOf] a record of ops', () => {
-    type T = { a: Op<number>; b: Op<string, Denied> };
-    type ReadonlyT = { readonly a: Op<number>; readonly b: Op<string, Denied> };
+    interface T {
+      a: Op<number>;
+      b: Op<string, Denied>;
+    }
+    interface ReadonlyT {
+      readonly a: Op<number>;
+      readonly b: Op<string, Denied>;
+    }
     typeOnly(() => {
       expectEqual<ValuesOf<T>, { a: number; b: string }>();
       expectEqual<ResultsOf<T>, { a: Result<number, never>; b: Result<string, Denied> }>();

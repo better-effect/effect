@@ -19,7 +19,10 @@ import type { Bindings, PlainDeps } from './layers.ts';
 import { layerValueText } from './layer-maps.ts';
 import { programOf, runtimeUseEdits } from './runtime-uses.ts';
 
-type RuntimeFix = { readonly range: readonly [number, number]; readonly text: string };
+interface RuntimeFix {
+  readonly range: readonly [number, number];
+  readonly text: string;
+}
 
 function managedLayerText(
   sourceCode: SourceCode,

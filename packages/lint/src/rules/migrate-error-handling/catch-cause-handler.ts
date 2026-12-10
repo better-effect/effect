@@ -54,7 +54,10 @@ export function guardOf(
 
 export type Variable = ReturnType<SourceCode['getDeclaredVariables']>[number];
 
-export type Guard = { readonly test: NodeRecord; readonly rethrow: NodeRecord };
+export interface Guard {
+  readonly test: NodeRecord;
+  readonly rethrow: NodeRecord;
+}
 
 export interface ParsedCatch {
   readonly operand: NodeRecord;
