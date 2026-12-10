@@ -17,9 +17,9 @@
  *
  * Pass 4, 30 Nov 2026 (DL-61):
  * - `wire(map, { eager: true })` starts the build at once, for long-running servers (Q-P3-24 closed).
- * - A failed build is not kept: the next run builds again. Option `retryFailedBuild`, default
- *   `true`; `false` keeps the failed result, which is what Effect does and what the migration
- *   writes (Q-P3-30 closed; deviation DV-34).
+ * - A failed build is not kept: the next run builds again. Option `onBuildFailure`, default
+ *   `'retry'`; `'keep'` keeps the failed result, which is what Effect does and what the migration
+ *   writes; another value is a `TypeError` at the call (Q-P3-30 closed; deviation DV-34).
  * - `lazy` and `keyed` factories have typed build failures too, declared like a `wire` factory's,
  *   through `FactoryContext<E>` (Q-P3-35 closed). A `lazy` handle is therefore an op, as a wiring is.
  * - Core scopes register no cleanup (Q-P3-29 closed): resources use `await using`.
@@ -41,7 +41,7 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
  * - `keyedIdleTtlMs`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
  * - `lazyIdleTtlMs`: `Infinity`, a `lazy` value lives as long as the handle (B-05).
  * - `eager`: `false`, a wiring builds on first use (DL-32; `true` for servers, DL-61).
- * - `retryFailedBuild`: `true`, a failed build is not kept (DL-61).
+ * - `onBuildFailure`: `'retry'`, a failed build is not kept (DL-61).
  */
 export declare const WIRE_DEFAULTS: {
   readonly backgroundCapacity: 1000;
@@ -51,7 +51,7 @@ export declare const WIRE_DEFAULTS: {
   readonly keyedIdleTtlMs: 0;
   readonly lazyIdleTtlMs: number;
   readonly eager: false;
-  readonly retryFailedBuild: true;
+  readonly onBuildFailure: 'retry';
 };
 
 /** Where errors of background work go: disposal of idle values, abandoned builds, background tasks. */
@@ -135,14 +135,15 @@ export interface WireOptions {
    */
   readonly eager?: boolean;
   /**
-   * What happens after a failed build (typed failure or defect). `true` (default,
-   * `WIRE_DEFAULTS.retryFailedBuild`): nothing is kept and the next run builds again. `false`:
+   * What happens after a failed build (typed failure or defect). `'retry'` (default,
+   * `WIRE_DEFAULTS.onBuildFailure`): nothing is kept and the next run builds again. `'keep'`:
    * the failed result is kept and every later run gets the same failure or defect, without
    * running a factory, until the wiring is disposed. Effect keeps a failed build, so code
-   * migrated from Effect is written with `retryFailedBuild: false` (DL-56, DV-34).
-   * A build that was abandoned (every caller left) is never kept.
+   * migrated from Effect is written with `onBuildFailure: 'keep'` (DL-56, DV-34).
+   * A build that was abandoned (every caller left) is never kept. Any other value is a
+   * `TypeError` at the call to `wire` (DL-388).
    */
-  readonly retryFailedBuild?: boolean;
+  readonly onBuildFailure?: 'retry' | 'keep';
   /**
    * One span per factory build: the build runs as `traced('wire.build <key>', …)` from
    * `@better-effect/opentelemetry` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
@@ -196,7 +197,7 @@ export type WiredDeps<F> = Wired<F>;
  * runs get the same deps object without building. `E` is the union of the factories' typed
  * failures (`BuildError<F>`).
  *
- * Q-P3-30 decided 30 Nov (DL-61): a failed build is not kept (`retryFailedBuild`, default `true`).
+ * Q-P3-30 decided 30 Nov (DL-61): a failed build is not kept (`onBuildFailure`, default `'retry'`).
  * ⚑ Q-API-wire-10 (open): the call form. The handle is an op plus `AsyncDisposable` here; DL-32
  *   and DL-61 fix the behaviour (lazy or eager, shared, parallel, typed failures, reverse close),
  *   not this shape.
@@ -236,8 +237,8 @@ export type WireResult<F> = [BadInputs<F> | Extract<keyof F, "background">] exte
  *   `{ kind: "failure", error }`. A factory that throws ends the build with a defect (the thrown value).
  *   Either way the other builds are aborted through their signal and not awaited, values already
  *   built are disposed before the build ends, values that arrive later are disposed when they
- *   arrive, and nothing is cached: the next run builds again (B-05; DL-61 `retryFailedBuild`,
- *   default `true`; with `false` the failed result is kept instead).
+ *   arrive, and nothing is cached: the next run builds again (B-05; DL-61 `onBuildFailure`,
+ *   default `'retry'`; with `'keep'` the failed result is kept instead).
  * - Cleanup: a value that is `AsyncDisposable` or `Disposable` is disposed when the wiring is
  *   disposed, each once, in reverse order of build completion (⚑ D-40 / Q-U-P02-34). Background
  *   tasks are drained first. Disposing a wiring that never built disposes nothing.
@@ -263,11 +264,11 @@ export type Lease<T> = Resource<T>;
 /** Options shared by `lazy` and `keyed`. */
 export interface HandleOptions {
   /**
-   * After a failed build: `true` (default) builds again on the next use; `false` keeps the
+   * After a failed build: `'retry'` (default) builds again on the next use; `'keep'` keeps the
    * failure. Decided 1 Dec on `lazy` and `keyed` too (DL-93, Q-P3-43, Q-API-wire-13); code
-   * migrated from Effect is written with `false`, marked `@deprecated` (DL-121).
+   * migrated from Effect is written with `'keep'`, marked `@deprecated` (DL-121).
    */
-  readonly retryFailedBuild?: boolean;
+  readonly onBuildFailure?: 'retry' | 'keep';
   /** Clock for idle and TTL timers (a `fakeClock` in tests). Default: the real clock (⚑ Q-P03-05). */
   readonly clock?: Clock;
   /** Reporter for errors of background disposal (⚑ D-40 / Q-B-coreconc03-06). */
