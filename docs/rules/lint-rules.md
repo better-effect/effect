@@ -623,7 +623,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-floating-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
   - Fix: Await it, return it, or hand it to a scope; start a program with runMain from @better-effect/core
@@ -699,7 +699,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-leaky-failure-body
 
-Severity: warn. Autofix: none. Presets: strict, typed.
+Severity: warn. Autofix: none. Presets: strict, strict-type-checked.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks the public fields
@@ -724,7 +724,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-misused-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is passed where a plain value or a synchronous callback is expected
   - Fix: Await the promise first, or pass a synchronous callback
@@ -778,7 +778,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-orphan-promise
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)
   - Fix: Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it
@@ -845,7 +845,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-retry-if
 
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - `retryIf` decides on the returned value, but the types show this predicate takes the error
   - Fix: Rename the key to `retryOnError`
@@ -890,7 +890,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-tag-on-data
 
-Severity: warn. Autofix: none. Presets: strict, typed.
+Severity: warn. Autofix: none. Presets: strict, strict-type-checked.
 
 - A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`
   - Fix: use a `kind` field for data unions
@@ -949,7 +949,7 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 ## no-undeclared-use
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - use: error not declared: {{name}}
   - Fix: declare it in the op's spec
@@ -983,7 +983,7 @@ Severity: warn. Autofix: editor suggestion. Presets: strict.
 
 ## no-unmapped-failure
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check
   - Fix: remove the cast and add the missing tag entry
