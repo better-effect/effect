@@ -3,6 +3,7 @@ import { panic } from './panic.ts';
 
 export interface NamedError<Tag extends string> extends Error {
   readonly name: Tag;
+  // eslint-disable-next-line @typescript-eslint/method-signature-style -- a property here makes a subclass toJSON() method fail with TS2425 (DL-384)
   toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
 }
 export interface NamedErrorConstructor<Tag extends string> {
