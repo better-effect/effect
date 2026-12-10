@@ -92,7 +92,7 @@ export function exportListsOf(
   const lists = new Map<string, Set<string>>();
   for (const report of reports) {
     const names = lists.get(report.entry.pkg ?? '') ?? new Set<string>();
-    report.rows.forEach((row) => names.add(row.name));
+    for (const row of report.rows) names.add(row.name);
     lists.set(report.entry.pkg ?? '', names);
   }
   return lists;

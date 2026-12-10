@@ -32,12 +32,12 @@ export async function startFakeUpstreams(latencyMs: number): Promise<FakeUpstrea
       resolve({
         url: `http://127.0.0.1:${String(address.port)}`,
         [Symbol.asyncDispose]: async () => {
-          await new Promise<void>((done) => {
-            server.close(() => {
-              done();
-            });
-            server.closeAllConnections();
+          const closed = Promise.withResolvers<undefined>();
+          server.close(() => {
+            closed.resolve(undefined);
           });
+          server.closeAllConnections();
+          await closed.promise;
           await Promise.allSettled(answering);
         },
       });

@@ -22,7 +22,6 @@ export interface SiteReport {
 export interface BodyPlan {
   readonly edits: readonly Edit[];
   readonly sites: ReadonlyMap<NodeRecord, SiteReport>;
-
   readonly owner: NodeRecord | undefined;
 }
 
@@ -78,11 +77,8 @@ function siteOf(statement: NodeRecord, bindings: Bindings, useName: string): Sit
 interface PlanState {
   readonly edits: Edit[];
   readonly sites: Map<NodeRecord, SiteReport>;
-
   readonly bound: Set<string>;
-
   readonly useName: string;
-
   readonly taken: ReadonlySet<string>;
   owner: NodeRecord | undefined;
   finalizers: number;
@@ -106,10 +102,10 @@ function acquireStatement(
   state: PlanState,
   binding: string,
   acquireText: string,
-  releaseBody: string,
+  releaseSource: string,
 ): string {
   state.bound.add(binding);
-  return `await using ${binding} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseBody}));`;
+  return `await using ${binding} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${acquireText}, ${releaseSource}));`;
 }
 
 function finalizerStatement(
@@ -117,7 +113,7 @@ function finalizerStatement(
   filename: string,
   state: PlanState,
   site: Site,
-  releaseBody: string,
+  releaseSource: string,
 ): string {
   state.finalizers += 1;
   let name =
@@ -128,7 +124,7 @@ function finalizerStatement(
   }
   const line = sourceCode.text.slice(0, rangeOf(site.statement)[0]).split('\n').length;
   const noop = `${emittedName(sourceCode, 'op')}(${quoteOpName(siteNameOf(filename, line))})(async () => undefined)`;
-  return `await using ${name} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseBody}));`;
+  return `await using ${name} = await ${state.useName}(${emittedName(sourceCode, 'resource')}(${noop}, ${releaseSource}));`;
 }
 
 function siteArguments(site: Site): {
@@ -190,7 +186,7 @@ export function planBody(
   filename: string,
 ): BodyPlan {
   const block = fn['body'];
-  const statements = isRecord(block) && Array.isArray(block['body']) ? nodesOf(block['body']) : [];
+  const statements = isRecord(block) ? nodesOf(block['body']) : [];
   const state: PlanState = {
     edits: [],
     sites: new Map(),
@@ -212,15 +208,9 @@ export function spanFix(
   sourceCode: SourceCode,
   edits: readonly Edit[],
 ): { readonly range: readonly [number, number]; readonly text: string } | undefined {
-  const first = edits.reduce<number | undefined>(
-    (low, edit) => (low === undefined ? edit.range[0] : Math.min(low, edit.range[0])),
-    undefined,
-  );
-  const last = edits.reduce<number | undefined>(
-    (high, edit) => (high === undefined ? edit.range[1] : Math.max(high, edit.range[1])),
-    undefined,
-  );
-  if (first === undefined || last === undefined) return undefined;
+  if (edits.length === 0) return undefined;
+  const first = Math.min(...edits.map((edit) => edit.range[0]));
+  const last = Math.max(...edits.map((edit) => edit.range[1]));
   return { range: [first, last], text: applyEdits(sourceCode, [first, last], edits) };
 }
 

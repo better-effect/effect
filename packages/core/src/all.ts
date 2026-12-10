@@ -130,9 +130,9 @@ function shapeOf(
     return values;
   }
   const shaped: Record<PropertyKey, unknown> = {};
-  keys.forEach((key, i) => {
+  for (const [i, key] of keys.entries()) {
     shaped[key] = values[i];
-  });
+  }
   return shaped;
 }
 

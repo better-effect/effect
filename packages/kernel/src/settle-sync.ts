@@ -6,7 +6,7 @@ export function settleSync<A>(
 ): Ok<A> | { readonly kind: 'defect'; readonly defect: unknown } {
   try {
     return ok(call());
-  } catch (thrown) {
-    return { kind: 'defect', defect: thrown };
+  } catch (error) {
+    return { kind: 'defect', defect: error };
   }
 }

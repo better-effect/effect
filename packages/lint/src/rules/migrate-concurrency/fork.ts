@@ -235,7 +235,7 @@ function rewrittenBody(
 ): { readonly start: number; readonly end: number; readonly text: string } | undefined {
   const { holder, statements } = site;
   const start = rangeOf(holder.statement)[0];
-  const lastStatement = statements[statements.length - 1] ?? holder.statement;
+  const lastStatement = statements.at(-1) ?? holder.statement;
   const end = rangeOf(lastStatement)[1];
   const ordered = [...edits].toSorted(
     (leftEdit, rightEdit) => leftEdit.range[0] - rightEdit.range[0],

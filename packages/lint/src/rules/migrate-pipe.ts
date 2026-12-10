@@ -212,7 +212,7 @@ function nest(
     const headEnd = isRecord(typeArgs) ? rangeOf(typeArgs)[1] : rangeOf(callee)[1];
     const head = text.slice(rangeOf(operator)[0], headEnd);
     const first = args[0];
-    const last = args[args.length - 1];
+    const last = args.at(-1);
     const tail =
       first === undefined || last === undefined
         ? ''

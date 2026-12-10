@@ -59,9 +59,9 @@ export async function recordRejection<Value>(
 ): Promise<Value> {
   try {
     return await pending;
-  } catch (thrown) {
-    record(thrown);
-    return panic(thrown);
+  } catch (error) {
+    record(error);
+    return panic(error);
   }
 }
 
@@ -74,9 +74,9 @@ export async function afterSettled<Value>(
       record();
       return value;
     },
-    (reason: unknown) => {
+    (error: unknown) => {
       record();
-      return panic(reason);
+      return panic(error);
     },
   );
   void noted.catch(() => undefined);

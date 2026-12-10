@@ -64,7 +64,7 @@ function readAnnotation(text: string, run: readonly ChainLink[]): Annotation | u
       return undefined;
     }
   }
-  const last = run[run.length - 1];
+  const last = run.at(-1);
   return last === undefined ? undefined : { message, missing, last };
 }
 

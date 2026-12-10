@@ -55,7 +55,7 @@ export function blockEdit(
     const [start, end] = rangeOf(placed);
     return { start, end, text: block };
   }
-  const last = declarations[declarations.length - 1];
+  const last = declarations.at(-1);
   if (last !== undefined) {
     const end = rangeOf(last)[1];
     return { start: end, end, text: `${eol}${block}` };
@@ -73,7 +73,7 @@ export function mergeEditsOf(
   for (const [declaration, names] of mergeGroups) {
     const specifiers = specifiersOf(declaration);
     const first = specifiers[0];
-    const last = specifiers[specifiers.length - 1];
+    const last = specifiers.at(-1);
     if (first === undefined || last === undefined) continue;
     const texts = [
       ...specifiers.map((specifier) => sourceCode.getText(asNode(specifier))),
@@ -105,7 +105,7 @@ function fullRemovalEdit(
 function partialRemovalEdit(sourceCode: SourceCode, entry: DeadDeclaration): Edit | undefined {
   const live = entry.specifiers.filter((specifier) => !entry.dead.includes(specifier));
   const first = entry.specifiers[0];
-  const last = entry.specifiers[entry.specifiers.length - 1];
+  const last = entry.specifiers.at(-1);
   if (first === undefined || last === undefined) return undefined;
   return {
     start: rangeOf(first)[0],
