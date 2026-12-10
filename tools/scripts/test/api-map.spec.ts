@@ -234,14 +234,14 @@ describe('generate', () => {
   it('[AM-12] a spec with no exports has no kind tables (edge)', async () => {
     workspace();
     write(`${SPECS}/beta.d.ts`, 'export {};\n');
-    const beta = valueOf(await generate(root, map)).get('beta.md') ?? '';
-    expect(beta).toContain('Built 0, missing 0, extra 0.');
-    expect(beta).not.toContain('## ');
+    const betaPage = valueOf(await generate(root, map)).get('beta.md') ?? '';
+    expect(betaPage).toContain('Built 0, missing 0, extra 0.');
+    expect(betaPage).not.toContain('## ');
   });
 
-  it('[AM-09] a spec without a package is "no package yet"; adapters are recipe drafts', async () => {
+  it('[AM-09] a spec without a package is listed as a recipe draft', async () => {
     workspace();
-    write(`${SPECS}/adapter-x.d.ts`, 'export declare const x: number;\n');
+    write(`${SPECS}/recipe-x.d.ts`, 'export declare const x: number;\n');
     const readme = valueOf(await generate(root, map)).get('README.md') ?? '';
     expect(readme).toContain('| [beta](beta.md) |  | no package yet | 0 | 1 | 0 |');
     expect(readme).toContain('no package yet (recipe draft, DL-05)');
@@ -303,8 +303,8 @@ describe('generate', () => {
       messageOf(await generate(root, [...map, { key: 'ghost', spec: 'ghost.d.ts' }])),
     ).toContain('ghost.d.ts not found');
     expect(
-      valueOf(discoverEntries(['adapter-q.d.ts', 'alpha.d.ts'], map)).map((e) => e.key),
-    ).toStrictEqual(['adapter-q', 'alpha', 'beta']);
+      valueOf(discoverEntries(['recipe-q.d.ts', 'alpha.d.ts'], map)).map((e) => e.key),
+    ).toStrictEqual(['alpha', 'beta', 'recipe-q']);
   });
 });
 
@@ -337,8 +337,29 @@ it('[AM-11] main writes README.md and a file per spec on a complete workspace', 
   ]) {
     write(`${SPECS}/${name}.d.ts`, 'export {};\n');
   }
+  write(
+    `${SPECS}/recipe-x.d.ts`,
+    [
+      'export declare const answer: number;',
+      'export declare function read(): string;',
+      'export type Mode = "ready";',
+      '',
+    ].join('\n'),
+  );
   expect(await main(['--root', root], '/')).toBe(0);
-  expect(readFileSync(path.join(root, 'docs/api-map/README.md'), 'utf8')).toContain('# API map');
+  const readme = readFileSync(path.join(root, 'docs/api-map/README.md'), 'utf8');
+  expect(readme).toContain('# API map');
+  expect(readme).toContain('| Spec | Package entry | State | Built | Missing | Draft | Extra |');
+  expect(readme).toContain(
+    '| [recipe-x](recipe-x.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 3 | 0 |',
+  );
+  expect(readme).toContain(
+    '| [core](core.md) | `@better-effect/core` `.` | package @better-effect/core not found in packages/ | 0 | 0 | 0 | 0 |',
+  );
+  expect(readme).toContain('| **total** | | | 0 | 0 | 3 | 0 |');
+  expect(readme).toContain(
+    '- draft: a recipe spec with no package; its exports are not counted as missing.',
+  );
   expect(readFileSync(path.join(root, 'docs/api-map/core.md'), 'utf8')).toContain(
     'Built 0, missing 0, extra 0.',
   );

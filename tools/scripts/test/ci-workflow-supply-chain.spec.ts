@@ -86,8 +86,8 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     const clone = 'git clone https://example.invalid/reference.git ai-plans/upstream/effect-src';
     const checkout = `git -C ai-plans/upstream/effect-src checkout ${OTHER_SHA}`;
     const gate = sampleStep('gate', [TOOLS_COMMAND]);
-    const timelineOf = (...steps: readonly (readonly string[])[]): readonly string[] =>
-      fetchTimeline(stepsOf(sampleJob(steps)));
+    const timelineOf = (...lists: readonly (readonly string[])[]): readonly string[] =>
+      fetchTimeline(stepsOf(sampleJob(lists)));
     expect(timelineOf(sampleStep('fetch', [`${clone} && ${checkout}`]), gate)).toStrictEqual(
       FETCH_ORDER,
     );
