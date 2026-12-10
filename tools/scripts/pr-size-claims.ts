@@ -1,12 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
+import { gitBytesSync, SHORT_SHA_LENGTH } from './airlocks/git.ts';
 
 export const GENERATED_ATTRIBUTE = 'linguist-generated';
 export const SPEC_SUFFIX = '.spec.ts';
 export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 export const FORMATTER_ONLY_TRAILER = 'Formatter-only';
 const GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
-const SHORT_SHA_LENGTH = 7;
 const GENERATED_VALUES: readonly string[] = ['true', 'set'];
 const NUMSTAT_RECORD = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/u;
 
@@ -47,13 +47,10 @@ export const sum = (counts: ReadonlyMap<string, number>): number =>
 export const shortSha = (sha: string): string => sha.slice(0, SHORT_SHA_LENGTH);
 
 export function git(context: Context, args: readonly string[], input?: Buffer | string): GitOutput {
-  const result = spawnSync('git', [...args], {
-    cwd: context.cwd,
-    env: context.env,
-    maxBuffer: GIT_OUTPUT_LIMIT,
-    ...(input === undefined ? {} : { input }),
-  });
-  return { ok: result.status === 0, stdout: result.stdout };
+  const result = gitBytesSync(context.cwd, args, { env: context.env, input });
+  return result.kind === 'ok'
+    ? { ok: true, stdout: result.value }
+    : { ok: false, stdout: Buffer.alloc(0) };
 }
 
 export const text = (output: GitOutput): string => output.stdout.toString('utf8');

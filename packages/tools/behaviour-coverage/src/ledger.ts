@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { parseJsonText } from './airlocks/behaviour-coverage-io.ts';
+import { parseJson } from '@better-effect/tools-io';
 import { RowParseError } from './errors.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 export { isRecord } from '@better-effect/kernel/guards';
@@ -41,8 +41,8 @@ function badRow(location: string, problem: string): Result<never, RowParseError>
   return err(new RowParseError({ message: `${location}: ${problem}`, location }));
 }
 
-async function parseRow(raw: string, location: string): Promise<Result<LedgerRow, RowParseError>> {
-  const parsed = await parseJsonText(raw);
+function parseRow(raw: string, location: string): Result<LedgerRow, RowParseError> {
+  const parsed = parseJson(raw);
   if (parsed.kind !== 'ok') return badRow(location, 'invalid JSON');
   const { value } = parsed;
   const id = isRecord(value) ? value['id'] : undefined;
@@ -53,14 +53,11 @@ async function parseRow(raw: string, location: string): Promise<Result<LedgerRow
   return ok({ id, kind });
 }
 
-export async function parseRows(
-  text: string,
-  file: string,
-): Promise<Result<readonly LedgerRow[], RowParseError>> {
+export function parseRows(text: string, file: string): Result<readonly LedgerRow[], RowParseError> {
   const rows: LedgerRow[] = [];
   for (const [index, raw] of text.split('\n').entries()) {
     if (raw.trim() === '') continue;
-    const row = await parseRow(raw, `${file}:${String(index + 1)}`);
+    const row = parseRow(raw, `${file}:${String(index + 1)}`);
     if (row.kind !== 'ok') return row;
     rows.push(row.value);
   }

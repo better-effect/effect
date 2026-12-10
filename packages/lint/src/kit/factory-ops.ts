@@ -1,17 +1,16 @@
-import { isRecord, parentOf } from './ast.ts';
+import { isRecord, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { isFunctionNode } from './core-ops.ts';
+import { listOf } from './node-guards.ts';
 
-/** Node types that wrap an expression without changing its value (`x satisfies T`, `x as T`, `(x)`). */
 const TRANSPARENT: ReadonlySet<string> = new Set([
   'TSSatisfiesExpression',
   'TSAsExpression',
   'ParenthesizedExpression',
 ]);
 
-/** True for an object literal whose members are all functions or spreads (a factory map). */
 function isFactoryMap(object: NodeRecord): boolean {
-  const properties = object['properties'] as readonly NodeRecord[];
+  const properties = nodesOf(object['properties']);
   const entries = properties.filter((property) => property['type'] !== 'SpreadElement');
   return (
     entries.length > 0 &&
@@ -22,7 +21,6 @@ function isFactoryMap(object: NodeRecord): boolean {
   );
 }
 
-/** The function whose value is `build`: an arrow with that expression body, or a function that returns it at the top of its block. */
 function returningFunction(build: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(build);
   if (parent === undefined) return undefined;
@@ -30,12 +28,9 @@ function returningFunction(build: NodeRecord): NodeRecord | undefined {
   if (parent['type'] !== 'ReturnStatement') return undefined;
   const block = parentOf(parent);
   const fn = block === undefined ? undefined : parentOf(block);
-  return block?.['type'] === 'BlockStatement' && fn !== undefined && fn['body'] === block
-    ? fn
-    : undefined;
+  return block?.['type'] === 'BlockStatement' && fn?.['body'] === block ? fn : undefined;
 }
 
-/** True when the factory map `object` is what `wire` is given, a variable holds, or a function returns. */
 function isHeldAsMap(object: NodeRecord, isWireCall: (call: NodeRecord) => boolean): boolean {
   let current: NodeRecord = object;
   let parent = parentOf(current);
@@ -46,7 +41,7 @@ function isHeldAsMap(object: NodeRecord, isWireCall: (call: NodeRecord) => boole
   if (parent === undefined) return false;
   switch (parent['type']) {
     case 'CallExpression': {
-      const args = parent['arguments'] as readonly unknown[];
+      const args = listOf(parent['arguments']);
       return args[0] === current && isWireCall(parent);
     }
     case 'VariableDeclarator':
@@ -60,10 +55,6 @@ function isHeldAsMap(object: NodeRecord, isWireCall: (call: NodeRecord) => boole
   }
 }
 
-/**
- * True when the op built by `build` (`op(...)(body)`) is what a factory of a factory map returns. `wire` runs such an
- * op once per build, so its body is the factory body: a handle made there is made once per wiring.
- */
 export function isFactoryOpBuild(
   build: NodeRecord,
   isWireCall: (call: NodeRecord) => boolean,

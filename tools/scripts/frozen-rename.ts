@@ -248,7 +248,10 @@ async function chainProblem(
   if (old.kind !== 'ok') return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== 'ok') return now;
-  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  let expected = old.value;
+  for (const renames of groups) {
+    expected = applyRenames(expected, renames);
+  }
   const bad = firstUnexplained(expected, now.value);
   return ok(bad === undefined ? undefined : `${file}:${String(bad.line)}:${bad.token}`);
 }

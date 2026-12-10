@@ -1,6 +1,7 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git, gitSucceeds, mergeTree, realPath, worktreeFile } from './airlocks/git.ts';
+import { git, gitSucceeds, mergeTree, worktreeFile } from './airlocks/git.ts';
+import { realPath } from './airlocks/script-io.ts';
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
@@ -39,7 +40,7 @@ export async function runAsEntry(
   start: () => Promise<number>,
 ): Promise<number | undefined> {
   if (script === undefined) return undefined;
-  const entry = await realPath(script);
+  const entry = realPath(script);
   if (entry.kind !== 'ok') {
     console.error(outcomeMessage(entry));
     return EXIT_ERROR;
@@ -188,7 +189,8 @@ export async function worktreeEntry(
     ? await git(cwd, ['hash-object', '--stdin'], onDisk.target)
     : await git(cwd, ['hash-object', `--path=${file}`, '--', file]);
   if (hashed.kind !== 'ok') return hashed;
-  const mode = symlink ? SYMLINK : onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const plain = onDisk.kind !== 'symlink' && onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const mode = symlink ? SYMLINK : plain;
   return ok({ mode, type: REGULAR_FILE_TYPE, id: hashed.value.trim() });
 }
 
@@ -204,5 +206,3 @@ export async function ownFrozenChanges(
   }
   return ok(frozenChanges(filterEndpoints(endpoints, (file) => !inherited.has(file))));
 }
-
-export { outcomeMessage as describeOutcome } from '@better-effect/kernel/guards';

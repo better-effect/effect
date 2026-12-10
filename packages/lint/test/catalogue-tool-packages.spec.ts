@@ -9,7 +9,7 @@ import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
 const SRC_GLOB = 'packages/*/src/**/*.ts';
 const TOOL_SRC_GLOB = 'packages/tools/*/src/**/*.ts';
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-const TOOL_AIRLOCK_FILE = 'packages/tools/release-version/src/airlocks/json.ts';
+const TOOL_AIRLOCK_FILE = 'packages/tools/io/src/airlocks/io.ts';
 const TOOL_SOURCE_FILE = 'packages/tools/release-version/src/release.ts';
 const KERNEL_DIR = 'packages/kernel';
 const SCRIPT_AIRLOCKS = 'tools/scripts/airlocks';

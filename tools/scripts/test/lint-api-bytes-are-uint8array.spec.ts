@@ -1,16 +1,11 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  API_RULES,
-  checkRepository,
-  formatFinding,
-  publicEntries,
-  readPublicApi,
-} from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { bytesAreUint8Array, outputRoots } from '../lint-api/bytes-are-uint8array.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -27,7 +22,7 @@ const demoRoot = (...rows: readonly string[]): string =>
 const sorted = (...rows: readonly string[]): readonly string[] => rows.toSorted();
 
 function check(root: string): readonly ApiFinding[] {
-  const { findings } = checkRepository(root, [bytesAreUint8Array], SOURCES);
+  const { findings } = reportOk(root, [bytesAreUint8Array], SOURCES);
   expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => RULE_ID));
   expect(
     findings.filter(({ message }) => MESSAGE_PARTS.some((part) => !message.includes(part))),
@@ -236,8 +231,8 @@ describe('lint:api/bytes-are-uint8array', () => {
   it(
     '[BA-10] the repository passes and the rule has walked it (valid)',
     () => {
-      expect(checkRepository(REPO_ROOT, [bytesAreUint8Array], SOURCES).findings).toStrictEqual([]);
-      const roots = outputRoots(readPublicApi(REPO_ROOT, publicEntries(REPO_ROOT), SOURCES));
+      expect(reportOk(REPO_ROOT, [bytesAreUint8Array], SOURCES).findings).toStrictEqual([]);
+      const roots = outputRoots(apiOk(REPO_ROOT, SOURCES));
       expect(roots.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
       expect(missingFrom(roots, ['run', 'retry', 'wire', 'airlock'])).toStrictEqual([]);
     },

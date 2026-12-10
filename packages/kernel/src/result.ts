@@ -1,13 +1,16 @@
 import { NamedError } from './named-error.ts';
 import { panic } from './panic.ts';
 
-export type Ok<A> = { readonly kind: 'ok'; readonly value: A };
+export interface Ok<A> {
+  readonly kind: 'ok';
+  readonly value: A;
+}
 
-export type Err<E> = {
+export interface Err<E> {
   readonly kind: 'failure';
   readonly error: E;
   readonly errors?: readonly unknown[];
-};
+}
 
 export type Result<A, E> =
   | Ok<A>
@@ -42,6 +45,19 @@ export function unwrap<A, E>(result: Result<A, E>): A {
       return panic(result.defect);
     case 'aborted':
       return panic(result.reason);
+    default:
+      return result satisfies never;
+  }
+}
+
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown {
+  switch (result.kind) {
+    case 'failure':
+      return result.error;
+    case 'defect':
+      return result.defect;
+    case 'aborted':
+      return result.reason;
     default:
       return result satisfies never;
   }

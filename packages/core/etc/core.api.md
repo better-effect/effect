@@ -17,10 +17,16 @@ import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
+import { DEFAULT_ATTEMPT } from '@better-effect/kernel';
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { DEFAULT_DETACH_GRACE } from '@better-effect/kernel';
 import { DEFAULT_EXIT_TIMEOUT } from '@better-effect/kernel';
 import { DEFAULT_ON_EXIT } from '@better-effect/kernel';
+import { DEFAULT_RANDOM } from '@better-effect/kernel';
+import { DEFAULT_SIGNAL } from '@better-effect/kernel';
 import { DEFAULT_SIGNALS } from '@better-effect/kernel';
 import { Deps } from '@better-effect/kernel';
 import { DepsOfAll } from '@better-effect/kernel';
@@ -75,6 +81,7 @@ import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
+import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -123,16 +130,31 @@ export { AnyOp }
 
 export { asResult }
 
+export { causeOf }
+
 export { Clock }
 
 export { DEFAULT_ABANDON_AFTER }
+
+export { DEFAULT_ATTEMPT }
+
+export { DEFAULT_CLOCK }
+
+// @public (undocumented)
+export const DEFAULT_CONCURRENCY = "unbounded";
+
+export { DEFAULT_DETACH_GRACE }
 
 export { DEFAULT_EXIT_TIMEOUT }
 
 export { DEFAULT_ON_EXIT }
 
+export { DEFAULT_RANDOM }
+
 // @public (undocumented)
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
+
+export { DEFAULT_SIGNAL }
 
 export { DEFAULT_SIGNALS }
 
@@ -200,7 +222,7 @@ export { OpContext }
 export { OpSpec }
 
 // @public (undocumented)
-export function orElse<A, E, R, X>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function orElse<A, E, R, X extends AnyOp>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { panic }
 
@@ -214,7 +236,7 @@ export function race<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<Value
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 
 // @public (undocumented)
-export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
+export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H & ValueHandlers<H>, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 export { Recovered }
 
@@ -278,7 +300,7 @@ export function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoIn
 export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R>>;
 
 // @public (undocumented)
-export function timeout<A, E, R, X>(op: Op<A, E, R>, ms: number, options: TimeoutOptions<X>): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function timeout<A, E, R, X extends AnyOp>(op: Op<A, E, R>, ms: number, options: TimeoutOptions<X>): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { TimeoutLimitError }
 

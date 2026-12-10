@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ApiMapError } from './api-map-error.ts';
 import { staleMessages } from './api-map-check.ts';
@@ -238,7 +238,7 @@ const program = (args: readonly string[], cwd: string): Op<number, ApiMapError> 
   op<{ errors: ApiMapError }>('api-map')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {

@@ -1,14 +1,26 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
+// packages/kernel/src/panic.ts
+function panic(thrown) {
+  throw thrown;
+}
+
 // packages/kernel/src/named-error.ts
-var messageHooks = /* @__PURE__ */ new WeakMap();
+var MESSAGE_HOOK = /* @__PURE__ */ Symbol.for("@better-effect/kernel/named-error-message");
+function isNamedErrorConstructor(value) {
+  return typeof value === "function";
+}
+function isMessageHook(value) {
+  return typeof value === "function";
+}
 function NamedError(tag) {
   class NamedBase extends Error {
     constructor(fields = {}) {
       const own = Reflect.get(fields, "message");
-      const hook = messageHooks.get(new.target);
-      super(typeof own === "string" ? own : hook !== void 0 ? hook(fields) : tag);
+      const hook = Object.getOwnPropertyDescriptor(new.target, MESSAGE_HOOK)?.value;
+      const fallback = isMessageHook(hook) ? hook(fields) : tag;
+      super(typeof own === "string" ? own : fallback);
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === "name") continue;
@@ -32,20 +44,18 @@ function NamedError(tag) {
     writable: false,
     configurable: true
   });
-  return NamedBase;
+  const base = NamedBase;
+  return isNamedErrorConstructor(base) ? base : panic(new TypeError("NamedBase is not a class"));
 }
 var TimeoutBase = NamedError("TimeoutLimitError");
 var TimeoutLimitError = class extends TimeoutBase {
 };
-messageHooks.set(
-  TimeoutLimitError,
-  (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
-);
-
-// packages/kernel/src/panic.ts
-function panic(thrown) {
-  throw thrown;
-}
+Object.defineProperty(TimeoutLimitError, MESSAGE_HOOK, {
+  value: (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`,
+  enumerable: false,
+  writable: false,
+  configurable: false
+});
 
 // packages/kernel/src/result.ts
 function ok(value) {
@@ -56,518 +66,99 @@ function err(error) {
 }
 var UnwrapError = class extends NamedError("UnwrapError") {
 };
-
-// packages/kernel/src/internal/context.ts
-var NEVER_ABORTED_SIGNAL = new AbortController().signal;
-function abortReason(signal) {
-  return signal.reason;
-}
-var HOST_TIMER_LIMIT = 2147483647;
-function restOfWait(ms, elapsed) {
-  const wholeMs = BigInt(Math.ceil(ms));
-  const wholeElapsed = BigInt(Math.floor(elapsed));
-  return wholeMs - wholeElapsed;
-}
-function monotonicReading() {
-  return performance.now();
-}
-function sleepOnce(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted === true) {
-      reject(abortReason(signal));
-      return;
-    }
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal === void 0 ? void 0 : abortReason(signal));
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-async function sleepLong(ms, signal) {
-  if (ms === Infinity) {
-    for (; ; ) await sleepOnce(HOST_TIMER_LIMIT, signal);
+function causeOf(result) {
+  switch (result.kind) {
+    case "failure":
+      return result.error;
+    case "defect":
+      return result.defect;
+    case "aborted":
+      return result.reason;
+    default:
+      return result;
   }
-  const start = monotonicReading();
-  const limit = BigInt(HOST_TIMER_LIMIT);
-  for (let rest = restOfWait(ms, 0); rest > 0n; rest = restOfWait(ms, monotonicReading() - start)) {
-    await sleepOnce(rest > limit ? HOST_TIMER_LIMIT : Number(rest), signal);
-  }
-}
-function sleepOn(ms, options) {
-  const signal = options?.signal ?? void 0;
-  return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
-}
-var REAL_CLOCK = {
-  now: () => Date.now(),
-  sleep: sleepOn,
-  monotonic: monotonicReading
-};
-var DEFAULT_RANDOM = () => Math.random();
-function wholeAttempt(ctx) {
-  const attempt = ctx?.attempt ?? 1;
-  if (!Number.isInteger(attempt) || attempt < 1) {
-    return panic(new RangeError("attempt must be a whole number of 1 or more"));
-  }
-  return attempt;
-}
-function resolveContext(ctx) {
-  return {
-    ...ctx,
-    signal: ctx?.signal ?? NEVER_ABORTED_SIGNAL,
-    clock: ctx?.clock ?? REAL_CLOCK,
-    random: ctx?.random ?? DEFAULT_RANDOM,
-    attempt: wholeAttempt(ctx)
-  };
-}
-function monotonicNow(clock) {
-  return clock.monotonic === void 0 ? clock.now() : clock.monotonic();
-}
-function isAborted(signal) {
-  return signal?.aborted === true;
-}
-
-// packages/kernel/src/internal/ending.ts
-var ENDING_SINK = /* @__PURE__ */ Symbol.for("@better-effect/core/ending");
-var ENDING_LISTENERS = /* @__PURE__ */ Symbol.for("@better-effect/kernel/ending-listeners");
-function reportEnding(ctx, record) {
-  const ending = ctx;
-  const sink = ending?.[ENDING_SINK];
-  sink?.(record);
-}
-function isListeners(value) {
-  return value instanceof Set;
-}
-function listenersOf(ctx) {
-  const held = Object.hasOwn(ctx, ENDING_LISTENERS) ? Reflect.get(ctx, ENDING_LISTENERS) : void 0;
-  if (isListeners(held)) {
-    return held;
-  }
-  const fresh = /* @__PURE__ */ new Set();
-  Object.defineProperty(ctx, ENDING_LISTENERS, {
-    value: fresh,
-    writable: false,
-    configurable: false,
-    enumerable: false
-  });
-  Object.defineProperty(ctx, ENDING_SINK, {
-    value: (record) => {
-      for (const each of fresh) {
-        each(record);
-      }
-    },
-    writable: true,
-    configurable: true,
-    enumerable: true
-  });
-  return fresh;
-}
-function attach(ctx, listener) {
-  if (ctx !== void 0 && Object.isExtensible(ctx)) {
-    const active = listenersOf(ctx);
-    active.add(listener);
-    return {
-      ctx,
-      detach: () => {
-        active.delete(listener);
-      }
-    };
-  }
-  return { ctx: { ...ctx, [ENDING_SINK]: listener }, detach: () => void 0 };
-}
-function withSink(ctx) {
-  const records = [];
-  const attached = attach(ctx, (record) => {
-    records.push(record);
-  });
-  return {
-    ctx: attached.ctx,
-    release: attached.detach,
-    find: (value) => {
-      for (let i = records.length - 1; i >= 0; i -= 1) {
-        const record = records[i];
-        if (record !== void 0 && Object.is(record.value, value)) {
-          return record;
-        }
-      }
-      return void 0;
-    }
-  };
-}
-
-// packages/kernel/src/internal/invoke.ts
-var MAX_SYNC_DEPTH = 1e3;
-var depth = 0;
-function invoke(op, deps, ctx) {
-  if (depth >= MAX_SYNC_DEPTH) {
-    return Promise.resolve().then(async () => direct(await op(deps, ctx)));
-  }
-  depth += 1;
-  try {
-    return op(deps, ctx).then(direct);
-  } catch (thrown) {
-    return rejectWith(thrown);
-  } finally {
-    depth -= 1;
-  }
-}
-function direct(result) {
-  if (result.kind === "ok" || result.kind === "failure") return result;
-  return panic(result.kind === "defect" ? result.defect : result.reason);
-}
-function rejectWith(reason) {
-  return new Promise((_resolve, reject) => {
-    reject(reason);
-  });
 }
 
 // packages/kernel/src/guards.ts
-function isFunction(value) {
-  return typeof value === "function";
-}
-function isNonNegativeInteger(value) {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-function isNonNegativeSafeInteger(value) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-function isNonNegativeFinite(value) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0;
-}
-function propertyOf(value, key) {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : void 0;
-}
 function errorMessage(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
 }
+function errorCode(thrown) {
+  return thrown instanceof Error && "code" in thrown && typeof thrown.code === "string" ? thrown.code : void 0;
+}
 function outcomeMessage(outcome) {
-  switch (outcome.kind) {
-    case "ok":
-      return "";
-    case "failure":
-      return outcome.error.message;
-    case "defect":
-      return errorMessage(outcome.defect);
-    case "aborted":
-      return errorMessage(outcome.reason);
-    default:
-      return outcome;
-  }
+  if (outcome.kind === "ok") return "";
+  return outcome.kind === "failure" ? outcome.error.message : errorMessage(causeOf(outcome));
 }
 
-// packages/kernel/src/internal/join.ts
-var DEFAULT_DETACH_GRACE_MS = 3e4;
-var JOIN_LIST = /* @__PURE__ */ Symbol.for("@better-effect/core/join");
-function isJoin(value) {
-  return propertyOf(value, "work") instanceof Set && isFunction(propertyOf(value, "signal")) && isFunction(propertyOf(value, "stop")) && typeof propertyOf(value, "users") === "number";
-}
-function joinOf(ctx) {
-  if (ctx === void 0) return void 0;
-  const held = Reflect.get(ctx, JOIN_LIST);
-  return isJoin(held) ? held : void 0;
-}
-function checkedGrace(ctx) {
-  const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
-  if (!(grace >= 0)) {
-    return panic(new RangeError("detachGraceMs must be 0 or more (Infinity waits)"));
-  }
-  return grace;
-}
-function startGrace(ctx, controller) {
-  const grace = checkedGrace(ctx);
-  const owners = [ctx?.signal, ctx?.shutdown].filter(
-    (signal) => signal !== void 0
-  );
-  const stop = new AbortController();
-  if (grace === Infinity || owners.length === 0)
-    return () => {
-      stop.abort();
-    };
-  const owner = AbortSignal.any(owners);
-  const begin = () => {
-    (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
-      () => {
-        controller.abort(owner.reason);
-      },
-      () => void 0
-    );
-  };
-  if (owner.aborted) begin();
-  else owner.addEventListener("abort", begin, { once: true, signal: stop.signal });
-  return () => {
-    stop.abort();
-  };
-}
-async function drainWork(work, release) {
+// packages/kernel/src/settle-sync.ts
+function settleSync(call) {
   try {
-    while (work.size > 0) {
-      const batch = [...work];
-      await Promise.all(batch);
-      for (const settled of batch) work.delete(settled);
-    }
-  } finally {
-    release();
+    return ok(call());
+  } catch (error) {
+    return { kind: "defect", defect: error };
   }
-}
-function joinable(ctx) {
-  if (ctx?.waitUntil !== void 0) {
-    return { ctx, drain: async () => drainWork(/* @__PURE__ */ new Set(), () => void 0) };
-  }
-  const existing = joinOf(ctx);
-  let target = ctx;
-  let join;
-  if (existing !== void 0) {
-    join = existing;
-    existing.users += 1;
-  } else {
-    let controller;
-    let stopGrace = () => void 0;
-    join = {
-      work: /* @__PURE__ */ new Set(),
-      signal: () => {
-        if (controller === void 0) {
-          const fresh = new AbortController();
-          stopGrace = startGrace(ctx, fresh);
-          controller = fresh;
-        }
-        return controller.signal;
-      },
-      stop: () => {
-        stopGrace();
-      },
-      users: 1
-    };
-    if (ctx !== void 0 && Object.isExtensible(ctx)) {
-      Object.defineProperty(ctx, JOIN_LIST, { value: join, configurable: true, enumerable: true });
-    } else {
-      const copy = { ...ctx, [JOIN_LIST]: join };
-      target = copy;
-    }
-  }
-  const mine = join;
-  const release = () => {
-    mine.users -= 1;
-    if (mine.users === 0) {
-      mine.stop();
-      if (ctx !== void 0) Reflect.deleteProperty(ctx, JOIN_LIST);
-    }
-  };
-  const { work } = join;
-  return {
-    ctx: target,
-    drain: async () => drainWork(work, release)
-  };
 }
 
-// packages/kernel/src/outcome.ts
-function withLost(ending, lost) {
-  return lost === void 0 || lost.length === 0 ? ending : { ...ending, errors: lost };
-}
-function thrownResult(thrown, record, signal) {
-  const ending = isAborted(signal) && thrown === signal?.reason || record?.kind === "aborted" ? { kind: "aborted", reason: thrown } : { kind: "defect", defect: thrown };
-  return withLost(ending, record?.errors);
-}
-function settle(target) {
-  return async (deps, ctx) => {
-    const sink = withSink(ctx);
-    try {
-      const result = await invoke(target, deps, sink.ctx);
-      if (result.kind === "ok") {
-        return ok({ kind: "ok", value: result.value });
-      }
-      const record = sink.find(result.error);
-      return ok(
-        withLost(
-          { kind: "failure", error: result.error },
-          record?.kind === "failure" ? record.errors : void 0
-        )
-      );
-    } catch (thrown) {
-      return ok(thrownResult(thrown, sink.find(thrown), ctx?.signal));
-    } finally {
-      sink.release();
-    }
-  };
-}
-
-// packages/kernel/src/run.ts
-async function run(target, deps, ctx) {
-  const joined = joinable(ctx);
-  try {
-    const result = await settle(target)(deps ?? {}, joined.ctx);
-    if (result.kind === "ok") {
-      return result.value;
-    }
-  } catch (thrown) {
-    return { kind: "defect", defect: thrown };
-  } finally {
-    await joined.drain();
+// packages/kernel/src/airlock-sync.ts
+function airlockSync(call, toFailure) {
+  const called = settleSync(call);
+  if (called.kind !== "defect") return called;
+  const mapped = settleSync(() => toFailure(called.defect));
+  if (mapped.kind === "defect") {
+    return { kind: "defect", defect: mapped.defect, errors: [called.defect] };
   }
-  return { kind: "defect", defect: new TypeError("settle failed") };
-}
-
-// packages/kernel/src/internal/retry-after.ts
-function retryAfterOf(failure) {
-  const hint = propertyOf(failure, "retryAfter");
-  return typeof hint === "number" && Number.isFinite(hint) && hint > 0 ? hint : 0;
-}
-
-// packages/kernel/src/airlock.ts
-var AIRLOCK_RETRY_TIMES = 3;
-var AIRLOCK_RETRY_BASE = 100;
-var AIRLOCK_RETRY_FACTOR = 2;
-var AIRLOCK_RETRY_MAX_DELAY = 2e3;
-var TIMES_MESSAGE = "airlock: times must be a count";
-var DELAY_MESSAGE = "airlock: delay must be whole milliseconds";
-var SPACING_MESSAGE = "airlock: give delay or policy, not both";
-var POLICY_MESSAGE = "airlock: policy must return milliseconds of 0 or more, or undefined";
-var isTransient = (failure) => propertyOf(failure, "transient") === true;
-function isAbortEcho(thrown, signal) {
-  return isAborted(signal) && (Object.is(thrown, signal.reason) || thrown instanceof Error && thrown.name === "AbortError");
-}
-function checkTimes(times) {
-  if (!isNonNegativeSafeInteger(times)) {
-    return panic(new RangeError(TIMES_MESSAGE));
-  }
-}
-function checkSpacing(delay, policy) {
-  if (delay === void 0) return;
-  if (policy !== void 0) {
-    return panic(new RangeError(SPACING_MESSAGE));
-  }
-  if (!isNonNegativeInteger(delay)) {
-    return panic(new RangeError(DELAY_MESSAGE));
-  }
-}
-function selects(choice, error) {
-  if (choice === false) return false;
-  if (typeof choice === "function") return choice(error);
-  const tags = typeof choice === "string" ? [choice] : choice;
-  return tags.includes(propertyOf(error, "name"));
-}
-function backoffWait(attempt, random) {
-  const ceiling = Math.min(
-    AIRLOCK_RETRY_MAX_DELAY,
-    AIRLOCK_RETRY_BASE * AIRLOCK_RETRY_FACTOR ** (attempt - 1)
-  );
-  return random() * ceiling;
-}
-function plannedWait(rules, info) {
-  if (rules.policy === void 0) return rules.delay ?? backoffWait(info.attempt, info.random);
-  const asked = rules.policy(info);
-  if (asked !== void 0 && !isNonNegativeFinite(asked)) {
-    return panic(new RangeError(POLICY_MESSAGE));
-  }
-  return asked;
-}
-function waitOf(rules, info) {
-  const planned = plannedWait(rules, info);
-  return planned === void 0 ? void 0 : Math.ceil(Math.max(planned, retryAfterOf(info.error)));
-}
-function startRun(ctx) {
-  const { signal, clock, random } = resolveContext(ctx);
-  const startedAt = clock.now();
-  const begun = monotonicNow(clock);
-  return {
-    signal,
-    clock,
-    infoOf: (attempt, error) => ({
-      attempt,
-      elapsed: monotonicNow(clock) - begun,
-      startedAt,
-      random,
-      error
-    })
-  };
-}
-async function waitedForRetry(rules, { signal, clock, infoOf }, attempt, error) {
-  if (!await selects(rules.retryOnError, error)) return false;
-  signal.throwIfAborted();
-  if (attempt > rules.times) return false;
-  const wait = waitOf(rules, infoOf(attempt, error));
-  if (wait === void 0) return false;
-  if (wait > 0) await clock.sleep(wait, { signal });
-  return true;
-}
-function airlock(options) {
-  const { classify, retryOnError = isTransient, times = AIRLOCK_RETRY_TIMES } = options;
-  const rules = {
-    retryOnError,
-    times,
-    delay: options.delay,
-    policy: options.policy
-  };
-  checkTimes(rules.times);
-  checkSpacing(rules.delay, rules.policy);
-  return (call) => async (_deps, ctx) => {
-    const current = startRun(ctx);
-    const { signal } = current;
-    for (let attempt = 1; ; attempt += 1) {
-      signal.throwIfAborted();
-      let value;
-      try {
-        value = await call(signal);
-      } catch (thrown) {
-        if (isAbortEcho(thrown, signal)) {
-          return panic(signal.reason);
-        }
-        const error = classify(thrown);
-        if (await waitedForRetry(rules, current, attempt, error)) continue;
-        if (isAborted(signal)) {
-          reportEnding(ctx, { kind: "failure", value: error, errors: [signal.reason] });
-        }
-        return err(error);
-      }
-      signal.throwIfAborted();
-      return ok(value);
-    }
-  };
+  const failure = mapped.value;
+  return failure === void 0 ? called : err(failure);
 }
 
 // tools/scripts/airlocks/git.ts
-import { execFileSync, spawnSync } from "node:child_process";
-import { lstatSync, readlinkSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 var GitError = class extends NamedError("GitError") {
 };
 var SHORT_SHA_LENGTH = 7;
-var GIT_OUTPUT_LIMIT = 64 * 1024 * 1024;
+var GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
 var STATUS_YES = 0;
 var STATUS_NO = 1;
-var failing = () => airlock({
-  classify: (thrown) => new GitError({ message: errorMessage(thrown) }),
-  retryOnError: false
-});
-async function git(cwd, args, input) {
-  const call = failing();
-  return run(
-    call(
-      () => execFileSync("git", [...args], {
-        cwd,
-        encoding: "utf8",
-        input,
-        stdio: ["pipe", "pipe", "pipe"],
-        maxBuffer: GIT_OUTPUT_LIMIT
-      })
-    )
+function gitRunSync(cwd, args, options = {}) {
+  const spawned = airlockSync(
+    () => spawnSync("git", [...args], {
+      cwd,
+      env: options.env,
+      input: options.input,
+      maxBuffer: GIT_OUTPUT_LIMIT
+    }),
+    (thrown) => new GitError({ message: errorMessage(thrown) })
   );
+  if (spawned.kind !== "ok") return spawned;
+  const { error, status, stdout, stderr } = spawned.value;
+  if (error !== void 0) return err(new GitError({ message: error.message }));
+  return ok({ status, stdout, stderr: stderr.toString("utf8").trim() });
 }
-async function statusOf(cwd, args) {
-  const probe = failing();
-  return run(probe(() => spawnSync("git", [...args], { cwd, stdio: "ignore" }).status));
+function gitBytesSync(cwd, args, options = {}) {
+  const ran = gitRunSync(cwd, args, options);
+  if (ran.kind !== "ok") return ran;
+  if (ran.value.status === STATUS_YES) return ok(ran.value.stdout);
+  const { status, stderr } = ran.value;
+  const detail = stderr === "" ? `ended with status ${String(status)}` : stderr;
+  return err(new GitError({ message: `git ${args.join(" ")}: ${detail}` }));
 }
-async function gitSucceeds(cwd, args) {
-  const status = await statusOf(cwd, args);
-  if (status.kind !== "ok") return status;
-  if (status.value === STATUS_YES) return ok(true);
-  if (status.value === STATUS_NO) return ok(false);
-  const message = `git ${args.join(" ")}: ended with status ${String(status.value)}`;
+function gitSync(cwd, args, options = {}) {
+  const bytes = gitBytesSync(cwd, args, options);
+  return bytes.kind === "ok" ? ok(bytes.value.toString("utf8")) : bytes;
+}
+async function git(cwd, args, input) {
+  return Promise.resolve(gitSync(cwd, args, { input }));
+}
+function succeeded(cwd, args) {
+  const ran = gitRunSync(cwd, args);
+  if (ran.kind !== "ok") return ran;
+  if (ran.value.status === STATUS_YES) return ok(true);
+  if (ran.value.status === STATUS_NO) return ok(false);
+  const message = `git ${args.join(" ")}: ended with status ${String(ran.value.status)}`;
   return err(new GitError({ message }));
 }
-async function mergeTree(cwd, commits) {
+function merged(cwd, commits) {
   const args = [
     "merge-tree",
     "--write-tree",
@@ -577,25 +168,23 @@ async function mergeTree(cwd, commits) {
     commits.ours,
     commits.theirs
   ];
-  const call = failing();
-  const merged = await run(
-    call(() => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: GIT_OUTPUT_LIMIT }))
-  );
-  if (merged.kind !== "ok") return merged;
-  const { status, stdout, stderr } = merged.value;
+  const ran = gitRunSync(cwd, args);
+  if (ran.kind !== "ok") return ran;
+  const { status, stdout, stderr } = ran.value;
   if (status !== STATUS_YES && status !== STATUS_NO) {
-    const detail = stderr.trim();
-    const reason = detail === "" ? `ended with status ${String(status)}` : detail;
+    const reason = stderr === "" ? `ended with status ${String(status)}` : stderr;
     return err(new GitError({ message: `git merge-tree: ${reason}` }));
   }
-  const [tree = "", ...names] = stdout.split("\0");
+  const [tree = "", ...names] = stdout.toString("utf8").split("\0");
   const firstBreak = names.indexOf("");
   const conflicted = firstBreak === -1 ? names : names.slice(0, firstBreak);
   return ok({ tree, conflicted });
 }
-async function realPath(file) {
-  const resolve = failing();
-  return run(resolve(() => realpathSync(file)));
+async function gitSucceeds(cwd, args) {
+  return Promise.resolve(succeeded(cwd, args));
+}
+async function mergeTree(cwd, commits) {
+  return Promise.resolve(merged(cwd, commits));
 }
 
 // tools/scripts/frozen-diff.ts
@@ -722,6 +311,33 @@ function frozenFiles(endpoints) {
   return [...new Set(files.filter(isFrozenPath))];
 }
 
+// tools/scripts/airlocks/script-io.ts
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+
+// tools/scripts/script-io-error.ts
+var ScriptIoError = class extends NamedError("ScriptIoError") {
+};
+
+// tools/scripts/airlocks/script-io.ts
+var MISSING_CODE = "ENOENT";
+var NOT_DIRECTORY_CODE = "ENOTDIR";
+var ABSENT_SLOT_CODES = Object.freeze([
+  MISSING_CODE,
+  NOT_DIRECTORY_CODE
+]);
+function failed(message, thrown) {
+  return new ScriptIoError({ message, code: errorCode(thrown) });
+}
+function attempt(call, message) {
+  return airlockSync(call, (thrown) => failed(message(thrown), thrown));
+}
+function realPath(file) {
+  return attempt(
+    () => realpathSync(file),
+    (thrown) => errorMessage(thrown)
+  );
+}
+
 // tools/scripts/frozen-history.ts
 var FrozenGateError = class extends NamedError("FrozenGateError") {
 };
@@ -730,7 +346,7 @@ var EXIT_ERROR = 2;
 var refuse = (message) => err(new FrozenGateError({ message }));
 async function runAsEntry(script, own, start) {
   if (script === void 0) return void 0;
-  const entry = await realPath(script);
+  const entry = realPath(script);
   if (entry.kind !== "ok") {
     console.error(outcomeMessage(entry));
     return EXIT_ERROR;
@@ -799,14 +415,14 @@ function isMergeCandidate({ red, fork, base, head }) {
 }
 async function isCleanMergeOfBase(cwd, file, history, versions) {
   if (!isMergeCandidate(versions)) return ok(false);
-  const merged = await mergeTree(cwd, {
+  const merged2 = await mergeTree(cwd, {
     ours: history.red,
     base: history.redFork,
     theirs: history.mergedBase
   });
-  if (merged.kind !== "ok") return merged;
-  if (merged.value.conflicted.includes(file)) return ok(false);
-  const entry = await entryOf(cwd, merged.value.tree, file);
+  if (merged2.kind !== "ok") return merged2;
+  if (merged2.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged2.value.tree, file);
   return entry.kind === "ok" ? ok(sameEntry(entry.value, versions.head)) : entry;
 }
 async function isInheritedFromBase(cwd, file, history) {
@@ -1171,10 +787,10 @@ async function isCleanMerge(cwd, parents, file, here) {
   );
   const onEverySide = trio.every((entry2) => entry2.kind === "ok" && entry2.value !== void 0);
   if (!onEverySide) return ok(false);
-  const merged = await mergeTree(cwd, { ours: first, base: fork.value, theirs: second });
-  if (merged.kind !== "ok") return merged;
-  if (merged.value.conflicted.includes(file)) return ok(false);
-  const entry = await entryOf(cwd, merged.value.tree, file);
+  const merged2 = await mergeTree(cwd, { ours: first, base: fork.value, theirs: second });
+  if (merged2.kind !== "ok") return merged2;
+  if (merged2.value.conflicted.includes(file)) return ok(false);
+  const entry = await entryOf(cwd, merged2.value.tree, file);
   return entry.kind === "ok" ? ok(sameEntry(entry.value, here)) : entry;
 }
 async function mergeExplains(cwd, step, file) {
@@ -1211,7 +827,10 @@ async function chainProblem(cwd, from, file, groups) {
   if (old.kind !== "ok") return old;
   const now = await textOf(cwd, end.value);
   if (now.kind !== "ok") return now;
-  const expected = groups.reduce((text, renames) => applyRenames(text, renames), old.value);
+  let expected = old.value;
+  for (const renames of groups) {
+    expected = applyRenames(expected, renames);
+  }
   const bad = firstUnexplained(expected, now.value);
   return ok(bad === void 0 ? void 0 : `${file}:${String(bad.line)}:${bad.token}`);
 }
@@ -1231,10 +850,10 @@ async function proveAll(cwd, steps) {
   const problems = [];
   const touched = /* @__PURE__ */ new Map();
   for (const step of steps) {
-    const merged = step.parents.length > 1;
-    const proof = merged ? ok({ names: 0, problems: [], touched: /* @__PURE__ */ new Map() }) : await proveStep(cwd, step);
+    const merged2 = step.parents.length > 1;
+    const proof = merged2 ? ok({ names: 0, problems: [], touched: /* @__PURE__ */ new Map() }) : await proveStep(cwd, step);
     if (proof.kind !== "ok") return proof;
-    const own = merged ? await proveMerge(cwd, step) : ok(proof.value.problems);
+    const own = merged2 ? await proveMerge(cwd, step) : ok(proof.value.problems);
     if (own.kind !== "ok") return own;
     names += proof.value.names;
     problems.push(...own.value);

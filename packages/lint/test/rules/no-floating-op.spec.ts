@@ -280,7 +280,7 @@ function writeTwoCores(root: string): void {
   const include = CONSUMER_FOLDERS.map((folder) => `${folder}/*.ts`);
   assert(isRecord(fixture), 'the typed fixture tsconfig is not an object');
   writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...fixture, include }));
-  CONSUMER_FOLDERS.forEach((folder, index) => {
+  for (const [index, folder] of CONSUMER_FOLDERS.entries()) {
     const core = join(root, folder, 'node_modules', '@better-effect', 'core');
     const version = `0.1.0-alpha.${String(index + 1)}`;
     mkdirSync(core, { recursive: true });
@@ -290,7 +290,7 @@ function writeTwoCores(root: string): void {
     );
     writeFileSync(join(core, 'index.d.ts'), installedCoreTypes);
     writeFileSync(join(root, folder, 'consumer.ts'), twoCoresConsumer);
-  });
+  }
 }
 
 function lintConsumer(root: string, folder: string): readonly string[] {
