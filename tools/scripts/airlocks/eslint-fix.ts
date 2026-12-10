@@ -7,7 +7,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { oxfmtBin } from '../pr-size.ts';
 import { createOxlintReplay, isOxlintEntry, ruleOfEntry } from './oxlint-fix.ts';
-import { errorMessage, propertyOf } from '@better-effect/kernel/guards';
+import { errorMessage, isRecordOrArray, isString, propertyOf } from '@better-effect/kernel/guards';
 import { SweepError } from '../sweep-error.ts';
 
 export const CORE_PLUGIN_KEY = '@';
@@ -42,10 +42,13 @@ export function ruleNameOf(rule: string): string {
 }
 
 function isFixable(calculated: unknown, rule: string): boolean {
-  const plugin = propertyOf(propertyOf(calculated, 'plugins'), pluginKeyOf(rule));
-  const meta = propertyOf(propertyOf(propertyOf(plugin, 'rules'), ruleNameOf(rule)), 'meta');
-  const fixable = propertyOf(meta, 'fixable');
-  return typeof fixable === 'string' && FIXABLE_VALUES.includes(fixable);
+  const plugins = propertyOf(calculated, 'plugins', isRecordOrArray);
+  const plugin = propertyOf(plugins, pluginKeyOf(rule), isRecordOrArray);
+  const rules = propertyOf(plugin, 'rules', isRecordOrArray);
+  const entry = propertyOf(rules, ruleNameOf(rule), isRecordOrArray);
+  const meta = propertyOf(entry, 'meta', isRecordOrArray);
+  const fixable = propertyOf(meta, 'fixable', isString);
+  return fixable !== undefined && FIXABLE_VALUES.includes(fixable);
 }
 
 function formatted(root: string, file: string, text: string): Result<string, SweepError> {

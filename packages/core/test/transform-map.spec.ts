@@ -129,7 +129,7 @@ describe('core/transform', () => {
                       self: this,
                       extras: [b, c, d],
                     });
-                    return 'y';
+                    return returns('y');
                   },
                 ),
                 {},

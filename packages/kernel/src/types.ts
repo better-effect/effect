@@ -67,13 +67,20 @@ export type Handlers<E> = {
 export type UnknownTags<E, H> = [Exclude<keyof H, NameOf<E>>] extends [never]
   ? []
   : [unknownTag: Exclude<keyof H, NameOf<E>>];
+export type ValueHandlers<H> = {
+  readonly [K in keyof H]: H[K] extends (error: never) => infer X
+    ? [Extract<Awaited<X>, AnyOp>] extends [never]
+      ? H[K]
+      : 'recover handler returns an op; use orElse for an op or mapError for a new failure'
+    : H[K];
+};
 export type HandlerReturn<H> = {
-  [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+  [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never;
 }[keyof H];
 export type Recovered<O, H> = Op<
-  ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
-  Exclude<ErrorOf<O>, { readonly name: keyof H }> | ReturnedError<HandlerReturn<H>>,
-  Deps<O> & ReturnedDeps<HandlerReturn<H>>
+  ValueOf<O> | HandlerReturn<H>,
+  Exclude<ErrorOf<O>, { readonly name: keyof H }>,
+  Deps<O>
 >;
 
 export interface SpawnOptions {
@@ -91,7 +98,7 @@ export interface Scope<E, R> {
   readonly signal: AbortSignal;
 }
 
-export type OpCollection = readonly AnyOp[] | { readonly [key: string | symbol]: AnyOp };
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 export type ValuesOf<T> = { -readonly [K in keyof T]: ValueOf<T[K]> };
@@ -99,7 +106,7 @@ export type ResultsOf<T> = { -readonly [K in keyof T]: Result<ValueOf<T[K]>, Err
 export interface AllOptions {
   readonly concurrency?: number | 'unbounded';
 }
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
   readonly orElse: () => X;
 }
 

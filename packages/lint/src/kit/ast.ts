@@ -1,7 +1,7 @@
 import { isArray } from '@better-effect/kernel/guards';
 import type { ESTree, Node } from '@oxlint/plugins';
 
-export type NodeRecord = { readonly [key: string]: unknown };
+export type NodeRecord = Readonly<Record<string, unknown>>;
 
 const RANGE_LENGTH = 2;
 

@@ -69,7 +69,7 @@ function hasSourceCondition(value: unknown): boolean {
 }
 
 function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.+');
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.+');
   return new RegExp(`^${escaped}$`);
 }
 

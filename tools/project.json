@@ -572,6 +572,14 @@
         "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
       }
     },
+    "doc-pages": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/doc-pages.ts"
+      }
+    },
     "vocabulary": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "cache": false,

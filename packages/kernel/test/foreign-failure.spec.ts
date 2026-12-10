@@ -14,8 +14,8 @@ interface Leak {
 function caught(act: () => unknown): unknown {
   try {
     act();
-  } catch (thrown) {
-    return thrown;
+  } catch (error) {
+    return error;
   }
   return undefined;
 }
@@ -23,8 +23,8 @@ function caught(act: () => unknown): unknown {
 async function caughtPromise(pending: Promise<unknown>): Promise<unknown> {
   try {
     return await pending;
-  } catch (thrown) {
-    return thrown;
+  } catch (error) {
+    return error;
   }
 }
 

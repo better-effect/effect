@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { NEVER_ABORTED_SIGNAL } from '../src/internal/context.ts';
+import { resolveContext } from '../src/internal/context.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
 import type { RunContext, Work } from '../src/types.ts';
@@ -13,7 +13,8 @@ interface Held {
 }
 
 const noop = (): void => undefined;
-const neverAborted = (): AbortSignal => NEVER_ABORTED_SIGNAL;
+const NEVER_ABORTED: AbortSignal = resolveContext().signal;
+const neverAborted = (): AbortSignal => NEVER_ABORTED;
 
 const NOT_JOINS: readonly Held[] = [
   { label: 'an object with no members', held: {} },
@@ -84,7 +85,7 @@ describe('context guards', () => {
   for (const { label, held } of FOUR_NOT_JOINS) {
     it(`[new] detachedSignalOf gives the never-aborted signal when the join key holds ${label}`, () => {
       const ctx = withKey(JOIN_LIST, held);
-      expect(detachedSignalOf(ctx)).toBe(NEVER_ABORTED_SIGNAL);
+      expect(detachedSignalOf(ctx)).toBe(NEVER_ABORTED);
     });
   }
 

@@ -9,16 +9,12 @@ const KERNEL_SPECIFIER = '@better-effect/kernel';
 const INTERNAL_SPECIFIER = '@better-effect/kernel/internal';
 
 const PLUMBING_RUNTIME: readonly string[] = [
-  'DEFAULT_DETACH_GRACE_MS',
-  'DEFAULT_RANDOM',
   'ENDING_SINK',
   'FailSignal',
   'HOST_TIMER_LIMIT',
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
-  'NEVER_ABORTED_SIGNAL',
   'NO_ENDINGS_MESSAGE',
-  'REAL_CLOCK',
   'checkMs',
   'combineEndings',
   'detachedSignalOf',
@@ -34,7 +30,6 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'restOfWait',
   'retryAfterOf',
   'rethrowDefect',
-  'runReturned',
   'sinkOf',
   'withSink',
 ];
@@ -48,6 +43,14 @@ const PLUMBING_TYPES: readonly string[] = [
   'ObservedEnding',
   'ResolvedContext',
   'Work',
+];
+
+const KERNEL_DEFAULTS: readonly string[] = [
+  'DEFAULT_ATTEMPT',
+  'DEFAULT_CLOCK',
+  'DEFAULT_DETACH_GRACE',
+  'DEFAULT_RANDOM',
+  'DEFAULT_SIGNAL',
 ];
 
 const PLUMBING: readonly string[] = [...PLUMBING_RUNTIME, ...PLUMBING_TYPES];
@@ -134,11 +137,11 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
   ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['recover', ['runReturned']],
-  ['resource', ['NEVER_ABORTED_SIGNAL', 'checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
-  ['shield', ['NEVER_ABORTED_SIGNAL', 'reportEnding']],
-  ['timeout', ['checkMs', 'endWith', 'reportEnding', 'resolveContext', 'runReturned']],
-  ['transform', ['runReturned']],
+  ['recover', ['invoke']],
+  ['resource', ['checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
+  ['shield', ['reportEnding']],
+  ['timeout', ['checkMs', 'endWith', 'invoke', 'reportEnding', 'resolveContext']],
+  ['transform', ['invoke']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -240,7 +243,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 35 plumbing names', async () => {
+  it('[new] the root entry exports none of the 31 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -259,14 +262,21 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 28 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 23 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(28);
+    expect(PLUMBING_RUNTIME).toHaveLength(23);
     expect(PLUMBING_TYPES).toHaveLength(8);
+  });
+
+  it('[DF-09] the root entry exports the five kernel defaults', async () => {
+    const root = await import('../src/index.ts');
+    for (const name of KERNEL_DEFAULTS) {
+      expect(Object.keys(root)).toContain(name);
+    }
   });
 
   it('[regression] no internal name is exported by both entries', async () => {

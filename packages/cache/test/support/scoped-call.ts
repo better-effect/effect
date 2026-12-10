@@ -4,7 +4,7 @@ import { assert } from '@rstest/core';
 
 export interface ScopedCall<A, E> {
   readonly done: Promise<Result<A, E>>;
-  abort(reason: unknown): void;
+  abort: (reason: unknown) => void;
 }
 
 export function start<A, E>(target: Op<A, E>, ctx?: RunContext): ScopedCall<A, E> {

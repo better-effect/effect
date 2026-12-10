@@ -3,6 +3,7 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { isLiteralShape, wrapperChain } from '../../kit/wrappers.ts';
 import type { WrapperLink } from '../../kit/wrappers.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 export const OP_PLACEHOLDER = '·';
 
@@ -26,7 +27,7 @@ export interface Occurrence {
 }
 
 function normalise(text: string): string {
-  return text.replace(/\s+/g, '').replace(/(?<=\d)_(?=\d)/g, '');
+  return text.replaceAll(/\s+/g, '').replaceAll(/(?<=\d)_(?=\d)/g, '');
 }
 
 export function policyText(chain: readonly WrapperLink[], source: string): string | undefined {
@@ -36,9 +37,8 @@ export function policyText(chain: readonly WrapperLink[], source: string): strin
     if (link === undefined) return OP_PLACEHOLDER;
     const args = link.call['arguments'];
     if (!Array.isArray(args)) return undefined;
-    const values: readonly unknown[] = args;
     const parts: string[] = [];
-    for (const [position, argument] of values.entries()) {
+    for (const [position, argument] of listOf(args).entries()) {
       if (position === link.opArgIndex) {
         const inner = render(index + 1);
         if (inner === undefined) return undefined;
@@ -72,7 +72,7 @@ function memberChain(
   if (!isRecord(current) || current['type'] !== 'Identifier' || parts.length === 0)
     return undefined;
   const root = String(current['name']);
-  return { text: [root, ...parts].join('.'), root, last: parts[parts.length - 1] ?? '' };
+  return { text: [root, ...parts].join('.'), root, last: parts.at(-1) ?? '' };
 }
 
 function isLibrarySource(source: string): boolean {

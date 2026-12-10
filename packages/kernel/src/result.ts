@@ -1,13 +1,16 @@
 import { NamedError } from './named-error.ts';
 import { panic } from './panic.ts';
 
-export type Ok<A> = { readonly kind: 'ok'; readonly value: A };
+export interface Ok<A> {
+  readonly kind: 'ok';
+  readonly value: A;
+}
 
-export type Err<E> = {
+export interface Err<E> {
   readonly kind: 'failure';
   readonly error: E;
   readonly errors?: readonly unknown[];
-};
+}
 
 export type Result<A, E> =
   | Ok<A>

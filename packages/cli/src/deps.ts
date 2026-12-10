@@ -73,8 +73,7 @@ function tarballSpec(
     .filter((file) => file.startsWith(prefix) && /^\d.*\.tgz$/.test(file.slice(prefix.length)))
     .toSorted();
   const exact = version === undefined ? undefined : `${prefix}${version}.tgz`;
-  const file =
-    candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
+  const file = candidates.find((candidate) => candidate === exact) ?? candidates.at(-1);
   if (file === undefined) {
     return panic(
       new MissingTarballError({
