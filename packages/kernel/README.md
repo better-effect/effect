@@ -39,7 +39,6 @@ Why each file may use raw primitives (reason letters of #855):
 | `src/airlock.ts`              | `airlock`                         | a, e       |
 | `src/airlock-sync.ts`         | `airlockSync`                     | e          |
 | `src/scope.ts`                | `scope`                           | a, b, c, f |
-| `src/internal/returned.ts`    | returned-op runner                | a          |
 | `src/panic.ts`                | `panic`                           | a          |
 | `src/unreachable.ts`          | `unreachable`                     | a          |
 | `src/yield-now.ts`            | `yieldNow`                        | c          |

@@ -30,7 +30,6 @@ const PLUMBING_RUNTIME: readonly string[] = [
   'restOfWait',
   'retryAfterOf',
   'rethrowDefect',
-  'runReturned',
   'sinkOf',
   'withSink',
 ];
@@ -138,11 +137,11 @@ const ROOT_TYPES_KEPT: readonly string[] = [
 const CORE_REMAINING: readonly (readonly [string, readonly string[]])[] = [
   ['all', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
   ['race-any', ['endWith', 'isAborted', 'reportEnding', 'EndingKind', 'ObservedEnding']],
-  ['recover', ['runReturned']],
+  ['recover', ['invoke']],
   ['resource', ['checkMs', 'isAborted', 'reportEnding', 'resolveContext']],
   ['shield', ['reportEnding']],
-  ['timeout', ['checkMs', 'endWith', 'reportEnding', 'resolveContext', 'runReturned']],
-  ['transform', ['runReturned']],
+  ['timeout', ['checkMs', 'endWith', 'invoke', 'reportEnding', 'resolveContext']],
+  ['transform', ['invoke']],
 ];
 
 const EXPECTED_ROOT_MAP = {
@@ -244,7 +243,7 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 32 plumbing names', async () => {
+  it('[new] the root entry exports none of the 31 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
@@ -263,13 +262,13 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 24 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 23 runtime and 8 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(24);
+    expect(PLUMBING_RUNTIME).toHaveLength(23);
     expect(PLUMBING_TYPES).toHaveLength(8);
   });
 
