@@ -40,6 +40,7 @@ import {
   consume,
   caughtFrom,
   errorOf,
+  stepValue,
   raise,
   removeTempDirs,
 } from './support/release-versions-tree.ts';
@@ -85,7 +86,7 @@ describe('release-versions: bump forms', () => {
     it(`[RV-15] [regression] names a major written ${label} on an indented line`, () => {
       const bumps = `'@better-effect/wire':\n${bump}`;
       const root = makeTree({ [MAJOR_FILE]: changeset(bumps, 'Large.') });
-      expect(majorChangesets(root)).toEqual([MAJOR_FILE]);
+      expect(stepValue(majorChangesets(root))).toStrictEqual([MAJOR_FILE]);
     });
   }
 
@@ -112,7 +113,7 @@ describe('release-versions: bump forms', () => {
 
   it('[RV-17] [regression] reads an empty front matter as no release', () => {
     const root = makeTree({ [MAJOR_FILE]: '---\n---\n\nNothing to release.\n' });
-    expect(majorChangesets(root)).toEqual([]);
+    expect(stepValue(majorChangesets(root))).toStrictEqual([]);
   });
 });
 
@@ -131,7 +132,7 @@ describe('release-versions: the restore', () => {
       }),
     );
     expect(caught).toBe(failure);
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
     expect(statSync(unchanged).mtimeMs).toBe(PAST.getTime());
   });
 
@@ -170,7 +171,7 @@ describe('release-versions: the nested tool packages', () => {
       }),
     );
     expect(caught).toBe(failure);
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root)).toStrictEqual(before);
   });
 });
 
@@ -193,11 +194,13 @@ describe('release-versions: how the script starts', () => {
   for (const [label, start] of starts) {
     it(`[RV-20] [regression] runs nothing when imported from ${label}`, () => {
       const result = start(scriptCopy());
-      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
-        status: 0,
-        stdout: '',
-        stderr: '',
-      });
+      expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual(
+        {
+          status: 0,
+          stdout: '',
+          stderr: '',
+        },
+      );
     });
   }
 
@@ -206,7 +209,7 @@ describe('release-versions: how the script starts', () => {
     symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
     for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
       const result = runNode(root, [path.join(root, script), '--nope']);
-      expect({ script, status: result.status }).toEqual({ script, status: 2 });
+      expect({ script, status: result.status }).toStrictEqual({ script, status: 2 });
       expect(result.stderr).toContain(USAGE);
     }
   });

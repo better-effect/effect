@@ -9,8 +9,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { main } from '../staged-checks.ts';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import { err, ok, settleSync } from '@better-effect/core';
+import { ScriptIoError } from '../script-io-error.ts';
+import { main, toolRunOf } from '../staged-checks.ts';
 import type { TextRun, ToolRun, Tools } from '../staged-checks.ts';
 import { isFormattable, isLintTarget, partition, splitNul } from '../staged-files.ts';
 import {
@@ -20,22 +22,30 @@ import {
   writeTree,
 } from './support/isolated-git.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 const GIT_TIMEOUT_MS = 240_000;
 const EXIT_CLEAN = 0;
 const EXIT_FINDINGS = 1;
 const EXIT_SETUP = 2;
-const FAST_MS = 2000;
+const TRACED_GIT = 'trace: built-in: git ';
+const SELECTIONS: readonly string[] = Object.freeze(
+  [
+    'diff --name-only -z --no-renames',
+    'diff --name-only -z --no-renames --cached --diff-filter=ACMR',
+    'diff --name-only -z --no-renames --diff-filter=D',
+  ].toSorted(),
+);
 const MESSY = 'export const value = 1;   \n\n\n';
 const NEAT = 'export const value = 1;\n';
 const SOURCE = 'packages/a/src/a.ts';
 const temporary: string[] = [];
 
-type MissingTool = 'format' | 'formatText' | 'oxlint' | 'rslint';
+type MissingTool = 'format' | 'formatText' | 'oxlint' | 'eslint';
 
 interface Behaviour {
   readonly oxlint?: number;
-  readonly rslint?: number;
+  readonly eslint?: number;
   readonly missing?: MissingTool;
 }
 
@@ -43,6 +53,7 @@ interface Calls {
   readonly format: string[][];
   readonly formatText: { readonly file: string; readonly text: string }[];
   readonly oxlint: string[][];
+  readonly eslint: string[][];
   readonly rslint: string[][];
   readonly linted: string[];
 }
@@ -59,34 +70,38 @@ interface Outcome {
   readonly stderr: string;
 }
 
-let stderr: string[] = [];
-
-beforeEach(() => {
-  stderr = [];
-  rs.spyOn(console, 'log').mockImplementation(() => undefined);
-  rs.spyOn(console, 'error').mockImplementation((...parts: readonly unknown[]) => {
-    stderr.push(parts.join(' '));
-  });
-});
-
-afterEach(() => {
-  rs.restoreAllMocks();
-});
+const capture = useConsoleCapture();
 
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
 });
 
 function formatted(text: string): string {
-  return `${text.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
+  return `${text.replaceAll(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
 }
 
 function done(status: number): ToolRun {
   return { kind: 'done', status };
 }
 
-function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; calls: Calls } {
-  const calls: Calls = { format: [], formatText: [], oxlint: [], rslint: [], linted: [] };
+function fakeTools(
+  root: string,
+  behaviour: Behaviour = {},
+): {
+  readonly tools: Tools & {
+    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
+    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
+  };
+  readonly calls: Calls;
+} {
+  const calls: Calls = {
+    format: [],
+    formatText: [],
+    oxlint: [],
+    eslint: [],
+    rslint: [],
+    linted: [],
+  };
   const read = (files: readonly string[]): void => {
     for (const file of files) {
       const target = path.join(root, file);
@@ -94,7 +109,10 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
     }
   };
   const absent = { kind: 'missing', detail: 'spawn ENOENT' } as const;
-  const tools: Tools = {
+  const tools: Tools & {
+    readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
+    readonly rslint: (files: readonly string[]) => Promise<ToolRun>;
+  } = {
     format: async (files) => {
       calls.format.push([...files]);
       for (const file of files) {
@@ -113,10 +131,15 @@ function fakeTools(root: string, behaviour: Behaviour = {}): { tools: Tools; cal
       read(files);
       return Promise.resolve(behaviour.missing === 'oxlint' ? absent : done(behaviour.oxlint ?? 0));
     },
+    eslint: async (files) => {
+      calls.eslint.push([...files]);
+      read(files);
+      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
+    },
     rslint: async (files) => {
       calls.rslint.push([...files]);
       read(files);
-      return Promise.resolve(behaviour.missing === 'rslint' ? absent : done(behaviour.rslint ?? 0));
+      return Promise.resolve(behaviour.missing === 'eslint' ? absent : done(behaviour.eslint ?? 0));
     },
   };
   return { tools, calls };
@@ -157,7 +180,7 @@ async function hook(
 ): Promise<Outcome> {
   const { tools, calls } = fakeTools(fixture.root, behaviour);
   const status = await main([], fixture.root, tools, environment);
-  return { status, calls, stderr: stderr.join('\n') };
+  return { status, calls, stderr: capture.errors.join('\n') };
 }
 
 function everyTool(calls: Calls): readonly (readonly string[])[] {
@@ -165,8 +188,17 @@ function everyTool(calls: Calls): readonly (readonly string[])[] {
     ...calls.format,
     ...calls.formatText.map((call) => [call.file]),
     ...calls.oxlint,
+    ...calls.eslint,
     ...calls.rslint,
   ];
+}
+
+function gitCommands(trace: string): readonly string[] {
+  return trace
+    .split('\n')
+    .filter((line) => line.includes(TRACED_GIT))
+    .map((line) => line.slice(line.indexOf(TRACED_GIT) + TRACED_GIT.length))
+    .toSorted();
 }
 
 function sorted(lists: readonly (readonly string[])[]): readonly string[] {
@@ -185,7 +217,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(worktreeText(fixture, SOURCE)).toBe(NEAT);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -244,13 +277,14 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   it(
     '[SC-05] a lint finding in a staged file ends the hook with status 1 and both linters still run',
     async () => {
-      for (const behaviour of [{ oxlint: 1 }, { rslint: 1 }]) {
+      for (const behaviour of [{ oxlint: 1 }, { eslint: 1 }]) {
         const fixture = repository();
         stage(fixture, { [SOURCE]: NEAT });
         const { status, calls } = await hook(fixture, behaviour);
         expect(status).toBe(EXIT_FINDINGS);
         expect(calls.oxlint).toEqual([[SOURCE]]);
-        expect(calls.rslint).toEqual([[SOURCE]]);
+        expect(calls.eslint).toEqual([[SOURCE]]);
+        expect(calls.rslint).toEqual([]);
       }
     },
     GIT_TIMEOUT_MS,
@@ -273,21 +307,26 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(sorted(calls.format)).toEqual([notes, manifest, SOURCE, violation].toSorted());
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
 
   it(
-    '[SC-07] only non-formattable non-lintable files start no tool and end in under 2000 ms',
+    '[SC-07] [regression] only non-formattable non-lintable files start no tool and no git work beyond the three file selections',
     async () => {
       const fixture = repository();
       stage(fixture, { 'assets/logo.png': 'binary\0bytes', 'assets/notes.txt': 'plain\n' });
-      const started = performance.now();
-      const { status, calls } = await hook(fixture);
-      expect(performance.now() - started).toBeLessThan(FAST_MS);
+      const traceFile = path.join(fixture.folder, 'git-trace.log');
+      const { status, calls } = await hook(
+        fixture,
+        {},
+        { ...fixture.environment, GIT_TRACE: traceFile },
+      );
       expect(status).toBe(EXIT_CLEAN);
       expect(everyTool(calls)).toEqual([]);
+      expect(gitCommands(readFileSync(traceFile, 'utf8'))).toEqual(SELECTIONS);
     },
     GIT_TIMEOUT_MS,
   );
@@ -315,7 +354,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(sorted(calls.format)).toEqual([SOURCE]);
       expect(calls.formatText).toEqual([]);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -335,7 +375,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(sorted(calls.format)).toEqual([...lintable, dashed].toSorted());
       expect(sorted(calls.oxlint)).toEqual([...lintable].toSorted());
-      expect(sorted(calls.rslint)).toEqual([...lintable].toSorted());
+      expect(sorted(calls.eslint)).toEqual([...lintable].toSorted());
+      expect(calls.rslint).toEqual([]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -343,9 +384,9 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   it(
     '[SC-11] a tool that cannot start ends with status 2 and the message names pnpm install',
     async () => {
-      const tools: readonly MissingTool[] = ['format', 'formatText', 'oxlint', 'rslint'];
+      const tools: readonly MissingTool[] = ['format', 'formatText', 'oxlint', 'eslint'];
       for (const missing of tools) {
-        stderr = [];
+        capture.errors.splice(0);
         const fixture = repository();
         const partial = 'packages/a/src/partial.ts';
         stage(fixture, { [SOURCE]: NEAT, [partial]: NEAT });
@@ -367,7 +408,8 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       writeTree(fixture.root, { [SOURCE]: unstaged });
       const { calls } = await hook(fixture);
       expect(calls.oxlint).toEqual([[SOURCE]]);
-      expect(calls.rslint).toEqual([[SOURCE]]);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.rslint).toEqual([]);
       expect(calls.linted).toEqual([unstaged, unstaged]);
       expect(indexText(fixture, SOURCE)).toBe(NEAT);
     },
@@ -471,5 +513,30 @@ describe('[staged-files] selection of the staged files', () => {
     const rejected = ['logo.png', 'notes.txt', 'pnpm-lock.lock', 'Makefile', 'archive.tar.gz'];
     expect(accepted.filter((file) => !isFormattable(file))).toEqual([]);
     expect(rejected.filter((file) => isFormattable(file))).toEqual([]);
+  });
+});
+
+describe('[staged-checks] a tool run keeps a defect and an abort apart from a missing tool', () => {
+  it('[ACL-30] a finished run is done and a failure is a missing tool with its message', () => {
+    expect(toolRunOf(ok(3))).toEqual({ kind: 'done', status: 3 });
+    expect(toolRunOf(err(new ScriptIoError({ message: 'spawn ENOENT' })))).toEqual({
+      kind: 'missing',
+      detail: 'spawn ENOENT',
+    });
+  });
+
+  it('[ACL-31] a defect is rethrown as the same object, not reported as a missing tool', () => {
+    const defects: readonly unknown[] = [new RangeError('boom'), 'plain text', undefined];
+    for (const defect of defects) {
+      const settled = settleSync(() => toolRunOf({ kind: 'defect', defect }));
+      expect(settled).toEqual({ kind: 'defect', defect });
+    }
+  });
+
+  it('[ACL-32] an abort reason is rethrown as the same object, not reported as a missing tool', () => {
+    const reason = new Error('stopped');
+    const settled = settleSync(() => toolRunOf({ kind: 'aborted', reason }));
+    expect(settled.kind).toBe('defect');
+    expect(settled.kind === 'defect' && settled.defect).toBe(reason);
   });
 });

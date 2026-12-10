@@ -2,10 +2,12 @@ import { join, posix } from 'node:path';
 import { durationTemplate } from './templates/duration.ts';
 import { flipTemplate } from './templates/flip.ts';
 import { fsTemplate } from './templates/fs.ts';
+import { httpTemplate } from './templates/http.ts';
 import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
 import { sqlTemplate } from './templates/sql.ts';
+import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
 import type { Ports } from './ports.ts';
 import type {
@@ -28,10 +30,13 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/log.ts': logTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
+  'airlocks/http.ts': httpTemplate,
   'airlocks/sql-failures.ts': Object.freeze(sqlTemplate('sql-failures')),
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
+  'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
 });
 

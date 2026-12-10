@@ -31,7 +31,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Cause.hasInterruptsOnly` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Cause.pretty` | x instanceof Error ? x.stack ?? x.message : String(x) (S4-08, default a) |  | inferred | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) | DV-02 |  |
-| `Cause.squash` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
+| `Cause.squash` | settle(op), then causeOf(outcome) when it is not ok | `settle`, `causeOf` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Clock.Clock` | run(op, deps, { clock }) with a Clock value | `Clock` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Clock.currentTimeMillis` | ctx.now() | `now` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Context.GenericTag` | an interface plus a key in the deps type |  | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
@@ -261,7 +261,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.bindTo` | `const a = await use(x); const b = f(a);` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cached` | `memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cachedInvalidateWithTTL` | `const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchDefect` | `try { await use(sub) } catch (defect) { … }` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchEager` | the non-eager row of the same name; e.g. `map(sub, f)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchNoSuchElement` | `const x = await use(sub); if (x === undefined) …` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |

@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
@@ -25,7 +26,8 @@ async function rejectionOfBefore(
 ): Promise<{ readonly error: WorktreeError | undefined; readonly calls: readonly ExecCall[] }> {
   const w = fakeWorld({ exec });
   const caught = await attempt(async () => addBeforeWorktree(PROJECT, w.ports));
-  const error = !caught.ok && caught.error instanceof WorktreeError ? caught.error : undefined;
+  const cause = caught.kind === 'ok' ? undefined : causeOf(caught);
+  const error = cause instanceof WorktreeError ? cause : undefined;
   return { error, calls: w.execCalls };
 }
 
@@ -154,6 +156,6 @@ describe('a git step that has to succeed', () => {
     };
 
     await expect(removeWorktree(PROJECT, '/tmp/be-before-x', ports)).resolves.toBeUndefined();
-    expect(attempted).toEqual(['git']);
+    expect(attempted).toStrictEqual(['git']);
   });
 });

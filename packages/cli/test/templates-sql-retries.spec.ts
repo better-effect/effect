@@ -64,7 +64,7 @@ describe('cli/templates-sql', () => {
     '[SQ-15] isTransient is true for ConnectionFailed and DatabaseTimeout and false for the other six (valid)',
     async () => {
       const { transient } = (await fixture()).probe;
-      expect(Object.keys(transient).toSorted()).toEqual(Object.keys(CLASS_ROWS).toSorted());
+      expect(Object.keys(transient).toSorted()).toStrictEqual(Object.keys(CLASS_ROWS).toSorted());
       for (const [name, flagged] of Object.entries(transient)) {
         expect(flagged, name).toBe(FLAGGED_CLASSES.includes(name));
       }
@@ -77,12 +77,12 @@ describe('cli/templates-sql', () => {
     async () => {
       const { tries } = (await fixture()).probe;
       const once = (name: string): Attempt => ({ calls: 1, kind: 'failure', name });
-      expect(tries['pgLost']).toEqual(once('ConnectionFailed'));
-      expect(tries['pgDeadlock']).toEqual(once('Deadlock'));
-      expect(tries['mysqlLost']).toEqual(once('ConnectionFailed'));
-      expect(tries['mysqlDeadlock']).toEqual(once('Deadlock'));
-      expect(tries['sqliteOpen']).toEqual(once('ConnectionFailed'));
-      expect(tries['sqliteBusy']).toEqual(once('DatabaseTimeout'));
+      expect(tries['pgLost']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['pgDeadlock']).toStrictEqual(once('Deadlock'));
+      expect(tries['mysqlLost']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['mysqlDeadlock']).toStrictEqual(once('Deadlock'));
+      expect(tries['sqliteOpen']).toStrictEqual(once('ConnectionFailed'));
+      expect(tries['sqliteBusy']).toStrictEqual(once('DatabaseTimeout'));
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -91,12 +91,12 @@ describe('cli/templates-sql', () => {
     '[SQ-16] a plain core airlock over the classifier retries only the flagged classes (valid)',
     async () => {
       const { tries } = (await fixture()).probe;
-      expect(tries['plainLost']).toEqual({
+      expect(tries['plainLost']).toStrictEqual({
         calls: PLAIN_AIRLOCK_RETRY_CALLS,
         kind: 'failure',
         name: 'ConnectionFailed',
       });
-      expect(tries['plainDeadlock']).toEqual({ calls: 1, kind: 'failure', name: 'Deadlock' });
+      expect(tries['plainDeadlock']).toStrictEqual({ calls: 1, kind: 'failure', name: 'Deadlock' });
     },
     FIXTURE_TIMEOUT_MS,
   );
@@ -105,7 +105,7 @@ describe('cli/templates-sql', () => {
     '[SQ-16] a classifier that passes commitSent runs a lost connection once and returns CommitOutcomeUnknown (exceptional)',
     async () => {
       const { tries } = (await fixture()).probe;
-      expect(tries['afterCommitLost']).toEqual({
+      expect(tries['afterCommitLost']).toStrictEqual({
         calls: 1,
         kind: 'failure',
         name: 'CommitOutcomeUnknown',

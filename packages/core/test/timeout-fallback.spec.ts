@@ -58,7 +58,7 @@ describe('core/timeout-fallback', () => {
       const outcome = await first.pending;
       expect(outcome.kind).toBe('ok');
       expect(outcome.kind === 'ok' ? outcome.value : undefined).toBe(token);
-      expect(log).toEqual(['never:aborted', 'never:cleanup', 'fallback']);
+      expect(log).toStrictEqual(['never:aborted', 'never:cleanup', 'fallback']);
       const second = await started(guarded, { clock });
       await clock.advance(0);
       const again = await second.pending;
@@ -86,7 +86,7 @@ describe('core/timeout-fallback', () => {
         expect(called).toBe(0);
         expect(probe.isDone()).toBe(false);
         gate.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
         expect(called).toBe(1);
       });
     },
@@ -102,7 +102,7 @@ describe('core/timeout-fallback', () => {
         { clock },
       );
       await clock.advance(10);
-      expect(await pending).toEqual({ kind: 'ok', value: undefined });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: undefined });
       expect(clock.pending()).toBe(0);
     },
     SPEC_TIMEOUT_MS,
@@ -134,11 +134,11 @@ describe('core/timeout-fallback', () => {
         });
         await clock.advance(5);
         expect(sourceSignal?.aborted).toBe(true);
-        expect(log).toEqual([]);
+        expect(log).toStrictEqual([]);
         await clock.advance(10);
         gate.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
-        expect(log).toEqual([]);
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
+        expect(log).toStrictEqual([]);
         expect(fallbackAborted).toBe(false);
       });
     },
@@ -154,7 +154,7 @@ describe('core/timeout-fallback', () => {
         { clock },
       );
       await clock.advance(10);
-      expect(await pending).toEqual({
+      expect(await pending).toStrictEqual({
         kind: 'failure',
         error: 'fallback-failed',
       });
@@ -185,8 +185,8 @@ describe('core/timeout-fallback', () => {
       const pending = early(run(whole, { tag: 'caller' }, { clock }));
       await flushAll();
       await clock.advance(10);
-      expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-      expect(tags).toEqual(['inner', 'caller', 'after:caller']);
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+      expect(tags).toStrictEqual(['inner', 'caller', 'after:caller']);
     },
     SPEC_TIMEOUT_MS,
   );
@@ -259,7 +259,7 @@ describe('core/timeout-fallback', () => {
       const outer = await pending;
       expect(outer.kind).toBe('ok');
       if (outer.kind !== 'ok') return;
-      expect(outer.value).toEqual({ kind: 'aborted', reason: 'halt' });
+      expect(outer.value).toStrictEqual({ kind: 'aborted', reason: 'halt' });
       expect(log).toContain('fallback-cleanup');
       expect(log.indexOf('source:cleanup')).toBeLessThan(log.indexOf('fallback-cleanup'));
       expect(calls).toBe(1);

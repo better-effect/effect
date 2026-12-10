@@ -25,11 +25,8 @@ const SCOPE_PREFIX = '@better-effect/';
 const KIT_PREFIX = '@better-effect/kit/';
 
 function packageOfSource(source: string, packages: readonly string[]): string | undefined {
-  const pkg = source.startsWith(KIT_PREFIX)
-    ? source.slice(KIT_PREFIX.length)
-    : source.startsWith(SCOPE_PREFIX)
-      ? source.slice(SCOPE_PREFIX.length)
-      : undefined;
+  const scoped = source.startsWith(SCOPE_PREFIX) ? source.slice(SCOPE_PREFIX.length) : undefined;
+  const pkg = source.startsWith(KIT_PREFIX) ? source.slice(KIT_PREFIX.length) : scoped;
   return pkg !== undefined && packages.includes(pkg) ? pkg : undefined;
 }
 
@@ -99,6 +96,16 @@ export function importedNamespaces(
   return found;
 }
 
+export function visibleBeCallee(
+  context: Context,
+  callee: unknown,
+  names: ReadonlyMap<string, BeName>,
+  namespaces: ReadonlyMap<string, string>,
+): BeName | undefined {
+  if (!isRecord(callee) || !isImportedCallee(context, callee)) return undefined;
+  return beCallee(callee, names, namespaces);
+}
+
 export function beCallee(
   callee: unknown,
   names: ReadonlyMap<string, BeName>,
@@ -124,7 +131,7 @@ export function isBeCall(
 ): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const callee = beCallee(node['callee'], names, namespaces);
-  return callee !== undefined && callee.pkg === pkg && callee.name === exportName;
+  return callee?.pkg === pkg && callee.name === exportName;
 }
 
 export type ImportedCallMatcher = (node: NodeRecord, exportName: string) => boolean;
@@ -134,9 +141,7 @@ export function importedCallMatcher(context: Context, program: Node): ImportedCa
   const namespaces = betterEffectNamespaces(program);
   return (node, exportName) => {
     if (node['type'] !== 'CallExpression') return false;
-    const callee = node['callee'];
-    const found = beCallee(callee, names, namespaces);
-    return found?.name === exportName && isRecord(callee) && isImportedCallee(context, callee);
+    return visibleBeCallee(context, node['callee'], names, namespaces)?.name === exportName;
   };
 }
 

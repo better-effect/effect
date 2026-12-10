@@ -40,7 +40,7 @@ const {
 describe('check-tests-frozen after a merge of main', () => {
   it('[FT-21] a merge of main brings in frozen files and the local check does not report them', async () => {
     const scene = mergedScene();
-    expect(await gateRun(scene)).toEqual(clean(scene));
+    expect(await gateRun(scene)).toStrictEqual(clean(scene));
     await expectBothModes(scene, clean(scene));
   });
 
@@ -48,7 +48,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene();
     write(scene.dir, OWN_SPEC, 'export const own = 2;\n');
     commitAll(scene.dir, 'edit own spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [OWN_SPEC]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [OWN_SPEC]));
     await expectBothModes(scene, changed(scene, [OWN_SPEC]));
   });
 
@@ -56,7 +56,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene();
     write(scene.dir, NEW_SPEC, 'export const edited = 1;\n');
     commitAll(scene.dir, 'edit inherited spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [NEW_SPEC]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [NEW_SPEC]));
     await expectBothModes(scene, changed(scene, [NEW_SPEC]));
   });
 
@@ -89,7 +89,7 @@ describe('check-tests-frozen after a merge of main', () => {
     const scene = mergedScene({ ownSpec: accented });
     write(scene.dir, accented, 'export const own = 2;\n');
     commitAll(scene.dir, 'edit accented spec');
-    expect(await gateRun(scene)).toEqual(changed(scene, [accented]));
+    expect(await gateRun(scene)).toStrictEqual(changed(scene, [accented]));
     await expectBothModes(scene, changed(scene, [accented]));
   });
 
@@ -109,7 +109,7 @@ describe('check-tests-frozen after a merge of main', () => {
   it('[FT-29] a checkout that converts line endings still matches what main brought in', async () => {
     const scene = mergedScene({ autocrlf: true });
     expect(readFileSync(path.join(scene.dir, OLD_SPEC), 'utf8')).toContain('\r\n');
-    expect(await gateRun(scene)).toEqual(clean(scene));
+    expect(await gateRun(scene)).toStrictEqual(clean(scene));
     await expectBothModes(scene, clean(scene));
     write(scene.dir, OLD_SPEC, 'export const edited = 1;\r\n');
     await expectWorkingTreeOnly(scene, [OLD_SPEC]);

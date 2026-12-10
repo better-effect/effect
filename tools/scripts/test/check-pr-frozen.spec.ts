@@ -135,7 +135,7 @@ describe('check-pr-frozen with a baseline', () => {
     commit(repo.cwd, 'edit one feature file', { [first]: 'Feature: op changed\n' });
     remove(repo.cwd, 'delete the other', [second]);
     const changed = git(repo.cwd, ['diff', '--name-only', repo.baseSha, 'HEAD']).split('\n');
-    expect(changed.toSorted()).toEqual([first, second]);
+    expect(changed.toSorted()).toStrictEqual([first, second]);
     const result = runGate(repo.cwd, ready(PLAIN_BODY, repo.baseSha));
     expectEnding(result, 0, NOT_NEEDED_NOTICE);
   });
@@ -271,11 +271,11 @@ describe('check-pr-frozen with a baseline', () => {
     const scratch = tempDir('pr-frozen-scratch-');
     const variables = { ...ready(baseline(repo.redSha), tip), TMPDIR: scratch };
     expectEnding(runGate(repo.cwd, variables), 0, unchangedSince(repo.redSha));
-    expect(readdirSync(scratch)).toEqual([]);
+    expect(readdirSync(scratch)).toStrictEqual([]);
     expect(git(repo.cwd, ['status', '--porcelain'])).toBe('');
     commit(repo.cwd, 'green adds a line', { [MERGE_SPEC]: `${MERGE_RED_TEXT}green line\n` });
     expectEnding(runGate(repo.cwd, variables), 1, changedSince(repo.redSha));
-    expect(readdirSync(scratch)).toEqual([]);
+    expect(readdirSync(scratch)).toStrictEqual([]);
     expect(git(repo.cwd, ['status', '--porcelain'])).toBe('');
   });
 });
@@ -283,6 +283,6 @@ describe('check-pr-frozen with a baseline', () => {
 describe('check-pr-frozen module surface', () => {
   it('[PF-27] the source module exports only main (valid)', async () => {
     const surface = await import('../check-pr-frozen.ts');
-    expect(Object.keys(surface)).toEqual(['main']);
+    expect(Object.keys(surface)).toStrictEqual(['main']);
   });
 });

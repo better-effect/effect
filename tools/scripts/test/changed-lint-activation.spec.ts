@@ -10,7 +10,9 @@ import {
   NO_KERNEL,
   NO_MERGE_BASE,
   PROCESS_TIMEOUT_MS,
+  STARTUP_WARNING,
   THROWING_CONFIG,
+  WARNING_LINE,
   createFixtures,
   expectFindings,
   expectNotEnforced,
@@ -42,7 +44,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const fixture = changed({ [MEMO]: FINDING });
       fixtureGit(fixture.root, ['update-ref', 'refs/heads/reviewed', 'HEAD'], fixture.environment);
       expectPass(run(fixture, '--base', 'reviewed'), 'changed-lint: 0 files');
-      expect(pathsOf(expectFindings(run(fixture), 1))).toEqual([MEMO]);
+      expect(pathsOf(expectFindings(run(fixture), 1))).toStrictEqual([MEMO]);
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -58,6 +60,26 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       expectNotEnforced(run(fixture));
       commitAll(fixture.root, { [MEMO]: FINDING }, fixture.environment);
       expectNotEnforced(run(fixture));
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-23] [regression] a Node startup warning in the child does not fail the not-enforced gate',
+    () => {
+      const created = repository({}, THROWING_CONFIG, NO_KERNEL);
+      const fixture: Fixture = {
+        ...created,
+        environment: {
+          ...created.environment,
+          FORCE_COLOR: undefined,
+          NO_COLOR: undefined,
+          NODE_OPTIONS: STARTUP_WARNING,
+        },
+      };
+      const result = run(fixture);
+      expect(result.stderr).toMatch(WARNING_LINE);
+      expectNotEnforced(result);
     },
     PROCESS_TIMEOUT_MS,
   );

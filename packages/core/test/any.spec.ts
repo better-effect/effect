@@ -38,8 +38,8 @@ describe('core/any', () => {
     const started = await start(any(ops));
     const watched = markSettled(rec, started.pending);
     await started.clock.advance(100);
-    expect(await watched).toEqual({ kind: 'ok', value: 100 });
-    expect(sorted(rec.aborted)).toEqual(['a200', 'a300', 'a500']);
+    expect(await watched).toStrictEqual({ kind: 'ok', value: 100 });
+    expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
     const settledAt = rec.timeline.indexOf('settled');
     for (const loser of ['a500', 'a300', 'a200']) {
       expect(rec.timeline.indexOf(`ended ${loser}`)).toBeLessThan(settledAt);
@@ -52,8 +52,8 @@ describe('core/any', () => {
       shield(any([racer('fast', 100, 'fast', rec), racer('slow', 500, 'slow', rec)])),
     );
     await started.clock.advance(100);
-    expect(await started.pending).toEqual({ kind: 'ok', value: 'fast' });
-    expect(rec.aborted).toEqual(['slow']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: 'fast' });
+    expect(rec.aborted).toStrictEqual(['slow']);
   });
 
   it('[B-Effect-coreconc01-28] any with only typed failures fails with the last one and lists the earlier ones as errors', async () => {
@@ -61,7 +61,7 @@ describe('core/any', () => {
       any([failAfter(10, 'e1'), failAfter(20, 'e2'), failAfter(30, 'e3')]),
     );
     await started.clock.advance(30);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'failure',
       error: 'e3',
       errors: ['e1', 'e2'],
@@ -71,7 +71,7 @@ describe('core/any', () => {
   it('[B-Effect-coreconc01-28] any with a typed failure and a defect ends with the defect and suppresses the failure', async () => {
     const started = await start(any([failing('error'), throwAfter(10, 'defect')]));
     await started.clock.advance(10);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'defect',
       defect: 'defect',
       errors: ['error'],
@@ -89,7 +89,7 @@ describe('core/any', () => {
     const outcome = await watched;
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, bad)).toBe(true);
-    expect(rec.aborted).toEqual(['slow']);
+    expect(rec.aborted).toStrictEqual(['slow']);
     expect(rec.timeline.indexOf('ended slow')).toBeLessThan(rec.timeline.indexOf('settled'));
   });
 
@@ -98,8 +98,8 @@ describe('core/any', () => {
     const pending = early(run(any([failAfter(10, 'e1'), delayed(20, 'late')]), {}, { clock }));
     await clock.advance(20);
     const result = await pending;
-    expect(result).toEqual({ kind: 'ok', value: 'late' });
-    expect(Object.keys(result)).toEqual(['kind', 'value']);
+    expect(result).toStrictEqual({ kind: 'ok', value: 'late' });
+    expect(Object.keys(result)).toStrictEqual(['kind', 'value']);
   });
 
   it('[B-Effect-coreconc01-32] caller abort during any aborts every op and ends aborted with the reason', async () => {
@@ -121,7 +121,7 @@ describe('core/any', () => {
     const outcome = await pending;
     expect(outcome.kind).toBe('aborted');
     expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe('halt');
-    expect(reasons).toEqual(['halt', 'halt']);
+    expect(reasons).toStrictEqual(['halt', 'halt']);
     expect(abortListenerCount(controller.signal)).toBe(0);
   });
 
@@ -147,7 +147,7 @@ describe('core/any', () => {
     });
     const started = await start(any([first, second]));
     const watched = markSettled(rec, started.pending);
-    expect(await watched).toEqual({ kind: 'ok', value: 'first' });
+    expect(await watched).toStrictEqual({ kind: 'ok', value: 'first' });
     expect(state.afterRan).toBe(false);
     const ranButNotAborted = rec.bodies.includes('second') && !rec.aborted.includes('second');
     expect(ranButNotAborted).toBe(false);
@@ -169,7 +169,7 @@ describe('core/any', () => {
     slot.offer('item-1');
     const outcome = await pending;
     await flush();
-    expect(outcome).toEqual({ kind: 'ok', value: 'winner' });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 'winner' });
     expect(slot.size()).toBe(1);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]?.kind).toBe('aborted');
@@ -182,7 +182,7 @@ describe('core/any', () => {
     );
     await raceClock.advance(20);
     const raced = await racePending;
-    expect(raced).toEqual({ kind: 'failure', error: 'boom' });
+    expect(raced).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(failureOf(raced)).toBe('boom');
 
     const anyClock = manualClock();
@@ -190,6 +190,6 @@ describe('core/any', () => {
       settledPlain(any([failAfter(10, 'boom'), delayed(20, 2)]), { clock: anyClock }),
     );
     await anyClock.advance(20);
-    expect(await anyPending).toEqual({ kind: 'ok', value: 2 });
+    expect(await anyPending).toStrictEqual({ kind: 'ok', value: 2 });
   });
 });

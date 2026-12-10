@@ -1,4 +1,5 @@
-import { err, ok, op, scope, settle } from '@better-effect/kernel';
+import { causeOf, err, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -19,9 +20,9 @@ import type {
   Task,
   ValuesOf,
 } from '@better-effect/kernel';
-import { refuseInvalidConcurrency } from './airlocks/all.ts';
 
-export { INVALID_CONCURRENCY_MESSAGE } from './airlocks/all.ts';
+export const INVALID_CONCURRENCY_MESSAGE =
+  "concurrency must be 'unbounded' or a positive safe integer";
 
 export const UNBOUNDED_CONCURRENCY = 'unbounded';
 
@@ -56,10 +57,10 @@ function limitOf(options: AllOptions | undefined): number {
   if (wanted === undefined || wanted === UNBOUNDED_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
-  if (typeof wanted === 'number' && Number.isSafeInteger(wanted) && wanted > 0) {
+  if (isPositiveSafeInteger(wanted)) {
     return wanted;
   }
-  return refuseInvalidConcurrency();
+  return panic(new RangeError(INVALID_CONCURRENCY_MESSAGE));
 }
 
 function isIterable(input: OpInput): input is Iterable<RunnableOp> {
@@ -123,31 +124,16 @@ function shapeOf(
     if (settled) {
       return slot;
     }
-    return slot !== undefined && slot.kind === 'ok' ? slot.value : undefined;
+    return slot?.kind === 'ok' ? slot.value : undefined;
   });
   if (keys === undefined) {
     return values;
   }
   const shaped: Record<PropertyKey, unknown> = {};
-  keys.forEach((key, i) => {
+  for (const [i, key] of keys.entries()) {
     shaped[key] = values[i];
-  });
-  return shaped;
-}
-
-function endingValue(ended: Result<unknown, unknown>): unknown {
-  switch (ended.kind) {
-    case 'ok':
-      return ended.value;
-    case 'failure':
-      return ended.error;
-    case 'defect':
-      return ended.defect;
-    case 'aborted':
-      return ended.reason;
-    default:
-      return ended satisfies never;
   }
+  return shaped;
 }
 
 function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
@@ -222,7 +208,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
   };
   const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
     if (ended.kind === 'defect' || ended.kind === 'aborted') {
-      onThrown(endingValue(ended), lostOf(ended));
+      onThrown(causeOf(ended), lostOf(ended));
       return;
     }
     finished += 1;
@@ -260,8 +246,8 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     const filled = await invoke(settle(input), {}, {});
     const ended = filled.kind === 'ok' ? filled.value : filled;
     if (ended.kind !== 'ok') {
-      producerErrors.push(endingValue(ended));
-      stop(endingValue(ended));
+      producerErrors.push(causeOf(ended));
+      stop(causeOf(ended));
     }
   };
   async function watch(racer: Racer, entry: Entry): Promise<void> {
@@ -296,7 +282,7 @@ async function runCollection(
   const source = sourceOf(input);
   const settled = mode === 'settled';
   const { signal: caller, ...inner } = ctx ?? {};
-  if (source.keys !== undefined && source.keys.length === 0) {
+  if (source.keys?.length === 0) {
     return ok(shapeOf([], source.keys, settled));
   }
   caller?.throwIfAborted();

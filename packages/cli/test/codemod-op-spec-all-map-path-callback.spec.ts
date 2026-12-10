@@ -169,7 +169,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
     '[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks',
     async () => {
       const { first, errors, tsc } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof all');
       expect(tsc).toBe('');
     },
@@ -186,7 +186,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
   it('[T-1382] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 
@@ -201,7 +201,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
       const { result, text } = await repairMigrated();
       expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
       expect(text).not.toContain('typeof all');
-      expect(result.remaining).toEqual([]);
+      expect(result.remaining).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,

@@ -117,7 +117,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -155,7 +155,7 @@ afterEach(() => {
 describe('export-drift', () => {
   it('[ED-01] an export that no row of its module names is listed', async () => {
     const made = fixture(SMALL, { 'fix/Alpha': [quoted('one')], 'fix/Beta': [quoted('three')] });
-    expect(section(await reportOf(made), MISSING)).toEqual(['fix/Alpha.two']);
+    expect(section(await reportOf(made), MISSING)).toStrictEqual(['fix/Alpha.two']);
   });
 
   it('[ED-02] a row that names nothing the release exports is listed', async () => {
@@ -163,7 +163,7 @@ describe('export-drift', () => {
       'fix/Alpha': [quoted('one'), quoted('two'), quoted('ghost')],
       'fix/Beta': [quoted('three')],
     });
-    expect(section(await reportOf(made), UNKNOWN)).toEqual(['fix/Alpha.ghost']);
+    expect(section(await reportOf(made), UNKNOWN)).toStrictEqual(['fix/Alpha.ghost']);
   });
 
   it('[ED-03] modules without a table and tables without a module are listed', async () => {
@@ -175,7 +175,7 @@ describe('export-drift', () => {
     const untabled = section(report, UNTABLED);
     expect(untabled).toHaveLength(1);
     expect(untabled[0]).toMatch(/^fix\/Alpha\D+2\D*$/);
-    expect(section(report, LACKING)).toEqual(['fix/Gone']);
+    expect(section(report, LACKING)).toStrictEqual(['fix/Gone']);
   });
 
   it('[ED-04] a grouping row covers its module', async () => {
@@ -184,8 +184,8 @@ describe('export-drift', () => {
       'fix/Beta': [quoted('three')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
     expect(report.split('\n')).toContain(`${GROUPED}: 1`);
   });
 
@@ -201,8 +201,8 @@ describe('export-drift', () => {
       'fix/Silent': [quoted('open')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
   });
 
   it('[ED-06] a name cell with a kind or a destructuring counts for its names', async () => {
@@ -217,8 +217,8 @@ describe('export-drift', () => {
       'fix/Kinds': ['`Config` (class)', quoted('{ $match: match, Added }')],
     });
     const report = await reportOf(made);
-    expect(section(report, MISSING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, MISSING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
   });
 
   it('[ED-07] every export form is read', async () => {
@@ -240,7 +240,7 @@ describe('export-drift', () => {
     };
     const ids = ['fix/Forms', 'fix/Other', 'fix/Types', 'group/Top', 'group/leaf/Deep'];
     const report = await reportOf(fixture(files, dummyTables(ids)));
-    expect(section(report, MISSING)).toEqual([
+    expect(section(report, MISSING)).toStrictEqual([
       'fix/Forms.Space',
       'fix/Forms.default',
       'fix/Forms.left',
@@ -251,8 +251,8 @@ describe('export-drift', () => {
       'group/Top.top',
       'group/leaf/Deep.deep',
     ]);
-    expect(section(report, UNTABLED)).toEqual([]);
-    expect(section(report, LACKING)).toEqual([]);
+    expect(section(report, UNTABLED)).toStrictEqual([]);
+    expect(section(report, LACKING)).toStrictEqual([]);
     expect(report).not.toContain('buried');
     expect(report).not.toContain('internal/');
   });
@@ -274,15 +274,15 @@ describe('export-drift', () => {
     for (const title of [UNTABLED, LACKING, MISSING, UNKNOWN]) {
       const entries = section(report, title);
       expect(entries.length).toBeGreaterThanOrEqual(2);
-      expect(entries).toEqual([...entries].toSorted());
+      expect(entries).toStrictEqual([...entries].toSorted());
     }
-    expect(section(report, LACKING)).toEqual(['fix/Missing', 'fix/lost']);
-    expect(section(report, MISSING)).toEqual(['fix/Both.Yankee', 'fix/Both.zulu']);
-    expect(section(report, UNKNOWN)).toEqual(['fix/Both.Uniform', 'fix/Both.victor']);
+    expect(section(report, LACKING)).toStrictEqual(['fix/Missing', 'fix/lost']);
+    expect(section(report, MISSING)).toStrictEqual(['fix/Both.Yankee', 'fix/Both.zulu']);
+    expect(section(report, UNKNOWN)).toStrictEqual(['fix/Both.Uniform', 'fix/Both.victor']);
     const outside = section(
       await reportOf(fixture(files, dummyTables(['fix/outA', 'fix/OutB']), 'outside')),
       OUTSIDE,
     );
-    expect(outside).toEqual(['fix/OutB', 'fix/outA']);
+    expect(outside).toStrictEqual(['fix/OutB', 'fix/outA']);
   });
 });

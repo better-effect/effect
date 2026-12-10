@@ -96,8 +96,8 @@ describe('core/resource', () => {
       );
       const { pending } = await started(block, { clock });
       await clock.advance(499);
-      expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-      expect(log).toEqual(['released']);
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+      expect(log).toStrictEqual(['released']);
       expect(clock.pending()).toBe(0);
     },
     SPEC_TIMEOUT_MS,
@@ -150,16 +150,16 @@ describe('core/resource', () => {
           return 'done';
         });
         const { pending } = await started(block);
-        expect(log).toEqual(['last:start']);
+        expect(log).toStrictEqual(['last:start']);
         gates['last']?.resolve(undefined);
         await flushAll();
-        expect(log.slice(0, 2)).toEqual(['last:start', 'last:end']);
+        expect(log.slice(0, 2)).toStrictEqual(['last:start', 'last:end']);
         expect(log).not.toContain('middle:end');
         expect(log).not.toContain('first:start');
         gates['middle']?.resolve(undefined);
         gates['first']?.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-        expect(log).toEqual([
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+        expect(log).toStrictEqual([
           'last:start',
           'last:end',
           'middle:start',
@@ -187,7 +187,7 @@ describe('core/resource', () => {
       });
       const block = twoResources(earlier, later, () => 'done');
       const outcome = await run(block, {}, { signal: controller.signal });
-      expect(log).toEqual(['later:end', 'earlier:end']);
+      expect(log).toStrictEqual(['later:end', 'earlier:end']);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -213,7 +213,7 @@ describe('core/resource', () => {
         await flushAll(TEN_TURNS);
         gates['later']?.resolve(undefined);
         const outcome = await pending;
-        expect(log).toEqual(['later:end', 'earlier:end']);
+        expect(log).toStrictEqual(['later:end', 'earlier:end']);
         expect(outcome.kind).toBe('aborted');
       });
     },
@@ -228,7 +228,7 @@ describe('core/resource', () => {
       await held[Symbol.asyncDispose]();
       return 'done';
     });
-    expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
     expect(release.calls).toHaveLength(1);
   });
 
@@ -251,7 +251,7 @@ describe('core/resource', () => {
       return 'done';
     });
     const outcome = await run(block);
-    expect(log).toEqual(['last', 'middle', 'first']);
+    expect(log).toStrictEqual(['last', 'middle', 'first']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(broke);
   });
@@ -263,7 +263,7 @@ describe('core/resource', () => {
       (_value, ctx) => ctx.fail('usage failure'),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'defect',
       defect: releaseFailed,
       errors: ['usage failure'],
@@ -276,7 +276,7 @@ describe('core/resource', () => {
       resource(returning(handleOf('db')), () => throwNow('release')),
       (_value, ctx) => ctx.fail('error'),
     );
-    expect(await run(block)).toEqual({
+    expect(await run(block)).toStrictEqual({
       kind: 'defect',
       defect: 'release',
       errors: ['error'],
@@ -295,7 +295,7 @@ describe('core/resource', () => {
       const { pending } = await started(block, { signal: controller.signal });
       controller.abort('halt');
       const outcome = await pending;
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         kind: 'defect',
         defect: releaseFailed,
         errors: ['halt'],
@@ -318,7 +318,7 @@ describe('core/resource', () => {
       return throwNow(laterError);
     });
     const outcome = await run(twoResources(earlier, later, () => 'done'));
-    expect(log).toEqual(['later', 'earlier']);
+    expect(log).toStrictEqual(['later', 'earlier']);
     expect(outcome.kind).toBe('defect');
     const found = reachable(outcome);
     expect(found).toContain(earlierError);
@@ -339,7 +339,7 @@ describe('core/resource', () => {
       return throwNow(laterBroke);
     });
     const outcome = await run(twoResources(earlier, later, () => 'done'));
-    expect(log).toEqual(['earlier:end']);
+    expect(log).toStrictEqual(['earlier:end']);
     expect(laterRuns).toBe(1);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(laterBroke);

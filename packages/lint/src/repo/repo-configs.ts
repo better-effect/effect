@@ -10,7 +10,6 @@ import type { HostBlock, RuleRow } from './rule-blocks.ts';
 
 export interface RepoConfigs {
   readonly eslint: readonly FlatConfigEntry[];
-  readonly rslint: readonly FlatConfigEntry[];
 }
 
 const TYPESCRIPT_ESLINT_ROW_IDS: readonly string[] = Object.freeze([
@@ -18,6 +17,7 @@ const TYPESCRIPT_ESLINT_ROW_IDS: readonly string[] = Object.freeze([
   'no-namespace',
   'no-floating-promises',
   'no-misused-promises',
+  'consistent-type-assertions',
 ]);
 
 const PLUGINS = Object.freeze({ [PLUGIN_PREFIX]: plugin });
@@ -36,6 +36,17 @@ export function gateBlocks(
     (row) => ({ id: fullIdOf(row.id), host: row.host, internal: row.internal }),
   );
   return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS, ...extraRows], gate);
+}
+
+export function changedHints(): Readonly<Record<string, string>> {
+  const hints: Record<string, string> = {};
+  for (const row of CATALOGUE) {
+    const found = row.messages['found'];
+    if (row.kind === 'borrowed' && row.presets.length === 0 && found !== undefined) {
+      hints[fullIdOf(row.id)] = found.fix;
+    }
+  }
+  return Object.freeze(hints);
 }
 
 export function rootBlocks(host: LintHost): readonly HostBlock[] {
@@ -57,5 +68,4 @@ function entriesFor(host: LintHost): readonly FlatConfigEntry[] {
 
 export const repoConfigs: RepoConfigs = Object.freeze({
   eslint: Object.freeze(entriesFor('eslint')),
-  rslint: Object.freeze(entriesFor('rslint')),
 });

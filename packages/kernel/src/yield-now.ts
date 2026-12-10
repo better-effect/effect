@@ -1,3 +1,4 @@
+import { isFunction, propertyOf } from './guards.ts';
 import { REAL_CLOCK } from './internal/context.ts';
 
 interface PlatformScheduler {
@@ -5,9 +6,7 @@ interface PlatformScheduler {
 }
 
 function isPlatformScheduler(value: unknown): value is PlatformScheduler {
-  return (
-    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'yield') === 'function'
-  );
+  return propertyOf(value, 'yield', isFunction) !== undefined;
 }
 
 export async function yieldNow(): Promise<void> {

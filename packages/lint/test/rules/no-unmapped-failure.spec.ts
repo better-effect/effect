@@ -1,17 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnmappedFailureRule } from '../../src/rules/no-unmapped-failure.ts';
 
-// Every case is one Scenario of the feature above; the sources carry their own imports, so the positions are the
-// feature's positions. Each expected report names the text it covers: `invalid1` checks that text at the
-// position when the file loads, so a wrong column fails before any host runs.
 const NAME = 'no-unmapped-failure';
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** One expected report; `covering` is the text the feature says the report starts at. */
 interface Hit {
   readonly report: ExpectedReport;
   readonly covering: string;
@@ -55,8 +52,8 @@ function invalid1(
     const { line, column } = hit.report;
     const row = rows[(line ?? 1) - 1] ?? '';
     if (!row.startsWith(hit.covering, (column ?? 1) - 1))
-      throw new Error(
-        `bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`,
+      panic(
+        new Error(`bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`),
       );
   }
   return {
@@ -268,10 +265,8 @@ const invalid: InvalidCase[] = [
   ),
 ];
 
-// Type information: the typed table runs in ESLint only (projectService against test/fixtures/typed).
 runRuleCases(NAME, noUnmappedFailureRule, { valid, invalid }, { hosts: ['eslint'], typed: true });
 
-// Without a program (oxlint, ESLint without a project service) the rule must stay silent and must not crash.
 const untyped: ValidCase[] = [
   {
     name: '[no-unmapped-failure] exceptional, no type information: nothing is reported and nothing crashes',
@@ -311,7 +306,7 @@ describe('no-unmapped-failure options', () => {
       { routeFunctions: 'opRoute' },
       { recipeDirs: [1] },
       { unknown: [] },
-    ] as unknown[]) {
+    ] satisfies unknown[]) {
       expect(acceptsOptions(NAME, noUnmappedFailureRule, [rejected])).toBe(false);
     }
   });

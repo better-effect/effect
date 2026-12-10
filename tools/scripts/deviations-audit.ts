@@ -179,7 +179,7 @@ function tableBlocks(lines: readonly string[]): readonly TableBlock[] {
 function normalised(cell: string): string {
   return cell
     .trim()
-    .replace(/^[*_]+|[*_]+$/gu, '')
+    .replaceAll(/^[*_]+|[*_]+$/gu, '')
     .toLowerCase();
 }
 

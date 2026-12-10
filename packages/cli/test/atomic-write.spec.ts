@@ -1,3 +1,4 @@
+import { causeOf, panic } from '@better-effect/core';
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -5,7 +6,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { nodeFs, writeExclusive } from '../src/airlocks/node.ts';
-import { refuse, rethrow } from '../src/airlocks/refuse.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
@@ -69,14 +69,16 @@ const rejecting = (error: Error) => async (): Promise<never> => Promise.reject(e
 
 async function aggregateOf(running: () => Promise<void>): Promise<AggregateError | undefined> {
   const caught = await attempt(running);
-  return !caught.ok && caught.error instanceof AggregateError ? caught.error : undefined;
+  if (caught.kind === 'ok') return undefined;
+  const cause = causeOf(caught);
+  return cause instanceof AggregateError ? cause : undefined;
 }
 
 const leftover = (cause: string, path: string, removal: string): string =>
   `${cause}; the incomplete file ${path} could not be removed: ${removal}; delete it by hand`;
 
 function createTextOf(fs: Fs): (path: string, content: string) => Promise<void> {
-  return fs.createText ?? refuse(new Error('the port has no createText'));
+  return fs.createText ?? panic(new Error('the port has no createText'));
 }
 
 const diskFull = new Error('disk full');
@@ -84,7 +86,7 @@ const busy = new Error('busy');
 
 async function failAfterFirstChunk(handle: FileHandle): Promise<void> {
   await handle.writeFile('abc', 'utf8');
-  return rethrow(diskFull);
+  return panic(diskFull);
 }
 
 async function expectUntouched(failure: Error): Promise<void> {
@@ -92,8 +94,8 @@ async function expectUntouched(failure: Error): Promise<void> {
 
   await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe(failure);
 
-  expect(pathsOf(calls, 'remove')).toEqual([]);
-  expect(pathsOf(calls, 'rename')).toEqual([]);
+  expect(pathsOf(calls, 'remove')).toStrictEqual([]);
+  expect(pathsOf(calls, 'rename')).toStrictEqual([]);
 }
 
 describe('writeAtomic', () => {
@@ -110,8 +112,8 @@ describe('writeAtomic', () => {
       expect(temp.startsWith(TARGET)).toBe(true);
       expect(temp).toMatch(TEMP_NAME);
     }
-    expect(pathsOf(calls, 'rename')).toEqual(created);
-    expect(renamed).toEqual([TARGET, TARGET]);
+    expect(pathsOf(calls, 'rename')).toStrictEqual(created);
+    expect(renamed).toStrictEqual([TARGET, TARGET]);
   });
 
   it('[AW-02] nothing is removed or renamed when the create fails: the entry exists', async () => {
@@ -129,7 +131,7 @@ describe('writeAtomic', () => {
 
     await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe(failure);
 
-    expect(pathsOf(calls, 'remove')).toEqual(pathsOf(calls, 'createText'));
+    expect(pathsOf(calls, 'remove')).toStrictEqual(pathsOf(calls, 'createText'));
     expect(pathsOf(calls, 'remove')).toHaveLength(1);
   });
 
@@ -140,7 +142,7 @@ describe('writeAtomic', () => {
     const error = await aggregateOf(async () => writeAtomic(ports, TARGET, 'text'));
 
     const temp = pathsOf(calls, 'createText')[0] ?? '';
-    expect(error?.errors).toEqual([failure, busy]);
+    expect(error?.errors).toStrictEqual([failure, busy]);
     expect(error?.errors[0]).toBe(failure);
     expect(error?.message).toBe(leftover('rename failed', temp, 'busy'));
   });
@@ -152,9 +154,9 @@ describe('writeAtomic', () => {
     await writeAtomic(working.ports, TARGET, 'text');
     await expect(writeAtomic(failing.ports, TARGET, 'text')).rejects.toBe(diskFull);
 
-    expect(pathsOf(working.calls, 'rename')).toEqual(pathsOf(working.calls, 'writeText'));
-    expect(working.renamed).toEqual([TARGET]);
-    expect(pathsOf(failing.calls, 'remove')).toEqual(pathsOf(failing.calls, 'writeText'));
+    expect(pathsOf(working.calls, 'rename')).toStrictEqual(pathsOf(working.calls, 'writeText'));
+    expect(working.renamed).toStrictEqual([TARGET]);
+    expect(pathsOf(failing.calls, 'remove')).toStrictEqual(pathsOf(failing.calls, 'writeText'));
     expect(pathsOf(failing.calls, 'remove')).toHaveLength(1);
   });
 
@@ -194,20 +196,20 @@ describe('writeAtomic', () => {
       writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk, remove }),
     );
 
-    expect(error?.errors).toEqual([diskFull, busy]);
+    expect(error?.errors).toStrictEqual([diskFull, busy]);
     expect(error?.errors[0]).toBe(diskFull);
     expect(error?.message).toBe(leftover('disk full', path, 'busy'));
-    expect(removed).toEqual([path]);
+    expect(removed).toStrictEqual([path]);
   });
 
   it('[AW-08] [regression] a create rejection that is not an Error reaches the caller as it is', async () => {
     const { ports, calls } = recording({
-      createText: async () => rethrow(await Promise.resolve('quota exceeded')),
+      createText: async () => panic(await Promise.resolve('quota exceeded')),
     });
 
     await expect(writeAtomic(ports, TARGET, 'text')).rejects.toBe('quota exceeded');
 
-    expect(pathsOf(calls, 'remove')).toEqual([]);
-    expect(pathsOf(calls, 'rename')).toEqual([]);
+    expect(pathsOf(calls, 'remove')).toStrictEqual([]);
+    expect(pathsOf(calls, 'rename')).toStrictEqual([]);
   });
 });

@@ -24,11 +24,17 @@ interface EagerRow {
 
 const endWithDefect = (): never => unreachable('boom');
 
+const shapeOf = (value: unknown): unknown =>
+  value instanceof Error ? { name: value.name, message: value.message } : value;
+
 const endWithFailure = (context: FactoryContext<SettingsMissing>): never =>
   context.fail(settingsMissing);
 
 const expectDefect = (outcome: Result<unknown, unknown>): void => {
-  expect(defectOf(outcome)).toEqual(new Error('unreachable: boom'));
+  expect(shapeOf(defectOf(outcome))).toStrictEqual({
+    name: 'UnreachableError',
+    message: 'unreachable: boom',
+  });
 };
 
 const expectFailure = (outcome: Result<unknown, unknown>): void => {
@@ -152,7 +158,10 @@ describe('wire/wiring-handle', () => {
         return calls === 1 ? unreachable('first call') : calls;
       },
     });
-    expect(defectOf(await run(app))).toEqual(new Error('unreachable: first call'));
+    expect(shapeOf(defectOf(await run(app)))).toStrictEqual({
+      name: 'UnreachableError',
+      message: 'unreachable: first call',
+    });
     expect(app.built).toBe(false);
     expect(valueOf(await run(app))).toEqual({ a: 2 });
     expect(app.built).toBe(true);
@@ -238,7 +247,7 @@ describe('wire/wiring-handle', () => {
       { eager: true },
     );
     await flush();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const disposal = watch(disposing);
     expect(seen.map((signal) => signal.aborted)).toEqual([true]);
     await flush();

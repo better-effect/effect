@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 41;
+const ENTRY_NAME_COUNT = 43;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -114,6 +114,7 @@ const WAVE_A_NAMES = [
   'allSettled',
   'any',
   'asResult',
+  'causeOf',
   'err',
   'idempotent',
   'isTransient',
@@ -122,6 +123,7 @@ const WAVE_A_NAMES = [
   'ok',
   'op',
   'orElse',
+  'panic',
   'provide',
   'race',
   'recover',
@@ -144,9 +146,9 @@ function moduleUrl(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 41 runtime names', async () => {
+  it('[new] the entry exports exactly the 42 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
-    expect(keys).toEqual([...WAVE_A_NAMES].toSorted());
+    expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
   });
 
@@ -202,8 +204,13 @@ describe('core/index', () => {
     const ns = await entryNamespace();
     const constants = Object.entries(ns)
       .filter(([, value]) => typeof value !== 'function')
-      .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
-    expect(constants).toEqual([
+      .toSorted(([left], [right]) => {
+        if (left < right) {
+          return -1;
+        }
+        return left > right ? 1 : 0;
+      });
+    expect(constants).toStrictEqual([
       ['AIRLOCK_RETRY_BASE', 100],
       ['AIRLOCK_RETRY_FACTOR', 2],
       ['AIRLOCK_RETRY_MAX_DELAY', 2000],
@@ -232,7 +239,6 @@ describe('core/index', () => {
     for (const name of [
       'Op',
       'Result',
-      'Result',
       'Scope',
       'Task',
       'Clock',
@@ -251,7 +257,10 @@ describe('core/index', () => {
   it(
     '[PS-02] the scope options and failure class types are importable from the entry',
     () => {
-      expect(compileScratch(SCRATCH_PROJECT, TYPE_CONSUMER)).toEqual({ status: 0, codes: [] });
+      expect(compileScratch(SCRATCH_PROJECT, TYPE_CONSUMER)).toStrictEqual({
+        status: 0,
+        codes: [],
+      });
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -311,7 +320,7 @@ describe('core/index', () => {
         return 1;
       }),
     );
-    expect(outcome).toEqual({ kind: 'ok', value: 1 });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 1 });
   });
 
   it('[new] the package has only the root entry', () => {
@@ -320,7 +329,7 @@ describe('core/index', () => {
     const keys = (
       typeof exportsMap === 'object' && exportsMap !== null ? Object.keys(exportsMap) : []
     ).filter((key) => key !== './package.json');
-    expect(keys).toEqual(['.']);
+    expect(keys).toStrictEqual(['.']);
     expect(keys.some((key) => key.startsWith('./'))).toBe(false);
   });
 
@@ -338,7 +347,7 @@ describe('core/index', () => {
   });
 
   it('[new] running under an older Node without disposal support is not supported', () => {
-    expect(readJson(PACKAGE_PATH)['engines']).toEqual({ node: '>=24' });
+    expect(readJson(PACKAGE_PATH)['engines']).toStrictEqual({ node: '>=24' });
     for (const file of typescriptFilesUnder(join(CORE_DIR, 'src'))) {
       const text = readText(file);
       expect(text).not.toMatch(/Symbol\.asyncDispose\s*=[^=]/);

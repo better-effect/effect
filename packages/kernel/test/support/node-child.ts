@@ -6,6 +6,8 @@ export interface NodeChild {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
+  readonly spawnError?: Error;
+  readonly signal?: NodeJS.Signals;
 }
 
 export interface NodeChildOptions {
@@ -19,5 +21,11 @@ export function runNode(args: readonly string[], options: NodeChildOptions = {})
     timeout: options.timeoutMs ?? CHILD_TIMEOUT_MS,
     env: { ...process.env, ...options.env },
   });
-  return { status: child.status, stdout: child.stdout, stderr: child.stderr };
+  return {
+    status: child.status,
+    stdout: child.stdout,
+    stderr: child.stderr,
+    ...(child.error === undefined ? {} : { spawnError: child.error }),
+    ...(child.signal === null ? {} : { signal: child.signal }),
+  };
 }

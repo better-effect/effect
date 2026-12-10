@@ -200,10 +200,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Add `abandonAfter` with the suggested milliseconds to the scope options',
     ],
   },
-  'no-raw-throwing-call': {
-    rawThrowingCall: [
-      'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+  'no-raw-library-call': {
+    rawLibraryCall: [
+      'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+      "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
     ],
   },
   'suggest-extract': {
@@ -213,7 +213,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
     repeatedRawCall: [
       'The library call `{{callee}}` appears {{count}} times outside an airlock',
-      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
+      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted',
     ],
   },
   'no-duplicate-error-name': {

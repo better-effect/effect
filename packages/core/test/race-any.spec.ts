@@ -45,8 +45,8 @@ describe('core/race-any', () => {
     const started = await start(race(ops));
     const watched = markSettled(rec, started.pending);
     await started.clock.advance(100);
-    expect(await watched).toEqual({ kind: 'ok', value: 100 });
-    expect(sorted(rec.aborted)).toEqual(['a200', 'a300', 'a500']);
+    expect(await watched).toStrictEqual({ kind: 'ok', value: 100 });
+    expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
     const settledAt = rec.timeline.indexOf('settled');
     for (const loser of ['a500', 'a300', 'a200']) {
       const endedAt = rec.timeline.indexOf(`ended ${loser}`);
@@ -61,8 +61,8 @@ describe('core/race-any', () => {
       race([racer('fast', 100, 'fast', rec), racer('slow', 500, 'slow', rec)]),
     );
     await started.clock.advance(100);
-    expect(await started.pending).toEqual({ kind: 'ok', value: 'fast' });
-    expect(rec.aborted).toEqual(['slow']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: 'fast' });
+    expect(rec.aborted).toStrictEqual(['slow']);
   });
 
   it('[B-Effect-coreconc01-27] race inside shield still aborts its losers', async () => {
@@ -75,8 +75,8 @@ describe('core/race-any', () => {
     ]);
     const started = await start(shield(inner));
     await started.clock.advance(100);
-    expect(await started.pending).toEqual({ kind: 'ok', value: 100 });
-    expect(sorted(rec.aborted)).toEqual(['a200', 'a300', 'a500']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: 100 });
+    expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
   });
 
   it('[B-Effect-coreconc01-29] race ends with the first typed failure, and ops not yet started never start', async () => {
@@ -89,8 +89,8 @@ describe('core/race-any', () => {
       racer('a100', 100, 100, rec),
     ];
     const started = await start(race(ops));
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
-    expect(sorted(rec.aborted)).toEqual(['a200', 'a300', 'a500']);
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
+    expect(sorted(rec.aborted)).toStrictEqual(['a200', 'a300', 'a500']);
     expect(rec.bodies).not.toContain('a100');
     expect(rec.bodies).toHaveLength(3);
   });
@@ -101,8 +101,8 @@ describe('core/race-any', () => {
       shield(race([racer('fast', 100, 'fast', rec), racer('slow', 500, 'slow', rec)])),
     );
     await started.clock.advance(100);
-    expect(await started.pending).toEqual({ kind: 'ok', value: 'fast' });
-    expect(rec.aborted).toEqual(['slow']);
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: 'fast' });
+    expect(rec.aborted).toStrictEqual(['slow']);
   });
 
   it('[B-Effect-coreconc01-29] race settles with a typed failure that arrives before the slow success', async () => {
@@ -111,8 +111,8 @@ describe('core/race-any', () => {
       race([failingRacer('bad', 100, 'boom', rec), racer('slow', 500, 'slow', rec)]),
     );
     await started.clock.advance(100);
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
-    expect(rec.aborted).toEqual(['slow']);
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
+    expect(rec.aborted).toStrictEqual(['slow']);
   });
 
   it('[B-Effect-coreconc01-30] a racer that decides the race while the next racer is starting makes that racer stop at its next await', async () => {
@@ -127,7 +127,7 @@ describe('core/race-any', () => {
       return 'late';
     });
     const started = await start(race([first, recording(second, outcomes)]));
-    expect(await started.pending).toEqual({ kind: 'ok', value: 'winner' });
+    expect(await started.pending).toStrictEqual({ kind: 'ok', value: 'winner' });
     expect(state.afterSettleRan).toBe(false);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]?.kind).toBe('aborted');
@@ -156,9 +156,9 @@ describe('core/race-any', () => {
     })();
     const started = await start(race(iterable));
     const watched = markSettled(rec, started.pending);
-    expect(await watched).toEqual({ kind: 'ok', value: 'stop' });
+    expect(await watched).toStrictEqual({ kind: 'ok', value: 'stop' });
     expect(state.ran).toBe(false);
-    expect(rec.bodies).toEqual(['first']);
+    expect(rec.bodies).toStrictEqual(['first']);
     expect(rec.timeline.indexOf('settled')).toBeGreaterThan(
       rec.timeline.findIndex((entry) => entry.startsWith('ended')),
     );
@@ -182,8 +182,8 @@ describe('core/race-any', () => {
     });
     const started = await start(race([first, second]), controller);
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'stop' });
-    expect(rec.aborted).toEqual(['first']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'stop' });
+    expect(rec.aborted).toStrictEqual(['first']);
     expect(state.body2).toBe(false);
   });
 
@@ -197,7 +197,7 @@ describe('core/race-any', () => {
     winnerGate.resolve('winner-value');
     slot.offer('item-1');
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'ok', value: 'winner-value' });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 'winner-value' });
     expect(slot.size()).toBe(1);
     expect(outcomes).toHaveLength(1);
     expect(outcomes[0]?.kind).toBe('aborted');
@@ -216,7 +216,7 @@ describe('core/race-any', () => {
     const started = await start(race([failingOne, throwingOne]));
     go.resolve(undefined);
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'defect', defect: 'defect', errors: ['error'] });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: 'defect', errors: ['error'] });
   });
 
   it('[B-Effect-coreconc01-28] a defect that settles first wins over a slower typed failure and aborts it', async () => {
@@ -229,7 +229,7 @@ describe('core/race-any', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(kaput);
-    expect(rec.aborted).toEqual(['late']);
+    expect(rec.aborted).toStrictEqual(['late']);
     expect('errors' in outcome).toBe(false);
     expect(suppressedOf(outcome)).toBeUndefined();
   });
@@ -292,7 +292,7 @@ describe('core/race-any', () => {
   });
 
   it('[B-Effect-coreconc01-30] race over a single op is that op', async () => {
-    expect(await run(race([returning(7)]))).toEqual({ kind: 'ok', value: 7 });
+    expect(await run(race([returning(7)]))).toStrictEqual({ kind: 'ok', value: 7 });
   });
 
   it('[B-Effect-coreconc01-31] an already aborted caller signal means no racer body is called', async () => {
@@ -310,6 +310,6 @@ describe('core/race-any', () => {
     const outcome = await pending;
     expect(outcome.kind).toBe('aborted');
     expect(outcome.kind === 'aborted' ? outcome.reason : undefined).toBe('gone');
-    expect(rec.bodies).toEqual([]);
+    expect(rec.bodies).toStrictEqual([]);
   });
 });

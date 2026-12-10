@@ -45,11 +45,11 @@ const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
 describe('[nx-inputs] tools:test cache inputs', () => {
   it('[nx-inputs] the effective tools:test inputs cover every path the tools specs read', () => {
     const effective = inputsOf(toolsTest) ?? inputsOf(defaultTest) ?? [];
-    expect(missing(effective)).toEqual([]);
+    expect(missing(effective)).toStrictEqual([]);
   });
 
   it('[nx-inputs] the nx.json targetDefaults.test inputs alone miss those paths', () => {
-    expect(missing(inputsOf(defaultTest) ?? [])).toEqual([
+    expect(missing(inputsOf(defaultTest) ?? [])).toStrictEqual([
       '{workspaceRoot}/packages/**/*',
       '{workspaceRoot}/docs/**/*',
       '{workspaceRoot}/pnpm-lock.yaml',
@@ -66,11 +66,13 @@ describe('[nx-inputs] tools:test cache inputs', () => {
     const inputs = inputsOf(toolsTest) ?? [];
     const files = readdirSync(path.join(REPO_ROOT, WORKFLOW_DIRECTORY));
     expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((file) => !watches(inputs, `${WORKFLOW_DIRECTORY}/${file}`))).toEqual([]);
+    expect(files.filter((file) => !watches(inputs, `${WORKFLOW_DIRECTORY}/${file}`))).toStrictEqual(
+      [],
+    );
   });
 
   it('[nx-inputs] no tools:test input is covered by another one', () => {
-    expect(redundantInputs(inputsOf(toolsTest) ?? [])).toEqual([]);
+    expect(redundantInputs(inputsOf(toolsTest) ?? [])).toStrictEqual([]);
   });
 
   it('[nx-inputs] [regression] a workflow file outside every input is not watched', () => {
@@ -83,13 +85,13 @@ describe('[nx-inputs] tools:test cache inputs', () => {
   it('[nx-inputs] [regression] a literal inside a glob and a repeated entry are redundant', () => {
     const glob = `${ROOT}/.github/workflows/**/*`;
     const literal = `${ROOT}/.github/workflows/ci.yml`;
-    expect(redundantInputs([glob, literal])).toEqual([literal]);
-    expect(redundantInputs([literal, literal])).toEqual([literal, literal]);
+    expect(redundantInputs([glob, literal])).toStrictEqual([literal]);
+    expect(redundantInputs([literal, literal])).toStrictEqual([literal, literal]);
   });
 
   it('[nx-inputs] [regression] named inputs, objects and unrelated paths are not redundant', () => {
     const inputs = ['default', '^production', { env: 'CI' }, `${ROOT}/packages/**/*`];
-    expect(redundantInputs([...inputs, `${ROOT}/docs/**/*`, `${ROOT}/nx.json`])).toEqual([]);
+    expect(redundantInputs([...inputs, `${ROOT}/docs/**/*`, `${ROOT}/nx.json`])).toStrictEqual([]);
   });
 
   it('[nx-inputs] [regression] one star stays in its folder and a dot is a plain dot', () => {

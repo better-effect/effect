@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
 import { series } from '../src/bench/stats.ts';
@@ -35,8 +36,8 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
 
 async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined> {
   const result = await attempt(async () => await runTests(SIDE, runs, ports));
-  expect(result.ok).toBe(false);
-  const failure = result.ok ? undefined : result.error;
+  expect(result.kind === 'ok').toBe(false);
+  const failure = result.kind === 'ok' ? undefined : causeOf(result);
   expect(failure).toBeInstanceOf(BenchError);
   return failure instanceof BenchError ? failure : undefined;
 }
@@ -162,7 +163,7 @@ describe('cli/bench-reader-failures', () => {
       ],
     });
     expect(await failureOf(ports, 3)).toMatchObject({ code: 'output/unreadable' });
-    expect(calls).toEqual([SIDE.path, SIDE.path]);
+    expect(calls).toStrictEqual([SIDE.path, SIDE.path]);
   });
 
   it('[regression] an empty series throws a RangeError synchronously', () => {

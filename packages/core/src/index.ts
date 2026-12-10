@@ -1,4 +1,4 @@
-export { ok, err, unwrap } from '@better-effect/kernel';
+export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
   AIRLOCK_RETRY_BASE,
@@ -38,6 +38,7 @@ export { shield } from './shield.ts';
 export { NamedError, TimeoutLimitError } from '@better-effect/kernel';
 export type { NamedErrorConstructor } from '@better-effect/kernel';
 export { timeout } from './timeout.ts';
+export { panic } from '@better-effect/kernel';
 export { unreachable } from '@better-effect/kernel';
 export { yieldNow } from '@better-effect/kernel';
 export { map, mapError, tap, orElse } from './transform.ts';
@@ -55,9 +56,8 @@ export type {
   NameOf,
   Op,
   OpCollection,
-  OpContext,
-  UseArg,
   OpSpec,
+  OpContext,
   Recovered,
   Resource,
   ResourceOptions,

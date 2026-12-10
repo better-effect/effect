@@ -92,7 +92,7 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
   const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return result;
 }
 
@@ -203,14 +203,14 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     const dir = await projectWith(BASE);
     const result = await codemodOf(dir, BASE_FILES);
     const sites = provideSites(result, 'autoRunFactoryDeps');
-    expect(sites.map((site) => site.file).toSorted()).toEqual([
+    expect(sites.map((site) => site.file).toSorted()).toStrictEqual([
       'src/command.ts',
       'src/secrets.test.ts',
     ]);
     expect(FACTORY_DEPS_KEY).toBeDefined();
-    expect(sites.map((site) => site.key)).toEqual([FACTORY_DEPS_KEY, FACTORY_DEPS_KEY]);
+    expect(sites.map((site) => site.key)).toStrictEqual([FACTORY_DEPS_KEY, FACTORY_DEPS_KEY]);
     expect(FACTORY_DEPS_KEY).not.toBe('Effect.provide');
-    expect(result.residual).toEqual([]);
+    expect(result.residual).toStrictEqual([]);
   }, 90_000);
 
   it('[T-1415] the report rows carry the migrate-run outcome, no IL group and no low confidence', async () => {
@@ -220,7 +220,7 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     );
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      expect([row.group, row.outcome, row.confidence]).toEqual(['MG-01', 'exact', 'high']);
+      expect([row.group, row.outcome, row.confidence]).toStrictEqual(['MG-01', 'exact', 'high']);
     }
     expect(json.summary.byOutcome['fallback']).toBe(0);
     expect(json.summary.byConfidence['low']).toBe(0);
@@ -240,14 +240,16 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     const sites = provideSites(result, 'autoRunProvide').filter(
       (site) => site.file === 'src/both.ts',
     );
-    expect(sites.map((site) => site.key)).toEqual([PROVIDE_KEY]);
+    expect(sites.map((site) => site.key)).toStrictEqual([PROVIDE_KEY]);
     expect(PROVIDE_KEY).not.toBe('Effect.provide');
   }, 90_000);
 
   it('[T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)', async () => {
     const { json } = await reportOf({ ...BASE, 'src/service.ts': UNREWRITTEN });
     const rows = rowsOf(json, 'src/service.ts');
-    expect(rows.map((row) => [row.from.module, row.group, row.outcome, row.confidence])).toEqual([
+    expect(
+      rows.map((row) => [row.from.module, row.group, row.outcome, row.confidence]),
+    ).toStrictEqual([
       ['Effect.provide', 'IL', 'fallback', 'low'],
       ['Effect.provide', 'IL', 'fallback', 'low'],
     ]);
@@ -259,10 +261,10 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     await codemodOf(dir, BASE_FILES);
     const before = await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)));
     const second = await codemodOf(dir, BASE_FILES);
-    expect(applied(second)).toEqual([]);
-    expect(second.changedFiles).toEqual([]);
-    expect(await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file)))).toEqual(
-      before,
-    );
+    expect(applied(second)).toStrictEqual([]);
+    expect(second.changedFiles).toStrictEqual([]);
+    expect(
+      await Promise.all(BASE_FILES.map(async (file) => readFileText(dir, file))),
+    ).toStrictEqual(before);
   }, 90_000);
 });

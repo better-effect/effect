@@ -50,8 +50,8 @@ describe('core/resource', () => {
       controller.abort('halt');
       await clock.advance(100);
       const outcome = await pending;
-      expect(release.calls).toEqual([[123]]);
-      expect(log).toEqual(['release:123']);
+      expect(release.calls).toStrictEqual([[123]]);
+      expect(log).toStrictEqual(['release:123']);
       expect(outcome.kind).toBe('aborted');
       expect(reasonOf(outcome)).toBe('halt');
     },
@@ -106,7 +106,7 @@ describe('core/resource', () => {
         controller.abort('halt');
         await clock.advance(100);
         const outcome = await pending;
-        expect(log).toEqual(row.logged);
+        expect(log).toStrictEqual(row.logged);
         expect(release.calls).toHaveLength(1);
         expect(outcome.kind).toBe('aborted');
         expect(reasonOf(outcome)).toBe('halt');
@@ -166,7 +166,7 @@ describe('core/resource', () => {
         expect(probe.isDone()).toBe(false);
         gates['release']?.resolve(undefined);
         const outcome = await pending;
-        expect(log).toEqual(['release end']);
+        expect(log).toStrictEqual(['release end']);
         if (outcome.kind === 'ok') {
           expect(outcome.value).toBe('done');
         } else {
@@ -197,7 +197,7 @@ describe('core/resource', () => {
         expect(release.calls).toHaveLength(0);
         expect(probe.isDone()).toBe(false);
         gates['body']?.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'done' });
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
         expect(release.calls).toHaveLength(1);
         expect(release.calls[0]?.[0]).toBe(acquired);
       });

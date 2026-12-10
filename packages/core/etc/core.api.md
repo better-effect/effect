@@ -17,6 +17,7 @@ import { airlockSync } from '@better-effect/kernel';
 import { AllOptions } from '@better-effect/kernel';
 import { AnyOp } from '@better-effect/kernel';
 import { asResult } from '@better-effect/kernel';
+import { causeOf } from '@better-effect/kernel';
 import { Clock } from '@better-effect/kernel';
 import { DEFAULT_ABANDON_AFTER } from '@better-effect/kernel';
 import { DEFAULT_EXIT_TIMEOUT } from '@better-effect/kernel';
@@ -46,6 +47,7 @@ import { op } from '@better-effect/kernel';
 import { OpCollection } from '@better-effect/kernel';
 import { OpContext } from '@better-effect/kernel';
 import { OpSpec } from '@better-effect/kernel';
+import { panic } from '@better-effect/kernel';
 import { Recovered } from '@better-effect/kernel';
 import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
@@ -74,7 +76,6 @@ import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
-import { UseArg } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -122,6 +123,8 @@ export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export { AnyOp }
 
 export { asResult }
+
+export { causeOf }
 
 export { Clock }
 
@@ -201,6 +204,8 @@ export { OpSpec }
 
 // @public (undocumented)
 export function orElse<A, E, R, X>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+
+export { panic }
 
 // @public (undocumented)
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
@@ -287,8 +292,6 @@ export { UnknownTags }
 export { unreachable }
 
 export { unwrap }
-
-export { UseArg }
 
 export { ValueOf }
 

@@ -18,7 +18,7 @@ import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] recommended holds exactly the listed rules (53) with the listed warnings', () => {
     expect(RECOMMENDED_IDS).toHaveLength(53);
-    expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
+    expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
         RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
@@ -27,22 +27,24 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
-    expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
+    expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
     expect(Object.keys(presets.strict)).toHaveLength(59);
-    expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
+    expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
   it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
     expect(MIGRATE_EXTRA).toHaveLength(18);
-    expect(plainIds(presets['migrate-from-effect'])).toEqual(
+    expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
     expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(71);
-    expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
+    expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
+      new Set(['error']),
+    );
   });
 
   it('[presets] typed holds exactly the six needs-types rows', () => {
-    expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
+    expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
   });
 
   it('[presets] race-semantics is in migrate-from-effect only', () => {
@@ -68,7 +70,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
-    expect(sorted(left)).toEqual(
+    expect(sorted(left)).toStrictEqual(
       sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
     );
   });
@@ -120,7 +122,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       (r) => r.id,
     );
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
-    expect(sorted(Object.keys(rules))).toEqual(sorted(built));
+    expect(sorted(Object.keys(rules))).toStrictEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);
   });
 });

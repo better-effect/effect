@@ -1,3 +1,5 @@
+import { isFunction, isNumber, propertyOf } from '../guards.ts';
+import { panic } from '../panic.ts';
 import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
 
@@ -14,13 +16,16 @@ interface Join {
 
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
 
+function isSet(candidate: unknown): candidate is ReadonlySet<unknown> {
+  return candidate instanceof Set;
+}
+
 function isJoin(value: unknown): value is Join {
-  if (typeof value !== 'object' || value === null) return false;
   return (
-    Reflect.get(value, 'work') instanceof Set &&
-    typeof Reflect.get(value, 'signal') === 'function' &&
-    typeof Reflect.get(value, 'stop') === 'function' &&
-    typeof Reflect.get(value, 'users') === 'number'
+    propertyOf(value, 'work', isSet) !== undefined &&
+    propertyOf(value, 'signal', isFunction) !== undefined &&
+    propertyOf(value, 'stop', isFunction) !== undefined &&
+    propertyOf(value, 'users', isNumber) !== undefined
   );
 }
 
@@ -36,7 +41,7 @@ export function sinkOf(ctx: RunContext): (work: Work) => void {
     ctx.waitUntil ??
     ((work) => {
       if (join === undefined) {
-        throw new TypeError('waitUntil needs a host sink or a run()');
+        return panic(new TypeError('waitUntil needs a host sink or a run()'));
       }
       join.work.add(work);
     })
@@ -53,7 +58,7 @@ export function detachedSignalOf(ctx: RunContext): AbortSignal {
 function checkedGrace(ctx: RunContext | undefined): number {
   const grace = ctx?.detachGraceMs ?? DEFAULT_DETACH_GRACE_MS;
   if (!(grace >= 0)) {
-    throw new RangeError('detachGraceMs must be 0 or more (Infinity waits)');
+    return panic(new RangeError('detachGraceMs must be 0 or more (Infinity waits)'));
   }
   return grace;
 }
@@ -70,6 +75,7 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
     };
   const owner = AbortSignal.any(owners);
   const begin = (): void => {
+    // eslint-disable-next-line promise/prefer-await-to-then -- the grace timer settles with no caller to await it
     (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
       () => {
         controller.abort(owner.reason);

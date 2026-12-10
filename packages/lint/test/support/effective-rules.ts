@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 
-export type HostName = 'eslint' | 'rslint' | 'oxlint';
+export type HostName = 'eslint' | 'oxlint';
 
 export type EffectiveRules = Readonly<Record<string, unknown>>;
 
@@ -20,7 +20,7 @@ export interface ConfigBlock {
 }
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
-export const HOST_NAMES: readonly HostName[] = ['eslint', 'rslint', 'oxlint'];
+export const HOST_NAMES: readonly HostName[] = ['eslint', 'oxlint'];
 
 const DIGEST_LENGTH = 16;
 const OFF = 'off';
@@ -122,8 +122,8 @@ const STAR = /\*/gu;
 export function sampleFileOf(pattern: string): string {
   return pattern
     .replace(TRAILING_RECURSIVE, `/${SAMPLE_ROOT}`)
-    .replace(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
-    .replace(STAR, ANY_SEGMENT);
+    .replaceAll(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
+    .replaceAll(STAR, ANY_SEGMENT);
 }
 
 export function sampleFilesOf(blocks: readonly ConfigBlock[]): readonly string[] {
@@ -184,11 +184,6 @@ async function eslintRules(file: string): Promise<EffectiveRules> {
   return normalizeRules(isRecord(rules) ? rules : {});
 }
 
-async function rslintRules(file: string): Promise<EffectiveRules> {
-  const blocks = (await loadDefaultList('rslint.config.ts')).flatMap(toBlock);
-  return rulesFromBlocks(blocks, file);
-}
-
 function readJsonFile(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, file), 'utf8'));
   return isRecord(parsed) ? parsed : {};
@@ -215,8 +210,6 @@ export async function effectiveRules(host: HostName, file: string): Promise<Effe
   switch (host) {
     case 'eslint':
       return eslintRules(file);
-    case 'rslint':
-      return rslintRules(file);
     case 'oxlint':
       return oxlintRules(file);
   }

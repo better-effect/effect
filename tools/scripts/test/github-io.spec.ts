@@ -86,7 +86,7 @@ describe('github-io', () => {
     await withServer(answering(200, '{"value":42}'), async (harness) => {
       const outcome = await getJson(harness.origin, PULL_PATH, TOKEN);
       expect(outcome.kind).toBe('ok');
-      if (outcome.kind === 'ok') expect(outcome.value).toEqual({ value: 42 });
+      if (outcome.kind === 'ok') expect(outcome.value).toStrictEqual({ value: 42 });
       const [received] = harness.received;
       expect(received?.authorization).toBe(`Bearer ${TOKEN}`);
       expect(received?.accept).toBe('application/vnd.github+json');

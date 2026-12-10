@@ -48,7 +48,7 @@ describe('schema/sync-doors', () => {
   it('[regression] [D-33] strict mode lets the error of the converter reach the caller', () => {
     const broken = withConverter(() => unreachable('cannot express refine'));
     expect(() => jsonSchema(broken, { strict: true })).toThrow(
-      new Error('unreachable: cannot express refine'),
+      /^unreachable: cannot express refine$/,
     );
     expect(broken.calls).toHaveLength(1);
   });
@@ -163,6 +163,7 @@ describe('schema/sync-doors', () => {
     });
     expect(failure).toBeInstanceOf(Error);
     expect(failure.name).toBe('ParseError');
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(failure))).toEqual({
       name: 'ParseError',
       issues: [{ message: 'bad', path: ['x'] }],

@@ -11,7 +11,7 @@ import { throwNow } from '../../kernel/test/support/ops.ts';
 import { observe } from '../../kernel/test/support/probes.ts';
 
 const NAMES =
-  'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_EXIT_TIMEOUT DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS DEFAULT_SIGNALS NamedError TimeoutLimitError airlock airlockSync all allSettled any asResult err idempotent isTransient map mapError ok op orElse provide race recover resource run runMain scope settle settleSync shield tap timeout unreachable unwrap'.split(
+  'AIRLOCK_RETRY_BASE AIRLOCK_RETRY_FACTOR AIRLOCK_RETRY_MAX_DELAY AIRLOCK_RETRY_TIMES AbandonedWork DEFAULT_ABANDON_AFTER DEFAULT_EXIT_TIMEOUT DEFAULT_ON_EXIT DEFAULT_RELEASE_DEADLINE_MS DEFAULT_SIGNALS NamedError TimeoutLimitError airlock airlockSync all allSettled any asResult causeOf err idempotent isTransient map mapError ok op orElse panic provide race recover resource run runMain scope settle settleSync shield tap timeout unreachable unwrap'.split(
     ' ',
   );
 const currentDescriptor = (): PropertyDescriptor | undefined =>
@@ -47,7 +47,7 @@ describe('core/yield-now', () => {
     const ns: Record<string, unknown> = { ...(await import('../src/index.ts')) };
     expect(ns['yieldNow']).toBe(yieldNow);
     expect(yieldNow).toHaveLength(0);
-    expect(Object.keys(ns).toSorted()).toEqual([...NAMES, 'yieldNow'].toSorted());
+    expect(Object.keys(ns).toSorted()).toStrictEqual([...NAMES, 'yieldNow'].toSorted());
   });
 
   it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {
@@ -90,8 +90,8 @@ describe('core/yield-now', () => {
         const { pending, timerCalls } = startYieldNow();
         await pending;
         log.push('after');
-        expect(timerCalls).toEqual(oneZeroDelayTimer());
-        expect(log).toEqual(['other', 'after']);
+        expect(timerCalls).toStrictEqual(oneZeroDelayTimer());
+        expect(log).toStrictEqual(['other', 'after']);
       });
 
       it('[DL-19] a CPU loop that awaits yieldNow lets a queued timer run before it ends', async () => {
@@ -124,7 +124,7 @@ describe('core/yield-now', () => {
           expect(outcome().state).toBe('pending');
           expect(receivers).toHaveLength(1);
           expect(receivers[0]).toBe(installed);
-          expect(timerCalls).toEqual([]);
+          expect(timerCalls).toStrictEqual([]);
         } finally {
           held.resolve(undefined);
         }
@@ -141,7 +141,7 @@ describe('core/yield-now', () => {
           installScheduler(value);
           const { pending, timerCalls } = startYieldNow();
           await expect(pending).resolves.toBeUndefined();
-          expect(timerCalls).toEqual(oneZeroDelayTimer());
+          expect(timerCalls).toStrictEqual(oneZeroDelayTimer());
         });
       }
 
@@ -177,7 +177,7 @@ describe('core/yield-now', () => {
           afterTask(() => {
             controller.abort('halt');
           });
-          expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
+          expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
           expect(lastIndex).toBeLessThan(999_999);
         });
       }
@@ -199,7 +199,7 @@ describe('core/yield-now', () => {
       });
 
       it('[DL-19] the host scheduler is as it was before the suite', () => {
-        expect(currentDescriptor()).toEqual(hostSetup);
+        expect(currentDescriptor()).toStrictEqual(hostSetup);
         expect(currentDescriptor()?.value).toBe(hostValue);
       });
     });

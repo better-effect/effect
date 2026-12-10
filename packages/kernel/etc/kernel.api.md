@@ -66,6 +66,9 @@ export type AnyOp = Op<unknown, unknown, never>;
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown;
+
+// @public (undocumented)
 export interface Clock {
     // (undocumented)
     monotonic?(): number;
@@ -254,7 +257,7 @@ export interface OpContext<E, R> {
     // (undocumented)
     sleep(ms: number, options?: SleepOptions): Promise<void>;
     // (undocumented)
-    use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+    use<A>(sub: Op<A, E, R>): Promise<A>;
     // (undocumented)
     waitUntil(sub: Op<unknown, unknown, R>): void;
 }
@@ -269,6 +272,9 @@ export interface OpSpec {
     // (undocumented)
     readonly errors?: unknown;
 }
+
+// @public (undocumented)
+export function panic(thrown: unknown): never;
 
 // @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
@@ -374,7 +380,10 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
-export function settleSync<A>(call: () => A): Result<A, never>;
+export function settleSync<A>(call: () => A): Ok<A> | {
+    readonly kind: 'defect';
+    readonly defect: unknown;
+};
 
 // @public (undocumented)
 export interface SleepOptions {
@@ -435,9 +444,6 @@ export function unreachable(message?: string): never;
 
 // @public (undocumented)
 export function unwrap<A, E>(result: Result<A, E>): A;
-
-// @public (undocumented)
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;

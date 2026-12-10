@@ -84,10 +84,10 @@ const write = (file: string, content: string): void => {
 describe('parseBundle', () => {
   it('[EM-01] splits modules and keeps the sections after the table', () => {
     const docs = valueOf(parseBundle('C01-x.md', bundle()));
-    expect(docs.map((d) => d.id)).toEqual(['effect/Effect', 'effect/Option']);
+    expect(docs.map((d) => d.id)).toStrictEqual(['effect/Effect', 'effect/Option']);
     expect(docs[0]?.purpose).toBe('Runs things.');
     expect(docs[0]?.moduleDisposition).toContain('@better-effect/core');
-    expect(docs[1]?.rows.map((r) => r.name)).toEqual(['some']);
+    expect(docs[1]?.rows.map((r) => r.name)).toStrictEqual(['some']);
     expect(docs[0]?.rest).toContain('## You already have this');
     expect(docs[0]?.rest).toContain('`runSync` has no counterpart (DL-01).');
     expect(docs[0]?.rest.endsWith('---')).toBe(false);
@@ -104,7 +104,7 @@ describe('parseBundle', () => {
   it('[EM-03] value and type of one name are one row; differing text stays apart', () => {
     const doc = valueOf(parseBundle('C01-x.md', bundle()))[0];
     expect(doc?.rows.filter((r) => r.name === 'TypeId')).toHaveLength(1);
-    expect(doc?.rows.find((r) => r.name === 'TypeId')?.kinds).toEqual(['const', 'type']);
+    expect(doc?.rows.find((r) => r.name === 'TypeId')?.kinds).toStrictEqual(['const', 'type']);
     const split = valueOf(
       parseBundle(
         'C01-x.md',
@@ -145,19 +145,19 @@ describe('parseBundle', () => {
 
   it('[EM-06] text before the first file marker and files outside api/packages are ignored (edge)', () => {
     const text = `intro\n<!-- file: other/X.md -->\nbody\n${moduleFile('effect/A', [])}`;
-    expect(valueOf(parseBundle('C01-x.md', text)).map((d) => d.id)).toEqual(['effect/A']);
+    expect(valueOf(parseBundle('C01-x.md', text)).map((d) => d.id)).toStrictEqual(['effect/A']);
   });
 });
 
 describe('ids', () => {
   it('[EM-08] finds decision and question ids once, in order', () => {
-    expect(idsIn('see DL-01 and Q-C08-02, then DL-01 again, CC-08, N-C08-03')).toEqual([
+    expect(idsIn('see DL-01 and Q-C08-02, then DL-01 again, CC-08, N-C08-03')).toStrictEqual([
       'DL-01',
       'Q-C08-02',
       'CC-08',
       'N-C08-03',
     ]);
-    expect(idsIn('no ids here')).toEqual([]);
+    expect(idsIn('no ids here')).toStrictEqual([]);
   });
 });
 
@@ -166,7 +166,7 @@ describe('generate', () => {
     const page =
       valueOf(generate(new Map([['C01-x.md', bundle()]]), guide)).get('effect/Effect.md') ?? '';
     const heads = [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-    expect(heads).toEqual([
+    expect(heads).toStrictEqual([
       'Becomes a better-effect API',
       'Becomes plain JavaScript or a standard API',
       'Removed: nothing to write',
@@ -247,12 +247,12 @@ describe('drift and main', () => {
     setup();
     expect(await main(['--write', '--root', root], '/')).toBe(0);
     const out = valueOf(generate(valueOf(readBundles(root))));
-    expect(drift(root, out)).toEqual([]);
+    expect(drift(root, out)).toStrictEqual([]);
     expect(await main(['--check', '--root', root], '/')).toBe(0);
     rmSync(path.join(root, 'docs/migration/exports/effect/Option.md'));
     write('docs/migration/exports/effect/Effect.md', 'edited');
     write('docs/migration/exports/effect/Old.md', 'stale');
-    expect([...drift(root, out)].toSorted()).toEqual([
+    expect([...drift(root, out)].toSorted()).toStrictEqual([
       'changed effect/Effect.md',
       'missing effect/Option.md',
       'stale effect/Old.md',
@@ -260,12 +260,12 @@ describe('drift and main', () => {
     expect(await main(['--check', '--root', root], '/')).toBe(1);
     expect(capture.errors.length).toBeGreaterThan(0);
     expect(await main(['--write', '--root', root], '/')).toBe(0);
-    expect(drift(root, out)).toEqual([]);
+    expect(drift(root, out)).toStrictEqual([]);
   });
 
   it('[EM-12] a missing bundle folder is exit code 2', async () => {
     expect(await main(['--root', root], '/')).toBe(2);
-    expect(capture.errors).toEqual(['docs/conversion not found']);
+    expect(capture.errors).toStrictEqual(['docs/conversion not found']);
   });
 
   it('[EM-12] a mapping module that exports no array is an error', async () => {
@@ -283,7 +283,7 @@ describe('drift and main', () => {
         'junk',
       ])};\n`,
     );
-    expect([...valueOf(await loadGuide(root)).keys()]).toEqual(['Effect.gen']);
+    expect([...valueOf(await loadGuide(root)).keys()]).toStrictEqual(['Effect.gen']);
   });
 
   it('[EM-14] a root without the bundle folder gives a named failure value', () => {
@@ -298,8 +298,8 @@ describe('drift and main', () => {
     setup();
     write('packages/lint/src/mapping.ts', "throw new Error('mapping failed to load');\n");
     expect(await main(['--check', '--root', root], '/')).toBe(2);
-    expect(capture.errors).toEqual(['mapping failed to load']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['mapping failed to load']);
+    expect(capture.logs).toStrictEqual([]);
   });
 });
 
@@ -308,7 +308,7 @@ describe('this repository', () => {
     const repo = path.resolve(import.meta.dirname, '../../..');
     const bundles = valueOf(readBundles(repo));
     const out = valueOf(generate(bundles, valueOf(await loadGuide(repo))));
-    expect(drift(repo, out)).toEqual([]);
+    expect(drift(repo, out)).toStrictEqual([]);
     expect(out.size).toBeGreaterThan(bundles.size);
     expect(readFileSync(path.join(repo, 'docs/migration/exports/README.md'), 'utf8')).toContain(
       '# Every Effect export and what it becomes',

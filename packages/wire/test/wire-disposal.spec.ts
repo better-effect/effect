@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- factory parameters name the keys a factory reads */
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/core';
+import { panic, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import { raise } from '../src/airlocks/raise.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { early, flushAll, gate, untilAborted } from './support/async.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
@@ -92,7 +91,7 @@ describe('wire/build', () => {
       s1: () => acquire(log, '1'),
       s2: (_deps: { readonly s1: unknown }) => acquire(log, '2'),
       s3: (_deps: { readonly s2: unknown }): string => {
-        return raise(failure);
+        return panic(failure);
       },
     });
     const outcome = await run(app);
@@ -105,7 +104,7 @@ describe('wire/build', () => {
     const app = wire({
       s1: () => failingRelease(log, '1', 'cleanup bad'),
       s2: (_deps: { readonly s1: unknown }): string => {
-        return raise('build bad');
+        return panic('build bad');
       },
     });
     const defect = defectOf(await run(app));
@@ -127,7 +126,7 @@ describe('wire/build', () => {
     const rejection: unknown = disposal.status === 'rejected' ? disposal.reason : undefined;
     expect(order).toEqual(['release d3', 'release d2', 'release d1']);
     expect(rejection).toBeInstanceOf(SuppressedError);
-    expect(chainOf(rejection).toSorted()).toEqual(['d1', 'd2', 'd3']);
+    expect(chainOf(rejection).map(String).toSorted()).toEqual(['d1', 'd2', 'd3']);
   });
 
   it('[B-Layer-coreconc02-09] launch pattern', async () => {
@@ -160,11 +159,13 @@ describe('wire/build', () => {
       }),
     });
     valueOf(await run(app));
-    const first = early(app[Symbol.asyncDispose]());
+    const first = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const second = early(
-      app[Symbol.asyncDispose]().then(() => {
-        log.push('second dispose done');
-      }),
+      Promise.resolve(
+        app[Symbol.asyncDispose]().then(() => {
+          log.push('second dispose done');
+        }),
+      ),
     );
     await flushAll();
     expect(log).toEqual([]);
@@ -193,7 +194,7 @@ describe('wire/build', () => {
     });
     valueOf(await run(app));
     const controller = abortController();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     const caller = early(Promise.race([disposing, untilAborted(controller.signal)]));
     controller.abort(new Error('caller gave up'));
     await expect(caller).rejects.toThrow('caller gave up');
@@ -251,9 +252,9 @@ describe('wire/build', () => {
     let sawAbort = false;
     const app = wire({
       r: async (_deps: unknown, { signal }: { readonly signal: AbortSignal }) => {
-        signal.onabort = () => {
+        signal.addEventListener('abort', () => {
           sawAbort = true;
-        };
+        });
         await buildGate.promise;
         return acquire(log, 'late');
       },
@@ -261,7 +262,7 @@ describe('wire/build', () => {
     const starting = early(run(app));
     const waiting = early(run(app));
     await flushAll();
-    const disposing = early(app[Symbol.asyncDispose]());
+    const disposing = early(Promise.resolve(app[Symbol.asyncDispose]()));
     await flushAll();
     expect(sawAbort).toBe(true);
     buildGate.resolve();

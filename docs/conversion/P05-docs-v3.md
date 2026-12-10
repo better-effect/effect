@@ -806,7 +806,7 @@ Target: better-effect page "Batching and caching" (`@better-effect/cache`), sect
 | `Effect.once` | package | `lazy(() => build())` or `memo` with constant key |  |
 | `Effect.repeatN` | package | `repeat(op, { times: n })` (Q-P03-07) |  |
 | `Effect.cached` | package | `memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  |
-| `Effect.cachedWithTTL` | package | `memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })` | B-02 |
+| `Effect.cachedWithTTL` | package | `memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })` | B-02 |
 | `Effect.cachedInvalidateWithTTL` | package | `const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')` | `invalidate` is proposal N-C08-01 (Cache module) |
 | `Effect.andThen` | core | `const a = await use(first); const b = await use(next(a))` | `flatMap` is banned vocabulary (CC-08) |
 | `Effect.promise` | platform | `await doThing(signal)` inside an op body | A rejection is a defect, exactly as upstream |

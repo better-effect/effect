@@ -64,7 +64,7 @@ describe('package-check targets', () => {
     );
     const findings = checkManifest({ exports: { '.': entry } }, PACKAGE_NAME);
     await Promise.all(queued);
-    expect(findings).toEqual([NO_PUBLISHED_MAP]);
+    expect(findings).toStrictEqual([NO_PUBLISHED_MAP]);
     expect(queued).toHaveLength(1);
   });
 

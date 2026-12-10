@@ -3,13 +3,16 @@ import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import type ts from 'typescript';
+import { booleanIsPrefix } from './lint-api/boolean-is-prefix.ts';
 import { bytesAreUint8Array } from './lint-api/bytes-are-uint8array.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
 import { casing } from './lint-api/casing.ts';
 import { factoryNaming } from './lint-api/factory-naming.ts';
 import { mirrorsTag } from './lint-api/mirrors-tag.ts';
+import { noNegativeOption } from './lint-api/no-negative-option.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
@@ -86,6 +89,8 @@ export const API_RULES: readonly ApiRule[] = [
   syncTwinNaming,
   factoryNaming,
   bytesAreUint8Array,
+  booleanIsPrefix,
+  noNegativeOption,
 ];
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}
@@ -105,8 +110,4 @@ export interface Reader {
 export interface Label {
   readonly exportName: string;
   readonly name: string;
-}
-
-export function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

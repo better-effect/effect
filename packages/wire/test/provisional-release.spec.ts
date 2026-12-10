@@ -12,8 +12,8 @@ import type { Res } from './support/resources.ts';
 
 const FLUSHES = 8;
 
-function label(prefix: string, count: number): string {
-  return `${prefix} ${String(count)}`;
+function label(prefix: string, index: number): string {
+  return `${prefix} ${String(index)}`;
 }
 
 async function marking<T>(log: string[], pending: Promise<T>): Promise<T> {

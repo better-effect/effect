@@ -8,6 +8,7 @@ const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
@@ -25,6 +26,12 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
+const EVERY_TS: readonly string[] = ['**/*.ts'];
+const OUTCOME_LOSS_RULES: readonly string[] = [
+  'no-unsafe-finally',
+  'no-promise-executor-return',
+  'preserve-caught-error',
+];
 const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-empty', [{ allowEmptyCatch: false }]],
   ['consistent-type-imports', [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }]],
@@ -57,7 +64,7 @@ const rowOf = (id: string): RuleRow | undefined =>
 describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand', () => {
   it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources and off for the kernel', () => {
     const found = rowOf(MODULE_STATE);
-    expect(found?.host).toEqual(['eslint']);
+    expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([
       { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
       { gate: 'changed', level: 'off', files: KERNEL },
@@ -67,7 +74,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
 
   it('[BR-2] strict-boolean-expressions carries the eight options of the gate and is off for tools/scripts/test', () => {
     const found = rowOf(STRICT_BOOLEAN);
-    expect(found?.host).toEqual(['eslint']);
+    expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([
       {
         gate: 'changed',
@@ -80,11 +87,11 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-3] local/no-export-all has a root setting for oxlint and a changed setting for eslint', () => {
+  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
     const found = rowOf(EXPORT_ALL);
-    expect([...(found?.host ?? [])].toSorted()).toEqual(['eslint', 'oxlint']);
+    expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', hosts: ['oxlint'] },
+      { gate: 'root', level: 'error' },
       { gate: 'changed', level: 'error' },
     ]);
   });
@@ -96,7 +103,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         .filter((setting) => setting.gate === 'changed')
         .map((setting) => [setting.level, setting.options ?? []]),
     ]);
-    expect(found).toEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
+    expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
   it('[BR-5][regression] the test-file offs and the generic-error offs are root settings only', () => {
@@ -106,7 +113,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       expect(
         offs.filter((setting) => setting.gate !== 'root'),
         id,
-      ).toEqual([]);
+      ).toStrictEqual([]);
     }
   });
 
@@ -124,5 +131,24 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
     expect(found?.internal).toHaveLength(1);
+  it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
+    for (const id of OUTCOME_LOSS_RULES) {
+      const found = rowOf(id);
+      expect(found?.host, id).toStrictEqual(['eslint']);
+      expect(found?.internal, id).toMatchObject([
+        { gate: 'root', level: 'error', files: EVERY_TS },
+        { gate: 'changed', level: 'error' },
+      ]);
+    }
+  });
+
+  it('[BR-6] dot-notation is an eslint row with a root error and a changed error', () => {
+    const found = rowOf(DOT_NOTATION);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(found?.internal).toHaveLength(2);
   });
 });

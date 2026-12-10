@@ -25,17 +25,11 @@ typeOnly(async (target: Op<number, NotFound>) => {
 
 typeOnly(async (target: Op<number, NotFound>) => {
   const outcome = await run(target);
-  switch (outcome.kind) {
-    case 'ok':
-      return outcome.value;
-    case 'failure':
-      return 0;
-    case 'defect':
-      return 1;
-    default:
-      // @ts-expect-error -- the aborted kind is not handled
-      return outcome satisfies never;
-  }
+  if (outcome.kind === 'ok') return outcome.value;
+  if (outcome.kind === 'failure') return 0;
+  if (outcome.kind === 'defect') return 1;
+  // @ts-expect-error -- the aborted kind is not handled
+  return outcome satisfies never;
 });
 
 typeOnly(async (target: Op<number, NotFound>) => {

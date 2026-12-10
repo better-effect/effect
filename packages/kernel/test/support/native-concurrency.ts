@@ -1,4 +1,5 @@
 import { deferred } from './deferred.ts';
+import { panic } from '../../src/panic.ts';
 
 export interface AbortableSlot<Value> {
   readonly size: () => number;
@@ -58,9 +59,9 @@ export async function recordRejection<Value>(
 ): Promise<Value> {
   try {
     return await pending;
-  } catch (thrown) {
-    record(thrown);
-    throw thrown;
+  } catch (error) {
+    record(error);
+    return panic(error);
   }
 }
 
@@ -73,9 +74,9 @@ export async function afterSettled<Value>(
       record();
       return value;
     },
-    (reason: unknown) => {
+    (error: unknown) => {
       record();
-      throw reason;
+      return panic(error);
     },
   );
   void noted.catch(() => undefined);

@@ -1,5 +1,4 @@
-import { readable } from './airlocks/readable.ts';
-import { refuseNoJsonSchema, refuseTarget } from './airlocks/refuse-json-schema.ts';
+import { panic, settleSync } from '@better-effect/core';
 import type {
   JSONSchemaDocument,
   JSONSchemaOptions,
@@ -48,14 +47,18 @@ function converterOf(schema: StandardJSONSchema): Convert {
   const convert: unknown =
     typeof part === 'object' && part !== null ? Reflect.get(part, 'input') : undefined;
   if (typeof convert !== 'function') {
-    return refuseNoJsonSchema(standard.vendor);
+    return panic(
+      new TypeError(
+        `jsonSchema: the '${standard.vendor}' validator does not implement Standard JSON Schema`,
+      ),
+    );
   }
   return (options): unknown => Reflect.apply(convert, part, [options]);
 }
 
 function lenient(convert: Convert, target: string): unknown {
-  const read = readable(() => convert({ target }));
-  return read === undefined ? {} : read.value;
+  const read = settleSync(() => convert({ target }));
+  return read.kind === 'ok' ? read.value : {};
 }
 
 export function jsonSchema(
@@ -64,7 +67,7 @@ export function jsonSchema(
 ): JSONSchemaDocument {
   const target = options.target ?? 'draft-2020-12';
   if (!Object.hasOwn(DIALECTS, target)) {
-    return refuseTarget(target);
+    return panic(new TypeError(`jsonSchema: unsupported target '${target}'`));
   }
   const convert = converterOf(schema);
   const raw = options.strict === true ? convert({ target }) : lenient(convert, target);

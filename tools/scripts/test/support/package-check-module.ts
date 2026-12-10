@@ -14,9 +14,7 @@ export interface PackageCheckFailure {
 
 interface PackageCheckModule {
   readonly checkManifest: (manifest: unknown, packageName: string) => readonly PackageFinding[];
-  readonly checkPackages: (
-    packagesRoot: string,
-  ) => Promise<Result<PackageCheckResult, PackageCheckFailure>>;
+  readonly checkPackages: (packagesRoot: string) => Result<PackageCheckResult, PackageCheckFailure>;
   readonly formatFinding: (finding: PackageFinding) => string;
 }
 

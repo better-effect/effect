@@ -76,7 +76,7 @@ describe('codemod over acquireUseRelease returning a generic combinator call', (
     '[T-1338] the migrated file reads the inner spec and type-checks',
     async () => {
       const { first, errors, tsc } = await migrate('Effect.map(inner(d + v), () => undefined)');
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(tsc).toBe('');
       expect(first).toContain('ErrorOf<ReturnType<typeof inner>>');
       expect(first).not.toContain('typeof map');

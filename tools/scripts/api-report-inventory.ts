@@ -2,7 +2,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFile, trackedFiles } from './airlocks/api-report-io.ts';
 import type { ApiReportUsageError } from './api-report-error.ts';
 import {
   CHECK_TARGET,
@@ -15,7 +14,9 @@ import {
   isRecord,
   posix,
   projectRootOf,
+  readJsonFile,
   reportPathOf,
+  trackedFiles,
 } from './api-report-settings.ts';
 import type { JsonRecord } from './api-report-settings.ts';
 
@@ -24,6 +25,12 @@ const NX_FILE = 'nx.json';
 const PROJECT_FILE = 'project.json';
 
 type Checked<A> = Promise<Result<A, ApiReportUsageError>>;
+
+function hasRootEntry(manifest: unknown): boolean {
+  const exports = field(manifest, 'exports');
+  const publishedExports = field(field(manifest, 'publishConfig'), 'exports');
+  return field(exports, '.') !== undefined || field(publishedExports, '.') !== undefined;
+}
 
 async function manifestOf(root: string, folder: string): Checked<unknown> {
   return await readJsonFile(
@@ -40,15 +47,15 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   const candidates = readdirSync(packages).filter((folder) =>
     existsSync(path.join(packages, folder, MANIFEST_FILE)),
   );
-  const published: string[] = [];
+  const reportable: string[] = [];
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (field(manifest.value, 'private') !== true) {
-      published.push(folder);
+    if (field(manifest.value, 'private') !== true || hasRootEntry(manifest.value)) {
+      reportable.push(folder);
     }
   }
-  return ok(published.toSorted());
+  return ok(reportable.toSorted());
 }
 
 async function targetDefaults(root: string): Checked<JsonRecord> {

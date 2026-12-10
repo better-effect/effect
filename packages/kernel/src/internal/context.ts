@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
+import { panic } from '../panic.ts';
 import type { Clock, RunContext, SleepOptions } from '../types.ts';
 
 export const NEVER_ABORTED_SIGNAL: AbortSignal = new AbortController().signal;
@@ -29,8 +30,7 @@ function monotonicReading(): number {
   return performance.now();
 }
 
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- returns the host timer's own promise, one timer and no await; #1937 converts it
-function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
+async function sleepOnce(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted === true) {
       reject(abortReason(signal));
@@ -59,8 +59,7 @@ async function sleepLong(ms: number, signal: AbortSignal | undefined): Promise<v
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- a wait within the limit hands on the timer's own promise and reads no clock; #1937 converts it
-function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
+async function sleepOn(ms: number, options?: SleepOptions): Promise<void> {
   const signal = options?.signal ?? undefined;
   return ms > HOST_TIMER_LIMIT ? sleepLong(ms, signal) : sleepOnce(ms, signal);
 }
@@ -83,7 +82,7 @@ export interface ResolvedContext extends RunContext {
 function wholeAttempt(ctx: RunContext | undefined): number {
   const attempt = ctx?.attempt ?? 1;
   if (!Number.isInteger(attempt) || attempt < 1) {
-    throw new RangeError('attempt must be a whole number of 1 or more');
+    return panic(new RangeError('attempt must be a whole number of 1 or more'));
   }
   return attempt;
 }
@@ -100,7 +99,7 @@ export function resolveContext(ctx?: RunContext): ResolvedContext {
 
 export function checkMs(ms: number, message: string): void {
   if (Number.isNaN(ms) || ms < 0) {
-    throw new RangeError(message);
+    return panic(new RangeError(message));
   }
 }
 

@@ -60,7 +60,7 @@ describe('api-report: exact comparison', { timeout: CHECK_TIMEOUT_MS }, () => {
     write(root, { [DECLARATIONS]: TWO_SPACES });
     const result = await reportOf(root, 'demo', 'check');
     expect(result.status).toBe('changed');
-    expect(changedLines(result.diff)).toEqual(PHRASE_LINES);
+    expect(changedLines(result.diff)).toStrictEqual(PHRASE_LINES);
     expect(command(root).status).toBe(1);
     expect((await reportOf(root, 'demo', 'write')).status).toBe('written');
     expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
@@ -82,7 +82,7 @@ describe('api-report: exact comparison', { timeout: CHECK_TIMEOUT_MS }, () => {
     appendFileSync(path.join(root, DECLARATIONS), ADDED);
     const result = await reportOf(root, 'demo', 'check');
     expect(result.status).toBe('changed');
-    expect(changedLines(result.diff)).toEqual(ADDED_LINES);
+    expect(changedLines(result.diff)).toStrictEqual(ADDED_LINES);
     write(root, { gitconfig: '[diff]\n\texternal = true\n[core]\n\tautocrlf = true\n' });
     const run = command(root, ['demo'], {
       GIT_EXTERNAL_DIFF: 'true',

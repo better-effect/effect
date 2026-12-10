@@ -53,7 +53,7 @@ describe('core/timeout-integration', () => {
       expect(seen.aborted).toBe(true);
       expect(seen.reason).toBeInstanceOf(TimeoutLimitError);
       expect(timeoutMs(seen.reason)).toBe(50);
-      expect(seenUnhandled).toEqual([]);
+      expect(seenUnhandled).toStrictEqual([]);
     },
     SPEC_TIMEOUT_MS,
   );
@@ -127,8 +127,8 @@ describe('core/timeout-integration', () => {
     await flushAll(30);
     expect(counter).toBeGreaterThan(10_000);
     await clock.advance(50);
-    expect(await pending).toEqual({ kind: 'ok', value: 'stopped' });
-    expect(log).toEqual(['loop-stopped', 'orElse']);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'stopped' });
+    expect(log).toStrictEqual(['loop-stopped', 'orElse']);
   }, 10_000);
 
   it('[B-Effect-coreconc01-72] map nested 100 000 levels deep completes', async () => {
@@ -136,7 +136,7 @@ describe('core/timeout-integration', () => {
     for (let level = 0; level < 100_000; level += 1) {
       nested = map(nested, (n) => n + 1);
     }
-    expect(await run(timeout(nested, Infinity))).toEqual({
+    expect(await run(timeout(nested, Infinity))).toStrictEqual({
       kind: 'ok',
       value: 100_000,
     });

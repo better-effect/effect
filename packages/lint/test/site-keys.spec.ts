@@ -21,7 +21,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     const stale = Object.entries(MESSAGE_KEYS).filter(
       ([id, key]) => !id.startsWith('migrate-') || !messages.has(id) || !rows.has(key),
     );
-    expect(stale).toEqual([]);
+    expect(stale).toStrictEqual([]);
   });
 
   for (const id of OFF_MEMBER_MESSAGES) {

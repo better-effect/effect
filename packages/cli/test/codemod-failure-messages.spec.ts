@@ -33,10 +33,10 @@ describe('codemod failure messages', () => {
       const dir = await makeProject({});
       const plugin = await loadRealPlugin();
       const result = await runCodemod({ cwd: dir, files: ['src/gone.ts'], plugin }, realPorts);
-      expect(result.errors).toEqual([
+      expect(result.errors).toStrictEqual([
         { file: 'src/gone.ts', message: 'file not found: src/gone.ts' },
       ]);
-      expect(result.changedFiles).toEqual([]);
+      expect(result.changedFiles).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -47,9 +47,9 @@ describe('codemod failure messages', () => {
       const dir = await makeProject({ 'src/broken.ts': BROKEN_SOURCE });
       const plugin = await loadRealPlugin();
       const result = await runCodemod({ cwd: dir, files: ['src/broken.ts'], plugin }, realPorts);
-      expect(result.errors.map((error) => error.file)).toEqual(['src/broken.ts']);
+      expect(result.errors.map((error) => error.file)).toStrictEqual(['src/broken.ts']);
       expect(result.errors[0]?.message).toMatch(PARSE_FAILURE);
-      expect(result.changedFiles).toEqual([]);
+      expect(result.changedFiles).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -61,10 +61,10 @@ describe('codemod failure messages', () => {
       const plugin = await loadRealPlugin();
       const ports = failingWritePorts((path) => path.includes('src/a.ts'));
       const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, ports);
-      expect(result.errors.map((error) => error.file)).toEqual(['src/a.ts']);
+      expect(result.errors.map((error) => error.file)).toStrictEqual(['src/a.ts']);
       expect(result.errors[0]?.message).toMatch(WRITE_FAILURE);
       expect(await readFileText(dir, 'src/a.ts')).toBe(MIGRATABLE_SOURCE);
-      expect(result.changedFiles).toEqual([]);
+      expect(result.changedFiles).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

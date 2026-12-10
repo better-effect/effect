@@ -28,6 +28,9 @@ const SEMANTICS_NOTE =
 const RESTORE_NOTE =
   'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).';
 const THROUGH_DEPS = ['preflight', 'codemod', 'compose', 'generate', 'deps'];
+const QUIET_STAGE = 'init';
+
+const quietInit = async () => Promise.resolve({ detections: [], lines: [] });
 
 function codemodWithError(): CodemodResult {
   return {
@@ -50,7 +53,7 @@ function repairWithTypeError(): Awaited<ReturnType<UpgradeStages['repair']>> {
 }
 
 function stagesWith(overrides: Partial<UpgradeStages>, choices: StageChoices = CHOICES) {
-  return { ...fakeStages([], { findings: 0 }, choices), ...overrides };
+  return { ...fakeStages([], { findings: 0 }, choices), init: quietInit, ...overrides };
 }
 
 function storedStages(w: FakeWorld): readonly unknown[] {
@@ -58,7 +61,9 @@ function storedStages(w: FakeWorld): readonly unknown[] {
   if (typeof parsed !== 'object' || parsed === null || !('stages' in parsed)) {
     return ['upgrade.json has no stages'];
   }
-  return Array.isArray(parsed.stages) ? parsed.stages : ['upgrade.json has no stages list'];
+  return Array.isArray(parsed.stages)
+    ? parsed.stages.filter((stage) => stage !== QUIET_STAGE)
+    : ['upgrade.json has no stages list'];
 }
 
 describe('upgrade failure record', () => {
@@ -73,8 +78,8 @@ describe('upgrade failure record', () => {
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w)).toEqual(['preflight', 'codemod']);
-    expect(written.notes).toEqual([
+    expect(storedStages(w)).toStrictEqual(['preflight', 'codemod']);
+    expect(written.notes).toStrictEqual([
       SEMANTICS_NOTE,
       'codemod could not write: src/index.ts (disk full)',
       RESTORE_NOTE,
@@ -90,8 +95,12 @@ describe('upgrade failure record', () => {
     );
     const written = record(w);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w)).toEqual(THROUGH_DEPS);
-    expect(written.notes).toEqual([SEMANTICS_NOTE, 'install failed: registry down', RESTORE_NOTE]);
+    expect(storedStages(w)).toStrictEqual(THROUGH_DEPS);
+    expect(written.notes).toStrictEqual([
+      SEMANTICS_NOTE,
+      'install failed: registry down',
+      RESTORE_NOTE,
+    ]);
   });
 
   it('[UF-997-3] [regression] a stage that throws outranks the type errors that repair reported', async () => {
@@ -102,7 +111,7 @@ describe('upgrade failure record', () => {
     });
     const code = await upgrade({ ...FAKE_BASE, stages }, w.ports);
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w)).toEqual([...THROUGH_DEPS, 'repair', 'check']);
+    expect(storedStages(w)).toStrictEqual([...THROUGH_DEPS, 'repair', 'check']);
   });
 
   it('[UF-997-4] [regression] a stage that throws removes the before worktree once', async () => {
@@ -113,7 +122,7 @@ describe('upgrade failure record', () => {
       (call) => call.args.includes('worktree') && call.args.includes('remove'),
     );
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w).slice(0, 2)).toEqual(['preflight', 'worktree']);
+    expect(storedStages(w).slice(0, 2)).toStrictEqual(['preflight', 'worktree']);
     expect(removals).toHaveLength(1);
   });
 
@@ -143,9 +152,9 @@ describe('upgrade failure record', () => {
     const written = record(w);
     expect(nodeVersion).toBeDefined();
     expect(code).toBe(ExitCode.INTERNAL);
-    expect(storedStages(w)).toEqual([]);
-    expect(written.notes).toEqual(['boom in preflight']);
+    expect(storedStages(w)).toStrictEqual([]);
+    expect(written.notes).toStrictEqual(['boom in preflight']);
     expect(written.filesRewritten).toBe(false);
-    expect(written.node).toEqual({ version, mismatch: false, allowed: false });
+    expect(written.node).toStrictEqual({ version, mismatch: false, allowed: false });
   });
 });

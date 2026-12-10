@@ -32,11 +32,10 @@ export type {
   Task,
   TimeoutOptions,
   UnknownTags,
-  UseArg,
   ValueOf,
   ValuesOf,
 } from './types.ts';
-export { err, ok, unwrap } from './result.ts';
+export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
@@ -66,6 +65,7 @@ export {
   scope,
 } from './scope.ts';
 export type { ScopeOptions } from './scope.ts';
+export { panic } from './panic.ts';
 export { unreachable } from './unreachable.ts';
 export { yieldNow } from './yield-now.ts';
 export { DEFAULT_FAKE_CLOCK_START, fakeClock } from './fake-clock.ts';

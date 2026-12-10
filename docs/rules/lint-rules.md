@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 95 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 99 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -22,6 +22,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
 - `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
+
+## consistent-type-assertions
+
+Severity: error. Autofix: none. Presets: none. A configured third-party rule.
+
+- A type assertion overrides what the compiler knows about a value, so a wrong shape is not caught
+  - Fix: Check the shape at run time with a type guard, or write satisfies or a type annotation; as const stays allowed.
 
 ## consistent-type-imports
 
@@ -72,8 +79,6 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 Severity: error. Autofix: none. Presets: none.
 
-- a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
-  - Fix: return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`
 - a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)
   - Fix: read the outcome with `settle`, or with `settleSync` for a synchronous call, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`
 - `.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)
@@ -801,12 +806,26 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - Run the ops through the core combinator instead of the `Promise` one
   - Fix: Replace the call with `use(<combinator>([...]))` of the matching core combinator
 
-## no-raw-throwing-call
+## no-promise-executor-return
+
+Severity: error. Autofix: none. Presets: strict. A configured third-party rule.
+
+- The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it
+  - Fix: Call `resolve(value)` inside a block body and return nothing
+
+## no-raw-library-call
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- A third-party call inside an op does not go through an airlock, so its errors arrive untyped
-  - Fix: Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
+- Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed
+  - Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`
+
+## no-raw-throw
+
+Severity: error. Autofix: none. Presets: none.
+
+- a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find
+  - Fix: return the failure with `fail` in an op; for a bug, a broken argument contract or a rethrow, write `return panic(new RangeError(...))` or `return panic(thrown)`; for a branch that cannot happen, call `unreachable()`
 
 ## no-renamed-api
 
@@ -1008,6 +1027,13 @@ Severity: error. Autofix: none. Presets: none.
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
 
+## preserve-caught-error
+
+Severity: warn. Autofix: none. Presets: strict. A configured third-party rule.
+
+- A `throw` inside `catch` drops the caught error, so the original failure is lost
+  - Fix: Pass the caught error as `{ cause: error }` to the new error
+
 ## race-semantics
 
 Severity: warn. Autofix: none. Presets: migrate-from-effect.
@@ -1038,7 +1064,7 @@ Severity: warn. Autofix: none. Presets: strict.
 - The wrapper combination `{{combination}}` appears {{count}} times
   - Fix: move it into a named policy in `policies.ts` and use that policy
 - The library call `{{callee}}` appears {{count}} times outside an airlock
-  - Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock
+  - Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
 
 ## unwrap-at-edges
 

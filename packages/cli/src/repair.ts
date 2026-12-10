@@ -1,8 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
 import { writeAtomic } from './atomic-write.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
@@ -42,7 +41,7 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
       });
       open = true;
     } else if (open && /^\s+\S/.test(line)) {
-      const last = found[found.length - 1];
+      const last = found.at(-1);
       if (last !== undefined)
         found[found.length - 1] = { ...last, message: `${last.message}\n${line.trim()}` };
     } else {
@@ -59,7 +58,7 @@ export async function tscCommand(
     const entry = await attempt(() =>
       join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
     );
-    if (entry.ok) return { command: process.execPath, args: [entry.value] };
+    if (entry.kind === 'ok') return { command: process.execPath, args: [entry.value] };
   }
   return { command: 'tsc', args: [] };
 }
@@ -81,7 +80,7 @@ async function typeCheck(project: ProjectInfo, ports: Ports): Promise<readonly T
   const { result, diagnostics } = await runTsc(project, ports);
   if (result.code !== 0 && diagnostics.length === 0) {
     const output = `${result.stdout}${result.stderr}`.trim();
-    return refuse(
+    return panic(
       new TscFailedError({
         message: `tsc failed with exit code ${String(result.code)}: ${output}`,
       }),

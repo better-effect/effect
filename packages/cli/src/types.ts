@@ -35,10 +35,13 @@ export type GeneratedModuleId =
   | 'src/migrated/log.ts'
   | 'airlocks/lambda.ts'
   | 'airlocks/main.ts'
+  | 'airlocks/http.ts'
   | 'airlocks/sql-failures.ts'
   | 'airlocks/pg.ts'
   | 'airlocks/mysql.ts'
   | 'airlocks/sqlite.ts'
+  | 'airlocks/kysely.ts'
+  | 'airlocks/drizzle.ts'
   | 'airlocks/fs.ts';
 
 export interface GeneratedFile {

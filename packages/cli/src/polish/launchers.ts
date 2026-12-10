@@ -1,6 +1,7 @@
+import { panic } from '@better-effect/core';
 import { createHash } from 'node:crypto';
 import { delimiter, join } from 'node:path';
-import { refuse } from '../airlocks/refuse.ts';
+import { attempt } from '../airlocks/attempt.ts';
 import { PolishLaunchError } from '../polish.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../polish.ts';
 import type { Ports } from '../ports.ts';
@@ -54,7 +55,7 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
     const result = await ports.exec.run(program, args, cwd);
     return result.code === 0
       ? result.stdout
-      : refuse(
+      : panic(
           new PolishLaunchError({
             program,
             status: result.code,
@@ -76,7 +77,8 @@ export function launcherFor(name: HarnessName, ports: Ports): PolishHarness {
 async function isInstalled(ports: Ports, env: DetectEnv, name: HarnessName): Promise<boolean> {
   const folders = (env['PATH'] ?? '').split(delimiter).filter((folder) => folder !== '');
   for (const folder of folders) {
-    if (await ports.fs.exists(join(folder, HARNESS_PROGRAM[name]))) return true;
+    const probed = await attempt(async () => ports.fs.exists(join(folder, HARNESS_PROGRAM[name])));
+    if (probed.kind === 'ok' && probed.value) return true;
   }
   return false;
 }

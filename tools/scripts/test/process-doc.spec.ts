@@ -27,7 +27,7 @@ const LINT_EXCEPTION = [
 ];
 const REPOSITORY_GATES = ['format-check', 'boundaries', 'clean-room', 'changed-lint', 'pr-size'];
 const STUB_CALL = 'return notImplemented();';
-const AMBIENT_LIMIT = 'does not import the kernel yet';
+const KERNEL_IMPORT = "import { notImplemented } from '@better-effect/kernel'";
 const VERIFIED_LINE = 'VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0';
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
@@ -45,7 +45,7 @@ function expectStates(file: string, start: string, ...parts: readonly (string | 
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !line.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !line.includes(part))).toStrictEqual([]);
 }
 
 function blockStates(file: string, start: string, ...parts: readonly (string | number)[]): void {
@@ -59,12 +59,12 @@ function blockStates(file: string, start: string, ...parts: readonly (string | n
   const wanted = parts.map((part) =>
     typeof part === 'number' ? `/issues/${String(part)})` : part,
   );
-  expect(wanted.filter((part) => !block.includes(part))).toEqual([]);
+  expect(wanted.filter((part) => !block.includes(part))).toStrictEqual([]);
 }
 
 function absent(file: string, ...parts: readonly string[]): void {
   const text = textOf(file);
-  expect(parts.filter((part) => text.includes(part))).toEqual([]);
+  expect(parts.filter((part) => text.includes(part))).toStrictEqual([]);
 }
 
 function gatesSection(): readonly string[] {
@@ -105,15 +105,15 @@ describe('process documents state the queued decisions', () => {
     expect(bare(local ?? '')).toBe(bare(workflow ?? ''));
     expect(
       localCommands().filter((line) => line.startsWith('pnpm nx run-many -t typecheck')),
-    ).toEqual([]);
+    ).toStrictEqual([]);
   });
 
   it('[PD-02] the local repository gates are the five of DL-314 and the workflow runs each', () => {
     const local = gateTargets(localCommands(), 'changed-lint');
     const workflow = gateTargets(workflowCommands(), 'changed-lint');
 
-    expect(local).toEqual(REPOSITORY_GATES);
-    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toEqual([]);
+    expect(local).toStrictEqual(REPOSITORY_GATES);
+    expect(REPOSITORY_GATES.filter((gate) => !workflow.includes(gate))).toStrictEqual([]);
   });
 
   it('[PD-03] the rule before every push names the affected projects and DL-314', () => {
@@ -137,9 +137,12 @@ describe('process documents state the queued decisions', () => {
   });
 
   it('[PD-06] the three RED scope texts say a stub calls the kernel notImplemented', () => {
-    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, AMBIENT_LIMIT, '#1722');
-    expectStates(RED, '3. **Failing spec**', STUB_CALL);
+    expectStates(AGENTS, '- **RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(PROCESS, '**RED scope', STUB_CALL, 1698, KERNEL_IMPORT);
+    expectStates(RED, '3. **Failing spec**', STUB_CALL, KERNEL_IMPORT);
+    absent(AGENTS, 'does not import the kernel yet');
+    absent(PROCESS, 'does not import the kernel yet', 'tools/scripts/not-implemented.d.ts');
+    absent(RED, 'ambient');
   });
 
   it('[PD-07] the GREEN scope bullet lets the file list grow by a conversion file', () => {
@@ -343,5 +346,40 @@ describe('process documents state the queued decisions', () => {
   it('[PD-22] a code exception to a lint rule is an inline disable and never a config-level rule off', () => {
     expectStates(AGENTS, '- **No comments in code', ...LINT_EXCEPTION);
     expectStates(CODE_REVIEW, '4. **Standards.**', ...LINT_EXCEPTION);
+  });
+
+  it('[PD-23] the RED scope texts of AGENTS.md and docs/process.md say generated files never count as out of RED scope and name red-scope', () => {
+    expectStates(
+      AGENTS,
+      '- **RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+    expectStates(
+      PROCESS,
+      '**RED scope',
+      'red-scope',
+      'linguist-generated=true',
+      '.gitattributes',
+      'never counts as out of RED scope',
+      2475,
+    );
+  });
+
+  it('[PD-24] the Gates table, the preflight and the RED runbooks list red-scope', () => {
+    const gates = gatesSection();
+    expect(gates.find((line) => line.startsWith('| Pull request'))).toContain('`red-scope`');
+    expect(
+      gates.find((line) =>
+        line.startsWith(
+          'node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>',
+        ),
+      ),
+    ).toBeDefined();
+    expectStates(`${RUNBOOKS}/red-review.md`, '4. **Form**', 'check-red-scope.ts');
+    expectStates(RED, '4. Prove RED:', 'check-red-scope.ts');
   });
 });

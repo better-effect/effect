@@ -15,21 +15,21 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-05] orElse passes a success through without calling the handler', async () => {
     const h = spy<[never], number>(() => 0);
     const result = await run(orElse(returns(42), h.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 42 });
+    expect(result).toStrictEqual({ kind: 'ok', value: 42 });
     expect(h.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
     const result = await run(
-      orElse(failsWith('original error'), (e) => 'recovered: ' + e),
+      orElse(failsWith('original error'), (e) => `recovered: ${e}`),
       {},
     );
-    expect(result).toEqual({ kind: 'ok', value: 'recovered: original error' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'recovered: original error' });
   });
 
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const h = spy((e: string) => 'recovered: ' + e);
+    const h = spy((e: string) => `recovered: ${e}`);
     const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(20);
       return fail('slow');
@@ -38,7 +38,7 @@ describe('core/transform', () => {
     await flush();
     expect(h.calls).toHaveLength(0);
     await clock.advance(20);
-    expect(await pending).toEqual({ kind: 'ok', value: 'recovered: slow' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'recovered: slow' });
     expect(h.calls).toHaveLength(1);
   });
 
@@ -47,7 +47,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => failsWith('e2')),
       {},
     );
-    expect(result).toEqual({ kind: 'failure', error: 'e2' });
+    expect(result).toStrictEqual({ kind: 'failure', error: 'e2' });
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that succeeds ends ok with its value', async () => {
@@ -55,7 +55,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => returns('second')),
       {},
     );
-    expect(result).toEqual({ kind: 'ok', value: 'second' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'second' });
   });
 
   it('[B-Effect-coreconc01-83] the op returned by a handler runs with the same deps and context', async () => {
@@ -95,7 +95,7 @@ describe('core/transform', () => {
         {},
       );
       if (row.fixed) {
-        expect(result).toEqual({ kind: 'ok', value: 'fixed' });
+        expect(result).toStrictEqual({ kind: 'ok', value: 'fixed' });
       } else {
         expect(result.kind).toBe('failure');
         expect(result.kind === 'failure' ? result.error : undefined).toBe(row.failure);
@@ -108,7 +108,7 @@ describe('core/transform', () => {
     const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
     const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 'fallback' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'fallback' });
     expect(inner.calls).toHaveLength(1);
     expect(outer.calls).toHaveLength(1);
     expect(outer.calls[0]?.[0]).toBe(failure);
@@ -117,10 +117,10 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-83] orElse on success passes the value and a handler that re-fails with the same error leaves it unchanged', async () => {
     const h = spy((e: string) => failsWith(e));
     const first = await run(orElse(returns(1), h.fn), {});
-    expect(first).toEqual({ kind: 'ok', value: 1 });
+    expect(first).toStrictEqual({ kind: 'ok', value: 1 });
     expect(h.calls).toHaveLength(0);
     const second = await run(orElse(failsWith('same'), h.fn), {});
-    expect(second).toEqual({ kind: 'failure', error: 'same' });
+    expect(second).toStrictEqual({ kind: 'failure', error: 'same' });
     expect(h.calls).toHaveLength(1);
   });
 
@@ -134,7 +134,7 @@ describe('core/transform', () => {
     await flush();
     expect(probe.isDone()).toBe(false);
     gate.resolve('late value');
-    expect(await pending).toEqual({ kind: 'ok', value: 'late value' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'late value' });
   });
 
   it('[B-Effect-coreconc01-83] a handler may return an op wrapped in a promise', async () => {
@@ -166,13 +166,13 @@ describe('core/transform', () => {
         orElse(returns(1), () => undefined),
         {},
       );
-      expect(kept).toEqual({ kind: 'ok', value: 1 });
+      expect(kept).toStrictEqual({ kind: 'ok', value: 1 });
     } finally {
-      methods.forEach((name, index) => {
+      for (const [index, name] of methods.entries()) {
         Reflect.set(console, name, originals[index]);
-      });
+      }
     }
-    expect(called).toEqual([]);
+    expect(called).toStrictEqual([]);
   });
 
   const foldRows = [
@@ -195,14 +195,14 @@ describe('core/transform', () => {
   const describeFailure = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const row of foldRows) {
     it(`[B-Effect-coreconc01-84] folding both outcomes into one value (${row.sub})`, async () => {
-      const onFailure = spy((e: unknown) => 'failed with ' + describeFailure(e));
-      const onSuccess = spy((v: string) => 'got ' + v);
+      const onFailure = spy((e: unknown) => `failed with ${describeFailure(e)}`);
+      const onSuccess = spy((v: string) => `got ${v}`);
       const recipe = map(
         orElse(row.build(), (e) => onFailure.fn(e)),
         (v) => onSuccess.fn(v),
       );
       const result = await run(recipe, {});
-      expect(result).toEqual({ kind: 'ok', value: row.value });
+      expect(result).toStrictEqual({ kind: 'ok', value: row.value });
       const failed = row.sub !== "returns 'a'";
       expect(onFailure.calls).toHaveLength(failed ? 1 : 0);
       expect(onSuccess.calls).toHaveLength(1);
@@ -215,8 +215,8 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-06] folding outcomes after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const sub = op<{ errors: string }>('sub')(async ({ sleep, fail }) => {
       await sleep(5);
       return fail('bad');
@@ -233,7 +233,7 @@ describe('core/transform', () => {
     expect(onFailure.calls).toHaveLength(0);
     expect(onSuccess.calls).toHaveLength(0);
     await clock.advance(5);
-    expect(await pending).toEqual({ kind: 'ok', value: 'got failed with bad' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'got failed with bad' });
     expect(onFailure.calls).toHaveLength(1);
     expect(onSuccess.calls).toHaveLength(1);
   });
@@ -244,16 +244,16 @@ describe('core/transform', () => {
       calls += 1;
       return calls === 1 ? Promise.resolve('a') : fail('b');
     });
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const recipe = map(
       orElse(sub, (e) => onFailure.fn(e)),
       (v) => onSuccess.fn(v),
     );
     const first = await run(recipe, {});
     const second = await run(recipe, {});
-    expect(first).toEqual({ kind: 'ok', value: 'got a' });
-    expect(second).toEqual({ kind: 'ok', value: 'got failed with b' });
+    expect(first).toStrictEqual({ kind: 'ok', value: 'got a' });
+    expect(second).toStrictEqual({ kind: 'ok', value: 'got failed with b' });
     expect(onFailure.calls).toHaveLength(1);
     expect(onSuccess.calls).toHaveLength(2);
   });
@@ -263,7 +263,7 @@ describe('core/transform', () => {
     const onFailure = spy<[never], string>(() => 'unused');
     const recipe = map(orElse(returns(1), onFailure.fn), (): string => throwNow(e1));
     const outcome = await settledPlain(recipe);
-    expect(outcome).toEqual({ kind: 'defect', defect: e1 });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: e1 });
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e1)).toBe(true);
   });
 
@@ -290,7 +290,7 @@ describe('core/transform', () => {
     const third = candidate('third', returns('never'));
     const chain = orElse(first, () => orElse(second, () => third));
     const result = await run(chain, {});
-    expect(result).toEqual({ kind: 'ok', value: 'success' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'success' });
     expect(ran.join(',')).toBe('first,second');
   });
 
@@ -310,13 +310,13 @@ describe('core/transform', () => {
       });
     const candidates = [failsWith('e1'), failsWith('e2'), failsWith('e3')];
     const looped = await run(firstSuccess(candidates), {});
-    expect(looped).toEqual({ kind: 'failure', error: 'e3' });
+    expect(looped).toStrictEqual({ kind: 'failure', error: 'e3' });
     const [a, b, c] = candidates;
     const nested = await run(
       orElse(a ?? failsWith('x'), () => orElse(b ?? failsWith('x'), () => c ?? failsWith('x'))),
       {},
     );
-    expect(nested).toEqual({ kind: 'failure', error: 'e3' });
+    expect(nested).toStrictEqual({ kind: 'failure', error: 'e3' });
   });
 
   it('[B-Effect-coreconc01-89] an empty candidate list is a defect', async () => {
@@ -341,6 +341,6 @@ describe('core/transform', () => {
         orElse(returns(1), () => 2),
         {},
       ),
-    ).toEqual({ kind: 'ok', value: 1 });
+    ).toStrictEqual({ kind: 'ok', value: 1 });
   });
 });

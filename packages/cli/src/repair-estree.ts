@@ -22,7 +22,7 @@ import {
   isSpreadAssignment,
   isSpreadElement,
   isStringLiteral,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type {
   CallExpression,
   CompilerHost,
@@ -38,6 +38,7 @@ import type {
   Statement,
   TypeChecker,
 } from 'typescript';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
 
 export interface EstreeView {
@@ -55,10 +56,6 @@ function unsupported(): NodeRecord {
   return { type: 'Unsupported' };
 }
 
-function isRecord(value: unknown): value is NodeRecord {
-  return typeof value === 'object' && value !== null;
-}
-
 function keyOf(name: PropertyName, convert: Convert): NodeRecord {
   if (isIdentifier(name)) return { type: 'Identifier', name: name.text };
   if (isStringLiteral(name)) return { type: 'Literal', value: name.text };
@@ -66,7 +63,7 @@ function keyOf(name: PropertyName, convert: Convert): NodeRecord {
   return isComputedPropertyName(name) ? convert(name.expression) : unsupported();
 }
 
-function propertyOf(node: ObjectLiteralElementLike, convert: Convert): NodeRecord {
+function propertyNode(node: ObjectLiteralElementLike, convert: Convert): NodeRecord {
   if (isSpreadAssignment(node)) return { type: 'SpreadElement' };
   const name = node.name;
   const value = isPropertyAssignment(node) ? convert(node.initializer) : unsupported();
@@ -121,7 +118,7 @@ const CONVERTERS: readonly Converter[] = Object.freeze([
     isObjectLiteralExpression(node)
       ? {
           type: 'ObjectExpression',
-          properties: node.properties.map((member) => propertyOf(member, convert)),
+          properties: node.properties.map((member) => propertyNode(member, convert)),
         }
       : undefined,
   (node, convert) =>
@@ -202,7 +199,7 @@ function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
   let checker: TypeChecker | undefined;
   return (record) => {
     const node = originOf(record);
-    if (node === undefined || node.getSourceFile() !== file) return true;
+    if (node?.getSourceFile() !== file) return true;
     checker ??= checkerOf(file);
     const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];
     return (
@@ -213,7 +210,7 @@ function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
 }
 
 function identifierName(node: unknown): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
   const name = node['name'];
   return typeof name === 'string' ? name : undefined;
 }
@@ -223,7 +220,11 @@ function namespaceMember(
   namespaces: ReadonlySet<string>,
 ): { readonly namespace: NodeRecord; readonly member: string } | undefined {
   const object = callee['object'];
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true || !isRecord(object)) {
+  if (
+    callee['type'] !== 'MemberExpression' ||
+    callee['computed'] === true ||
+    !isRecordOrArray(object)
+  ) {
     return undefined;
   }
   const namespace = identifierName(object);
@@ -244,7 +245,7 @@ export function coreCalleeOfFile(file: SourceFile): CoreCallee {
     return parts !== undefined && importBound(parts.namespace) ? parts.member : undefined;
   };
   return (callee) => {
-    if (!isRecord(callee)) return undefined;
+    if (!isRecordOrArray(callee)) return undefined;
     return callee['type'] === 'Identifier' ? identifier(callee) : member(callee);
   };
 }

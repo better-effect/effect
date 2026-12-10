@@ -110,7 +110,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-pipe-chains': true,
   'no-platform-duplicate': true,
   'no-promise-all-in-op': true,
-  'no-raw-throwing-call': true,
+  'no-raw-library-call': true,
+  'no-raw-throw': true,
   'no-renamed-api': true,
   'no-result-in-factory': true,
   'no-retry-if': true,
@@ -149,7 +150,7 @@ describe('lint public entry', () => {
     const entry = await loadEntry();
     const rows = asEntries(entry['MAPPING']);
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows.map((row) => row['key'])).toEqual(TABLE.map((row) => row.key));
+    expect(rows.map((row) => row['key'])).toStrictEqual(TABLE.map((row) => row.key));
   });
 
   it('[exports] every exported entry carries what a report row needs', async () => {
@@ -181,7 +182,7 @@ describe('lint public entry', () => {
 
   it('[exports] the entry exports the named defaults of check', async () => {
     const defaults = (await loadEntry())['CHECK_DEFAULTS'];
-    expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toEqual({
+    expect(typeof defaults === 'object' && defaults !== null ? { ...defaults } : {}).toStrictEqual({
       agentBatchSize: 10,
       duplicateMinTokens: 50,
       duplicateMinLines: 5,
@@ -202,11 +203,13 @@ describe('lint public entry', () => {
   });
 
   it('[surface] the public types add no runtime export', async () => {
-    expect(Object.keys(await loadEntry()).toSorted()).toEqual([...RUNTIME_EXPORTS].toSorted());
+    expect(Object.keys(await loadEntry()).toSorted()).toStrictEqual(
+      [...RUNTIME_EXPORTS].toSorted(),
+    );
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).toSorted()).toEqual(Object.keys(REGISTERED).toSorted());
+    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
