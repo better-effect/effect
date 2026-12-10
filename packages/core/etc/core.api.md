@@ -81,6 +81,7 @@ import { TimeoutOptions } from '@better-effect/kernel';
 import { UnknownTags } from '@better-effect/kernel';
 import { unreachable } from '@better-effect/kernel';
 import { unwrap } from '@better-effect/kernel';
+import type { ValueHandlers } from '@better-effect/kernel';
 import { ValueOf } from '@better-effect/kernel';
 import { ValuesOf } from '@better-effect/kernel';
 import { yieldNow } from '@better-effect/kernel';
@@ -221,7 +222,7 @@ export { OpContext }
 export { OpSpec }
 
 // @public (undocumented)
-export function orElse<A, E, R, X>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function orElse<A, E, R, X extends AnyOp>(op: Op<A, E, R>, handler: (error: E) => X): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { panic }
 
@@ -235,7 +236,7 @@ export function race<const T extends readonly AnyOp[]>(ops: T): NoInfer<Op<Value
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 
 // @public (undocumented)
-export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
+export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handlers: H & ValueHandlers<H>, ..._unknownTags: UnknownTags<E, H>): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 export { Recovered }
 
@@ -299,7 +300,7 @@ export function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoIn
 export function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R>>;
 
 // @public (undocumented)
-export function timeout<A, E, R, X>(op: Op<A, E, R>, ms: number, options: TimeoutOptions<X>): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function timeout<A, E, R, X extends AnyOp>(op: Op<A, E, R>, ms: number, options: TimeoutOptions<X>): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 export { TimeoutLimitError }
 

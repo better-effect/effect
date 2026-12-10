@@ -4,13 +4,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
-import {
-  TYPE_ASSERTION_RULE,
-  changedBlocks,
-  changedHints,
-  changedSet,
-  listedSkipSet,
-} from '../changed-lint-rules.ts';
+import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -47,9 +41,14 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const PUBLIC_EXPORTS: PublicExports = { 'packages/kernel/src/a.ts': ['a'] };
-const NEVER_ASSERT = { assertionStyle: 'never' };
+const TYPE_ASSERTION_RULE = `${TYPESCRIPT}/consistent-type-assertions`;
+const RETIRED_ASSERTION_EXPORTS: readonly string[] = [
+  'TYPE_ASSERTION_RULE',
+  'LISTED_PASS_SKIPPED_RULES',
+  'listedSkipSet',
+];
 const DOT_NOTATION_RULE = `${TYPESCRIPT}/dot-notation`;
-const ASSERTED_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
+const DOT_NOTATION_FILES: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const ROOT_ONLY: readonly string[] = [`${TYPESCRIPT}/no-explicit-any`, 'complexity', 'max-depth'];
@@ -115,7 +114,6 @@ const HOST: Linter.Config = {
   plugins: {
     [TYPESCRIPT]: plugin({
       'consistent-type-imports': rule('prefer'),
-      'consistent-type-assertions': rule('assertionStyle'),
       'dot-notation': rule(),
       'promise-function-async': rule(),
       [STRICT_BOOLEAN_NAME]: rule(...Object.keys(STRICT_BOOLEAN_OPTIONS)),
@@ -240,19 +238,26 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(Object.keys(set[0]?.rules ?? {})).toStrictEqual([]);
   });
 
-  it('[CLR-7] the blocks of changedBlocks([]) make the assertion ban and dot-notation errors on every kind of file', async () => {
-    const blocks = await realBlocks([], [TYPE_ASSERTION_RULE, DOT_NOTATION_RULE]);
-    for (const file of ASSERTED_FILES) {
+  it('[CLR-7] the blocks of changedBlocks([]) make dot-notation an error on every kind of file', async () => {
+    const blocks = await realBlocks([], [DOT_NOTATION_RULE]);
+    for (const file of DOT_NOTATION_FILES) {
       const rules = await rulesAt(file, { ...SOURCES, blocks });
-      expect(severity(rules[TYPE_ASSERTION_RULE]), file).toBe(ERROR);
-      expect(options(rules[TYPE_ASSERTION_RULE]), file).toStrictEqual([NEVER_ASSERT]);
       expect(severity(rules[DOT_NOTATION_RULE]), file).toBe(ERROR);
       expect(options(rules[DOT_NOTATION_RULE]), file).toStrictEqual([]);
     }
   });
 
-  it('[CLR-8] listedSkipSet turns off the assertion ban and nothing else', () => {
-    expect(listedSkipSet()).toStrictEqual([{ rules: { [TYPE_ASSERTION_RULE]: 'off' } }]);
+  it('[AB-1] the changed blocks hold no entry for the assertion ban', async () => {
+    const names = namedIn(await changedBlocks([]));
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain(TYPE_ASSERTION_RULE);
+  });
+
+  it('[AB-2] the module exports no TYPE_ASSERTION_RULE, no LISTED_PASS_SKIPPED_RULES and no listedSkipSet', async () => {
+    const exported = Object.keys(await import('../changed-lint-rules.ts'));
+    for (const name of RETIRED_ASSERTION_EXPORTS) {
+      expect(exported).not.toContain(name);
+    }
   });
 
   it('[CLR-9] changedHints has one sentence, for the assertion ban, and it names a type guard', async () => {

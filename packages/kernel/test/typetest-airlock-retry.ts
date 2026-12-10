@@ -30,7 +30,7 @@ interface ScheduleInfo<E> {
   readonly startedAt: number;
   readonly error?: E;
   readonly value?: unknown;
-  random(): number;
+  random: () => number;
 }
 type SchedulePolicy<E> = (info: ScheduleInfo<E>) => number | undefined;
 

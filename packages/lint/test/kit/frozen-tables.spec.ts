@@ -21,7 +21,7 @@ import {
 } from '../../src/rules/no-duplicate-error-name.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
-const TABLES: ReadonlyArray<readonly [string, unknown]> = [
+const TABLES: readonly (readonly [string, unknown])[] = [
   ['BE_PACKAGES', BE_PACKAGES],
   ['GRAMMAR_UNIT_MS', GRAMMAR_UNIT_MS],
   ['CONSTRUCTOR_UNIT_MS', CONSTRUCTOR_UNIT_MS],

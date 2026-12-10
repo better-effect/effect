@@ -1,8 +1,8 @@
-import { isRecord, rangeOf, stringTextOf } from '../../kit/ast.ts';
+import { isRecord, nodesOf, rangeOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { hasOpaqueKey, hasSpread, objectProperty } from '../../kit/options.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** What the rule can read of the `secrets` option of a `config(...)` call. */
 export type SecretsListing =
   | { readonly kind: 'unknown' }
   | { readonly kind: 'missing'; readonly call: NodeRecord }
@@ -16,7 +16,7 @@ export type SecretsListing =
 
 function elementsOf(array: NodeRecord): readonly unknown[] {
   const elements = array['elements'];
-  return Array.isArray(elements) ? (elements as readonly unknown[]) : [];
+  return listOf(elements);
 }
 
 function readPaths(array: NodeRecord): readonly (readonly string[])[] | undefined {
@@ -34,7 +34,6 @@ function readPaths(array: NodeRecord): readonly (readonly string[])[] | undefine
   return paths;
 }
 
-/** Listing of a `config` options object that has no `secrets` key. */
 function absentListing(options: NodeRecord): SecretsListing {
   const properties = options['properties'];
   return Array.isArray(properties) && properties.length === 0
@@ -42,17 +41,15 @@ function absentListing(options: NodeRecord): SecretsListing {
     : { kind: 'object', object: options };
 }
 
-/** Listing read from the value of the `secrets` key. */
 function valueListing(value: unknown): SecretsListing {
   if (!isRecord(value) || value['type'] !== 'ArrayExpression') return { kind: 'unknown' };
   const paths = readPaths(value);
   return paths === undefined ? { kind: 'unknown' } : { kind: 'list', array: value, paths };
 }
 
-/** Reads the third argument of a `config(...)` call. */
 export function readListing(call: NodeRecord): SecretsListing {
   const args = call['arguments'];
-  const list: readonly unknown[] = Array.isArray(args) ? (args as readonly unknown[]) : [];
+  const list: readonly unknown[] = listOf(args);
   if (list.length < 3) return { kind: 'missing', call };
   const options = list[2];
   if (!isRecord(options) || options['type'] !== 'ObjectExpression') return { kind: 'unknown' };
@@ -61,7 +58,6 @@ export function readListing(call: NodeRecord): SecretsListing {
   return property === undefined ? absentListing(options) : valueListing(property['value']);
 }
 
-/** True when the listing names exactly this path. */
 export function isListed(listing: SecretsListing, path: readonly string[]): boolean {
   if (listing.kind !== 'list') return false;
   return listing.paths.some(
@@ -69,19 +65,16 @@ export function isListed(listing: SecretsListing, path: readonly string[]): bool
   );
 }
 
-/** Source of a path literal: `['a', 'b']`, single quoted. */
 export function pathLiteral(path: readonly string[]): string {
   const quoted = path.map((key) => `'${key.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`);
   return `[${quoted.join(', ')}]`;
 }
 
-/** A text edit: replace `range` with `text`. */
 export interface TextEdit {
   readonly range: readonly [number, number];
   readonly text: string;
 }
 
-/** The edit that adds `path` to the listing, or undefined when the listing cannot be read. */
 export function editFor(listing: SecretsListing, path: readonly string[]): TextEdit | undefined {
   const literal = pathLiteral(path);
   switch (listing.kind) {
@@ -89,7 +82,7 @@ export function editFor(listing: SecretsListing, path: readonly string[]): TextE
       return undefined;
     case 'missing': {
       const args = listing.call['arguments'];
-      const last: unknown = Array.isArray(args) ? (args as readonly unknown[]).at(-1) : undefined;
+      const last: unknown = listOf(args).at(-1);
       if (!isRecord(last)) return undefined;
       const end = rangeOf(last)[1];
       return { range: [end, end], text: `, { secrets: [${literal}] }` };
@@ -97,7 +90,7 @@ export function editFor(listing: SecretsListing, path: readonly string[]): TextE
     case 'empty-object':
       return { range: rangeOf(listing.object), text: `{ secrets: [${literal}] }` };
     case 'object': {
-      const properties = listing.object['properties'] as readonly NodeRecord[];
+      const properties = nodesOf(listing.object['properties']);
       const last = properties.at(-1);
       if (last === undefined) return undefined;
       const end = rangeOf(last)[1];

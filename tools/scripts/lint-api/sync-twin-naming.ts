@@ -5,9 +5,9 @@ import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
-export const SYNC_SUFFIX: RegExp = /.Sync$/;
+export const SYNC_SUFFIX = /.Sync$/;
 
-export const TRY_PREFIX: RegExp = /^try[A-Z0-9]/;
+export const TRY_PREFIX = /^try[A-Z0-9]/;
 
 const SYNC_ENDING = 'Sync';
 const TRY = 'try';

@@ -47,9 +47,9 @@ const EXIT_CODE_MESSAGE = 'runMain: exitCode must return a whole number from 0 t
 
 interface HostProcess {
   exitCode?: number | string | null | undefined;
-  on(event: string, listener: () => void): unknown;
-  off(event: string, listener: () => void): unknown;
-  exit(code?: number): unknown;
+  on: (event: string, listener: () => void) => unknown;
+  off: (event: string, listener: () => void) => unknown;
+  exit: (code?: number) => unknown;
 }
 
 type Attempt<T> =

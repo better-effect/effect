@@ -35,7 +35,7 @@ declare module 'loose-lib' {
   export function shape(): { a: string };
   export function list(): string[];
   export function table(): Record<string, number>;
-  export function proxy(): { inspect(): string; [key: string]: (...args: never[]) => unknown };
+  export function proxy(): { inspect: () => string; [key: string]: (...args: never[]) => unknown };
   export function patterned(): { a: number; [key: `th${string}`]: () => void };
   // eslint-disable-next-line @typescript-eslint/no-wrapper-object-types -- the rule must report the global Object type
   export function global(): Object;
@@ -46,10 +46,12 @@ declare module 'loose-lib' {
   export function bounded<T extends string>(): T;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the rows pick the result type through the type argument
   export function branch<T>(): T extends string ? number : { a: 1 };
-  export function trapped(): string & { then(onfulfilled: (value: unknown) => unknown): unknown };
+  export function trapped(): string & {
+    then: (onfulfilled: (value: unknown) => unknown) => unknown;
+  };
   export function promised(): number & Promise<string>;
   export function hollow(): string & { then?: never };
-  export function crossed(): { then: never } & { then(): void };
+  export function crossed(): { then: never } & { then: () => void };
   export function indexed(): string & Record<string, () => void>;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the rows pick the result type through the type argument
   export function tagged<T>(): T & string;

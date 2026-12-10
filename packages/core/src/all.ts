@@ -26,7 +26,7 @@ export const INVALID_CONCURRENCY_MESSAGE =
 
 export const DEFAULT_CONCURRENCY = 'unbounded';
 
-type OpInput = Iterable<RunnableOp> | { readonly [key: PropertyKey]: RunnableOp };
+type OpInput = Iterable<RunnableOp> | Readonly<Record<PropertyKey, RunnableOp>>;
 type Mode = 'all' | 'settled';
 type Racers = Scope<never, unknown>;
 type Racer = Task<Result<unknown, unknown>, never>;
@@ -40,7 +40,7 @@ interface Entry {
 }
 
 interface Source {
-  next(): Entry | undefined;
+  next: () => Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
 }
 
