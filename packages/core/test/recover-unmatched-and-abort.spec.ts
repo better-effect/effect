@@ -28,7 +28,9 @@ class FailA extends NamedError('FailA')<{ n: number }> {}
 class FailB extends NamedError('FailB')<{ n: number }> {}
 class NotFound extends NamedError('NotFound')<{ resource: string }> {}
 
-type InheritedTag = { name: string };
+interface InheritedTag {
+  name: string;
+}
 
 type Anything =
   | FailA

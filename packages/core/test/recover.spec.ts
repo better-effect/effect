@@ -51,9 +51,13 @@ const decodeLike = (
     return Promise.resolve(options.validValue ?? input);
   });
 
-type Fallbacks = { fallback: string };
+interface Fallbacks {
+  fallback: string;
+}
 
-type Defaults = { defaults: Fallbacks };
+interface Defaults {
+  defaults: Fallbacks;
+}
 
 const lookupDefault = (): Op<string, never, { defaults: Fallbacks }> =>
   op<{ deps: Defaults }>('lookupDefault')(async ({ deps }) =>
