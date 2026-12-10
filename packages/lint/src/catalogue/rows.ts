@@ -964,6 +964,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'see-link-resolves',
+      docRow: 'D1 DL-217',
+      goal: 'A @see link of a public export points to a doc page that exists (DL-217)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      messages: {
+        seeLinkMalformed: [
+          'This @see link is not a page URL of the docs site: {{link}}',
+          'Write "@see {{origin}}/api/<package>/<export>" with https, that origin, no query, no fragment and no trailing slash',
+        ],
+        seeLinkDead: [
+          'This @see link points to a doc page that does not exist: {{link}}',
+          'Create the page with "pnpm nx run tools:doc-pages -- --package <folder>", or correct the package or export name in the link',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-catch-all-in-op',
       docRow: 'lint-and-tooling-plan §3.2 #40',
       goal: 'Defects stay defects (G6)',
