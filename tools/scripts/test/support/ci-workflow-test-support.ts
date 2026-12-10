@@ -13,7 +13,7 @@ export const TOOLS_COMMAND =
 export const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
-  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main',
+  'pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main',
   TOOLS_COMMAND,
 ];
 
