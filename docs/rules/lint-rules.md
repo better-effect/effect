@@ -75,12 +75,14 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## forward-signal
 
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
 
 - This call can be cancelled but the run signal is not passed, so cancelling will not stop it
   - Fix: Add `{ signal }` to the call options (options go last)
 - The run signal is not passed
   - Fix: Pass the run signal in the call options
+- `{{controller}}.signal` is not linked to the run signal, so cancelling the op does not stop this work
+  - Fix: Replace `{{controller}}.signal` with `AbortSignal.any([{{run}}, {{controller}}.signal])`
 
 ## kernel-boundary
 
