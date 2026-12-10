@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+import { expandInputs, watches } from './support/nx-input-coverage.ts';
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);
@@ -18,6 +19,23 @@ function lineStarting(file: string, start: string): string {
     .find((line) => line.startsWith(start));
   if (found === undefined) assert.fail(`${file} has no line that starts with "${start}"`);
   return found;
+}
+
+const CHECK_OWNER = 'test-frozen-gates';
+const CHECK_FILTER = 'scripts/test/check-no-stubs';
+const WATCHED_FILES: readonly string[] = [
+  'packages/core/src/index.ts',
+  'docs/process.md',
+  'pnpm-lock.yaml',
+  '.changeset/example.md',
+  'tsconfig.base.json',
+];
+
+function namedInputs(): Readonly<Record<string, unknown>> {
+  return {
+    ...jsonAt(readRepoJson('nx.json')['namedInputs'], 'nx.json namedInputs'),
+    ...jsonAt(readRepoJson('tools/project.json')['namedInputs'], 'tools namedInputs'),
+  };
 }
 
 function gatesSection(): readonly string[] {
@@ -70,17 +88,11 @@ describe('tools/check-no-stubs wiring', () => {
     expect(listAt(shared, 'sharedGlobals')).not.toContain(
       '{workspaceRoot}/tools/scripts/not-implemented.d.ts',
     );
-    const inputs = listAt(jsonAt(tools['test'], 'targets.test')['inputs'], 'targets.test.inputs');
-    expect(inputs).toEqual(
-      expect.arrayContaining([
-        'default',
-        '^production',
-        '{workspaceRoot}/packages/**/*',
-        '{workspaceRoot}/docs/**/*',
-        '{workspaceRoot}/pnpm-lock.yaml',
-        '{workspaceRoot}/.changeset/**/*',
-        '{workspaceRoot}/**/tsconfig*.json',
-      ]),
+    const owner = jsonAt(tools[CHECK_OWNER], `targets.${CHECK_OWNER}`);
+    expect(textAt(jsonAt(owner['options'], 'owner options')['command'], 'owner command')).toContain(
+      CHECK_FILTER,
     );
+    const inputs = expandInputs(listAt(owner['inputs'], 'owner inputs'), namedInputs());
+    expect(WATCHED_FILES.filter((file) => !watches(inputs, file))).toStrictEqual([]);
   });
 });
