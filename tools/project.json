@@ -32,6 +32,7 @@
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",
+      "{workspaceRoot}/.github/actions/**/*",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/.jscpd.json",
       "{workspaceRoot}/.gitattributes",

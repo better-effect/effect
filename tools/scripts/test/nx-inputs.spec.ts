@@ -7,6 +7,7 @@ import { expandInputs, redundantInputs, watches } from './support/nx-input-cover
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const ROOT = '{workspaceRoot}';
 const WORKFLOW_DIRECTORY = '.github/workflows';
+const ACTION_FILE = '.github/actions/setup/action.yml';
 const GROUP_PREFIX = 'test-';
 const NO_PACKAGES_GROUPS: readonly string[] = ['test-pr-process'];
 const EVERY_GROUP: readonly string[] = [
@@ -170,6 +171,11 @@ describe('[nx-inputs] tools test group cache inputs', () => {
         .filter((file) => !watches(effective(name), `${WORKFLOW_DIRECTORY}/${file}`))
         .map((file) => `${name}: ${file}`),
     );
+    expect(unwatched).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] every group watches the setup action of the CI workflow', () => {
+    const unwatched = groupNames.filter((name) => !watches(effective(name), ACTION_FILE));
     expect(unwatched).toStrictEqual([]);
   });
 
