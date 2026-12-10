@@ -91,6 +91,11 @@ const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
 
 const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
 
+const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
+  considerDefaultExhaustiveForUnions: false,
+  requireDefaultForNonUnion: false,
+});
+
 const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
 export const borrowed: Borrowed = Object.freeze({
@@ -164,6 +169,48 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/await-thenable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'An op is a function, so `await op` waits for nothing: inside an op write `await use(op)`, at the edge `await run(op, deps)`; await only promises.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/return-await',
+      level: 'error',
+      options: Object.freeze(['error-handling-correctness-only']),
+      note: 'Inside `try`, `return await p` so the `catch` sees the rejection; everywhere else return the promise without `await`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/only-throw-error',
+      level: 'error',
+      options: Object.freeze([]),
+      note: '`recover` matches a thrown value by `name`, so a string or plain object cannot be handled: throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/prefer-promise-reject-errors',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'Reject with an `Error` so `recover` can match it by `name`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/use-unknown-in-catch-callback-variable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `.catch` callback parameter is `any` by default: write `(error: unknown)` and narrow by `name` before use.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/switch-exhaustiveness-check',
+      level: 'error',
+      options: Object.freeze([SWITCH_EXHAUSTIVENESS_OPTIONS]),
+      note: 'A `switch` over a union misses a case, so a new failure falls through, and a `default` does not hide it: add the case, or end with `default: return x satisfies never;`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-implied-eval',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
     }),
   ]),
 });
