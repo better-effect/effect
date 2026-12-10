@@ -31,7 +31,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `Cause.hasInterruptsOnly` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Cause.pretty` | x instanceof Error ? x.stack ?? x.message : String(x) (S4-08, default a) |  | inferred | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) | DV-02 |  |
-| `Cause.squash` | settle(op) and check the outcome kind | `settle` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
+| `Cause.squash` | settle(op), then causeOf(outcome) when it is not ok | `settle`, `causeOf` | inferred | high | auto | MG-01 | [compensation-settle](../migration/effect-to-better-effect.md#compensation-settle) | DV-02 |  |
 | `Clock.Clock` | run(op, deps, { clock }) with a Clock value | `Clock` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Clock.currentTimeMillis` | ctx.now() | `now` | exact | high | auto | MG-01 | [time](../migration/effect-to-better-effect.md#time) | DV-20 |  |
 | `Context.GenericTag` | an interface plus a key in the deps type |  | inferred | medium | auto | MG-07 | [services-wire](../migration/effect-to-better-effect.md#services-wire) | DV-18, DV-19 | D-40, DL-32 |
@@ -61,8 +61,8 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.catchCauseIf` | `const o = await settle(sub); if (o.kind !== 'ok' && o.kind !== 'aborted') await use(compensate)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchFilter` | `orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchIf` | `orElse(sub, (e) => (isTransient(e) ? fallback : fail(e)))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.catchTag` | recover(op, { Tag: handler }) | `recover` | inferred | high | auto | MG-01 | [recover](../migration/effect-to-better-effect.md#recover) | DV-02 |  |
-| `Effect.catchTags` | recover(op, { Tag: handler }) | `recover` | inferred | high | auto | MG-01 | [recover](../migration/effect-to-better-effect.md#recover) | DV-02 |  |
+| `Effect.catchTag` | orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value) | `orElse`, `op`, `recover` | inferred | high | auto | MG-01 | [recover](../migration/effect-to-better-effect.md#recover) | DV-02 |  |
+| `Effect.catchTags` | orElse(sub, (e) => e.name === 'Tag' ? handler(e) : op()(async ({ fail }) => fail(e))); recover(sub, { Tag: () => value }) for Effect.succeed(value) | `orElse`, `op`, `recover` | inferred | high | auto | MG-01 | [recover](../migration/effect-to-better-effect.md#recover) | DV-02 |  |
 | `Effect.clockWith` | `async ({ now, sleep }) => { … }` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.context` | `async ({ deps }) => deps.db.query(…)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.contextWith` | `async ({ deps }) => deps.db.query(…)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
@@ -91,7 +91,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.forkScoped` | `scope(async (s) => { const task = s.spawn(sub); … })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.fromResult` | `if (r.kind !== 'ok') return fail(r.error); const value = r.value` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.gen` | op<Spec>()(async (ctx) => …) | `op`, `use` | inferred | high | auto | MG-01 | [generators](../migration/effect-to-better-effect.md#generators) | DV-12, DV-13 |  |
-| `Effect.ignore` | orElse(op, () => undefined) | `orElse` | exact | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) |  |  |
+| `Effect.ignore` | orElse(sub, () => op()(async () => undefined)) | `orElse`, `op` | exact | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) |  |  |
 | `Effect.ignoreCause` | `await settle(sub)` and drop the outcome |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.isFailure` | `(await run(op, deps)).kind !== 'ok'` at the edge; in a body: Q-C08-02 |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.isSuccess` | `(await run(op, deps)).kind === 'ok'` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
@@ -115,8 +115,8 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.onExitIf` | `const o = await settle(sub); await report(o)` then continue with `o` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.onExitPrimitive` | `const o = await settle(sub); await report(o)` then continue with `o` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.option` | `await use(recover(sub, { NotFound: () => undefined }))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.orDie` | orElse(op, (e) => { throw e }) | `orElse` | exact | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) |  |  |
-| `Effect.orElseSucceed` | orElse(op, handler) | `orElse` | inferred | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) | DV-02 |  |
+| `Effect.orDie` | orElse(sub, (e) => op()(async () => { throw e })) | `orElse`, `op` | exact | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) |  |  |
+| `Effect.orElseSucceed` | orElse(sub, () => op()(async () => value)) | `orElse`, `op` | inferred | high | auto | MG-01 | [error-handling](../migration/effect-to-better-effect.md#error-handling) | DV-02 |  |
 | `Effect.partition` | `const rs = await use(allSettled(xs.map(f))); const ok = rs.flatMap((r) => (r.kind === 'ok' ? [r.value] : [])); const failed = rs.flatMap((r) => (r.kind === 'ok' ? [] : [r.error]))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.promise` | airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify and `retryOnError: false` keeps the no-retry behaviour (DL-54) | `airlock` | inferred | medium | auto | MG-01 | [promise-interop](../migration/effect-to-better-effect.md#promise-interop) | DV-14 | DL-29 |
 | `Effect.provide` | `provide(sub, { db })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
@@ -158,7 +158,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.tapErrorTag` | `mapError(sub, (e) => { deps.log.warn(e.name); return e })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.timed` | `const t0 = now(); const a = await use(sub); const tookMs = now() - t0` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.timeout` | core timeout(op, ms); waits for the aborted op to stop | `timeout` | defaulted | medium | auto | MG-01 | [timeout](../migration/effect-to-better-effect.md#timeout) |  | D-03 |
-| `Effect.timeoutOption` | `timeout(sub, 5_000, { orElse: () => undefined })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.timeoutOption` | `timeout(sub, 5_000, { orElse: () => op()(async () => undefined) })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.timeoutOrElse` | core timeout(op, ms, { orElse }); waits for the aborted op to stop | `timeout` | defaulted | medium | auto | MG-01 | [timeout](../migration/effect-to-better-effect.md#timeout) |  | D-03 |
 | `Effect.try` | airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify and `retryOnError: false` keeps the no-retry behaviour (DL-54) | `airlock`, `UnknownFailure` | inferred | medium | auto | MG-01 | [promise-interop](../migration/effect-to-better-effect.md#promise-interop) | DV-14 | DL-29 |
 | `Effect.tryPromise` | airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify, and `retryOnError: false` keeps Effect's no-retry behaviour (DL-54) | `airlock`, `UnknownFailure` | inferred | medium | auto | MG-01 | [promise-interop](../migration/effect-to-better-effect.md#promise-interop) | DV-14 | DL-29 |
@@ -175,7 +175,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Imports.add` | import the better-effect name the rewrite introduced |  | exact | high | auto | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Logger.layer` | an injected log port | `consoleLogger`, `MigratedLogger` | defaulted | medium | auto | MG-16 | [logging](../migration/effect-to-better-effect.md#logging) | DV-24 | D-41 |
 | `Logger.make` | an injected log port | `consoleLogger`, `MigratedLogger` | defaulted | medium | auto | MG-16 | [logging](../migration/effect-to-better-effect.md#logging) | DV-24 | D-41 |
-| `Run.provide` | `provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map).deps` | `provide`, `wire` | exact | high | auto | MG-01 | [running](../migration/effect-to-better-effect.md#running) | DV-01, DV-03 | DL-27 |
+| `Run.provide` | `provide(op, deps)`, or `provide(op, factoryMap)` rewritten to a wrapper op that builds the map with `wire(map)` | `provide`, `wire` | exact | high | auto | MG-01 | [running](../migration/effect-to-better-effect.md#running) | DV-01, DV-03 | DL-27 |
 
 ## @better-effect/schedule
 
@@ -261,12 +261,12 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.bindTo` | `const a = await use(x); const b = f(a);` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cached` | `memo(sub, { key: () => 'only' })` from `@better-effect/cache`; for deps built once per container: `lazy()` from `@better-effect/wire` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.cachedInvalidateWithTTL` | `const cached = memo(sub, { key: () => 'only', ttl: () => 60_000 }); cached.invalidate('only')` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, shareInFlight: true })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.cachedWithTTL` | `memo(sub, { key: () => 'only', ttl: () => 60_000, inFlight: 'share' })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchDefect` | `try { await use(sub) } catch (defect) { … }` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchEager` | the non-eager row of the same name; e.g. `map(sub, f)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.catchNoSuchElement` | `const x = await use(sub); if (x === undefined) …` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.catchReason` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.catchReasons` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.catchReason` | `orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.catchReasons` | `orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.currentParentSpan` | `trace.getActiveSpan()` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.currentSpan` | `trace.getActiveSpan()` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.effectify` | `const readFileOp = (p: string) => airlock({ classify: (cause) => new FsError({ cause }) })(() => promisify(fs.readFile)(p))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
@@ -335,7 +335,7 @@ Guide: [effect-to-better-effect.md](../migration/effect-to-better-effect.md). Th
 | `Effect.undefined` | `return` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.uninterruptible` | N-C08-02: `await use(shield(commit))` in `@better-effect/core` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.uninterruptibleMask` | `await use(shield(critical)); await use(abortablePart)`: shield the part, not the whole |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
-| `Effect.unwrapReason` | `recover(sub, { AiError: (e) => { switch (e.reason.name) { case 'RateLimit': return retryLater(); default: return fail(e) } } })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
+| `Effect.unwrapReason` | `orElse(sub, (e) => e.name === 'AiError' && e.reason.name === 'RateLimit' ? retryLater() : op()(async ({ fail }) => fail(e)))` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.useSpan` | `tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.void` | `return` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.when` | `if (cond) await use(sub)` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |

@@ -1,0 +1,10 @@
+{
+  "name": "plain",
+  "private": true,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  }
+}

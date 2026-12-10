@@ -89,7 +89,7 @@ async function fixBatch(request: PolishRequest): Promise<void> {
 function expectNoCheckout(dir: string, requests: readonly PolishRequest[] = []): void {
   const listed = git(dir, 'worktree', 'list', '--porcelain').match(/^worktree /gm);
   expect(listed).toHaveLength(1);
-  expect(requests.filter((request) => existsSync(request.repo))).toEqual([]);
+  expect(requests.filter((request) => existsSync(request.repo))).toStrictEqual([]);
 }
 
 async function expectBytes(dir: string, expected: Readonly<Record<string, string>>): Promise<void> {
@@ -206,8 +206,8 @@ describe('check --fix: publishing a batch beside user changes', () => {
         files: FILES,
         ports: atGit(command, editing('src/other.ts', true)),
       });
-      expect([outcome.exitCode, subjects(dir)]).toEqual([0, ['base', SUBJECT]]);
-      expect(committedFiles(dir)).toEqual([lateName(1)]);
+      expect([outcome.exitCode, subjects(dir)]).toStrictEqual([0, ['base', SUBJECT]]);
+      expect(committedFiles(dir)).toStrictEqual([lateName(1)]);
       expect(status(dir)).toBe('M  src/other.ts\n');
       await expectBytes(dir, { 'src/other.ts': USER_SOURCE, [lateName(1)]: FIXED_SOURCE });
       expectNoCheckout(dir, requests);
@@ -245,7 +245,11 @@ describe('check --fix: publishing a batch beside user changes', () => {
         ports: atGit('read-tree', editing(file, stage, record)),
       });
       expect(outcome.lines.filter((line) => COULD_NOT_APPLY.test(line))).toHaveLength(1);
-      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, ...seen]);
+      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toStrictEqual([
+        1,
+        base,
+        ...seen,
+      ]);
       await expectBytes(dir, { [file]: userTextFor(file) });
       expectNoCheckout(dir, requests);
     });
@@ -261,7 +265,12 @@ describe('check --fix: a publication command that fails', () => {
       const ports = atGit(command, failing);
       const { dir, base, requests, outcome } = await drive({ files: FILES, ports });
       expect(outcome.lines).toContain(failureLine(start, 'the batch was not applied'));
-      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toEqual([1, base, '', '']);
+      expect([outcome.exitCode, head(dir), status(dir), staged(dir)]).toStrictEqual([
+        1,
+        base,
+        '',
+        '',
+      ]);
       await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
       expectNoCheckout(dir, requests);
     });
@@ -273,7 +282,7 @@ describe('check --fix: a publication command that fails', () => {
     expect(outcome.lines).toContain(
       failureLine('batch 1 is in the working tree but not committed', 'see git status'),
     );
-    expect([outcome.exitCode, head(dir)]).toEqual([1, base]);
+    expect([outcome.exitCode, head(dir)]).toStrictEqual([1, base]);
     await expectBytes(dir, { [lateName(1)]: USER_LATE });
     expectNoCheckout(dir, requests);
   });
@@ -304,14 +313,19 @@ describe('check --fix: progress is counted alike on both sides', () => {
       hooks: () => ({ check: fewerInCheckout }),
     });
     expect(outcome.lines).toContain(noProgressLine(1));
-    expect([requests.length, head(dir), status(dir)]).toEqual([1, base, '']);
+    expect([requests.length, head(dir), status(dir)]).toStrictEqual([1, base, '']);
   });
 
   it('[AG-34] a batch that does not lower the live count is rolled back', async () => {
     const hooks = (root: string) => ({ check: staleLiveCheck(root) });
     const { dir, base, requests, outcome } = await drive({ files: FILES, hooks });
     expect(outcome.lines).toContain(noProgressLine(1));
-    expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toEqual([1, 1, base, '']);
+    expect([outcome.exitCode, requests.length, head(dir), status(dir)]).toStrictEqual([
+      1,
+      1,
+      base,
+      '',
+    ]);
     await expectBytes(dir, { [lateName(1)]: LATE_SOURCE });
   });
 
@@ -324,7 +338,7 @@ describe('check --fix: progress is counted alike on both sides', () => {
     expect(outcome.lines).toContain(
       failureLine('batch 1 made no progress and is still committed', 'see git log'),
     );
-    expect(subjects(dir)).toEqual(['base', SUBJECT]);
+    expect(subjects(dir)).toStrictEqual(['base', SUBJECT]);
     await expectBytes(dir, { [lateName(1)]: FIXED_SOURCE });
   });
 });
@@ -352,8 +366,8 @@ describe('check --fix: the dependencies of the checkout', () => {
           after(request.repo);
         },
       });
-      expect([outcome.exitCode, linked]).toEqual([0, [true]]);
-      expect(committedFiles(dir)).toEqual([lateName(1)]);
+      expect([outcome.exitCode, linked]).toStrictEqual([0, [true]]);
+      expect(committedFiles(dir)).toStrictEqual([lateName(1)]);
       expect(lstatSync(join(dir, 'node_modules')).isDirectory()).toBe(true);
       expect(readFileSync(join(dir, MARKER), 'utf8')).toBe(MARKER_SOURCE);
       expectNoCheckout(dir, requests);
@@ -368,6 +382,57 @@ describe('check --fix: the dependencies of the checkout', () => {
         await fixBatch(request);
       },
     });
-    expect([outcome.exitCode, present, subjects(dir)]).toEqual([0, [false], ['base', SUBJECT]]);
+    expect([outcome.exitCode, present, subjects(dir)]).toStrictEqual([
+      0,
+      [false],
+      ['base', SUBJECT],
+    ]);
   });
+});
+
+const FIXED_TIME = Object.freeze({ nowMs: () => 0 });
+const PROGRESS_LINE = 'Preparing worktree (detached HEAD 0000000)';
+
+const refusingWith =
+  (stderr: string): Step =>
+  async () =>
+    await Promise.resolve({ code: 128, stdout: '', stderr });
+
+describe('check --fix: the isolated checkout', () => {
+  it('[CO-01] two runs with the same clock time make checkouts in different folders', async () => {
+    const ports = (dir: string): Ports => ({ ...atGit('none')(dir), clock: FIXED_TIME });
+    const first = await drive({ ports });
+    const second = await drive({ ports });
+    expect(first.requests[0]?.repo).toBeDefined();
+    expect(second.requests[0]?.repo).not.toBe(first.requests[0]?.repo);
+  });
+
+  const refusals: readonly (readonly [string, string, string])[] = [
+    [
+      '[CO-02] a refusal ends with the fatal line that follows the progress line',
+      `${PROGRESS_LINE}\nfatal: '/taken' already exists\n`,
+      "fatal: '/taken' already exists",
+    ],
+    [
+      '[CO-03][regression] a refusal without a fatal or error line ends with its first line',
+      `${PROGRESS_LINE}\nhint: more\n`,
+      PROGRESS_LINE,
+    ],
+    [
+      '[CO-04][regression] a silent refusal ends with the exit code of git',
+      '',
+      'git worktree exited with code 128',
+    ],
+  ];
+
+  for (const [title, stderr, reason] of refusals) {
+    it(title, async () => {
+      const ports = atGit('worktree', refusingWith(stderr));
+      const { requests, outcome } = await drive({ ports });
+      expect(outcome.lines).toContain(
+        `check --fix: batch 1 stopped: the isolated checkout could not be made: ${reason}`,
+      );
+      expect([outcome.exitCode, requests]).toStrictEqual([1, []]);
+    });
+  }
 });

@@ -1,15 +1,13 @@
 import type { Context, Fixer, Scope, Variable } from '@oxlint/plugins';
-import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, span } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { accessOfParam } from '../../kit/core-ops.ts';
+import { scopeAt } from '../../kit/node-guards.ts';
 
-/** Context member a rewrite reads. */
 export type ClockMember = 'now' | 'random';
 
-/** One suggestion: the fix builder, or undefined when no safe rewrite exists. */
 export type FixBuilder = (fixer: Fixer) => ReturnType<Fixer['replaceText']>[];
 
-/** Scope chain lookup of a declared (not implicit global) variable. */
 export function declaredVariable(scope: Scope | null, name: string): Variable | undefined {
   for (let current = scope; current !== null; current = current.upper) {
     const variable = current.set.get(name);
@@ -20,7 +18,6 @@ export function declaredVariable(scope: Scope | null, name: string): Variable | 
 
 type Replace = (fixer: Fixer, callText: string) => ReturnType<Fixer['replaceText']>;
 
-/** Destructured param already binds `member`: reuse it when it is the op's own parameter binding. */
 function destructuredAccessRewrite(
   param: NodeRecord,
   body: NodeRecord,
@@ -29,38 +26,34 @@ function destructuredAccessRewrite(
   replace: Replace,
 ): FixBuilder | undefined {
   const access = accessOfParam(param, member);
-  if (access === undefined || access.name !== member) return undefined;
-  const def = variable?.defs[0] as { readonly type?: unknown; readonly node?: unknown } | undefined;
-  if (variable !== undefined && !(def?.type === 'Parameter' && def.node === body)) {
+  if (access?.name !== member) return undefined;
+  const def = variable?.defs.at(0);
+  if (variable !== undefined && !(def?.type === 'Parameter' && asRecord(def.node) === body)) {
     return undefined;
   }
   return (fixer) => [replace(fixer, `${member}()`)];
 }
 
-/** Destructured param that does not bind `member` yet: add it to the pattern. */
 function destructuredAddRewrite(
   param: NodeRecord,
   member: ClockMember,
   replace: Replace,
 ): FixBuilder | undefined {
-  const properties = Array.isArray(param['properties'])
-    ? (param['properties'] as readonly NodeRecord[])
-    : [];
+  const properties = Array.isArray(param['properties']) ? nodesOf(param['properties']) : [];
   if (properties.some((property) => property['type'] === 'RestElement')) return undefined;
   const last = properties.at(-1);
   if (last === undefined) {
     return (fixer) => [
       replace(fixer, `${member}()`),
-      fixer.replaceTextRange(rangeOf(param) as [number, number], `{ ${member} }`),
+      fixer.replaceTextRange(span(param), `{ ${member} }`),
     ];
   }
   return (fixer) => [
     replace(fixer, `${member}()`),
-    fixer.insertTextAfterRange(rangeOf(last) as [number, number], `, ${member}`),
+    fixer.insertTextAfterRange(span(last), `, ${member}`),
   ];
 }
 
-/** Builds the rewrite of `target` (replaced by `replacement(callText)`) that reads `member` from the op context. */
 export function contextRewrite(
   context: Context,
   target: NodeRecord,
@@ -71,9 +64,7 @@ export function contextRewrite(
   const params = body['params'];
   const param: unknown = Array.isArray(params) ? params[0] : undefined;
   if (!isRecord(param)) return undefined;
-  const scope = context.sourceCode.getScope(
-    asNode(target) as Parameters<Context['sourceCode']['getScope']>[0],
-  );
+  const scope = scopeAt(context.sourceCode, target);
   const replace: Replace = (fixer, callText) =>
     fixer.replaceText(asNode(target), replacement(callText));
   if (param['type'] === 'Identifier') {

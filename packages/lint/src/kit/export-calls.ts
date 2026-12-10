@@ -7,6 +7,7 @@ import { importsModule } from './edges.ts';
 import { keyName } from './failure-provenance.ts';
 import { importDeclarations, scopeOf } from './imports.ts';
 import { propertyKeyName } from './options.ts';
+import { listOf } from './node-guards.ts';
 
 export const BORDER_EXPORT_SOURCES: readonly string[] = Object.freeze([
   '@better-effect/core',
@@ -50,11 +51,13 @@ function bindingsOf(
 ): readonly (readonly [string, Meaning])[] {
   const specifiers = declaration['specifiers'];
   if (!Array.isArray(specifiers)) return [];
-  return (specifiers as readonly unknown[]).filter(isRecord).flatMap((specifier) => {
-    const local = nameOrValueOf(specifier['local']);
-    const meaning = importMeaning(specifier, exportName);
-    return local === undefined || meaning === undefined ? [] : [[local, meaning] as const];
-  });
+  return listOf(specifiers)
+    .filter(isRecord)
+    .flatMap((specifier) => {
+      const local = nameOrValueOf(specifier['local']);
+      const meaning = importMeaning(specifier, exportName);
+      return local === undefined || meaning === undefined ? [] : [[local, meaning] as const];
+    });
 }
 
 function exportImports(
@@ -78,7 +81,7 @@ function boundName(value: unknown): string | undefined {
 function takesExport(pattern: NodeRecord, name: string, exportName: string): boolean {
   const properties = pattern['properties'];
   if (pattern['type'] !== 'ObjectPattern' || !Array.isArray(properties)) return false;
-  return (properties as readonly unknown[])
+  return listOf(properties)
     .filter(isRecord)
     .some(
       (property) =>
@@ -109,7 +112,7 @@ function nameMeaning(
   const name = String(identifier['name']);
   const variable = visibleVariable(scopeOf(file.context, identifier), name);
   if (variable === undefined || open.has(variable)) return undefined;
-  const definition = (variable.defs as readonly unknown[])
+  const definition = listOf(variable.defs)
     .filter(isRecord)
     .find((candidate) => candidate['type'] === 'ImportBinding' || candidate['type'] === 'Variable');
   if (definition === undefined) return undefined;

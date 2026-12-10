@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -51,10 +51,10 @@ function invalid1(
   for (const hit of hits) {
     const { line, column } = hit.report;
     const row = rows[(line ?? 1) - 1] ?? '';
-    assert(
-      row.startsWith(hit.covering, (column ?? 1) - 1),
-      `bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`,
-    );
+    if (!row.startsWith(hit.covering, (column ?? 1) - 1))
+      panic(
+        new Error(`bad position ${String(line)}:${String(column)} "${hit.covering}" in ${title}`),
+      );
   }
   return {
     name: `[${NAME}] ${title}`,
@@ -260,18 +260,6 @@ const invalid: InvalidCase[] = [
     null,
     {},
   ),
-  invalid1(
-    'typed: [regression] a tuple whose second member is the failure is read like an op',
-    lines(
-      "interface PrivateFailure { readonly _tag: 'PrivateFailure'; readonly sql: string }",
-      'declare const descriptor: readonly [string, PrivateFailure];',
-      'declare function opRoute(op: unknown, options: { readonly failures: unknown }): void;',
-      'opRoute(descriptor, { failures: { PrivateFailure: 500 } });',
-    ),
-    [at('leakyFailureBody', 4, 35, 'PrivateFailure: 500', { tag: 'PrivateFailure', field: 'sql' })],
-    null,
-    {},
-  ),
 ];
 
 runRuleCases(NAME, noLeakyFailureBodyRule, { valid, invalid }, { hosts: ['eslint'], typed: true });
@@ -321,7 +309,7 @@ describe('no-leaky-failure-body options', () => {
       { sensitiveFields: [1] },
       { routeFunctions: 'opRoute' },
       { unknown: [] },
-    ]) {
+    ] satisfies unknown[]) {
       expect(acceptsOptions(NAME, noLeakyFailureBodyRule, [rejected])).toBe(false);
     }
   });

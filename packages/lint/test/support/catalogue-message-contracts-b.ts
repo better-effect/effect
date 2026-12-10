@@ -1,6 +1,12 @@
 import type { MessageTable } from './catalogue-constants.ts';
 
 export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-foreign-fail': {
+    foreignFail: [
+      "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+      "use this op's own `fail` and declare the error in this op's spec",
+    ],
+  },
   'no-result-in-factory': {
     resultInFactory: [
       'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
@@ -25,6 +31,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     airlockOutsideEdge: [
       '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
       'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+    ],
+    borderConfigUnreadable: [
+      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
     ],
   },
   'no-runtime-sniffing': {
@@ -190,10 +200,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Add `abandonAfter` with the suggested milliseconds to the scope options',
     ],
   },
-  'no-raw-throwing-call': {
-    rawThrowingCall: [
-      'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-      "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+  'no-raw-library-call': {
+    rawLibraryCall: [
+      'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+      "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
     ],
   },
   'suggest-extract': {
@@ -203,7 +213,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
     repeatedRawCall: [
       'The library call `{{callee}}` appears {{count}} times outside an airlock',
-      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
+      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted',
     ],
   },
   'no-duplicate-error-name': {
@@ -220,6 +230,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     unwrapOutsideEdge: [
       '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
       'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+    ],
+    borderConfigUnreadable: [
+      '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
     ],
     useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
   },

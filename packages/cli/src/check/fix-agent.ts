@@ -8,6 +8,7 @@ import type { CheckFixHooks } from './fix.ts';
 import { commitFiles, gitRun } from './fix-agent-git.ts';
 import { runAgentStep, scopedCheck } from './fix-agent-loop.ts';
 import type { AgentRun, AgentTools } from './fix-agent-loop.ts';
+import { COMPANION_RULES, companionsOf } from './fix-agent-companions.ts';
 import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
 
@@ -126,7 +127,7 @@ async function answerOf(
   hooks: CheckAgentHooks | undefined,
 ): Promise<FixAgentName | undefined> {
   const interaction = hooks?.interaction;
-  if (interaction === undefined || !interaction.interactive) return undefined;
+  if (interaction?.interactive !== true) return undefined;
   const installed: FixAgentName[] = [];
   for (const name of FIX_AGENT_NAMES) {
     if ((await harnessOf(name, ports, hooks)) !== undefined) installed.push(name);
@@ -222,6 +223,9 @@ async function agentSteps(
     agent: chosen.agent,
     flags: AGENT_STEP_FLAGS[chosen.agent],
     scope,
+    allowed: [],
+    companions: [],
+    blockedRules: new Set(),
     runCheck,
     tools,
   };
@@ -232,7 +236,14 @@ async function agentSteps(
     return { lines: [...one.lines, failure], agent: true, scope, findings, afterStepOne: findings };
   }
   const first = await scopedCheck(run, project);
-  const lines = await runAgentStep(run, first);
+  const companionRules = [...new Set(first.findings.map((finding) => finding.rule))]
+    .map((rule) => COMPANION_RULES[rule])
+    .filter((paths) => paths !== undefined);
+  const companions = [
+    ...new Set(companionRules.flatMap((paths) => [...paths.project, ...paths.repository])),
+  ].toSorted();
+  const allowed = await companionsOf(first.findings, project, ports);
+  const lines = await runAgentStep({ ...run, allowed, companions }, first);
   return {
     lines: [...one.lines, ...lines],
     agent: true,

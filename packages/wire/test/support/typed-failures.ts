@@ -13,7 +13,7 @@ export interface Url {
 export const invalidUrl = (): ConfigInvalid => new ConfigInvalid({ field: 'URL' });
 
 export function parseConfig(shouldFail: () => boolean): Op<{ url: string }, ConfigInvalid> {
-  return op<{ errors: ConfigInvalid }>('parseConfig')((ctx) => {
+  return op<{ errors: ConfigInvalid }>('parseConfig')(async (ctx) => {
     if (shouldFail()) return ctx.fail(invalidUrl());
     return Promise.resolve({ url: 'https://x' });
   });

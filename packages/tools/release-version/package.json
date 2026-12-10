@@ -1,0 +1,25 @@
+{
+  "name": "@better-effect/tools-release-version",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "Versioning of the fixed group of better-effect packages: release:version and the one-time alpha bootstrap.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,16 +1,22 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
-import { argv } from 'node:process';
-import { NamedError, op, runMain } from '@better-effect/core';
+import { causeOf, NamedError, op, runMain } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
+import { nodeIo } from './airlocks/node.ts';
+import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
 import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
+import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
-import { nodeIo } from './node-ports.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
+import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
+import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
+import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
+
+const NO_ENV: DetectEnv = Object.freeze({});
 
 export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
 
@@ -34,8 +40,10 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
   }
   const project = await loadProject(io.cwd, 'packages', io);
   const ask = io.ask;
-  const hooks =
-    ask === undefined ? undefined : { interaction: { interactive: io.interactive === true, ask } };
+  const hooks = {
+    check: childCheck,
+    ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
+  };
   const outcome = await runCheckCommand(args, project, io, hooks);
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
@@ -49,8 +57,14 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const code = await upgrade({ ...parsed.options, cwd: io.cwd }, io);
-  io.out(await summaryOf(code, parsed.options.reportDir, io));
+  const { polishHarness, ...options } = parsed.options;
+  const chosen =
+    polishHarness === undefined
+      ? undefined
+      : await choosePolish(polishHarness, io, io.env ?? NO_ENV);
+  if (chosen !== undefined) io.err(`${chosen.line}\n`);
+  const code = await upgrade({ ...options, cwd: io.cwd, ...chosen?.options }, io);
+  io.out(await summaryOf(code, options.reportDir, io));
   return code;
 }
 
@@ -62,19 +76,15 @@ const SITE_OUTCOMES: readonly string[] = Object.freeze([
   'fallback',
 ]);
 
-function propertyOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
-}
-
 function sitesLine(report: string): string {
   const parsed: unknown = JSON.parse(report);
   if (parsed === null) {
     return NO_REPORT_LINE;
   }
-  const byOutcome = propertyOf(propertyOf(parsed, 'summary'), 'byOutcome');
+  const byOutcome = propertyOf(propertyOf(parsed, 'summary', isRecord), 'byOutcome', isRecord);
   const text = SITE_OUTCOMES.map((name) => {
-    const count = propertyOf(byOutcome, name);
-    return `${name} ${String(typeof count === 'number' ? count : 0)}`;
+    const count = propertyOf(byOutcome, name, isNumber);
+    return `${name} ${String(count ?? 0)}`;
   }).join(' · ');
   return `sites: ${text}`;
 }
@@ -85,7 +95,7 @@ async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<str
   );
   const lines = [
     `better-effect upgrade: exit code ${String(code)}`,
-    read.ok ? read.value : NO_REPORT_LINE,
+    read.kind === 'ok' ? read.value : NO_REPORT_LINE,
     `report: ${posix.join(reportDir, 'report.md')}`,
   ];
   return `${lines.join('\n')}\n`;
@@ -132,7 +142,7 @@ async function internalErrorLine(error: unknown): Promise<string> {
   const detail = await attempt(() =>
     error instanceof Error ? (error.stack ?? error.message) : String(error),
   );
-  return `${INTERNAL_ERROR_PREFIX}${detail.ok ? detail.value : UNSHOWABLE_REJECTION}\n`;
+  return `${INTERNAL_ERROR_PREFIX}${detail.kind === 'ok' ? detail.value : UNSHOWABLE_REJECTION}\n`;
 }
 
 export async function exitCodeOf(
@@ -140,26 +150,24 @@ export async function exitCodeOf(
   report: (text: string) => void,
 ): Promise<number> {
   const settled = await attempt(async () => await pending);
-  if (settled.ok) {
+  if (settled.kind === 'ok') {
     return settled.value;
   }
   await attempt(async () => {
-    report(await internalErrorLine(settled.error));
+    report(await internalErrorLine(causeOf(settled)));
   });
   return ExitCode.INTERNAL;
 }
 
 async function runCli(): Promise<number> {
-  return main(argv.slice(2), nodeIo(process.cwd()));
+  return main(commandLineArgs(), nodeIo(workingDirectory()));
 }
 
 async function startCli(): Promise<number> {
-  return exitCodeOf(runCli(), (text) => {
-    process.stderr.write(text);
-  });
+  return exitCodeOf(runCli(), writeStderr);
 }
 
-if (argv[1] === import.meta.filename) {
+if (entryPath() === import.meta.filename) {
   runMain(
     op<{ errors: CommandFailed }>('better-effect')(async (context) => {
       const code = await startCli();

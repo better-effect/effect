@@ -37,7 +37,7 @@ describe('scanImporters: provided deps', () => {
       [STORE]: STORE_SRC,
       '/p/src/app.ts': `${importStore}export const run1 = provide(program, makeStoreLayer(fetchItem));\n`,
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] the pipe form counts as providing', () => {
@@ -45,7 +45,7 @@ describe('scanImporters: provided deps', () => {
       [STORE]: STORE_SRC,
       '/p/src/app.ts': `${importStore}export const a = program.pipe(provide(makeStoreLayer(f)));\n`,
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] the run argument counts as providing', () => {
@@ -53,7 +53,7 @@ describe('scanImporters: provided deps', () => {
       [STORE]: STORE_SRC,
       '/p/src/app.ts': `${importStore}export const a = run(program, makeStoreLayer(f));\n`,
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] runPromise around provide counts as providing', () => {
@@ -61,7 +61,7 @@ describe('scanImporters: provided deps', () => {
       [STORE]: STORE_SRC,
       '/p/src/app.ts': `${importStore}export const a = runPromise(provide(program, makeStoreLayer(f)));\n`,
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] a call result kept in a local constant and then provided counts', () => {
@@ -69,7 +69,7 @@ describe('scanImporters: provided deps', () => {
       [STORE]: STORE_SRC,
       '/p/test/t.ts': `${importStore.replace('./store', '../src/store')}const okStore = makeStoreLayer(f);\nexport const a = provide(program, okStore);\n`,
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] an export that is only called but never provided is not hinted', () => {
@@ -99,7 +99,7 @@ describe('scanImporters: memo exports', () => {
         '',
       ].join('\n'),
     });
-    expect(hintsOf(result, LOOKUP)).toEqual(memos(['makeItemCache']));
+    expect(hintsOf(result, LOOKUP)).toStrictEqual(memos(['makeItemCache']));
   });
 
   it('[DL-T1000] a cache constructor variant also counts', () => {
@@ -109,7 +109,7 @@ describe('scanImporters: memo exports', () => {
       '/p/src/use.ts':
         "import { c } from './lookup.ts';\nexport const g = function* () { return yield* c; };\n",
     });
-    expect(hintsOf(result, LOOKUP)).toEqual(memos(['c']));
+    expect(hintsOf(result, LOOKUP)).toStrictEqual(memos(['c']));
   });
 
   it('[DL-T1000] a cache export that is not read with yield* is not hinted', () => {
@@ -143,7 +143,7 @@ describe('scanImporters: combining and resolving', () => {
         '',
       ].join('\n'),
     });
-    expect(hintsOf(result, STORE)).toEqual({
+    expect(hintsOf(result, STORE)).toStrictEqual({
       providedDepsExports: ['makeStoreLayer'],
       memoExports: ['mem'],
     });
@@ -163,7 +163,7 @@ describe('scanImporters: combining and resolving', () => {
       '/p/src/b.ts': use('alpha, zeta'),
       '/p/src/c.ts': use('zeta'),
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['alpha', 'zeta']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['alpha', 'zeta']));
   });
 
   it('[DL-T1000] an import alias does not hide the export', () => {
@@ -172,7 +172,7 @@ describe('scanImporters: combining and resolving', () => {
       '/p/src/app.ts':
         "import { makeStoreLayer as mk } from './store.ts';\nexport const a = provide(p, mk(f));\n",
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] a namespace import is followed through member access', () => {
@@ -181,7 +181,7 @@ describe('scanImporters: combining and resolving', () => {
       '/p/src/app.ts':
         "import * as ns from './store.ts';\nexport const a = provide(p, ns.makeStoreLayer(f));\n",
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
   });
 
   it('[DL-T1000] a re-export chain attributes the hint to the defining module', () => {
@@ -191,7 +191,7 @@ describe('scanImporters: combining and resolving', () => {
       '/p/src/app.ts':
         "import { makeStoreLayer } from './index.ts';\nexport const a = provide(p, makeStoreLayer(f));\n",
     });
-    expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
     expect(result.has('/p/src/index.ts')).toBe(false);
   });
 
@@ -201,7 +201,7 @@ describe('scanImporters: combining and resolving', () => {
         [STORE]: STORE_SRC,
         '/p/src/app.ts': `import { makeStoreLayer } from '${spec}';\nexport const a = provide(p, makeStoreLayer(f));\n`,
       });
-      expect(hintsOf(result, STORE)).toEqual(provided(['makeStoreLayer']));
+      expect(hintsOf(result, STORE)).toStrictEqual(provided(['makeStoreLayer']));
     }
   });
 });
@@ -241,7 +241,7 @@ describe('scanImporters: ignored and exceptional input', () => {
     };
     expect(() => scan(files)).not.toThrow();
     const result = scan(files);
-    expect(hintsOf(result, LOOKUP)).toEqual(memos(['makeItemCache']));
+    expect(hintsOf(result, LOOKUP)).toStrictEqual(memos(['makeItemCache']));
     expect(result.has(STORE)).toBe(false);
   });
 
@@ -261,8 +261,8 @@ describe('scanImporters: ignored and exceptional input', () => {
       ],
     ];
     const forward = scanImporters(new Map(entries));
-    const backward = scanImporters(new Map([...entries].reverse()));
-    expect([...forward.entries()]).toEqual([...backward.entries()]);
+    const backward = scanImporters(new Map([...entries].toReversed()));
+    expect([...forward.entries()]).toStrictEqual([...backward.entries()]);
     expect(forward.size).toBe(2);
   });
 });
@@ -285,7 +285,7 @@ describe('scanImporters: the real sample case', () => {
         '',
       ].join('\n'),
     });
-    expect(hintsOf(result, '/p/src/store.ts')).toEqual(provided(['makeStoreLayer']));
-    expect(hintsOf(result, '/p/src/lookup.ts')).toEqual(memos(['makeItemCache']));
+    expect(hintsOf(result, '/p/src/store.ts')).toStrictEqual(provided(['makeStoreLayer']));
+    expect(hintsOf(result, '/p/src/lookup.ts')).toStrictEqual(memos(['makeItemCache']));
   });
 });
