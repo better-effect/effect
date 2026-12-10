@@ -16,16 +16,13 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
+import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
 import { messagesOf } from '../catalogue.ts';
 import { coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { floatingOwnedCall, isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
 
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
-
-const FLAG_TYPE_PARAMETER = 262144;
-const FLAG_SUBSTITUTION = 33554432;
-const FLAG_ALIAS = 2097152;
 
 const MAX_OP_UNWRAP_DEPTH = 4;
 
@@ -34,23 +31,11 @@ const OP_TYPE = 'Op';
 
 type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
 
-function isCompilerType(value: unknown): value is Type {
-  return typeof value === 'object' && value !== null && 'flags' in value;
-}
-
-function substitutionBase(type: Type): Type | undefined {
-  if ((type.flags & FLAG_SUBSTITUTION) === 0 || !('baseType' in type)) return undefined;
-  const base: unknown = Reflect.get(type, 'baseType');
-  return isCompilerType(base) ? base : undefined;
-}
-
 function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
-  if ((type.flags & FLAG_SUBSTITUTION) !== 0) {
-    const base = substitutionBase(type);
-    return base === undefined ? [] : [base];
-  }
+  const base = substitutionBaseOf(type);
+  if (base !== undefined) return [base];
   if (type.isIntersection()) return type.types;
-  if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
+  if (!isTypeParameterType(type)) return undefined;
   const constraint = checker.getBaseConstraintOfType(type);
   return constraint === undefined || constraint === type ? [] : [constraint];
 }
@@ -81,8 +66,8 @@ function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[
   if (core === undefined) return [];
   const exported = checker.getExportsOfModule(core).find((symbol) => symbol.getName() === OP_TYPE);
   if (exported === undefined) return [];
-  const aliased = (exported.flags & FLAG_ALIAS) !== 0;
-  return aliased ? [exported, checker.getAliasedSymbol(exported)] : [exported];
+  const target = aliasTargetOf(checker, exported);
+  return target === undefined ? [exported] : [exported, target];
 }
 
 function findCoreOps({ program, checker }: TypedServices): ReadonlySet<TsSymbol> {
