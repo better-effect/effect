@@ -1,5 +1,5 @@
-// Public entry of @better-effect/lint. Named re-exports only (no wildcard re-exports).
 export {
+  BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
   PLUGIN_PREFIX,
   borrowed,
@@ -9,7 +9,6 @@ export {
   presetRowIds,
   presets,
   renderOxlintPreset,
-  repoConfigs,
 } from './presets.ts';
 export type {
   Borrowed,
@@ -21,10 +20,9 @@ export type {
   YagniPlugin,
 } from './presets.ts';
 export { plugin as default } from './presets.ts';
-export { FIX_MESSAGE_MISSING, checkFixMessages } from './catalogue.ts';
-export type { FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
+export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';
+export type { CatalogueRow, FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
-export { RULE_ALIASES } from './kit/rule-aliases.ts';
 export type { CheckDefaults } from './check-defaults.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';

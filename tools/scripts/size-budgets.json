@@ -14,7 +14,38 @@
   "schema": {
     "entry": "packages/schema/dist/index.js"
   },
+  "sync": {
+    "entry": "packages/sync/dist/index.js"
+  },
   "test": {
     "entry": "packages/test/dist/index.js"
+  },
+  "kit/cache": {
+    "entry": "packages/kit/dist/cache.js",
+    "standalone": true
+  },
+  "kit/core": {
+    "entry": "packages/kit/dist/core.js",
+    "standalone": true
+  },
+  "kit/schedule": {
+    "entry": "packages/kit/dist/schedule.js",
+    "standalone": true
+  },
+  "kit/schema": {
+    "entry": "packages/kit/dist/schema.js",
+    "standalone": true
+  },
+  "kit/sync": {
+    "entry": "packages/kit/dist/sync.js",
+    "standalone": true
+  },
+  "kit/test": {
+    "entry": "packages/kit/dist/test.js",
+    "standalone": true
+  },
+  "kit/wire": {
+    "entry": "packages/kit/dist/wire.js",
+    "standalone": true
   }
 }

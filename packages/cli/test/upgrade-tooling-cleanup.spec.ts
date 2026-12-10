@@ -1,69 +1,3 @@
-/*
-Feature: upgrade removes the scripts and tsconfig plugin of an Effect tooling package it removes (T-1590)
-  As a developer whose project used the Effect language service
-  I want upgrade to drop the scripts that call its binary and its tsconfig plugin entry along with the dependency
-  So that the install step does not fail and no stale editor plugin stays behind
-
-  Background:
-    Given a package.json with the devDependency @effect/language-service
-    And the plan removes that dependency
-
-  Scenario: a script that is only the binary is removed
-    Given the script prepare is "effect-language-service patch"
-    When the plan is applied
-    Then the scripts map has no prepare entry and the other scripts are untouched
-    And the outcome lists the removed script prepare
-
-  Scenario: a script that runs the binary through a package runner is removed
-    Given the script setup is "pnpm exec effect-language-service patch"
-    When the plan is applied
-    Then the script setup is removed
-
-  Scenario: the binary segment of an && chain is stripped
-    Given the script prepare is "husky && effect-language-service patch"
-    When the plan is applied
-    Then the script prepare is "husky"
-    And the outcome lists the changed script with its old and new command
-
-  Scenario: a script that mixes the binary with other operators is left and reported
-    Given the script prepare is "effect-language-service patch || true"
-    When the plan is applied
-    Then the script is unchanged
-    And the outcome has a note for the script that asks for a manual look
-
-  Scenario: an empty scripts map is dropped
-    Given prepare is the only script
-    When the plan is applied
-    Then package.json has no scripts key
-
-  Scenario: the tsconfig plugin entry is removed and comments stay
-    Given a tsconfig.json with comments and plugins [{ "name": "@effect/language-service" }, { "name": "other" }]
-    When the plan is applied
-    Then the plugins array holds only other, the comments are still in the text and the rest of the file is byte-identical
-    And the outcome lists the removed tsconfig plugin
-
-  Scenario: a plugins array that only held the entry is removed whole
-    Given a tsconfig.json whose plugins array only holds the language service
-    When the plan is applied
-    Then the file has no plugins key and still parses
-
-  Scenario: nothing changes without the tooling package
-    Given a package.json with no Effect tooling package
-    When the plan is applied
-    Then scripts and tsconfig stay byte-identical and the outcome has no tooling entries
-
-  Scenario: the install step does not see the removed script
-    Given the script prepare is "effect-language-service patch"
-    When the plan is applied with install enabled
-    Then package.json is written before the install command runs and has no prepare script
-
-  Scenario: the report names every removal
-    Given an outcome with a removed script, a changed script, a removed tsconfig plugin and a left script
-    When the report is built
-    Then report.json and report.md list each of the four
-
-Unit tests are generated from this BDD description.
-*/
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
@@ -72,6 +6,8 @@ import type { Exec, Ports } from '../src/ports.ts';
 import { buildReport, renderMarkdown } from '../src/report.ts';
 import type { ReportParts } from '../src/report.ts';
 import type { ToolingChange } from '../src/types.ts';
+import { isManifest, readJson } from './support/json-read.ts';
+import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -97,7 +33,7 @@ function manifest(scripts: Readonly<Record<string, string>> | undefined, withLs 
   )}\n`;
 }
 
-const okExec: Exec = { run: () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
+const okExec: Exec = { run: async () => Promise.resolve({ code: 0, stdout: '', stderr: '' }) };
 const portsWith = (exec: Exec): Ports => ({ ...realPorts, exec });
 
 async function upgradeDeps(
@@ -113,8 +49,7 @@ async function upgradeDeps(
 
 async function scriptsOf(dir: string): Promise<Record<string, string> | undefined> {
   const text = await readFileText(dir, 'package.json');
-  const parsed = JSON.parse(text) as { scripts?: Record<string, string> };
-  return parsed.scripts;
+  return readJson(text, isManifest, 'package.json').scripts;
 }
 
 const toolingOf = (outcome: DependencyOutcome): readonly ToolingChange[] => outcome.tooling ?? [];
@@ -139,7 +74,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await scriptsOf(dir)).toEqual({ test: 'vitest run' });
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
+      containing({ kind: 'script-removed', name: 'prepare', file: 'package.json' }),
     );
   });
 
@@ -156,7 +91,7 @@ describe('upgrade tooling cleanup', () => {
     });
     expect(await scriptsOf(dir)).toEqual({ prepare: 'husky' });
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({
+      containing({
         kind: 'script-changed',
         name: 'prepare',
         before: 'husky && effect-language-service patch',
@@ -170,9 +105,7 @@ describe('upgrade tooling cleanup', () => {
       'package.json': manifest({ prepare: 'effect-language-service patch || true' }),
     });
     expect(await scriptsOf(dir)).toEqual({ prepare: 'effect-language-service patch || true' });
-    expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'script-left', name: 'prepare' }),
-    );
+    expect(toolingOf(outcome)).toContainEqual(containing({ kind: 'script-left', name: 'prepare' }));
   });
 
   it('[tooling] an empty scripts map is dropped', async () => {
@@ -193,7 +126,7 @@ describe('upgrade tooling cleanup', () => {
     expect(text).toContain('{ "name": "other" }');
     expect(text).toContain('"strict": true,');
     expect(toolingOf(outcome)).toContainEqual(
-      expect.objectContaining({ kind: 'tsconfig-plugin-removed', name: LS, file: 'tsconfig.json' }),
+      containing({ kind: 'tsconfig-plugin-removed', name: LS, file: 'tsconfig.json' }),
     );
   });
 

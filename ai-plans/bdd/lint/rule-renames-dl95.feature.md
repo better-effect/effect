@@ -1,7 +1,7 @@
-Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities are pinned
+Feature: Lint rules renamed by DL-95 answer only to their new ids (owner decision Q23), and the severities are pinned
   As a user with a lint config that names the old rule ids
-  I want each renamed rule to answer to its new id, and the old id to keep working while it warns
-  So that a rename never silently turns a rule off, and the repository itself speaks only the new ids
+  I want each renamed rule to answer to its new id, and the old id to be no rule at all
+  So that before v1 a rename is just a rename, and the repository itself speaks only the new ids
 
   Background:
     Given the five DL-95 renames, old id to new id:
@@ -11,6 +11,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
       | no-tag-class-mismatch       | no-name-class-mismatch    |
       | airlock-transient-safe      | no-unsafe-transient       |
       | consistent-dep-names        | no-conflicting-dep-names  |
+    And no old id has an alias since owner decision Q23, including the sixth pair, `no-throw-failure` to `no-throw-in-op` (DL-122)
     And the first four are built plugin rules; the fifth is a backlog row whose finding comes from `better-effect check`
 
   @DL-95 @Q-LT-23 @Q-LT-31 @Q-LT-25
@@ -18,7 +19,7 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
     When the catalogue is read
     Then a row has the new id and its `renamedFrom` is the old id
     And no row has the old id as its own id
-    And the four built new ids are registered rules, and the four old ids are not registered rules
+    And the five built new ids are registered rules, and the five old ids are not registered rules
 
   @DL-95
   Scenario: [RN-02] presets name only the new ids, at the severity the rule had before
@@ -28,34 +29,27 @@ Feature: Lint rules renamed by DL-95 keep a deprecated alias, and the severities
     And `no-nonexhaustive-switch` is a warning in recommended and an error in strict and migrate-from-effect
     And the internal preset holds the four new ids at error
 
-  @DL-95 @DL-66
-  Scenario: [RN-03] every old id of a built rule is kept as a deprecated alias in the plugin
+  @DL-95 @Q23
+  Scenario: [RN-03] no old id is a rule of the plugin
     When the plugin object is read
-    Then `RULE_ALIASES` maps exactly the four old built ids to their new ids
-    And each old id is in `plugin.rules`, its meta says `deprecated: true` and `replacedBy` is the one full new id `@better-effect/<new id>`
-    And no new id is marked deprecated
-    And `consistent-dep-names` is not an alias, because it was never a registered rule
+    Then none of the five old ids of the Background is in `plugin.rules`, nor `no-throw-failure`, nor `no-empty-catch`
 
-  @DL-95 @DL-66
-  Scenario: [RN-04] an alias warns once per file that its id is renamed
-    Given a source file with nothing wrong in it
-    When it is linted with the old id enabled
-    Then there is exactly one report, with message id `renamedRule`
-    And its text names the old id, the new id and says to rename the config entry
-    And linting the same file with the new id enabled gives no report
+  @Q23
+  Scenario: [RN-04] no source file keeps the alias kit
+    Given every TypeScript file under `src` of the package
+    Then none of them holds the names `aliasRule`, `RENAMED_RULE_MESSAGE_ID` or `RULE_ALIASES`
+    And the files `src/kit/alias-rule.ts` and `src/kit/rule-aliases.ts` do not exist
 
-  @DL-95 @DL-66
-  Scenario: [RN-05] an alias still finds what the new rule finds
-    Given a source file in which two failure classes carry the same name
-    When it is linted with the old id `unique-tag` enabled
-    Then the reports are one `renamedRule` and one `duplicateTag`
-    And linting the same file with the new id `no-duplicate-error-name` gives only the `duplicateTag` report
-    And an alias with several findings still gives one `renamedRule` per file
+  @Q23
+  Scenario: [RN-05] exceptional: a config that names an old built id finds no rule
+    Given a flat config that registers the plugin under `@better-effect` and turns one of the four old built ids on at error
+    When ESLint lints the source `export const a = 1;` with it, without a file name
+    Then ESLint fails because it cannot find a rule of that name in the plugin, for each of the four old built ids
 
   @DL-95
   Scenario: [RN-06] the repository configs name only the new ids
     When `eslint.config.ts`, `rslint.config.ts` and `.oxlintrc.json` are read as text
-    Then none of the five old ids appears in any of the three files
+    Then none of the six old ids appears in any of the three files
 
   @DL-95 @Q-LT-25
   Scenario: [RN-07] dependency-name conflicts are an error, underscore tags are an error, unused deps are a warning

@@ -1,37 +1,25 @@
-import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { isRecord, parentOf, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { declaredBy } from '../../kit/effect-bindings.ts';
+import { listOf } from '../../kit/node-guards.ts';
+import { returnedExpressions } from '../../kit/scan.ts';
 import { declaresWithin } from '../../kit/spec-scope.ts';
 
-/**
- * What the spec of an op may say about a callee read with `yield* callee(...)` (T-1580). A spec entry written as
- * `ErrorOf<ReturnType<typeof callee>>` is only sound when the callee is, or certainly becomes, an op; for a plain
- * function that returns an Effect, `Deps<...>` of it is `unknown` and fails the spec.
- */
 export type CalleeSpec =
-  /** Nothing special: the usual type query entries. */
   | { readonly kind: 'query' }
-  /** The callee's errors are known from its declared return type: written out, no deps entry. */
   | { readonly kind: 'errors'; readonly errors: readonly string[] }
-  /** Nothing is known yet: the site waits until the callee is converted. */
   | { readonly kind: 'pending' };
 
-/** What the classifier reads from its surroundings. */
 export interface CalleeScope {
-  /** The generator body whose spec is being written. */
   readonly body: NodeRecord;
-  /** `opImports` as given (the CLI importer scan); undefined for a plain lint run. */
   readonly opImports: ReadonlySet<string> | undefined;
-  /** True when the name is bound by a local Effect import (so `Effect.Effect<...>` reads as the Effect type). */
   readonly isEffectModule: (name: string) => boolean;
-  /** True when the node is a call of an Effect constructor or combinator (`Effect.succeed(...)`, `Effect.gen(...)`). */
   readonly isEffectCall: (node: NodeRecord) => boolean;
-  /** The local name `op` is emitted under. */
   readonly isOpName: (name: string | undefined) => boolean;
 }
 
-const QUERY: CalleeSpec = { kind: 'query' };
-const PENDING: CalleeSpec = { kind: 'pending' };
+const QUERY: CalleeSpec = Object.freeze({ kind: 'query' });
+const PENDING: CalleeSpec = Object.freeze({ kind: 'pending' });
 
 const FUNCTIONS: ReadonlySet<string> = new Set([
   'FunctionExpression',
@@ -51,28 +39,22 @@ function programOf(from: NodeRecord): NodeRecord | undefined {
   return at;
 }
 
-/** What the nearest enclosing scope that binds `name` makes of it. */
 type Binding = 'untyped-parameter' | 'typed-parameter' | 'local' | 'none';
 
-/** The parameter of `fn` that binds `name` as a plain identifier (also with a default or as a rest), if any. */
+function parameterTarget(param: NodeRecord): NodeRecord {
+  if (param['type'] === 'AssignmentPattern' && isRecord(param['left'])) return param['left'];
+  if (param['type'] === 'RestElement' && isRecord(param['argument'])) return param['argument'];
+  return param;
+}
+
 function plainParameter(fn: NodeRecord, name: string): NodeRecord | undefined {
-  for (const param of fn['params'] as readonly NodeRecord[]) {
-    const target =
-      param['type'] === 'AssignmentPattern' && isRecord(param['left'])
-        ? param['left']
-        : param['type'] === 'RestElement' && isRecord(param['argument'])
-          ? param['argument']
-          : param;
+  for (const param of nodesOf(fn['params'])) {
+    const target = parameterTarget(param);
     if (nameOf(target) === name) return target;
   }
   return undefined;
 }
 
-/**
- * Looks `name` up from the generator body outwards, as far as the program: the first scope that declares it decides
- * (a parameter of a function around the generator, the generator itself included, or a block-level local). A
- * parameter with a type annotation is typed; a destructured one has no type to read here.
- */
 function bindingOf(body: NodeRecord, name: string): Binding {
   for (let at = parentOf(body); at !== undefined && at['type'] !== 'Program'; at = parentOf(at)) {
     if (!declaredBy(at).has(name)) continue;
@@ -85,9 +67,8 @@ function bindingOf(body: NodeRecord, name: string): Binding {
   return 'none';
 }
 
-/** The top-level declaration of `name`: a `const` declarator or a function declaration. */
 function topLevelDeclaration(program: NodeRecord, name: string): NodeRecord | undefined {
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     const declaration =
       statement['type'] === 'ExportNamedDeclaration' && isRecord(statement['declaration'])
         ? statement['declaration']
@@ -96,18 +77,17 @@ function topLevelDeclaration(program: NodeRecord, name: string): NodeRecord | un
       return declaration;
     }
     if (declaration['type'] !== 'VariableDeclaration') continue;
-    for (const declarator of declaration['declarations'] as readonly NodeRecord[]) {
+    for (const declarator of nodesOf(declaration['declarations'])) {
       if (nameOf(declarator['id']) === name) return declarator;
     }
   }
   return undefined;
 }
 
-/** Local names of the imports of `program` that come from a relative path, to whether the path is relative. */
 function importOf(program: NodeRecord, name: string): { readonly relative: boolean } | undefined {
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     if (statement['type'] !== 'ImportDeclaration') continue;
-    const bound = (statement['specifiers'] as readonly NodeRecord[]).some(
+    const bound = nodesOf(statement['specifiers']).some(
       (specifier) => nameOf(specifier['local']) === name,
     );
     if (!bound) continue;
@@ -117,7 +97,6 @@ function importOf(program: NodeRecord, name: string): { readonly relative: boole
   return undefined;
 }
 
-/** True for `op(...)(...)` and `op<S>(...)(...)`: the definition already is an op. */
 function isOpDefinition(init: unknown, scope: CalleeScope): boolean {
   if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
   const inner = init['callee'];
@@ -126,14 +105,12 @@ function isOpDefinition(init: unknown, scope: CalleeScope): boolean {
   );
 }
 
-/** The type annotation node of a function's return type, or undefined. */
 function returnTypeOf(fn: NodeRecord): NodeRecord | undefined {
   const annotation = fn['returnType'];
   const inner = isRecord(annotation) ? annotation['typeAnnotation'] : undefined;
   return isRecord(inner) ? inner : undefined;
 }
 
-/** True for the Effect type reference `Effect.Effect<...>`. */
 function isEffectTypeName(typeName: unknown, scope: CalleeScope): boolean {
   return (
     isRecord(typeName) &&
@@ -147,35 +124,28 @@ function qualifierOf(typeName: NodeRecord): string {
   return nameOf(typeName['left']) ?? '';
 }
 
-/** Members of a union type as separate nodes; any other type is its own single member. */
 function unionMembers(type: NodeRecord): readonly NodeRecord[] {
   if (type['type'] !== 'TSUnionType') return [type];
-  return (type['types'] as readonly NodeRecord[]).flatMap(unionMembers);
+  return nodesOf(type['types']).flatMap(unionMembers);
 }
 
-/** The type arguments of a declared Effect type reference; undefined when the return type is not that type. */
 function effectTypeArguments(
   fn: NodeRecord,
   scope: CalleeScope,
 ): readonly (NodeRecord | undefined)[] | undefined {
   const type = returnTypeOf(fn);
-  if (type === undefined || type['type'] !== 'TSTypeReference') return undefined;
+  if (type?.['type'] !== 'TSTypeReference') return undefined;
   if (!isEffectTypeName(type['typeName'], scope)) return undefined;
   const holder = type['typeArguments'] ?? type['typeParameters'];
   const params = isRecord(holder) && Array.isArray(holder['params']) ? holder['params'] : [];
-  return params as readonly (NodeRecord | undefined)[];
+  return listOf(params).map((param) => (isRecord(param) ? param : undefined));
 }
 
-/**
- * True when the function declares type parameters. Its declared error types may then name one of them (`E`), which does
- * not exist where the op is written, so the usual entries stay.
- */
 function hasTypeParameters(fn: NodeRecord): boolean {
   const holder = fn['typeParameters'];
   return isRecord(holder) && Array.isArray(holder['params']) && holder['params'].length > 0;
 }
 
-/** The error members of declared type arguments when `R` is `never` or absent; undefined when it declares dependencies. */
 function errorsOf(
   params: readonly (NodeRecord | undefined)[],
   text: (node: NodeRecord) => string,
@@ -190,30 +160,6 @@ function errorsOf(
   return [...new Set(members)];
 }
 
-/** The expressions a function returns: its expression body, or the `return` arguments outside nested functions. */
-function returnedExpressions(fn: NodeRecord): readonly NodeRecord[] {
-  const body = fn['body'];
-  if (!isRecord(body)) return [];
-  if (body['type'] !== 'BlockStatement') return [body];
-  const found: NodeRecord[] = [];
-  const visit = (node: NodeRecord): void => {
-    for (const child of childNodes(node)) {
-      if (FUNCTIONS.has(String(child['type']))) continue;
-      if (child['type'] === 'ReturnStatement' && isRecord(child['argument'])) {
-        found.push(child['argument']);
-      }
-      visit(child);
-    }
-  };
-  visit(body);
-  return found;
-}
-
-/**
- * What the declaration of a same-file callee says. An annotated `Effect.Effect<A, E, R>` states its errors when `R` is
- * `never` and waits otherwise; an unannotated function waits only when it visibly returns an Effect; anything else
- * (an annotation of another type, a result nobody can read) keeps the usual entries.
- */
 function declared(
   declaration: NodeRecord,
   scope: CalleeScope,
@@ -228,7 +174,6 @@ function declared(
   return returnedExpressions(init).some((value) => scope.isEffectCall(value)) ? PENDING : QUERY;
 }
 
-/** What a declared return type says: an `Op<...>` is sound to query, `Effect.Effect<...>` states its errors or waits. */
 function annotated(
   fn: NodeRecord,
   scope: CalleeScope,
@@ -240,12 +185,6 @@ function annotated(
   return errors === undefined ? PENDING : { kind: 'errors', errors };
 }
 
-/**
- * Classifies the callee `name` of a `yield* name(...)` inside the generator `scope.body`. A name the body declares keeps
- * the usual entries (T-1395 drops what is out of scope); an untyped parameter of an enclosing function waits (a typed one, or a block-level local, keeps them); a same-file
- * function is read from its definition; an import is an op when `opImports` lists it, and waits when `opImports` is
- * given and a relative import is missing from it.
- */
 export function classifyCallee(
   name: string,
   scope: CalleeScope,

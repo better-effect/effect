@@ -1,0 +1,65 @@
+import { describe, expect, it } from '@rstest/core';
+import { asRecord, rangeOf } from '../../src/kit/ast.ts';
+import type { NodeRecord } from '../../src/kit/ast.ts';
+import { collectBindingsWithGlobals } from '../../src/kit/global-bindings.ts';
+import { nodeOf, parse } from '../support/parse.ts';
+import type { Parsed } from '../support/parse.ts';
+import { calleeOfCall, calledEffectMember, soleArgument } from '../../src/kit/call-shapes.ts';
+
+const node = (parsed: Parsed, type: string, text: string): NodeRecord =>
+  asRecord(nodeOf(parsed, type, text));
+
+const textOf = (parsed: Parsed, found: NodeRecord | undefined): string | undefined => {
+  if (found === undefined) return undefined;
+  return parsed.text.slice(...rangeOf(found));
+};
+
+function calledIn(code: string, type: string, text: string): string | undefined {
+  const parsed = parse(code);
+  const bindings = collectBindingsWithGlobals(parsed.sourceCode, parsed.program);
+  return calledEffectMember(node(parsed, type, text), bindings);
+}
+
+describe('kit readers of calls', () => {
+  it('[CR-01] calleeOfCall gives the callee of a call only', () => {
+    const parsed = parse('f(1);\na.b();\nnew A(1);');
+    expect(textOf(parsed, calleeOfCall(node(parsed, 'CallExpression', 'f(1)')))).toBe('f');
+    expect(textOf(parsed, calleeOfCall(node(parsed, 'CallExpression', 'a.b()')))).toBe('a.b');
+    expect(calleeOfCall(node(parsed, 'NewExpression', 'new A(1)'))).toBeUndefined();
+    expect(calleeOfCall(null)).toBeUndefined();
+    expect(calleeOfCall({ type: 'CallExpression' })).toBeUndefined();
+  });
+
+  it('[CR-02] soleArgument gives the argument of a call that has exactly one', () => {
+    const parsed = parse('f(x);\nf(...x);\nf();\nf(x, y);');
+    const read = (text: string): string | undefined =>
+      textOf(parsed, soleArgument(node(parsed, 'CallExpression', text)));
+    expect(read('f(x)')).toBe('x');
+    expect(read('f(...x)')).toBe('...x');
+    expect(read('f()')).toBeUndefined();
+    expect(read('f(x, y)')).toBeUndefined();
+    expect(soleArgument({})).toBeUndefined();
+    expect(soleArgument({ arguments: [null] })).toBeUndefined();
+  });
+
+  it('[CR-03] calledEffectMember names the Effect member that a call calls', () => {
+    const read = (code: string, type: string, text: string): string | undefined =>
+      calledIn(code, type, text);
+    const namespace = "import { Effect, Layer } from 'effect';\n";
+    const direct = "import { succeed } from 'effect/Effect';\nsucceed(1);";
+    expect(read(`${namespace}Effect.succeed(1);`, 'CallExpression', 'Effect.succeed(1)')).toBe(
+      'succeed',
+    );
+    expect(read(direct, 'CallExpression', 'succeed(1)')).toBe('succeed');
+    expect(
+      read(`${namespace}Layer.succeed(1);`, 'CallExpression', 'Layer.succeed(1)'),
+    ).toBeUndefined();
+    expect(
+      read(`${namespace}Effect.succeed(1)(2);`, 'CallExpression', 'Effect.succeed(1)(2)'),
+    ).toBeUndefined();
+    expect(
+      read(`${namespace}Effect.succeed;`, 'MemberExpression', 'Effect.succeed'),
+    ).toBeUndefined();
+    expect(calledEffectMember(null, new Map())).toBeUndefined();
+  });
+});

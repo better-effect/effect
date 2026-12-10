@@ -1,112 +1,25 @@
-/*
-Feature: generate stage (modules that migrated code imports but the project does not have yet)
-  As a developer whose Effect code was rewritten by the codemod
-  I want the helper and airlock modules the new code imports to be written from our templates
-  So that the migrated project compiles without hand-written glue and my own files are never overwritten
-
-  Background:
-    Given a project in a temp directory
-    And templates for airlocks/unknown.ts, src/migrated/flip.ts, src/migrated/duration.ts, src/migrated/log.ts , airlocks/lambda.ts and airlocks/main.ts
-
-  Scenario: an import of a generated module with no file writes it from the template
-    Given src/a.ts imports ./migrated/flip.ts and that file does not exist
-    When generateModules runs on the migrated files
-    Then src/migrated/flip.ts is written with the template text
-    And the result lists it as written
-
-  Scenario: imports are resolved relative to each importing file and any extension style
-    Given a nested file imports ../migrated/duration.js and ../../airlocks/unknown.ts
-    When generateModules runs
-    Then src/migrated/duration.ts and airlocks/unknown.ts are written once each
-
-  Scenario: a module that is already present is not overwritten
-    Given src/migrated/flip.ts exists with the user's own text
-    When generateModules runs
-    Then the file keeps the user's text and the result lists it as present
-
-  Scenario: an import that is not a generated module is ignored
-    Given a file imports ./migrated/other.ts
-    When generateModules runs
-    Then nothing is written and the result is empty
-
-  Scenario: every template type-checks against the workspace packages
-    Given all templates written into a strict fixture project that resolves the better-effect packages
-    When tsc --noEmit runs
-    Then it exits with code 0 and prints nothing
-
-  Scenario: UnknownFailure keeps the cause
-    Given a value thrown by a library
-    When it is wrapped in UnknownFailure
-    Then the failure is an Error tagged UnknownFailure and its cause is the same value
-    And the module exports an explicit union type that names UnknownFailure (CK-06)
-
-  Scenario: flip swaps the failure and the success
-    Given an op that fails and an op that succeeds
-    When each is wrapped in flip and run
-    Then the failing op succeeds with its failure value and the succeeding op fails with its value
-
-  Scenario: parseDurationMs reads duration text
-    Given "1 minute 30 seconds", "250 millis" and "Infinity"
-    Then the results are 90000, 250 and Infinity
-    And text outside the grammar throws
-
-  Scenario: the console logger writes console calls and merges attributes
-    Given consoleLogger with attributes and a child logger with more attributes
-    When info, warn, error and debug are called with a message and fields
-    Then the matching console method receives the message and the merged attributes and fields
-
-  Scenario: the Lambda recipe answers with 200 and the body of an ok result
-    Given lambdaHandler over a wired app and a handler op that succeeds with a string
-    When the handler is invoked
-    Then the response has status 200 and that string as body
-
-  Scenario: the Lambda recipe maps a typed failure to an error response
-    Given a handler op that fails with a tagged failure
-    When the handler is invoked
-    Then the response has an error status and its body names the tag
-
-  Scenario: the Lambda recipe rethrows a defect so the platform logs it
-    Given a handler op that throws
-    When the handler is invoked
-    Then the invocation rejects with the original error
-
-  Scenario: the Lambda recipe gives up after abandonAfter when the op ignores the abort
-    Given a handler op that never settles and a remaining time of 60 ms with abandonAfter of 50 ms
-    When the handler is invoked
-    Then the invocation rejects instead of hanging
-    And omitting abandonAfter is a compile error (require-abandon-after)
-
-  Scenario: the process-main recipe is a template and type-checks with the others
-    Given airlocks/main.ts among the templates written into the fixture project
-    When tsc --noEmit runs
-    Then it exits with code 0 and prints nothing
-
-  Scenario: import style kit changes the specifiers inside templates
-    Given each template rendered with importStyle kit and with importStyle packages
-    Then kit text imports only from @better-effect/kit and packages text never does
-
-  Scenario: the import extension option changes relative specifiers
-    Given each template rendered with extension ".js" and with ""
-    Then no relative specifier ends with .ts, and with "" none ends with an extension
-
-Unit tests are generated from this BDD description.
-*/
+import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { GeneratedModuleId } from '../src/types.ts';
 import {
   cleanupProjects,
+  FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 
-const IDS = Object.keys(TEMPLATES) as GeneratedModuleId[];
+const IDS = Object.values(TEMPLATES).map((template) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
+const NODE_TSCONFIG = FIXTURE_TSCONFIG.replace('"types":[]', '"types":["node"]');
 
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
@@ -206,8 +119,11 @@ interface Fixture {
 
 let fixturePromise: Promise<Fixture> | undefined;
 
-/** Writes every template and the probe into one project, links the workspace packages, runs tsc once. */
-function fixture(): Promise<Fixture> {
+function isProbe(value: unknown): value is Probe {
+  return typeof value === 'object' && value !== null && 'lambda' in value && 'calls' in value;
+}
+
+async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
       'probe.ts': PROBE,
@@ -216,6 +132,9 @@ function fixture(): Promise<Fixture> {
     for (const id of IDS) files[id] = TEMPLATES[id].text(PACKAGES_STYLE);
     const dir = await makeProject(files);
     await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    await writeTree(dir, { 'tsconfig.json': NODE_TSCONFIG });
+    await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
+    await symlink(nodeTypes, join(dir, 'node_modules', '@types', 'node'));
     const checked = await realPorts.exec.run(
       process.execPath,
       [tscPath, '--noEmit', '-p', 'tsconfig.json'],
@@ -225,18 +144,19 @@ function fixture(): Promise<Fixture> {
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
-      probe: () => {
+      probe: async () => {
         probed ??= realPorts.exec
           .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
           .then((r) => {
-            if (r.code !== 0) throw new Error(`probe failed (${String(r.code)}): ${r.stderr}`);
-            return JSON.parse(r.stdout) as Probe;
+            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
+            const parsed: unknown = JSON.parse(r.stdout);
+            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
           });
-        return probed;
+        return await probed;
       },
     };
   })();
-  return fixturePromise;
+  return await fixturePromise;
 }
 
 afterAll(cleanupProjects);
@@ -248,7 +168,7 @@ describe('generate', () => {
     const dir = await makeProject({ 'src/a.ts': FLIP_IMPORT });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         module: 'src/migrated/flip.ts',
         path: 'src/migrated/flip.ts',
@@ -269,7 +189,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/sub/b.ts', 'src/a.ts'], realPorts);
-    expect(result.map((f) => f.module).sort()).toEqual([
+    expect(result.map((f) => f.module).toSorted()).toStrictEqual([
       'airlocks/unknown.ts',
       'src/migrated/duration.ts',
     ]);
@@ -286,7 +206,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         module: 'src/migrated/flip.ts',
         path: 'src/migrated/flip.ts',
@@ -303,7 +223,7 @@ describe('generate', () => {
       'src/a.ts': "import { x } from './migrated/other.ts';\nexport const y = x;\n",
     });
     const project = await projectInfo(dir);
-    expect(await generateModules(project, ['src/a.ts'], realPorts)).toEqual([]);
+    expect(await generateModules(project, ['src/a.ts'], realPorts)).toStrictEqual([]);
   });
 
   it('[generate] each template type-checks in a fixture project against the workspace packages', async () => {
@@ -314,7 +234,7 @@ describe('generate', () => {
 
   it('[generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
     const { unknown } = await (await fixture()).probe();
-    expect(unknown).toEqual({
+    expect(unknown).toStrictEqual({
       tag: 'UnknownFailure',
       isError: true,
       sameCause: true,
@@ -326,19 +246,19 @@ describe('generate', () => {
 
   it('[generate] flip swaps failure and success', async () => {
     const probed = await (await fixture()).probe();
-    expect(probed.flippedFailing).toEqual({ kind: 'ok', value: 'boom' });
-    expect(probed.flippedOk).toEqual({ kind: 'failure', error: 7 });
+    expect(probed.flippedFailing).toStrictEqual({ kind: 'ok', value: 'boom' });
+    expect(probed.flippedOk).toStrictEqual({ kind: 'failure', error: 7 });
   }, 60_000);
 
   it('[generate] parseDurationMs reads the text grammar and throws outside it', async () => {
     const probed = await (await fixture()).probe();
-    expect(probed.durations).toEqual([90_000, 250, 'Infinity']);
+    expect(probed.durations).toStrictEqual([90_000, 250, 'Infinity']);
     expect(probed.durationThrows).toBe(true);
   }, 60_000);
 
   it('[generate] the console logger writes console calls with merged attributes', async () => {
     const { calls } = await (await fixture()).probe();
-    expect(calls).toEqual([
+    expect(calls).toStrictEqual([
       ['info', 'hello', { service: 'router', id: 1 }],
       ['warn', 'careful', { service: 'router', request: 'r1' }],
       ['error', 'bad', { service: 'router' }],
@@ -348,7 +268,7 @@ describe('generate', () => {
 
   it('[generate] lambda recipe: ok gives 200 with the body of the handle', async () => {
     const { lambda } = await (await fixture()).probe();
-    expect(lambda.ok).toEqual({
+    expect(lambda.ok).toStrictEqual({
       resolved: { statusCode: 200, body: 'hello world' },
     });
   }, 60_000);
@@ -361,7 +281,7 @@ describe('generate', () => {
 
   it('[generate] lambda recipe: a defect is rethrown with the original error', async () => {
     const { lambda } = await (await fixture()).probe();
-    expect(lambda.defect).toEqual({ rejected: 'kaput' });
+    expect(lambda.defect).toStrictEqual({ rejected: 'kaput' });
   }, 60_000);
 
   it('[generate] lambda recipe: abandonAfter ends an invocation whose op ignores the abort, and is required', async () => {

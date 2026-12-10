@@ -1,58 +1,29 @@
-/*
-Feature: Factory ops of a factory map (T-1334)
-  As the author of `no-handle-in-op-body`
-  I want to tell the op that a `wire` factory returns from any other op
-  So that a handle made once per wiring is not reported as made on every run
-
-  Scenario: an op returned by an arrow factory in a map given to wire
-    Given `wire({ a: () => op('a')(body) })`
-    Then the op build is a factory op
-
-  Scenario: an op returned by a block, a method or a function expression
-    Given factories written with `return`, a method shorthand and `function`
-    Then each op build is a factory op
-
-  Scenario: the map is held by a constant, returned by a function, or wrapped in satisfies
-    Given the three holders
-    Then each op build is a factory op
-
-  Scenario: an op that is itself a member of the returned service is not a factory op
-    Given `a: () => op('a')(async () => ({ get: op('get')(body) }))`
-    Then the outer build is a factory op and the inner one is not
-
-  Scenario: a map with a value member, an object handed to another call and a free function are not factory maps (exceptional)
-    Given `{ n: 1, a: () => op(...) }`, `register({ a: () => op(...) })` and `const b = () => op(...)`
-    Then none of the op builds is a factory op
-
-  Scenario: a return nested in a branch is not the factory result (exceptional)
-    Given a factory whose `return op(...)` sits inside an `if`
-    Then the op build is not a factory op
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { isFactoryOpBuild } from '../../src/kit/factory-ops.ts';
 import { findAll, parse } from '../support/parse.ts';
 
 const isWire = (call: NodeRecord): boolean => {
-  const callee = call['callee'] as NodeRecord | undefined;
-  return callee?.['type'] === 'Identifier' && callee['name'] === 'wire';
+  const callee = call['callee'];
+  return isRecord(callee) && callee['type'] === 'Identifier' && callee['name'] === 'wire';
 };
 
-/** For every `op(name)(body)` call of the source, in source order, whether it is a factory op. */
 function flags(source: string): readonly boolean[] {
   const parsed = parse(source);
   const builds = findAll(parsed.program, (node) => {
-    const record = node as unknown as NodeRecord;
-    const callee = record['callee'] as NodeRecord | undefined;
+    const record = asRecord(node);
+    const callee = record['callee'];
+    const factory = isRecord(callee) ? callee['callee'] : undefined;
     return (
       record['type'] === 'CallExpression' &&
-      callee?.['type'] === 'CallExpression' &&
-      (callee['callee'] as NodeRecord)['name'] === 'op'
+      isRecord(callee) &&
+      callee['type'] === 'CallExpression' &&
+      isRecord(factory) &&
+      factory['name'] === 'op'
     );
   });
-  return builds.map((build) => isFactoryOpBuild(build as unknown as NodeRecord, isWire));
+  return builds.map((build) => isFactoryOpBuild(asRecord(build), isWire));
 }
 
 describe('isFactoryOpBuild', () => {

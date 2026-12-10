@@ -1,8 +1,11 @@
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
+import { causeOf, panic, settleSync } from '@better-effect/core';
 import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import { assertionsUnchanged } from './tests-assertions.ts';
 import type { AssertionChange, AssertionDiff } from './tests-assertions.ts';
-import { compare, detectRunner, isRecord, readOutput, rootsOf } from './tests-read.ts';
+import { compare, detectRunner, readOutput, rootsOf } from './tests-read.ts';
 import type { Observed, RunnerName, RunnerSpec, TestStatus } from './tests-read.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
@@ -10,30 +13,22 @@ import type { Worktree } from './types.ts';
 export { assertionsUnchanged };
 export type { AssertionChange, AssertionDiff, RunnerName, TestStatus };
 
-/** One test of a run. */
 export interface TestCase {
-  /** Stable id: file and full test name. */
   readonly id: string;
   readonly status: TestStatus;
-  /** Median duration over the runs, in milliseconds. */
   readonly durationMs: number;
 }
 
-/** The runs of one side. */
 export interface TestRun {
   readonly runner: RunnerName;
-  /** How many times the suite ran. */
   readonly runs: number;
-  /** Tests whose status was the same in every run, sorted by id. */
   readonly cases: readonly TestCase[];
-  /** Ids of tests whose status changed between runs; excluded from `cases`. */
   readonly flaky: readonly string[];
   readonly total: number;
   readonly passed: number;
   readonly failed: number;
 }
 
-/** One difference between two sides. */
 export interface TestDifference {
   readonly id: string;
   readonly kind: 'status' | 'missing' | 'added';
@@ -41,62 +36,52 @@ export interface TestDifference {
   readonly after?: TestStatus;
 }
 
-/** Result of comparing two sides. */
 export interface TestComparison {
   readonly equal: boolean;
   readonly differences: readonly TestDifference[];
-  /** Flaky ids of both sides (excluded from the comparison), sorted and unique. */
   readonly flaky: readonly string[];
-  /** 0 equal, 4 differences. */
   readonly exitCode: 0 | 4;
 }
 
 function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...values].toSorted((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
     ? (sorted[middle] ?? 0)
     : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
-const reasonOf = (cause: unknown): string =>
-  cause instanceof Error ? cause.message : String(cause);
-
-/** The `test` script of the side's package.json; an unreadable manifest or a missing script rejects with a usage `BenchError`. */
 async function readTestScript(side: Worktree, ports: Ports): Promise<string> {
   const manifestPath = join(side.path, 'package.json');
-  let script: unknown;
-  try {
-    const manifest: unknown = JSON.parse(await ports.fs.readText(manifestPath));
-    const scripts = isRecord(manifest) ? manifest['scripts'] : undefined;
-    script = isRecord(scripts) ? scripts['test'] : undefined;
-  } catch (cause) {
-    throw new BenchError(
-      'package/unreadable',
-      2,
-      `cannot read ${manifestPath}: ${reasonOf(cause)}`,
-    );
+  const manifest = await attempt(async (): Promise<unknown> =>
+    JSON.parse(await ports.fs.readText(manifestPath)),
+  );
+  if (manifest.kind !== 'ok') {
+    const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
+    return panic(new BenchError('package/unreadable', 2, message));
   }
+  const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
+  const script = isRecord(scripts) ? scripts['test'] : undefined;
   if (typeof script !== 'string') {
-    throw new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`);
+    return panic(new BenchError('script/missing', 2, `${manifestPath} has no \`test\` script`));
   }
   return script;
 }
 
-/** The runner the script names; an unknown runner rejects with a usage `BenchError`. */
 function runnerOf(script: string): { spec: RunnerSpec; args: readonly string[] } {
   const detected = detectRunner(script);
   if (detected === undefined) {
-    throw new BenchError(
-      'runner/unknown',
-      2,
-      `the test script \`${script}\` does not name a known runner (rstest, vitest, jest, node --test, mocha)`,
+    return panic(
+      new BenchError(
+        'runner/unknown',
+        2,
+        `the test script \`${script}\` does not name a known runner (rstest, vitest, jest, node --test, mocha)`,
+      ),
     );
   }
   return detected;
 }
 
-/** Runs the suite once and reads its result; output that cannot be read rejects with a `BenchError` (exit 7). */
 async function runOnce(
   side: Worktree,
   detected: { spec: RunnerSpec; args: readonly string[] },
@@ -109,18 +94,19 @@ async function runOnce(
     [...spec.prefix, ...args, ...spec.flags],
     side.path,
   );
-  try {
-    return readOutput(spec.name, result.stdout, roots);
-  } catch (cause) {
-    throw new BenchError(
-      'output/unreadable',
-      7,
-      `cannot read the ${spec.name} result (exit ${String(result.code)}): ${reasonOf(cause)}; ${result.stderr.trim().slice(0, 300)}`,
+  const observed = settleSync(() => readOutput(spec.name, result.stdout, roots));
+  if (observed.kind !== 'ok') {
+    return panic(
+      new BenchError(
+        'output/unreadable',
+        7,
+        `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(causeOf(observed))}; ${result.stderr.trim().slice(0, 300)}`,
+      ),
     );
   }
+  return observed.value;
 }
 
-/** The tests of every run: a test with one status in all runs is a case (median duration), otherwise flaky. */
 function mergeRuns(
   runner: RunnerName,
   runs: number,
@@ -129,7 +115,7 @@ function mergeRuns(
   const everyId = new Set(observations.flatMap((observed) => [...observed.keys()]));
   const cases: TestCase[] = [];
   const flaky: string[] = [];
-  for (const id of [...everyId].sort(compare)) {
+  for (const id of [...everyId].toSorted(compare)) {
     const seen = observations.map((observed) => observed.get(id));
     const first = seen[0];
     if (first === undefined || !seen.every((entry) => entry?.status === first.status)) {
@@ -153,7 +139,6 @@ function mergeRuns(
   };
 }
 
-/** Runs the project's own test script `runs` times in `side` and reads the machine-readable result; an unknown runner rejects with a `BenchError` (exit 2). */
 export async function runTests(side: Worktree, runs: number, ports: Ports): Promise<TestRun> {
   const script = await readTestScript(side, ports);
   const detected = runnerOf(script);
@@ -165,7 +150,6 @@ export async function runTests(side: Worktree, runs: number, ports: Ports): Prom
   return mergeRuns(detected.spec.name, runs, observations);
 }
 
-/** The difference of one test id between the sides, when there is one. */
 function differenceOf(
   id: string,
   was: TestCase | undefined,
@@ -179,14 +163,13 @@ function differenceOf(
   return undefined;
 }
 
-/** Compares the sides by test id and status, ignoring flaky ids of either side. */
 export function compareTests(before: TestRun, after: TestRun): TestComparison {
-  const flaky = [...new Set([...before.flaky, ...after.flaky])].sort(compare);
+  const flaky = [...new Set([...before.flaky, ...after.flaky])].toSorted(compare);
   const skip = new Set(flaky);
   const beforeById = new Map(before.cases.map((entry) => [entry.id, entry] as const));
   const afterById = new Map(after.cases.map((entry) => [entry.id, entry] as const));
   const differences: TestDifference[] = [];
-  for (const id of [...new Set([...beforeById.keys(), ...afterById.keys()])].sort(compare)) {
+  for (const id of [...new Set([...beforeById.keys(), ...afterById.keys()])].toSorted(compare)) {
     if (skip.has(id)) continue;
     const difference = differenceOf(id, beforeById.get(id), afterById.get(id));
     if (difference !== undefined) differences.push(difference);

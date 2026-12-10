@@ -1,0 +1,68 @@
+[
+  {
+    "file": "packages/cli/src/deps-types.ts",
+    "name": "DependencyPlan.packageJsonPath",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/cli/src/polish.ts",
+    "name": "TestRewrite.testId",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/cli/src/types.ts",
+    "name": "ProjectInfo.packageJson",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/cli/src/types.ts",
+    "name": "SiteDraft.messageId",
+    "reason": "mirrors the ESLint report shape (PC-107); #864 tags it with @mirrors or renames it",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/cli/src/types.ts",
+    "name": "GeneratedModuleId",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/kernel/src/defaults.ts",
+    "name": "DEFAULT_RANDOM",
+    "reason": "owner name from DL-356 (Q270); PC-063 flags a function value and asks for defaultRandom, and #2789 exempts DEFAULT_* constants in the rule",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/catalogue.ts",
+    "name": "FixMessageFinding.messageId",
+    "reason": "mirrors the ESLint report shape (PC-107); #864 tags it with @mirrors or renames it",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/mapping.ts",
+    "name": "RuleId",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/mapping.ts",
+    "name": "GroupId",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/mapping.ts",
+    "name": "GeneratedModuleId",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/presets.ts",
+    "name": "presetRowIds",
+    "reason": "renamed by #864; remove this entry there",
+    "expires": "2026-12-31"
+  }
+]

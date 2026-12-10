@@ -1,18 +1,9 @@
-import type { Context, Node, Scope } from '@oxlint/plugins';
+import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import {
-  coreMemberOf,
-  coreNames,
-  coreNamespaces,
-  isFunctionNode,
-  isOpBuild,
-  opContextAt,
-} from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports, isFunctionNode, isOpBuild, opContextAt } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { resolvesToImport } from '../kit/imports.ts';
 import { messagesOf } from '../catalogue.ts';
 
 /** Globals whose callback runs later, outside any scope. */
@@ -37,23 +28,10 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
-
-    const scopeOf = (node: NodeRecord): Scope | null =>
-      context.sourceCode.getScope(
-        node as unknown as Parameters<Context['sourceCode']['getScope']>[0],
-      );
-
-    const isCoreRun = (call: NodeRecord): boolean => {
-      const callee = call['callee'];
-      if (!isRecord(callee) || coreMemberOf(callee, names, namespaces) !== 'run') return false;
-      const root = callee['type'] === 'Identifier' ? callee : callee['object'];
-      return isRecord(root) && resolvesToImport(scopeOf(root), String(root['name']));
-    };
+    const core = createCoreImports(context);
 
     const isContextUse = (call: NodeRecord): boolean => {
-      const access = opContextAt(call, names);
+      const access = opContextAt(call, core.names());
       const callee = call['callee'];
       return (
         access !== undefined &&
@@ -87,7 +65,8 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
       return false;
     };
 
-    const isRunOrContextUse = (call: NodeRecord): boolean => isCoreRun(call) || isContextUse(call);
+    const isRunOrContextUse = (call: NodeRecord): boolean =>
+      core.isImported(call['callee'], 'run') || isContextUse(call);
 
     /** The call starts an op that nobody waits for: voided or deferred, or an op build in a deferred callback. */
     const isDetached = (call: NodeRecord): boolean => {
@@ -96,14 +75,13 @@ export const noDetachedWorkRule: YagniRule = defineYagniRule({
         const voided = parent?.['type'] === 'UnaryExpression' && parent['operator'] === 'void';
         return voided || inDeferredCallback(call);
       }
-      if (!isOpBuild(call, names) || !inDeferredCallback(call)) return false;
+      if (!isOpBuild(call, core.names()) || !inDeferredCallback(call)) return false;
       return !(parent?.['type'] === 'CallExpression' && isRunOrContextUse(parent));
     };
 
     return {
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
+        core.read(program);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);

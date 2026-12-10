@@ -1,89 +1,127 @@
-// timeout: a deadline for an op; at the deadline the op is aborted and waited for, then the run ends with a typed TimeoutLimitError failure or the fallback.
-import { checkMs, isAborted, linkAbort, resolveContext } from './internal/context.ts';
+import { TimeoutLimitError, causeOf, err, ok, scope, settle } from '@better-effect/kernel';
+import {
+  checkMs,
+  endWith,
+  invoke,
+  reportEnding,
+  resolveContext,
+} from '@better-effect/kernel/internal';
 import { idempotent } from './idempotent.ts';
 import type { Idempotent } from './idempotent.ts';
-import { reportEnding, withSink } from './internal/ending.ts';
-import { invoke } from './internal/invoke.ts';
-import { runReturned } from './internal/returned.ts';
-import { err } from './result.ts';
-import type { OpResult } from './result.ts';
-import { TimeoutLimitError } from './named-error.ts';
+import { okValue } from './ok-value.ts';
 import type {
+  AnyOp,
+  Ok,
   Op,
+  OpResult,
+  Result,
   ReturnedDeps,
   ReturnedError,
   ReturnedValue,
   RunContext,
+  RunnableOp,
+  Scope,
+  Task,
   TimeoutOptions,
-} from './types.ts';
+} from '@better-effect/kernel';
 
 export const INVALID_TIMEOUT_MESSAGE = 'timeout needs a limit of 0 or more milliseconds (not NaN)';
 
-type Ended = { readonly result: OpResult<unknown, unknown> } | { readonly thrown: unknown };
+type Outcome = Result<unknown, unknown>;
+type Ending = Exclude<Outcome, Ok<unknown>>;
+interface Racing {
+  expired: boolean;
+  work: Task<Outcome, unknown> | undefined;
+}
+
+function lostWith(outcome: Ending, expiry: TimeoutLimitError): readonly unknown[] {
+  const lost = outcome.errors ?? [];
+  return lost.includes(expiry) ? lost : [...lost, expiry];
+}
+
+function surfaced(outcome: Ending, expiry: TimeoutLimitError): boolean {
+  return outcome.kind !== 'failure' && !Object.is(causeOf(outcome), expiry);
+}
+
+function passThrough(ctx: RunContext | undefined, outcome: Ending): OpResult<never, unknown> {
+  const value = causeOf(outcome);
+  reportEnding(ctx, { kind: outcome.kind, value, errors: outcome.errors ?? [] });
+  return endWith(ctx, [{ kind: outcome.kind, value }]);
+}
+
+function endsWithDefect(
+  ctx: RunContext | undefined,
+  outcome: Ending,
+  expiry: TimeoutLimitError,
+): OpResult<never, unknown> {
+  const value = causeOf(outcome);
+  reportEnding(ctx, { kind: 'defect', value, errors: lostWith(outcome, expiry) });
+  return endWith(ctx, [{ kind: 'defect', value }]);
+}
+
+interface Expired {
+  readonly expiry: TimeoutLimitError;
+  readonly caller: AbortSignal;
+  readonly options: TimeoutOptions<RunnableOp> | undefined;
+  readonly deps: unknown;
+  readonly ctx: RunContext | undefined;
+}
+
+async function afterDeadline(
+  outcome: Outcome,
+  expired: Expired,
+): Promise<OpResult<unknown, unknown>> {
+  const { expiry, caller, options, deps, ctx } = expired;
+  if (outcome.kind !== 'ok' && surfaced(outcome, expiry)) {
+    return endsWithDefect(ctx, outcome, expiry);
+  }
+  if (caller.aborted) {
+    reportEnding(ctx, { kind: 'aborted', value: caller.reason, errors: [expiry] });
+    caller.throwIfAborted();
+  }
+  if (options === undefined) {
+    return err(expiry);
+  }
+  const { orElse } = options;
+  return invoke(orElse(), deps, ctx);
+}
 
 async function runTimeout(
-  target: Op<unknown, unknown, unknown>,
+  target: RunnableOp,
   ms: number,
-  options: TimeoutOptions<unknown> | undefined,
+  options: TimeoutOptions<RunnableOp> | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   checkMs(ms, INVALID_TIMEOUT_MESSAGE);
   const caller = resolveContext(ctx);
   caller.signal.throwIfAborted();
-  const sink = withSink(ctx);
-  const child = new AbortController();
-  const timer = new AbortController();
-  const unlink = linkAbort(caller.signal, child);
   const expiry = new TimeoutLimitError({ ms });
-  const state = { expired: false };
-  if (ms !== Infinity) {
-    caller.clock.sleep(ms, { signal: timer.signal }).then(
-      () => {
-        state.expired = true;
-        child.abort(expiry);
-      },
-      () => undefined,
-    );
-  }
-  // An ending that does not come from the deadline passes through; a defect that surfaces after the deadline wins, with the deadline kept as errors.
-  const passThrough = (outcome: Ended): OpResult<unknown, unknown> => {
-    if (!('thrown' in outcome)) {
-      return outcome.result;
-    }
-    if (state.expired) {
-      const inner = sink.find(outcome.thrown)?.errors ?? [];
-      reportEnding(ctx, {
-        kind: 'defect',
-        value: outcome.thrown,
-        errors: inner.includes(expiry) ? inner : [...inner, expiry],
-      });
-    }
-    throw outcome.thrown;
+  const racing: Racing = { expired: false, work: undefined };
+  const unlinked = { ...ctx };
+  Reflect.deleteProperty(unlinked, 'signal');
+  const deadline = async (
+    _deps: unknown,
+    own?: RunContext,
+  ): Promise<OpResult<undefined, never>> => {
+    await resolveContext(own).clock.sleep(ms, { signal: own?.signal });
+    racing.expired = true;
+    racing.work?.abort(expiry);
+    return ok(undefined);
   };
-  let ended: Ended;
-  try {
-    ended = await invoke(target, deps, { ...sink.ctx, signal: child.signal }).then(
-      (result) => ({ result }),
-      (thrown: unknown) => ({ thrown }),
-    );
-  } finally {
-    timer.abort();
-    unlink();
-    sink.release();
+  const body = async (racers: Scope<never, unknown>): Promise<Outcome> => {
+    if (ms !== Infinity) {
+      racers.spawn(settle(deadline));
+    }
+    racing.work = racers.spawn(settle(target), { signal: caller.signal });
+    const settled = await racing.work.done;
+    return settled.kind === 'ok' ? settled.value : settled;
+  };
+  const outcome = okValue(await invoke(scope(body), deps, unlinked));
+  if (!racing.expired) {
+    return outcome.kind === 'ok' ? outcome : passThrough(ctx, outcome);
   }
-  if (!state.expired || ('thrown' in ended && !Object.is(ended.thrown, expiry))) {
-    return passThrough(ended);
-  }
-  if (isAborted(caller.signal)) {
-    reportEnding(ctx, { kind: 'aborted', value: caller.signal.reason, errors: [expiry] });
-    throw caller.signal.reason;
-  }
-  if (options === undefined) {
-    return err(expiry);
-  }
-  const { orElse } = options;
-  return runReturned(orElse(), deps, ctx);
+  return afterDeadline(outcome, { expiry, caller: caller.signal, options, deps, ctx });
 }
 
 export function timeout<A, E, R>(
@@ -94,18 +132,17 @@ export function timeout<A, E, R>(
   op: Op<A, E, R>,
   ms: number,
 ): NoInfer<Op<A, E | TimeoutLimitError, R>>;
-export function timeout<A, E, R, X>(
+export function timeout<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   ms: number,
   options: TimeoutOptions<X>,
 ): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 export function timeout(
-  op: Op<unknown, unknown, unknown>,
+  op: RunnableOp,
   ms: number,
-  options?: TimeoutOptions<unknown>,
-): Op<unknown, unknown, unknown> {
-  const timed = (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
+  options?: TimeoutOptions<RunnableOp>,
+): RunnableOp {
+  const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, options, deps, ctx);
-  // The mark survives only a plain deadline: a fallback is another op nobody vouched for.
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }

@@ -1,6 +1,20 @@
-import { configs } from '@better-effect/lint';
+import { repoConfigs } from '@better-effect/lint/internal';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import { importX } from 'eslint-plugin-import-x';
+import jest from 'eslint-plugin-jest';
+import node from 'eslint-plugin-n';
+import promise from 'eslint-plugin-promise';
+import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
+import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
+
+const COMMONJS_GLOBALS = {
+  __dirname: 'readonly',
+  __filename: 'readonly',
+  exports: 'writable',
+  module: 'writable',
+  require: 'readonly',
+} as const;
 
 export default defineConfig([
   globalIgnores([
@@ -15,85 +29,21 @@ export default defineConfig([
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
+    plugins: { jest },
+    settings: { jest: { globalPackage: '@rstest/core' } },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'error',
-      '@typescript-eslint/consistent-type-imports': [
-        'error',
-        { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'ExportAllDeclaration',
-          message: 'Use named re-exports instead of "export *".',
-        },
-        {
-          selector: 'ImportNamespaceSpecifier',
-          message: 'Use named imports instead of "import * as".',
-        },
-        {
-          selector: "ImportSpecifier[importKind='type']",
-          message: 'Use a top-level "import type" statement.',
-        },
-        {
-          selector: "ExportSpecifier[exportKind='type']",
-          message: 'Use a top-level "export type" statement.',
-        },
-      ],
-    },
-  },
-  ...configs.recommended,
-  // EA-01 limits (D-H7-06, T-1144): no allow-list, no per-file disables; core source is held to 8, its tests to 10.
-  {
-    files: ['packages/**/*.ts', 'tools/**/*.ts'],
-    rules: { complexity: ['error', 10], 'max-depth': ['error', 3] },
   },
   {
-    files: ['packages/core/src/**/*.ts'],
-    rules: { complexity: ['error', 8] },
+    files: ['**/*.ts'],
+    plugins: { import: importX, node, promise, unicorn },
   },
-  // The unreachable spec reads the whole entry namespace and uses async bodies without await (T-1525).
+  { files: ['**/*.ts'], languageOptions: { globals: COMMONJS_GLOBALS } },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
+  ...repoConfigs.eslint,
   {
-    files: ['packages/core/test/unreachable.spec.ts'],
-    rules: { 'no-restricted-syntax': 'off', '@typescript-eslint/require-await': 'off' },
-  },
-  // Test code builds floating ops, Effect-shaped data and plain failure classes on purpose.
-  {
-    files: ['**/test/**', '**/*.spec.ts'],
-    rules: {
-      '@better-effect/no-floating-op': 'off',
-      '@better-effect/forward-signal': 'off',
-      '@better-effect/no-effect-data-shape': 'off',
-      '@better-effect/no-name-class-mismatch': 'off',
-      // Tests build anonymous ops, count calls in shared variables, race promises and probe instanceof on purpose (T-990).
-      '@better-effect/name-your-ops': 'off',
-      '@better-effect/no-shared-op-state': 'off',
-      '@better-effect/no-orphan-promise': 'off',
-      '@better-effect/no-promise-all-in-op': 'off',
-      '@better-effect/no-ignored-outcome': 'off',
-      '@better-effect/no-instanceof-failure': 'off',
-      '@better-effect/no-nonexhaustive-switch': 'off',
-      // Failure specs feed the old `_tag` discriminant on purpose to prove it no longer matches (T-1139).
-      '@better-effect/no-underscore-tag': 'off',
-    },
-  },
-  // The switch over every Outcome kind is checked exhaustive by its return type; the file is frozen as a test path (T-990).
-  {
-    files: ['packages/test/src/expect.ts'],
-    rules: { '@better-effect/no-nonexhaustive-switch': 'off' },
-  },
-  // Tagged itself, the test assertion error, the CLI and repo scripts define plain Error subclasses.
-  {
-    files: [
-      'packages/core/src/named-error.ts',
-      'packages/test/src/expect.ts',
-      'packages/cli/src/**',
-      'tools/scripts/**',
-    ],
-    rules: { '@better-effect/no-name-class-mismatch': 'off' },
+    files: ['packages/*/src/**/*.ts'],
+    processor: sideTableDisables(),
   },
 ]);

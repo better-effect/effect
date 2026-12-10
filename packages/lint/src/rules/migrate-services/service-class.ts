@@ -1,19 +1,18 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
-import { callTypeArgs } from './edits.ts';
+import { typeArgsOf } from '../../kit/op-spec.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** What a class that extends an Effect context constructor looks like. */
 export interface ServiceClass {
-  /** `Context.Reference` classes carry a default value that becomes an exported factory entry. */
   readonly kind: 'service' | 'reference';
-  /** Second type argument of the service (the shape), when present. */
+
   readonly shape: NodeRecord | undefined;
-  /** `defaultValue` option of a `Context.Reference`, when present. */
+
   readonly defaultValue: NodeRecord | undefined;
 }
 
@@ -25,7 +24,7 @@ function contextMember(node: unknown, bindings: Bindings): string | undefined {
 
 function defaultValueOf(options: unknown): NodeRecord | undefined {
   if (!isRecord(options) || options['type'] !== 'ObjectExpression') return undefined;
-  for (const property of options['properties'] as readonly NodeRecord[]) {
+  for (const property of nodesOf(options['properties'])) {
     const key = property['key'];
     if (
       property['type'] === 'Property' &&
@@ -40,7 +39,6 @@ function defaultValueOf(options: unknown): NodeRecord | undefined {
   return undefined;
 }
 
-/** Reads `extends Context.Service<X, S>()('k')`, `extends Context.Tag('k')<X, S>()` and `extends Context.Reference<X, S>()('k', { defaultValue })`. */
 export function readServiceClass(node: NodeRecord, bindings: Bindings): ServiceClass | undefined {
   const outer = node['superClass'];
   if (!isRecord(outer) || outer['type'] !== 'CallExpression') return undefined;
@@ -48,23 +46,22 @@ export function readServiceClass(node: NodeRecord, bindings: Bindings): ServiceC
   if (!isRecord(inner) || inner['type'] !== 'CallExpression') return undefined;
   const head = contextMember(inner['callee'], bindings);
   if (head === 'Service') {
-    return { kind: 'service', shape: callTypeArgs(inner)[1], defaultValue: undefined };
+    return { kind: 'service', shape: typeArgsOf(inner)[1], defaultValue: undefined };
   }
   if (head === 'Tag') {
-    return { kind: 'service', shape: callTypeArgs(outer)[1], defaultValue: undefined };
+    return { kind: 'service', shape: typeArgsOf(outer)[1], defaultValue: undefined };
   }
   if (head === 'Reference') {
-    const options = (outer['arguments'] as readonly unknown[])[1];
+    const options = listOf(outer['arguments'])[1];
     return {
       kind: 'reference',
-      shape: callTypeArgs(inner)[1],
+      shape: typeArgsOf(inner)[1],
       defaultValue: defaultValueOf(options),
     };
   }
   return undefined;
 }
 
-/** True when `declarator` is the only declarator of `declaration` and initialises it with `call`. */
 function isSoleDeclarator(
   declarator: NodeRecord | undefined,
   declaration: NodeRecord | undefined,
@@ -74,11 +71,10 @@ function isSoleDeclarator(
     declarator?.['type'] === 'VariableDeclarator' &&
     declarator['init'] === call &&
     declaration?.['type'] === 'VariableDeclaration' &&
-    (declaration['declarations'] as readonly unknown[]).length === 1
+    listOf(declaration['declarations']).length === 1
   );
 }
 
-/** The identifier of `const X = <call>` when it is the only declarator of its statement, with that statement. */
 function soleDeclaredIdentifier(
   call: NodeRecord,
 ):
@@ -95,10 +91,6 @@ function soleDeclaredIdentifier(
     : undefined;
 }
 
-/**
- * Alias text for `const X = Context.GenericTag<Shape>('k')` (or `<Id, Shape>`), and the range of the whole
- * declaration, or undefined when the call has another shape.
- */
 export function genericTagReplacement(
   sourceCode: SourceCode,
   call: NodeRecord,
@@ -108,7 +100,7 @@ export function genericTagReplacement(
   | undefined {
   if (contextMember(call['callee'], bindings) !== 'GenericTag') return undefined;
   const declared = soleDeclaredIdentifier(call);
-  const typeArgs = callTypeArgs(call);
+  const typeArgs = typeArgsOf(call);
   const shape = typeArgs.length === 1 ? typeArgs[0] : typeArgs[1];
   if (declared === undefined || shape === undefined) return undefined;
   return {
@@ -118,7 +110,6 @@ export function genericTagReplacement(
   };
 }
 
-/** Interface or alias declaration text for a service class with the given shape. */
 export function declarationText(
   sourceCode: SourceCode,
   klass: NodeRecord,

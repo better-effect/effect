@@ -1,18 +1,16 @@
 import { isRecord } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { listOf } from './node-guards.ts';
 
 function argumentsOf(call: NodeRecord): readonly unknown[] {
-  const args = call['arguments'];
-  return Array.isArray(args) ? (args as readonly unknown[]) : [];
+  return listOf(call['arguments']);
 }
 
-/** The last argument of a call when it is an object literal. */
 export function lastObjectArgument(call: NodeRecord): NodeRecord | undefined {
   const last = argumentsOf(call).at(-1);
   return isRecord(last) && last['type'] === 'ObjectExpression' ? last : undefined;
 }
 
-/** The options argument at `index`: the object literal, `'missing'` when absent, `'opaque'` for an identifier, call or spread. */
 export function optionsArgument(
   call: NodeRecord,
   index: number,
@@ -22,7 +20,14 @@ export function optionsArgument(
   return isRecord(argument) && argument['type'] === 'ObjectExpression' ? argument : 'opaque';
 }
 
-/** Static key name of a property, or undefined when computed (non-string) or not a property. */
+export function setsNoneOf(call: NodeRecord, index: number, keys: readonly string[]): boolean {
+  const options = optionsArgument(call, index);
+  if (options === 'opaque') return false;
+  if (options === 'missing') return true;
+  if (hasSpread(options) || hasOpaqueKey(options)) return false;
+  return keys.every((key) => objectProperty(options, key) === undefined);
+}
+
 export function propertyKeyName(property: NodeRecord): string | undefined {
   if (property['type'] !== 'Property') return undefined;
   const key = property['key'];
@@ -32,46 +37,28 @@ export function propertyKeyName(property: NodeRecord): string | undefined {
   return undefined;
 }
 
-/** The property named `key` (identifier, string-literal or bracketed string-literal key) of an object literal. */
+function entriesOf(object: NodeRecord): readonly NodeRecord[] {
+  const properties = object['properties'];
+  return listOf(properties).filter(isRecord);
+}
+
 export function objectProperty(object: NodeRecord, key: string): NodeRecord | undefined {
-  const properties = object['properties'];
-  if (!Array.isArray(properties)) return undefined;
-  for (const property of properties as readonly unknown[]) {
-    if (isRecord(property) && propertyKeyName(property) === key) return property;
-  }
-  return undefined;
+  return entriesOf(object).find((property) => propertyKeyName(property) === key);
 }
 
-/** True when the object literal has a bracketed key that is not a string literal (`[k]`, `[f()]`): it may name any key. */
 export function hasOpaqueKey(object: NodeRecord): boolean {
-  const properties = object['properties'];
-  return (
-    Array.isArray(properties) &&
-    (properties as readonly unknown[]).some(
-      (property) =>
-        isRecord(property) &&
-        property['type'] === 'Property' &&
-        property['computed'] === true &&
-        propertyKeyName(property) === undefined,
-    )
+  return entriesOf(object).some(
+    (property) =>
+      property['type'] === 'Property' &&
+      property['computed'] === true &&
+      propertyKeyName(property) === undefined,
   );
 }
 
-/** True when the object literal contains a spread element. */
 export function hasSpread(object: NodeRecord): boolean {
-  const properties = object['properties'];
-  return (
-    Array.isArray(properties) &&
-    (properties as readonly unknown[]).some(
-      (property) => isRecord(property) && property['type'] === 'SpreadElement',
-    )
-  );
+  return entriesOf(object).some((property) => property['type'] === 'SpreadElement');
 }
 
-/**
- * Numeric value of a literal, numeric-separator literal, unary minus/plus, `Infinity` or `Number.POSITIVE_INFINITY`.
- * `Infinity` is read by syntax: a shadowing local binding is not considered.
- */
 export function numericValue(node: NodeRecord): number | undefined {
   switch (node['type']) {
     case 'Literal':
@@ -95,7 +82,6 @@ function signedValue(node: NodeRecord): number | undefined {
   return node['operator'] === '+' ? inner : undefined;
 }
 
-/** `Number.POSITIVE_INFINITY` / `Number.NEGATIVE_INFINITY`. */
 function numberConstantValue(node: NodeRecord): number | undefined {
   const object = node['object'];
   const property = node['property'];
@@ -105,9 +91,7 @@ function numberConstantValue(node: NodeRecord): number | undefined {
   return property['name'] === 'NEGATIVE_INFINITY' ? -Infinity : undefined;
 }
 
-/** Callee name of a call: the identifier name or the member property name. */
-export function calleeName(call: NodeRecord): string | undefined {
-  const callee = call['callee'];
+export function nameOfCallee(callee: unknown): string | undefined {
   if (!isRecord(callee)) return undefined;
   if (callee['type'] === 'Identifier') return String(callee['name']);
   if (callee['type'] !== 'MemberExpression' || callee['computed'] === true) return undefined;
@@ -115,4 +99,8 @@ export function calleeName(call: NodeRecord): string | undefined {
   return isRecord(property) && property['type'] === 'Identifier'
     ? String(property['name'])
     : undefined;
+}
+
+export function calleeName(call: NodeRecord): string | undefined {
+  return nameOfCallee(call['callee']);
 }

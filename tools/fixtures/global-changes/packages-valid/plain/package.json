@@ -1,0 +1,17 @@
+{
+  "name": "plain",
+  "private": true,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./extra": {
+      "import": "./lib/extra.js",
+      "default": "./lib/extra.js"
+    },
+    "./plain": "./lib/plain.js",
+    "./data/*.json": "./data/*.json",
+    "./package.json": "./package.json"
+  }
+}

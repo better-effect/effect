@@ -1,0 +1,61 @@
+name: merge-queue
+
+# Runs the full gate (pnpm check) on every merge-queue group commit, so the queue never merges untested code.
+# The job is named CI, like the pull request gate in ci.yml, so one required check name covers both.
+# The step "Code verdict on every queued pull request" fails a group with a pull request that has no successful review/verdict.
+# frozen-tests on merge groups is a deliberate follow-up that S-4 needs first (S-3, #668).
+
+on:
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: read
+
+concurrency:
+  group: merge-queue-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install pnpm (npm install --global pnpm from packageManager)
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+      - name: Install dependencies (pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Code verdict on every queued pull request
+        run: pnpm nx run tools:queue-verdict
+        env:
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Fetch the clean-room reference (git clone <reference> && git checkout <pin>)
+        run: >-
+          git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src &&
+          git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
+
+      # The lint hosts load the built plugin.
+      - name: Build the lint plugin (pnpm nx run-many -t build -p lint)
+        run: pnpm nx run-many -t build -p lint
+
+      - name: Full gate (pnpm check)
+        run: pnpm check
+        env:
+          PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
+          PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}

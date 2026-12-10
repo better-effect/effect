@@ -1,0 +1,59 @@
+name: frozen-tests
+
+# Frozen paths (AGENTS.md section 3) may not differ from the RED commit that RED review recorded as
+# `RED-SHA:` in the pull request body. The gate logic and the base commit it compares with come from
+# the tip of the base branch in the checkout, never from the pull request under test and never from the
+# base commit of the event, which can be older. Pull request data reaches the script only through `env`.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frozen-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  frozen-tests:
+    name: frozen-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The full history holds the tip of the base branch, the RED commit and their merge bases.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      # The gate is one committed bundle with no import except `node:` modules, so nothing is installed.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Frozen paths unchanged since RED-SHA (gate from the base branch)
+        id: frozen-gate
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          gate="$RUNNER_TEMP/gate"
+          mkdir -p "$gate"
+
+          # The full ref name, so that a tag called "origin/<branch>" cannot take its place.
+          if ! base_tip="$(git rev-parse --verify --quiet "refs/remotes/origin/$BASE_REF^{commit}")"; then
+            echo "::error::base branch $BASE_REF is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)"
+            exit 1
+          fi
+          if [ -z "$(git ls-tree --name-only "$base_tip" -- tools/gates/check-pr-frozen.mjs)" ]; then
+            echo "::error::base branch $BASE_REF does not hold the frozen-tests gate; restore tools/gates/check-pr-frozen.mjs on that branch"
+            exit 1
+          fi
+
+          git show "$base_tip:tools/gates/check-pr-frozen.mjs" > "$gate/check-pr-frozen.mjs"
+          BASE_SHA="$base_tip" node "$gate/check-pr-frozen.mjs"

@@ -6,12 +6,22 @@
   "tags": ["scope:tooling"],
   "targets": {
     "test": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
       "inputs": [
         "default",
         "^production",
         "{workspaceRoot}/packages/**/*",
         "{workspaceRoot}/docs/**/*",
-        "{workspaceRoot}/pnpm-lock.yaml"
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/AGENTS.md",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/.husky/*",
+        "{workspaceRoot}/.changeset/**/*",
+        "{workspaceRoot}/.gitattributes",
+        "{workspaceRoot}/.github/workflows/**/*",
+        "{workspaceRoot}/**/tsconfig*.json",
+        "{workspaceRoot}/eslint.config.ts",
+        "{workspaceRoot}/.jscpd.json"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -27,77 +37,218 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
       "options": {
         "commands": [
           "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "rslint --quiet tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
           "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
       }
     },
+    "gate-bundle": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
+      }
+    },
     "frozen-tests": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/check-tests-frozen.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts"
       }
     },
     "behaviour-coverage": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "node tools/scripts/behaviour-coverage.ts"
+        "command": "nx run tools-behaviour-coverage:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "boundaries": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "node tools/scripts/check-boundaries.ts"
+        "command": "nx run tools-check-boundaries:run",
+        "args": "--excludeTaskDependencies --output-style=static"
       }
     },
     "pack": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["nx run-many -t build", "node tools/scripts/pack-offline.ts"],
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/pack-offline.ts"
+        ],
+        "parallel": false
+      }
+    },
+    "runtime-smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "commands": [
+          "nx run-many -t build",
+          "node --conditions=@better-effect/source tools/scripts/runtime-smoke.ts bun deno"
+        ],
         "parallel": false
       }
     },
     "clean-room": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/clean-room-check.ts"
+        "command": "nx run tools-clean-room:run"
       }
     },
     "jscpd": {
-      "cache": true,
-      "inputs": [
-        "{workspaceRoot}/.jscpd.json",
-        "{workspaceRoot}/packages/*/src/**/*",
-        "{workspaceRoot}/pnpm-lock.yaml"
-      ],
+      "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "jscpd --config .jscpd.json"
+        "command": "jscpd --config .jscpd.json || { echo 'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.' >&2; exit 1; }"
+      }
+    },
+    "api-changeset": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-changeset.ts"
+      }
+    },
+    "api-parameter-names": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-parameter-names.ts"
       }
     },
     "api-map": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-map.ts"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-map.ts"
+      }
+    },
+    "llms": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/llms.ts"
       }
     },
     "export-migration": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/render-export-migration.ts --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
       }
     },
     "banned-words": {
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/banned-words.ts"
+        "command": "nx run tools-banned-words:run"
+      }
+    },
+    "no-stubs": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-no-stubs.ts"
+      }
+    },
+    "red-scope": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-red-scope.ts"
+      }
+    },
+    "pr-size": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"
+      }
+    },
+    "generated-paths": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts"
+      }
+    },
+    "generated-paths-write": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/generated-paths.ts --write"
+      }
+    },
+    "queue-verdict": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
+      }
+    },
+    "doc-pages": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/doc-pages.ts"
+      }
+    },
+    "vocabulary": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
+    "tested-reuse": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/tested-reuse.ts"
+      }
+    },
+    "changed-lint": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main"
+      }
+    },
+    "lint-rule-rows": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+      }
+    },
+    "built-globals": {
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["packages/*"],
+          "target": "build"
+        }
+      ],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-global-changes:run",
+        "args": "--excludeTaskDependencies --output-style=static"
+      }
+    },
+    "module-state": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/module-state-report.ts"
       }
     }
   }

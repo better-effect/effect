@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/lint",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Lint rules and autofixes that migrate Effect code to better-effect and keep it lean.",
   "license": "MIT",
   "files": [
@@ -17,6 +17,12 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./internal": {
+      "@better-effect/source": "./src/internal/index.ts",
+      "types": "./src/internal/index.ts",
+      "import": "./src/internal/index.ts",
+      "default": "./src/internal/index.ts"
+    },
     "./package.json": "./package.json",
     "./presets/oxlint/*.json": "./presets/oxlint/*.json"
   },
@@ -27,12 +33,28 @@
         "import": "./dist/index.js",
         "default": "./dist/index.js"
       },
+      "./internal": {
+        "types": "./dist/internal/index.d.ts",
+        "import": "./dist/internal/index.js",
+        "default": "./dist/internal/index.js"
+      },
       "./package.json": "./package.json",
       "./presets/oxlint/*.json": "./presets/oxlint/*.json"
     }
   },
   "scripts": {
-    "gen:presets": "node src/gen-oxlint-presets.ts"
+    "gen:presets": "node src/gen-oxlint-presets.ts",
+    "gen:repo-config": "node src/repo/gen-oxlintrc.ts"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^",
+    "@oxlint/plugins": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "typescript": "^5.9.3"
   },
   "engines": {
     "node": ">=24"

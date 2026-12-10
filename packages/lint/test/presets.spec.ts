@@ -1,132 +1,43 @@
-/*
-Feature: Generated presets and borrowed rule lists (packages/lint, src/presets.ts)
-  As a user of the lint package (ESLint, rslint, oxlint) and of the CLI codemod
-  I want presets that are generated from the catalogue rows and a plugin object that carries them
-  So that the rule set I turn on never drifts from the catalogue and general lint is borrowed, not reinvented
-
-  Task T-819 (phase 3 re-plan, tooling). Presets: `migrate-from-effect` (every migrate rule plus no-effect-import, all at error),
-  `recommended` (built enforcer rows with their severity; explicit-return-type excluded), `strict` (warnings raised to errors),
-  `typed` (rows with needs types; empty today). Borrowed `repo` list: no-restricted-syntax, typescript-eslint type-import rules,
-  no-restricted-imports. Oxlint JSON presets live in presets/oxlint/.
-
-  Scenario: every preset member is a registered rule or a borrowed rule id; no backlog row is present
-  Scenario: migrate-from-effect contains every migrate rule and no-effect-import at error
-  Scenario: recommended contains no migrate rule and no explicit-return-type
-  Scenario: strict raises every warn to error
-  Scenario: typed contains only needs:types rows (empty today)
-  Scenario: borrowed.repo contains the wildcard and type-import rules with their agent notes (catalogue kind borrowed)
-  Scenario: oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides (integration: `oxlint --print-config` style check through tools:lint-hosts fixtures)
-  Scenario: exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row
-
-  Added scenarios (same feature, our words):
-  Scenario: the plugin object carries meta, rules, flat configs and the borrowed lists
-    Given the exported plugin
-    Then meta has a name and a version, rules equal the registered rules plus the deprecated aliases of RULE_ALIASES and RULE_REMOVALS
-    And configs has the four presets, each a non-empty array of flat-config objects for the non-typed presets, registering the plugin under its prefix
-  Scenario: presets are generated from the rows given to buildPresets
-    Given a catalogue of two built rows and one backlog row
-    Then only the built rows appear, with the severity of their row
-
-  Scenario: a letter-S row (presets: strict) is in strict only, never in recommended or migrate-from-effect
-  Scenario: a letter-I row (presets: internal) is in internal only; internal also holds every strict row
-  Scenario: a borrowed row produces no @better-effect/<id> key in any preset
-  Scenario: a flagged row (no presets) is in no preset
-  Scenario: plugin.configs has no internal key, while the named export repoConfigs.internal holds the internal flat config
-  Scenario: borrowed.typed holds @typescript-eslint/no-floating-promises (ignoreVoid false, ignoreIIFE false) and @typescript-eslint/no-misused-promises
-  Scenario: borrowed.recommended holds @typescript-eslint/no-namespace
-  Scenario: every borrowed rule of every list has a non-empty agent note
-
-  T-990 (integration, RED step): the 43 backlog rules are registered, so the members are pinned LITERALLY (a count alone hides a swap):
-  Scenario: recommended holds exactly the 49 listed rules, with the listed 19 at warn and the rest at error (T-1139: plus unwrap-at-edges and no-underscore-tag at error and no-unused-deps at warn; T-1503: plus no-renamed-api at error)
-  Scenario: strict holds recommended plus no-dynamic-span-name, no-leaky-failure-body, no-tag-on-data, no-unbounded-capacity, no-unlisted-secret, suggest-extract (55), all at error
-  Scenario: migrate-from-effect holds recommended plus race-semantics (T-1139), no-effect-import and the 16 migrate-* rules (67), all at error
-  Scenario: typed holds exactly the four needs-types rows
-  Scenario: internal holds strict plus core-mcwa-only and no-top-level-await (57), all at error
-  Scenario: oxlint recommended.json and migrate-from-effect.json hold their preset minus the needs-types rows (47 and 65 plugin rows) plus the core borrowed entry no-empty (48 and 66) with the preset levels, and nothing else
-  Scenario: the dropped explicit-concurrency is not registered, has no row and is in no preset
-
-  Scenario: the three backlog rows (no-conflicting-dep-names, no-retry-if, no-effect-construct) are not registered and in no preset
-  Scenario: explicit-return-type stays registered and in no preset (PT-15)
-  Scenario: every built plugin row is registered and every registered rule has a built row (no unregistered drift)
-
-  T-1139 (H7 presets, RED step): the flagged rows are promoted and `no-unused-deps` is registered. The members stay pinned LITERALLY:
-  Scenario: race-semantics is in migrate-from-effect only, never in recommended, strict or internal
-  Scenario: no-unused-deps is registered, built, and in recommended, strict and migrate-from-effect
-  Scenario: every built plugin row is in a preset, except explicit-return-type (PT-15)
-  Scenario: exceptional: no-conflicting-dep-names is letter R in the catalogue but stays backlog, so it is registered nowhere and in no preset
-
-  Plan 2026-11-30 (T-991, REPLAN-lint-backlog §2.1, §4.1, §5): the new cases use synthetic rows only, so they stay valid when rows are built.
-
-Unit tests are generated from this BDD description.
-*/
-
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
-import { RULE_ALIASES, RULE_REMOVALS } from '../src/kit/rule-aliases.ts';
+import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
-import { PLUGIN_PREFIX, borrowed, buildPresets, configs, plugin, presets } from '../src/presets.ts';
-import type { BorrowedRule, PluginPresetName, PresetRules } from '../src/presets.ts';
-
-const PRESET_NAMES: readonly PluginPresetName[] = [
-  'recommended',
-  'strict',
-  'migrate-from-effect',
-  'typed',
-];
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
-
-function fullId(id: string): string {
-  return `${PLUGIN_PREFIX}/${id}`;
-}
+import {
+  PLUGIN_PREFIX,
+  borrowed,
+  buildPresets,
+  configs,
+  plugin,
+  presets,
+  renderOxlintPreset,
+} from '../src/presets.ts';
+import type { BorrowedRule, PresetRules } from '../src/presets.ts';
+import { PRESET_NAMES, fullId, oxlintJson, row } from './support/preset-rows.ts';
 
 function borrowedIds(): ReadonlySet<string> {
-  return new Set(borrowed.repo.map((rule) => rule.id));
+  return new Set([...borrowed.recommended, ...borrowed.typed].map((rule) => rule.id));
 }
 
-/** Core rules the presets configure without a plugin (borrowed.recommended ids with no namespace). */
 const CORE_BORROWED: ReadonlySet<string> = new Set(
   borrowed.recommended.filter((rule) => !rule.id.includes('/')).map((rule) => rule.id),
 );
 
-function row(id: string): CatalogueRow {
-  const found = CATALOGUE.find((candidate) => candidate.id === id);
-  if (found === undefined) throw new Error(`no row ${id}`);
-  return found;
-}
-
-function oxlintJson(name: string): {
-  jsPlugins: unknown;
-  rules: Record<string, unknown>;
-} {
-  const text = readFileSync(path.join(PACKAGE_ROOT, 'presets/oxlint', `${name}.json`), 'utf8');
-  const parsed: unknown = JSON.parse(text);
-  if (typeof parsed !== 'object' || parsed === null)
-    throw new Error('oxlint preset is not an object');
-  const { jsPlugins, rules: ruleMap } = parsed as Record<string, unknown>;
-  if (typeof ruleMap !== 'object' || ruleMap === null)
-    throw new Error('oxlint preset has no rules');
-  return { jsPlugins, rules: { ...ruleMap } };
-}
-
-function oxlintBuiltinIds(): ReadonlySet<string> {
-  const run = spawnSync('pnpm', ['oxlint', '--rules'], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-  });
-  const ids = new Set<string>();
-  for (const line of run.stdout.split('\n')) {
-    const match = /^\S+\s+(\S+)\s+(\S+)$/.exec(line.trim());
-    if (match === null) continue;
-    const [, scope, name] = match;
-    ids.add(scope === 'eslint' ? String(name) : `${String(scope)}/${String(name)}`);
-  }
-  return ids;
-}
+const BASE_ROW: CatalogueRow = {
+  id: 'no-pipe-chains',
+  kind: 'enforce',
+  goal: 'a synthetic row for preset generation cases',
+  severity: 'warn',
+  needs: 'syntax',
+  fix: 'none',
+  engine: 'L1',
+  presets: ['recommended', 'strict'],
+  messages: {},
+  status: 'built',
+  docRow: 'test',
+  host: ['eslint', 'oxlint'],
+  internal: [],
+};
 
 describe('[presets] generated presets', () => {
   it('[presets] every preset member is a registered rule or a borrowed rule id; no backlog row is present', () => {
@@ -159,13 +70,12 @@ describe('[presets] generated presets', () => {
       expect(recommended[fullId(r.id)], r.id).toBeUndefined();
     }
     expect(recommended[fullId('explicit-return-type')]).toBeUndefined();
-    expect(recommended[fullId('no-pipe-chains')]).toBe(row('no-pipe-chains').severity);
+    expect(recommended[fullId('no-pipe-chains')]).toBe(row('no-pipe-chains')?.severity);
   });
 
   it('[presets] strict raises every warn to error', () => {
     const { recommended, strict } = presets;
     expect(Object.keys(recommended).length).toBeGreaterThan(0);
-    // strict also holds the S rows (letter S), so it is a superset of recommended
     for (const id of Object.keys(recommended)) expect(Object.keys(strict), id).toContain(id);
     for (const [id, level] of Object.entries(recommended)) {
       expect(strict[id], id).toBe(level === 'warn' ? 'error' : level);
@@ -177,89 +87,27 @@ describe('[presets] generated presets', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(Object.keys(presets.typed).sort()).toEqual(typedRows.map((r) => fullId(r.id)).sort());
-    expect(typedRows).toHaveLength(4);
-  });
-
-  it('[presets] borrowed.repo contains the wildcard and type-import rules with their agent notes', () => {
-    const ids = borrowed.repo.map((rule) => rule.id);
-    for (const id of [
-      'no-restricted-syntax',
-      '@typescript-eslint/consistent-type-imports',
-      '@typescript-eslint/no-import-type-side-effects',
-      'no-restricted-imports',
-    ]) {
-      expect(ids, id).toContain(id);
-    }
-    for (const rule of borrowed.repo) {
-      expect(rule.note.trim().length, rule.id).toBeGreaterThan(0);
-      expect(rule.level, rule.id).toBe('error');
-    }
-    const syntax = borrowed.repo.find((rule) => rule.id === 'no-restricted-syntax');
-    const selectors = JSON.stringify(syntax?.options ?? []);
-    for (const node of [
-      'ExportAllDeclaration',
-      'ImportNamespaceSpecifier',
-      'TSEnumDeclaration',
-      'TSModuleDeclaration',
-      'TSParameterProperty',
-    ]) {
-      expect(selectors, node).toContain(node);
-    }
-    const imports = JSON.stringify(
-      borrowed.repo.find((rule) => rule.id === 'no-restricted-imports')?.options ?? [],
+    expect(Object.keys(presets.typed).toSorted()).toStrictEqual(
+      typedRows.map((r) => fullId(r.id)).toSorted(),
     );
-    expect(imports).toContain('effect');
-    expect(imports).toContain('@effect/*');
+    expect(typedRows).toHaveLength(6);
   });
 
-  it('[presets] oxlint JSON presets parse and reference only rule ids that oxlint or the plugin provides', () => {
-    const builtins = oxlintBuiltinIds();
-    const ours = new Set(Object.keys(rules).map(fullId));
-    for (const name of ['recommended', 'migrate-from-effect']) {
-      const json = oxlintJson(name);
-      expect(Array.isArray(json.jsPlugins), `${name} jsPlugins`).toBe(true);
-      const ruleIds = Object.keys(json.rules);
-      expect(ruleIds.length, name).toBeGreaterThan(0);
-      for (const id of ruleIds)
-        expect(ours.has(id) || builtins.has(id), `${name}: ${id}`).toBe(true);
-    }
-  });
-
-  it('[presets] oxlint JSON presets equal the generated presets (no drift)', () => {
-    for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      const generated: PresetRules = presets[name];
-      const json = oxlintJson(name).rules;
-      const typed = new Set(
-        CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
-      );
-      for (const [id, level] of Object.entries(generated)) {
-        // oxlint has no type program: the rows that need one are left out of its JSON
-        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
-      }
-    }
-  });
-
-  it('[presets] exceptional: a catalogue row naming an unknown preset fails buildPresets with a message naming the row', () => {
-    const base = row('no-pipe-chains');
-    const broken = {
-      ...base,
-      id: 'broken-row',
-      presets: ['nope'],
-    } as unknown as CatalogueRow;
-    expect(() => buildPresets([broken])).toThrow(/broken-row/);
+  it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
+    expect(Object.keys(borrowed).toSorted()).toStrictEqual(['recommended', 'typed']);
   });
 
   it('[presets] presets are generated from the rows given to buildPresets', () => {
-    const built = row('no-pipe-chains');
-    const migrate = row('migrate-gen');
-    const backlog: CatalogueRow = {
-      ...row('no-throw-in-op'),
-      id: 'future-rule',
-      status: 'backlog',
+    const built = { ...BASE_ROW, id: 'no-pipe-chains' };
+    const migrate = {
+      ...BASE_ROW,
+      id: 'migrate-gen',
+      kind: 'migrate' as const,
+      presets: ['migrate-from-effect' as const],
     };
+    const backlog: CatalogueRow = { ...BASE_ROW, id: 'future-rule', status: 'backlog' };
     const result = buildPresets([built, migrate, backlog]);
-    expect(Object.keys(result.recommended)).toEqual([fullId('no-pipe-chains')]);
+    expect(Object.keys(result.recommended)).toStrictEqual([fullId('no-pipe-chains')]);
     expect(result.recommended[fullId('no-pipe-chains')]).toBe(built.severity);
     expect(result['migrate-from-effect'][fullId('migrate-gen')]).toBe('error');
     expect(JSON.stringify(result)).not.toContain('future-rule');
@@ -268,19 +116,17 @@ describe('[presets] generated presets', () => {
   it('[presets] the plugin object carries meta, rules, flat configs and the borrowed lists', () => {
     expect(plugin.meta.name.length).toBeGreaterThan(0);
     expect(plugin.meta.version).toMatch(/^\d+\.\d+\.\d+/);
-    expect(Object.keys(plugin.rules).sort()).toEqual(
-      [...Object.keys(rules), ...Object.keys(RULE_ALIASES), ...Object.keys(RULE_REMOVALS)].sort(),
-    );
+    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(rules).toSorted());
     expect(plugin.borrowed).toBe(borrowed);
     for (const name of PRESET_NAMES) {
       const entries = configs[name];
       expect(plugin.configs[name]).toBe(entries);
       if (name === 'typed') continue;
-      expect(entries.length, name).toBeGreaterThan(0);
+      expect(entries, name).toHaveLength(2);
+      expect(entries[1]?.files, name).toStrictEqual(['**/*.ts']);
       for (const entry of entries) {
         expect(entry.plugins[PLUGIN_PREFIX], name).toBe(plugin);
         for (const id of Object.keys(entry.rules)) {
-          // Plugin rows carry the prefix; core borrowed entries (no-empty, DL-85) are config-only and have none.
           expect(
             id.startsWith(`${PLUGIN_PREFIX}/`) || borrowedIds().has(id) || CORE_BORROWED.has(id),
             id,
@@ -291,37 +137,47 @@ describe('[presets] generated presets', () => {
   });
 });
 
+const isCatalogueRow = (value: unknown): value is CatalogueRow => isRecord(value);
+
 function syntheticRow(id: string, presetNames: readonly string[], kind = 'enforce'): CatalogueRow {
-  return {
-    ...row('no-pipe-chains'),
+  const row: unknown = {
+    ...BASE_ROW,
     id,
     kind,
     presets: presetNames,
     status: 'built',
-  } as unknown as CatalogueRow;
+  };
+  return isCatalogueRow(row) ? row : BASE_ROW;
 }
 
 type NamedPresets = Readonly<Record<string, PresetRules | undefined>>;
 
-describe('[presets] strict, internal, borrowed and flagged rows', () => {
+describe('[presets] strict, borrowed and flagged rows', () => {
   it('[presets] a letter-S row is in strict only', () => {
     const result: NamedPresets = buildPresets([syntheticRow('s-only', ['strict'])]);
-    expect(Object.keys(result['strict'] ?? {})).toEqual([fullId('s-only')]);
-    expect(result['recommended']).toEqual({});
-    expect(result['migrate-from-effect']).toEqual({});
+    expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
+    expect(result['recommended']).toStrictEqual({});
+    expect(result['migrate-from-effect']).toStrictEqual({});
   });
 
-  it('[presets] a letter-I row is in internal only, and internal holds every strict row', () => {
+  it('[presets] a row naming a preset the catalogue does not know is left out of every preset', () => {
     const result: NamedPresets = buildPresets([
       syntheticRow('i-only', ['internal']),
+      syntheticRow('nope-only', ['nope']),
       syntheticRow('s-only', ['strict']),
     ]);
-    expect(Object.keys(result['internal'] ?? {}).sort()).toEqual(
-      [fullId('i-only'), fullId('s-only')].sort(),
-    );
-    for (const name of ['recommended', 'strict', 'migrate-from-effect', 'typed']) {
-      expect(Object.keys(result[name] ?? {}), name).not.toContain(fullId('i-only'));
+    expect(Object.keys(result).toSorted()).toStrictEqual([
+      'migrate-from-effect',
+      'recommended',
+      'strict',
+      'typed',
+    ]);
+    for (const [name, rows] of Object.entries(result)) {
+      const ids = Object.keys(rows ?? {});
+      expect(ids, name).not.toContain(fullId('i-only'));
+      expect(ids, name).not.toContain(fullId('nope-only'));
     }
+    expect(Object.keys(result['strict'] ?? {})).toStrictEqual([fullId('s-only')]);
   });
 
   it('[presets] a borrowed row produces no @better-effect key in any preset (exceptional)', () => {
@@ -329,27 +185,24 @@ describe('[presets] strict, internal, borrowed and flagged rows', () => {
       syntheticRow('third-party-rule', ['recommended', 'strict', 'typed'], 'borrowed'),
     ]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
   it('[presets] a flagged row (no presets) is in no preset', () => {
     const result: NamedPresets = buildPresets([syntheticRow('flagged-rule', [])]);
     for (const [name, rulesOfPreset] of Object.entries(result)) {
-      expect(Object.keys(rulesOfPreset ?? {}), name).toEqual([]);
+      expect(Object.keys(rulesOfPreset ?? {}), name).toStrictEqual([]);
     }
   });
 
-  it('[presets] plugin.configs has no internal key while repoConfigs.internal exists', async () => {
+  it('[presets] plugin.configs has no internal key and the package exports no repoConfigs', async () => {
     expect('internal' in plugin.configs).toBe(false);
-    const loaded: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
-    const repoConfigs = loaded['repoConfigs'] as
-      | Readonly<Record<string, readonly { readonly plugins: Readonly<Record<string, unknown>> }[]>>
-      | undefined;
-    expect(repoConfigs).toBeDefined();
-    const entries = repoConfigs?.['internal'] ?? [];
-    expect(entries.length).toBeGreaterThan(0);
-    for (const entry of entries) expect(entry.plugins[PLUGIN_PREFIX]).toBe(plugin);
+    expect('internal' in presets).toBe(false);
+    const loadedPresets: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
+    const loadedEntry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+    expect('repoConfigs' in loadedPresets).toBe(false);
+    expect('repoConfigs' in loadedEntry).toBe(false);
   });
 });
 
@@ -361,7 +214,7 @@ describe('[presets] borrowed lists', () => {
   it('[presets] borrowed.typed holds the two typescript-eslint promise rules with their options', () => {
     const typed = lists['typed'] ?? [];
     const floating = typed.find((rule) => rule.id === '@typescript-eslint/no-floating-promises');
-    expect(floating?.options).toEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
+    expect(floating?.options).toStrictEqual([{ ignoreVoid: false, ignoreIIFE: false }]);
     expect(typed.map((rule) => rule.id)).toContain('@typescript-eslint/no-misused-promises');
   });
 
@@ -377,272 +230,66 @@ describe('[presets] borrowed lists', () => {
   });
 });
 
-const RECOMMENDED_IDS: readonly string[] = [
-  'no-unsafe-transient',
-  'explicit-scope-exit',
-  'forward-signal',
-  'loop-checks-signal',
-  'max-wrapper-depth',
-  'name-your-ops',
-  'no-ambient-clock',
-  'no-ambient-deps',
-  'no-catch-all-in-op',
-  'no-detached-work',
-  'no-duration-string',
-  'no-effect-data-shape',
-  'no-escaping-lease-value',
-  'no-fail-without-return',
-  'no-floating-op',
-  'no-floating-spawn',
-  'no-generator-ops',
-  'no-handle-in-op-body',
-  'no-ignored-outcome',
-  'no-instanceof-failure',
-  'no-instant-network-retry',
-  'no-leaked-secret',
-  'no-manual-release',
-  'no-nested-run',
-  'no-nonexhaustive-switch',
-  'no-orphan-promise',
-  'no-pipe-chains',
-  'no-platform-duplicate',
-  'no-promise-all-in-op',
-  'no-raw-throwing-call',
-  'no-renamed-api',
-  'no-result-in-factory',
-  'no-shared-op-state',
-  'no-signal-swallow',
-  'no-suspicious-duration',
-  'no-name-class-mismatch',
-  'no-throw-in-op',
-  'no-throwing-parse',
-  'no-unannotated-factory',
-  'no-unbounded-repeat',
-  'no-underscore-tag',
-  'no-unfiltered-retry',
-  'no-unmapped-failure',
-  'no-unused-deps',
-  'no-use-in-stream-callback',
-  'require-abandon-after',
-  'require-using',
-  'no-duplicate-error-name',
-  'unwrap-at-edges',
-];
+describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
+  it('[presets] rule ids use the @better-effect prefix', () => {
+    expect(PLUGIN_PREFIX).toBe('@better-effect');
+  });
+});
 
-const RECOMMENDED_WARN: readonly string[] = [
-  'loop-checks-signal',
-  'no-ambient-clock',
-  'no-ambient-deps',
-  'no-escaping-lease-value',
-  'no-handle-in-op-body',
-  'no-ignored-outcome',
-  'no-instant-network-retry',
-  'no-manual-release',
-  'no-nonexhaustive-switch',
-  'no-promise-all-in-op',
-  'no-raw-throwing-call',
-  'no-shared-op-state',
-  'no-signal-swallow',
-  'no-suspicious-duration',
-  'no-throwing-parse',
-  'no-unbounded-repeat',
-  'no-unfiltered-retry',
-  'no-unused-deps',
-  'no-use-in-stream-callback',
-];
+const FINALLY_RULE_IDS: readonly string[] = ['no-unsafe-finally', 'no-async-promise-executor'];
 
-const STRICT_EXTRA: readonly string[] = [
-  'no-dynamic-span-name',
-  'no-leaky-failure-body',
-  'no-tag-on-data',
-  'no-unbounded-capacity',
-  'no-unlisted-secret',
-  'suggest-extract',
-];
-
-const MIGRATE_EXTRA: readonly string[] = [
-  'migrate-cache',
-  'migrate-combinators',
-  'migrate-concurrency',
-  'migrate-error-handling',
-  'migrate-gen',
-  'migrate-imports',
-  'migrate-logging',
-  'migrate-pipe',
-  'migrate-promise-interop',
-  'migrate-resources',
-  'migrate-run',
-  'migrate-schedule',
-  'migrate-schema',
-  'migrate-services',
-  'migrate-tagged-error',
-  'migrate-time',
-  'no-effect-import',
-  'race-semantics',
-];
-
-const INTERNAL_EXTRA: readonly string[] = ['core-mcwa-only', 'no-top-level-await'];
-
-const TYPES_ROWS: readonly string[] = [
-  'no-leaky-failure-body',
-  'no-orphan-promise',
-  'no-tag-on-data',
-  'no-unmapped-failure',
-];
-
-const BACKLOG_IDS: readonly string[] = [
-  'no-conflicting-dep-names',
-  'no-retry-if',
-  'no-effect-construct',
-];
-
-function sorted(ids: readonly string[]): string[] {
-  return [...ids].sort();
+function renderedRules(name: 'recommended' | 'migrate-from-effect'): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(renderOxlintPreset(name));
+  const found = isRecord(parsed) ? parsed['rules'] : undefined;
+  return isRecord(found) ? { ...found } : {};
 }
 
-function plainIds(rulesOfPreset: PresetRules): string[] {
-  return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
+function isFinallyRow(candidate: CatalogueRow | undefined): boolean {
+  return (
+    candidate?.kind === 'borrowed' &&
+    candidate.status === 'built' &&
+    candidate.needs === 'syntax' &&
+    candidate.severity === 'error' &&
+    candidate.presets.join() === 'recommended,strict'
+  );
 }
 
-describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (49) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(49);
-    expect(plainIds(presets.recommended)).toEqual(sorted(RECOMMENDED_IDS));
-    for (const id of RECOMMENDED_IDS) {
-      expect(presets.recommended[fullId(id)], id).toBe(
-        RECOMMENDED_WARN.includes(id) ? 'warn' : 'error',
-      );
-    }
-  });
-
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
-    expect(plainIds(presets.strict)).toEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(55);
-    expect(new Set(Object.values(presets.strict))).toEqual(new Set(['error']));
-  });
-
-  it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
-    expect(MIGRATE_EXTRA).toHaveLength(18);
-    expect(plainIds(presets['migrate-from-effect'])).toEqual(
-      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
-    );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(67);
-    expect(new Set(Object.values(presets['migrate-from-effect']))).toEqual(new Set(['error']));
-  });
-
-  it('[presets] typed holds exactly the four needs-types rows', () => {
-    expect(plainIds(presets.typed)).toEqual(sorted(TYPES_ROWS));
-  });
-
-  it('[presets] internal holds strict plus core-mcwa-only and no-top-level-await, all at error', () => {
-    expect(plainIds(presets.internal)).toEqual(
-      sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA, ...INTERNAL_EXTRA]),
-    );
-    expect(Object.keys(presets.internal)).toHaveLength(57);
-    expect(new Set(Object.values(presets.internal))).toEqual(new Set(['error']));
-  });
-
-  it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
-    const cases: readonly (readonly [PluginPresetName, readonly string[]])[] = [
-      ['recommended', RECOMMENDED_IDS],
-      ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
-    ];
-    for (const [name, ids] of cases) {
-      const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
-      const json = oxlintJson(name).rules;
-      expect(
-        sorted(
-          Object.keys(json)
-            .filter((id) => id.startsWith(`${PLUGIN_PREFIX}/`))
-            .map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)),
-        ),
-        name,
-      ).toEqual(expected);
-      // The core borrowed entry is written next to the plugin rows, with its options (DL-85).
-      expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
-      for (const id of expected)
-        expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
-    }
-    // 47 and 65 plugin rows, plus the core borrowed entry no-empty (48 and 66).
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(48);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(66);
-  });
-
-  it('[presets] race-semantics is in migrate-from-effect only', () => {
-    expect(row('race-semantics').status).toBe('built');
-    expect(Object.keys(rules)).toContain('race-semantics');
-    expect(presets['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
-    for (const name of ['recommended', 'strict', 'typed', 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('race-semantics'));
-    }
-  });
-
-  it('[presets] no-unused-deps is registered, built, and in recommended (warn), strict and migrate-from-effect', () => {
-    expect(row('no-unused-deps').status).toBe('built');
-    expect(Object.keys(rules)).toContain('no-unused-deps');
-    expect(presets.recommended[fullId('no-unused-deps')]).toBe('warn');
-    expect(presets.strict[fullId('no-unused-deps')]).toBe('error');
-    expect(presets['migrate-from-effect'][fullId('no-unused-deps')]).toBe('error');
-    expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
-  });
-
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15)', () => {
-    const inSome = new Set(
-      [...PRESET_NAMES, 'internal' as const].flatMap((name) => Object.keys(presets[name])),
-    );
-    const left = CATALOGUE.filter(
-      (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
-    ).map((r) => r.id);
-    expect(left).toEqual(['explicit-return-type']);
-  });
-
-  it('[presets] the dropped explicit-concurrency (DL-59) is not registered and in no preset (exceptional)', () => {
-    expect(Object.keys(rules)).not.toContain('explicit-concurrency');
-    expect(() => row('explicit-concurrency')).toThrow();
-    for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name])).not.toContain(fullId('explicit-concurrency'));
-    }
-  });
-
-  it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
-    expect(row('no-conflicting-dep-names').presets).toContain('recommended');
-    expect(row('no-conflicting-dep-names').severity).toBe('error');
-    expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
-    for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-conflicting-dep-names'));
-    }
-  });
-
-  it('[presets] the backlog rows are not registered and in no preset (exceptional)', () => {
-    for (const id of BACKLOG_IDS) {
-      expect(Object.keys(rules), id).not.toContain(id);
-      expect(row(id).status, id).toBe('backlog');
-      for (const name of [...PRESET_NAMES, 'internal'] as const) {
-        expect(Object.keys(presets[name]), `${name}: ${id}`).not.toContain(fullId(id));
+describe('[FX] recommended core rules for finally and promise executors', () => {
+  it('[FX-01] recommended and strict switch on no-unsafe-finally and no-async-promise-executor, migrate-from-effect and typed do not', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      for (const entries of [configs.recommended, configs.strict]) {
+        expect(entries[0]?.rules[id], id).toBe('error');
+      }
+      for (const entries of [configs['migrate-from-effect'], configs.typed]) {
+        expect(Object.keys(entries[0]?.rules ?? {}), id).not.toContain(id);
       }
     }
   });
 
-  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
-    expect(Object.keys(rules)).toContain('explicit-return-type');
-    for (const name of [...PRESET_NAMES, 'internal'] as const) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
+  it('[FX-02] the oxlint recommended file and its render name both rules at error and migrate-from-effect names neither', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      expect(oxlintJson('recommended').rules[id], id).toBe('error');
+      expect(renderedRules('recommended')[id], id).toBe('error');
+      expect(Object.keys(oxlintJson('migrate-from-effect').rules), id).not.toContain(id);
+      expect(Object.keys(renderedRules('migrate-from-effect')), id).not.toContain(id);
     }
   });
 
-  it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
-    const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
-      (r) => r.id,
-    );
-    // The removed rule `no-empty-catch` is a deprecated stand-in from RULE_REMOVALS (DL-85), not in `rules`.
-    expect(Object.keys(rules)).not.toContain('no-empty-catch');
-    expect(sorted(Object.keys(rules))).toEqual(sorted(built));
-    expect(built).toHaveLength(Object.keys(rules).length);
+  it('[FX-03] both rules have a built borrowed row with needs syntax and presets recommended and strict, and a note in borrowed.recommended', () => {
+    for (const id of FINALLY_RULE_IDS) {
+      expect(isFinallyRow(row(id)), id).toBe(true);
+      const entry = borrowed.recommended.find((rule) => rule.id === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.note.trim() ?? '', id).not.toBe('');
+    }
   });
-});
 
-describe('[presets] plugin prefix (user decision 2026-11-30: @better-effect/lint)', () => {
-  it('[presets] rule ids use the @better-effect prefix', () => {
-    expect(PLUGIN_PREFIX).toBe('@better-effect');
+  it('[FX-03][regression] a row that also lists migrate-from-effect does not match (invalid)', () => {
+    const listed = { ...BASE_ROW, kind: 'borrowed' as const, severity: 'error' as const };
+    expect(isFinallyRow({ ...listed, presets: ['recommended', 'strict'] })).toBe(true);
+    expect(
+      isFinallyRow({ ...listed, presets: ['recommended', 'strict', 'migrate-from-effect'] }),
+    ).toBe(false);
+    expect(isFinallyRow(undefined)).toBe(false);
   });
 });

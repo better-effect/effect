@@ -1,64 +1,3 @@
-/*
-# T-1403: the codemod converts generators over a pipeline operand and the output type-checks
-
-Why: after the multi-pass codemod, `yield* pipe(C, Effect.map(f))` ended as `op<{ errors: ErrorOf<ReturnType<typeof pipe>>; ... }>` with the `pipe` import still in the file, so tsc failed on both. "Type-checks" means `tsc --noEmit -p tsconfig.json` prints nothing and exits 0.
-
-Feature: a generator over a pipeline operand is converted after the pipe rule has unfolded it
-
-  Background:
-    Given a real project in a temp directory with a strict tsconfig and the workspace packages linked
-    And the real plugin and real ports
-
-  # valid
-  Scenario: pipe(Cache.make(...), Effect.map(f)) in a generator becomes a module-level memo like the method form
-    Given one generator with `yield* pipe(Cache.make(...), Effect.map(f))` and one with `yield* Cache.make(...).pipe(Effect.map(f))`
-    When the codemod runs
-    Then each mapped value is declared at module level as `const <name> = ((cache) => ...)(memo(`
-    And the output has no `pipe`, no `typeof pipe` and no import from 'effect'
-    And the op specs name the mapped function (`ErrorOf<ReturnType<typeof <name>>>`)
-    And the output type-checks
-    And a second run changes nothing
-
-  # valid
-  Scenario: pipelines over an op are unfolded into the op body and leave no pipe import
-    Given generators with `yield* pipe(job, Effect.map(f))`, `yield* job.pipe(Effect.map(f))` and a two-step pipeline of each form, over an infallible `job`
-    When the codemod runs
-    Then each body reads `await use(map(...))`
-    And the output has no `pipe` and no import from 'effect'
-    And the output type-checks
-    And a second run changes nothing
-
-  # valid
-  Scenario: a pipeline that recovers by a named handler is typed from the handler
-    Given `yield* pipe(fanOut(e), Effect.catchTag('Boom', onBoom))` and the method form
-    When the codemod runs
-    Then the op spec has the `Exclude<ErrorOf<...>, { readonly name: 'Boom' }>` and `ErrorOf<ReturnType<typeof onBoom>>` entries
-    And the output has no `typeof pipe` and the output type-checks
-    And a second run changes nothing
-
-  # invalid
-  Scenario: a pipeline over an own function is left for the user
-    Given `yield* pipe(job, mine)` and `yield* job.pipe(mine)` for an own function `mine`
-    When the codemod runs
-    Then the generators are left as written
-    And the residual lists a `migrate-gen` `fallbackYield` site for each, and a `migrate-pipe` `manualPipeArg` for the data-first one
-    And a second run changes nothing
-
-  # valid
-  Scenario: a fallible operand declares its error for Effect.map and the output type-checks
-    Given `yield* pipe(job, Effect.map(f))` for a `job` that fails with `Error`
-    When the codemod runs
-    Then the output has no `pipe` and no `typeof pipe`
-    And the op spec declares the error of `job` and tsc reports nothing (T-1417)
-
-  # exceptional
-  Scenario: a flatMap with a path callback does not break the run
-    Given `yield* Effect.flatMap(load(1), handler)` with `handler` an identifier
-    When the codemod runs
-    Then the run reports no error and writes no `typeof flatMap`
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -118,7 +57,10 @@ const RECOVERED = [
   'export class Boom {',
   "  readonly name = 'Boom';",
   '}',
-  'declare const fanOut: (e: string) => Op<number, Boom, { fan: { go: number } }>;',
+  'export class Missing {',
+  "  readonly name = 'Missing';",
+  '}',
+  'declare const fanOut: (e: string) => Op<number, Boom | Missing, { fan: { go: number } }>;',
   'declare const onBoom: (e: Boom) => Op<number>;',
   'export const data = (e: string) =>',
   '  Effect.gen(function* () {',
@@ -177,7 +119,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -190,14 +132,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The output type-checks and a second run over it changes nothing. */
 async function expectCleanAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');
@@ -205,14 +145,12 @@ async function expectCleanAndStable(dir: string, file: string, text: string): Pr
   await expectStable(dir, file, text);
 }
 
-/** No trace of the `pipe` function, of a type query on it or of the `effect` module is left. */
 function expectNoPipe(text: string): void {
   expect(text).not.toMatch(/\bpipe\b/);
   expect(text).not.toContain('typeof pipe');
   expect(text).not.toContain("from 'effect'");
 }
 
-/** The sites the run left for the user, as `rule:messageId`. */
 function residualOf(result: CodemodResult): string[] {
   return result.residual.map((site) => `${site.rule}:${site.messageId}`);
 }
@@ -236,7 +174,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     await expectCleanAndStable(dir, 'src/ops.ts', text);
   }, 120_000);
 
-  it('[T-1403] a pipeline that recovers by a named handler is typed from the handler', async () => {
+  it('[T-1403] [regression] a pipeline that recovers by a named handler is typed from the handler', async () => {
     const { dir, text } = await migrate('src/recovered.ts', RECOVERED);
     expect(
       text.match(/Exclude<ErrorOf<ReturnType<typeof fanOut>>, \{ readonly name: 'Boom' \}>/g),
@@ -252,7 +190,7 @@ describe('codemod over generators that yield a pipeline (T-1403)', () => {
     expect(text).toContain('yield* job.pipe(mine)');
     expect(text).not.toContain('typeof pipe');
     expect(text).not.toContain('op(');
-    expect(residualOf(result).sort()).toEqual([
+    expect(residualOf(result).toSorted()).toStrictEqual([
       'migrate-gen:fallbackYield',
       'migrate-gen:fallbackYield',
       'migrate-imports:fallbackModule',

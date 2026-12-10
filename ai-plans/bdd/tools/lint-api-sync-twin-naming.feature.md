@@ -1,0 +1,166 @@
+Feature: lint:api/sync-twin-naming: a non-waiting twin takes the try prefix, never a Sync suffix, and does not return a promise (PC-031, PC-027)
+  The rule reads what the published packages expose and checks the names of everything a consumer can call.
+  1. Each entry of the public view is read; an entry without a source file or a module is passed over.
+  2. Every export of an entry is taken under its public name, with re-exports followed to their target. An export is a value unless a step of its alias chain is type-only.
+  3. A value export that is a function or a variable is a callable under its own name when its type, without null and undefined, can be called.
+  4. Members are read one level deep: instance members of an interface, class or type alias (type-only exports too), public static members of a class exported as a value, inherited ones included, and members of the object in a variable exported as a value, with null and undefined removed from its type. A member is a callable named "<export>.<member>" when it is declared in our own files (not in a TypeScript default library or a node_modules folder), is not private, protected or "#", and its type, without null and undefined, can be called. Its raw name is the declared property name.
+  5. One declaration under one public name is listed once; two public names of one declaration are two callables.
+  6. Each callable has the file of its declaration, relative to the root, and the 1-based line of the declared name.
+  7. A raw name that ends in "Sync" after at least one character is a finding. Otherwise a raw name that is "try" followed by a capital or a digit is a finding when a call signature returns a thenable: a type that, itself or in a member of its union, has a "then" property whose type, or a member of whose union, can be called. any and unknown are not thenable. A callable gets at most one finding.
+  8. The message of a Sync name proposes the try name: the name without "Sync", with "try" put in front and the next letter in capitals unless the prefix is already there. The message of a waiting try name says that it returns a promise. Both name PC-031.
+
+  Unless a step says otherwise, a temporary root holds the repository's tsconfig.base.json and a package "demo" with the export shape of a real package, and a Given line is a line of packages/demo/src/index.ts. "The rule runs" means the check of the root with this rule only, and every finding has the rule "sync-twin-naming". "The callable names" are the names the rule lists for the same root.
+
+  Scenario: [TW-01] a function whose name ends in Sync is a finding (invalid)
+    Given src/index.ts line 1 is "export function readSync(path: string): string { return path; }"
+    When the rule runs
+    Then there is exactly one finding, with the rule "sync-twin-naming", the file "packages/demo/src/index.ts", line 1 and the name "readSync"
+    And its message contains "tryRead" and "PC-031"
+    And the finding prints starting with "packages/demo/src/index.ts:1: lint:api/sync-twin-naming readSync:"
+
+  Scenario: [TW-02] a function-typed constant whose name ends in Sync is a finding (invalid)
+    Given src/index.ts line 1 is "export const flushSync = (): void => {};"
+    When the rule runs
+    Then the finding names are exactly "flushSync"
+    And its message contains "tryFlush"
+
+  Scenario: [TW-03] members whose names end in Sync are findings (invalid)
+    Given src/index.ts line 1 is "export interface Channel<T> { closeSync(): void; drainSync?: () => readonly T[] }"
+    And line 2 is "export declare class Pool { releaseSync(): void }"
+    When the rule runs
+    Then the finding names are exactly "Channel.closeSync", "Channel.drainSync" and "Pool.releaseSync"
+    And their messages contain "tryClose", "tryDrain" and "tryRelease" in this order
+
+  Scenario: [TW-04] a try member that returns a promise is a finding (invalid)
+    Given src/index.ts line 1 is "export interface Mailbox { tryLater(): Promise<boolean> }"
+    When the rule runs
+    Then the finding names are exactly "Mailbox.tryLater"
+    And its message contains "returns a promise" and "PC-031"
+
+  Scenario: [TW-05] a thenable result and a union that holds a promise are findings (invalid)
+    Given src/index.ts line 1 is "export interface Mailbox { tryThen(): PromiseLike<number | undefined>; tryEither(): boolean | Promise<boolean> }"
+    When the rule runs
+    Then the finding names are exactly "Mailbox.tryThen" and "Mailbox.tryEither"
+
+  Scenario: [TW-06] an overloaded try function with a waiting overload gets one finding (invalid)
+    Given src/index.ts line 1 is "export function tryMaybe(input: string): boolean;"
+    And line 2 is "export function tryMaybe(input: number): Promise<boolean>;"
+    And line 3 is "export function tryMaybe(input: string | number): boolean | Promise<boolean> { return typeof input === 'string' || Promise.resolve(true); }"
+    When the rule runs
+    Then the finding names are exactly "tryMaybe"
+
+  Scenario: [TW-07] try twins that return at once pass (valid)
+    Given src/index.ts line 1 is "export interface Permit { release(): void }"
+    And line 2 is "export interface Channel<T> { trySend(value: T): boolean; tryReceive(): T | undefined; tryReceiveAll(options?: { readonly max?: number }): readonly T[] }"
+    And line 3 is "export interface Semaphore { tryAcquire(): Permit | undefined }"
+    When the rule runs
+    Then there is no finding
+    And the callable names contain "Channel.trySend", "Channel.tryReceive", "Channel.tryReceiveAll" and "Semaphore.tryAcquire"
+
+  Scenario: [TW-08] names that only look like a twin pass (valid)
+    Given src/index.ts line 1 is "export interface Jobs { retry(): Promise<void>; retryIf?: (value: number) => boolean; trial(): Promise<void>; tryhard(): Promise<void>; syncState(): Promise<void>; entry(): Promise<void>; tryRaw(): unknown; resync(): void; async(): void }"
+    When the rule runs
+    Then there is no finding
+    And the callable names contain "Jobs.retry", "Jobs.retryIf", "Jobs.trial", "Jobs.tryhard", "Jobs.syncState", "Jobs.entry", "Jobs.tryRaw", "Jobs.resync" and "Jobs.async"
+
+  Scenario: [TW-09] things that cannot be called are not checked (valid)
+    Given src/index.ts line 1 is "export interface Flags { readonly trySomething: boolean; readonly lastSync: number }"
+    And line 2 is "export type Sync = 'on' | 'off';"
+    And line 3 is "export const tryCount = 3;"
+    And line 4 is "export declare class ReadSync {}"
+    When the rule runs
+    Then there is no finding
+    And no callable name is "Flags.trySomething", "Flags.lastSync", "tryCount", "Sync" or "ReadSync"
+
+  Scenario: [TW-10] members declared in an installed package or in the TypeScript library are not ours (exceptional)
+    Given the package "demo" has the file node_modules/fake-host/package.json with the text
+      """
+      {"name":"fake-host","types":"./index.d.ts"}
+      """
+    And the file node_modules/fake-host/index.d.ts with the line "export interface HostFs { readSync(): string; tryOpen(): Promise<void> }"
+    And src/index.ts line 1 is "import type { HostFs } from 'fake-host';"
+    And line 2 is "export interface MirroredFs extends HostFs {}"
+    And line 3 is "export interface OwnFs extends HostFs { writeSync(): void }"
+    And line 4 is "export type Label = string;"
+    When the rule runs
+    Then the finding names are exactly "OwnFs.writeSync"
+    And no callable name starts with "MirroredFs." or "Label."
+
+  Scenario: [TW-11] the repository passes, and the rule has seen its callables (valid)
+    Given the repository at the head of the branch
+    When the check runs on the repository with this rule only
+    Then the formatted findings are an empty list
+    And there are at least 100 callable names
+    And they contain "run", "retry", "memo", "fakeClock", "wire", "airlock" and "Scope.spawn"
+
+  Scenario: [TW-12] the rule is registered with the runner (valid)
+    Given the default rules of the runner
+    When they are read
+    Then they contain this rule
+    And the id of the rule is "sync-twin-naming"
+
+  Scenario: [TW-13] public static members of a class are checked, hidden members are not (invalid and valid)
+    Given src/index.ts holds the lines
+      """
+      class Base {
+        static closeSync(): void {}
+      }
+      export class Vault extends Base {
+        private releaseSync(): void {}
+        protected tryOpen(): Promise<void> { return Promise.resolve(); }
+        #flushSync(): void {}
+        private static dropSync(): void {}
+        protected static tryDrop(): Promise<void> { return Promise.resolve(); }
+        static #purgeSync(): void {}
+        private hideSync = (): void => {};
+        static readSync(): void {}
+        static tryLoad(): Promise<void> { return Promise.resolve(); }
+        static wipeSync: () => void = () => {};
+        use(): void { this.#flushSync(); Vault.#purgeSync(); }
+      }
+      """
+    When the rule runs
+    Then the finding names are exactly "Vault.closeSync", "Vault.readSync", "Vault.tryLoad" and "Vault.wipeSync"
+    And no callable name contains "releaseSync", "tryOpen", "flushSync", "dropSync", "tryDrop", "purgeSync" or "hideSync"
+
+  Scenario: [TW-14] every public name is judged on its own, and a type-only export is not callable (invalid and valid)
+    Given the package "demo" exports "." from src/index.ts and "./extra" from src/extra.ts
+    And src/factory.ts line 1 is "export function openSync(path: string): Promise<boolean> { return Promise.resolve(path !== ''); }"
+    And its line 2 is "export class Pool { releaseSync(): void {}"
+    And its line 3 is "  static drainSync(): void {} }"
+    And src/mid.ts line 1 is "export type { openSync as shutSync } from './factory.ts';"
+    And src/index.ts line 1 is "export type { openSync, Pool } from './factory.ts';"
+    And its line 2 is "export { openSync as start, openSync as tryStart } from './factory.ts';"
+    And its line 3 is "export { shutSync } from './mid.ts';"
+    And src/extra.ts line 1 is "export { openSync as tryStart } from './factory.ts';"
+    When the rule runs
+    Then the finding names are exactly "tryStart" and "Pool.releaseSync"
+    And the sorted callable names are exactly "Pool.releaseSync", "start" and "tryStart"
+
+  Scenario: [TW-15] the suffix and the prefix are read from the raw name (invalid and valid)
+    Given src/index.ts line 1 is "export function parseURLSync(text: string): string { return text; }"
+    And line 2 is "export function tryReadSync(): void {}"
+    And line 3 is "export function Sync(): void {}"
+    And line 4 is "export interface Keys { 'file.Sync'(): void; 'Sync'(): void }"
+    When the rule runs
+    Then the finding names are exactly "parseURLSync", "tryReadSync" and "Keys.file.Sync"
+    And the message of "parseURLSync" contains "tryParseURL"
+    And the message of "tryReadSync" contains "tryRead" and not "tryTryRead"
+    And the callable names contain "Sync" and "Keys.Sync"
+
+  Scenario: [TW-16] members of exported objects are checked (invalid and valid)
+    Given src/index.ts line 1 is "export const Files = { readSync: (): string => '', tryOpen: async (): Promise<void> => {}, trySize: (): number => 1, limit: 3 };"
+    And line 2 is "interface Hidden { flushSync(): void }"
+    And line 3 is "export declare const shared: Hidden; export declare const maybe: Hidden | undefined;"
+    And line 4 is "export const NAMES: readonly string[] = [];"
+    And line 5 is "export const table: Readonly<Record<string, () => void>> = {};"
+    When the rule runs
+    Then the finding names are exactly "Files.readSync", "Files.tryOpen", "shared.flushSync" and "maybe.flushSync"
+    And the sorted callable names are exactly "Files.readSync", "Files.tryOpen", "Files.trySize", "maybe.flushSync" and "shared.flushSync"
+
+  Scenario: [TW-17] a callable or a result that may be null or absent is still checked (invalid and valid)
+    Given src/index.ts line 1 is "export declare const tryStart: (() => Promise<boolean>) | null;"
+    And line 2 is "export interface Loader { tryLoad?: (() => Promise<void>) | null; trySize: (() => number) | null; tryPeek(): Promise<void> | null; tryOpen(): { then?: PromiseLike<string>['then'] }; tryMixed(): { then: PromiseLike<string>['then'] | false }; tryLabel(): { then?: string }; tryFlag(): { then: string | false } }"
+    When the rule runs
+    Then the finding names are exactly "tryStart", "Loader.tryLoad", "Loader.tryPeek", "Loader.tryOpen" and "Loader.tryMixed"
+    And the sorted callable names are exactly "Loader.tryFlag", "Loader.tryLabel", "Loader.tryLoad", "Loader.tryMixed", "Loader.tryOpen", "Loader.tryPeek", "Loader.trySize" and "tryStart"

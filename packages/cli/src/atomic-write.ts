@@ -1,13 +1,37 @@
+import { causeOf, panic } from '@better-effect/core';
+import { randomUUID } from 'node:crypto';
+import { attempt } from './airlocks/attempt.ts';
 import type { Ports } from './ports.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-/** Replaces `path` through a temp file and a rename; the temp file is removed when a step fails. */
+export const ATOMIC_TEMP_SUFFIX = '.be-tmp-';
+
+export function incompleteFileError(
+  path: string,
+  cause: unknown,
+  removal: unknown,
+): AggregateError {
+  return new AggregateError(
+    [cause, removal],
+    `${errorMessage(cause)}; the incomplete file ${path} could not be removed: ${errorMessage(removal)}; delete it by hand`,
+  );
+}
+
 export async function writeAtomic(ports: Ports, path: string, content: string): Promise<void> {
-  const temp = `${path}.be-tmp`;
-  try {
-    await ports.fs.writeText(temp, content);
-    await ports.fs.rename(temp, path);
-  } catch (cause) {
-    await ports.fs.remove(temp).catch(() => undefined);
-    throw cause;
-  }
+  const { fs } = ports;
+  const hasCreate = fs.createText !== undefined;
+  const temp = `${path}${ATOMIC_TEMP_SUFFIX}${randomUUID()}`;
+  const created = await attempt(async () =>
+    fs.createText === undefined ? fs.writeText(temp, content) : fs.createText(temp, content),
+  );
+  if (created.kind !== 'ok' && hasCreate) return panic(causeOf(created));
+  const renamed =
+    created.kind === 'ok' ? await attempt(async () => fs.rename(temp, path)) : created;
+  if (renamed.kind === 'ok') return;
+  const removed = await attempt(async () => fs.remove(temp));
+  return panic(
+    removed.kind === 'ok'
+      ? causeOf(renamed)
+      : incompleteFileError(temp, causeOf(renamed), causeOf(removed)),
+  );
 }

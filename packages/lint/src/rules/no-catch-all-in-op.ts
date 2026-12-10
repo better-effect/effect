@@ -34,6 +34,34 @@ function catchCallback(call: NodeRecord): NodeRecord | undefined {
   return isFunction ? callback : undefined;
 }
 
+/** The `fail` access of the op body that directly encloses `node`, or undefined. */
+function failAccessAt(node: NodeRecord, names: CoreNames): ReturnType<typeof contextAccessOf> {
+  const body = opBodyAt(node, names);
+  return body === undefined || enclosingFunction(node) !== body
+    ? undefined
+    : contextAccessOf(body, 'fail');
+}
+
+function nameOfParam(param: unknown): string | undefined {
+  return isRecord(param) && param['type'] === 'Identifier' ? String(param['name']) : undefined;
+}
+
+export function reportedCatchClause(clause: NodeRecord, names: CoreNames): boolean {
+  const access = failAccessAt(clause, names);
+  if (access === undefined || !endsWithReturnedFail(clause['body'], access)) return false;
+  return !narrowsCaught(clause['body'], nameOfParam(clause['param']));
+}
+
+export function reportedCatchCall(call: NodeRecord, names: CoreNames): boolean {
+  const callback = catchCallback(call);
+  if (catchProperty(call) === undefined || callback === undefined) return false;
+  const access = failAccessAt(call, names);
+  if (access === undefined || !bodyYieldsFail(callback['body'], access)) return false;
+  const params = callback['params'];
+  const first: unknown = Array.isArray(params) ? params[0] : undefined;
+  return !narrowsCaught(callback['body'], nameOfParam(first));
+}
+
 /** Reports a catch inside an op body that turns every caught error into `return fail(...)`; suggests narrowing by `name`. */
 export const noCatchAllInOpRule: YagniRule = defineYagniRule({
   name: 'no-catch-all-in-op',
@@ -48,26 +76,13 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
   createOnce: (context) => {
     let names: CoreNames = new Map();
 
-    /** The `fail` access of the op body that directly encloses `node`, or undefined. */
-    const failAccessAt = (node: NodeRecord): ReturnType<typeof contextAccessOf> => {
-      const body = opBodyAt(node, names);
-      return body === undefined || enclosingFunction(node) !== body
-        ? undefined
-        : contextAccessOf(body, 'fail');
-    };
-
-    const nameOfParam = (param: unknown): string | undefined =>
-      isRecord(param) && param['type'] === 'Identifier' ? String(param['name']) : undefined;
-
     return {
       Program(program: Node): void {
         names = coreNames(program);
       },
       CatchClause(node: Node): void {
         const clause = asRecord(node);
-        const access = failAccessAt(clause);
-        if (access === undefined || !endsWithReturnedFail(clause['body'], access)) return;
-        if (narrowsCaught(clause['body'], nameOfParam(clause['param']))) return;
+        if (!reportedCatchClause(clause, names)) return;
         const param = clause['param'] === null ? undefined : clause['param'];
         const suggestion = narrowByName(context.sourceCode, {
           block: clause['body'],
@@ -84,12 +99,11 @@ export const noCatchAllInOpRule: YagniRule = defineYagniRule({
         const call = asRecord(node);
         const property = catchProperty(call);
         const callback = catchCallback(call);
-        if (property === undefined || callback === undefined) return;
-        const access = failAccessAt(call);
-        if (access === undefined || !bodyYieldsFail(callback['body'], access)) return;
+        if (property === undefined || callback === undefined || !reportedCatchCall(call, names)) {
+          return;
+        }
         const params = callback['params'];
         const first: unknown = Array.isArray(params) ? params[0] : undefined;
-        if (narrowsCaught(callback['body'], nameOfParam(first))) return;
         const suggestion =
           first === undefined
             ? undefined

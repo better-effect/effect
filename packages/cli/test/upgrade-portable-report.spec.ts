@@ -1,95 +1,3 @@
-/*
-BDD: ai-plans/bdd/cli/upgrade-portable-report.feature.md (copied here; the spec is generated from it)
-
-Feature: the upgrade writes no absolute local path into the files it produces
-  As a developer who commits be-migration/ to a shared repository
-  I want report.json, report.md and upgrade.json to hold only project-relative paths
-  So that the commit does not leak my user name or machine layout, and the same run gives the same text on every machine
-
-  Background:
-    Given a project in a directory whose name holds a personal marker ("jane-doe-home")
-    And the stages see the real absolute path, because they need it to read and write files
-
-  @T-1418
-  Scenario: a project at the git root records "." as its root
-    Given the project directory holds the .git entry
-    When upgrade runs
-    Then report.json project.root is "."
-
-  @T-1418
-  Scenario: a project nested in a git repository records its path from the git root
-    Given the git root is two levels above the project ("repo", project "lambda/router")
-    When upgrade runs
-    Then report.json project.root is "lambda/router", with "/" separators
-
-  @T-1418
-  Scenario: a project outside any git repository records "."
-    Given no directory above the project holds a .git entry
-    When upgrade runs
-    Then report.json project.root is "."
-
-  @T-1418
-  Scenario: no written file holds the absolute project path or the marker
-    Given a check finding, a stage failure note and a tool message that quote absolute paths of the project, of its parent and of the home directory, and a formatter that fails naming a report file
-    When upgrade runs
-    Then no file under the report directory contains the absolute project path, the absolute parent path, the real temp directory path or the marker
-    And the quoted messages are still there, with the project path made relative
-
-  @T-1418
-  Scenario: the --deps-from directory is written relative to the project
-    Given --deps-from names an absolute directory below the project, and a second run names the same directory as a relative path
-    When upgrade runs in each
-    Then no written file holds the absolute directory, and the config hash is the same in both
-
-  @T-1418
-  Scenario: the before worktree path of the harness is not written
-    Given the harness is on and its result quotes the before and the after worktree paths
-    When upgrade runs
-    Then report.json and upgrade.json hold neither path, and not the random worktree name
-
-  @T-1418
-  Scenario: the same project in two different directories gives the same files
-    Given the same project content under two differently named parent directories
-    When upgrade runs in each
-    Then report.json, report.md and upgrade.json are identical byte for byte, config hash included
-
-  @T-1418
-  Scenario: a second run writes the same text
-    Given a finished upgrade of a project and a fixed clock
-    When upgrade runs again
-    Then report.json, report.md and upgrade.json are byte-identical to the first run
-
-  @T-1418
-  Scenario: a failing stage keeps its message with the path made relative
-    Given a stage that throws an error naming "<project>/airlocks/x.ts"
-    When upgrade runs
-    Then the exit code is 7 and upgrade.json notes the message with "airlocks/x.ts" and without the project path
-
-  @T-1418
-  Scenario: the stages still get the absolute project root
-    When upgrade runs
-    Then the codemod stage gets the absolute project directory as cwd
-
-  @T-1418
-  Scenario: a sibling directory that only starts like the project name is not taken for the project
-    Given a message that names "<project>-other/file.ts"
-    When upgrade runs
-    Then the message is written as "../proj-other/file.ts", relative to the project
-
-  @T-1418
-  Scenario: a report written to a custom report directory is relative too
-    Given --report-dir out/rep
-    When upgrade runs
-    Then out/rep/report.json project.root is "." and holds no absolute path
-
-  @T-1418
-  Scenario: the site rows and the mapping hash do not change
-    Given a codemod that rewrote one site
-    When upgrade runs
-    Then report.json lists that site with its file, line and outcome, and the same tool.mappingsHash as before
-
-Unit tests are generated from this BDD description.
-*/
 import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -109,7 +17,7 @@ const MARKER = 'jane-doe-home';
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const FILES: Readonly<Record<string, string>> = {
@@ -122,11 +30,8 @@ const FILES: Readonly<Record<string, string>> = {
 type Layout = 'root' | 'nested' | 'none';
 
 interface Place {
-  /** Temp directory as `mkdtemp` made it. */
   readonly top: string;
-  /** Its resolved path (macOS `/var` is `/private/var`). */
   readonly realTop: string;
-  /** The parent of the repo or project; its name is the personal marker. */
   readonly base: string;
   readonly project: string;
 }
@@ -172,24 +77,24 @@ interface StubChoices {
 
 function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
   return {
-    codemod: (options) => {
+    codemod: async (options) => {
       choices.cwds?.push(options.cwd);
       return Promise.resolve(choices.codemod ?? CODEMOD_OK);
     },
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    generate: () =>
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    generate: async () =>
       choices.generateError === undefined
         ? Promise.resolve([])
         : Promise.reject(new Error(choices.generateError)),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: () =>
+    repair: async () =>
       Promise.resolve({
         rounds: 1,
         changedFiles: [],
@@ -197,14 +102,17 @@ function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
         unknownFailureSites: [],
         exitCode: 0,
       }),
-    check: () => Promise.resolve(checkWith(choices.findings ?? [])),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? [])),
     ...(choices.harness === undefined ? {} : { harness: choices.harness }),
   };
 }
 
 const REAL_PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -229,14 +137,23 @@ type Written = Readonly<Record<(typeof NAMES)[number], string>>;
 
 async function readReportDir(project: string, dir = 'be-migration'): Promise<Written> {
   const [json, markdown, record] = await Promise.all(
-    NAMES.map((name) => readFile(join(project, dir, name), 'utf8')),
+    NAMES.map(async (name) => readFile(join(project, dir, name), 'utf8')),
   );
   return { 'report.json': json ?? '', 'report.md': markdown ?? '', 'upgrade.json': record ?? '' };
 }
 
+function pathOf(value: unknown, ...keys: readonly string[]): unknown {
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
+}
+
 function rootOf(written: Written): string | undefined {
-  const report = JSON.parse(written['report.json']) as { project: { root?: string } };
-  return report.project.root;
+  const root = pathOf(JSON.parse(written['report.json']), 'project', 'root');
+  return typeof root === 'string' ? root : undefined;
 }
 
 async function runIn(
@@ -299,10 +216,10 @@ describe('what the written files may quote', () => {
       },
     );
     expectNoLeak(written, where);
-    const report = JSON.parse(written['report.json']) as {
-      check: { findings: { message: string }[] };
-    };
-    const message = report.check.findings[0]?.message ?? '';
+    const findings = pathOf(JSON.parse(written['report.json']), 'check', 'findings');
+    const first: unknown = Array.isArray(findings) ? findings[0] : undefined;
+    const reported = pathOf(first, 'message');
+    const message = typeof reported === 'string' ? reported : '';
     expect(message).toContain('tsc: src/index.ts(1,1): TS2307 cannot find ../shared/x.ts');
     expect(message).toContain('cache ~/.cache/x');
   });
@@ -350,6 +267,31 @@ describe('what the written files may quote', () => {
     expect(record).not.toContain(where.project);
     expect(record).not.toContain(MARKER);
   });
+
+  it('[portable-report] [regression] report.md quotes no machine path in the default and in a custom report directory', async () => {
+    for (const reportDir of ['be-migration', 'out/rep']) {
+      const where = await place('root');
+      const reason = `see ${where.project}/scripts/x.sh`;
+      const base = stubs();
+      const stages: Partial<UpgradeStages> = {
+        ...base,
+        applyDependencies: async (_project, plan) =>
+          Promise.resolve({
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+            tooling: [
+              { kind: 'script-left', file: 'package.json', name: 'build', before: 'tsc', reason },
+            ],
+          }),
+      };
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      const written = await readReportDir(where.project, reportDir);
+      expectNoLeak(written, where);
+      expect(written['report.md']).toContain('see scripts/x.sh');
+    }
+  });
 });
 
 describe('--deps-from and the config hash', () => {
@@ -371,7 +313,7 @@ describe('the same text on every machine and on every run', () => {
     const message = (where: Place): string => `at ${where.project}/src/a.ts and ${where.base}/s.ts`;
     const first = await runIn(one, {}, { findings: [message(one)] });
     const second = await runIn(two, {}, { findings: [message(two)] });
-    expect(first).toEqual(second);
+    expect(first).toStrictEqual(second);
   });
 
   it('[portable-report] a second run writes the same text', async () => {
@@ -379,7 +321,7 @@ describe('the same text on every machine and on every run', () => {
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
     expectNoLeak(first, where);
   });
 });
@@ -446,7 +388,7 @@ describe('what the stages and the harness see', () => {
   it('[portable-report] the harness quotes of the before and after worktree paths are not written', async () => {
     const w = fakeProject();
     const seen: string[] = [];
-    const harness: UpgradeStages['harness'] = (before, after) => {
+    const harness: UpgradeStages['harness'] = async (before, after) => {
       seen.push(before.path, after.path);
       return Promise.resolve(harnessQuoting(before, after));
     };
@@ -472,7 +414,7 @@ describe('what the stages and the harness see', () => {
     const w = fakeProject();
     const cwds: string[] = [];
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports);
-    expect(cwds).toEqual([FAKE_DIR]);
+    expect(cwds).toStrictEqual([FAKE_DIR]);
   });
 
   it('[portable-report] the site rows and the mapping hash do not change', async () => {
@@ -492,16 +434,20 @@ describe('what the stages and the harness see', () => {
       ],
     };
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports);
-    const report = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}') as {
-      tool: { mappingsHash: string };
-      project: { root: string };
-      files: { file: string; sites: { line: number; outcome: string; row: { id: string } }[] }[];
-    };
-    expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
-    expect(report.project.root).toBe('.');
-    const site = report.files.flatMap((file) => file.sites)[0];
-    expect(site?.row.id).toBe('Effect.runPromise');
-    expect(site?.line).toBe(2);
-    expect(site?.outcome).not.toBe('fallback');
+    const report: unknown = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}');
+    const hash = pathOf(report, 'tool', 'mappingsHash');
+    expect(typeof hash === 'string' ? hash : '').toMatch(/^[0-9a-f]{8,}$/);
+    expect(pathOf(report, 'project', 'root')).toBe('.');
+    const files = pathOf(report, 'files');
+    const sites: readonly unknown[] = Array.isArray(files)
+      ? files.flatMap((file: unknown): readonly unknown[] => {
+          const own = pathOf(file, 'sites');
+          return Array.isArray(own) ? own : [];
+        })
+      : [];
+    const site = sites[0];
+    expect(pathOf(site, 'row', 'id')).toBe('Effect.runPromise');
+    expect(pathOf(site, 'line')).toBe(2);
+    expect(pathOf(site, 'outcome')).not.toBe('fallback');
   });
 });

@@ -1,0 +1,539 @@
+#!/usr/bin/env node
+// Voice-readable chunks of the conversion bundles, for Google Docs.
+//
+// Usage (from the repository root):
+//   node ai-plans/voice.mjs [--out ai-plans/voice-bundles] [--commit <sha>] [--branch <name>] [--date YYYY-MM-DD]
+//                           [--only P] [--ids ids.json]
+//
+// --only <prefix>  write only the bundles whose id starts with the prefix (C or P).
+// --ids <file>     JSON map { "<chunk file>": "<Drive id>" } from an upload run; the
+//                  index docs then name each chunk's Drive id (run once more after the
+//                  chunks are uploaded, then upload the index docs).
+//
+// Reads docs/conversion/*.md (C and P bundles) and the rendered
+// per-module pages under docs/migration/exports/, and writes one index doc per
+// bundle plus chunk docs of at most LIMIT bytes each, and manifest.json.
+// Output is deterministic for a given commit. Plain Node ESM, no dependencies.
+// The generated docs are not committed (the output folder is gitignored).
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const LIMIT = 28_000;
+const PIECE_BUDGET = LIMIT - 2_500;
+const TITLE_MAX = 240;
+const REPO = 'better-effect/effect';
+const CONVERSION_DIR = 'docs/conversion';
+const EXPORTS_DIR = 'docs/migration/exports';
+
+const RANK = {
+  core: 0,
+  package: 0,
+  'new-in-be': 0,
+  open: 1,
+  tooling: 1,
+  recipe: 2,
+  standard: 3,
+  platform: 3,
+  'not-needed': 4,
+  'out-of-scope': 5,
+};
+
+// ---------------------------------------------------------------- arguments
+
+const parseArgs = (argv) => {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const key = a.slice(2);
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) args[key] = true;
+      else {
+        args[key] = next;
+        i += 1;
+      }
+    }
+  }
+  return args;
+};
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+
+const args = parseArgs(process.argv.slice(2));
+const OUT = typeof args.out === 'string' ? args.out : 'ai-plans/voice-bundles';
+const COMMIT = typeof args.commit === 'string' ? args.commit : git('rev-parse', '--short=7', 'HEAD');
+const BRANCH = typeof args.branch === 'string' ? args.branch : git('rev-parse', '--abbrev-ref', 'HEAD');
+const ONLY = typeof args.only === 'string' ? args.only : '';
+const IDS = typeof args.ids === 'string' ? JSON.parse(readFileSync(args.ids, 'utf8')) : {};
+const DATE = typeof args.date === 'string' ? args.date : git('show', '-s', '--format=%cs', COMMIT);
+
+// ---------------------------------------------------------------- helpers
+
+const bytes = (s) => Buffer.byteLength(s, 'utf8');
+const kb = (n) => `${(n / 1000).toFixed(1)} kB`;
+const pad2 = (n) => String(n).padStart(2, '0');
+const stripLinks = (s) => s.replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1');
+const byName = (a, b) => a.localeCompare(b, 'en');
+
+// Recursive walk; entries of each folder in name order, a folder's files
+// come right where the folder sorts.
+const walk = (dir, rel = '') => {
+  const out = [];
+  for (const name of readdirSync(dir).sort(byName)) {
+    const full = join(dir, name);
+    const r = rel ? `${rel}/${name}` : name;
+    if (statSync(full).isDirectory()) out.push(...walk(full, r));
+    else if (name.endsWith('.md')) out.push(r);
+  }
+  return out;
+};
+
+// Split a table row on unescaped pipes; unescape \| in the cells.
+const splitRow = (line) => {
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (c === '\\' && line[i + 1] === '|') {
+      cur += '|';
+      i += 1;
+    } else if (c === '|') {
+      cells.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  cells.push(cur);
+  return cells.slice(1, -1).map((c) => c.trim());
+};
+
+// ---------------------------------------------------------------- bundles
+
+const bundleFiles = readdirSync(CONVERSION_DIR)
+  .filter((f) => /^[CP]\d\d-.*\.md$/.test(f) && f.startsWith(ONLY))
+  .sort(byName);
+
+const bundleName = (file) => {
+  const base = file.replace(/\.md$/, '');
+  const i = base.indexOf('-');
+  return `${base.slice(0, i)} ${base.slice(i + 1)}`;
+};
+
+// Export pages grouped by the bundle they are generated from.
+const pagesByBundle = new Map();
+for (const rel of walk(EXPORTS_DIR)) {
+  if (!rel.includes('/')) continue; // README.md
+  const text = readFileSync(join(EXPORTS_DIR, rel), 'utf8');
+  const m = /\]\((?:\.\.\/)+architecture\/conversion\/([^)]+\.md)\)/.exec(text);
+  if (!m) continue;
+  const list = pagesByBundle.get(m[1]) ?? [];
+  list.push({ rel: rel.replace(/\.md$/, ''), text });
+  pagesByBundle.set(m[1], list);
+}
+
+// ---------------------------------------------------------------- export page → voice text
+
+const convertPage = (page) => {
+  const lines = page.split('\n');
+  // drop "# title", the "Generated by" line and the blank lines around them
+  let i = 0;
+  if (lines[i].startsWith('# ')) i += 1;
+  while (lines[i] === '') i += 1;
+  if (lines[i].startsWith('Generated by')) i += 1;
+  while (lines[i] === '') i += 1;
+  const pre = [];
+  for (; i < lines.length && !lines[i].startsWith('## '); i += 1) pre.push(lines[i]);
+  const sections = [];
+  for (; i < lines.length; i += 1) {
+    if (lines[i].startsWith('## ')) sections.push({ title: lines[i].slice(3), lines: [] });
+    else sections[sections.length - 1].lines.push(lines[i]);
+  }
+  const rows = [];
+  const tail = [];
+  for (const s of sections) {
+    const tableRows = s.lines.filter((l) => l.startsWith('| <a id='));
+    if (tableRows.length > 0) {
+      for (const l of tableRows) {
+        const [name, , disp, use, why, dec, guide] = splitRow(l).map(stripLinks);
+        rows.push({ name: name.replace(/<a id="[^"]*"><\/a>/, ''), disp, use, why, dec, guide });
+      }
+      continue;
+    }
+    if (s.title === 'You already have this') {
+      const intro = [];
+      for (const l of s.lines) {
+        if (l.startsWith('**') || l.startsWith('#') || l.startsWith('- ')) break;
+        intro.push(l);
+      }
+      const t = intro.filter((l) => l.trim() !== '').join('\n');
+      if (t) tail.push(`### You already have this (the row-by-row list is above)\n${t}`);
+      continue;
+    }
+    tail.push(`### ${s.title}\n${s.lines.join('\n').replace(/\n+$/, '')}`);
+  }
+  const rank = (d) => RANK[d.split(' ')[0]] ?? 9;
+  const sorted = rows
+    .map((r, n) => ({ r, n }))
+    .sort((a, b) => rank(a.r.disp) - rank(b.r.disp) || a.n - b.n)
+    .map(({ r }) => r);
+  const rowLines = sorted.map((r) => {
+    let s = `- ${r.name} — **${r.disp}**: ${r.use}`;
+    if (r.why) s += ` (${r.why})`;
+    if (r.dec) s += ` [${r.dec}]`;
+    if (r.guide) s += ` [guide: ${r.guide}]`;
+    return s;
+  });
+  const parts = [pre.join('\n').replace(/\n+$/, '')];
+  if (rowLines.length) parts.push(rowLines.join('\n'));
+  parts.push(...tail);
+  const text = parts
+    .map((p, n) => (n === (rowLines.length ? 1 : -1) ? p : stripLinks(p)))
+    .join('\n\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+  return { text, rows: rows.length };
+};
+
+// ---------------------------------------------------------------- module pieces
+
+const shortNames = (rels, base, qualified) => {
+  const counts = new Map();
+  for (const r of rels) counts.set(base(r), (counts.get(base(r)) ?? 0) + 1);
+  return rels.map((r) => ((counts.get(base(r)) ?? 0) > 1 ? qualified(r) : base(r)));
+};
+
+const stripNum = (s) => s.replace(/^\d+_/, '');
+
+// Line units of a text; a heading line stays with the line after it.
+const lineUnits = (body) => {
+  const units = [];
+  const lines = body.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].startsWith('#') && i + 1 < lines.length && lines[i + 1] !== '') {
+      units.push(`${lines[i]}\n${lines[i + 1]}`);
+      i += 1;
+    } else units.push(lines[i]);
+  }
+  return units;
+};
+
+// Heading sections of a page (a fenced code block never starts a section).
+const headingSections = (body) => {
+  const sections = [];
+  let cur = [];
+  let fence = false;
+  for (const l of body.split('\n')) {
+    if (!fence && l.startsWith('#') && cur.some((x) => x.trim() !== '')) {
+      sections.push(cur.join('\n'));
+      cur = [];
+    }
+    if (l.startsWith('```')) fence = !fence;
+    cur.push(l);
+  }
+  sections.push(cur.join('\n'));
+  return sections;
+};
+
+// Pack units into parts that fit the budget, each under its part heading.
+const packUnits = (heading, units) => {
+  const parts = [];
+  let cur = [];
+  let size = bytes(`${heading}\n\n`);
+  for (const u of units) {
+    const add = bytes(`${u}\n`);
+    if (cur.length > 0 && size + add > PIECE_BUDGET) {
+      parts.push(cur.join('\n'));
+      cur = [];
+      size = bytes(`${heading} (continued, part ${parts.length + 1})\n\n`);
+    }
+    cur.push(u);
+    size += add;
+  }
+  parts.push(cur.join('\n'));
+  return parts.map((p) => p.replace(/^\n+|\n+$/g, ''));
+};
+
+// A module over the budget is split at line boundaries.
+const splitPiece = (heading, body) => packUnits(heading, lineUnits(body));
+
+// A docs page over the budget is split at heading boundaries; a single
+// section that is still too big falls back to line boundaries.
+const splitPage = (heading, body) => {
+  const room = PIECE_BUDGET - bytes(`${heading} (continued, part 99)\n\n`);
+  const units = headingSections(body).flatMap((sec) => (bytes(`${sec}\n`) > room ? lineUnits(sec) : [sec]));
+  return packUnits(heading, units);
+};
+
+// ---------------------------------------------------------------- page bundles (P01..)
+
+const PAGES_INTRO =
+  'These are converted pages of the Effect website (docs pages, site pages or blog sections), copied from the bundle as they are. Each page says what it becomes in better-effect.';
+
+const PAGE_KIND = {
+  P01: 'docs pages (Effect 4 docs)',
+  P02: 'docs pages (Effect 4 docs)',
+  P03: 'docs pages (Effect 4 docs)',
+  P04: 'site pages (website shell)',
+  P05: 'docs pages (Effect 3 docs)',
+  P06: 'blog sections',
+};
+
+const slug = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const pageBase = (r) => r.split('/').pop().replace(/\.md$/, '').replace(/\.mdx$/, '');
+
+// One entry per docs page. A bundle with file markers has one page per
+// marker; a bundle without them (P06) has one page per "## " section, and
+// the text before the first section is the page "overview".
+const pageModules = (raw, markers, file, srcPath) => {
+  const norm = (t) => t.trim().replace(/\n{3,}/g, '\n\n');
+  if (markers.length > 0) {
+    const blocks = raw.split(/^---\n<!-- file: .* -->\n/m).slice(1);
+    const names = shortNames(markers, pageBase, (r) => {
+      const p = r.split('/');
+      return `${p[p.length - 2]}/${pageBase(r)}`;
+    });
+    // section: the first folder below the folder all pages share
+    const dirs = markers.map((r) => r.split('/').slice(0, -1));
+    let common = dirs[0].length;
+    for (const d of dirs) {
+      let k = 0;
+      while (k < common && k < d.length && d[k] === dirs[0][k]) k += 1;
+      common = k;
+    }
+    return markers.map((rel, n) => ({
+      rel,
+      name: names[n],
+      pkg: dirs[n][common] ?? '(top)',
+      src: srcPath,
+      body: norm(blocks[n]),
+      rows: 0,
+    }));
+  }
+  const sections = [];
+  let cur = { title: 'overview', lines: [] };
+  let fence = false;
+  for (const l of raw.split('\n')) {
+    if (!fence && l.startsWith('## ')) {
+      sections.push(cur);
+      cur = { title: l.slice(3), lines: [] };
+    }
+    if (l.startsWith('```')) fence = !fence;
+    cur.lines.push(l);
+  }
+  sections.push(cur);
+  const base = file.replace(/\.md$/, '');
+  return sections
+    .filter((sec) => sec.lines.some((l) => l.trim() !== ''))
+    .map((sec) => {
+      const name = slug(sec.title.replace(/\(.*?\)/g, '')) || 'section';
+      return { rel: `${base}#${name}`, name, pkg: base, src: srcPath, body: norm(sec.lines.join('\n')), rows: 0 };
+    });
+};
+
+// Parity: every page is in exactly one chunk (a split page: each part once,
+// in order), and the parts put back together give the page text.
+const checkPageParity = (id, modules, pieces, groups) => {
+  const squash = (t) => t.replace(/\s+/g, ' ').trim();
+  const placed = groups.flat();
+  if (placed.length !== pieces.length || new Set(placed).size !== pieces.length) {
+    manifest.problems.push(`${id}: ${pieces.length} page pieces, ${placed.length} placed in chunks`);
+  }
+  const rels = new Set();
+  for (const m of modules) {
+    if (rels.has(m.rel)) manifest.problems.push(`${id}: page ${m.rel} appears twice`);
+    rels.add(m.rel);
+    const own = placed.filter((p) => p.m === m);
+    const order = own.map((p) => p.part).join(',');
+    const want = Array.from({ length: own[0]?.of ?? 0 }, (_, n) => n + 1).join(',');
+    if (own.length === 0 || order !== want) manifest.problems.push(`${id}: page ${m.rel} parts ${order || 'none'}, expected ${want}`);
+    if (squash(own.map((p) => p.body).join('\n')) !== squash(m.body)) manifest.problems.push(`${id}: page ${m.rel} text differs after splitting`);
+  }
+  // pages of the bundle never go missing
+  return rels.size;
+};
+
+// ---------------------------------------------------------------- build
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+const manifest = { repo: REPO, branch: BRANCH, commit: COMMIT, commitDate: DATE, limit: LIMIT, bundles: [], chunks: [], problems: [] };
+
+for (const file of bundleFiles) {
+  const id = file.slice(0, 3);
+  const name = bundleName(file);
+  const base = file.replace(/\.md$/, '');
+  const srcPath = `${CONVERSION_DIR}/${file}`;
+  const raw = readFileSync(srcPath, 'utf8');
+  const markers = [...raw.matchAll(/^<!-- file: (.*) -->$/gm)].map((m) => m[1]);
+  const isRecipes = markers.length > 0 && markers.every((m) => m.startsWith('api/ai-docs/'));
+  const isPages = id.startsWith('P');
+
+  /** @type {{ rel: string, name: string, pkg: string, src: string, body: string, rows: number }[]} */
+  let modules;
+  if (isPages) {
+    modules = pageModules(raw, markers, file, srcPath);
+  } else if (isRecipes) {
+    const blocks = raw.split(/^---\n<!-- file: .* -->\n/m).slice(1);
+    const names = shortNames(
+      markers,
+      (r) => stripNum(r.split('/').pop().replace(/\.md$/, '')),
+      (r) => {
+        const p = r.replace(/\.md$/, '').split('/');
+        return `${stripNum(p[p.length - 2])}/${stripNum(p[p.length - 1])}`;
+      },
+    );
+    modules = markers.map((rel, n) => ({ rel, name: names[n], pkg: 'ai-docs', src: srcPath, body: blocks[n].trim().replace(/\n{3,}/g, '\n\n'), rows: 0 }));
+  } else {
+    const pages = pagesByBundle.get(file) ?? [];
+    const names = shortNames(
+      pages.map((p) => p.rel),
+      (r) => r.split('/').slice(1).join('/'),
+      (r) => r,
+    );
+    modules = pages.map((p, n) => {
+      const c = convertPage(p.text);
+      return { rel: p.rel, name: names[n], pkg: p.rel.split('/')[0], src: `${EXPORTS_DIR}/${p.rel}.md`, body: c.text, rows: c.rows };
+    });
+    if (pages.length !== markers.length) manifest.problems.push(`${id}: ${markers.length} modules in the bundle, ${pages.length} export pages`);
+  }
+
+  // pieces (a module over the budget is split into parts)
+  const pieces = [];
+  for (const m of modules) {
+    const heading = `## ${m.rel}`;
+    const full = `${heading}\n\n${m.body}\n`;
+    if (bytes(full) <= PIECE_BUDGET) {
+      pieces.push({ m, part: 1, of: 1, text: full, body: m.body });
+      continue;
+    }
+    const parts = isPages ? splitPage(heading, m.body) : splitPiece(heading, m.body);
+    parts.forEach((p, n) => {
+      const h = n === 0 ? heading : `${heading} (continued, part ${n + 1})`;
+      pieces.push({ m, part: n + 1, of: parts.length, text: `${h}\n\n${p}\n`, body: p });
+    });
+  }
+
+  const label = (p) => (p.of > 1 ? `${p.m.name} (${p.part})` : p.m.name);
+  const relLabel = (p) => (p.of > 1 ? `${p.m.rel} (${p.part} of ${p.of})` : p.m.rel);
+  const titleOf = (g) => {
+    const labels = g.map(label);
+    const full = `${name} · ${labels.join(', ')}`;
+    if (full.length <= TITLE_MAX) return full;
+    let k = labels.length - 1;
+    while (k > 1 && `${name} · ${labels.slice(0, k).join(', ')}, … +${labels.length - k} more`.length > TITLE_MAX) k -= 1;
+    return `${name} · ${labels.slice(0, k).join(', ')}, … +${labels.length - k} more`;
+  };
+
+  // pack pieces into chunks: same package only, within the budget
+  const groups = [];
+  let cur = [];
+  for (const p of pieces) {
+    if (cur.length > 0 && (bytes(renderChunk([...cur, p], 0, 99)) > LIMIT || cur[0].m.pkg !== p.m.pkg)) {
+      groups.push(cur);
+      cur = [];
+    }
+    cur.push(p);
+  }
+  if (cur.length) groups.push(cur);
+
+  const chunkMeta = [];
+  groups.forEach((g, n) => {
+    const title = titleOf(g);
+    const srcs = [...new Set(g.map((p) => p.m.src))];
+    const text = renderChunk(g, n, groups.length);
+    const out = `${base}--${pad2(n + 1)}.md`;
+    writeFileSync(join(OUT, out), text);
+    const size2 = bytes(text);
+    if (size2 > LIMIT) manifest.problems.push(`${out}: ${size2} B over ${LIMIT}`);
+    const meta = {
+      file: out,
+      title,
+      size: size2,
+      mods: g.map(label),
+      srcs,
+      rels: [...new Set(g.map((p) => p.m.rel))],
+      parts: g.map((p) => [p.m.rel, p.part, p.of]),
+      bundle: id,
+    };
+    chunkMeta.push(meta);
+    manifest.chunks.push(meta);
+  });
+  function renderChunk(g, n, total) {
+    const title = titleOf(g);
+    const srcs = [...new Set(g.map((p) => p.m.src))];
+    const header = [
+      `# ${title}`,
+      '',
+      `- Bundle: ${name} (index doc "${name}", Drive id in G0 Index).`,
+      `- Chunk: ${pad2(n + 1)} of ${pad2(total)} in this bundle.`,
+      `- ${isPages ? 'Pages' : 'Modules'}: ${g.map(relLabel).join(', ')}.`,
+      isRecipes || isPages
+        ? `- Built from: ${srcs.join(', ')} in ${REPO}, branch ${BRANCH}, commit ${COMMIT} (${DATE}).`
+        : `- Built from: ${srcs.join(', ')} in ${REPO}, branch ${BRANCH}, commit ${COMMIT} (${DATE}). Pages are generated from ${srcPath}.`,
+      '- Generated from the repo; do not edit by hand.',
+      '',
+      isPages
+        ? PAGES_INTRO
+        : isRecipes
+        ? 'These are cookbook recipes of the Effect AI docs, copied from the bundle as they are.'
+        : 'How to read: each line is Effect export — **disposition**: what to write instead (why) [decisions]. better-effect APIs (core, package, new-in-be) and open or tooling rows come first, then platform, standard, not-needed and out-of-scope.',
+      '',
+      '',
+    ].join('\n');
+    return header + g.map((p) => p.text).join('\n');
+  }
+
+  const rows = modules.reduce((a, m) => a + m.rows, 0);
+  const index = [
+    `# ${name}`,
+    '',
+    `Index of the voice-readable chunks of conversion bundle ${name}. Chunks sit in the same Drive folder; search by the titles below or by a ${isPages ? 'page' : 'module'} name.`,
+    '',
+    `- Machine copy (stays in this folder): ${file}. Repo path: ${srcPath}.`,
+    `- Built from commit ${COMMIT} on ${BRANCH} of ${REPO} (${DATE}).`,
+    isPages
+      ? `- ${modules.length} ${PAGE_KIND[id] ?? 'pages'} in ${groups.length} chunks.`
+      : isRecipes
+      ? `- ${modules.length} cookbook recipes (Effect AI docs) in ${groups.length} chunks.`
+      : `- ${modules.length} Effect modules, ${rows} export rows in ${groups.length} chunks.`,
+    '- Drive id of this index: see G0 Index.',
+    '',
+    '## Chunks',
+    '',
+    ...chunkMeta.map((c, n) => `${n + 1}. ${c.title} (${kb(c.size)}). ${isPages ? 'Pages' : 'Modules'}: ${c.mods.join(', ')}.${IDS[c.file] ? ` Drive id: ${IDS[c.file]}.` : ''}`),
+    '',
+    isPages ? '## Pages in this bundle' : '## Modules in this bundle',
+    '',
+    `${modules.map((m) => m.rel).join(', ')}.`,
+    '',
+  ].join('\n');
+  const indexFile = `${base}.index.md`;
+  writeFileSync(join(OUT, indexFile), index);
+  manifest.bundles.push({
+    id,
+    name,
+    file,
+    index: { file: indexFile, title: name, size: bytes(index) },
+    modules: modules.map((m) => m.rel),
+    exports: rows,
+    chunks: groups.length,
+    ...(isPages ? { kind: 'pages', markers: markers.length } : {}),
+  });
+  if (isPages) checkPageParity(id, modules, pieces, groups);
+}
+
+writeFileSync(join(OUT, 'manifest.json'), `${JSON.stringify(manifest, null, 1)}`);
+const max = Math.max(...manifest.chunks.map((c) => c.size));
+console.log(
+  `${manifest.bundles.length} bundles, ${manifest.chunks.length} chunks, max ${max} B, ${manifest.chunks.filter((c) => c.size > LIMIT).length} over ${LIMIT}, ${manifest.problems.length} problems`,
+);
+for (const p of manifest.problems) console.log(`problem: ${p}`);

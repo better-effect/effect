@@ -1,8 +1,23 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
+import type { Err, Op, Result } from '@better-effect/core';
+import { parseJson, readText } from './airlocks/script-io.ts';
+import { ScriptIoError } from './script-io-error.ts';
+import {
+  kitRslibConfig,
+  RSLIB_CONFIG,
+  RSTEST_CONFIG,
+  SCHEMA_PEER,
+  schemaOptionalPeer,
+  toJson,
+  TSCONFIG,
+  TSCONFIG_SPEC,
+} from './new-package-templates.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export type PackageKind = 'core' | 'package' | 'plugin';
+export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
 export interface PackageOptions {
   readonly name: string;
@@ -16,38 +31,19 @@ export interface RenderedFile {
   readonly content: string;
 }
 
-export class UsageError extends Error {}
+export class UsageError extends NamedError('UsageError')<{ readonly message: string }> {}
 
+export const EXIT_OK = 0;
+export const EXIT_FAILED = 1;
+export const EXIT_USAGE = 2;
+export const ROOT_CONFIG_FILE = 'tsconfig.json';
+
+const SCAFFOLD_VERSION = '0.1.0-alpha.0';
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
-const KINDS: readonly string[] = ['core', 'package', 'plugin'];
+const KINDS: readonly string[] = ['core', 'package', 'plugin', 'kit'];
 
 function isKind(value: string): value is PackageKind {
   return KINDS.includes(value);
-}
-
-const MAX_WIDTH = 100;
-const ITEM = String.raw`(?:"[^"\n]*"|\{ "path": "[^"\n]*" \})`;
-const ARRAY_PATTERN = new RegExp(
-  String.raw`^([ ]*(?:"[^"\n]*": )?)\[\n\s+((?:${ITEM},?\n\s+)*${ITEM})\n\s+\](,?)$`,
-  'gm',
-);
-
-/**
- * 2-space JSON in the repo formatter's style: `{ "path": ... }` objects and arrays that fit in
- * 100 columns stay on one line. Manifests keep arrays expanded (`compact: false`), as oxfmt does.
- */
-function toJson(value: unknown, compact = true): string {
-  const raw = JSON.stringify(value, null, 2);
-  if (!compact) {
-    return `${raw}\n`;
-  }
-  const text = raw
-    .replace(/\{\n\s+("path": "[^"\n]*")\n\s+\}/g, '{ $1 }')
-    .replace(ARRAY_PATTERN, (match, prefix: string, items: string, comma: string) => {
-      const line = `${prefix}[${items.replace(/,\n\s+/g, ', ')}]${comma}`;
-      return line.length <= MAX_WIDTH ? line : match;
-    });
-  return `${text}\n`;
 }
 
 function npmName(options: PackageOptions): string {
@@ -63,14 +59,43 @@ function entryExports(subpath: string, withSource: boolean): Readonly<Record<str
   return withSource ? { '@better-effect/source': `./src/${subpath}.ts`, ...base } : base;
 }
 
+function kitManifest(options: PackageOptions): string {
+  const peers = [...options.peers].toSorted();
+  const subpaths = (withSource: boolean): Readonly<Record<string, unknown>> => ({
+    ...Object.fromEntries(peers.map((peer) => [`./${peer}`, entryExports(peer, withSource)])),
+    './package.json': './package.json',
+  });
+  return toJson(
+    {
+      name: npmName(options),
+      version: SCAFFOLD_VERSION,
+      description: options.description,
+      license: 'MIT',
+      files: ['dist', 'README.md'],
+      type: 'module',
+      sideEffects: false,
+      private: true,
+      exports: subpaths(true),
+      publishConfig: { exports: subpaths(false) },
+      dependencies: Object.fromEntries(
+        peers.map((peer) => [`@better-effect/${peer}`, 'workspace:^']),
+      ),
+      ...(peers.includes(SCHEMA_PEER) ? schemaOptionalPeer() : {}),
+      engines: { node: '>=24' },
+    },
+    false,
+  );
+}
+
 function manifest(options: PackageOptions): string {
-  const peers = [...options.peers].sort();
+  if (options.kind === 'kit') return kitManifest(options);
+  const peers = [...options.peers].toSorted();
   const peerEntries = (range: string): Readonly<Record<string, string>> =>
     Object.fromEntries(peers.map((peer) => [`@better-effect/${peer}`, range]));
   return toJson(
     {
       name: npmName(options),
-      version: '0.1.0',
+      version: SCAFFOLD_VERSION,
       description: options.description,
       license: 'MIT',
       files: ['dist', 'README.md'],
@@ -100,7 +125,9 @@ function manifest(options: PackageOptions): string {
 
 function project(options: PackageOptions): string {
   const plugin = options.kind === 'plugin';
-  const tags = plugin ? ['scope:tooling', 'type:plugin'] : ['scope:lib', `type:${options.kind}`];
+  const kit = options.kind === 'kit';
+  const libraryTags = kit ? ['scope:kit', 'type:kit'] : ['scope:lib', `type:${options.kind}`];
+  const tags = plugin ? ['scope:tooling', 'type:plugin'] : libraryTags;
   const base = {
     build: {
       executor: 'nx:run-commands',
@@ -113,18 +140,37 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: [
-          'oxlint --deny-warnings {projectRoot}',
-          'rslint --quiet {projectRoot}',
-          'eslint --max-warnings 0 {projectRoot}',
-        ],
+        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
         parallel: false,
       },
     },
   };
-  const size = {
+  const size = kit
+    ? {
+        executor: 'nx:run-commands',
+        options: {
+          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+        },
+        dependsOn: ['build', '^build'],
+        inputs: ['production', '^production'],
+      }
+    : {
+        executor: 'nx:run-commands',
+        options: {
+          command: `node --conditions=@better-effect/source tools/scripts/size-check.ts ${options.name}`,
+        },
+      };
+  const apiReport = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${options.name}`;
+  const reportTargets = {
+    'api-report': { executor: 'nx:run-commands', options: { command: apiReport } },
+    'api-report-write': {
+      executor: 'nx:run-commands',
+      options: { command: `${apiReport} --write` },
+    },
+  };
+  const distScan = {
     executor: 'nx:run-commands',
-    options: { command: `node tools/scripts/size-check.ts ${options.name}` },
+    options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${options.name}` },
   };
   return toJson({
     name: options.name,
@@ -132,7 +178,13 @@ function project(options: PackageOptions): string {
     projectType: 'library',
     sourceRoot: `packages/${options.name}/src`,
     tags,
-    targets: plugin ? base : { ...base, size },
+    implicitDependencies: ['!tools'],
+    targets: {
+      ...base,
+      ...(plugin ? {} : { size }),
+      ...(kit ? {} : reportTargets),
+      'dist-scan': distScan,
+    },
   });
 }
 
@@ -149,50 +201,30 @@ function tsconfigLib(options: PackageOptions): string {
   });
 }
 
-const TSCONFIG = toJson({
-  files: [],
-  include: [],
-  references: [{ path: './tsconfig.lib.json' }, { path: './tsconfig.spec.json' }],
-});
-
-const TSCONFIG_SPEC = toJson({
-  extends: '../../tsconfig.base.json',
-  compilerOptions: {
-    rootDir: '.',
-    outDir: 'out-tsc/spec',
-    tsBuildInfoFile: 'out-tsc/spec/tsconfig.spec.tsbuildinfo',
-    types: ['node'],
-    isolatedDeclarations: false,
-    rewriteRelativeImportExtensions: false,
-  },
-  include: ['test/**/*.ts', 'rslib.config.ts', 'rstest.config.ts'],
-  references: [{ path: './tsconfig.lib.json' }],
-});
-
-const RSLIB_CONFIG = `import { defineConfig } from '@rslib/core';
-
-export default defineConfig({
-  lib: [{ format: 'esm', bundle: false, syntax: 'es2023', dts: { bundle: false } }],
-  source: { entry: { index: ['./src/**/*.ts'] }, tsconfigPath: './tsconfig.lib.json' },
-  output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
-});
-`;
-
-const RSTEST_CONFIG = `import { defineConfig } from '@rstest/core';
-
-export default defineConfig({
-  include: ['test/**/*.spec.ts'],
-  testEnvironment: 'node',
-  passWithNoTests: true,
-  resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
-});
-`;
-
 function indexSource(options: PackageOptions): string {
   return `// Public entry of ${npmName(options)}. Named re-exports only (no wildcard re-exports).\nexport {};\n`;
 }
 
+function kitReadme(options: PackageOptions): string {
+  const npm = npmName(options);
+  const rows = [...options.peers]
+    .toSorted()
+    .map((peer) => `| \`${npm}/${peer}\` | \`@better-effect/${peer}\` |`)
+    .join('\n');
+  return `# ${npm}
+
+${options.description}
+
+## Entry points
+
+| Import path | Contents |
+| ----------- | -------- |
+${rows}
+`;
+}
+
 function readme(options: PackageOptions): string {
+  if (options.kind === 'kit') return kitReadme(options);
   const npm = npmName(options);
   const cell = `\`${npm}\``;
   return `# ${npm}
@@ -209,20 +241,25 @@ Status: skeleton — no public API yet.
 `;
 }
 
-/** Renders the standard file set of a package; paths are repo-relative (`packages/<name>/...`). */
 export function renderPackage(options: PackageOptions): readonly RenderedFile[] {
   const dir = `packages/${options.name}`;
-  const files: readonly (readonly [string, string])[] = [
+  const files: (readonly [string, string])[] = [
     ['package.json', manifest(options)],
     ['project.json', project(options)],
     ['tsconfig.json', TSCONFIG],
     ['tsconfig.lib.json', tsconfigLib(options)],
     ['tsconfig.spec.json', TSCONFIG_SPEC],
-    ['rslib.config.ts', RSLIB_CONFIG],
+    ['rslib.config.ts', options.kind === 'kit' ? kitRslibConfig(options.peers) : RSLIB_CONFIG],
     ['rstest.config.ts', RSTEST_CONFIG],
-    ['src/index.ts', indexSource(options)],
-    ['README.md', readme(options)],
   ];
+  if (options.kind === 'kit') {
+    for (const peer of [...options.peers].toSorted()) {
+      files.push([`src/${peer}.ts`, 'export {};\n']);
+    }
+  } else {
+    files.push(['src/index.ts', indexSource(options)]);
+  }
+  files.push(['README.md', readme(options)]);
   return files.map(([file, content]) => ({ path: `${dir}/${file}`, content }));
 }
 
@@ -233,8 +270,9 @@ interface RawFlags {
   readonly dryRun: boolean;
 }
 
-/** Splits the arguments into flag values; throws `UsageError` on unknown flags or missing values. */
-function readFlags(args: readonly string[]): RawFlags {
+const usageError = (message: string): Err<UsageError> => err(new UsageError({ message }));
+
+function readFlags(args: readonly string[]): Result<RawFlags, UsageError> {
   const values = new Map<string, string>();
   let dryRun = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -244,43 +282,64 @@ function readFlags(args: readonly string[]): RawFlags {
       continue;
     }
     if (flag === undefined || !VALUE_FLAGS.has(flag)) {
-      throw new UsageError(`unknown argument ${String(flag)}`);
+      return usageError(`unknown argument ${String(flag)}`);
     }
     index += 1;
     const value = args[index];
     if (value === undefined) {
-      throw new UsageError(`missing value for ${flag}`);
+      return usageError(`missing value for ${flag}`);
     }
     values.set(flag, value);
   }
-  return { values, dryRun };
+  return ok({ values, dryRun });
 }
 
-function parsePeers(peerText: string): readonly string[] {
+function parsePeers(peerText: string): Result<readonly string[], UsageError> {
   const peers = peerText === '' ? [] : [...new Set(peerText.split(','))];
-  for (const peer of peers) {
-    if (!NAME_PATTERN.test(peer)) {
-      throw new UsageError(`invalid peer name ${peer}`);
-    }
-  }
-  return peers;
+  const invalid = peers.find((peer) => !NAME_PATTERN.test(peer));
+  return invalid === undefined ? ok(peers) : usageError(`invalid peer name ${invalid}`);
 }
 
-/** Parses CLI arguments; throws `UsageError` on invalid input. */
-export function parseArgs(args: readonly string[]): PackageOptions & { readonly dryRun: boolean } {
-  const { values, dryRun } = readFlags(args);
+export type ParsedArgs = PackageOptions & { readonly dryRun: boolean };
+
+function parseKind(value: string | undefined): Result<PackageKind, UsageError> {
+  return value !== undefined && isKind(value)
+    ? ok(value)
+    : usageError('--kind must be one of core|package|plugin|kit');
+}
+
+function parsePeersOf(
+  kind: PackageKind,
+  value: string | undefined,
+): Result<readonly string[], UsageError> {
+  const peers = parsePeers(value ?? '');
+  if (peers.kind !== 'ok') return peers;
+  return kind === 'kit' && peers.value.length === 0
+    ? usageError('--kind kit needs --peer with the packages to re-export')
+    : peers;
+}
+
+export function parseArgs(args: readonly string[]): Result<ParsedArgs, UsageError> {
+  const flags = readFlags(args);
+  if (flags.kind !== 'ok') return flags;
+  const { values, dryRun } = flags.value;
   const name = values.get('--name');
-  const kind = values.get('--kind');
   if (name === undefined || !NAME_PATTERN.test(name)) {
-    throw new UsageError('--name is required and must match /^[a-z][a-z0-9-]*$/');
+    return usageError('--name is required and must match /^[a-z][a-z0-9-]*$/');
   }
-  if (kind === undefined || !isKind(kind)) {
-    throw new UsageError('--kind must be one of core|package|plugin');
-  }
-  const peers = parsePeers(values.get('--peer') ?? '');
-  const options = { name, kind, peers, description: '', dryRun };
+  const kind = parseKind(values.get('--kind'));
+  if (kind.kind !== 'ok') return kind;
+  const peers = parsePeersOf(kind.value, values.get('--peer'));
+  if (peers.kind !== 'ok') return peers;
+  const options = {
+    name,
+    kind: kind.value,
+    peers: peers.value,
+    description: '',
+    dryRun,
+  };
   const description = values.get('--description');
-  return { ...options, description: description ?? `TODO: describe ${npmName(options)}.` };
+  return ok({ ...options, description: description ?? `TODO: describe ${npmName(options)}.` });
 }
 
 function referencePath(reference: unknown): string | undefined {
@@ -291,63 +350,90 @@ function referencePath(reference: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/** Adds `./packages/<name>` to the root tsconfig references (sorted, unique). */
-export function addRootReference(tsconfigText: string, name: string): string {
-  const parsed: unknown = JSON.parse(tsconfigText);
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('root tsconfig.json must be a JSON object');
+export async function addRootReference(
+  tsconfigText: string,
+  name: string,
+): Promise<Result<string, ScriptIoError>> {
+  const parsed = await parseJson(tsconfigText, ROOT_CONFIG_FILE);
+  if (parsed.kind !== 'ok') return parsed;
+  if (typeof parsed.value !== 'object' || parsed.value === null || Array.isArray(parsed.value)) {
+    return err(new ScriptIoError({ message: 'root tsconfig.json must be a JSON object' }));
   }
-  const root: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(parsed));
+  const root: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(parsed.value));
   const existing: unknown = root['references'];
   const paths = new Set<string>();
-  for (const reference of Array.isArray(existing) ? (existing as readonly unknown[]) : []) {
+  const listed: readonly unknown[] = Array.isArray(existing) ? existing : [];
+  for (const reference of listed) {
     const value = referencePath(reference);
     if (value !== undefined) paths.add(value);
   }
   paths.add(`./packages/${name}`);
-  const references = [...paths].sort().map((entry) => ({ path: entry }));
-  return toJson({ ...root, references });
+  const references = [...paths].toSorted().map((entry) => ({ path: entry }));
+  return ok(toJson({ ...root, references }));
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
-  try {
-    return Promise.resolve(execute(args, cwd));
-  } catch (error) {
-    if (error instanceof UsageError) {
-      console.error(error.message);
-      return Promise.resolve(2);
-    }
-    throw error;
-  }
-}
+type ScaffoldFailure = UsageError | ScriptIoError;
 
-function execute(args: readonly string[], cwd: string): number {
-  const parsed = parseArgs(args);
-  const target = path.join(cwd, 'packages', parsed.name);
-  if (existsSync(target)) {
-    console.error(`packages/${parsed.name} already exists`);
-    return 1;
-  }
-  for (const peer of parsed.peers) {
-    if (!existsSync(path.join(cwd, 'packages', peer, 'package.json'))) {
-      throw new UsageError(`unknown peer ${peer}`);
-    }
-  }
-  const files = renderPackage(parsed);
-  if (parsed.dryRun) {
-    for (const file of files) console.log(file.path);
-    return 0;
-  }
+function writePackage(cwd: string, files: readonly RenderedFile[]): void {
   for (const file of files) {
     const full = path.join(cwd, file.path);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, file.content);
   }
-  const rootConfig = path.join(cwd, 'tsconfig.json');
-  writeFileSync(rootConfig, addRootReference(readFileSync(rootConfig, 'utf8'), parsed.name));
-  console.log(`created packages/${parsed.name}`);
+}
+
+async function updateRootConfig(cwd: string, name: string): Promise<Result<void, ScriptIoError>> {
+  const rootConfig = path.join(cwd, ROOT_CONFIG_FILE);
+  const text = await readText(rootConfig, ROOT_CONFIG_FILE);
+  if (text.kind !== 'ok') return text;
+  const updated = await addRootReference(text.value, name);
+  if (updated.kind !== 'ok') return updated;
+  writeFileSync(rootConfig, updated.value);
+  return ok(undefined);
+}
+
+async function execute(
+  args: readonly string[],
+  cwd: string,
+): Promise<Result<number, ScaffoldFailure>> {
+  const parsed = parseArgs(args);
+  if (parsed.kind !== 'ok') return parsed;
+  const options = parsed.value;
+  if (existsSync(path.join(cwd, 'packages', options.name))) {
+    console.error(`packages/${options.name} already exists`);
+    return ok(EXIT_FAILED);
+  }
+  const unknownPeer = options.peers.find(
+    (peer) => !existsSync(path.join(cwd, 'packages', peer, 'package.json')),
+  );
+  if (unknownPeer !== undefined) return usageError(`unknown peer ${unknownPeer}`);
+  const files = renderPackage(options);
+  if (options.dryRun) {
+    for (const file of files) console.log(file.path);
+    return ok(EXIT_OK);
+  }
+  writePackage(cwd, files);
+  const updated = await updateRootConfig(cwd, options.name);
+  if (updated.kind !== 'ok') return updated;
+  console.log(`created packages/${options.name}`);
   console.log('run: pnpm install && pnpm nx sync');
-  return 0;
+  return ok(EXIT_OK);
+}
+
+const program = (args: readonly string[], cwd: string): Op<number, ScaffoldFailure> =>
+  op<{ errors: ScaffoldFailure }>('new-package')(async (ctx) => {
+    const result = await execute(args, cwd);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+  });
+
+export async function main(args: readonly string[], cwd: string): Promise<number> {
+  const outcome = await run(program(args, cwd));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(outcomeMessage(outcome));
+  return outcome.kind === 'failure' && outcome.error.name === 'UsageError'
+    ? EXIT_USAGE
+    : EXIT_FAILED;
 }
 
 if (argv[1] === import.meta.filename) {

@@ -1,31 +1,3 @@
-/*
-Feature: Effect import bindings
-  As a migration rule author
-  I want to know which local names come from effect
-  So that rules recognise Effect.gen, aliases and subpath imports and ignore look-alikes
-
-  Scenario: import shapes are collected
-    Given imports of named, aliased, namespace, subpath and default forms from effect
-    Then every local name is bound with its module, source and shape
-
-  Scenario: foreign imports are ignored
-    Given an import of Effect from another package
-    Then no binding is created
-
-  Scenario: members resolve
-    Given Effect.gen, the type Effect.Effect and an identifier imported from effect/Effect
-    Then each resolves to its module and member
-
-  Scenario: shadowed locals do not resolve
-    Given a function parameter named Effect
-    Then Effect.gen inside it does not resolve
-
-  Scenario: generators are recognised in nested scopes
-    Given a yield inside a callback inside an Effect.gen generator
-    Then isInsideEffectGenerator is true, and false outside the generator
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import {
   collectEffectBindings,
@@ -46,7 +18,7 @@ describe('collectEffectBindings', () => {
       ].join('\n'),
     );
     const bindings = collectEffectBindings(parsed.program);
-    expect(bindings.get('Effect')).toEqual({
+    expect(bindings.get('Effect')).toStrictEqual({
       local: 'Effect',
       module: 'Effect',
       source: 'effect',
@@ -81,19 +53,19 @@ describe('resolveEffectMember', () => {
       ].join('\n'),
     );
     const bindings = collectEffectBindings(parsed.program);
-    expect(resolveEffectMember(nodeOf(parsed, 'MemberExpression', 'Effect.gen'), bindings)).toEqual(
-      {
-        module: 'Effect',
-        member: 'gen',
-      },
-    );
+    expect(
+      resolveEffectMember(nodeOf(parsed, 'MemberExpression', 'Effect.gen'), bindings),
+    ).toStrictEqual({
+      module: 'Effect',
+      member: 'gen',
+    });
     expect(
       resolveEffectMember(nodeOf(parsed, 'TSQualifiedName', 'Effect.Effect'), bindings),
-    ).toEqual({
+    ).toStrictEqual({
       module: 'Effect',
       member: 'Effect',
     });
-    expect(resolveEffectMember(nodeOf(parsed, 'Identifier', 'gen'), bindings)).toEqual({
+    expect(resolveEffectMember(nodeOf(parsed, 'Identifier', 'gen'), bindings)).toStrictEqual({
       module: 'Effect',
       member: 'gen',
     });

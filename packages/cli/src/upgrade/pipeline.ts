@@ -1,26 +1,34 @@
+import { causeOf, panic } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import type { check } from '../check.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
-import { batchOf, execPolishGit } from '../polish.ts';
+import { batchOf, execPolishGit, PolishHarnessVersionError } from '../polish.ts';
 import type { PolishOutcome } from '../polish.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
 import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { depSource, hashes, usedImports } from './files.ts';
-import { formatChanged, formatPolished, formatRecord, formatReports } from './format-stage.ts';
+import {
+  formatChanged,
+  formatPolished,
+  formatRecord,
+  formatReports,
+  keptRounds,
+} from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
-import { StageFailure, exitCodeOf, messageOf, writeRecord } from './run.ts';
+import { StageFailure, exitCodeOf, stageFailureExit, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
 
-/** Loads the project and runs the preflight; resolves with the refusal's exit code when the run must stop. */
 async function preflightStage(
   run: Run,
 ): Promise<
@@ -55,6 +63,12 @@ function nodeOf(refusal: Preflighted): Run['node'] {
   };
 }
 
+async function initStage(run: Run): Promise<void> {
+  run.ran.push('init');
+  const { lines } = await run.stages.init(run.cwd, run.ports);
+  run.notes.push(...lines);
+}
+
 async function codemodStage(run: Run, files: readonly string[]): Promise<CodemodResult> {
   run.ran.push('codemod');
   const { only } = run.options;
@@ -64,9 +78,10 @@ async function codemodStage(run: Run, files: readonly string[]): Promise<Codemod
   );
   for (const file of codemod.changedFiles) run.changed.add(file);
   if (codemod.errors.length > 0) {
-    throw new StageFailure(
-      ExitCode.INTERNAL,
-      `codemod could not write: ${codemod.errors.map((e) => `${e.file} (${e.message})`).join(', ')}`,
+    return panic(
+      new StageFailure({
+        message: `codemod could not write: ${codemod.errors.map((e) => `${e.file} (${e.message})`).join(', ')}`,
+      }),
     );
   }
   return codemod;
@@ -95,7 +110,6 @@ interface DepsResult {
   readonly outcome: Applied;
 }
 
-/** Marks the files the tooling cleanup touched as changed and notes the scripts it left. */
 function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>): void {
   for (const change of changes) {
     if (change.kind.startsWith('script-') && change.kind !== 'script-left') {
@@ -108,7 +122,6 @@ function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>
   }
 }
 
-/** Plans and applies the dependency changes, then reloads the project (its manifest changed). */
 async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   const { cwd, ports, options } = run;
   run.ran.push('deps');
@@ -126,7 +139,7 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   run.notes.push(...(plan.notes ?? []));
   const outcome = await run.stages.applyDependencies(project, plan, ports);
   if (outcome.exitCode !== ExitCode.OK) {
-    throw new StageFailure(ExitCode.INTERNAL, `install failed: ${outcome.installOutput}`);
+    return panic(new StageFailure({ message: `install failed: ${outcome.installOutput}` }));
   }
   if (outcome.changes.length > 0) run.changed.add('package.json');
   recordToolingChanges(run, outcome.tooling ?? []);
@@ -134,11 +147,6 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   return { project: reloaded, used, plan, outcome };
 }
 
-/**
- * Repair can add an import of a generated module (the UnknownFailure rewrite adds `airlocks/unknown.ts`) after the
- * generate stage ran; generating again over the repaired files writes it. Never overwrites; a module written by the
- * first pass stays 'written' (T-1599).
- */
 async function regenerateAfterRepair(
   run: Run,
   project: ProjectInfo,
@@ -152,13 +160,11 @@ async function regenerateAfterRepair(
   return [...first, ...again.filter((file) => !known.has(file.module))];
 }
 
-/** Says why repair ran no round while problems remain: repair reads compiler diagnostics only (T-1599). */
 function noteIdleRepair(
   run: Run,
   repaired: Awaited<ReturnType<UpgradeStages['repair']>>,
   checked: CheckResult,
 ): void {
-  // a rewrite to UnknownFailure is a repair that ran, even with 0 widening rounds
   if (
     repaired.rounds !== 0 ||
     repaired.changedFiles.length > 0 ||
@@ -189,13 +195,23 @@ async function repairStage(
   return repaired;
 }
 
-/** The exit codes a finished polish loop adds to the run. */
 function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode): ExitCode[] {
   if (polishExit === ExitCode.TESTS_DIFFER) return [ExitCode.TESTS_DIFFER];
   return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
 }
 
-/** The harness polish loop: commits the deterministic result first, so a discarded round never loses it, then checks again. */
+async function startPolish(
+  run: Run,
+  call: () => ReturnType<UpgradeStages['polish']>,
+): Promise<PolishOutcome | undefined> {
+  const outcome = await attempt(call);
+  if (outcome.kind === 'ok') return outcome.value;
+  const failure = causeOf(outcome);
+  if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
+  run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
+  return undefined;
+}
+
 async function polishStage(
   run: Run,
   polish: UpgradePolish,
@@ -208,26 +224,27 @@ async function polishStage(
   if ((await git.changes(cwd)).length > 0) {
     await git.commit(cwd, 'better-effect: deterministic migration');
   }
-  const polished = await run.stages.polish(
-    {
-      cwd,
-      harness: polish.harness.name,
-      reportDir: options.reportDir,
-      ...(polish.maxRounds === undefined ? {} : { maxRounds: polish.maxRounds }),
-    },
-    {
-      harness: polish.harness,
-      git,
-      batch: async () => batchOf(await runCheck()),
-      ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-    },
+  const polished = await startPolish(run, async () =>
+    run.stages.polish(
+      {
+        cwd,
+        harness: polish.harness.name,
+        reportDir: options.reportDir,
+      },
+      {
+        harness: polish.harness,
+        git,
+        batch: async () => batchOf(await runCheck()),
+        ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
+      },
+    ),
   );
   if (polished === undefined) {
     run.results.push(checked.exitCode);
     return checked;
   }
   run.polished = polished;
-  for (const round of polished.result.rounds) {
+  for (const round of keptRounds(polished.result)) {
     for (const file of round.filesChanged) run.changed.add(file);
   }
   await formatPolished(run, polished.result);
@@ -238,7 +255,7 @@ async function polishStage(
 
 async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
   run.ran.push('check');
-  const runCheck = (): ReturnType<typeof check> =>
+  const runCheck = async (): ReturnType<typeof check> =>
     run.stages.check(project, { strict: false, json: false, duplicates: false }, run.ports);
   const checked = await runCheck();
   const { polish } = run.options;
@@ -249,29 +266,33 @@ async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> 
   return polishStage(run, polish, runCheck, checked);
 }
 
-/** Runs the before/after harness when a before worktree exists; a harness failure is an exit code and a note, not a throw. */
 async function harnessStage(run: Run): Promise<void> {
-  if (run.before === undefined) return;
+  const { before } = run;
+  if (before === undefined) return;
   run.ran.push('harness');
-  try {
-    run.harness = await run.stages.harness(
-      run.before,
+  const outcome = await attempt(async () =>
+    run.stages.harness(
+      before,
       { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd) },
       { runs: DEFAULT_HARNESS_RUNS, gate: run.options.gate },
       run.ports,
-    );
-    run.results.push(run.harness.exitCode);
-  } catch (cause) {
-    run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
-    run.notes.push(`harness: ${messageOf(cause)}`);
+    ),
+  );
+  if (outcome.kind === 'ok') {
+    run.harness = outcome.value;
+    run.results.push(outcome.value.exitCode);
+    return;
   }
+  const cause = causeOf(outcome);
+  run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
+  run.notes.push(`harness: ${errorMessage(cause)}`);
 }
 
-/** All stages in order; resolves with the exit code (a stage failure throws a `StageFailure`). */
 export async function runPipeline(run: Run): Promise<ExitCode> {
   const { cwd, ports } = run;
   const preflighted = await preflightStage(run);
   if ('stop' in preflighted) return preflighted.stop;
+  await initStage(run);
   if (run.options.bench) {
     run.before = await addBeforeWorktree(cwd, ports);
     run.ran.push('worktree');
@@ -311,23 +332,14 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   return code;
 }
 
-/**
- * A thrown stage failure ends the run with its own exit code (else 7); the record is still written when it can be.
- * The files the stages wrote and the record are formatted like in a finished run (T-1396); the formatter never
- * changes the exit code.
- */
 export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
   const code = exitCodeOf([
     ...run.results,
-    cause instanceof StageFailure ? cause.exitCode : ExitCode.INTERNAL,
+    cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
   ]);
-  run.notes.push(messageOf(cause));
-  await formatChanged(run).catch(() => undefined);
-  // the exit code still tells the story when the record cannot be written
-  const written = await writeRecord(run, code).then(
-    () => true,
-    () => false,
-  );
-  if (written) await formatRecord(run).catch(() => undefined);
+  run.notes.push(errorMessage(cause));
+  await attempt(async () => formatChanged(run));
+  const written = await attempt(async () => writeRecord(run, code));
+  if (written.kind === 'ok') await attempt(async () => formatRecord(run));
   return code;
 }

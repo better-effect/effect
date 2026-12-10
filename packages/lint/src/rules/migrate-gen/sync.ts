@@ -1,15 +1,23 @@
-import type { SourceCode } from '@oxlint/plugins';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { unreachable } from '@better-effect/kernel';
+import {
+  asNode,
+  childNodes,
+  entityPath,
+  isRecord,
+  nodesOf,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf } from '../../kit/call-shapes.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
-import { calledText, collect, entityPath, nameOf, positionOk, topYields } from './body.ts';
+import { paramsText } from '../../kit/text.ts';
+import { calledText, collect, nameOf, positionOk, topYields } from './body.ts';
 import type { BodyEnv } from './body.ts';
 import { failureStatementRange } from './failure.ts';
 import type { GenSite } from './site.ts';
 
-/** How a sync-provable `yield*` operand is rewritten. */
 type LeafKind = 'throw' | 'value' | 'sync' | 'call';
 
 interface Candidate {
@@ -17,12 +25,16 @@ interface Candidate {
   readonly site: GenSite;
   readonly id: NodeRecord;
   readonly refs: readonly NodeRecord[];
-  /** Candidates this body calls by `yield*`, by candidate index. */
   readonly callees: Set<number>;
 }
 
 function args(node: NodeRecord): readonly NodeRecord[] {
-  return Array.isArray(node['arguments']) ? (node['arguments'] as readonly NodeRecord[]) : [];
+  return nodesOf(node['arguments']);
+}
+
+function bodyOf(fn: NodeRecord): NodeRecord | undefined {
+  const body = fn['body'];
+  return isRecord(body) ? body : undefined;
 }
 
 function containsYield(node: NodeRecord): boolean {
@@ -35,19 +47,16 @@ function effectMember(call: NodeRecord, env: BodyEnv): string | undefined {
   return used?.module === 'Effect' ? used.member : undefined;
 }
 
-/** How one `yield*` of a candidate body is rewritten; `calleeIndex` is set for a call of another candidate. */
 interface Leaf {
   readonly kind: LeafKind;
   readonly calleeIndex?: number;
 }
 
-/** Leaf kinds of single-argument Effect constructors whose value is computed in place. */
 const VALUE_LEAVES: ReadonlyMap<string, LeafKind> = new Map<string, LeafKind>([
   ['succeed', 'value'],
   ['sync', 'sync'],
 ]);
 
-/** The constructed class of a failure operand: `new X()` or `Effect.fail(new X())`, else undefined. */
 function failureClass(operand: NodeRecord, env: BodyEnv): { readonly klass: unknown } | undefined {
   if (operand['type'] === 'NewExpression') return { klass: operand['callee'] };
   if (operand['type'] !== 'CallExpression' || effectMember(operand, env) !== 'fail')
@@ -59,9 +68,8 @@ function failureClass(operand: NodeRecord, env: BodyEnv): { readonly klass: unkn
     : undefined;
 }
 
-/** A failure becomes a `throw` only where it ends a statement (T-1378), and of a plain class path. */
-function throwLeaf(y: NodeRecord, klass: unknown, env: BodyEnv): Leaf | undefined {
-  const ends = failureStatementRange(y, env) !== undefined;
+function throwLeaf(yieldNode: NodeRecord, klass: unknown, env: BodyEnv): Leaf | undefined {
+  const ends = failureStatementRange(yieldNode, env) !== undefined;
   return ends && entityPath(klass) !== undefined ? { kind: 'throw' } : undefined;
 }
 
@@ -73,30 +81,30 @@ function valueLeaf(operand: NodeRecord, env: BodyEnv): Leaf | undefined {
 function callLeaf(operand: NodeRecord, candidates: readonly Candidate[]): Leaf | undefined {
   const callee = operand['callee'];
   const calleeIndex = candidates.findIndex((candidate) =>
-    candidate.refs.includes(callee as NodeRecord),
+    candidate.refs.some((ref) => ref === callee),
   );
   return calleeIndex >= 0 ? { kind: 'call', calleeIndex } : undefined;
 }
 
-/** Classifies one `yield*` of a candidate body; `calleeIndex` is set for a call of another candidate. */
-function classify(y: NodeRecord, env: BodyEnv, candidates: readonly Candidate[]): Leaf | undefined {
-  const operand = y['argument'];
+function classify(
+  yieldNode: NodeRecord,
+  env: BodyEnv,
+  candidates: readonly Candidate[],
+): Leaf | undefined {
+  const operand = yieldNode['argument'];
   if (!isRecord(operand) || containsYield(operand)) return undefined;
   const failure = failureClass(operand, env);
-  if (failure !== undefined) return throwLeaf(y, failure.klass, env);
-  if (operand['type'] !== 'CallExpression' || !positionOk(y)) return undefined;
+  if (failure !== undefined) return throwLeaf(yieldNode, failure.klass, env);
+  if (operand['type'] !== 'CallExpression' || !positionOk(yieldNode)) return undefined;
   return valueLeaf(operand, env) ?? callLeaf(operand, candidates);
 }
 
 function isRunSyncOperand(ref: NodeRecord, env: BodyEnv): boolean {
   const call = parentOf(ref);
-  if (call === undefined || call['type'] !== 'CallExpression' || call['callee'] !== ref) {
-    return false;
-  }
+  if (call?.['type'] !== 'CallExpression' || call['callee'] !== ref) return false;
   const runner = parentOf(call);
   return (
-    runner !== undefined &&
-    runner['type'] === 'CallExpression' &&
+    runner?.['type'] === 'CallExpression' &&
     args(runner)[0] === call &&
     effectMember(runner, env) === 'runSync'
   );
@@ -117,10 +125,10 @@ function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
     stack.push(...childNodes(current));
     const init = current['init'];
     if (current['type'] !== 'VariableDeclarator' || !isRecord(init)) continue;
-    if (nameOf(current['id']) === undefined) continue;
+    const id = current['id'];
+    if (!isRecord(id) || nameOf(id) === undefined) continue;
     const looked = env.lookup(init);
     if (looked.kind !== 'site' || looked.site.kind !== 'fn') continue;
-    const id = current['id'] as NodeRecord;
     found.push({
       call: init,
       site: looked.site,
@@ -129,26 +137,28 @@ function collectCandidates(program: NodeRecord, env: BodyEnv): Candidate[] {
       callees: new Set(),
     });
   }
-  return found.sort((a, b) => rangeOf(a.call)[0] - rangeOf(b.call)[0]);
+  return found.toSorted(
+    (leftSite, rightSite) => rangeOf(leftSite.call)[0] - rangeOf(rightSite.call)[0],
+  );
 }
 
 function bodyOk(candidate: Candidate, all: readonly Candidate[], env: BodyEnv): boolean {
   const issues = collect(candidate.site, env);
   if (issues.issues.length > 0 || issues.pending) return false;
-  for (const y of topYields(candidate.site.fn['body'] as NodeRecord)) {
-    const leaf = classify(y, env, all);
+  const body = bodyOf(candidate.site.fn);
+  if (body === undefined) return false;
+  for (const yieldNode of topYields(body)) {
+    const leaf = classify(yieldNode, env, all);
     if (leaf === undefined) return false;
     if (leaf.calleeIndex !== undefined) candidate.callees.add(leaf.calleeIndex);
   }
   return true;
 }
 
-/** Candidates whose references are all sync runner operands or `yield*` calls inside another kept candidate. */
 function provenSet(all: readonly Candidate[], env: BodyEnv): ReadonlySet<number> {
-  const kept = new Set<number>();
-  all.forEach((candidate, index) => {
-    if (bodyOk(candidate, all, env)) kept.add(index);
-  });
+  const kept = new Set(
+    all.flatMap((candidate, index) => (bodyOk(candidate, all, env) ? [index] : [])),
+  );
   const refValid = (ref: NodeRecord): boolean => {
     if (isRunSyncOperand(ref, env)) return true;
     const call = parentOf(ref);
@@ -186,8 +196,7 @@ function provenSet(all: readonly Candidate[], env: BodyEnv): ReadonlySet<number>
 
 function findByRef(all: readonly Candidate[], ref: NodeRecord): Candidate {
   const found = all.find((candidate) => candidate.refs.includes(ref));
-  if (found === undefined) throw new Error('reference of an unknown candidate');
-  return found;
+  return found ?? unreachable('reference of an unknown candidate');
 }
 
 function wrapValue(node: NodeRecord, text: string): string {
@@ -199,7 +208,6 @@ function sourceText(env: BodyEnv, node: NodeRecord): string {
   return env.sourceCode.getText(asNode(node));
 }
 
-/** `() => expr`: the expression body, or undefined for any other function or value. */
 function thunkExpression(value: NodeRecord): NodeRecord | undefined {
   const params = value['params'];
   if (
@@ -209,11 +217,10 @@ function thunkExpression(value: NodeRecord): NodeRecord | undefined {
   ) {
     return undefined;
   }
-  const body = value['body'] as NodeRecord;
-  return body['type'] === 'BlockStatement' ? undefined : body;
+  const body = value['body'];
+  return isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
-/** In-place value of `Effect.sync(value)`: the body of an expression thunk, else the thunk called. */
 function syncText(value: NodeRecord, env: BodyEnv): string {
   const body = thunkExpression(value);
   if (body === undefined) return calledText(value, sourceText(env, value));
@@ -222,45 +229,35 @@ function syncText(value: NodeRecord, env: BodyEnv): string {
   return needsParens ? `(${sourceText(env, body)})` : sourceText(env, body);
 }
 
-/** `throw <error>` in place of the whole statement the failure ends, up to its semicolon (T-1378). */
-function throwEdit(y: NodeRecord, operand: NodeRecord, env: BodyEnv): Edit {
-  const thrown = operand['type'] === 'NewExpression' ? operand : (args(operand)[0] as NodeRecord);
-  const range = failureStatementRange(y, env) ?? rangeOf(y);
+function throwEdit(yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv): Edit {
+  const thrown = operand['type'] === 'NewExpression' ? operand : (args(operand)[0] ?? operand);
+  const range = failureStatementRange(yieldNode, env) ?? rangeOf(yieldNode);
   return { range, text: `throw ${sourceText(env, thrown)}` };
 }
 
-type LeafEdit = (y: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
+type LeafEdit = (yieldNode: NodeRecord, operand: NodeRecord, env: BodyEnv) => Edit;
 
-const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = {
+const LEAF_EDITS: Readonly<Record<LeafKind, LeafEdit>> = Object.freeze<Record<LeafKind, LeafEdit>>({
   throw: throwEdit,
-  call: (y, operand, env) => ({ range: rangeOf(y), text: sourceText(env, operand) }),
-  value: (y, operand, env) => {
-    const value = args(operand)[0] as NodeRecord;
-    return { range: rangeOf(y), text: wrapValue(value, sourceText(env, value)) };
-  },
-  sync: (y, operand, env) => ({
-    range: rangeOf(y),
-    text: syncText(args(operand)[0] as NodeRecord, env),
+  call: (yieldNode, operand, env) => ({
+    range: rangeOf(yieldNode),
+    text: sourceText(env, operand),
   }),
-};
+  value: (yieldNode, operand, env) => {
+    const value = args(operand)[0] ?? operand;
+    return { range: rangeOf(yieldNode), text: wrapValue(value, sourceText(env, value)) };
+  },
+  sync: (yieldNode, operand, env) => ({
+    range: rangeOf(yieldNode),
+    text: syncText(args(operand)[0] ?? operand, env),
+  }),
+});
 
-function leafText(y: NodeRecord, kind: LeafKind, env: BodyEnv): Edit {
-  return LEAF_EDITS[kind](y, y['argument'] as NodeRecord, env);
+function leafEdits(yieldNode: NodeRecord, kind: LeafKind, env: BodyEnv): readonly Edit[] {
+  const operand = yieldNode['argument'];
+  return isRecord(operand) ? [LEAF_EDITS[kind](yieldNode, operand, env)] : [];
 }
 
-function paramsText(source: SourceCode, fn: NodeRecord): string {
-  const params = fn['params'] as readonly NodeRecord[];
-  const first = params[0];
-  const last = params[params.length - 1];
-  if (first === undefined || last === undefined) return '()';
-  return `(${source.text.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
-}
-
-/**
- * Plain-function text of every sync-proven generator of a program, keyed by its `Effect.fn` call: a const-bound
- * `Effect.fn` generator whose references are all sync runner operands or `yield*` calls inside another such
- * generator, and whose body yields only sync leaves (succeed, sync, fail or a new tagged error, such calls).
- */
 export function syncFunctions(program: NodeRecord, env: BodyEnv): ReadonlyMap<NodeRecord, string> {
   const all = collectCandidates(program, env);
   const proven = provenSet(all, env);
@@ -268,13 +265,14 @@ export function syncFunctions(program: NodeRecord, env: BodyEnv): ReadonlyMap<No
   for (const index of proven) {
     const candidate = all[index];
     if (candidate === undefined) continue;
-    const body = candidate.site.fn['body'] as NodeRecord;
-    const edits = topYields(body).map((y) => {
-      const leaf = classify(y, env, all);
-      return leafText(y, leaf?.kind ?? 'call', env);
+    const body = bodyOf(candidate.site.fn);
+    if (body === undefined) continue;
+    const edits = topYields(body).flatMap((yieldNode) => {
+      const leaf = classify(yieldNode, env, all);
+      return leafEdits(yieldNode, leaf?.kind ?? 'call', env);
     });
     const text = applyEdits(env.sourceCode, rangeOf(body), edits);
-    texts.set(candidate.call, `${paramsText(env.sourceCode, candidate.site.fn)} => ${text}`);
+    texts.set(candidate.call, `${paramsText(env.sourceCode.text, candidate.site.fn)} => ${text}`);
   }
   return texts;
 }

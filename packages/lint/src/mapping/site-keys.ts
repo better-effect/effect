@@ -52,6 +52,9 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-schema/autoIssueFormat': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoIssueFormatter': 'SchemaIssue.makeFormatterStandardSchemaV1',
   'migrate-schema/autoSchemaError': 'Schema.SchemaError',
+  'migrate-schema/autoFilterThrows': 'Checks.canThrow',
+  'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
+  'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
   // end of the T-1505 block
 };
 
@@ -64,4 +67,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
   'migrate-run/autoRunFactoryDeps',
+  'migrate-schema/autoFilterThrows',
+  'migrate-schema/autoFilterCheckThrows',
+  'migrate-schema/fallbackFilterThrows',
 ]);

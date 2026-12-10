@@ -1,52 +1,3 @@
-/*
-Feature: before/after harness
-  As a developer comparing the original project with the migrated one
-  I want both sides measured the same way and judged by the named gates
-  So that a regression is a number in the report and, with --gate, an exit code
-
-  Scenario: both sides are measured and the machine is recorded
-    Given two worktrees at different git SHAs
-    When the harness runs
-    Then tests, bundle sizes, type-check and runtime series exist for before and after
-    And the result records Node, V8, platform, CPU, memory and both SHAs
-
-  Scenario: tests that differ always exit 4
-    Given a test that passes before and fails after
-    When the harness runs without --gate
-    Then the exit code is 4 and the comparison lists the test
-
-  Scenario: a gate miss is recorded without --gate and exits 0
-    Given the bundle after is larger than before
-    When the harness runs without --gate
-    Then gateMisses names the entry and the exit code is 0
-
-  Scenario: a gate miss exits 5 with --gate
-    Given the bundle after is larger than before
-    When the harness runs with --gate
-    Then the exit code is 5
-
-  Scenario: differing tests win over a gate miss
-    Given differing tests and a gate miss
-    When the harness runs with --gate
-    Then the exit code is 4
-
-  Scenario: the type-check gate allows up to 1.30 times before
-    Given Check time 1.25 times before, then 1.40 times before
-    When the harness runs with --gate
-    Then the first run exits 0 and the second names the typecheck gate and exits 5
-
-  Scenario: a bundle equal to before passes the gate
-    Given equal bundle sizes
-    When the harness runs with --gate
-    Then there are no gate misses and the exit code is 0
-
-  Scenario: a failing measurement rejects with its BenchError
-    Given the bundle build fails on the after side
-    When the harness runs
-    Then it rejects with the BenchError of the measurement
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
@@ -99,20 +50,20 @@ interface Scenario {
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   const isAfter = (side: Worktree): boolean => side.path === AFTER.path;
   return {
-    runTests: (side) =>
+    runTests: async (side) =>
       Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
-    readEntries: () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: (side) =>
+    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
+    measureBundles: async (side) =>
       isAfter(side) && scenario.bundleError !== undefined
         ? Promise.reject(scenario.bundleError)
         : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
-    measureTypecheck: (side) =>
+    measureTypecheck: async (side) =>
       Promise.resolve(typecheck(isAfter(side) ? (scenario.afterCheckMs ?? 100) : 100)),
-    measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
   };
 }
 
-const run = (scenario: Scenario, gate: boolean) =>
+const run = async (scenario: Scenario, gate: boolean) =>
   runHarness(BEFORE, AFTER, { runs: 1, gate, measures: measures(scenario) }, fakeWorld().ports);
 
 describe('[harness]', () => {

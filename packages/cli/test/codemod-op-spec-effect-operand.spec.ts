@@ -1,35 +1,3 @@
-/*
-Feature: codemod declares the errors and deps of the op inside an Effect-form `yield*` operand (T-1370, router run 5)
-  Source: ai-plans/bdd/lint/migrate-gen-effect-operand-spec.feature.md
-  As the migration CLI
-  I want a generator that yields `Effect.forEach(xs, (x) => f(x), options)` or `op.pipe(Effect.catchTags(...))` /
-    `op.pipe(Effect.catchTag(...))` to get the spec entries of the core form those operands become
-  So that the migrated file passes tsc without the repair stage ("use: dep not declared", handler.ts:84 and :129)
-
-  Background:
-    Given a real project with the workspace packages linked, one source file with `Effect.gen` and `Effect.fn`
-      generators, and a consumer file that compares the errors and deps of each migrated op with the exact expected
-      types in both directions
-
-  @T-1370 @router:src/handler.ts
-  Scenario: the multi-pass codemod writes the operand entries and the file type-checks (valid)
-    When the codemod runs to its fixpoint
-    Then there is no error, the text names no `typeof all` or `typeof recover` and tsc reports nothing
-
-  @T-1370
-  Scenario: the repair stage has nothing left to add (valid)
-    Given the file the codemod wrote (after both runs)
-    When the repair stage runs
-    Then no round runs and the text is the same
-
-  @T-1370
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -43,6 +11,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -133,24 +102,28 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
 describe('codemod over generators yielding Effect-form combinator operands', () => {
-  it('[T-1370] the multi-pass codemod writes the operand entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof all');
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1370] the multi-pass codemod writes the operand entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('typeof all');
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1370] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 

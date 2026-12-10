@@ -1,11 +1,10 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreMemberOf, coreNames, coreNamespaces } from '../kit/core-ops.ts';
-import type { CoreNames } from '../kit/core-ops.ts';
+import { createCoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { messagesOf } from '../catalogue.ts';
 
@@ -23,15 +22,14 @@ export const noGeneratorOpsRule: YagniRule = defineYagniRule({
   },
   defaultOptions: [],
   createOnce: (context) => {
-    let names: CoreNames = new Map();
-    let namespaces: ReadonlySet<string> = new Set();
+    const core = createCoreImports(context);
     let bindings: ReadonlyMap<string, EffectBinding> = new Map();
 
     /** True for the factory call `op(...)` / `op<Spec>()` of the core `op`. */
     const isOpFactory = (factory: unknown): boolean =>
       isRecord(factory) &&
       factory['type'] === 'CallExpression' &&
-      coreMemberOf(factory['callee'], names, namespaces) === 'op';
+      core.memberOf(factory['callee']) === 'op';
 
     const effectConstructor = (callee: NodeRecord): boolean => {
       const resolved = resolveEffectMember(asNode(callee), bindings);
@@ -44,9 +42,8 @@ export const noGeneratorOpsRule: YagniRule = defineYagniRule({
 
     return {
       Program(program: Node): void {
-        names = coreNames(program);
-        namespaces = coreNamespaces(program);
-        bindings = collectEffectBindings(program as Parameters<typeof collectEffectBindings>[0]);
+        core.read(program);
+        bindings = effectBindingsOf(program);
       },
       CallExpression(node: Node): void {
         const call = asRecord(node);

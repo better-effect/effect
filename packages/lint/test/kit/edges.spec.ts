@@ -1,75 +1,16 @@
-/*
-Feature: Edge files
-  As a rule author of the boundary rules
-  I want one definition of which files and imports are edges
-  So that require-abandon-after, unwrap-at-edges, suggest-extract and the recipe rules agree
-
-  Scenario: defaults
-    Given the shipped defaults
-    Then the edge directories are ['airlocks']
-    And the hard-deadline edges are airlocks/lambda, airlocks/workers and airlocks/main
-
-  Scenario: file inside an edge directory
-    Given /repo/airlocks/x.ts with cwd /repo
-    Then isEdgeFile is true for the dirs ['airlocks']
-
-  Scenario: nested monorepo path
-    Given packages/app/airlocks/x.ts
-    Then isEdgeFile is true
-
-  Scenario: multi-segment directory sequence
-    Given the dirs ['airlocks/lambda'] and the files airlocks/lambda/a.ts and airlocks/other/a.ts
-    Then the first is an edge and the second is not
-
-  Scenario: Windows separators
-    Given C:\repo\airlocks\x.ts with cwd C:\repo
-    Then isEdgeFile is true
-
-  Scenario: a file that only shares the name
-    Given src/airlocks.ts and src/my-airlocks/x.ts
-    Then neither is an edge, because a segment must match exactly
-
-  Scenario: the path above the project does not count
-    Given /home/airlocks/proj/src/a.ts with cwd /home/airlocks/proj
-    Then isEdgeFile is false
-
-  Scenario: no directories configured
-    Given an empty dirs list
-    Then isEdgeFile is false for every file
-
-  Scenario: module match is extension insensitive
-    Given the modules ['airlocks/lambda']
-    Then airlocks/lambda.ts, airlocks/lambda.js, airlocks/lambda.mts and airlocks/lambda match
-    And airlocks/lambda/index.ts, airlocks/lambdas.ts and src/airlocks/lambda.ts do not
-
-  Scenario: module match for an absolute file name
-    Given /repo/airlocks/main.ts with cwd /repo
-    Then matchesModule with ['airlocks/main'] is true
-
-  Scenario: edge import specifiers
-    Given ../airlocks/x.ts, ./airlocks, @app/airlocks/x and ../../airlocks/lambda.js
-    Then isEdgeImport is true for each
-    And airlocks-extra, ./my-airlocks/x, 'react' and an empty string are not edge imports
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
-import {
-  DEFAULT_EDGE_DIRS,
-  DEFAULT_HARD_DEADLINE_EDGES,
-  isEdgeFile,
-  isEdgeImport,
-  matchesModule,
-} from '../../src/kit/edges.ts';
+import { DEFAULT_EDGE_DIRS, isEdgeFile, isEdgeImport, matchesModule } from '../../src/kit/edges.ts';
 
 describe('defaults', () => {
-  it('names the edge directory and the hard-deadline edges', () => {
-    expect(DEFAULT_EDGE_DIRS).toEqual(['airlocks']);
-    expect(DEFAULT_HARD_DEADLINE_EDGES).toEqual([
-      'airlocks/lambda',
-      'airlocks/workers',
-      'airlocks/main',
-    ]);
+  it('names the edge directory', () => {
+    expect(DEFAULT_EDGE_DIRS).toStrictEqual(['airlocks']);
+  });
+
+  it('[ACL-12] kit/edges exports DEFAULT_EDGE_DIRS and isEdgeFile and no hard-deadline list', async () => {
+    const names = Object.keys(await import('../../src/kit/edges.ts'));
+    expect(names).toContain('DEFAULT_EDGE_DIRS');
+    expect(names).toContain('isEdgeFile');
+    expect(names.filter((name) => name.includes('HARD_DEADLINE'))).toStrictEqual([]);
   });
 });
 

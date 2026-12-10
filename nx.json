@@ -10,7 +10,8 @@
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json"
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
@@ -24,7 +25,6 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/rslint.config.ts",
       "{workspaceRoot}/tools/lint-local/**/*"
     ]
   },
@@ -44,7 +44,11 @@
   },
   "targetDefaults": {
     "typecheck": {
-      "cache": true
+      "cache": true,
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node node_modules/typescript-7/bin/tsc --build {projectRoot} --emitDeclarationOnly"
+      }
     },
     "build": {
       "cache": true,
@@ -66,10 +70,51 @@
       "dependsOn": ["build"],
       "inputs": [
         "production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/size-check.ts",
+        "{workspaceRoot}/tools/scripts/size-check-error.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
+    },
+    "api-report": {
+      "cache": true,
+      "dependsOn": ["build", "^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/packages/core/package.json",
+        "{workspaceRoot}/packages/core/src/**/*",
+        "{workspaceRoot}/packages/kernel/package.json",
+        "{workspaceRoot}/packages/kernel/src/**/*",
+        "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/tools/scripts/api-report-error.ts",
+        "{workspaceRoot}/tools/scripts/api-report-settings.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
+        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
+        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ]
+    },
+    "api-report-write": {
+      "cache": false,
+      "dependsOn": ["build", "^build"]
+    },
+    "dist-scan": {
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "env": {
+          "NODE_OPTIONS": "--conditions=@better-effect/source"
+        }
+      }
     },
     "format-check": {
       "cache": false

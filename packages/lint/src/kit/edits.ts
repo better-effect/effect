@@ -1,21 +1,37 @@
-import type { SourceCode } from '@oxlint/plugins';
+import type { Fix, Fixer, Node, SourceCode } from '@oxlint/plugins';
+import { nodesOf, rangeOf, span } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
+import { importDeclarations } from './imports.ts';
 
-/** Edit of one source range, in absolute offsets. */
 export interface Edit {
   readonly range: readonly [number, number];
   readonly text: string;
 }
 
-/** Text of the range `outer` with the (non-overlapping) edits applied. */
 export function applyEdits(
   sourceCode: SourceCode,
   outer: readonly [number, number],
   edits: readonly Edit[],
 ): string {
-  const ordered = [...edits].sort((left, right) => right.range[0] - left.range[0]);
+  const ordered = [...edits].toSorted((left, right) => right.range[0] - left.range[0]);
   let text = sourceCode.text.slice(outer[0], outer[1]);
   for (const edit of ordered) {
     text = `${text.slice(0, edit.range[0] - outer[0])}${edit.text}${text.slice(edit.range[1] - outer[0])}`;
   }
   return text;
+}
+
+export function importLineEdit(fixer: Fixer, program: Node, line: string): Fix {
+  const last = importDeclarations(program).at(-1);
+  if (last === undefined) return fixer.replaceTextRange([0, 0], `${line}\n`);
+  const end = rangeOf(last)[1];
+  return fixer.replaceTextRange([end, end], `\n${line}`);
+}
+
+export function addToObjectPattern(fixer: Fixer, pattern: NodeRecord, name: string): Fix {
+  const properties = nodesOf(pattern['properties']);
+  const last = properties.at(-1);
+  if (last === undefined) return fixer.replaceTextRange(span(pattern), `{ ${name} }`);
+  if (last['type'] === 'RestElement') return fixer.insertTextBeforeRange(span(last), `${name}, `);
+  return fixer.insertTextAfterRange(span(last), `, ${name}`);
 }

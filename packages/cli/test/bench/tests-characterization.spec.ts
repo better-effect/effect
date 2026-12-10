@@ -1,71 +1,5 @@
-/*
-Feature: characterization of the bench test reader and the assertion comparison (T-1243)
-  As the maintainer refactoring the bench harness
-  I want the behaviour of every runner reader and of the assertion alignment pinned
-  So that splitting and simplifying the functions cannot change a result
-
-  Background:
-    Given a worktree with a package.json whose `test` script names the runner
-    And the runner prints its machine-readable result through the Exec port
-
-  Scenario: the jest and vitest shape is read
-    Given a result with testResults and assertionResults, one using title instead of fullName
-    When runTests runs
-    Then the ids are the relative file and the name, the statuses are mapped and unknown statuses are skipped
-
-  Scenario: the rstest shape is read with nested results
-    Given a files list with results nested inside results
-    When runTests runs
-    Then every nested test is a case named after its file and full name
-
-  Scenario: the mocha shape is read
-    Given tests with an err object, a pending list and a passing test
-    When runTests runs
-    Then they are failed, skipped and passed
-
-  Scenario: TAP subtests, directives and timings are read
-    Given TAP output with an indented subtest, a SKIP directive and a duration_ms line
-    When runTests runs
-    Then ids join parents with " > ", the directive is skipped and the duration is kept
-
-  Scenario: output that is no TAP, no JSON object or no JSON is an internal error
-    Given a node --test run printing plain text, a JSON array, or a JSON object inside log noise
-    When runTests runs
-    Then the first two reject with exit code 7 and the third is read
-
-  Scenario: a manifest that is not readable is a usage error
-    Given a package.json that is not JSON
-    When runTests runs
-    Then it rejects with a BenchError of exit code 2
-
-  Scenario: absolute file names are made relative to the side and its real path
-    Given file names under the side path
-    When runTests runs
-    Then the ids use forward-slash relative paths
-
-  Scenario: the status difference is reported with both statuses
-    Given a test that passes before and fails after
-    When the runs are compared
-    Then one status difference with before and after is listed
-
-  Scenario: assertions are paired around gaps
-    Given several assertions added, removed and changed between anchors that are the same
-    When assertions are compared
-    Then the changed ones are listed pairwise in order and the anchors are not listed
-
-  Scenario: Effect calls inside an assertion are masked
-    Given an assertion with two Effect calls, one from an imported name
-    When only the masked parts differ
-    Then the change is allowed; when text between them differs it is changed
-
-  Scenario: a file present on one side only is compared against nothing
-    Given a test file only on the after side
-    When assertions are compared
-    Then each assertion is a change with an empty before
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
+import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 import { assertionsUnchanged, compareTests, runTests } from '../../src/bench/tests.ts';
 import type { TestRun } from '../../src/bench/tests.ts';
 import { BenchError } from '../../src/bench/types.ts';
@@ -77,16 +11,16 @@ const SIDE: Worktree = { path: '/work/side', gitSha: 'aaa111' };
 
 function portsFor(manifest: string, stdout: string): Ports {
   const fs: Fs = {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json') ? Promise.resolve(manifest) : Promise.reject(new Error('no')),
-    writeText: () => Promise.resolve(),
-    exists: () => Promise.resolve(true),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async () => Promise.resolve(true),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
   const exec: Exec = {
-    run: (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
+    run: async (): Promise<ExecResult> => Promise.resolve({ code: 0, stdout, stderr: '' }),
   };
   return { ...realPorts, fs, exec };
 }
@@ -101,15 +35,12 @@ const summary = (run: TestRun): readonly (readonly [string, string, number])[] =
   run.cases.map((c) => [c.id, c.status, c.durationMs]);
 
 async function exitCodeOf(promise: Promise<unknown>): Promise<number | undefined> {
-  const error = await promise.then(
-    () => undefined,
-    (caught: unknown) => caught,
-  );
+  const error = await rejectionOf(promise);
   return error instanceof BenchError ? error.exitCode : undefined;
 }
 
 function sorted<T extends readonly unknown[]>(rows: readonly T[]): readonly T[] {
-  return [...rows].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  return [...rows].toSorted((a, b) => String(a[0]).localeCompare(String(b[0])));
 }
 
 describe('bench tests characterization', () => {
@@ -198,7 +129,6 @@ describe('bench tests characterization', () => {
       '',
     ].join('\r\n');
     const run = await read('node --test', tap);
-    // Subtests print before their parent, so their ids start with an empty parent.
     expect(summary(run)).toEqual([
       [' > broken', 'failed', 0],
       [' > inner', 'passed', 12.5],

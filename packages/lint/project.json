@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/lint/src",
   "tags": ["scope:tooling", "type:plugin"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -17,17 +18,41 @@
       "options": {
         "command": "rstest run",
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "lintConfig",
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/packages/*/src/**/*.ts"
+      ]
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "rslint --quiet {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
+      }
+    },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts lint"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts lint --write"
+      }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts lint"
       }
     }
   }

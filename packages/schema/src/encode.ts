@@ -1,16 +1,29 @@
-// encode and codec.
-import { op } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { assertStandard, parseError, untilAborted } from './internal.ts';
+import { guarded } from './airlocks/guard.ts';
+import { encodedByZod } from './airlocks/zod.ts';
+import { assertStandard, parseError } from './internal.ts';
+import { NO_ENCODE_MESSAGE } from './messages.ts';
 import type { ParseError } from './parse-error.ts';
-import type { InferInput, InferOutput, StandardIssue, StandardSchema } from './types.ts';
+import type { InferInput, InferOutput, StandardSchema } from './types.ts';
 
 export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
 
 type EncodeFn = (value: unknown) => unknown;
 
-// Pairs a codec with its function; the validator itself is shared, so decode keeps working.
-const encoders = new WeakMap<object, EncodeFn>();
+const ENCODER_KEY = Symbol.for('@better-effect/schema/encoder');
+
+function isEncodeFn(candidate: unknown): candidate is EncodeFn {
+  return typeof candidate === 'function';
+}
+
+function encoderOf(schema: StandardSchema): EncodeFn | undefined {
+  if (!Object.hasOwn(schema, ENCODER_KEY)) {
+    return undefined;
+  }
+  const stored: unknown = Reflect.get(schema, ENCODER_KEY);
+  return isEncodeFn(stored) ? stored : undefined;
+}
 
 export function codec<S extends StandardSchema>(
   schema: S,
@@ -20,41 +33,24 @@ export function codec<S extends StandardSchema>(
   const paired: StandardSchema<InferInput<S>, InferOutput<S>> = {
     '~standard': schema['~standard'],
   };
-  encoders.set(paired, encodeWith);
-  return paired;
+  return Object.defineProperty(paired, ENCODER_KEY, { value: encodeWith });
 }
-
-const NO_ENCODE_HINT =
-  'encode needs a validator that can run backwards: wrap the schema in codec(schema, encodeFn)';
-
-// zod runs its codecs backwards through its public safeEncodeAsync; zod is an optional peer, loaded only when needed.
-async function encodeWithZod(schema: StandardSchema, value: unknown): Promise<Encoded> {
-  const zod = await import('zod/mini');
-  if (!(schema instanceof zod.core.$ZodType)) {
-    throw new TypeError('encode: a schema with vendor zod must be a zod/mini or zod schema');
-  }
-  const result = await zod.safeEncodeAsync(schema, value);
-  return result.success ? { value: result.data } : { issues: result.error.issues };
-}
-
-type Encoded = { readonly value: unknown } | { readonly issues: readonly StandardIssue[] };
 
 export function encode<S extends StandardSchema>(
   schema: S,
 ): Encoder<InferInput<S>, InferOutput<S>> {
   assertStandard(schema, 'encode');
-  const own = encoders.get(schema);
+  const own = encoderOf(schema);
   const viaZod = own === undefined && schema['~standard'].vendor === 'zod';
   if (own === undefined && !viaZod) {
-    // Validating the program's value against the wire-side schema would be wrong: refuse at once.
-    throw new TypeError(NO_ENCODE_HINT);
+    return panic(new TypeError(NO_ENCODE_MESSAGE));
   }
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {
       if (own !== undefined) {
-        return await untilAborted(ctx.signal, own(value));
+        return await ctx.use(guarded(() => own(value)));
       }
-      const done = await untilAborted(ctx.signal, encodeWithZod(schema, value));
+      const done = await ctx.use(encodedByZod(schema, value));
       if ('issues' in done) {
         return ctx.fail(parseError(done.issues));
       }

@@ -1,11 +1,10 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asRecord, isRecord, isNode } from './ast.ts';
+import { asRecord, isRecord, isNode, nodesOf, rangeOf } from './ast.ts';
+import type { NodeRecord } from './ast.ts';
 
-/** Context members a generated op body may destructure. */
 export type ContextMember = 'use' | 'fail' | 'deps' | 'signal' | 'now' | 'sleep' | 'random';
 
-/** Fixed order of context members in generated destructuring. */
-export const CONTEXT_MEMBER_ORDER: readonly ContextMember[] = [
+export const CONTEXT_MEMBER_ORDER: readonly ContextMember[] = Object.freeze([
   'use',
   'fail',
   'deps',
@@ -13,14 +12,35 @@ export const CONTEXT_MEMBER_ORDER: readonly ContextMember[] = [
   'now',
   'sleep',
   'random',
-];
+]);
 
-/** Source text of `node`. */
 export function textOf(sourceCode: SourceCode, node: Node): string {
   return sourceCode.getText(node);
 }
 
-/** Destructuring pattern of the used members in fixed order: use, fail, deps, signal, now, sleep, random. */
+export function indentBefore(sourceCode: SourceCode, node: NodeRecord): string {
+  const [start] = rangeOf(node);
+  const text = sourceCode.text;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  return /^[ \t]*/.exec(text.slice(lineStart, start))?.[0] ?? '';
+}
+
+export function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
+  const loc = node['loc'];
+  const start = isRecord(loc) ? loc['start'] : undefined;
+  if (!isRecord(start) || typeof start['line'] !== 'number') return '';
+  const line = start['line'];
+  return /^\s*/.exec(sourceCode.lines[line - 1] ?? '')?.[0] ?? '';
+}
+
+export function paramsText(source: string, fn: NodeRecord): string {
+  const params = nodesOf(fn['params']);
+  const first = params[0];
+  const last = params.at(-1);
+  if (first === undefined || last === undefined) return '()';
+  return `(${source.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
+}
+
 export function contextDestructuring(
   used: ReadonlySet<ContextMember>,
   aliases?: ReadonlyMap<ContextMember, string>,
@@ -32,27 +52,29 @@ export function contextDestructuring(
   return members.length === 0 ? '{}' : `{ ${members.join(', ')} }`;
 }
 
-/** Type arguments of a class `extends` clause, under typescript-eslint (`superTypeArguments`) or oxc naming. */
+function isTypeArgument(value: unknown): value is Node {
+  return isNode(value);
+}
+
 export function superTypeArgs(node: Node): readonly Node[] {
   const record = asRecord(node);
   for (const key of ['superTypeArguments', 'superTypeParameters']) {
     const holder = record[key];
     if (isRecord(holder) && Array.isArray(holder['params'])) {
-      return (holder['params'] as readonly unknown[]).filter(isNode) as unknown as readonly Node[];
+      return holder['params'].filter(isTypeArgument);
     }
   }
   return [];
 }
 
-const SHORT_ESCAPES: Readonly<Record<string, string>> = {
+const SHORT_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
   '\\': '\\\\',
   "'": "\\'",
   '\n': '\\n',
   '\r': '\\r',
   '\t': '\\t',
-};
+});
 
-/** Characters besides controls and lone surrogates that a single-quoted literal writes as escapes: DEL, U+2028, U+2029. */
 const ESCAPED_SEPARATORS: ReadonlySet<string> = new Set(['\u007f', '\u2028', '\u2029']);
 
 function needsEscape(char: string): boolean {
@@ -65,10 +87,6 @@ function escapeChar(char: string): string {
   return SHORT_ESCAPES[char] ?? `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`;
 }
 
-/**
- * Source text of a single-quoted string literal that holds `text`. Writes the quote, the backslash, every control
- * character, DEL, U+2028 / U+2029 and lone surrogates as escapes, so the literal is one line and reads back as `text`.
- */
 export function quoteString(text: string): string {
   return `'${Array.from(text, (char) => (needsEscape(char) ? escapeChar(char) : char)).join('')}'`;
 }

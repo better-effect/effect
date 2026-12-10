@@ -1,91 +1,38 @@
-/*
-Feature: core/unreachable
-  As an application author
-  I want one call that says "this branch cannot happen" and ends it as a defect
-  So that a deliberate defect is visible in code, and the lint rule `no-throw-in-op` can send every other throw to `fail`
-
-  Governing rules: DL-122 (`unreachable()` like Rust `panic!`), DV-03 (a deliberate defect is a defect, never a typed failure), DL-27 (`run` never rejects).
-
-  @DL-122
-  Scenario: the entry exports `unreachable`
-    When the runtime names of the entry are read
-    Then `unreachable` is a function
-
-  @DL-122
-  Scenario: calling it throws a plain Error with the fixed message
-    When `unreachable()` is called
-    Then it throws an `Error` whose message is `unreachable`
-    And the thrown value is not a NamedError and has no extra fields
-
-  @DL-122
-  Scenario: the message argument is appended
-    When `unreachable('state ' + x)` is called with the text `state 7`
-    Then it throws an `Error` whose message is `unreachable: state 7`
-
-  @DL-122 @DV-03
-  Scenario: inside an op the throw is a defect
-    Given an op `op()('broken')(async () => unreachable('x'))`
-    When it runs with `run`
-    Then the outcome is `{ kind: 'defect' }` and its `defect` is the Error with message `unreachable: x`
-    And `run` does not reject
-
-  @DL-122
-  Scenario: the return type is `never`
-    Given `const f = (): never => unreachable()` and a switch whose default arm is `return unreachable(String(x))`
-    Then both compile, and the switch keeps `x` narrowed to `never` in the default arm
-*/
 import { describe, expect, it } from '@rstest/core';
-import * as core from '../src/index.ts';
-
-type Maybe = Readonly<Record<string, unknown>>;
-
-function exported(): ((message?: string) => never) | undefined {
-  const candidate = (core as Maybe)['unreachable'];
-  return typeof candidate === 'function' ? (candidate as (message?: string) => never) : undefined;
-}
-
-function callOf(): (message?: string) => never {
-  const fn = exported();
-  if (fn === undefined) throw new Error('unreachable is not exported by the entry');
-  return fn;
-}
+import { op, panic, run, unreachable } from '../src/index.ts';
+import { panic as kernelPanic } from '@better-effect/kernel';
+import { thrownBy } from '../../kernel/test/support/thrown-by.ts';
 
 describe('core/unreachable', () => {
   it('[DL-122] the entry exports unreachable', () => {
-    expect(typeof (core as Maybe)['unreachable']).toBe('function');
+    expect(typeof unreachable).toBe('function');
   });
 
-  it('[DL-122] calling it throws a plain Error with the fixed message', () => {
-    const unreachable = callOf();
-    let caught: unknown;
-    try {
-      unreachable();
-    } catch (thrown) {
-      caught = thrown;
-    }
+  it('[DL-122] [#2593] calling it throws an UnreachableError with the fixed message', async () => {
+    const caught = await thrownBy(() => unreachable());
     expect(caught).toBeInstanceOf(Error);
-    expect((caught as Error).message).toBe('unreachable');
-    expect((caught as Error).name).toBe('Error');
-    expect(Object.keys(caught as Error)).toEqual([]);
+    expect(caught instanceof Error ? caught.message : undefined).toBe('unreachable');
+    expect(caught instanceof Error ? caught.name : undefined).toBe('UnreachableError');
+    expect(caught instanceof Error ? Object.keys(caught) : undefined).toStrictEqual(['message']);
   });
 
   it('[DL-122] the message argument is appended', () => {
-    const unreachable = callOf();
-    expect(() => unreachable('state 7')).toThrow(new Error('unreachable: state 7'));
+    expect(() => unreachable('state 7')).toThrow(
+      expect.objectContaining({ name: 'UnreachableError', message: 'unreachable: state 7' }),
+    );
   });
 
   it('[DL-122] [DV-03] inside an op the throw is a defect and run does not reject', async () => {
-    const unreachable = callOf();
-    const broken = core.op('broken')(async () => unreachable('x'));
-    const outcome = await core.run(broken);
+    const broken = op('broken')(async () => unreachable('x'));
+    const outcome = await run(broken);
     expect(outcome.kind).toBe('defect');
-    if (outcome.kind !== 'defect') return;
-    expect(outcome.defect).toBeInstanceOf(Error);
-    expect((outcome.defect as Error).message).toBe('unreachable: x');
+    const defect = outcome.kind === 'defect' ? outcome.defect : undefined;
+    expect(defect).toBeInstanceOf(Error);
+    expect(defect instanceof Error ? defect.message : undefined).toBe('unreachable: x');
   });
 
   it('[DL-122] the return type is never', () => {
-    const typed = (): never => core.unreachable();
+    const typed = (): never => unreachable();
     const arm = (x: 'a' | 'b'): number => {
       switch (x) {
         case 'a':
@@ -93,11 +40,15 @@ describe('core/unreachable', () => {
         case 'b':
           return 2;
         default:
-          return core.unreachable(String(x satisfies never));
+          return unreachable(String(x satisfies never));
       }
     };
-    expect(exported()).toBeDefined();
+    expect(unreachable).toBeDefined();
     expect(typeof typed).toBe('function');
     expect(arm('a')).toBe(1);
+  });
+
+  it('[#2593] the entry exports the kernel panic', () => {
+    expect(panic).toBe(kernelPanic);
   });
 });

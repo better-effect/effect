@@ -1,29 +1,3 @@
-/*
-# Feature: the full codemod runs `Effect.runSync(importedOp(...))` as an async run (T-1410, router upgrade run 7, test/endpoint.test.ts:83-85)
-
-Background
-  Given a project with `src/key.ts` exporting `requireKey = Effect.fn('requireKey')(function* (value) { ... yield* new Refused(...) ... })` and `test/key.test.ts` importing it and calling `Effect.runSync(requireKey(...))` in a synchronous `it` callback (twice inside `expect(() => ...).toThrow(...)`, once as an `expect(...)` subject)
-
-Scenario: the migrated project type-checks and the test passes
-  When the real codemod migrates both files (several passes, the hint is read again before each pass), tsc checks the result and node runs the test callbacks
-  Then tsc reports nothing, no `effect` import is left, no `Effect.runSync` is left and the three assertions hold (the refusal rejects with its message, the valid key resolves)
-
-Scenario: a second run changes nothing (idempotent)
-  Given the files the first run wrote
-  When the codemod runs again
-  Then every file has the same text
-
-Scenario: a call in a function that cannot become async stays a typed fallback (exceptional)
-  Given a getter or a sync exported function that calls `Effect.runSync(requireKey(k))`
-  When the codemod runs
-  Then that site is reported as a residual `fallbackRunSync` and its text is unchanged
-
-Scenario: a callee that is a plain function after migration is not run (exceptional)
-  Given an exported `Effect.fn` that the same file also runs with `Effect.runSync` (migrate-gen then makes it a plain function) and an importer that calls `Effect.runSync(stamp(...))` of it
-  Then the hint never lists it (it is not `op(...)` in any pass) and the importer site stays as written
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
@@ -56,7 +30,6 @@ export const requireKey = Effect.fn('requireKey')(function* (value: string | und
 });
 `;
 
-/** A stand-in for the test runner so the migrated callbacks run under plain node. */
 const HARNESS = `export const tests: Array<{ readonly name: string; readonly fn: () => unknown }> = [];
 export const it = (name: string, fn: () => unknown): void => {
   tests.push({ name, fn });
@@ -134,9 +107,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -157,12 +130,12 @@ describe('codemod over a test that runs an imported op synchronously', () => {
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual(['refuses live-mode and publishable keys']);
+    expect(JSON.parse(stdout)).toStrictEqual(['refuses live-mode and publishable keys']);
   }, 90_000);
 
   it('[T-1410] a second run changes nothing', async () => {
     const { first, second } = await migrate();
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
   }, 90_000);
 
   it('[T-1410] a call in a function that cannot become async stays a typed fallback (exceptional)', async () => {
@@ -182,11 +155,11 @@ export function legacy(value: string): string {
       { cwd: dir, files: ['src/key.ts', 'src/legacy.ts'], plugin: await loadRealPlugin() },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/legacy.ts')).toBe(legacy);
     expect(
       result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageId),
-    ).toEqual(['fallbackRunSync']);
+    ).toStrictEqual(['fallbackRunSync']);
   }, 90_000);
 
   it('[T-1410] a callee that migrate-gen makes a plain function is not run (exceptional)', async () => {
@@ -218,7 +191,7 @@ it('stamps', () => {
       },
       realPorts,
     );
-    expect(result.errors).toEqual([]);
+    expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/plain.ts')).not.toContain('op(');
     expect(await readFileText(dir, 'src/plain.test.ts')).toContain('Effect.runSync(stamp(');
   }, 90_000);

@@ -1,27 +1,3 @@
-/*
-Feature: argument parsing and fence checks keep their behaviour while their functions are split (T-1364)
-  As a maintainer who splits long functions into small helpers
-  I want every branch of bench argument parsing and of the polish fence check pinned
-  So that the refactor changes no message, no violation text and no rewritten-test record
-
-  Scenario: bench arguments
-    Given no arguments, then the default run count, no gate and no entry
-    When --gate, --runs 4 and --entry a.ts are given in any order
-    Then they are all read
-    But --runs with a missing, zero, fractional or text value is a usage error
-    And --entry with nothing, an empty value or another option is a usage error
-    And an unknown option is a usage error that names it
-
-  Scenario: fence check
-    Given changes under the report folder, a deleted test, a skipped test, a loosened matcher
-    Then each is a violation with its message
-    And a non-test file is ignored
-    And a marked test that lost an assertion is recorded as rewritten
-    And a marked test with a changed body but the same assertions is recorded as rewritten
-    And an unmarked test that lost an assertion is a violation
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import { parseBenchArgs } from '../src/bench-command.ts';
 import { fenceCheck } from '../src/polish.ts';

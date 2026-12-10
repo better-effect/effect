@@ -1,19 +1,20 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
+import type { Err, Op, Result } from '@better-effect/core';
+import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
+import type { ScriptIoError } from './script-io-error.ts';
+import { isUnknownList } from './unknown-list.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
-/** Default output folder, relative to the working directory. */
 export const DEFAULT_OUT_DIR = 'artifacts';
 
-/** Default folder holding the workspace packages, relative to the working directory. */
 export const DEFAULT_PACKAGES_ROOT = 'packages';
 
-/** Name of the checksum file written next to the tarballs. */
 export const SUMS_FILE_NAME = 'SHA256SUMS';
 
-/** Development-only export condition that must not reach a tarball. */
 export const SOURCE_CONDITION = '@better-effect/source';
 
 export interface PackageDir {
@@ -21,11 +22,6 @@ export interface PackageDir {
   readonly name: string;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Packages under `packagesRoot` whose manifest is not `"private": true`. */
 export function listPublishable(packagesRoot: string): readonly PackageDir[] {
   if (!existsSync(packagesRoot)) {
     return [];
@@ -45,14 +41,14 @@ export function listPublishable(packagesRoot: string): readonly PackageDir[] {
       });
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return found.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 function exportTargets(value: unknown, out: string[]): void {
   if (typeof value === 'string') {
     out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const item of value as readonly unknown[]) {
+  } else if (isUnknownList(value)) {
+    for (const item of value) {
       exportTargets(item, out);
     }
   } else if (isRecord(value)) {
@@ -63,8 +59,8 @@ function exportTargets(value: unknown, out: string[]): void {
 }
 
 function hasSourceCondition(value: unknown): boolean {
-  if (Array.isArray(value)) {
-    return (value as readonly unknown[]).some(hasSourceCondition);
+  if (isUnknownList(value)) {
+    return value.some(hasSourceCondition);
   }
   if (!isRecord(value)) {
     return false;
@@ -72,9 +68,8 @@ function hasSourceCondition(value: unknown): boolean {
   return SOURCE_CONDITION in value || Object.values(value).some((item) => hasSourceCondition(item));
 }
 
-/** Export-target pattern to RegExp: each star spans any characters, including slashes. */
 function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.+');
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.+');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -87,10 +82,10 @@ function missingExports(
   exportTargets(record['exports'], targets);
   const problems: string[] = [];
   for (const target of targets) {
-    const path = target.replace(/^\.\//, '');
-    const present = path.includes('*')
-      ? files.some((file) => globToRegExp(path).test(file))
-      : known.has(path);
+    const relativePath = target.replace(/^\.\//, '');
+    const present = relativePath.includes('*')
+      ? files.some((file) => globToRegExp(relativePath).test(file))
+      : known.has(relativePath);
     if (!present) {
       problems.push(`exported file ${target} is not in the tarball`);
     }
@@ -115,7 +110,6 @@ function isUnpackable(file: string): boolean {
   return file.startsWith('src/') || file.startsWith('test/') || file.endsWith('.spec.ts');
 }
 
-/** Problems found in a packed manifest; `files` are tarball-relative, without the `package/` prefix. */
 export function validatePacked(manifest: unknown, files: readonly string[]): readonly string[] {
   const record = isRecord(manifest) ? manifest : {};
   const problems = [...missingExports(record, files), ...workspaceRanges(record)];
@@ -133,19 +127,38 @@ export interface SumEntry {
   readonly sha256: string;
 }
 
+function byName(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => byName(a.file, b.file))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }
+
+export class PackOfflineError extends NamedError('PackOfflineError')<{
+  readonly message: string;
+}> {}
+
+type PackFailure = PackOfflineError | ScriptIoError;
+
+export const EXIT_PACKED = 0;
+export const EXIT_PROBLEMS = 1;
+export const EXIT_FAILED = 2;
+export const EXIT_DEFECT = 1;
+
+const packError = (message: string): Err<PackOfflineError> =>
+  err(new PackOfflineError({ message }));
 
 interface Options {
   readonly out: string;
   readonly packagesRoot: string;
 }
 
-function parseArgs(args: readonly string[]): Options | string {
+function parseArgs(args: readonly string[]): Result<Options, PackOfflineError> {
   let out = DEFAULT_OUT_DIR;
   let packagesRoot = DEFAULT_PACKAGES_ROOT;
   for (let index = 0; index < args.length; index++) {
@@ -159,10 +172,10 @@ function parseArgs(args: readonly string[]): Options | string {
       }
       index++;
     } else {
-      return `invalid argument: ${arg ?? ''}`;
+      return packError(`invalid argument: ${arg ?? ''}`);
     }
   }
-  return { out, packagesRoot };
+  return ok({ out, packagesRoot });
 }
 
 interface PackResult {
@@ -170,21 +183,21 @@ interface PackResult {
   readonly files: readonly string[];
 }
 
-function parsePackResult(output: string): PackResult {
-  const parsed: unknown = JSON.parse(output);
-  const filename = isRecord(parsed) ? parsed['filename'] : undefined;
-  const list = isRecord(parsed) ? parsed['files'] : undefined;
-  if (typeof filename !== 'string' || !Array.isArray(list)) {
-    throw new Error('unexpected pnpm pack output');
+async function parsePackResult(output: string): Promise<Result<PackResult, PackFailure>> {
+  const parsed = await parseJson(output, 'pnpm pack output');
+  if (parsed.kind !== 'ok') return parsed;
+  const filename = isRecord(parsed.value) ? parsed.value['filename'] : undefined;
+  const list = isRecord(parsed.value) ? parsed.value['files'] : undefined;
+  if (typeof filename !== 'string' || !isUnknownList(list)) {
+    return packError('unexpected pnpm pack output');
   }
-  const files = (list as readonly unknown[]).map((item) => {
+  const files: string[] = [];
+  for (const item of list) {
     const file = isRecord(item) ? item['path'] : undefined;
-    if (typeof file !== 'string') {
-      throw new Error('unexpected pnpm pack file entry');
-    }
-    return file;
-  });
-  return { filename, files };
+    if (typeof file !== 'string') return packError('unexpected pnpm pack file entry');
+    files.push(file);
+  }
+  return ok({ filename, files });
 }
 
 function cleanOutDir(out: string): void {
@@ -196,64 +209,88 @@ function cleanOutDir(out: string): void {
   }
 }
 
-/** Packs one package; prints validation problems and returns its sum and whether it was clean. */
-function packOne(pkg: { readonly name: string; readonly dir: string }, out: string) {
-  const packed = parsePackResult(
-    execFileSync('pnpm', ['pack', '--pack-destination', out, '--json'], {
-      cwd: pkg.dir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
-  );
-  const tarball = path.isAbsolute(packed.filename)
-    ? packed.filename
-    : path.join(out, packed.filename);
-  const manifest: unknown = JSON.parse(
-    execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], { encoding: 'utf8' }),
-  );
-  const problems = validatePacked(manifest, packed.files);
+async function packTarball(dir: string, out: string): Promise<Result<PackResult, PackFailure>> {
+  const output = await runCommand('pnpm', ['pack', '--pack-destination', out, '--json'], {
+    cwd: dir,
+  });
+  return output.kind === 'ok' ? parsePackResult(output.value) : output;
+}
+
+async function packedManifest(tarball: string): Promise<Result<unknown, ScriptIoError>> {
+  const text = await runCommand('tar', ['-xzOf', tarball, 'package/package.json'], {});
+  return text.kind === 'ok' ? parseJson(text.value, 'packed package.json') : text;
+}
+
+interface PackedOne {
+  readonly sum: SumEntry;
+  readonly clean: boolean;
+}
+
+async function packOne(pkg: PackageDir, out: string): Promise<Result<PackedOne, PackFailure>> {
+  const packed = await packTarball(pkg.dir, out);
+  if (packed.kind !== 'ok') return packed;
+  const { filename, files } = packed.value;
+  const tarball = path.isAbsolute(filename) ? filename : path.join(out, filename);
+  const manifest = await packedManifest(tarball);
+  if (manifest.kind !== 'ok') return manifest;
+  const problems = validatePacked(manifest.value, files);
   for (const problem of problems) {
     console.error(`${pkg.name}: ${problem}`);
   }
-  const sum: SumEntry = {
-    file: path.basename(tarball),
-    sha256: createHash('sha256').update(readFileSync(tarball)).digest('hex'),
-  };
-  return { sum, clean: problems.length === 0 };
+  const bytes = await readBytes(tarball, 'tarball');
+  if (bytes.kind !== 'ok') return bytes;
+  const sha256 = createHash('sha256').update(bytes.value).digest('hex');
+  return ok({ sum: { file: path.basename(tarball), sha256 }, clean: problems.length === 0 });
 }
 
-export function main(args: readonly string[], cwd: string): Promise<number> {
-  const options = parseArgs(args);
-  if (typeof options === 'string') {
-    console.error(options);
-    return Promise.resolve(2);
-  }
-  const out = path.resolve(cwd, options.out);
-  const packages = listPublishable(path.resolve(cwd, options.packagesRoot));
-  const undone = packages.find((pkg) => !existsSync(path.join(pkg.dir, 'dist')));
-  if (undone !== undefined) {
-    console.error(`${undone.name}: dist missing; run the build first`);
-    return Promise.resolve(2);
-  }
-  cleanOutDir(out);
+interface PackedAll {
+  readonly sums: readonly SumEntry[];
+  readonly clean: boolean;
+}
+
+async function packAll(
+  packages: readonly PackageDir[],
+  out: string,
+): Promise<Result<PackedAll, PackFailure>> {
   const sums: SumEntry[] = [];
-  let failed = false;
-  try {
-    for (const pkg of packages) {
-      const result = packOne(pkg, out);
-      failed = failed || !result.clean;
-      sums.push(result.sum);
-    }
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return Promise.resolve(2);
+  let clean = true;
+  for (const pkg of packages) {
+    const result = await packOne(pkg, out);
+    if (result.kind !== 'ok') return result;
+    clean &&= result.value.clean;
+    sums.push(result.value.sum);
   }
-  writeFileSync(path.join(out, SUMS_FILE_NAME), formatSums(sums));
-  if (failed) {
-    return Promise.resolve(1);
-  }
-  console.log(`packed ${String(packages.length)} packages into ${options.out}`);
-  return Promise.resolve(0);
+  return ok({ sums, clean });
+}
+
+async function execute(args: readonly string[], cwd: string): Promise<Result<number, PackFailure>> {
+  const options = parseArgs(args);
+  if (options.kind !== 'ok') return options;
+  const out = path.resolve(cwd, options.value.out);
+  const packages = listPublishable(path.resolve(cwd, options.value.packagesRoot));
+  const undone = packages.find((pkg) => !existsSync(path.join(pkg.dir, 'dist')));
+  if (undone !== undefined) return packError(`${undone.name}: dist missing; run the build first`);
+  cleanOutDir(out);
+  const packed = await packAll(packages, out);
+  if (packed.kind !== 'ok') return packed;
+  writeFileSync(path.join(out, SUMS_FILE_NAME), formatSums(packed.value.sums));
+  if (!packed.value.clean) return ok(EXIT_PROBLEMS);
+  console.log(`packed ${String(packages.length)} packages into ${options.value.out}`);
+  return ok(EXIT_PACKED);
+}
+
+const program = (args: readonly string[], cwd: string): Op<number, PackFailure> =>
+  op<{ errors: PackFailure }>('pack-offline')(async (ctx) => {
+    const result = await execute(args, cwd);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+  });
+
+export async function main(args: readonly string[], cwd: string): Promise<number> {
+  const outcome = await run(program(args, cwd));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(outcomeMessage(outcome));
+  return outcome.kind === 'failure' ? EXIT_FAILED : EXIT_DEFECT;
 }
 
 if (argv[1] === import.meta.filename) {

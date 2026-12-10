@@ -1,35 +1,7 @@
-/*
-Feature: Import sources and import-resolution helpers
-  As a rule author of the backlog rules
-  I want one place for the local-name to module map and for "this callee is imported and not shadowed"
-  So that the retry, repeat, handle, duration, throwing-parse and ambient-deps rules stop repeating them
-
-  Scenario: import sources of every specifier style
-    Given named, aliased, default and namespace imports from several modules
-    Then importSources maps each local name to its module specifier
-
-  Scenario: type imports are included
-    Given import type { T } from 'lib'
-    Then importSources maps T to lib
-
-  Scenario: no imports, and a program without a body
-    Given a file without import declarations
-    Then importSources is empty
-
-  Scenario: imported from a better-effect package and not shadowed
-    Given a callee whose name is imported from a '@better-effect/*' module
-    Then isImportedFromBetterEffect is true
-    But an import from another library, a name that is not imported and a name shadowed by a parameter give false
-
-  Scenario: imported callee
-    Given a call of an imported function (`f()`) or an imported namespace member (`ns.f()`)
-    Then isImportedCallee is true
-    But a local function, a parameter that shadows the import, a call on a non-identifier root and a literal callee give false
-
-Unit tests are generated from this BDD description.
-*/
+import assert from 'node:assert/strict';
 import type { Context } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   importSources,
@@ -37,24 +9,27 @@ import {
   isImportedCallee,
   isImportedFromBetterEffect,
 } from '../../src/kit/imports.ts';
+import { contextOf as fakeContextOf } from '../support/fakes.ts';
 import { findAll, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
 function contextOf(parsed: Parsed): Context {
-  return { sourceCode: parsed.sourceCode } as unknown as Context;
+  return fakeContextOf(parsed.sourceCode);
 }
 
-/** The callee of the nth call whose callee text is `text`. */
 function calleeOf(parsed: Parsed, text: string, nth = 0): NodeRecord {
-  const calls = findAll(
-    parsed.program,
-    (node) =>
-      (node as unknown as NodeRecord)['type'] === 'CallExpression' &&
-      parsed.sourceCode.getText((node as unknown as { readonly callee: never }).callee) === text,
-  );
-  const callee = (calls[nth] as unknown as NodeRecord | undefined)?.['callee'];
-  if (typeof callee !== 'object' || callee === null) throw new Error(`no call of ${text}`);
-  return callee as NodeRecord;
+  const calls = findAll(parsed.program, (node) => {
+    const callee = asRecord(node)['callee'];
+    return (
+      asRecord(node)['type'] === 'CallExpression' &&
+      isRecord(callee) &&
+      parsed.sourceCode.getText(asNode(callee)) === text
+    );
+  });
+  const found = calls[nth];
+  const callee = found === undefined ? undefined : asRecord(found)['callee'];
+  assert(isRecord(callee), `no call of ${text}`);
+  return callee;
 }
 
 describe('importSources', () => {

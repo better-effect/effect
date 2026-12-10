@@ -1,0 +1,7 @@
+{
+  "name": "pattern",
+  "private": true,
+  "exports": {
+    "./features/*": "./src/features/*.ts"
+  }
+}

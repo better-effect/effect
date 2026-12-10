@@ -1,55 +1,10 @@
-/*
-Feature: a better-effect package that only tests import is a devDependency (T-1560)
-  As a developer who runs the upgrade on a project whose package.json already lists better-effect packages
-  I want a package that only test code imports to sit in devDependencies
-  So that the shipped runtime dependency list holds only what the shipped code needs
-
-  Background:
-    Given a project in a temp directory with a package.json
-    And the better-effect imports found in the migrated files, each marked production or test-only
-
-  Scenario: a test-only package that is already a dependency moves to devDependencies
-    Given @better-effect/test declared in dependencies and imported only by test files
-    When the plan is made
-    Then it is removed from dependencies and added to devDependencies with the same spec, and no other entry changes
-
-  Scenario: a package that production code imports stays where it is
-    Given @better-effect/core declared in dependencies, imported by a test file and a production file
-    When the plan is made
-    Then the plan has no change for it
-
-  Scenario: the router shape, five packages in dependencies and one used only by tests
-    Given core, wire, cache, schedule and test declared in dependencies as tarball specs, test imported only from test/fixtures.ts
-    When the plan is made and applied
-    Then dependencies holds core, wire, cache and schedule, devDependencies holds test, and the outcome lists exactly one removed and one added change
-
-  Scenario: a package already in devDependencies stays there
-    Given @better-effect/test declared in devDependencies and imported only by tests
-    When the plan is made
-    Then the plan has no change for it
-
-  Scenario: planning again after the move changes nothing
-    Given the manifest written by the previous scenario
-    When the plan is made again
-    Then it has no changes
-
-  Scenario: test setup and config files count as test files
-    Given imports in vitest.setup.ts, rstest.config.ts, jest.config.cjs, test-setup.ts, src/__mocks__/clock.ts and packages/a/tests/x.ts
-    When the imports are collected
-    Then each is reported as test-only
-
-  Scenario: lookalike names are production files
-    Given imports in src/latest/clock.ts, src/contest.ts, src/testing.ts and src/attestation.ts
-    When the imports are collected
-    Then each is reported as production
-
-Unit tests are generated from this BDD description.
-*/
 import { join } from 'node:path';
+import assert from 'node:assert/strict';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { applyDependencies, planDependencies } from '../src/deps.ts';
+import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
+import { isManifest, readJson } from './support/json-read.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -69,6 +24,12 @@ function manifest(fields: Readonly<Record<string, Readonly<Record<string, string
   return JSON.stringify({ name: 'router', version: '1.0.0', ...fields });
 }
 
+function releaseVersionOf(name: string): string {
+  const version = RELEASE_VERSIONS[name];
+  assert(version !== undefined, `no release version for ${name}`);
+  return version;
+}
+
 function changesOf(plan: ReturnType<typeof planDependencies>, name: string) {
   return plan.changes.filter((change) => change.name === name);
 }
@@ -76,23 +37,26 @@ function changesOf(plan: ReturnType<typeof planDependencies>, name: string) {
 afterAll(cleanupProjects);
 
 describe('upgrade-test-package-devdep', () => {
-  it('[devdep] a test-only package that is already a dependency moves to devDependencies', async () => {
+  it('[devdep] [regression] a test-only package that is already a dependency moves to devDependencies', async () => {
+    const spec = releaseVersionOf('@better-effect/test');
     const dir = await makeProject({
       'package.json': manifest({
-        dependencies: { '@better-effect/test': '0.1.0', hono: '^4.0.0' },
+        dependencies: { '@better-effect/test': spec, hono: '^4.0.0' },
       }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(plan.changes).toEqual([
-      { name: '@better-effect/test', field: 'dependencies', action: 'removed', spec: '0.1.0' },
-      { name: '@better-effect/test', field: 'devDependencies', action: 'added', spec: '0.1.0' },
+      { name: '@better-effect/test', field: 'dependencies', action: 'removed', spec },
+      { name: '@better-effect/test', field: 'devDependencies', action: 'added', spec },
     ]);
   });
 
-  it('[devdep] a package that production code imports stays where it is', async () => {
+  it('[devdep] [regression] a package that production code imports stays where it is', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ dependencies: { '@better-effect/core': '0.1.0' } }),
+      'package.json': manifest({
+        dependencies: { '@better-effect/core': releaseVersionOf('@better-effect/core') },
+      }),
     });
     const used: readonly UsedImport[] = [
       { specifier: '@better-effect/core', production: false },
@@ -131,34 +95,35 @@ describe('upgrade-test-package-devdep', () => {
     const outcome = await applyDependencies(await projectInfo(dir), plan, realPorts);
     expect(outcome.changes.filter((change) => change.action === 'removed')).toHaveLength(1);
     expect(outcome.changes.filter((change) => change.action === 'added')).toHaveLength(1);
-    const after = JSON.parse(await readFileText(dir, 'package.json')) as Record<
-      string,
-      Record<string, string>
-    >;
-    expect(Object.keys(after['dependencies'] ?? {})).toEqual([
+    const after = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
+    expect(Object.keys(after.dependencies ?? {})).toEqual([
       '@better-effect/cache',
       '@better-effect/core',
       '@better-effect/schedule',
       '@better-effect/wire',
     ]);
-    expect(after['devDependencies']).toEqual({
+    expect(after.devDependencies).toEqual({
       '@better-effect/test': tarball('test'),
       typescript: '5.9.3',
     });
   });
 
-  it('[devdep] a package already in devDependencies stays there', async () => {
+  it('[devdep] [regression] a package already in devDependencies stays there', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ devDependencies: { '@better-effect/test': '0.1.0' } }),
+      'package.json': manifest({
+        devDependencies: { '@better-effect/test': releaseVersionOf('@better-effect/test') },
+      }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const plan = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(changesOf(plan, '@better-effect/test')).toEqual([]);
   });
 
-  it('[devdep] planning again after the move changes nothing', async () => {
+  it('[devdep] [regression] planning again after the move changes nothing', async () => {
     const dir = await makeProject({
-      'package.json': manifest({ dependencies: { '@better-effect/test': '0.1.0' } }),
+      'package.json': manifest({
+        dependencies: { '@better-effect/test': releaseVersionOf('@better-effect/test') },
+      }),
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const first = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });

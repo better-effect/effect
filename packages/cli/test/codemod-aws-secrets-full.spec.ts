@@ -1,34 +1,3 @@
-/*
-Feature: the full codemod converts the router aws-secrets adapter whose `use` and release are rewritten in an earlier pass (T-1352, router upgrade run 3)
-  As the migration CLI
-  I want `Effect.acquireUseRelease(local(...), (dir) => { ...; return local(...).pipe(Effect.andThen(...), Effect.asVoid); }, (dir) => local(...).pipe(Effect.ignore))` inside `Layer.succeed(Service, {...})` to become an op with an `await using` resource
-  So that the enclosing `Layer.succeed` is converted too and no `effect` import stays behind
-
-  Background:
-    Given a real project with two files (the service in endpoint.ts, the adapter in aws-secrets.ts) and the real lint plugin with every migrate rule
-
-  @T-1352 @router:src/cli/aws-secrets.ts:43
-  Scenario: the codemod converts the call although its use already holds a migrated op call
-    Given the adapter writes a secret through a temp directory (`Effect.try` helpers, block-body `use`, release swallowed by `Effect.ignore`)
-    When the codemod runs to a fixed point
-    Then there is no error and no residual site
-    And no `Effect.acquireUseRelease` and no `Layer.succeed` is left
-    And the member holds `await using directory = await useOp(resource(`
-
-  @T-1352
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1352
-  Scenario: a use whose returned value is not a call stays a fallback (exceptional)
-    Given the `use` function returns a conditional expression of two effects
-    When the codemod runs
-    Then the text keeps `Effect.acquireUseRelease` and one resource-shape site is reported
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
 import {
@@ -37,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -114,10 +84,10 @@ async function migrate(secrets: string): Promise<{
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/cli/aws-secrets.ts', 'src/cli/endpoint.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/cli/aws-secrets.ts');
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return {
     first,
     second: await readFileText(dir, 'src/cli/aws-secrets.ts'),
@@ -126,25 +96,37 @@ async function migrate(secrets: string): Promise<{
 }
 
 describe('full codemod over the router aws-secrets adapter', () => {
-  it('[T-1352] the adapter becomes an op with an await using resource, no residual', async () => {
-    const { first, residual } = await migrate(SECRETS);
-    expect(residual).toEqual([]);
-    expect(first).not.toContain('Effect.acquireUseRelease');
-    expect(first).not.toContain('Layer.succeed');
-    expect(first).toContain('await using directory = await useOp(resource(');
-  });
+  it(
+    '[T-1352] the adapter becomes an op with an await using resource, no residual',
+    async () => {
+      const { first, residual } = await migrate(SECRETS);
+      expect(residual).toStrictEqual([]);
+      expect(first).not.toContain('Effect.acquireUseRelease');
+      expect(first).not.toContain('Layer.succeed');
+      expect(first).toContain('await using directory = await useOp(resource(');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1352] a second run changes nothing', async () => {
-    const { first, second } = await migrate(SECRETS);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1352] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(SECRETS);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1352] a use that returns a conditional keeps the call (exceptional)', async () => {
-    const conditional = SECRETS.replace(
-      /\.pipe\(\n\s+Effect\.andThen\([^\n]*\n\s+Effect\.asVoid,\n\s+\);/,
-      ".pipe(Effect.asVoid) ?? awsCli('put', ['put']);",
-    ).replace('return local(', "return value === '' ? awsCli('a', []) : local(");
-    const { first } = await migrate(conditional);
-    expect(first).toContain('Effect.acquireUseRelease');
-  });
+  it(
+    '[T-1352] a use that returns a conditional keeps the call (exceptional)',
+    async () => {
+      const conditional = SECRETS.replace(
+        /\.pipe\(\n\s+Effect\.andThen\([^\n]*\n\s+Effect\.asVoid,\n\s+\);/,
+        ".pipe(Effect.asVoid) ?? awsCli('put', ['put']);",
+      ).replace('return local(', "return value === '' ? awsCli('a', []) : local(");
+      const { first } = await migrate(conditional);
+      expect(first).toContain('Effect.acquireUseRelease');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

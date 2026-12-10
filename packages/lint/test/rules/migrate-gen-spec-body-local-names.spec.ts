@@ -1,38 +1,3 @@
-/*
-Feature: an op spec never names a body local, a callback parameter or a shadowed import (T-1395)
-  Source: ai-plans/bdd/lint/spec-body-local-names.feature.md (follow-up of T-1382 and T-1389). The op spec is written
-  where the migrated generator stands, so a name declared inside the generator body (a local, a parameter of a
-  callback, a block local that shadows an import) is out of scope there. A callback, handler or operand named by such
-  a name gets the same fallback as an inline arrow over a local: the recover keeps the deps of its operand, anything
-  else adds no spec entry, and repair adds what tsc reports. A name declared outside the generator (a module name, a
-  parameter of an enclosing function, a parameter of `Effect.fn` that stays around the op) is still written.
-
-  Scenario (valid): `Effect.forEach(xs, deliver)` over an imported `deliver` keeps its entries.
-  Scenario (valid): `yield* svc.load()` inside a function `make(svc)` that returns the generator keeps
-    `ReturnType<typeof svc.load>`: `svc` is in scope where the op is written.
-  Scenario (valid): `Effect.fn('send')(function* (deliver) { ... all(xs.map(deliver)) })` keeps `typeof deliver`: the
-    parameter stays on the arrow around the op.
-  Scenario (valid): `recover(fanOut(e), { Missing: onMissing })` with an imported `onMissing` keeps the recovered
-    entries.
-  Scenario (invalid): `Effect.forEach(xs, send)` and `all(xs.map(send))` with a body-local `send` add no entry.
-  Scenario (invalid): `recover(fanOut(e), { Missing: onMissing })` and `Effect.catchTag(fanOut(e), 'Boom', onBoom)`
-    with a body-local handler keep `Deps<ReturnType<typeof fanOut>>` only.
-  Scenario (invalid): `yield* job`, `yield* run()` and `yield* settle(job)` over body locals add no entry.
-  Scenario (invalid): `Effect.forEach(xs, (x) => x.load())` adds no entry: `x` is the callback's parameter.
-  Scenario (invalid): `Effect.forEach(xs, (deliver) => deliver())` adds no entry: the parameter shadows the import.
-  Scenario (invalid): a body local `lookup` that shadows the import, and one declared in a block around the yield,
-    add no entry; the spec never names the imported `lookup` for them.
-  Scenario (invalid): `recover(job, { Boom: onBoom })` over a body-local operand adds no entry at all.
-  Scenario (exceptional): `all([lookup('a'), run()])` with one body-local member adds no entry for the whole call.
-  Scenario (exceptional): a name the body declares only in an unrelated callback parameter still counts as declared
-    inside the generator (the check is conservative), so `yield* lookup('k')` next to `xs.map((lookup) => lookup)`
-    adds no entry.
-  Scenario (exceptional): a name declared nowhere in the module (a global) is in scope everywhere and keeps its entry.
-  Scenario (invalid, migrate-combinators): `Effect.flatMap(load(), (user) => user.notify())` states the entries of
-    `load()` only; `(user) => notify(user)` also states those of `notify`.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -50,20 +15,16 @@ const entries = (query: string): string => `<{ errors: ErrorOf<${query}>; deps: 
 const mapped = (query: string): string => entries(`Op<unknown, ErrorOf<${query}>, Deps<${query}>>`);
 const operandOnly = `<{ deps: Deps<${q('fanOut')}> }>`;
 
-/** A body line as written in the generator and as migrated (`yield*` becomes `await use(...)`). */
 type BodyLine = readonly [source: string, migrated: string];
 
-/** `  return yield* <operand>;` and its migrated form. */
 function returns(operand: string, indent = '  '): BodyLine {
   return [`${indent}return yield* ${operand};`, `${indent}return await use(${operand});`];
 }
 
-/** A line the migration keeps as it is. */
 function kept(line: string): BodyLine {
   return [line, line];
 }
 
-/** One generator `name` with the given body lines, rewritten to `op<spec>('<name>')` (an empty spec is `op('<name>')`). */
 function genCase(
   title: string,
   name: string,
@@ -90,8 +51,8 @@ function genCase(
 }
 
 const recoveredMissing = [
-  `<{ errors: Exclude<ErrorOf<${q('fanOut')}>, { readonly name: 'Missing' }> | ErrorOf<${q('onMissing')}>;`,
-  `deps: Deps<${q('fanOut')}> & ReturnedDeps<${q('onMissing')}> }>`,
+  `<{ errors: Exclude<ErrorOf<${q('fanOut')}>, { readonly name: 'Missing' }>;`,
+  `deps: Deps<${q('fanOut')}> }>`,
 ].join(' ');
 
 const genInvalid: InvalidCase[] = [
@@ -140,7 +101,7 @@ const genInvalid: InvalidCase[] = [
     ),
   },
   genCase(
-    'a recover by an imported named handler keeps the recovered entries',
+    'a recover by an imported named handler states the recovered errors only',
     'charlie',
     [returns('recover(fanOut(e), { Missing: onMissing })')],
     recoveredMissing,
@@ -158,13 +119,13 @@ const genInvalid: InvalidCase[] = [
     '',
   ),
   genCase(
-    'a recover by a body-local named handler keeps the operand deps only (invalid)',
+    'a recover by a body-local named handler states the recovered errors only',
     'foxtrot',
     [
       kept("  const onMissing = () => lookup('k');"),
       returns('recover(fanOut(e), { Missing: onMissing })'),
     ],
-    operandOnly,
+    recoveredMissing,
   ),
   genCase(
     'an Effect.catchTag with a body-local handler keeps the operand deps only (invalid)',
@@ -261,7 +222,6 @@ const COMBINATOR_HEADER = lines(
   "import { load, notify } from './deps';",
 );
 
-/** `Effect.flatMap(load(), <callback>)` rewritten to an op that binds `user` and awaits `<used>`. */
 function flatMapCase(title: string, callback: string, used: string, spec: string): InvalidCase {
   return {
     name: `[migrate-combinators] ${title}`,

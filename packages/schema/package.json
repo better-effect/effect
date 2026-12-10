@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/schema",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Standard Schema decode, encode and ParseError for @better-effect/core.",
   "license": "MIT",
   "files": [
@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "zod": "4.6.7"
   },
   "peerDependencies": {

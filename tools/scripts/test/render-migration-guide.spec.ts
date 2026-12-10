@@ -1,140 +1,14 @@
-/*
-Feature: The migration guide is generated from the data, never hand-edited
-  The mapping table, the catalogue and the deviation rows are the single source. The guide
-  (docs/migration/effect-to-better-effect.md, generated blocks between
-  `<!-- generated:<name> -->` and `<!-- /generated:<name> -->` markers) and the agent text
-  (llms.txt, section "Migrating from Effect") are rendered from them, so the same text is not
-  maintained in three places. A drift check fails when a generated line was edited by hand.
-
-  Scenario: [RMG-01] naming table has one row per mapping entry, sorted by module then member
-    Given mapping entries given in a shuffled order
-    When the guide is rendered
-    Then the "naming" block is a table with a header, a separator and exactly one row per entry
-    And the rows are ordered by module, then by member, and the first cell is the key in a code span
-
-  Scenario: [RMG-02] naming row carries target, outcome, confidence, group and deviations
-    Given an entry with deviations DV-05 and DV-06 and an entry with none
-    When the guide is rendered
-    Then the row cells after the key are target, outcome, confidence, group, deviations in that order
-    And the deviations cell lists both ids for the first entry and no DV id for the second
-
-  Scenario: [RMG-03] rule table text equals the catalogue what and fix
-    Given a built rule with a one-sentence what and fix, a severity and presets
-    When the guide is rendered
-    Then the "rules" block has a row for the rule with its id, what, fix, severity and presets
-    And rules that are still backlog have no row
-
-  Scenario: [RMG-04] cell text is escaped so a pipe never breaks the table
-    Given a rule whose what contains a "|" character
-    When the guide is rendered
-    Then the row still has the same number of cells and the pipe is escaped
-
-  Scenario: [RMG-05] deviations block lists only the deviations the migration touches
-    Given three deviations of which two are referenced by mapping entries
-    When the guide is rendered
-    Then the "deviations" block has one row per referenced deviation with id, Effect default, our default and what the migration writes
-    And the unreferenced deviation is absent
-
-  Scenario: [RMG-06] a mapping entry that references an unknown deviation is an error
-    Given an entry that references DV-99 which has no deviation row
-    When the guide is rendered
-    Then rendering fails with an error that names DV-99
-
-  Scenario: [RMG-07] empty data still renders every block
-    Given no mapping entries, no rules and no deviations
-    When the guide is rendered
-    Then every generated block exists, the tables have only a header and a separator, and nothing throws
-
-  Scenario: [RMG-08] output is deterministic
-    Given the same data in two different input orders
-    When the guide is rendered twice
-    Then the blocks and the llms text are identical
-
-  Scenario: [RMG-09] retired names appear only in the retired note
-    When the guide is rendered
-    Then "runOrThrow" and "fromPromise" appear in the "retired" block
-    And they appear in no other block and not in the llms text
-
-  Scenario: [RMG-10] llms section lists the commands
-    When the guide is rendered
-    Then the llms text mentions "better-effect upgrade" and "better-effect check"
-
-  Scenario: [RMG-11] llms section lists the exit codes 0 to 7
-    When the guide is rendered
-    Then the llms text has a line for each exit code from 0 to 7
-
-  Scenario: [RMG-12] llms section lists the migrate-from-effect rules
-    Given built and backlog rules, inside and outside the migrate-from-effect preset
-    When the guide is rendered
-    Then the llms text names every built rule of that preset and no other rule
-
-  Scenario: [RMG-13] files rendered from the data have no drift
-    Given a guide and llms file made from a fresh render
-    When the drift check runs
-    Then it reports nothing
-
-  Scenario: [RMG-14] a hand-edited guide line is drift
-    Given a rule row in the guide whose fix text was edited
-    When the drift check runs
-    Then it reports a drift finding for the block "rules" in the markdown file
-
-  Scenario: [RMG-15] a hand-edited llms line is drift
-    Given an llms file with one changed line
-    When the drift check runs
-    Then it reports a drift finding for the llms file
-
-  Scenario: [RMG-16] every referenced anchor exists as a heading
-    Given a guide whose headings include every anchor used by the entries and by "rule-<id>"
-    When the drift check runs
-    Then no missing-anchor finding is reported
-
-  Scenario: [RMG-17] an anchor without a heading is reported
-    Given a guide without the heading for the anchor "retry"
-    When the drift check runs
-    Then it reports a missing-anchor finding that names "retry"
-
-  Scenario: [RMG-18] heading slugs follow the GitHub algorithm
-    Given a heading "Retry on value (R-1)" and an entry with the anchor "retry-on-value-r-1"
-    When the drift check runs
-    Then the anchor resolves
-
-  Scenario: [RMG-19] a missing generated marker is an error naming the block
-    Given a guide without the markers of the block "deviations"
-    When the drift check runs
-    Then it fails with an error that names "deviations"
-
-  Scenario: [RMG-20] the rendered blocks are exactly the generated block names
-    When the guide is rendered
-    Then the keys of the blocks equal GENERATED_BLOCKS
-
-  Scenario: [RMG-21] a hand-written rule section whose fix is not a catalogue fix is reported
-    Given a "### rule-migrate-pipe" section whose "Fix:" sentence says something the catalogue no longer says
-    When the drift check runs
-    Then it reports a stale-fix finding for the block "rule-migrate-pipe" that names the rule
-
-  Scenario: [RMG-22] a rule section fix that equals a catalogue fix is not reported
-    Given a "### rule-migrate-pipe" section whose "Fix:" sentence is the catalogue fix with a capital first letter and a final period
-    When the drift check runs
-    Then no stale-fix finding is reported
-
-  Scenario: [RMG-23] a rule section without a fix sentence is reported
-    Given a "### rule-migrate-pipe" section that has no "Fix:" sentence
-    When the drift check runs
-    Then it reports a stale-fix finding for the block "rule-migrate-pipe"
-
-  Scenario: [RMG-24] a section for a rule the catalogue does not have is not checked
-    Given a "### rule-not-in-catalogue" section with any fix text
-    When the drift check runs
-    Then no stale-fix finding is reported
-
-Unit tests are generated from this BDD description.
-*/
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
   GENERATED_BLOCKS,
   RETIRED_NAMES,
   checkDrift,
   renderGuide,
+  runCli,
+  writeBlocks,
 } from '../render-migration-guide.ts';
 import type {
   GuideCatalogueRow,
@@ -142,6 +16,8 @@ import type {
   GuideInput,
   GuideMappingEntry,
 } from '../render-migration-guide.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 function entry(
   over: Partial<GuideMappingEntry> & Pick<GuideMappingEntry, 'module' | 'member'>,
@@ -215,13 +91,11 @@ const RULES: readonly GuideCatalogueRow[] = [
 
 const INPUT: GuideInput = { mapping: ENTRIES, catalogue: RULES, deviations: [DV05, DV06, DV07] };
 
-/** Table rows (after header and separator) of one block. */
 function rows(block: string | undefined): string[] {
   const lines = (block ?? '').split('\n').filter((line) => line.trim().startsWith('|'));
   return lines.slice(2);
 }
 
-/** Cells of a table row, honouring escaped pipes. */
 function cells(row: string): string[] {
   return row
     .trim()
@@ -252,7 +126,7 @@ const ALL_ANCHORS = [
 ];
 
 function freshFiles(input: GuideInput = INPUT, extraMarkdown = headings(ALL_ANCHORS)) {
-  const out = renderGuide(input);
+  const out = valueOf(renderGuide(input));
   return {
     out,
     files: {
@@ -265,10 +139,10 @@ function freshFiles(input: GuideInput = INPUT, extraMarkdown = headings(ALL_ANCH
 
 describe('render-migration-guide', () => {
   it('[RMG-01] naming table has one row per mapping entry, sorted by module then member', () => {
-    const { markdownBlocks } = renderGuide(INPUT);
+    const { markdownBlocks } = valueOf(renderGuide(INPUT));
     const naming = rows(markdownBlocks['naming']);
     expect(naming).toHaveLength(ENTRIES.length);
-    expect(naming.map((row) => cells(row)[0])).toEqual([
+    expect(naming.map((row) => cells(row)[0])).toStrictEqual([
       '`Duration.seconds`',
       '`Effect.map`',
       '`Effect.mapError`',
@@ -277,17 +151,17 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-02] naming row carries target, outcome, confidence, group and deviations', () => {
-    const naming = rows(renderGuide(INPUT).markdownBlocks['naming']);
+    const naming = rows(valueOf(renderGuide(INPUT)).markdownBlocks['naming']);
     const withDv = naming.map(cells).find((row) => row[0] === '`Effect.mapError`');
     const without = naming.map(cells).find((row) => row[0] === '`Effect.map`');
-    expect(withDv?.slice(1, 5)).toEqual(['@better-effect/core', 'exact', 'high', 'MG-01']);
+    expect(withDv?.slice(1, 5)).toStrictEqual(['@better-effect/core', 'exact', 'high', 'MG-01']);
     expect(withDv?.[5]).toContain('DV-05');
     expect(withDv?.[5]).toContain('DV-06');
     expect(without?.[5]).not.toContain('DV-');
   });
 
   it('[RMG-03] rule table text equals the catalogue what and fix; backlog rules have no row', () => {
-    const rules = rows(renderGuide(INPUT).markdownBlocks['rules']).map(cells);
+    const rules = rows(valueOf(renderGuide(INPUT)).markdownBlocks['rules']).map(cells);
     const pipe = rules.find((row) => row.includes('`migrate-pipe`') || row[0] === 'migrate-pipe');
     expect(pipe).toBeDefined();
     const text = (pipe ?? []).join(' | ');
@@ -303,7 +177,7 @@ describe('render-migration-guide', () => {
       ...INPUT,
       catalogue: [rule({ id: 'piped', messages: { default: { what: 'a | b', fix: 'use c' } } })],
     };
-    const block = renderGuide(input).markdownBlocks['rules'];
+    const block = valueOf(renderGuide(input)).markdownBlocks['rules'];
     const [row] = rows(block);
     const header = (block ?? '').split('\n').filter((line) => line.trim().startsWith('|'))[0] ?? '';
     expect(row).toContain('a \\| b');
@@ -311,10 +185,10 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-05] deviations block lists only the deviations the migration touches', () => {
-    const block = renderGuide(INPUT).markdownBlocks['deviations'];
+    const block = valueOf(renderGuide(INPUT)).markdownBlocks['deviations'];
     const dev = rows(block).map(cells);
-    expect(dev.map((row) => row[0])).toEqual(['DV-05', 'DV-06']);
-    expect(dev[0]).toEqual(['DV-05', DV05.effectDefault, DV05.ourDefault, DV05.migration]);
+    expect(dev.map((row) => row[0])).toStrictEqual(['DV-05', 'DV-06']);
+    expect(dev[0]).toStrictEqual(['DV-05', DV05.effectDefault, DV05.ourDefault, DV05.migration]);
     expect(block).not.toContain('DV-07');
   });
 
@@ -323,12 +197,14 @@ describe('render-migration-guide', () => {
       ...INPUT,
       mapping: [entry({ module: 'Effect', member: 'x', deviations: ['DV-99'] })],
     };
-    expect(() => renderGuide(input)).toThrow(/DV-99/);
+    expect(messageOf(renderGuide(input))).toMatch(/DV-99/);
   });
 
   it('[RMG-07] empty data still renders every block', () => {
-    const out = renderGuide({ mapping: [], catalogue: [], deviations: [] });
-    expect(Object.keys(out.markdownBlocks).sort()).toEqual([...GENERATED_BLOCKS].sort());
+    const out = valueOf(renderGuide({ mapping: [], catalogue: [], deviations: [] }));
+    expect(Object.keys(out.markdownBlocks).toSorted()).toStrictEqual(
+      [...GENERATED_BLOCKS].toSorted(),
+    );
     for (const name of ['naming', 'rules', 'deviations']) {
       expect(rows(out.markdownBlocks[name])).toHaveLength(0);
     }
@@ -336,17 +212,17 @@ describe('render-migration-guide', () => {
 
   it('[RMG-08] output is deterministic', () => {
     const reversed: GuideInput = {
-      mapping: [...ENTRIES].reverse(),
-      catalogue: [...RULES].reverse(),
+      mapping: [...ENTRIES].toReversed(),
+      catalogue: [...RULES].toReversed(),
       deviations: [DV07, DV06, DV05],
     };
-    const first = renderGuide(INPUT);
-    expect(renderGuide(INPUT)).toEqual(first);
-    expect(renderGuide(reversed)).toEqual(first);
+    const first = valueOf(renderGuide(INPUT));
+    expect(valueOf(renderGuide(INPUT))).toStrictEqual(first);
+    expect(valueOf(renderGuide(reversed))).toStrictEqual(first);
   });
 
   it('[RMG-09] retired names appear only in the retired note', () => {
-    const out = renderGuide(INPUT);
+    const out = valueOf(renderGuide(INPUT));
     for (const name of RETIRED_NAMES) {
       expect(out.markdownBlocks['retired']).toContain(name);
       for (const [block, body] of Object.entries(out.markdownBlocks)) {
@@ -357,20 +233,20 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-10] llms section lists the commands', () => {
-    const { llms } = renderGuide(INPUT);
+    const { llms } = valueOf(renderGuide(INPUT));
     expect(llms).toContain('better-effect upgrade');
     expect(llms).toContain('better-effect check');
   });
 
   it('[RMG-11] llms section lists the exit codes 0 to 7', () => {
-    const { llms } = renderGuide(INPUT);
+    const { llms } = valueOf(renderGuide(INPUT));
     for (const code of [0, 1, 2, 3, 4, 5, 6, 7]) {
       expect(llms).toMatch(new RegExp(`^\\W*${String(code)}\\b`, 'm'));
     }
   });
 
   it('[RMG-12] llms section lists the migrate-from-effect rules', () => {
-    const { llms } = renderGuide(INPUT);
+    const { llms } = valueOf(renderGuide(INPUT));
     expect(llms).toContain('migrate-imports');
     expect(llms).toContain('migrate-pipe');
     expect(llms).not.toContain('migrate-later');
@@ -378,7 +254,7 @@ describe('render-migration-guide', () => {
   });
 
   it('[RMG-13] files rendered from the data have no drift', () => {
-    expect(checkDrift(freshFiles().files)).toEqual([]);
+    expect(valueOf(checkDrift(freshFiles().files))).toStrictEqual([]);
   });
 
   it('[RMG-14] a hand-edited guide line is drift', () => {
@@ -387,7 +263,7 @@ describe('render-migration-guide', () => {
       ...files,
       markdown: files.markdown.replace('fix of migrate-pipe', 'fix edited by hand'),
     };
-    const findings = checkDrift(edited);
+    const findings = valueOf(checkDrift(edited));
     expect(
       findings.some((f) => f.kind === 'drift' && f.file === 'markdown' && f.block === 'rules'),
     ).toBe(true);
@@ -395,21 +271,23 @@ describe('render-migration-guide', () => {
 
   it('[RMG-15] a hand-edited llms line is drift', () => {
     const { files } = freshFiles();
-    const findings = checkDrift({
-      ...files,
-      llms: files.llms.replace('better-effect check', 'better-effect chek'),
-    });
+    const findings = valueOf(
+      checkDrift({
+        ...files,
+        llms: files.llms.replace('better-effect check', 'better-effect chek'),
+      }),
+    );
     expect(findings.some((f) => f.kind === 'drift' && f.file === 'llms')).toBe(true);
   });
 
   it('[RMG-16] every referenced anchor exists as a heading', () => {
-    const findings = checkDrift(freshFiles().files);
-    expect(findings.filter((f) => f.kind === 'missing-anchor')).toEqual([]);
+    const findings = valueOf(checkDrift(freshFiles().files));
+    expect(findings.filter((f) => f.kind === 'missing-anchor')).toStrictEqual([]);
   });
 
   it('[RMG-17] an anchor without a heading is reported', () => {
     const { files } = freshFiles(INPUT, headings(ALL_ANCHORS.filter((a) => a !== 'retry')));
-    const missing = checkDrift(files).filter((f) => f.kind === 'missing-anchor');
+    const missing = valueOf(checkDrift(files)).filter((f) => f.kind === 'missing-anchor');
     expect(missing).toHaveLength(1);
     expect(missing[0]?.message).toContain('retry');
   });
@@ -421,24 +299,26 @@ describe('render-migration-guide', () => {
       deviations: [],
     };
     const { files } = freshFiles(input, '## Retry on value (R-1)\n');
-    expect(checkDrift(files).filter((f) => f.kind === 'missing-anchor')).toEqual([]);
+    expect(valueOf(checkDrift(files)).filter((f) => f.kind === 'missing-anchor')).toStrictEqual([]);
   });
 
   it('[RMG-19] a missing generated marker is an error naming the block', () => {
-    const out = renderGuide(INPUT);
+    const out = valueOf(renderGuide(INPUT));
     const markdown = `${headings(ALL_ANCHORS)}\n${markers(out.markdownBlocks, ['naming', 'rules', 'retired'])}\n`;
-    expect(() => checkDrift({ markdown, llms: out.llms, input: INPUT })).toThrow(/deviations/);
+    expect(messageOf(checkDrift({ markdown, llms: out.llms, input: INPUT }))).toMatch(/deviations/);
   });
 
   it('[RMG-20] the rendered blocks are exactly the generated block names', () => {
-    expect(Object.keys(renderGuide(INPUT).markdownBlocks)).toEqual([...GENERATED_BLOCKS]);
+    expect(Object.keys(valueOf(renderGuide(INPUT)).markdownBlocks)).toStrictEqual([
+      ...GENERATED_BLOCKS,
+    ]);
   });
 
   it('[RMG-21] a hand-written rule section whose fix is not a catalogue fix is reported', () => {
     const section =
       "### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error. Fix: compare `e._tag === 'Name'`.\n";
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    const stale = checkDrift(files).filter((f) => f.block === 'rule-migrate-pipe');
+    const stale = valueOf(checkDrift(files)).filter((f) => f.block === 'rule-migrate-pipe');
     expect(stale).toHaveLength(1);
     expect(stale[0]?.kind).toBe('stale-fix');
     expect(stale[0]?.file).toBe('markdown');
@@ -449,13 +329,13 @@ describe('render-migration-guide', () => {
     const section =
       '### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error. Fix: Fix of migrate-pipe.\n';
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    expect(checkDrift(files)).toEqual([]);
+    expect(valueOf(checkDrift(files))).toStrictEqual([]);
   });
 
   it('[RMG-23] a rule section without a fix sentence is reported', () => {
     const section = '### rule-migrate-pipe\n\nPipes are flat (G1). Severity: error.\n';
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    const stale = checkDrift(files).filter((f) => f.block === 'rule-migrate-pipe');
+    const stale = valueOf(checkDrift(files)).filter((f) => f.block === 'rule-migrate-pipe');
     expect(stale).toHaveLength(1);
     expect(stale[0]?.kind).toBe('stale-fix');
   });
@@ -464,6 +344,55 @@ describe('render-migration-guide', () => {
     const section =
       '### rule-not-in-catalogue\n\nSomething (G1). Severity: error. Fix: anything.\n';
     const { files } = freshFiles(INPUT, `${headings(ALL_ANCHORS)}\n${section}`);
-    expect(checkDrift(files)).toEqual([]);
+    expect(valueOf(checkDrift(files))).toStrictEqual([]);
+  });
+
+  it('[RMG-25] writeBlocks replaces each generated block and keeps the text around them', () => {
+    const old = Object.fromEntries(GENERATED_BLOCKS.map((name) => [name, `old ${name}`]));
+    const fresh = valueOf(renderGuide(INPUT)).markdownBlocks;
+    const written = valueOf(writeBlocks(`intro\n\n${markers(old)}\n\noutro\n`, fresh));
+    expect(written).toBe(`intro\n\n${markers(fresh)}\n\noutro\n`);
+  });
+
+  it('[RMG-26] writeBlocks on a guide without a marker pair is a named failure that names the block', () => {
+    const blocks = valueOf(renderGuide(INPUT)).markdownBlocks;
+    const markdown = `${markers(blocks, ['naming', 'rules', 'retired'])}\n`;
+    const failed = writeBlocks(markdown, blocks);
+    expect(failed.kind === 'failure' ? failed.error.name : failed.kind).toBe('MigrationGuideError');
+    expect(messageOf(failed)).toBe('guide is missing the generated block markers for "deviations"');
+  });
+});
+
+describe('runCli', () => {
+  const capture = useConsoleCapture();
+
+  it('[RMG-27] [regression] an unknown argument is exit code 2 with the usage line', async () => {
+    expect(await runCli(['--bogus'])).toBe(2);
+    expect(capture.errors).toStrictEqual(['usage: render-migration-guide.ts (--check | --write)']);
+    expect(capture.logs).toStrictEqual([]);
+  });
+
+  it('[RMG-28] [regression] a missing guide file is exit code 1 with the marker message', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'migration-guide-'));
+    const lintSources: Readonly<Record<string, string>> = {
+      'packages/lint/src/mapping.ts': 'export const MAPPING = [];\n',
+      'packages/lint/src/catalogue.ts': 'export const CATALOGUE = [];\n',
+      'docs/architecture/arc42/effect-deviations.md': '',
+    };
+    for (const [file, text] of Object.entries(lintSources)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const previous = process.cwd();
+    process.chdir(root);
+    try {
+      expect(await runCli(['--check'])).toBe(1);
+    } finally {
+      process.chdir(previous);
+      rmSync(root, { recursive: true, force: true });
+    }
+    expect(capture.errors).toStrictEqual([
+      'docs/migration/effect-to-better-effect.md does not exist: the generated block markers are missing',
+    ]);
   });
 });

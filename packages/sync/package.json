@@ -1,0 +1,37 @@
+{
+  "name": "@better-effect/sync",
+  "version": "0.1.0-alpha.0",
+  "description": "Gates, channels, topics and semaphores that wait with an AbortSignal.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "devDependencies": {
+    "@better-effect/kernel": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
