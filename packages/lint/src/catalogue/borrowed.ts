@@ -162,7 +162,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
           ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
           'temporary until #2286 (DL-384)',
         ),
-        rootOff(['packages/kernel/src/named-error.ts'], 'temporary until #2399 (DL-384)'),
         rootOff(['packages/wire/src/wire.ts'], 'temporary until #2400 (DL-384)'),
       ],
     },
