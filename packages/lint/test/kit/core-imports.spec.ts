@@ -9,11 +9,11 @@ import { contextOf } from '../support/fakes.ts';
 import { createCoreImports } from '../../src/kit/core-ops.ts';
 
 interface Tracker {
-  read(program: Node): void;
-  names(): ReadonlyMap<string, string>;
-  memberOf(callee: unknown): string | undefined;
-  isImported(callee: unknown, member: string): boolean;
-  isLocalAirlock(callee: NodeRecord, constants: ReadonlySet<string>): boolean;
+  read: (program: Node) => void;
+  names: () => ReadonlyMap<string, string>;
+  memberOf: (callee: unknown) => string | undefined;
+  isImported: (callee: unknown, member: string) => boolean;
+  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
 }
 
 const programOf = (parsed: Parsed): Node => parsed.program;

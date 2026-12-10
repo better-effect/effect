@@ -24,8 +24,8 @@ declare module '../../kernel/src/types.ts' {
   }
 }
 
-type Db = { query(sql: string): string };
-type Net = { fetch(url: string): string };
+type Db = { query: (sql: string) => string };
+type Net = { fetch: (url: string) => string };
 type NotFound = NamedError<'NotFound'>;
 type Denied = NamedError<'Denied'>;
 
