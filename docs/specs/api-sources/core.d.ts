@@ -106,7 +106,8 @@ export declare function err<E>(error: E): Err<E>;
  *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
  *
  * - `failure`: throws the failure itself when it is an `Error` (every `NamedError` instance is one);
- *   any other value is thrown as an `Error` whose `cause` is that value.
+ *   any other value is thrown as an `UnwrapError` with message `unwrap: typed failure` and the
+ *   failure as its `cause`.
  * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
  * - The thrown object is never modified; a result's `errors` list is not attached to it.
  * - Edges only: lint `unwrap-at-edges` (error) rejects it inside an op body, where `use` is the
@@ -520,7 +521,8 @@ export declare class TimeoutError extends Error implements NamedError<"TimeoutEr
 }
 
 /**
- * Marks a branch that cannot happen, like Rust's `panic!`: throws a defect with the message.
+ * Marks a branch that cannot happen, like Rust's `panic!`: throws an `UnreachableError` defect
+ * with the message.
  * The lint `no-throw-in-op` (DL-122) bans `throw` in op bodies; this is the one sanctioned way.
  */
 export declare function unreachable(message?: string): never;
@@ -966,7 +968,8 @@ export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
  *   only the value (⚑ D-39 / Q-U-P02-38). A throw or rejection from `release` is a defect.
  * - `acquire` and `release` are shielded from the caller's abort: an acquisition in
  *   flight finishes and is then released; the using code does not run (⚑ D-39 / Q-B-coreconc01-05).
- * - `release` is bounded by `releaseDeadline`; exceeding it is a defect.
+ * - `release` is bounded by `releaseDeadline`; exceeding it is a defect named
+ *   `ResourceReleaseTimeoutError`.
  */
 export declare function resource<T, E, R>(
   acquire: Op<T, E, R>,
