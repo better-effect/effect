@@ -8,10 +8,10 @@ class NotFound extends NamedError('NotFound')<{ id: string }> {}
 class Gone extends NamedError('Gone')<{ id: string }> {}
 class Lost extends NamedError('Lost')<{ id: string }> {}
 interface Db {
-  get(id: string): string;
+  get: (id: string) => string;
 }
 declare const id: string;
-declare const local: { fail(code: number): never };
+declare const local: { fail: (code: number) => never };
 
 typeOnly(() => {
   op<{ errors: NotFound }>('find')(async ({ fail }) => {

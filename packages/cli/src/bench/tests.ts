@@ -1,5 +1,5 @@
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { panic } from '@better-effect/core';
+import { causeOf, panic, settleSync } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
@@ -56,8 +56,8 @@ async function readTestScript(side: Worktree, ports: Ports): Promise<string> {
   const manifest = await attempt(async (): Promise<unknown> =>
     JSON.parse(await ports.fs.readText(manifestPath)),
   );
-  if (!manifest.ok) {
-    const message = `cannot read ${manifestPath}: ${errorMessage(manifest.error)}`;
+  if (manifest.kind !== 'ok') {
+    const message = `cannot read ${manifestPath}: ${errorMessage(causeOf(manifest))}`;
     return panic(new BenchError('package/unreadable', 2, message));
   }
   const scripts = isRecord(manifest.value) ? manifest.value['scripts'] : undefined;
@@ -94,13 +94,13 @@ async function runOnce(
     [...spec.prefix, ...args, ...spec.flags],
     side.path,
   );
-  const observed = await attempt(async () => await readOutput(spec.name, result.stdout, roots));
-  if (!observed.ok) {
+  const observed = settleSync(() => readOutput(spec.name, result.stdout, roots));
+  if (observed.kind !== 'ok') {
     return panic(
       new BenchError(
         'output/unreadable',
         7,
-        `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(observed.error)}; ${result.stderr.trim().slice(0, 300)}`,
+        `cannot read the ${spec.name} result (exit ${String(result.code)}): ${errorMessage(causeOf(observed))}; ${result.stderr.trim().slice(0, 300)}`,
       ),
     );
   }

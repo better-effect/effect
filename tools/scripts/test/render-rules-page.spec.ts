@@ -43,7 +43,7 @@ const introOf = (text: string): string => text.split(SECTION_START)[0] ?? '';
 const fencedBlocksOf = (text: string): readonly string[] =>
   [...text.matchAll(FENCE)].map((match) => match[1] ?? '');
 
-const withoutBlocksOf = (text: string): string => text.replace(FENCE, '');
+const withoutBlocksOf = (text: string): string => text.replaceAll(FENCE, '');
 
 const sectionsOf = (text: string): readonly (readonly string[])[] =>
   text

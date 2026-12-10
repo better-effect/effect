@@ -15,23 +15,6 @@ export const GATE_BLOCKS_ENTRY = path.resolve(
 export const TYPE_ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
 export const LISTED_PASS_SKIPPED_RULES: readonly string[] = Object.freeze([TYPE_ASSERTION_RULE]);
 
-export const PROMISE_ASYNC_RULE = '@typescript-eslint/promise-function-async';
-export const SYNC_CONTRACT_FILES: readonly string[] = Object.freeze([
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
-]);
-
-export function promiseAsyncSet(): readonly Linter.Config[] {
-  return [
-    { rules: { [PROMISE_ASYNC_RULE]: 'error' } },
-    { files: [...SYNC_CONTRACT_FILES], rules: { [PROMISE_ASYNC_RULE]: 'off' } },
-  ];
-}
-
 export function listedSkipSet(): readonly Linter.Config[] {
   const rules: Record<string, Linter.RuleEntry> = {};
   for (const rule of LISTED_PASS_SKIPPED_RULES) rules[rule] = 'off';

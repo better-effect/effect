@@ -1,4 +1,4 @@
-import { err, ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, err, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { isPositiveSafeInteger } from '@better-effect/kernel/guards';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
@@ -24,7 +24,7 @@ import type {
 export const INVALID_CONCURRENCY_MESSAGE =
   "concurrency must be 'unbounded' or a positive safe integer";
 
-export const UNBOUNDED_CONCURRENCY = 'unbounded';
+export const DEFAULT_CONCURRENCY = 'unbounded';
 
 type OpInput = Iterable<RunnableOp> | { readonly [key: PropertyKey]: RunnableOp };
 type Mode = 'all' | 'settled';
@@ -40,7 +40,7 @@ interface Entry {
 }
 
 interface Source {
-  next(): Entry | undefined;
+  next: () => Entry | undefined;
   readonly keys: PropertyKey[] | undefined;
 }
 
@@ -54,7 +54,7 @@ interface Plan {
 
 function limitOf(options: AllOptions | undefined): number {
   const wanted: unknown = options?.concurrency;
-  if (wanted === undefined || wanted === UNBOUNDED_CONCURRENCY) {
+  if (wanted === undefined || wanted === DEFAULT_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
   if (isPositiveSafeInteger(wanted)) {
@@ -130,25 +130,10 @@ function shapeOf(
     return values;
   }
   const shaped: Record<PropertyKey, unknown> = {};
-  keys.forEach((key, i) => {
+  for (const [i, key] of keys.entries()) {
     shaped[key] = values[i];
-  });
-  return shaped;
-}
-
-function endingValue(ended: Result<unknown, unknown>): unknown {
-  switch (ended.kind) {
-    case 'ok':
-      return ended.value;
-    case 'failure':
-      return ended.error;
-    case 'defect':
-      return ended.defect;
-    case 'aborted':
-      return ended.reason;
-    default:
-      return ended satisfies never;
   }
+  return shaped;
 }
 
 function lostOf(ended: Result<unknown, unknown>): readonly unknown[] {
@@ -223,7 +208,7 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
   };
   const onEnded = (entry: Entry, ended: Result<unknown, unknown>): void => {
     if (ended.kind === 'defect' || ended.kind === 'aborted') {
-      onThrown(endingValue(ended), lostOf(ended));
+      onThrown(causeOf(ended), lostOf(ended));
       return;
     }
     finished += 1;
@@ -261,8 +246,8 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
     const filled = await invoke(settle(input), {}, {});
     const ended = filled.kind === 'ok' ? filled.value : filled;
     if (ended.kind !== 'ok') {
-      producerErrors.push(endingValue(ended));
-      stop(endingValue(ended));
+      producerErrors.push(causeOf(ended));
+      stop(causeOf(ended));
     }
   };
   async function watch(racer: Racer, entry: Entry): Promise<void> {
