@@ -100,12 +100,13 @@
         "{projectRoot}/scripts/test/render-export-migration*",
         "{projectRoot}/scripts/test/schema-json-names*",
         "{projectRoot}/scripts/test/runtime-entries*",
+        "{projectRoot}/scripts/test/export-paths*",
         "{projectRoot}/scripts/test/support/export-drift-environment.ts",
         "{projectRoot}/scripts/test/support/lint-api*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/export-drift scripts/test/clean-room-pin scripts/test/kit-reexports scripts/test/render-export-migration scripts/test/schema-json-names scripts/test/runtime-entries",
+        "command": "rstest run scripts/test/export-drift scripts/test/clean-room-pin scripts/test/kit-reexports scripts/test/render-export-migration scripts/test/schema-json-names scripts/test/runtime-entries scripts/test/export-paths",
         "cwd": "tools"
       }
     },
@@ -327,7 +328,7 @@
       "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep",
         "cwd": "tools"
       }
     },
@@ -386,11 +387,17 @@
         "{projectRoot}/scripts/test/dns-recipe*",
         "{projectRoot}/scripts/test/datagram-socket-recipe*",
         "{projectRoot}/scripts/test/geolocation-recipe*",
-        "{projectRoot}/scripts/test/support/migration-guide.ts"
+        "{projectRoot}/scripts/test/support/migration-guide.ts",
+        "{projectRoot}/scripts/doc-sample*.ts",
+        "{projectRoot}/scripts/test/doc-sample*",
+        "{projectRoot}/scripts/test/editor-tooling*",
+        "{projectRoot}/scripts/test/support/doc-sample-fixture.ts",
+        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
+        "{workspaceRoot}/.vscode/extensions.json"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe",
+        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
@@ -528,6 +535,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
+      }
+    },
+    "migration-guide": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/render-migration-guide.ts --write"
       }
     },
     "export-paths": {
