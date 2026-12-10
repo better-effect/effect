@@ -8,7 +8,7 @@ import { useConsoleCapture } from './support/console.ts';
 
 const SPECS = 'docs/specs/api-sources';
 const OUT = 'docs/api-map';
-const DRAFTS: readonly string[] = ['adapter-one', 'adapter-two'];
+const DRAFTS: readonly string[] = ['recipe-one', 'recipe-two'];
 const MAP_KEYS: readonly string[] = SPEC_MAP.map((entry) => entry.key);
 const MAP_SPECS: readonly string[] = SPEC_MAP.map((entry) => entry.spec);
 
@@ -46,10 +46,10 @@ describe('every spec entry of the API map has its own key', () => {
   });
 
   it('[AK-02] fails when a draft found in the specs folder takes a key of the map', async () => {
-    writeSpecs(['adapter-x-v1.d.ts', 'adapter-x.d.ts']);
-    const map = [{ key: 'adapter-x', spec: 'adapter-x-v1.d.ts' }];
+    writeSpecs(['recipe-x-v1.d.ts', 'recipe-x.d.ts']);
+    const map = [{ key: 'recipe-x', spec: 'recipe-x-v1.d.ts' }];
     expect(messageOf(await generate(root, map))).toBe(
-      sharedKey('adapter-x', ['adapter-x-v1.d.ts', 'adapter-x.d.ts']),
+      sharedKey('recipe-x', ['recipe-x-v1.d.ts', 'recipe-x.d.ts']),
     );
   });
 
