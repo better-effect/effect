@@ -100,7 +100,7 @@ Every owner decision, and every piece of deferred, follow-up or tech-debt work, 
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
 - Only a critical finding blocks approval; non-critical findings go to one follow-up issue and the review approves ([owner decision DL-213](https://github.com/better-effect/effect/issues/1063), `docs/process.md`, "Reviews and verdicts").
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
-- A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`.
+- A verdict is one comment that starts with `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, followed by the line `ROUND: <n>`. The code reviewer also sets the commit status `review/verdict`. Never a formal GitHub "Approve" or "Request changes" review ([DL-400](https://github.com/better-effect/effect/issues/2586)).
 - A re-review is always a fresh reviewer session that gets the PR link and the earlier findings. From round 3 it raises only unfixed earlier findings, problems the latest change introduced, and new correctness or security bugs; anything else becomes a follow-up issue (Q106, DL-184).
 
 ## Code Review Rules
