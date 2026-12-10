@@ -24,7 +24,7 @@ const BASE_ROW: CatalogueRow = {
   fix: 'none',
   engine: 'L2',
   presets: ['strict'],
-  host: ['eslint', 'oxlint', 'rslint'],
+  host: ['eslint', 'oxlint'],
   internal: [],
   messages: {},
   status: 'built',

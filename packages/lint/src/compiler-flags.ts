@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { CATALOGUE } from './catalogue.ts';
 import type { CatalogueRow } from './catalogue.ts';
 import type { FlatConfigEntry } from './presets.ts';
@@ -22,10 +23,16 @@ export interface FlagFilteredEntries {
   readonly leftOut: readonly LeftOutRule[];
 }
 
+const notImplementedFilterByCompilerFlags: (
+  entries: readonly FlatConfigEntry[],
+  flags: CompilerFlags,
+  rows?: readonly CatalogueRow[],
+) => FlagFilteredEntries = notImplemented;
+
 export function filterByCompilerFlags(
   entries: readonly FlatConfigEntry[],
   flags: CompilerFlags,
   rows: readonly CatalogueRow[] = CATALOGUE,
 ): FlagFilteredEntries {
-  throw notImplemented(entries, flags, rows);
+  return notImplementedFilterByCompilerFlags(entries, flags, rows);
 }
