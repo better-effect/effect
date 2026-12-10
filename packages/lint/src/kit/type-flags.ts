@@ -1,31 +1,21 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
-
-declare function notImplemented(...unused: readonly unknown[]): never;
 
 export type KnownTypeGetter = 'getAnyType' | 'getNeverType' | 'getNumberType';
 
 export type TypeTest = (type: Type) => boolean;
 
-export function typeTestOf(checker: TypeChecker, getter: KnownTypeGetter): TypeTest | undefined {
-  return notImplemented(checker, getter);
-}
+export const typeTestOf: (checker: TypeChecker, getter: KnownTypeGetter) => TypeTest | undefined =
+  notImplemented;
 
-export function isUnknownType(checker: TypeChecker, type: Type): boolean {
-  return notImplemented(checker, type);
-}
+export const isUnknownType: (checker: TypeChecker, type: Type) => boolean = notImplemented;
 
-export function isTypeParameterType(type: Type): boolean {
-  return notImplemented(type);
-}
+export const isTypeParameterType: (type: Type) => boolean = notImplemented;
 
-export function substitutionBaseOf(type: Type): Type | undefined {
-  return notImplemented(type);
-}
+export const substitutionBaseOf: (type: Type) => Type | undefined = notImplemented;
 
-export function typeArgumentsOf(checker: TypeChecker, type: Type): readonly Type[] {
-  return notImplemented(checker, type);
-}
+export const typeArgumentsOf: (checker: TypeChecker, type: Type) => readonly Type[] =
+  notImplemented;
 
-export function aliasTargetOf(checker: TypeChecker, symbol: TsSymbol): TsSymbol | undefined {
-  return notImplemented(checker, symbol);
-}
+export const aliasTargetOf: (checker: TypeChecker, symbol: TsSymbol) => TsSymbol | undefined =
+  notImplemented;

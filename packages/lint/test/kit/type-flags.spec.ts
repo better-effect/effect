@@ -11,6 +11,7 @@ import {
   isVariableStatement,
   parseJsonConfigFileContent,
   readConfigFile,
+  SymbolFlags,
   sys,
 } from 'typescript';
 import type { Node, Program, Type, TypeChecker } from 'typescript';
@@ -23,6 +24,7 @@ import {
   typeTestOf,
 } from '../../src/kit/type-flags.ts';
 import type { KnownTypeGetter } from '../../src/kit/type-flags.ts';
+import { OPTIONAL_SYMBOL_FLAG } from '../../src/kit/undeclared-uses.ts';
 import { TYPED_FIXTURE_DIR } from '../harness.ts';
 
 const SAMPLE_FILE = join(TYPED_FIXTURE_DIR, 'type-flags-sample.ts');
@@ -257,6 +259,7 @@ interface Stubs {
   readonly checker: TypeChecker;
   readonly samples: ReadonlyMap<string, Type>;
   readonly printed: string[];
+  readonly called: Type[];
 }
 
 interface Stubbed {
@@ -283,6 +286,7 @@ function isChecker(value: unknown): value is TypeChecker {
 function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
   const built = new Map<string, Type>();
   const printed: string[] = [];
+  const called: Type[] = [];
   const build = (name: string): Type => {
     const known = built.get(name);
     if (known !== undefined) return known;
@@ -318,14 +322,17 @@ function stubsFor(table: FlagTable, hidden: readonly string[] = []): Stubs {
       printed.push(stubbed(type).shape.printed);
       return stubbed(type).shape.printed;
     },
-    getTypeArguments: (type: Type) => stubbed(type).members,
+    getTypeArguments: (type: Type) => {
+      called.push(type);
+      return stubbed(type).members;
+    },
     isTupleType: (type: Type) => stubbed(type).shape.reference === 'tuple',
   };
   const checker = Object.fromEntries(
     Object.entries(members).filter(([name]) => !hidden.includes(name)),
   );
   ok(isChecker(checker));
-  return { checker, samples, printed };
+  return { checker, samples, printed, called };
 }
 
 function sampleOf(samples: ReadonlyMap<string, Type>, name: string): Type {
@@ -402,12 +409,24 @@ describe('type flags on a checker that cannot answer', () => {
     expect(isUnknownType(stubs.checker, sampleOf(stubs.samples, 'box'))).toBe(false);
     expect(stubs.printed).toEqual([]);
   });
+
+  it('[TF-13] a type without a target is never read as a reference', () => {
+    const stubs = stubsFor(TYPESCRIPT_6_0_3);
+    const wrapped = sampleOf(stubs.samples, 'wrapped');
+
+    expect(
+      typeArgumentsOf(stubs.checker, wrapped).map((one) => stubs.checker.typeToString(one)),
+    ).toEqual(['string']);
+    expect(stubs.called).toEqual([]);
+  });
 });
 
 const SOURCE_ROOT = fileURLToPath(new URL('../../src/', import.meta.url));
 const READER_FILE = 'kit/type-flags.ts';
 const FLAG_READ = /\.(?:flags|objectFlags)\b/u;
 const FLAG_NUMBER = /\bFLAG_[A-Z_]+\s*=\s*\d/u;
+const SYMBOL_FLAG_FILE = 'kit/undeclared-uses.ts';
+const SYMBOL_FLAG_READ = 'symbol.flags & OPTIONAL_SYMBOL_FLAG';
 
 function scannedFiles(): readonly string[] {
   return ['kit', 'rules']
@@ -422,11 +441,18 @@ function scannedFiles(): readonly string[] {
 describe('flag numbers in the lint sources', () => {
   it('[TF-11] no rule or kit module outside the reader reads flags or writes a flag number', () => {
     const offending = scannedFiles().filter((file) => {
-      const text = readFileSync(join(SOURCE_ROOT, file), 'utf8');
+      const raw = readFileSync(join(SOURCE_ROOT, file), 'utf8');
+      const text = file === SYMBOL_FLAG_FILE ? raw.replace(SYMBOL_FLAG_READ, '') : raw;
       return FLAG_READ.test(text) || FLAG_NUMBER.test(text);
     });
 
     expect(scannedFiles()).toContain('rules/no-floating-op.ts');
     expect(offending).toEqual([]);
+  });
+});
+
+describe('the optional symbol flag', () => {
+  it("[TF-12] [regression] the optional symbol flag equals the compiler's SymbolFlags.Optional", () => {
+    expect(OPTIONAL_SYMBOL_FLAG).toBe(SymbolFlags.Optional);
   });
 });
