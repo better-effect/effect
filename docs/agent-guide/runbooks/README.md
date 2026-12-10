@@ -24,7 +24,7 @@ Shared conventions:
 - **Claim**, **lease**, **release**: `AGENTS.md`, section 4. No claim, no work.
 - **Move** means: swap the stage label in one command.
   `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
-- **Blocked**: row I03. Never wait. Take the next issue.
+- **Blocked**: row I03, after the self-settle check of `docs/process.md`, "Owner questions" (DL-461). Never wait. Take the next issue.
 - **A pass** is one run of Trigger → Handoff, and starts with row W01.
 - **No work**: rows W02 and W03 (`sleep 180`). After 30 idle minutes, end with `IDLE <activity> <worker id> since <UTC time>`. While you wait, you hold no claim.
 - **Review rounds** (plan, RED and code review): the round number and the round-3 rules are in `docs/process.md`, section "Reviews and verdicts". The same section says which findings are critical. Only those block approval. The others go to one follow-up issue, and the review approves (DL-213). Outcomes are rows I10, I11 and I12.
