@@ -1,11 +1,5 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import type {
-  Node as TsNode,
-  SubstitutionType,
-  Symbol as TsSymbol,
-  Type,
-  TypeChecker,
-} from 'typescript';
+import type { Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
 import {
   asNode,
   asRecord,
@@ -19,21 +13,13 @@ import type { NodeRecord } from '../kit/ast.ts';
 import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { messagesOf } from '../catalogue.ts';
-import {
-  FLOATING_RESULT_EXPORTS,
-  coreExportOf,
-  coreNames,
-  isContextCallee,
-  isFunctionNode,
-  isOpBuild,
-  opContextAt,
-} from '../kit/core-ops.ts';
+import { coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
-import { floatingOwnedCall, stableOpContext } from '../kit/core-callee.ts';
-import { declaredVariablesAt } from '../kit/node-guards.ts';
+import { floatingOwnedCall, isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
 
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
 
@@ -48,12 +34,21 @@ const OP_TYPE = 'Op';
 
 type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
 
-function isSubstitution(type: Type): type is SubstitutionType {
-  return (type.flags & FLAG_SUBSTITUTION) !== 0;
+function isCompilerType(value: unknown): value is Type {
+  return typeof value === 'object' && value !== null && 'flags' in value;
+}
+
+function substitutionBase(type: Type): Type | undefined {
+  if ((type.flags & FLAG_SUBSTITUTION) === 0 || !('baseType' in type)) return undefined;
+  const base: unknown = Reflect.get(type, 'baseType');
+  return isCompilerType(base) ? base : undefined;
 }
 
 function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
-  if (isSubstitution(type)) return [type.baseType];
+  if ((type.flags & FLAG_SUBSTITUTION) !== 0) {
+    const base = substitutionBase(type);
+    return base === undefined ? [] : [base];
+  }
   if (type.isIntersection()) return type.types;
   if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
   const constraint = checker.getBaseConstraintOfType(type);
@@ -166,16 +161,14 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
           return;
         }
         const { expression, call: dropped } = found;
-        if (isOpBuild(dropped, names)) {
+        if (isImportedOpBuild(context.sourceCode, dropped, names)) {
           context.report({ node: asNode(expression), messageId: 'floatingOp' });
           return;
         }
-        const access = opContextAt(statement, names);
-        const callee = dropped['callee'];
-        const exported = coreExportOf(callee, names);
-        const isResult = exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported);
-        if (isResult || (access !== undefined && isContextCallee(callee, access, 'use'))) {
-          reportCall(statement, expression, dropped, access, exported);
+        const access = stableOpContext(context.sourceCode, statement, names)?.access;
+        const owned = floatingOwnedCall(context.sourceCode, dropped, names);
+        if (owned !== undefined) {
+          reportCall(statement, expression, dropped, access, owned);
           return;
         }
         reportTypedOp(statement, expression, dropped, access);
@@ -245,7 +238,7 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
             continue;
           }
           const used = declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
-            variable.references.some((reference) => asRecord(reference.identifier) !== id),
+            variable.references.some((reference) => differentValue(reference.identifier, id)),
           );
           if (!used) context.report({ node: asNode(id), messageId: 'floatingOp' });
         }
@@ -261,3 +254,7 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
     },
   }),
 );
+
+function differentValue(left: unknown, right: unknown): boolean {
+  return left !== right;
+}
