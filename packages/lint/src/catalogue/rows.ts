@@ -21,6 +21,11 @@ import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
 const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
 
+const NAMED_ERROR_MODULES: readonly string[] = Object.freeze([
+  '@better-effect/kernel',
+  'packages/kernel/src/named-error',
+]);
+
 const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
@@ -153,7 +158,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-duplicate-error-name',
-      internal: [{ gate: 'root', level: 'error', files: SRC, options: [{ platformNames: 'all' }] }],
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: SRC,
+          options: [{ platformNames: 'all', namedErrorModules: NAMED_ERROR_MODULES }],
+        },
+      ],
       renamedFrom: 'unique-tag',
       docRow: 'lint-and-tooling-plan §3.1 #4',
       goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
