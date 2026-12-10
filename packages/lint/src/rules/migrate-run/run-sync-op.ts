@@ -39,9 +39,7 @@ function isTestCallback(fn: NodeRecord): boolean {
   const call = parentOf(fn);
   if (call?.['type'] !== 'CallExpression') return false;
   const args = listOf(call['arguments']);
-  return (
-    args[args.length - 1] === fn && TEST_CALLBACK_CALLEES.has(testCalleeName(call['callee']) ?? '')
-  );
+  return args.at(-1) === fn && TEST_CALLBACK_CALLEES.has(testCalleeName(call['callee']) ?? '');
 }
 
 function asyncEdits(fn: NodeRecord | undefined): readonly Rewrite[] | undefined {
