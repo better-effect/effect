@@ -83,6 +83,14 @@ const ROWS: readonly HostRow[] = [
     },
   },
   {
+    id: 'LH-1937',
+    file: 'promise-without-async.ts',
+    title: 'a function that returns a promise without async is reported by the typed host',
+    rules: {
+      eslint: '@typescript-eslint/promise-function-async',
+    },
+  },
+  {
     id: 'LH-1789',
     file: 'require-array-sort-compare.ts',
     title: 'sorting numbers without a compare function is reported by eslint',

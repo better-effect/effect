@@ -10,7 +10,6 @@ import {
   changedHints,
   changedSet,
   listedSkipSet,
-  promiseAsyncSet,
 } from '../changed-lint-rules.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
@@ -28,15 +27,10 @@ const SPEC_FILE = 'packages/core/test/a.spec.ts';
 const TOOL_FILE = 'tools/scripts/a.ts';
 const TOOL_PACKAGE_FILE = 'packages/tools/a/src/a.ts';
 const TOOL_PACKAGE_SPEC_FILE = 'packages/tools/a/test/a.spec.ts';
-const PROMISE_ASYNC = `${TYPESCRIPT}/promise-function-async`;
-const ASYNC_CHECKED: readonly string[] = [CORE_FILE, SPEC_FILE, TOOL_FILE, KERNEL_FILE];
-const SYNC_CONTRACTS: readonly string[] = [
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/test/test/support/async.ts',
+const RETIRED_PROMISE_ASYNC_EXPORTS: readonly string[] = [
+  'promiseAsyncSet',
+  'PROMISE_ASYNC_RULE',
+  'SYNC_CONTRACT_FILES',
 ];
 const TOOL_SPEC_FILE = 'tools/scripts/test/a.spec.ts';
 const BORROWED_OPTIONS = { prefer: 'type-imports' };
@@ -267,15 +261,11 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(hints[TYPE_ASSERTION_RULE]).toMatch(/type guard/);
   });
 
-  it('[CLR-1786][regression] the promise rule is an error everywhere except the six synchronous-contract files', async () => {
-    const found = async (files: readonly string[]): Promise<readonly unknown[]> =>
-      await Promise.all(
-        files.map(async (file) =>
-          severity((await effective(file, promiseAsyncSet()))[PROMISE_ASYNC]),
-        ),
-      );
-    expect(await found(ASYNC_CHECKED)).toStrictEqual(ASYNC_CHECKED.map(() => ERROR));
-    expect(await found(SYNC_CONTRACTS)).toStrictEqual(SYNC_CONTRACTS.map(() => OFF));
+  it('[PF-3] the module exports nothing for the promise-function-async rule', async () => {
+    const exported = Object.keys(await import('../changed-lint-rules.ts'));
+    for (const name of RETIRED_PROMISE_ASYNC_EXPORTS) {
+      expect(exported).not.toContain(name);
+    }
   });
 
   it('[CLR-10] changedBlocks gives the eslint blocks of the changed gate with no extra rows', async () => {

@@ -1,7 +1,6 @@
-import { unreachable } from '@better-effect/kernel';
+import { settleSync, unreachable } from '@better-effect/kernel';
 import type { Context, Node } from '@oxlint/plugins';
 import type { Node as TsNode, Program as TsProgram, TypeChecker } from 'typescript';
-import { readTypeScript } from '../airlocks/typescript-api.ts';
 import { isRecord } from './ast.ts';
 
 export interface TypedServices {
@@ -40,5 +39,6 @@ function typedServicesOf(context: Context): TypedServices | undefined {
 }
 
 export function getTypedServices(context: Context): TypedServices | undefined {
-  return readTypeScript(() => typedServicesOf(context));
+  const read = settleSync(() => typedServicesOf(context));
+  return read.kind === 'ok' ? read.value : undefined;
 }

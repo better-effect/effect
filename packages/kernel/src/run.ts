@@ -16,8 +16,8 @@ export async function run(
     if (result.kind === 'ok') {
       return result.value;
     }
-  } catch (thrown) {
-    return { kind: 'defect', defect: thrown };
+  } catch (error) {
+    return { kind: 'defect', defect: error };
   } finally {
     await joined.drain();
   }

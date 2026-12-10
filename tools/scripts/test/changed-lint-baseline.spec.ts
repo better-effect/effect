@@ -10,12 +10,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import {
-  changedBlocks,
-  changedSet,
-  listedSkipSet,
-  promiseAsyncSet,
-} from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet, listedSkipSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -108,9 +103,9 @@ function expectedFor(group: 'changed' | 'listed', file: string): unknown {
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
   for (const file of SAMPLES) {
     it(
-      `[CLB-1] the changed-file rules of ${file} equal the rules of the old set`,
+      `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
-        const set = [...(await setOf([])), ...promiseAsyncSet()];
+        const set = await setOf([]);
         expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(
           expectedFor('changed', file),
         );

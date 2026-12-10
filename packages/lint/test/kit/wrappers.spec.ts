@@ -20,7 +20,7 @@ function chainOf(code: string, imports = IMPORTS): { chain: readonly WrapperLink
   const full = `${imports}${code};`;
   const parsed = parse(full);
   const body = nodesOf(asRecord(parsed.program)['body']);
-  const statement = body[body.length - 1];
+  const statement = body.at(-1);
   const call = statement?.['expression'];
   assert(isRecord(call), 'no call');
   return {

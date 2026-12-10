@@ -22,16 +22,16 @@ const EFFECT_LITERAL = Object.freeze(/(['"`])(effect(?:\/[^'"`]*)?|@effect\/[^'"
 
 function textFindings(file: string, text: string): readonly CheckFinding[] {
   const found: CheckFinding[] = [];
-  text.split(/\r?\n/).forEach((line, index) => {
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
     const match = EFFECT_LITERAL.exec(line);
-    if (match === null) return;
+    if (match === null) continue;
     found.push({
       rule: 'CK-04',
       file,
       line: index + 1,
       message: `\`${match[2] ?? 'effect'}\` is still referenced here (externals, aliases, plugins or setup); remove the reference.`,
     });
-  });
+  }
   return found;
 }
 
