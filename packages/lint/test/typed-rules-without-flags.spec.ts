@@ -94,7 +94,7 @@ const UNKNOWN_ERROR: Reported = {
 };
 
 interface TypedProgram {
-  getTypeChecker(): object;
+  getTypeChecker: () => object;
 }
 
 type Parsed = Pick<Linter.ESLintParseResult, 'ast'> & {
@@ -102,7 +102,7 @@ type Parsed = Pick<Linter.ESLintParseResult, 'ast'> & {
 };
 
 interface TypedParser {
-  parseForESLint(code: string, options: unknown): Parsed;
+  parseForESLint: (code: string, options: unknown) => Parsed;
 }
 
 function isTypedParser(value: unknown): value is TypedParser {
