@@ -5,9 +5,11 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { SOURCE_CONDITION, publicEntries, readPublicApi } from '../lint-api.ts';
+import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { PublicApi } from '../lint-api.ts';
+import { apiOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const READER_URL = pathToFileURL(path.resolve(import.meta.dirname, '../lint-api.ts')).href;
@@ -28,7 +30,7 @@ function nodeFixture(): string {
 }
 
 function readApi(root: string): PublicApi {
-  return readPublicApi(root, publicEntries(root));
+  return apiOk(root, SOURCES);
 }
 
 function diagnosticsOf({ root, program }: PublicApi): readonly string[] {
@@ -66,9 +68,11 @@ function parameterTypes(api: PublicApi, name: string): readonly string[] {
 const CHILD_SCRIPT = `
 import { cwd, stdout } from 'node:process';
 import { publicEntries, readPublicApi } from ${JSON.stringify(READER_URL)};
-const api = readPublicApi(cwd(), publicEntries(cwd()));
-const diagnostics = [...api.program.getGlobalDiagnostics(), ...api.program.getSemanticDiagnostics()];
-const pad = api.signatures.find((signature) => signature.name === 'pad');
+const entries = publicEntries(cwd());
+const api = entries.kind === 'ok' ? readPublicApi(cwd(), entries.value) : entries;
+if (api.kind !== 'ok') throw new Error('the API check failed');
+const diagnostics = [...api.value.program.getGlobalDiagnostics(), ...api.value.program.getSemanticDiagnostics()];
+const pad = api.value.signatures.find((signature) => signature.name === 'pad');
 stdout.write(JSON.stringify({ typeText: pad?.parameters[0]?.typeText, codes: diagnostics.map((diagnostic) => diagnostic.code) }));
 `;
 
@@ -91,7 +95,7 @@ describe('lint:api Node types', () => {
   it(
     '[NT-01] the program over the repository has no diagnostic (valid)',
     () => {
-      expect(diagnosticsOf(readApi(REPO_ROOT))).toEqual([]);
+      expect(diagnosticsOf(readApi(REPO_ROOT))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -100,9 +104,9 @@ describe('lint:api Node types', () => {
     '[NT-02] a written Node type is read as that type (valid)',
     () => {
       const api = readApi(nodeFixture());
-      expect(returnOf(api, 'raw')).toEqual({ typeName: 'Buffer', isAny: false });
-      expect(returnOf(api, 'pipe')).toEqual({ typeName: 'Readable', isAny: false });
-      expect(diagnosticsOf(api)).toEqual([]);
+      expect(returnOf(api, 'raw')).toStrictEqual({ typeName: 'Buffer', isAny: false });
+      expect(returnOf(api, 'pipe')).toStrictEqual({ typeName: 'Readable', isAny: false });
+      expect(diagnosticsOf(api)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -122,7 +126,7 @@ describe('lint:api Node types', () => {
     () => {
       const report = readFromInside(nodeFixture());
       expect(String(field(report, 'typeText'))).toMatch(BUFFER_TYPE);
-      expect(field(report, 'codes')).toEqual([]);
+      expect(field(report, 'codes')).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );

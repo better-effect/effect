@@ -1,5 +1,5 @@
 import { emittedName, isEmitted } from '../../kit/emitted-names.ts';
-import { childNodes, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { childNodes, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { fallbackClock } from './plan.ts';
 import type { Plan } from './plan.ts';
@@ -7,17 +7,14 @@ import { memberOf } from './duration.ts';
 import { argumentsOf, textOf } from './clock-context.ts';
 import type { Bindings, ClockContext } from './clock-context.ts';
 
-/** Name of the call that creates a fake clock. */
 export const FAKE_CLOCK_NAME = 'fakeClock';
 
-/** True for `TestClock.layer()` without arguments, the virtual-time clock layer of the test module. */
 export function isTestClockLayerCall(node: NodeRecord, bindings: Bindings): boolean {
   if (node['type'] !== 'CallExpression') return false;
   const use = memberOf(node['callee'], bindings);
   return use?.module === 'TestClock' && use.member === 'layer';
 }
 
-/** Plan of `TestClock.layer()`: a virtual fake clock that starts at 0, like the test clock; a fallback when it has arguments. */
 export function testClockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   if (!isTestClockLayerCall(call, context.bindings)) return undefined;
   if (argumentsOf(call).length > 0) return fallbackClock();
@@ -31,7 +28,6 @@ export function testClockLayerPlan(call: NodeRecord, context: ClockContext): Pla
   };
 }
 
-/** The bound name of `const x = fakeClock(...)` (or of a test clock layer); undefined for any other node. */
 function fakeClockBindingName(node: NodeRecord, bindings: Bindings): string | undefined {
   if (node['type'] !== 'VariableDeclarator') return undefined;
   const init = node['init'];
@@ -43,7 +39,6 @@ function fakeClockBindingName(node: NodeRecord, bindings: Bindings): string | un
   return creates ? id : undefined;
 }
 
-/** Name of the only `const x = fakeClock(...)` binding of a program; undefined for none or several. */
 export function singleFakeClockName(program: NodeRecord, bindings: Bindings): string | undefined {
   const names: string[] = [];
   const stack: NodeRecord[] = [program];
@@ -57,7 +52,6 @@ export function singleFakeClockName(program: NodeRecord, bindings: Bindings): st
   return names.length === 1 ? names[0] : undefined;
 }
 
-/** True for `Date.UTC(...)` with literal arguments only. */
 function isDateUtcCall(node: NodeRecord): boolean {
   const callee = node['callee'];
   return (
@@ -83,7 +77,6 @@ function isConstantTime(node: unknown): node is NodeRecord {
   return type === 'CallExpression' && isDateUtcCall(node);
 }
 
-/** `node` when it is a constant time; undefined otherwise. */
 function constantTime(node: unknown): NodeRecord | undefined {
   return isConstantTime(node) ? node : undefined;
 }
@@ -96,7 +89,6 @@ function thunkBody(node: unknown): NodeRecord | undefined {
   return noParams && isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
-/** The function of a migrated op call `op(...)(fn)` (at most one name argument); undefined for any other shape. */
 function migratedOpFunction(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
   const args = argumentsOf(call);
@@ -111,16 +103,14 @@ function migratedOpFunction(call: NodeRecord): NodeRecord | undefined {
   return isFunction ? fn : undefined;
 }
 
-/** The constant time a block body `{ return x; }` returns; undefined for any other body. */
 function returnedConstantTime(body: NodeRecord): NodeRecord | undefined {
   const statements = body['body'];
   const only: unknown =
-    Array.isArray(statements) && statements.length === 1 ? (statements[0] as unknown) : undefined;
+    Array.isArray(statements) && statements.length === 1 ? statements.at(0) : undefined;
   if (!isRecord(only) || only['type'] !== 'ReturnStatement') return undefined;
   return constantTime(only['argument']);
 }
 
-/** The constant a migrated op `op('name')(async () => x)` returns; undefined for any other shape. */
 function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
   const fn = migratedOpFunction(call);
   if (fn === undefined) return undefined;
@@ -131,7 +121,6 @@ function migratedOpTime(call: NodeRecord): NodeRecord | undefined {
   return body['type'] === 'BlockStatement' ? returnedConstantTime(body) : constantTime(body);
 }
 
-/** The constant of `Effect.succeed(x)` or `Effect.sync(() => x)`; undefined for any other call. */
 function effectPinnedTime(call: NodeRecord, context: ClockContext): NodeRecord | undefined {
   const use = memberOf(call['callee'], context.bindings);
   const args = argumentsOf(call);
@@ -143,7 +132,6 @@ function effectPinnedTime(call: NodeRecord, context: ClockContext): NodeRecord |
   return body === undefined ? undefined : constantTime(body);
 }
 
-/** The expression a clock's `currentTimeMillis` pins, when it is written as a thunk, `Effect.succeed` or `Effect.sync` of a constant. */
 function pinnedTime(value: unknown, context: ClockContext): NodeRecord | undefined {
   const direct = thunkBody(value);
   if (direct !== undefined) return constantTime(direct);
@@ -156,7 +144,6 @@ function isClockService(node: unknown, context: ClockContext): boolean {
   return use?.module === 'Clock' && use.member === 'Clock';
 }
 
-/** True for `Layer.succeed(Clock.Clock, ...)`, whose first argument belongs to the whole call. */
 export function isClockLayerCall(node: NodeRecord, context: ClockContext): boolean {
   if (node['type'] !== 'CallExpression') return false;
   const use = memberOf(node['callee'], context.bindings);
@@ -164,7 +151,6 @@ export function isClockLayerCall(node: NodeRecord, context: ClockContext): boole
   return use?.module === 'Layer' && use.member === 'succeed' && isClockService(args[0], context);
 }
 
-/** The `autoFakeClock` plan that replaces `call` with a fake clock pinned at `now` that sleeps in real time. */
 function pinnedFakeClockPlan(call: NodeRecord, context: ClockContext, now: string): Plan {
   return {
     messageId: 'autoFakeClock',
@@ -176,20 +162,17 @@ function pinnedFakeClockPlan(call: NodeRecord, context: ClockContext, now: strin
   };
 }
 
-/** Entries of an object literal; undefined for any other node. */
 function objectEntries(node: unknown): readonly NodeRecord[] | undefined {
   if (!isRecord(node) || node['type'] !== 'ObjectExpression') return undefined;
   const properties = node['properties'];
-  return Array.isArray(properties) ? (properties as readonly NodeRecord[]) : undefined;
+  return Array.isArray(properties) ? nodesOf(properties) : undefined;
 }
 
-/** Key of a plain `key: value` entry; undefined for computed keys and other entry shapes. */
 function plainKey(property: NodeRecord): string | undefined {
   const key = identifierName(property['key']);
   return property['type'] === 'Property' && property['computed'] !== true ? key : undefined;
 }
 
-/** The pinned time of a clock object whose only entry (spreads aside) is `currentTimeMillis`; undefined otherwise. */
 function layerTime(entries: readonly NodeRecord[], context: ClockContext): NodeRecord | undefined {
   let time: NodeRecord | undefined;
   for (const property of entries) {
@@ -201,7 +184,6 @@ function layerTime(entries: readonly NodeRecord[], context: ClockContext): NodeR
   return time;
 }
 
-/** Plan of a `Layer.succeed(Clock.Clock, { ... })` call: a fake clock when the time is a pinned constant, else a fallback report. */
 export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   if (!isClockLayerCall(call, context)) return undefined;
   const entries = objectEntries(argumentsOf(call)[1]);
@@ -211,7 +193,6 @@ export function clockLayerPlan(call: NodeRecord, context: ClockContext): Plan | 
     : pinnedFakeClockPlan(call, context, textOf(context, time));
 }
 
-/** The `(real) => ({ ... })` mapper of `Effect.map(Clock.Clock, ...)` that builds a clock from the real one. */
 function clockMapper(node: unknown, context: ClockContext): NodeRecord | undefined {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return undefined;
   const use = memberOf(node['callee'], context.bindings);
@@ -222,15 +203,13 @@ function clockMapper(node: unknown, context: ClockContext): NodeRecord | undefin
     use.member !== 'map' ||
     args.length !== 2 ||
     !isClockService(args[0], context) ||
-    mapper === undefined ||
-    mapper['type'] !== 'ArrowFunctionExpression'
+    mapper?.['type'] !== 'ArrowFunctionExpression'
   ) {
     return undefined;
   }
   return mapper;
 }
 
-/** True for `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))`, a clock derived from the real one. */
 export function isClockEffectLayerCall(node: NodeRecord, context: ClockContext): boolean {
   if (node['type'] !== 'CallExpression') return false;
   const use = memberOf(node['callee'], context.bindings);
@@ -244,7 +223,6 @@ export function isClockEffectLayerCall(node: NodeRecord, context: ClockContext):
   );
 }
 
-/** True for a `Clock.Clock` reference that belongs to a clock effect layer call (the layer call carries the report). */
 export function isClockEffectLayerPart(node: NodeRecord, context: ClockContext): boolean {
   const parent = parentOf(node);
   if (parent === undefined || argumentsOf(parent)[0] !== node) return false;
@@ -258,7 +236,6 @@ export function isClockEffectLayerPart(node: NodeRecord, context: ClockContext):
   );
 }
 
-/** True when `value` is `real.x` or a function whose body only calls `real.x(...)`. */
 function delegatesTo(value: unknown, real: string): boolean {
   if (!isRecord(value)) return false;
   if (value['type'] === 'MemberExpression') return identifierName(value['object']) === real;
@@ -281,12 +258,10 @@ const REAL_KEYS: ReadonlySet<string> = new Set([
   'sleep',
 ]);
 
-/** One entry of a derived clock the fake clock absorbs; `time` is set for a pinned wall-time entry. */
 interface DerivedEntry {
   readonly time: NodeRecord | undefined;
 }
 
-/** The entry of a derived clock when it pins the wall time, derives from it or delegates to `real`; undefined otherwise. */
 function derivedEntry(
   property: NodeRecord,
   real: string,
@@ -302,7 +277,6 @@ function derivedEntry(
   return kept ? { time: undefined } : undefined;
 }
 
-/** The pinned times of a derived clock's entries; undefined when any entry keeps it from being a fake clock. */
 function derivedTimes(
   entries: readonly NodeRecord[],
   real: string,
@@ -317,7 +291,6 @@ function derivedTimes(
   return times;
 }
 
-/** Text of the one time every pinned entry shares; undefined when there is none or they differ. */
 function sharedTimeText(times: readonly NodeRecord[], context: ClockContext): string | undefined {
   const first = times[0];
   if (first === undefined) return undefined;
@@ -325,16 +298,11 @@ function sharedTimeText(times: readonly NodeRecord[], context: ClockContext): st
   return times.some((time) => textOf(context, time) !== text) ? undefined : text;
 }
 
-/** Name of the single plain parameter of a mapper; undefined for any other parameter list. */
 function soleParameterName(mapper: NodeRecord | undefined): string | undefined {
   const params = mapper?.['params'];
   return Array.isArray(params) && params.length === 1 ? identifierName(params[0]) : undefined;
 }
 
-/**
- * Plan of `Layer.effect(Clock.Clock, Effect.map(Clock.Clock, (real) => ({ ... })))`: a fake clock when the wall time
- * is one pinned constant, the nanosecond members derive from it and the rest delegates to `real`; else a fallback report.
- */
 export function clockEffectLayerPlan(call: NodeRecord, context: ClockContext): Plan | undefined {
   if (!isClockEffectLayerCall(call, context)) return undefined;
   const mapper = clockMapper(argumentsOf(call)[1], context);

@@ -4,9 +4,6 @@ import { report, reportAt, reportWithSuggestions } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { explicitReturnTypeRule } from '../../src/rules/explicit-return-type.ts';
 
-// The rule has no autofix, so no case has a string `output`. Untyped hosts (oxlint, ESLint without a
-// type-aware parser) report without any suggestion; the typed table runs ESLint with `projectService`
-// against the typed fixture project (its core shim declares `op()(body)` returning `Op<A, never, {}>`).
 const lines = (...rows: string[]): string => rows.join('\n');
 const ONLY_OPS = [{ onlyOps: true }];
 
@@ -75,6 +72,16 @@ const valid: ValidCase[] = [
   {
     name: '[explicit-return-type] an annotated name exported later is accepted',
     code: lines('const h = (): number => 1', 'export { h }'),
+  },
+  {
+    name: '[explicit-return-type] a constant that declares its function type is accepted',
+    code: lines(
+      'type Handler = () => Promise<number>',
+      'export const f: () => number = () => 1',
+      'export const g: Handler = async function () { return 1 }',
+      'const h: () => number = () => 1',
+      'export { h }',
+    ),
   },
 ];
 
@@ -183,7 +190,6 @@ const COUNT_ANNOTATED = lines(
   '}',
 );
 
-/** Expected report with one `addReturnType` suggestion at a 1-based position. */
 function addReturnType(output: string, line: number, column: number): ExpectedReport {
   return {
     ...reportWithSuggestions('missingReturnType', [{ messageId: 'addReturnType', output }]),

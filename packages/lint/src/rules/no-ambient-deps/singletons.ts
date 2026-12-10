@@ -10,11 +10,6 @@ function rootName(node: unknown): string | undefined {
     : undefined;
 }
 
-/**
- * True when a module-level initialiser builds a singleton: `new X(...)` of a declared or imported class
- * (`isDeclared` tells a resolved name from an unresolved global), or a call of an import that is not
- * from a better-effect package, directly or through a member of an imported binding.
- */
 export function isSingletonInit(
   init: unknown,
   imports: ReadonlyMap<string, string>,

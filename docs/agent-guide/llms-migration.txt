@@ -52,6 +52,7 @@ Rules of the migrate-from-effect preset:
 - no-floating-op
 - no-floating-promises
 - no-floating-spawn
+- no-foreign-fail
 - no-generator-ops
 - no-generic-error
 - no-handle-in-op-body
@@ -69,7 +70,7 @@ Rules of the migrate-from-effect preset:
 - no-pipe-chains
 - no-platform-duplicate
 - no-promise-all-in-op
-- no-raw-throwing-call
+- no-raw-library-call
 - no-renamed-api
 - no-result-in-factory
 - no-retry-if
@@ -80,6 +81,7 @@ Rules of the migrate-from-effect preset:
 - no-throwing-parse
 - no-unannotated-factory
 - no-unbounded-repeat
+- no-undeclared-use
 - no-underscore-tag
 - no-unfiltered-retry
 - no-unmapped-failure

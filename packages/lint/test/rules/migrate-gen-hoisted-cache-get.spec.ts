@@ -16,7 +16,6 @@ const memoSpec = (...names: string[]): string =>
     .map((name) => `Deps<${q(name)}>`)
     .join(' & ')} }>`;
 
-/** A body line as written in the generator and as migrated (`yield*` becomes `await use(...)`). */
 type BodyLine = readonly [source: string, migrated: string];
 
 function bound(keyword: string, name: string, operand: string, indent = '  '): BodyLine {
@@ -37,7 +36,6 @@ function kept(line: string): BodyLine {
   return [line, line];
 }
 
-/** Generator `name` with `body`, as source and as the migrated `op<spec>('<name>')` (an empty spec is `op('<name>')`). */
 function generator(name: string, body: readonly BodyLine[], spec: string): BodyLine {
   return [
     lines(`const ${name} = Effect.gen(function* () {`, ...body.map(([source]) => source), '});'),

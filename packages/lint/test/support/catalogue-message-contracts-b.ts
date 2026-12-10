@@ -1,0 +1,278 @@
+import type { MessageTable } from './catalogue-constants.ts';
+
+export const MESSAGE_CONTRACTS_B: MessageTable = {
+  'no-foreign-fail': {
+    foreignFail: [
+      "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+      "use this op's own `fail` and declare the error in this op's spec",
+    ],
+  },
+  'no-result-in-factory': {
+    resultInFactory: [
+      'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
+      'Return the value, or raise a typed failure through the factory context `fail`',
+    ],
+    opInFactory: [
+      'A `wire` factory returns an op, which would be stored as the dependency and never run',
+      'Run it with `await use(op)` of the factory context and return its value',
+    ],
+  },
+  'no-magic-option-values': {
+    magicOptionValue: [
+      'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+    ],
+    magicTimeout: [
+      'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
+      'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+    ],
+  },
+  'airlock-at-edges': {
+    airlockOutsideEdge: [
+      '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
+      'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+    ],
+    borderConfigUnreadable: [
+      '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
+    ],
+  },
+  'no-runtime-sniffing': {
+    runtimeSniffing: [
+      '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
+      "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+    ],
+  },
+  'no-retry-if': {
+    retryIfTakesError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error',
+      'Rename the key to `retryOnError`',
+    ],
+    retryIfDoesNotFitRetryOnError: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
+      'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+    ],
+    retryOnErrorAlreadySet: [
+      '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
+      'Move this check into `retryOnError` and remove `retryIf`',
+    ],
+  },
+  'no-shared-op-state': {
+    sharedOpState: [
+      'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
+      'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+    ],
+  },
+  'no-signal-swallow': {
+    abortSwallowed: [
+      'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
+      'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+    ],
+    rethrowAbort: [
+      'Rethrow the abort before the catch block handles the error',
+      'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+    ],
+  },
+  'no-suspicious-duration': {
+    suspiciousDuration: [
+      'A number under 50 is passed as milliseconds, which is almost always seconds',
+      'Write the value in ms, for example `30_000`',
+    ],
+    toMilliseconds: [
+      'The number reads as seconds',
+      'Replace it with the value in milliseconds, for example `30_000`',
+    ],
+    markMilliseconds: [
+      'The number is meant in milliseconds',
+      'Add the unit comment `/* ms */` right after the number',
+    ],
+  },
+  'no-tag-on-data': {
+    tagOnData: [
+      'A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`',
+      'use a `kind` field for data unions',
+    ],
+  },
+  'no-throw-in-op': {
+    throwInOp: [
+      'A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it',
+      'Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`',
+    ],
+    returnFail: [
+      'The failure is thrown, not returned',
+      'Return the failure with `return fail(...)`',
+    ],
+    returnFailAndDeclare: [
+      'The failure is thrown, not returned, and its class is not among the errors the op declares',
+      'Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec',
+    ],
+    callUnreachable: [
+      'A thrown `Error` marks a branch that cannot happen',
+      'Call `return unreachable(...)` to end it as a defect on purpose',
+    ],
+  },
+  'no-throwing-parse': {
+    throwingParse: [
+      '`v.parse` throws, so bad input becomes a defect',
+      'Use `await use(decode(schema)(input))` to get a typed `ParseError`',
+    ],
+    useDecode: [
+      'A typed `ParseError` replaces the thrown library error',
+      'Use `await use(decode(schema)(input))`',
+    ],
+  },
+  'no-top-level-await': {
+    topLevelAwait: [
+      '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
+      'move the work into a function that the caller awaits',
+    ],
+  },
+  'no-unannotated-factory': {
+    unannotatedFactory: [
+      'A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain',
+      'Add `satisfies Factories<AppDeps>` to the map',
+    ],
+    addSatisfies: [
+      'The map has no type that anchors inference of its factories',
+      'Add `satisfies Factories<AppDeps>` after the map',
+    ],
+  },
+  'no-unbounded-capacity': {
+    unboundedCapacity: [
+      '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
+      'Write a number, or justify `Infinity` in a comment',
+    ],
+  },
+  'no-unbounded-repeat': {
+    unboundedRepeat: [
+      '`repeat` has no `times` and no `until`, so only the signal can end it',
+      'Add a bound, or run it with a signal',
+    ],
+  },
+  'no-underscore-tag': {
+    underscoreTag: [
+      'A `_tag` field is declared on an error class or read from an error, but errors here are told apart by the platform `name` field',
+      "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
+    ],
+    useName: ['This reads `_tag`', 'read `name` instead'],
+  },
+  'no-unfiltered-retry': {
+    unfilteredRetry: [
+      '`retry` without `retryOnError` retries permanent failures such as `NotFound`',
+      'Add `retryOnError` with the names of the transient errors',
+    ],
+  },
+  'no-unlisted-secret': {
+    unlistedSecret: [
+      'The secret at `{{path}}` is wrapped in the schema but its path is not in `secrets`, so validator messages may echo it',
+      'add the path to `config(..., { secrets })`',
+    ],
+    addSecretPath: [
+      'The path `{{path}}` is missing from the `secrets` option',
+      'add it to `secrets`',
+    ],
+  },
+  'no-unmapped-failure': {
+    widenedFailures: [
+      '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
+      'remove the cast and add the missing tag entry',
+    ],
+  },
+  'no-use-in-stream-callback': {
+    useInStreamCallback: [
+      '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
+      'return the op instead of calling `use`',
+    ],
+  },
+  'race-semantics': {
+    raceSemantics: [
+      '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',
+      'Use `any` for the first success; keep `race` only where the first to settle is meant',
+    ],
+  },
+  'require-abandon-after': {
+    missingAbandonAfter: [
+      'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
+      'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
+    ],
+    addAbandonAfter: [
+      'Bound the wait of this scope',
+      'Add `abandonAfter` with the suggested milliseconds to the scope options',
+    ],
+  },
+  'no-raw-library-call': {
+    rawLibraryCall: [
+      'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+      "Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+    ],
+  },
+  'suggest-extract': {
+    repeatedPolicy: [
+      'The wrapper combination `{{combination}}` appears {{count}} times',
+      'move it into a named policy in `policies.ts` and use that policy',
+    ],
+    repeatedRawCall: [
+      'The library call `{{callee}}` appears {{count}} times outside an airlock',
+      'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted',
+    ],
+  },
+  'no-duplicate-error-name': {
+    duplicateTag: [
+      'Two failure classes carry the same `name` string, so they merge in `recover` and on the wire',
+      'rename one class; the `name` equals the class name',
+    ],
+  },
+  'unwrap-at-edges': {
+    unwrapInOp: [
+      '`unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost',
+      'write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test',
+    ],
+    unwrapOutsideEdge: [
+      '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
+      'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+    ],
+    borderConfigUnreadable: [
+      '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+      'make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule',
+    ],
+    useUse: ['This `unwrap` wraps `await run(...)` inside an op', 'write `await use(sub)` instead'],
+  },
+  'no-unused-deps': {
+    unusedDep: [
+      'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
+      'remove the dep from the spec, or read it from `deps`',
+    ],
+  },
+  'no-name-class-mismatch': {
+    tagMismatch: [
+      'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
+      'make the two equal',
+    ],
+    extendsError: [
+      'A failure class extends an error class directly',
+      'Use `NamedError(name)` as the base class instead of the error class',
+    ],
+    notTagged: [
+      'This class still extends an Effect tagged error',
+      'Rewrite it to `NamedError(name)`',
+    ],
+    renameTag: [
+      'The string given to `NamedError` differs from the class name',
+      'Replace the string with the class name',
+    ],
+    extendTagged: [
+      'The class does not extend `NamedError`',
+      "Use `NamedError('<ClassName>')<{}>` as the base class",
+    ],
+  },
+  'no-unsafe-transient': {
+    transientUnjustified: [
+      'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
+      'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
+    ],
+    transientNotLiteral: [
+      '`transient` is not a literal list, so the rule cannot check each error',
+      'Write the errors out in an array literal of classes declared with the `transient` flag',
+    ],
+  },
+};

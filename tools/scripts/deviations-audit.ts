@@ -179,7 +179,7 @@ function tableBlocks(lines: readonly string[]): readonly TableBlock[] {
 function normalised(cell: string): string {
   return cell
     .trim()
-    .replace(/^[*_]+|[*_]+$/gu, '')
+    .replaceAll(/^[*_]+|[*_]+$/gu, '')
     .toLowerCase();
 }
 
@@ -344,7 +344,7 @@ function deviationSources(reader: DeviationsReader): readonly DeviationSource[] 
   return reader
     .listFiles(DEVIATIONS_DIRECTORY)
     .filter((name) => DEVIATIONS_FILE_PATTERN.test(name))
-    .sort()
+    .toSorted()
     .map((name) => {
       const file = `${DEVIATIONS_DIRECTORY}/${name}`;
       return { file, text: reader.readFile(file) };

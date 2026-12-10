@@ -1,9 +1,9 @@
 import type { Reference, SourceCode } from '@oxlint/plugins';
-import { asNode, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
-import type { GuideAnchor } from '../../mapping.ts';
+import type { GuideAnchor, MappingEntry } from '../../mapping.ts';
 import {
   GENERATED_BY_NAME,
   knownFor,
@@ -18,9 +18,9 @@ import {
   stringValue,
   useAt,
 } from './support.ts';
-import type { DeclaredNode, Finding } from './support.ts';
+import type { Finding } from './support.ts';
+import { declaredVariablesAt } from '../../kit/node-guards.ts';
 
-/** An effect import declaration with at least one unreferenced specifier. */
 export interface DeadDeclaration {
   readonly declaration: NodeRecord;
   readonly specifiers: readonly NodeRecord[];
@@ -28,12 +28,14 @@ export interface DeadDeclaration {
   readonly full: boolean;
 }
 
-/** Identifiers that refer to effect bindings; the input of the manual-member scan. */
 export type ReferenceIds = Array<{ readonly identifier: NodeRecord }>;
 
 type Bindings = Map<string, EffectBinding>;
 
-/** Finding for a specifier shape that cannot be migrated automatically; undefined for a specifier to track. */
+const MODULE_MEMBER_MESSAGES: ReadonlyMap<string, string> = new Map([
+  ['ManagedRuntime', 'fallbackManagedRuntime'],
+]);
+
 function shapeFinding(specifier: NodeRecord, source: string): Finding | undefined {
   if (specifier['type'] === 'ImportDefaultSpecifier') {
     return {
@@ -55,10 +57,6 @@ function shapeFinding(specifier: NodeRecord, source: string): Finding | undefine
   };
 }
 
-/**
- * True for a bare top-level name of `effect` (`pipe`). Its import is reported while a use is left; once the rewrites
- * removed every use it is dead like any other specifier and is dropped (T-1399).
- */
 function isBareImport(specifier: NodeRecord, source: string): boolean {
   return (
     source === 'effect' &&
@@ -77,9 +75,9 @@ function scanDeclaration(
   const specifiers = specifiersOf(statement);
   const dead: NodeRecord[] = [];
   for (const specifier of specifiers) {
-    const references = sourceCode
-      .getDeclaredVariables(specifier as unknown as DeclaredNode)
-      .flatMap((variable) => variable.references);
+    const references = declaredVariablesAt(sourceCode, specifier).flatMap(
+      (variable) => variable.references,
+    );
     const bareAndDead = references.length === 0 && isBareImport(specifier, source);
     const finding = bareAndDead ? undefined : shapeFinding(specifier, source);
     if (finding !== undefined) {
@@ -88,14 +86,14 @@ function scanDeclaration(
     }
     if (references.length === 0) dead.push(specifier);
     for (const reference of references) {
-      referenceIds.push({ identifier: reference.identifier as unknown as NodeRecord });
+      if (!isHostNode(reference.identifier)) continue;
+      referenceIds.push({ identifier: asRecord(reference.identifier) });
     }
   }
   if (dead.length === 0) return undefined;
   return { declaration: statement, specifiers, dead, full: dead.length === specifiers.length };
 }
 
-/** Effect declarations: dead / live / manual specifiers. */
 export function scanDeclarations(
   sourceCode: SourceCode,
   body: readonly NodeRecord[],
@@ -136,7 +134,6 @@ function isImportableName(identifier: NodeRecord, name: string): boolean {
   );
 }
 
-/** Unresolved identifiers: names to import, and unbound effect modules used as namespaces. */
 export function scanUnresolved(
   sourceCode: SourceCode,
   bindings: Bindings,
@@ -146,7 +143,8 @@ export function scanUnresolved(
   const through: readonly Reference[] = sourceCode.scopeManager.globalScope?.through ?? [];
   const firstUse = new Map<string, NodeRecord>();
   for (const reference of through) {
-    const identifier = reference.identifier as unknown as NodeRecord;
+    if (!isHostNode(reference.identifier)) continue;
+    const identifier = asRecord(reference.identifier);
     const name = String(identifier['name']);
     if (RETIRED.has(name)) {
       findings.push({
@@ -167,7 +165,11 @@ export function scanUnresolved(
   return firstUse;
 }
 
-/** Manual members: uses of effect APIs that have no automatic migration. */
+function memberMessage(module: string, entry: MappingEntry | undefined): string {
+  const own = entry === undefined ? MODULE_MEMBER_MESSAGES.get(module) : undefined;
+  return own ?? 'fallbackMember';
+}
+
 export function scanManualMembers(
   referenceIds: ReferenceIds,
   bindings: Bindings,
@@ -184,7 +186,7 @@ export function scanManualMembers(
     findings.push({
       node: asNode(use.node),
       position: rangeOf(use.node)[0],
-      messageId: 'fallbackMember',
+      messageId: memberMessage(use.module, entry),
       data: { api: `${use.module}.${use.member}`, anchor },
     });
   }

@@ -21,7 +21,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
 const CONFIG_NAME = 'rslib.config.ts';
 const DEFINITION = 'tools/rslib/lowered-using.json';
-const STUB_DECLARATION = 'tools/scripts/not-implemented.d.ts';
+const JSON_IMPORT = `import loweredUsing from '../../${DEFINITION}' with { type: 'json' };`;
+const READ_PATTERNS = [/readFileSync/, /JSON\.parse/, / as /];
 const RSLIB_BIN = path.join(ROOT, 'node_modules/@rslib/core/bin/rslib.js');
 const PROBE_DIR = 'packages/probe';
 const LIB_CONFIG = 'tsconfig.lib.json';
@@ -159,20 +160,24 @@ function probeLibConfig(config: string): string {
   return JSON.stringify(Object.fromEntries(fields), null, 2);
 }
 
+function probeBaseConfig(): string {
+  const base = readFileSync(path.join(ROOT, 'tsconfig.base.json'), 'utf8');
+  const fields = Object.entries(parseRecord(base)).filter(([key]) => key !== 'files');
+  return JSON.stringify(Object.fromEntries(fields), null, 2);
+}
+
 function buildProbe(config: string, libConfig: string = coreLibConfig()): string {
   const workspace = mkdtempSync(path.join(tmpdir(), 'lowered-using-'));
   tempDirs.push(workspace);
   const probe = path.join(workspace, PROBE_DIR);
   mkdirSync(path.join(probe, 'src'), { recursive: true });
   symlinkSync(path.join(ROOT, 'node_modules'), path.join(workspace, 'node_modules'), 'dir');
-  copyFileSync(path.join(ROOT, 'tsconfig.base.json'), path.join(workspace, 'tsconfig.base.json'));
+  writeFileSync(path.join(workspace, 'tsconfig.base.json'), probeBaseConfig());
   writeFileSync(path.join(probe, LIB_CONFIG), probeLibConfig(libConfig));
   if (existsSync(path.join(ROOT, DEFINITION))) {
     mkdirSync(path.dirname(path.join(workspace, DEFINITION)), { recursive: true });
     copyFileSync(path.join(ROOT, DEFINITION), path.join(workspace, DEFINITION));
   }
-  mkdirSync(path.dirname(path.join(workspace, STUB_DECLARATION)), { recursive: true });
-  copyFileSync(path.join(ROOT, STUB_DECLARATION), path.join(workspace, STUB_DECLARATION));
   writeFileSync(path.join(probe, 'package.json'), JSON.stringify({ type: 'module' }));
   writeFileSync(path.join(probe, CONFIG_NAME), config);
   writeFileSync(path.join(probe, 'src/index.ts'), PROBE);
@@ -306,6 +311,30 @@ describe('the one definition of the lowered helper name', () => {
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
     expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+  });
+
+  it('[LU-13] is read by the generated config through a JSON import and nothing else', () => {
+    const config = renderedConfig();
+    expect(config).toContain(JSON_IMPORT);
+    expect(config).toContain('define: loweredUsing');
+    for (const pattern of READ_PATTERNS) {
+      expect(config).not.toMatch(pattern);
+    }
+  });
+
+  it('[LU-14] is imported by every package config next to the opt-out in its project', () => {
+    const folders = readdirSync(PACKAGES_DIR).filter((folder) => existsSync(configOf(folder)));
+    expect(folders).toContain('core');
+    for (const folder of folders) {
+      const config = readFileSync(configOf(folder), 'utf8');
+      expect(config, folder).toContain(JSON_IMPORT);
+      for (const pattern of READ_PATTERNS) {
+        expect(config, folder).not.toMatch(pattern);
+      }
+      expect(readJson(`packages/${folder}/project.json`), folder).toMatchObject({
+        implicitDependencies: ['!tools'],
+      });
+    }
   });
 });
 

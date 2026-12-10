@@ -17,11 +17,9 @@ const memoSpec = (...names: string[]): string =>
     names.map((name) => `Deps<${q(name)}>`).join(' & '),
   );
 
-/** A generator `main` with the given body rows, over the given module rows. */
 const generator = (module: string[], ...body: string[]): string =>
   lines(IMPORTS, ...module, 'const main = Effect.gen(function* () {', ...body, '});');
 
-/** The same generator after the rewrite: the op with `spec`, the body rows already as `await use(...)`. */
 const rewritten = (module: string[], spec: string, ...body: string[]): string =>
   lines(IMPORTS, ...module, `const main = op${spec}('main')(async ({ use }) => {`, ...body, '});');
 
@@ -141,7 +139,6 @@ const flatMaps: InvalidCase[] = [
   ),
 ];
 
-/** A source whose read gets no entry: the op stays `op('main')` and the body is only rewritten to `await use(...)`. */
 function plainCase(name: string, module: string[], before: string[], after: string[]): InvalidCase {
   return readCase(name, module, '', before, after);
 }

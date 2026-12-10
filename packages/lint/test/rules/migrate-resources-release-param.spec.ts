@@ -9,7 +9,6 @@ const lines = (...rows: string[]): string => rows.join('\n');
 const SPEC =
   "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {";
 
-/** The op the rule writes for `Effect.acquireUseRelease(open, (f) => read(f), <release>)` on line 2. */
 const converted = (resourceLine: string): string =>
   withHeader(lines(SPEC, resourceLine, '  return await use(read(f.value));', '});'));
 

@@ -12,7 +12,6 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const FAN = q('fanOut');
 const operandOnly = `<{ deps: Deps<${FAN}> }>`;
 
-/** Errors and deps texts of a recover of `fanOut(e)` by the named handlers, keyed by the recovered tags. */
 function recovered(
   tags: string,
   handlers: readonly string[],
@@ -22,7 +21,14 @@ function recovered(
       `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
       ...handlers.map((handler) => `ErrorOf<${q(handler)}>`),
     ].join(' | '),
-    deps: [`Deps<${FAN}>`, ...handlers.map((handler) => `ReturnedDeps<${q(handler)}>`)].join(' & '),
+    deps: [`Deps<${FAN}>`, ...handlers.map((handler) => `Deps<${q(handler)}>`)].join(' & '),
+  };
+}
+
+function valueRecovered(tags: string): { readonly errors: string; readonly deps: string } {
+  return {
+    errors: `Exclude<ErrorOf<${FAN}>, { readonly name: ${tags} }>`,
+    deps: `Deps<${FAN}>`,
   };
 }
 
@@ -30,7 +36,6 @@ function specOf(parts: { readonly errors: string; readonly deps: string }): stri
   return `<{ errors: ${parts.errors}; deps: ${parts.deps} }>`;
 }
 
-/** One generator returning `yield* <operand>`, rewritten to `op<spec>('<name>')` returning `await use(<operand>)`. */
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
     name: `[migrate-gen] ${title}`,
@@ -52,7 +57,7 @@ function genCase(title: string, name: string, operand: string, spec: string): In
 }
 
 const oneHandler = specOf(recovered("'Boom'", ['onBoom']));
-const nested = recovered("'Boom'", ['onBoom']);
+const nested = valueRecovered("'Boom'");
 const nestedOp = `Op<unknown, never, Deps<Op<unknown, ${nested.errors}, ${nested.deps}>>>`;
 
 const invalid: InvalidCase[] = [
@@ -60,7 +65,7 @@ const invalid: InvalidCase[] = [
     'recover with two named handlers states the recovered errors and the handler entries',
     'a',
     'recover(fanOut(e), { Boom: onBoom, Missing: onMissing })',
-    specOf(recovered("'Boom' | 'Missing'", ['onBoom', 'onMissing'])),
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'Effect.catchTags with a named handler states the handler entries',
@@ -78,13 +83,13 @@ const invalid: InvalidCase[] = [
     'a member-path handler under a string-literal key is read through its path',
     'd',
     "recover(fanOut(e), { 'Boom': handlers.boom })",
-    specOf(recovered("'Boom'", ['handlers.boom'])),
+    specOf(valueRecovered("'Boom'")),
   ),
   genCase(
-    'an inline arrow next to a named handler keeps the operand deps only (invalid)',
+    'an inline arrow next to a named handler states the recovered errors only',
     'f',
     'recover(fanOut(e), { Boom: onBoom, Missing: () => 0 })',
-    operandOnly,
+    specOf(valueRecovered("'Boom' | 'Missing'")),
   ),
   genCase(
     'a computed key keeps the operand deps only (invalid)',

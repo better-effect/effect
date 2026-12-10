@@ -9,7 +9,6 @@ export {
   presetRowIds,
   presets,
   renderOxlintPreset,
-  repoConfigs,
 } from './presets.ts';
 export type {
   Borrowed,

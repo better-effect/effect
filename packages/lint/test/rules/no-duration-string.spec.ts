@@ -9,12 +9,6 @@ import {
   noDurationStringRule,
 } from '../../src/rules/no-duration-string.ts';
 
-// The rule fixes grammar matches automatically (the literal becomes the millisecond number), so a fixed case
-// carries the one-pass `output` (the harness adds each output as an idempotency case); text outside the grammar
-// is reported with `output: null`. The feature shows each source without its import lines (stated in the
-// Background and in the Given steps); every case prepends them (`head`) and the positions below are the feature's
-// positions shifted by the head length. The option scenario runs through the ESLint `Linter`
-// (`support/options.ts`). Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEAD = ["import { memo, op, retry, scope, timeout } from '@better-effect/core';"];
@@ -188,8 +182,8 @@ runRuleCases(
 
 describe('no-duration-string options', () => {
   it('[no-duration-string] the exported defaults are the documented ones', () => {
-    expect(DEFAULT_TIME_KEYS).toEqual(['delay', 'ttl', 'abandonAfter', 'max']);
-    expect(EFFECT_DURATION_CALLS).toEqual([
+    expect(DEFAULT_TIME_KEYS).toStrictEqual(['delay', 'ttl', 'abandonAfter', 'max']);
+    expect(EFFECT_DURATION_CALLS).toStrictEqual([
       'Effect.sleep',
       'Effect.timeout',
       'Effect.timeoutFail',

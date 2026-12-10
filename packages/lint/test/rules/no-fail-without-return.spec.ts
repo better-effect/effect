@@ -4,8 +4,6 @@ import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noFailWithoutReturnRule } from '../../src/rules/no-fail-without-return.ts';
 
-// Fix cases carry the fixed text as `output` (the harness adds an idempotency case for each); a report inside a
-// nested callback has no fix (`output: null`). Syntax-only rule: no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 const notReturned = (line: number, column: number): ExpectedReport =>
   reportAt('failNotReturned', line, column);

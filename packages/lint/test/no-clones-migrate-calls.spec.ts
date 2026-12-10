@@ -27,7 +27,7 @@ describe('migrate calls, edits and reports', () => {
   it(
     '[MC-01] the 13 clones of calls, edits and reports are gone',
     () => {
-      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toEqual([]);
+      expect(pairsAmong(clonePairs(), SLICE_PAIRS)).toStrictEqual([]);
     },
     SCAN_TIMEOUT_MS,
   );

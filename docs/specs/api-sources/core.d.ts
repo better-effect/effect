@@ -180,21 +180,22 @@ export interface CallOptions<R> extends RunContext {
   readonly deps?: R;
 }
 
+/** Shipped today: `(deps, ctx?)`. This section is the DL-136 target; #454 builds it. */
 export interface Op<A, E = never, R = {}> {
   (...args: {} extends R ? [options?: CallOptions<R>] : [options: CallOptions<R> & { deps: R }]): Promise<Result<A, E>>;
 }
 
 /** Any op, for constraints. */
-export type AnyOp = Op<any, any, any>;
+export type AnyOp = Op<unknown, unknown, never>;
 
 /** Value type of an op (N-C08-03). */
-export type ValueOf<O> = O extends Op<infer A, any, any> ? A : never;
+export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;
 
 /** Typed-failure union of an op (N-C08-03). */
-export type ErrorOf<O> = O extends Op<any, infer E, any> ? E : never;
+export type ErrorOf<O> = O extends Op<unknown, infer E, never> ? E : never;
 
 /** Deps object type of an op (G2 §5.2). */
-export type Deps<O> = O extends Op<any, any, infer R> ? R : never;
+export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 
 /** The declared spec of an op: its typed failures and its deps (G4 "Spec"). */
 export interface OpSpec {
@@ -331,7 +332,8 @@ export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R,
  * D-01 decided 1 Dec (DL-113): `settle` is a combinator; `run` and `settle` report the same four kinds.
  * Q-P3-31 decided 30 Nov (DL-62): one result type; field names as in `Result`.
  */
-export declare function run<A, E, R>(op: Op<A, E, R>, ...args: RunArgs<R>): Promise<Result<A, E>>;
+export declare function run<A, E>(op: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
+export declare function run<A, E, R>(op: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
 
 /** A class whose instances an airlock can classify into (any `NamedError` class qualifies). */
 export type FailureClass = abstract new (...args: any[]) => unknown;
@@ -528,15 +530,15 @@ export declare function unreachable(message?: string): never;
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * What a recovery callback returned, read as "a plain value, or an op to run next".
- * The callback's result is awaited. A function is then run as an op with the same deps and
- * context; anything else is the value. To end in a new typed failure, return an op that fails.
+ * What an `orElse` handler or a `timeout` `orElse` option returned: an op, run next with the same
+ * deps and context. This reads the value of that op, or the awaited value of any other type.
+ * To end in a new typed failure, use `mapError`, or return an op that fails.
  * ⚑ Q-API-core-01 (new; recommended here, not decided).
  */
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
-/** Typed failures a recovery callback can introduce (through the op it returns). */
+/** Typed failures an `orElse` handler can introduce (through the op it returns). */
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
-/** Deps a recovery callback can introduce (through the op it returns). */
+/** Deps an `orElse` handler can introduce (through the op it returns). */
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 /**
@@ -559,11 +561,11 @@ export declare function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => 
 export declare function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): Op<A, E, R>;
 
 /**
- * Replaces any typed failure. `handler` is called only for a typed failure. It returns a
- * plain value (the op then ends `ok` with it) or an op (run next; its value, failures and
- * deps join the result type). Never called for a defect or an abort.
+ * Replaces any typed failure. `handler` is called only for a typed failure. It returns an op
+ * (run next; its value, failures and deps join the result type); a plain value is a compile
+ * error (DL-337). Never called for a defect or an abort.
  */
-export declare function orElse<A, E, R, X>(
+export declare function orElse<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   handler: (error: E) => X,
 ): Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>;
@@ -574,21 +576,36 @@ export declare function orElse<A, E, R, X>(
  * the key check of `recover` is then lost for that op: keep failure unions to `NamedError` classes
  * (⚑ Q-API-core-20, new, open: a stricter form broke inference for inline generic ops).
  */
-export type TagOf<E> = E extends { readonly name: infer T extends string } ? T : never;
+export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
 
 /** One optional handler per failure name of `E`. */
-export type Handlers<E> = { readonly [T in TagOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
+export type Handlers<E> = { readonly [T in NameOf<E>]?: (error: Extract<E, { readonly name: T }>) => unknown };
 
 /**
- * Empty when every handler key is a failure name of `E`; otherwise one required extra argument that
- * names the unknown keys, so that a typo or a failure that cannot occur is a compile error.
+ * Empty when every handler key is a failure name of `E`, or while `E` is still `unknown` (an op built
+ * inline, not inferred yet); otherwise one required extra argument that names the unknown keys, so that
+ * a typo or a failure that cannot occur is a compile error.
  */
-export type UnknownTags<E, H> = [Exclude<keyof H, TagOf<E>>] extends [never]
+export type UnknownTags<E, H> = unknown extends E
   ? []
-  : [unknownTag: Exclude<keyof H, TagOf<E>>];
+  : [Exclude<keyof H, NameOf<E>>] extends [never]
+    ? []
+    : [unknownTag: Exclude<keyof H, NameOf<E>>];
 
-/** Union of what the given handlers return. */
-export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? X : never }[keyof H];
+/**
+ * Maps a handler whose result is an op (or a promise of one) to a message literal type, so that
+ * the handler is a compile error. `recover` handlers return values only (DL-337).
+ */
+export type ValueHandlers<H> = {
+  readonly [K in keyof H]: H[K] extends (error: never) => infer X
+    ? [Extract<Awaited<X>, AnyOp>] extends [never]
+      ? H[K]
+      : "recover handler returns an op; use orElse for an op or mapError for a new failure"
+    : H[K];
+};
+
+/** Union of the awaited values the given handlers return. */
+export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never }[keyof H];
 
 /**
  * Handles failures by `name` and removes the handled classes from `E` (G4 "recover"; DL-58).
@@ -596,25 +613,26 @@ export type HandlerReturn<H> = { [K in keyof H]: H[K] extends (error: never) => 
  *
  * - Only the handler whose key equals the failure's `name` runs, with that failure.
  * - A failure with another name, or with none, passes through unchanged.
- * - A handler returns a plain value or an op, as in `orElse`.
+ * - A handler returns a value (or a promise of one). A function it returns is the value and is never run.
+ * - A handler that returns an op is a compile error: use `orElse` for an op, `mapError` for a new failure.
  * - A key that is not a failure name of `E` is a type error (reported as a missing argument named `unknownTag`).
  * - Never called for a defect or an abort.
  */
-export declare function recover<O extends AnyOp, H extends Handlers<ErrorOf<O>>>(
-  op: O,
-  handlers: H,
-  ...unknownTags: UnknownTags<ErrorOf<O>, H>
-): Recovered<O, H>;
+export declare function recover<A, E, R, H extends Handlers<E>>(
+  op: Op<A, E, R>,
+  handlers: H & ValueHandlers<H>,
+  ...unknownTags: UnknownTags<E, H>
+): NoInfer<Recovered<Op<A, E, R>, H>>;
 
 /**
- * Result of `recover`: the op with the handled tags removed from its failures, plus whatever
+ * Result of `recover`: the op with the handled tags removed from its failures, plus the values
  * the handlers return. Written over the op type `O` so that inference stays stable when
  * `recover` wraps another generic call inside `use(…)`.
  */
 export type Recovered<O, H> = Op<
-  ValueOf<O> | ReturnedValue<HandlerReturn<H>>,
-  Exclude<ErrorOf<O>, { readonly name: keyof H }> | ReturnedError<HandlerReturn<H>>,
-  Deps<O> & ReturnedDeps<HandlerReturn<H>>
+  ValueOf<O> | HandlerReturn<H>,
+  Exclude<ErrorOf<O>, { readonly name: keyof H }>,
+  Deps<O>
 >;
 
 /**
@@ -861,10 +879,10 @@ export interface Idempotent {
 export declare function idempotent<O extends AnyOp>(op: O): O & Idempotent;
 
 /** Options of `timeout`. */
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
   /**
-   * Called once, after the deadline, with the op already aborted. Returns the fallback:
-   * a plain value or an op (run with the caller's deps and signal). A throw is a defect.
+   * Called once, after the deadline, with the op already aborted. Returns the fallback op
+   * (run with the caller's deps and signal). A plain value is a compile error. A throw is a defect.
    */
   readonly orElse: () => X;
 }
@@ -889,13 +907,13 @@ export interface TimeoutOptions<X> {
  * op clock; in production that is real timers / native `AbortSignal.timeout`; it follows `fakeClock`
  * only when a test passes one to `run`.
  */
-export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): Op<A, E | TimeoutError, R> & Idempotent;
-export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): Op<A, E | TimeoutError, R>;
-export declare function timeout<A, E, R, X>(
+export declare function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutError, R> & Idempotent>;
+export declare function timeout<A, E, R>(op: Op<A, E, R>, ms: number): NoInfer<Op<A, E | TimeoutError, R>>;
+export declare function timeout<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   ms: number,
   options: TimeoutOptions<X>,
-): Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>;
+): NoInfer<Op<A | ReturnedValue<X>, E | ReturnedError<X>, R & ReturnedDeps<X>>>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 8. Resources

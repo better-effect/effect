@@ -1,3 +1,4 @@
+import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -8,12 +9,10 @@ import { insertReturnType, printedReturnType } from './explicit-return-type/anno
 import { coreImportNames, returnsCoreOp } from './explicit-return-type/core-calls.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Default of the `onlyOps` option: every exported function is checked, not only op factories. */
 export const DEFAULT_ONLY_OPS = false;
 
 interface Candidate {
   readonly fn: NodeRecord;
-  /** Node the report sits on: the function name, the variable name, or the function itself. */
   readonly at: NodeRecord;
 }
 
@@ -32,13 +31,21 @@ function functionCandidate(declaration: NodeRecord): readonly Candidate[] {
   return [{ fn: declaration, at: isRecord(declaration['id']) ? declaration['id'] : declaration }];
 }
 
+function nodesOf(value: unknown): readonly NodeRecord[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+function isUntypedName(id: unknown): id is NodeRecord {
+  return isRecord(id) && id['type'] === 'Identifier' && !isRecord(id['typeAnnotation']);
+}
+
 function variableCandidates(declaration: NodeRecord): readonly Candidate[] {
   if (declaration['declare'] === true) return [];
   const found: Candidate[] = [];
-  for (const declarator of declaration['declarations'] as readonly NodeRecord[]) {
+  for (const declarator of nodesOf(declaration['declarations'])) {
     const id = declarator['id'];
     const init = declarator['init'];
-    if (isRecord(id) && id['type'] === 'Identifier' && isFunctionWithBody(init)) {
+    if (isUntypedName(id) && isFunctionWithBody(init)) {
       found.push({ fn: init, at: id });
     }
   }
@@ -52,7 +59,6 @@ function declaredCandidates(declaration: unknown): readonly Candidate[] {
   return variableCandidates(declaration);
 }
 
-/** Top-level function declarations and function-valued constants by local name (for `export { h }`). */
 function localCandidates(body: readonly NodeRecord[]): ReadonlyMap<string, Candidate> {
   const locals = new Map<string, Candidate>();
   for (const statement of body) {
@@ -72,7 +78,7 @@ function namedExportCandidates(
   if (isRecord(statement['declaration'])) return declaredCandidates(statement['declaration']);
   if (isRecord(statement['source'])) return [];
   const found: Candidate[] = [];
-  for (const specifier of statement['specifiers'] as readonly NodeRecord[]) {
+  for (const specifier of nodesOf(statement['specifiers'])) {
     const local = specifier['local'];
     const candidate = isRecord(local) ? locals.get(String(local['name'])) : undefined;
     if (candidate !== undefined) found.push(candidate);
@@ -113,53 +119,64 @@ function exportedCandidates(body: readonly NodeRecord[]): readonly Candidate[] {
   return found;
 }
 
-/** Requires a declared return type on exported functions and exported arrow-function constants. */
-export const explicitReturnTypeRule: YagniRule = defineYagniRule({
-  name: 'explicit-return-type',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [
-      {
-        type: 'object',
-        properties: { onlyOps: { type: 'boolean' } },
-        additionalProperties: false,
+const RULE_NAME = 'explicit-return-type';
+
+const createExplicitReturnTypeRule = (): YagniRule =>
+  defineYagniRule({
+    name: RULE_NAME,
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [
+        {
+          type: 'object',
+          properties: { onlyOps: { type: 'boolean' } },
+          additionalProperties: false,
+        },
+      ],
+      docs: {
+        description: 'Require a declared return type on exported functions.',
       },
-    ],
-    docs: {
-      description: 'Require a declared return type on exported functions.',
+      messages: messagesOf(RULE_NAME),
     },
-    messages: messagesOf('explicit-return-type'),
-  },
-  defaultOptions: [{ onlyOps: DEFAULT_ONLY_OPS }],
-  createOnce: (context) => {
-    let onlyOps = DEFAULT_ONLY_OPS;
-    return {
-      before(): void {
-        const [options] = readOptions<readonly [{ readonly onlyOps: boolean }]>(context, [
-          { onlyOps: DEFAULT_ONLY_OPS },
-        ]);
-        onlyOps = options.onlyOps;
-      },
-      Program(program: Node): void {
-        const body = asRecord(program)['body'] as readonly NodeRecord[];
-        const names = onlyOps ? coreImportNames(program) : new Set<string>();
-        const reported = new Set<NodeRecord>();
-        for (const { fn, at } of exportedCandidates(body)) {
-          if (reported.has(fn) || isRecord(fn['returnType'])) continue;
-          if (onlyOps && !returnsCoreOp(fn, names)) continue;
-          reported.add(fn);
-          const services = getTypedServices(context);
-          const type = services === undefined ? undefined : printedReturnType(services, fn);
-          const fix =
-            type === undefined ? undefined : insertReturnType(context.sourceCode, fn, type);
-          context.report({
-            node: asNode(at),
-            messageId: 'missingReturnType',
-            ...(fix === undefined ? {} : { suggest: [{ messageId: 'addReturnType', fix }] }),
-          });
-        }
-      },
-    };
-  },
-});
+    defaultOptions: [{ onlyOps: DEFAULT_ONLY_OPS }],
+    createOnce: (context) => {
+      let onlyOps = DEFAULT_ONLY_OPS;
+      return {
+        before(): void {
+          const [options] = readOptions<readonly [{ readonly onlyOps: boolean }]>(context, [
+            { onlyOps: DEFAULT_ONLY_OPS },
+          ]);
+          onlyOps = options.onlyOps;
+        },
+        Program(program: Node): void {
+          const body = nodesOf(asRecord(program)['body']);
+          const names = onlyOps ? coreImportNames(program) : new Set<string>();
+          const reported = new Set<NodeRecord>();
+          for (const { fn, at } of exportedCandidates(body)) {
+            if (reported.has(fn) || isRecord(fn['returnType'])) continue;
+            if (onlyOps && !returnsCoreOp(fn, names)) continue;
+            reported.add(fn);
+            const services = getTypedServices(context);
+            const type = services === undefined ? undefined : printedReturnType(services, fn);
+            const fix =
+              type === undefined ? undefined : insertReturnType(context.sourceCode, fn, type);
+            context.report({
+              node: asNode(at),
+              messageId: 'missingReturnType',
+              ...(fix === undefined ? {} : { suggest: [{ messageId: 'addReturnType', fix }] }),
+            });
+          }
+        },
+      };
+    },
+  });
+
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { [RULE_NAME]: rule } });
+  return rule;
+};
+
+export const explicitReturnTypeRule: YagniRule = Object.freeze(
+  withEslintCreate(createExplicitReturnTypeRule()),
+);
