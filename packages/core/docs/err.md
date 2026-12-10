@@ -13,11 +13,11 @@ export declare function err<E>(error: E): Err<E>;
 No summary yet.
 
 ```dts
-export type Err<E> = {
+export interface Err<E> {
     readonly kind: 'failure';
     readonly error: E;
     readonly errors?: readonly unknown[];
-};
+}
 ```
 
 ## Examples

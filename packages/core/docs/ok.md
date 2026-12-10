@@ -13,10 +13,10 @@ export declare function ok<A>(value: A): Ok<A>;
 No summary yet.
 
 ```dts
-export type Ok<A> = {
+export interface Ok<A> {
     readonly kind: 'ok';
     readonly value: A;
-};
+}
 ```
 
 ## Examples
