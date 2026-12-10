@@ -5,6 +5,7 @@ import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { presets, renderOxlintPreset } from '../../src/presets.ts';
+import type { PresetRules } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
 import { rules } from '../../src/rules/index.ts';
 import { noGenericErrorRule } from '../../src/rules/no-generic-error.ts';
@@ -287,7 +288,7 @@ describe('no-generic-error beyond the case table', () => {
     expect(acceptsOptions('no-generic-error', noGenericErrorRule, [])).toBe(true);
   });
 
-  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in typed', () => {
+  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in the type-checked tiers', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
     expect(rowOf('no-generic-error')?.presets).toStrictEqual([
       'recommended',
@@ -296,7 +297,10 @@ describe('no-generic-error beyond the case table', () => {
     ]);
     for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const)
       expect(presets[name]['@better-effect/no-generic-error'], name).toBe('error');
-    expect(Object.keys(presets.typed)).not.toContain('@better-effect/no-generic-error');
+    const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      expect(Object.keys(presetMap[name] ?? {})).not.toContain('@better-effect/no-generic-error');
+    }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(renderOxlintPreset(name), name).toContain(
         '"@better-effect/no-generic-error": "error"',

@@ -24,7 +24,6 @@ const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
 const VALUE = ['error', OPTIONS];
-const FLOATING_VALUE = ['error', { ignoreVoid: false, ignoreIIFE: false }];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
 const OXLINT_PRESETS = [
@@ -54,7 +53,6 @@ const CORE_BORROWED: Readonly<
 const TYPE_ONLY = "import { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const VALUE_USE = "import { Foo } from './b.ts';\nexport const x = new Foo();\n";
-const JS_EVAL = 'export const run = (source) => eval(source);\n';
 const FLOATING_PROMISES = [
   'export async function f(): Promise<void> {}',
   'f();',
@@ -68,6 +66,7 @@ const VALID_PROMISES = [
   '[1].forEach(() => {});',
   '',
 ].join('\n');
+const JS_EVAL = 'export const run = (source) => eval(source);\n';
 const SOURCES = { 'a.ts': TYPE_ONLY, 'b.ts': 'export type Foo = number;\n', 'c.ts': TYPED };
 const TSCONFIG = {
   compilerOptions: {
@@ -91,7 +90,7 @@ function eslintConfig(withPlugin: boolean): Linter.Config[] {
   return all.filter(isLinterConfig);
 }
 
-function typedConfig(withProject: boolean, folder: string): Linter.Config[] {
+function typeCheckedConfig(withProject: boolean, folder: string, name: string): Linter.Config[] {
   const host: Linter.Config = {
     files: TYPESCRIPT_FILES,
     languageOptions: {
@@ -104,7 +103,8 @@ function typedConfig(withProject: boolean, folder: string): Linter.Config[] {
     },
     plugins: { '@typescript-eslint': tseslint.plugin },
   };
-  const all: readonly unknown[] = [host, ...configs.typed];
+  const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+  const all: readonly unknown[] = [host, ...(tiers[name] ?? [])];
   return all.filter(isLinterConfig);
 }
 
@@ -221,57 +221,56 @@ describe('DL-166 generated presets', () => {
     expect(oxlint[OXLINT_ID]).toBeUndefined();
   });
 
-  it('[TP-01] the typed preset gets a TypeScript-only entry with both promise rules', () => {
-    expect(configs.typed).toHaveLength(2);
-    expect(configs.typed[0]?.rules).toStrictEqual(presets.typed);
-    const second = configs.typed[1];
-    expect(second?.name).toBe('@better-effect/typed/typescript');
-    expect(second?.files).toStrictEqual(TYPESCRIPT_FILES);
-    expect(second?.plugins['@better-effect']).toBe(plugin);
-    expect(second?.rules).toStrictEqual({
-      [FLOATING_ID]: FLOATING_VALUE,
-      [MISUSED_ID]: 'error',
-    });
+  it('[DL-166] the type-checked tiers carry the TypeScript entry of their base tier and adopt holds the rule at warn', () => {
+    const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      const entries = tiers[name] ?? [];
+      const typescript = entries.filter((entry) => entry.files !== undefined);
+      expect(typescript.length, name).toBeGreaterThan(0);
+      expect(typescript[0]?.rules, name).toEqual({ [FLAT_ID]: VALUE });
+    }
+    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
+    expect(tiers['typed']).toBeUndefined();
   });
 
-  it('[TP-02] [regression] the typed entry does not carry the type import rule', () => {
-    expect(Object.values(configs.typed).flatMap((entry) => Object.keys(entry.rules))).not.toContain(
-      FLAT_ID,
+  it('[TP-06][regression] ESLint reports floating and misused promises in both type-checked tiers', () => {
+    inScratch(
+      {
+        'a.ts': FLOATING_PROMISES,
+        'valid.ts': VALID_PROMISES,
+        'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
+      },
+      (folder) => {
+        const linter = new Linter({ configType: 'flat', cwd: folder });
+        for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+          const config = typeCheckedConfig(true, folder, name);
+          const invalid = linter.verify(FLOATING_PROMISES, config, {
+            filename: path.join(folder, 'a.ts'),
+          });
+          expect(
+            invalid.map((message) => message.ruleId),
+            name,
+          ).toStrictEqual([FLOATING_ID, FLOATING_ID, MISUSED_ID]);
+          expect(
+            linter.verify(VALID_PROMISES, config, { filename: path.join(folder, 'valid.ts') }),
+            name,
+          ).toStrictEqual([]);
+        }
+      },
     );
   });
 
-  it('[TP-03] [regression] recommended, strict and migrate-from-effect hold neither promise rule', () => {
-    for (const name of USER_PRESETS) {
-      const ruleIds = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
-      expect(ruleIds, name).not.toContain(FLOATING_ID);
-      expect(ruleIds, name).not.toContain(MISUSED_ID);
-    }
-  });
-
-  it('[TP-04] [regression] the catalogue rows of both promise rules keep their presets', () => {
-    for (const id of ['no-floating-promises', 'no-misused-promises']) {
-      expect(rowOf(id)).toMatchObject({
-        needs: 'types',
-        kind: 'borrowed',
-        status: 'built',
-        presets: [...USER_PRESETS, 'typed'],
-      });
-    }
-  });
-
-  it('[TP-05] [regression] the oxlint render of every preset names neither promise rule', () => {
-    const names = ['typed', ...OXLINT_PRESETS.map(([name]) => name)] as const;
-    for (const name of names) {
-      const rules = oxlintRulesOf(renderOxlintPreset(name));
-      expect(
-        Object.keys(rules).some((key) => key.includes('no-floating-promises')),
-        name,
-      ).toBe(false);
-      expect(
-        Object.keys(rules).some((key) => key.includes('no-misused-promises')),
-        name,
-      ).toBe(false);
-    }
+  it('[TP-07][regression] exceptional: type-checked tiers require type information', () => {
+    inScratch({ 'a.ts': FLOATING_PROMISES }, (folder) => {
+      const linter = new Linter({ configType: 'flat', cwd: folder });
+      for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+        expect(() =>
+          linter.verify(FLOATING_PROMISES, typeCheckedConfig(false, folder, name), {
+            filename: path.join(folder, 'a.ts'),
+          }),
+        ).toThrow(/requires type information/);
+      }
+    });
   });
 
   it("[DL-166] the oxlint presets switch the rule on under oxlint's own id", () => {
@@ -291,42 +290,6 @@ describe('DL-166 generated presets', () => {
 });
 
 describe('DL-166 hosts', () => {
-  it('[TP-06] ESLint with type information reports floating and misused promises under the typed preset', () => {
-    inScratch(
-      {
-        'a.ts': FLOATING_PROMISES,
-        'valid.ts': VALID_PROMISES,
-        'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
-      },
-      (folder) => {
-        const linter = new Linter({ configType: 'flat', cwd: folder });
-        const config = typedConfig(true, folder);
-        const invalid = linter.verify(FLOATING_PROMISES, config, {
-          filename: path.join(folder, 'a.ts'),
-        });
-        expect(invalid.map((message) => message.ruleId)).toStrictEqual([
-          FLOATING_ID,
-          FLOATING_ID,
-          MISUSED_ID,
-        ]);
-        expect(
-          linter.verify(VALID_PROMISES, config, { filename: path.join(folder, 'valid.ts') }),
-        ).toStrictEqual([]);
-      },
-    );
-  });
-
-  it('[TP-07] exceptional: the typed preset without type information names the rule that needs it', () => {
-    inScratch({ 'a.ts': FLOATING_PROMISES }, (folder) => {
-      const linter = new Linter({ configType: 'flat', cwd: folder });
-      expect(() =>
-        linter.verify(FLOATING_PROMISES, typedConfig(false, folder), {
-          filename: path.join(folder, 'a.ts'),
-        }),
-      ).toThrow(/requires type information/);
-    });
-  });
-
   it('[DL-166] ESLint reports and fixes a value import that is used only as a type', () => {
     const linter = new Linter({ configType: 'flat' });
     const options = { filename: 'a.ts' };

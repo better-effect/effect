@@ -6,6 +6,7 @@ import type { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
+import type { FlatConfigEntry } from '../src/presets.ts';
 import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 import type { HostName } from './support/effective-rules.ts';
 
@@ -14,7 +15,16 @@ const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(valu
 const pluginsOf = (value: unknown): Record<string, ESLint.Plugin> =>
   isEslintPlugin(value) ? { '@better-effect': value } : {};
 
-const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
+const PRESET_KEYS: readonly string[] = [
+  'recommended',
+  'recommended-type-checked',
+  'strict',
+  'strict-type-checked',
+  'migrate-from-effect',
+  'adopt',
+];
+const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
+const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const SOURCE_ROOT = path.resolve(import.meta.dirname, '../src');
 const REMOVAL_NAMES = [
   'RULE_REMOVALS',
@@ -68,8 +78,10 @@ describe('DL-85 borrowed list', () => {
 describe('DL-85 presets', () => {
   it('[DL-85] no generated preset names the old rule or the borrowed one', () => {
     for (const name of PRESET_KEYS) {
-      expect(Object.keys(presets[name]), name).not.toContain('@better-effect/no-empty-catch');
-      expect(Object.keys(presets[name]), name).not.toContain('@better-effect/no-empty');
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
+        '@better-effect/no-empty-catch',
+      );
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain('@better-effect/no-empty');
     }
   });
 
@@ -81,7 +93,9 @@ describe('DL-85 presets', () => {
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintRulesOf(name)['no-empty'], name).toStrictEqual(expected);
     }
-    expect(configs.typed[0]?.rules['no-empty']).toBeUndefined();
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toEqual(expected);
+    }
   });
 
   it('[DL-85] the ESLint root config only switches the core rule on for source files', async () => {

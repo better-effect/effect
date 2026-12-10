@@ -11,7 +11,16 @@ import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
 import type { HostName } from './support/effective-rules.ts';
 
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
-const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
+const PRESET_KEYS: readonly string[] = [
+  'recommended',
+  'recommended-type-checked',
+  'strict',
+  'strict-type-checked',
+  'migrate-from-effect',
+  'adopt',
+];
+const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
+const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const MIGRATE_OXLINT_ENTRIES = 69;
 const ROW_SHAPE = {
@@ -81,7 +90,7 @@ describe('borrowed no-eval and no-new-func', () => {
     }
     for (const name of PRESET_KEYS)
       for (const id of EVAL_RULES)
-        expect(Object.keys(presets[name]), name).not.toContain(`@better-effect/${id}`);
+        expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(`@better-effect/${id}`);
     for (const id of EVAL_RULES) expect(Object.keys(plugin.rules)).not.toContain(id);
   });
 
@@ -99,16 +108,19 @@ describe('borrowed no-eval and no-new-func', () => {
     }
   });
 
-  it('[EV-03] only recommended and strict switch them on', () => {
-    const on = [
+  it('[EV-03] recommended, strict and their type-checked tiers switch them on, adopt only warns and migrate-from-effect leaves them out', () => {
+    const on: readonly (readonly [string, readonly FlatConfigEntry[]])[] = [
       ['recommended', configs.recommended],
+      ['recommended-type-checked', configMap['recommended-type-checked'] ?? []],
       ['strict', configs.strict],
-    ] as const;
+      ['strict-type-checked', configMap['strict-type-checked'] ?? []],
+    ];
     for (const [name, entries] of on)
       for (const id of EVAL_RULES) expect(rulesOf(entries)[id], `${name}: ${id}`).toBe('error');
-    for (const name of ['migrate-from-effect', 'typed'] as const)
-      for (const id of EVAL_RULES)
-        expect(Object.keys(rulesOf(configs[name])), name).not.toContain(id);
+    for (const id of EVAL_RULES) {
+      expect(Object.keys(rulesOf(configs['migrate-from-effect'])), id).not.toContain(id);
+      expect(rulesOf(configMap['adopt'] ?? [])[id], `adopt: ${id}`).toBe('warn');
+    }
   });
 
   it('[EV-04] only the recommended oxlint preset switches them on', () => {
