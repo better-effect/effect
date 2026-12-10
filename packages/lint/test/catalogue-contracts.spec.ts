@@ -300,3 +300,14 @@ describe('no-comments row', () => {
     expect(Object.keys(rules)).toContain('no-comments');
   });
 });
+
+describe('see-link-resolves row', () => {
+  it('[SL-19] is one built enforce row with the two message ids, in the rules record', () => {
+    const found = rowOf('see-link-resolves');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual(['seeLinkMalformed', 'seeLinkDead']);
+    expect(CATALOGUE.filter((row) => row.id === 'see-link-resolves')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('see-link-resolves');
+  });
+});
