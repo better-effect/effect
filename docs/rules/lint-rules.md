@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 99 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 100 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1026,6 +1026,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
+
+## no-wire-deps
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: use the wiring itself: `run(app)` or `use(app)`
 
 ## preserve-caught-error
 

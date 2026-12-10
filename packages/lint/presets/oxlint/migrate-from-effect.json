@@ -68,6 +68,7 @@
     "@better-effect/no-instant-network-retry": "error",
     "@better-effect/no-duration-string": "error",
     "@better-effect/no-effect-data-shape": "error",
+    "@better-effect/no-wire-deps": "error",
     "@better-effect/race-semantics": "error",
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
