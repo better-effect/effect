@@ -5,22 +5,12 @@ import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { DEFAULT_AIRLOCK_DIRS, noNestedRunRule } from '../../src/rules/no-nested-run.ts';
 
-// The rule has no autofix (`output: null`): the fixes are the editor suggestions `useSub` and `useSubAddBinding`,
-// whose outputs are checked per report; a call that is not awaited is reported without suggestions (the
-// `suggestions` key is omitted). The feature shows each source without its import line (stated in the Background);
-// every case prepends it (`head`) and the positions below are the feature's positions shifted by the head length.
-// Reading of the feature where its tags and its contract differ: the whole-context parameter `ctx` offers the
-// single suggestion `useSub` (rewrite to `ctx.use(sub)`); the nested-op and alias scenarios are `@fix:none` in
-// their tags but their calls are awaited with `use` in scope, so the contract's suggestion `useSub` is expected.
-// Scenarios that depend on the file path set `filename`. The option scenario runs through the ESLint `Linter`
-// (`support/options.ts`). Syntax-subset, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEAD = ["import { op, run } from '@better-effect/core';"];
 
 type SuggestionId = 'useSub' | 'useSubAddBinding';
 
-/** Expected `nestedRun` report at the feature's position; `fixes` is the list of suggestion outputs (body only). */
 function nested(
   head: readonly string[],
   line: number,
@@ -283,7 +273,7 @@ runRuleCases('no-nested-run', noNestedRunRule, { valid, invalid }, { hosts: ['es
 
 describe('no-nested-run options', () => {
   it('[no-nested-run] the exported default is the documented folder name', () => {
-    expect(DEFAULT_AIRLOCK_DIRS).toEqual(['airlocks']);
+    expect(DEFAULT_AIRLOCK_DIRS).toStrictEqual(['airlocks']);
   });
 
   it('[no-nested-run] a valid option value is accepted', () => {

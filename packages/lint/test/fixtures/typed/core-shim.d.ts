@@ -1,4 +1,3 @@
-// Minimal typings of @better-effect/core for typed rule fixtures.
 declare module '@better-effect/core' {
   export interface OpContext<D = unknown> {
     readonly signal: AbortSignal;
@@ -30,7 +29,6 @@ declare module '@better-effect/core' {
   export function fromPromise<A>(promise: () => Promise<A>): Op<A, unknown>;
   export function run<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<unknown>;
   export function runOrThrow<A, D>(op: Op<A, unknown, D>, deps?: D): Promise<A>;
-  // Added for the backlog typed rules (T-900): tagged failures, outcomes, scopes.
   export type Tag<E> = E extends { readonly _tag: infer T extends string } ? T : never;
   export interface NamedError<Tag extends string> extends Error {
     readonly _tag: Tag;
@@ -53,8 +51,6 @@ declare module '@better-effect/core' {
     spawn<A, E>(op: Op<A, E>): Promise<A>;
   }
   export function scope<A, E = never>(body: (scope: Scope) => Promise<A>): Op<A, E>;
-  // Added for no-orphan-promise (T-928): an airlock wraps a promise-land callback into an op.
-  export function airlock<E>(options: {
-    readonly classify: (error: unknown) => E;
-  }): <A>(call: (signal: AbortSignal) => Promise<A>) => Op<A, E>;
+  export type Airlock<E> = <A>(call: (signal: AbortSignal) => Promise<A>) => Op<A, E>;
+  export function airlock<E>(options: { readonly classify: (error: unknown) => E }): Airlock<E>;
 }

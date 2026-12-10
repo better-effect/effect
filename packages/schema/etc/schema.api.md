@@ -4,7 +4,7 @@
 
 ```ts
 
-import type { NamedErrorConstructor } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 
 // @public (undocumented)
@@ -25,7 +25,7 @@ export type Encoder<In, Out> = (value: Out) => Op<In, ParseError>;
 // @public (undocumented)
 export function formatIssues(issues: readonly Issue[], options?: FormatIssuesOptions): string;
 
-// @public
+// @public (undocumented)
 export type FormatIssuesOptions = {
     readonly includeInput?: false;
 } | {
@@ -33,13 +33,13 @@ export type FormatIssuesOptions = {
     readonly input: unknown;
 };
 
-// @public
+// @public (undocumented)
 export type InferInput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['input'];
 
-// @public
+// @public (undocumented)
 export type InferOutput<S extends StandardSchema | StandardJSONSchema> = NonNullable<S['~standard']['types']>['output'];
 
-// @public
+// @public (undocumented)
 export interface Issue {
     // (undocumented)
     readonly message: string;
@@ -50,25 +50,27 @@ export interface Issue {
 // @public (undocumented)
 export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
-// @public
+// @public (undocumented)
 export type JSONSchemaDocument = {
     readonly $schema: string;
     readonly [keyword: string]: unknown;
 };
 
-// @public
+// @public (undocumented)
 export interface JSONSchemaOptions {
+    // (undocumented)
     readonly strict?: boolean;
+    // (undocumented)
     readonly target?: JSONSchemaTarget;
 }
 
-// @public
+// @public (undocumented)
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
-// Warning: (ae-forgotten-export) The symbol "ParseErrorBase" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "ParseError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export class ParseError extends ParseErrorBase<{
+export class ParseError extends ParseError_base<{
     readonly issues: readonly Issue[];
     readonly message: string;
 }> {

@@ -1,44 +1,30 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { pathToFileURL } from 'node:url';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { MigrationGuideError } from './migration-guide-error.ts';
+import type { MigrationGuideError } from './migration-guide-error.ts';
+import { failure, loadInput } from './render-guide-input.ts';
+import type {
+  GuideCatalogueRow,
+  GuideDeviation,
+  GuideInput,
+  GuideMappingEntry,
+} from './render-guide-input.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export interface GuideMappingEntry {
-  readonly key: string;
-  readonly module: string;
-  readonly member: string;
-  readonly target: string;
-  readonly outcome: string;
-  readonly confidence: string;
-  readonly group: string;
-  readonly anchor: string;
-  readonly deviations: readonly string[];
-}
-
-export interface GuideCatalogueRow {
-  readonly id: string;
-  readonly kind: string;
-  readonly severity: 'error' | 'warn';
-  readonly presets: readonly string[];
-  readonly status: 'built' | 'backlog';
-  readonly messages: Readonly<Record<string, { readonly what: string; readonly fix: string }>>;
-}
-
-export interface GuideDeviation {
-  readonly id: string;
-  readonly effectDefault: string;
-  readonly ourDefault: string;
-  readonly migration: string;
-}
-
-export interface GuideInput {
-  readonly mapping: readonly GuideMappingEntry[];
-  readonly catalogue: readonly GuideCatalogueRow[];
-  readonly deviations: readonly GuideDeviation[];
-}
+export {
+  CATALOGUE_SOURCE,
+  DEVIATIONS_FILE,
+  MAPPING_SOURCE,
+  parseDeviations,
+} from './render-guide-input.ts';
+export type {
+  GuideCatalogueRow,
+  GuideDeviation,
+  GuideInput,
+  GuideMappingEntry,
+} from './render-guide-input.ts';
 
 export interface GuideOutput {
   readonly markdownBlocks: Record<string, string>;
@@ -59,26 +45,13 @@ export interface DriftFinding {
 }
 
 export const GENERATED_BLOCKS: readonly string[] = ['naming', 'rules', 'deviations', 'retired'];
-
 export const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
-
 export const MIGRATE_PRESET = 'migrate-from-effect';
-
 export const GUIDE_FILE = 'docs/migration/effect-to-better-effect.md';
-
 export const LLMS_FILE = 'docs/agent-guide/llms-migration.txt';
-
-export const DEVIATIONS_FILE = 'docs/architecture/arc42/effect-deviations.md';
-
-export const CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
-export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
-
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
-
-const failure = (message: string): Err<MigrationGuideError> =>
-  err(new MigrationGuideError({ message }));
 
 export const EXIT_CODES: readonly (readonly [number, string])[] = [
   [0, 'success: migrated, check clean, tests equal'],
@@ -113,6 +86,13 @@ function byText(a: string, b: string): number {
   return a > b ? 1 : 0;
 }
 
+function byMappingEntry(a: GuideMappingEntry, b: GuideMappingEntry): number {
+  const byModule = byText(a.module, b.module);
+  if (byModule !== 0) return byModule;
+  const byMember = byText(a.member, b.member);
+  return byMember === 0 ? byText(a.key, b.key) : byMember;
+}
+
 function migrationRules(catalogue: readonly GuideCatalogueRow[]): readonly GuideCatalogueRow[] {
   return catalogue
     .filter((row) => row.status === 'built' && row.presets.includes(MIGRATE_PRESET))
@@ -143,9 +123,7 @@ function referencedDeviations(
 }
 
 export function renderGuide(input: GuideInput): Result<GuideOutput, MigrationGuideError> {
-  const mapping = input.mapping.toSorted(
-    (a, b) => byText(a.module, b.module) || byText(a.member, b.member) || byText(a.key, b.key),
-  );
+  const mapping = input.mapping.toSorted(byMappingEntry);
   const known = new Map(input.deviations.map((deviation) => [deviation.id, deviation]));
   const checked = referencedDeviations(mapping, known);
   if (checked.kind !== 'ok') return checked;
@@ -313,90 +291,6 @@ function staleRuleFixes(
   return findings;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-async function loadExport(
-  root: string,
-  source: string,
-  name: string,
-): Promise<Result<readonly unknown[], MigrationGuideError>> {
-  const loaded: unknown = await import(pathToFileURL(path.resolve(root, source)).href);
-  const value = isRecord(loaded) ? loaded[name] : undefined;
-  if (!Array.isArray(value)) return failure(`${source} does not export an array "${name}"`);
-  return ok(value as readonly unknown[]);
-}
-
-function str(row: Readonly<Record<string, unknown>>, key: string): string {
-  const value = row[key];
-  return typeof value === 'string' ? value : '';
-}
-
-function strings(row: Readonly<Record<string, unknown>>, key: string): readonly string[] {
-  const value = row[key];
-  return Array.isArray(value)
-    ? (value as readonly unknown[]).filter((v): v is string => typeof v === 'string')
-    : [];
-}
-
-function toMapping(row: unknown): GuideMappingEntry {
-  const r = isRecord(row) ? row : {};
-  return {
-    key: str(r, 'key'),
-    module: str(r, 'module'),
-    member: str(r, 'member'),
-    target: str(r, 'target'),
-    outcome: str(r, 'outcome'),
-    confidence: str(r, 'confidence'),
-    group: str(r, 'group'),
-    anchor: str(r, 'anchor'),
-    deviations: strings(r, 'deviations'),
-  };
-}
-
-function toCatalogue(row: unknown): GuideCatalogueRow {
-  const r = isRecord(row) ? row : {};
-  const messages: Record<string, { readonly what: string; readonly fix: string }> = {};
-  const raw = r['messages'];
-  if (isRecord(raw)) {
-    for (const [id, message] of Object.entries(raw)) {
-      const m = isRecord(message) ? message : {};
-      messages[id] = { what: str(m, 'what'), fix: str(m, 'fix') };
-    }
-  }
-  return {
-    id: str(r, 'id'),
-    kind: str(r, 'kind'),
-    severity: r['severity'] === 'warn' ? 'warn' : 'error',
-    presets: strings(r, 'presets'),
-    status: r['status'] === 'built' ? 'built' : 'backlog',
-    messages,
-  };
-}
-
-function unescapeMarkdown(text: string): string {
-  return text.replaceAll(/\\([^A-Za-z0-9\s])/g, '$1');
-}
-
-export function parseDeviations(markdown: string): readonly GuideDeviation[] {
-  const rows: GuideDeviation[] = [];
-  for (const line of markdown.split('\n')) {
-    const text = unescapeMarkdown(line.trim());
-    if (!/^\|\s*DV-\d+\s*\|/.test(text)) continue;
-    const parts = text
-      .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split('|')
-      .map((part) => part.trim());
-    const [id, effectDefault, ourDefault] = parts;
-    const migration = parts.at(-1);
-    if (id === undefined || effectDefault === undefined || ourDefault === undefined) continue;
-    rows.push({ id, effectDefault, ourDefault, migration: migration ?? '' });
-  }
-  return rows;
-}
-
 export function writeBlocks(
   markdown: string,
   blocks: Readonly<Record<string, string>>,
@@ -412,19 +306,6 @@ export function writeBlocks(
     );
   }
   return ok(result);
-}
-
-async function loadInput(root: string): Promise<Result<GuideInput, MigrationGuideError>> {
-  const mapping = await loadExport(root, MAPPING_SOURCE, 'MAPPING');
-  if (mapping.kind !== 'ok') return mapping;
-  const catalogue = await loadExport(root, CATALOGUE_SOURCE, 'CATALOGUE');
-  if (catalogue.kind !== 'ok') return catalogue;
-  const deviations = parseDeviations(readFileSync(path.resolve(root, DEVIATIONS_FILE), 'utf8'));
-  return ok({
-    mapping: mapping.value.map(toMapping),
-    catalogue: catalogue.value.map(toCatalogue),
-    deviations,
-  });
 }
 
 function writeOutput(
@@ -476,23 +357,8 @@ const program = (write: boolean): Op<number, MigrationGuideError> =>
   op<{ errors: MigrationGuideError }>('render-migration-guide')(async (ctx) => {
     const result = await execute(write);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, MigrationGuideError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function runCli(args: readonly string[]): Promise<number> {
   const check = args.includes('--check');
@@ -503,7 +369,7 @@ export async function runCli(args: readonly string[]): Promise<number> {
   }
   const outcome = await run(program(write));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_FAILED;
 }
 

@@ -3,9 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import { migrateCombinatorsRule } from '../../src/rules/migrate-combinators.ts';
 
-// The scenarios omit imports; the Background lists what is imported from effect. This header is prepended to
-// code and output of the cases that need it (reports then sit one line lower). Imports are not edited by the
-// rule (D-YE-06), so the header is identical in the output.
 const HEADER = "import { Effect } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -84,7 +81,12 @@ const invalid: InvalidCase[] = [
     name: '[migrate-combinators] ignore and orDie',
     code: withHeader(lines('Effect.ignore(rm);', 'Effect.orDie(x);')),
     errors: [report('autoCombinator'), report('autoCombinator')],
-    output: withHeader(lines('orElse(rm, () => undefined);', 'orElse(x, (e) => { throw e; });')),
+    output: withHeader(
+      lines(
+        'orElse(rm, () => op()(async () => undefined));',
+        'orElse(x, (e) => op()(async () => { throw e; }));',
+      ),
+    ),
   },
   {
     name: '[migrate-combinators] andThen with a function that returns a plain value',

@@ -1,38 +1,52 @@
-import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { argv, execPath } from 'node:process';
+import { argv } from 'node:process';
+import {
+  countAddedLines,
+  countSpecLines,
+  generatedAmong,
+  git,
+  numstat,
+  records,
+  refuse,
+  SPEC_SUFFIX,
+  shortSha,
+  succeed,
+  sum,
+  text,
+  verifyAll,
+} from './pr-size-claims.ts';
+import type { Context, FormatterClaim, PrSizeEnvironment, Result } from './pr-size-claims.ts';
 import { SIZE_EXCEPTIONS } from './size-exceptions.ts';
 import type { SizeException } from './size-exceptions.ts';
+
+export {
+  countAddedLines,
+  EMPTY_TREE,
+  FORMATTER_ONLY_TRAILER,
+  GENERATED_ATTRIBUTE,
+  SPEC_SUFFIX,
+} from './pr-size-claims.ts';
+export type { FormatterClaim, PrSizeEnvironment } from './pr-size-claims.ts';
 
 export const PR_SIZE_WARN_LINES = 1000;
 export const PR_SIZE_MAX_LINES = 2000;
 export const DEFAULT_BASE_REF = 'origin/main';
-export const GENERATED_ATTRIBUTE = 'linguist-generated';
-export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
-export const FORMATTER_ONLY_TRAILER = 'Formatter-only';
 export const ENV_BASE = 'PR_SIZE_BASE';
 export const ENV_PR = 'PR_NUMBER';
 export const ENV_QUEUE_REF = 'PR_SIZE_QUEUE_REF';
 export const ENV_REPOSITORY = 'GITHUB_REPOSITORY';
 export const QUEUE_REMOTE = 'origin';
-
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const EXIT_ERROR = 2;
-const GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
-const SHORT_SHA_LENGTH = 7;
 const PR_HEAD_REF = 'refs/pr-size/head';
-const GENERATED_VALUES: readonly string[] = ['true', 'set'];
-const NUMSTAT_RECORD = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/u;
 const QUEUE_REF = /^refs\/heads\/gh-readonly-queue\/\S+\/pr-([1-9][0-9]*)-[0-9a-f]{40,64}$/u;
 const PR_NUMBER = /^[1-9][0-9]*$/u;
 const WARNING_MARK = 'is above 1000;';
 const FAILURE_MARK = 'is above the limit of';
 const REFUSAL_MARK = 'Formatter-only claim does not hold';
-
-export type PrSizeEnvironment = Readonly<Record<string, string | undefined>>;
 
 export interface Reconciliation {
   readonly total: number;
@@ -57,122 +71,6 @@ export interface Verdict {
   readonly lines: readonly string[];
 }
 
-export interface FormatterClaim {
-  readonly sha: string;
-  readonly raw: ReadonlyMap<string, number>;
-  readonly w: ReadonlyMap<string, number>;
-  readonly refusedPath: string | undefined;
-}
-
-type Result<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly message: string };
-
-interface Context {
-  readonly env: PrSizeEnvironment;
-  readonly cwd: string;
-}
-
-interface GitOutput {
-  readonly ok: boolean;
-  readonly stdout: Buffer;
-}
-
-interface Change {
-  readonly status: string;
-  readonly path: string;
-}
-
-const succeed = <T>(value: T): Result<T> => ({ ok: true, value });
-const refuse = (message: string): Result<never> => ({ ok: false, message });
-
-const sum = (counts: ReadonlyMap<string, number>): number =>
-  [...counts.values()].reduce((total, count) => total + count, 0);
-
-const shortSha = (sha: string): string => sha.slice(0, SHORT_SHA_LENGTH);
-
-function git(context: Context, args: readonly string[], input?: Buffer | string): GitOutput {
-  const result = spawnSync('git', [...args], {
-    cwd: context.cwd,
-    env: context.env,
-    maxBuffer: GIT_OUTPUT_LIMIT,
-    ...(input === undefined ? {} : { input }),
-  });
-  return { ok: result.status === 0, stdout: result.stdout };
-}
-
-const text = (output: GitOutput): string => output.stdout.toString('utf8');
-
-function numstat(context: Context, args: readonly string[]): Result<string> {
-  const output = git(context, [
-    `--attr-source=${EMPTY_TREE}`,
-    'diff',
-    '-M',
-    '--numstat',
-    '-z',
-    ...args,
-  ]);
-  return output.ok ? succeed(text(output)) : refuse(`git diff failed for ${args.join(' ')}`);
-}
-
-function records(numstatOutput: string): readonly (readonly [string, string])[] {
-  const tokens = numstatOutput.split('\0');
-  const found: (readonly [string, string])[] = [];
-  let index = 0;
-  while (index < tokens.length) {
-    const match = NUMSTAT_RECORD.exec(tokens[index] ?? '');
-    const inline = match?.[3];
-    const isRename = inline === '';
-    const newPath = isRename ? tokens[index + 2] : inline;
-    if (match !== null && newPath !== undefined) found.push([match[1] ?? '', newPath]);
-    index += isRename ? 3 : 1;
-  }
-  return found;
-}
-
-export const countAddedLines = (
-  numstatOutput: string,
-  generated: ReadonlySet<string>,
-): ReadonlyMap<string, number> =>
-  new Map(
-    records(numstatOutput)
-      .filter(([, changed]) => !generated.has(changed))
-      .map(([added, changed]) => [changed, added === '-' ? 0 : Number(added)]),
-  );
-
-function markedGenerated(
-  context: Context,
-  tree: string,
-  paths: readonly string[],
-): Result<ReadonlySet<string>> {
-  if (paths.length === 0) return succeed(new Set());
-  const input = paths.map((changed) => `${changed}\0`).join('');
-  const output = git(
-    context,
-    ['check-attr', '-z', '--stdin', '--source', tree, GENERATED_ATTRIBUTE],
-    input,
-  );
-  if (!output.ok) return refuse(`git check-attr failed at ${tree}`);
-  const tokens = text(output).split('\0');
-  const marked = new Set<string>();
-  for (let index = 0; index + 2 < tokens.length; index += 3) {
-    if (GENERATED_VALUES.includes(tokens[index + 2] ?? '')) marked.add(tokens[index] ?? '');
-  }
-  return succeed(marked);
-}
-
-function generatedAmong(
-  context: Context,
-  mergeBase: string,
-  paths: readonly string[],
-): Result<ReadonlySet<string>> {
-  const atBase = markedGenerated(context, mergeBase, paths);
-  const atHead = markedGenerated(context, 'HEAD', paths);
-  if (!atBase.ok) return atBase;
-  if (!atHead.ok) return atHead;
-  return succeed(new Set([...atBase.value].filter((changed) => atHead.value.has(changed))));
-}
-
 export const reconcile = (
   raw: ReadonlyMap<string, number>,
   w: ReadonlyMap<string, number>,
@@ -181,7 +79,7 @@ export const reconcile = (
   const applied = [...raw].map(([changed, count]) =>
     Math.min(credit.get(changed) ?? 0, Math.max(0, count - (w.get(changed) ?? 0))),
   );
-  const credited = applied.reduce((total, part) => total + part, 0);
+  const credited = applied.reduce((running, part) => running + part, 0);
   return { total: sum(raw) - credited, applied: credited };
 };
 
@@ -280,120 +178,6 @@ function candidates(
     : refuse(`cannot fetch ${source} from ${QUEUE_REMOTE}`);
 }
 
-function isClaimed(context: Context, sha: string): boolean {
-  const format = `--format=%(trailers:key=${FORMATTER_ONLY_TRAILER},valueonly,separator=%x0A)`;
-  return text(git(context, ['log', '-1', format, sha]))
-    .split('\n')
-    .some((line) => line.trim() === 'true');
-}
-
-function changesOf(listing: string): readonly Change[] {
-  const tokens = listing.split('\0');
-  const changes: Change[] = [];
-  let index = 0;
-  while (index < tokens.length - 1) {
-    const status = tokens[index] ?? '';
-    const width = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
-    changes.push({ status, path: tokens[index + width] ?? '' });
-    index += width + 1;
-  }
-  return changes;
-}
-
-function formatted(
-  context: Context,
-  formatter: string,
-  sha: string,
-  file: string,
-): Result<boolean> {
-  const parent = git(context, ['show', `${sha}^:${file}`]);
-  const child = git(context, ['show', `${sha}:${file}`]);
-  if (!parent.ok || !child.ok) return refuse(`git cannot read ${file} of ${shortSha(sha)}`);
-  const result = spawnSync(execPath, [formatter, `--stdin-filepath=${file}`], {
-    cwd: context.cwd,
-    env: context.env,
-    input: parent.stdout,
-    maxBuffer: GIT_OUTPUT_LIMIT,
-  });
-  return result.status === 0
-    ? succeed(result.stdout.equals(child.stdout))
-    : refuse(`the formatter cannot run on ${file} of ${shortSha(sha)}`);
-}
-
-function firstRefused(
-  context: Context,
-  formatter: string,
-  sha: string,
-  changes: readonly Change[],
-): Result<string | undefined> {
-  const unchanged = changes.find((change) => change.status !== 'M');
-  if (unchanged !== undefined) return succeed(unchanged.path);
-  for (const { path: file } of changes) {
-    const same = formatted(context, formatter, sha, file);
-    if (!same.ok) return same;
-    if (!same.value) return succeed(file);
-  }
-  return succeed(undefined);
-}
-
-function claimCounts(
-  context: Context,
-  mergeBase: string,
-  sha: string,
-  paths: readonly string[],
-): Result<readonly [ReadonlyMap<string, number>, ReadonlyMap<string, number>]> {
-  const generated = generatedAmong(context, mergeBase, paths);
-  const raw = numstat(context, [`${sha}^`, sha]);
-  const withoutSpace = numstat(context, ['-w', `${sha}^`, sha]);
-  if (!generated.ok) return generated;
-  if (!raw.ok) return raw;
-  if (!withoutSpace.ok) return withoutSpace;
-  return succeed([
-    countAddedLines(raw.value, generated.value),
-    countAddedLines(withoutSpace.value, generated.value),
-  ]);
-}
-
-function verifyClaim(
-  context: Context,
-  formatter: string,
-  mergeBase: string,
-  sha: string,
-): Result<FormatterClaim> {
-  const listing = git(context, ['diff', '-M', '--name-status', '-z', `${sha}^`, sha]);
-  if (!listing.ok) return refuse(`git diff failed for ${shortSha(sha)}`);
-  const changes = changesOf(text(listing));
-  const refused = firstRefused(context, formatter, sha, changes);
-  if (!refused.ok) return refused;
-  if (refused.value !== undefined) {
-    return succeed({ sha, raw: new Map(), w: new Map(), refusedPath: refused.value });
-  }
-  const counts = claimCounts(
-    context,
-    mergeBase,
-    sha,
-    changes.map((change) => change.path),
-  );
-  return counts.ok
-    ? succeed({ sha, raw: counts.value[0], w: counts.value[1], refusedPath: undefined })
-    : counts;
-}
-
-function verifyAll(
-  context: Context,
-  formatter: string,
-  mergeBase: string,
-  shas: readonly string[],
-): Result<readonly FormatterClaim[]> {
-  const claims: FormatterClaim[] = [];
-  for (const sha of shas.filter((candidate) => isClaimed(context, candidate))) {
-    const claim = verifyClaim(context, formatter, mergeBase, sha);
-    if (!claim.ok) return claim;
-    claims.push(claim.value);
-  }
-  return succeed(claims);
-}
-
 function creditOf(claims: readonly FormatterClaim[]): ReadonlyMap<string, number> {
   const credit = new Map<string, number>();
   for (const claim of claims.filter((entry) => entry.refusedPath === undefined)) {
@@ -453,6 +237,7 @@ interface Measurement {
   readonly identity: PrIdentity;
   readonly claims: readonly FormatterClaim[];
   readonly counted: Reconciliation;
+  readonly specLines: number;
 }
 
 function measure(context: Context, formatter: string): Result<Measurement> {
@@ -477,13 +262,15 @@ function measure(context: Context, formatter: string): Result<Measurement> {
   if (!claims.ok) return claims;
   const raw = countAddedLines(diff.value, generated.value);
   const counted = total(context, mergeBase, raw, claims.value);
-  return counted.ok ? succeed({ identity, claims: claims.value, counted: counted.value }) : counted;
+  if (!counted.ok) return counted;
+  const specLines = countSpecLines(diff.value, generated.value);
+  return succeed({ identity, claims: claims.value, counted: counted.value, specLines });
 }
 
 function report(
   context: Context,
   exceptions: readonly SizeException[],
-  { identity, claims, counted }: Measurement,
+  { identity, claims, counted, specLines }: Measurement,
 ): number {
   const verdict = evaluate({
     added: counted.total,
@@ -495,7 +282,11 @@ function report(
     identity.note === undefined
       ? []
       : [`pr-size: no PR identity (${identity.note}); ordinary limit`];
-  const lines = [...note, ...claimLines(claims, counted.applied), ...verdict.lines];
+  const skipped =
+    specLines > 0
+      ? [`pr-size: ${SPEC_SUFFIX} files not counted: ${String(specLines)} added lines`]
+      : [];
+  const lines = [...note, ...claimLines(claims, counted.applied), ...skipped, ...verdict.lines];
   const actions = context.env['GITHUB_ACTIONS'] === 'true';
   for (const line of lines.flatMap((entry) => annotate(entry, actions))) console.log(line);
   const refused = claims.some((claim) => claim.refusedPath !== undefined);
@@ -507,13 +298,15 @@ function gate(context: Context, exceptions: readonly SizeException[], formatter:
   return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
 }
 
-export const main = (
+export function main(
   env: PrSizeEnvironment,
   cwd: string,
   exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,
   formatter: string = oxfmtBin(),
-): Promise<number> => Promise.resolve(gate({ env, cwd }, exceptions, formatter));
+): number {
+  return gate({ env, cwd }, exceptions, formatter);
+}
 
 if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {
-  process.exitCode = await main(process.env, process.cwd());
+  process.exitCode = main(process.env, process.cwd());
 }

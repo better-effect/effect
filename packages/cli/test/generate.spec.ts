@@ -1,19 +1,25 @@
+import { mkdir, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { generateModules, TEMPLATES } from '../src/generate.ts';
-import type { GeneratedModuleId } from '../src/types.ts';
 import {
   cleanupProjects,
+  FIXTURE_TSCONFIG,
   linkWorkspace,
   makeProject,
   projectInfo,
   readFileText,
   realPorts,
+  writeTree,
 } from './support/project.ts';
 
-const IDS = Object.keys(TEMPLATES) as GeneratedModuleId[];
+const IDS = Object.values(TEMPLATES).map((template) => template.path);
 const PACKAGES_STYLE = { importStyle: 'packages', extension: '.ts' } as const;
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+const nodeTypes = dirname(createRequire(import.meta.url).resolve('@types/node/package.json'));
+const NODE_TSCONFIG = FIXTURE_TSCONFIG.replace('"types":[]', '"types":["node"]');
 
 const PROBE = String.raw`
 import { op, run } from '@better-effect/core';
@@ -113,8 +119,11 @@ interface Fixture {
 
 let fixturePromise: Promise<Fixture> | undefined;
 
-/** Writes every template and the probe into one project, links the workspace packages, runs tsc once. */
-function fixture(): Promise<Fixture> {
+function isProbe(value: unknown): value is Probe {
+  return typeof value === 'object' && value !== null && 'lambda' in value && 'calls' in value;
+}
+
+async function fixture(): Promise<Fixture> {
   fixturePromise ??= (async (): Promise<Fixture> => {
     const files: Record<string, string> = {
       'probe.ts': PROBE,
@@ -123,6 +132,9 @@ function fixture(): Promise<Fixture> {
     for (const id of IDS) files[id] = TEMPLATES[id].text(PACKAGES_STYLE);
     const dir = await makeProject(files);
     await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
+    await writeTree(dir, { 'tsconfig.json': NODE_TSCONFIG });
+    await mkdir(join(dir, 'node_modules', '@types'), { recursive: true });
+    await symlink(nodeTypes, join(dir, 'node_modules', '@types', 'node'));
     const checked = await realPorts.exec.run(
       process.execPath,
       [tscPath, '--noEmit', '-p', 'tsconfig.json'],
@@ -132,18 +144,19 @@ function fixture(): Promise<Fixture> {
     return {
       dir,
       tsc: { code: checked.code, output: checked.stdout + checked.stderr },
-      probe: () => {
+      probe: async () => {
         probed ??= realPorts.exec
           .run(process.execPath, ['--conditions=@better-effect/source', 'probe.ts'], dir)
           .then((r) => {
-            if (r.code !== 0) throw new Error(`probe failed (${String(r.code)}): ${r.stderr}`);
-            return JSON.parse(r.stdout) as Probe;
+            if (r.code !== 0) unreachable(`probe failed (${String(r.code)}): ${r.stderr}`);
+            const parsed: unknown = JSON.parse(r.stdout);
+            return isProbe(parsed) ? parsed : unreachable(`probe printed ${r.stdout}`);
           });
-        return probed;
+        return await probed;
       },
     };
   })();
-  return fixturePromise;
+  return await fixturePromise;
 }
 
 afterAll(cleanupProjects);
@@ -155,7 +168,7 @@ describe('generate', () => {
     const dir = await makeProject({ 'src/a.ts': FLIP_IMPORT });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         module: 'src/migrated/flip.ts',
         path: 'src/migrated/flip.ts',
@@ -176,7 +189,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/sub/b.ts', 'src/a.ts'], realPorts);
-    expect(result.map((f) => f.module).sort()).toEqual([
+    expect(result.map((f) => f.module).toSorted()).toStrictEqual([
       'airlocks/unknown.ts',
       'src/migrated/duration.ts',
     ]);
@@ -193,7 +206,7 @@ describe('generate', () => {
     });
     const project = await projectInfo(dir);
     const result = await generateModules(project, ['src/a.ts'], realPorts);
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       {
         module: 'src/migrated/flip.ts',
         path: 'src/migrated/flip.ts',
@@ -210,7 +223,7 @@ describe('generate', () => {
       'src/a.ts': "import { x } from './migrated/other.ts';\nexport const y = x;\n",
     });
     const project = await projectInfo(dir);
-    expect(await generateModules(project, ['src/a.ts'], realPorts)).toEqual([]);
+    expect(await generateModules(project, ['src/a.ts'], realPorts)).toStrictEqual([]);
   });
 
   it('[generate] each template type-checks in a fixture project against the workspace packages', async () => {
@@ -221,7 +234,7 @@ describe('generate', () => {
 
   it('[generate] UnknownFailure keeps cause and the module exports an explicit union (CK-06)', async () => {
     const { unknown } = await (await fixture()).probe();
-    expect(unknown).toEqual({
+    expect(unknown).toStrictEqual({
       tag: 'UnknownFailure',
       isError: true,
       sameCause: true,
@@ -233,19 +246,19 @@ describe('generate', () => {
 
   it('[generate] flip swaps failure and success', async () => {
     const probed = await (await fixture()).probe();
-    expect(probed.flippedFailing).toEqual({ kind: 'ok', value: 'boom' });
-    expect(probed.flippedOk).toEqual({ kind: 'failure', error: 7 });
+    expect(probed.flippedFailing).toStrictEqual({ kind: 'ok', value: 'boom' });
+    expect(probed.flippedOk).toStrictEqual({ kind: 'failure', error: 7 });
   }, 60_000);
 
   it('[generate] parseDurationMs reads the text grammar and throws outside it', async () => {
     const probed = await (await fixture()).probe();
-    expect(probed.durations).toEqual([90_000, 250, 'Infinity']);
+    expect(probed.durations).toStrictEqual([90_000, 250, 'Infinity']);
     expect(probed.durationThrows).toBe(true);
   }, 60_000);
 
   it('[generate] the console logger writes console calls with merged attributes', async () => {
     const { calls } = await (await fixture()).probe();
-    expect(calls).toEqual([
+    expect(calls).toStrictEqual([
       ['info', 'hello', { service: 'router', id: 1 }],
       ['warn', 'careful', { service: 'router', request: 'r1' }],
       ['error', 'bad', { service: 'router' }],
@@ -255,7 +268,7 @@ describe('generate', () => {
 
   it('[generate] lambda recipe: ok gives 200 with the body of the handle', async () => {
     const { lambda } = await (await fixture()).probe();
-    expect(lambda.ok).toEqual({
+    expect(lambda.ok).toStrictEqual({
       resolved: { statusCode: 200, body: 'hello world' },
     });
   }, 60_000);
@@ -268,7 +281,7 @@ describe('generate', () => {
 
   it('[generate] lambda recipe: a defect is rethrown with the original error', async () => {
     const { lambda } = await (await fixture()).probe();
-    expect(lambda.defect).toEqual({ rejected: 'kaput' });
+    expect(lambda.defect).toStrictEqual({ rejected: 'kaput' });
   }, 60_000);
 
   it('[generate] lambda recipe: abandonAfter ends an invocation whose op ignores the abort, and is required', async () => {

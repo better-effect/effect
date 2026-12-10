@@ -4,15 +4,11 @@ import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noGeneratorOpsRule } from '../../src/rules/no-generator-ops.ts';
 
-// The rule is syntax-only and has no fix and no suggestion (`output: null`, no `suggestions` key). The feature
-// shows each source without its import lines (stated in the Background); every case prepends them (`head`) and
-// the positions below are the feature's positions shifted by the head length. Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const OP = ["import { op } from '@better-effect/core';"];
 const EFFECT = ["import { Effect } from 'effect';"];
 
-/** Expected report at the feature's 1-based position (line counted without the head). */
 function at(
   head: readonly string[],
   messageId: 'generatorOp' | 'effectGen',

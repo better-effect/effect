@@ -4,7 +4,11 @@ import ts from 'typescript';
 
 export type PublicExports = Readonly<Record<string, readonly string[]>>;
 
-export const PUBLIC_ENTRIES: readonly string[] = Object.freeze(['packages/kernel/src/index.ts']);
+export const PUBLIC_ENTRIES: readonly string[] = Object.freeze([
+  'packages/kernel/src/index.ts',
+  'packages/kernel/src/internal/index.ts',
+  'packages/schema/src/index.ts',
+]);
 
 export const NO_PUBLIC_EXPORTS: PublicExports = Object.freeze({});
 
@@ -15,7 +19,7 @@ type Listing = readonly (readonly [string, readonly string[]])[];
 function relativeSpecifier(statement: ts.ExportDeclaration): string | undefined {
   const specifier = statement.moduleSpecifier;
   return specifier !== undefined &&
-    ts.isStringLiteral(specifier) &&
+    ts.isStringLiteralLike(specifier) &&
     specifier.text.startsWith(RELATIVE_SPECIFIER_PREFIX)
     ? specifier.text
     : undefined;

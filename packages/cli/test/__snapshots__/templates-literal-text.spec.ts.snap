@@ -1,0 +1,338 @@
+// Rstest Snapshot v1
+
+exports[`generated template text stays the same > [TL-1793-1] [regression] the duration template generates the same text 1`] = `
+"const UNIT_MS: Readonly<Record<string, number>> = {
+  nano: 1e-6,
+  micro: 1e-3,
+  milli: 1,
+  millisecond: 1,
+  ms: 1,
+  second: 1000,
+  minute: 60_000,
+  hour: 3_600_000,
+  day: 86_400_000,
+  week: 604_800_000,
+};
+
+const PART = /^(\\d+(?:\\.\\d+)?)\\s*([a-z]+?)s?(?:\\s+|$)/;
+
+/** Milliseconds of a duration text: \`Infinity\`, or one or more \`<number> <unit>\` parts added up. Anything else throws. */
+export function parseDurationMs(text: string): number {
+  const trimmed = text.trim();
+  if (trimmed === 'Infinity') return Infinity;
+  let rest = trimmed;
+  let total = 0;
+  while (rest !== '') {
+    const part = PART.exec(rest);
+    const unit = part?.[2];
+    const factor = unit === undefined ? undefined : UNIT_MS[unit];
+    if (part === null || factor === undefined) {
+      throw new Error(\`parseDurationMs: cannot read "\${text}"\`);
+    }
+    total += Number(part[1]) * factor;
+    rest = rest.slice(part[0].length);
+  }
+  if (trimmed === '') throw new Error('parseDurationMs: empty text');
+  return total;
+}
+"
+`;
+
+exports[`generated template text stays the same > [TL-1793-2] the lambda template generates the text of the snapshot 1`] = `
+"import { causeOf, panic, run } from '@better-effect/core';
+import type { Op, Result, RunContext } from '@better-effect/core';
+
+/** What the platform hands the handler: the time left of the invocation. */
+export interface LambdaContext {
+  getRemainingTimeInMillis(): number;
+}
+
+/** Response of the handler. */
+export interface LambdaResponse {
+  readonly statusCode: number;
+  readonly body: string;
+}
+
+export interface LambdaOptions<Ev, A, F, D, E> {
+  /** The lazy wired app; built on first use and reused while the container is warm. */
+  readonly app: Op<D, E, {}>;
+  /** The op for one event. */
+  readonly handle: (event: Ev) => Op<A, F, NoInfer<D>>;
+  /** Milliseconds to wait, after the remaining time ran out, for an op that ignores the abort before giving up. */
+  readonly abandonAfter: number;
+}
+
+export const OK_STATUS = 200;
+export const FAILURE_STATUS = 500;
+
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
+}
+
+function describeFailure(error: unknown): string {
+  const record = typeof error === 'object' && error !== null ? error : undefined;
+  const tag = record !== undefined && 'name' in record ? String(record.name) : 'Failure';
+  const message = error instanceof Error ? error.message : '';
+  return JSON.stringify({ error: tag, message });
+}
+
+/** Handler of one Lambda function: ok gives 200, a typed failure gives 500 naming its tag; a defect or an abort is rethrown. */
+export function lambdaHandler<Ev, A, F, D, E>(
+  options: LambdaOptions<Ev, A, F, D, E>,
+): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {
+  return async (event, context) => {
+    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {
+      const built = await options.app({}, ctx);
+      if (built.kind !== 'ok') return built;
+      return options.handle(event)(built.value, ctx);
+    };
+    const controller = new AbortController();
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    const abandoned = new Promise<never>((_resolve, reject) => {
+      timers.push(
+        setTimeout(() => {
+          controller.abort(new Error('lambda: out of time'));
+          timers.push(
+            setTimeout(() => {
+              reject(new Error(\`lambda: abandoned \${String(options.abandonAfter)} ms after the deadline\`));
+            }, options.abandonAfter),
+          );
+        }, context.getRemainingTimeInMillis()),
+      );
+    });
+    try {
+      const outcome = await Promise.race([run(program, {}, { signal: controller.signal }), abandoned]);
+      if (outcome.kind === 'ok') return { statusCode: OK_STATUS, body: textOf(outcome.value) };
+      if (outcome.kind === 'failure') {
+        return { statusCode: FAILURE_STATUS, body: describeFailure(outcome.error) };
+      }
+      return panic(causeOf(outcome));
+    } finally {
+      for (const timer of timers) clearTimeout(timer);
+    }
+  };
+}
+"
+`;
+
+exports[`generated template text stays the same > [TL-1793-3] [regression] the main template generates the same text 1`] = `
+"import { run } from '@better-effect/core';
+import type { Op, Result, RunContext } from '@better-effect/core';
+
+interface MainHost {
+  exitCode?: number | string | undefined;
+  on(signal: string, listener: () => void): unknown;
+  off(signal: string, listener: () => void): unknown;
+  exit(code: number): never;
+}
+
+/** A termination signal that runMain can listen to. */
+export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK';
+
+/** The names of the failures in a union. */
+export type FailureName<F> = F extends { readonly name: infer Name extends string } ? Name : never;
+
+/** One exit code for each failure name. */
+export type ExitCodes<F> = { readonly [Name in FailureName<F>]: number };
+
+/** The options of runMain; exitTimeout is in milliseconds. */
+export interface MainOptions<A, F, D> {
+  readonly deps?: D;
+  readonly exitCode?: ExitCodes<F>;
+  readonly report?: false | ((result: Result<A, F>) => void);
+  readonly onShutdown?: () => void | Promise<void>;
+  readonly exitTimeout?: number;
+  readonly signals?: readonly MainSignal[];
+}
+
+/** What follows the op: the options, required with deps when the op needs deps. */
+export type MainArgs<A, F, D> = {} extends D
+  ? [options?: MainOptions<A, F, D>]
+  : [options: MainOptions<A, F, D> & { readonly deps: D }];
+
+/** The signals listened to when there is no signals option. */
+export const DEFAULT_SIGNALS: readonly MainSignal[] = Object.freeze(['SIGINT', 'SIGTERM']);
+
+/** The milliseconds the shutdown may take before the process is ended. */
+export const DEFAULT_EXIT_TIMEOUT = 10_000;
+
+/** The longest delay a host timer keeps. */
+export const MAX_EXIT_TIMEOUT = 2_147_483_647;
+
+/** The highest exit code a host reports unchanged. */
+export const MAX_EXIT_CODE = 255;
+
+/** The number of each signal; a run that a signal stopped exits with 128 plus it. */
+export const SIGNAL_NUMBERS: Readonly<Record<MainSignal, number>> = Object.freeze({
+  SIGINT: 2,
+  SIGTERM: 15,
+  SIGHUP: 1,
+  SIGQUIT: 3,
+  SIGBREAK: 21,
+});
+
+const FAILED_EXIT_CODE = 1;
+const SIGNAL_EXIT_BASE = 128;
+
+/** Prints a failure or a defect through console.error. */
+export function defaultReport(result: Result<unknown, unknown>): void {
+  switch (result.kind) {
+    case 'failure':
+      console.error(result.error);
+      return;
+    case 'defect':
+      console.error(result.defect);
+      return;
+    case 'ok':
+    case 'aborted':
+      return;
+    default:
+      result satisfies never;
+  }
+}
+
+function currentHost(): MainHost {
+  const host: unknown = Reflect.get(globalThis, 'process');
+  if (typeof host !== 'object' || host === null) throw new Error('runMain: no process object');
+  return host as MainHost;
+}
+
+function captureCodes(codes: Readonly<Record<string, number>>): ReadonlyMap<string, number> {
+  const captured = new Map<string, number>();
+  for (const name of Object.getOwnPropertyNames(codes)) {
+    const code: unknown = Reflect.get(codes, name);
+    if (typeof code !== 'number' || !Number.isInteger(code) || code < 0 || code > MAX_EXIT_CODE) {
+      const reason = \`must be an integer from 0 to \${MAX_EXIT_CODE}\`;
+      throw new RangeError(\`exitCode.\${name} \${reason}, got \${String(code)}\`);
+    }
+    captured.set(name, code);
+  }
+  return captured;
+}
+
+function checkTimeout(exitTimeout: number): void {
+  if (!Number.isFinite(exitTimeout) || exitTimeout < 0 || exitTimeout > MAX_EXIT_TIMEOUT) {
+    const range = \`from 0 to \${MAX_EXIT_TIMEOUT}\`;
+    throw new RangeError(\`exitTimeout must be a finite number of ms \${range}, got \${exitTimeout}\`);
+  }
+}
+
+function failureCode(codes: ReadonlyMap<string, number>, error: unknown): number {
+  if (typeof error !== 'object' || error === null || !('name' in error)) return FAILED_EXIT_CODE;
+  const { name } = error;
+  if (typeof name !== 'string') return FAILED_EXIT_CODE;
+  return codes.get(name) ?? FAILED_EXIT_CODE;
+}
+
+function exitCodeOf(
+  result: Result<unknown, unknown>,
+  codes: ReadonlyMap<string, number>,
+  received: MainSignal | undefined,
+): number {
+  switch (result.kind) {
+    case 'ok':
+      return 0;
+    case 'failure':
+      return failureCode(codes, result.error);
+    case 'defect':
+      return FAILED_EXIT_CODE;
+    case 'aborted':
+      return received === undefined ? FAILED_EXIT_CODE : SIGNAL_EXIT_BASE + SIGNAL_NUMBERS[received];
+    default:
+      return result satisfies never;
+  }
+}
+
+async function dispose(deps: unknown): Promise<void> {
+  if ((typeof deps !== 'object' && typeof deps !== 'function') || deps === null) return;
+  const held: Partial<AsyncDisposable & Disposable> = deps;
+  if (held[Symbol.asyncDispose] !== undefined) await held[Symbol.asyncDispose]?.();
+  else held[Symbol.dispose]?.();
+}
+
+async function settleStep<A, F>(
+  result: Result<A, F>,
+  step: () => void | Promise<void>,
+): Promise<Result<A, F>> {
+  try {
+    await step();
+    return result;
+  } catch (thrown) {
+    return { kind: 'defect', defect: thrown };
+  }
+}
+
+async function shutdown<A, F>(
+  running: Promise<Result<A, F>>,
+  options: MainOptions<A, F, unknown>,
+  deps: unknown,
+): Promise<Result<A, F>> {
+  const ended = await running;
+  const announced = await settleStep(ended, async () => options.onShutdown?.());
+  return settleStep(announced, () => dispose(deps));
+}
+
+function whenAborted(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+}
+
+function boundOf<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const passed = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  return Promise.race([work, passed]).finally(() => clearTimeout(timer));
+}
+
+/** Runs the op until it ends or a signal stops it, shuts down within exitTimeout, then sets process.exitCode and resolves it. */
+export function runMain<A, F, D>(main: Op<A, F, D>, ...args: MainArgs<A, F, D>): Promise<number>;
+export async function runMain<A, F>(
+  main: Op<A, F, unknown>,
+  options: MainOptions<A, F, unknown> = {},
+): Promise<number> {
+  const codes = captureCodes(options.exitCode ?? {});
+  const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
+  checkTimeout(exitTimeout);
+  const deps = options.deps;
+  const host = currentHost();
+  const controller = new AbortController();
+  let received: MainSignal | undefined;
+  const listeners = (options.signals ?? DEFAULT_SIGNALS).map((signal) => ({
+    signal,
+    listener: (): void => {
+      received ??= signal;
+      controller.abort(new Error(\`runMain: stopped by \${signal}\`));
+    },
+  }));
+  for (const { signal, listener } of listeners) host.on(signal, listener);
+  const program = (empty: object, ctx?: RunContext): Promise<Result<A, F>> =>
+    main(deps ?? empty, ctx);
+  let finished: Result<A, F> | undefined;
+  try {
+    const running = run(program, {}, { signal: controller.signal });
+    await Promise.race([running, whenAborted(controller.signal)]);
+    finished = await boundOf(shutdown(running, options, deps), exitTimeout);
+  } finally {
+    for (const { signal, listener } of listeners) host.off(signal, listener);
+  }
+  const result: Result<A, F> = finished ?? {
+    kind: 'defect',
+    defect: new Error(\`runMain: shutdown took longer than \${exitTimeout} ms\`),
+  };
+  let code = exitCodeOf(result, codes, received);
+  try {
+    if (options.report !== false) (options.report ?? defaultReport)(result);
+  } catch (thrown) {
+    console.error(thrown);
+    code = FAILED_EXIT_CODE;
+  } finally {
+    host.exitCode = code;
+    if (finished === undefined) host.exit(code);
+  }
+  return code;
+}
+"
+`;

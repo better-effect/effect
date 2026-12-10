@@ -1,12 +1,14 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
+import { TreeError } from './export-drift-error.ts';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import { releaseExports } from './export-drift-release.ts';
 import type { ModuleExports } from './export-drift-release.ts';
-import { readPinnedTree, TreeError } from './export-drift-tree.ts';
+import { readPinnedTree } from './export-drift-tree.ts';
 import { parseBundle, readBundles } from './render-export-migration.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const EFFECT_PIN = '713030eef4e7151d84fde7cdd122917988b2bae9';
 export const DEFAULT_UPSTREAM_DIR = 'ai-plans/upstream/effect-4.2.0';
@@ -29,8 +31,12 @@ interface Table {
 
 type Release = ReadonlyMap<string, ModuleExports>;
 type Tables = ReadonlyMap<string, Table>;
+type Failure = ExportMigrationError | TreeError;
 
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byText = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 
 function options(args: readonly string[], cwd: string): Options {
   const { values } = parseArgs({
@@ -49,7 +55,7 @@ function cellNames(cell: string): readonly string[] {
   const head = cell.split('`')[0] ?? '';
   if (!head.startsWith('{')) return [head];
   return head
-    .replace(/[{}]/gu, '')
+    .replaceAll(/[{}]/gu, '')
     .split(',')
     .map((member) => (member.split(':').at(-1) ?? '').trim())
     .filter((member) => member !== '');
@@ -116,15 +122,19 @@ function unknown(release: Release, tables: Tables): readonly string[] {
 }
 
 function section(title: string, entries: readonly string[]): readonly string[] {
-  const sorted = [...entries].sort(byText);
+  const sorted = [...entries].toSorted(byText);
   return [`${title}: ${String(sorted.length)}`, ...sorted.map((entry) => `  ${entry}`)];
 }
 
-function report({ root, upstream, pin }: Options): Result<string, ExportMigrationError> {
+function report({ root, upstream, pin }: Options): Result<string, Failure> {
   const found = tablesOf(root);
   if (found.kind !== 'ok') return found;
   const tables = found.value;
-  const release = releaseExports(readPinnedTree(upstream, pin));
+  const tree = readPinnedTree(upstream, pin);
+  if (tree.kind !== 'ok') return tree;
+  const read = releaseExports(tree.value);
+  if (read.kind !== 'ok') return read;
+  const release = read.value;
   const lacking = [...tables.keys()].filter((id) => !release.has(id));
   const outside = [...release].flatMap(([id, module]) => (module.outside ? [id] : []));
   const grouped = [...tables.values()].filter((table) => table.grouped).length;
@@ -144,34 +154,19 @@ const shellWord = (word: string): string =>
   PLAIN_WORD.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;
 
 function problem(error: unknown, args: readonly string[], cwd: string): string {
-  const message = `export-drift: ${error instanceof Error ? error.message : String(error)}`;
+  const message = `export-drift: ${errorMessage(error)}`;
   if (!(error instanceof TreeError) || !error.checkout) return message;
   const { upstream, pin } = options(args, cwd);
   const folder = shellWord(upstream);
   return `${message}\ngit clone --filter=blob:none ${UPSTREAM_URL} ${folder} && git -C ${folder} checkout ${shellWord(pin)}`;
 }
 
-const program = (args: readonly string[], cwd: string): Op<string, ExportMigrationError> =>
-  op<{ errors: ExportMigrationError }>('export-drift')((ctx) => {
-    const result = report(options(args, cwd));
-    if (result.kind === 'ok') return Promise.resolve(result.value);
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+const program = (args: readonly string[], cwd: string): Op<string, Failure> =>
+  op<{ errors: Failure }>('export-drift')(async (ctx) => {
+    const result = await Promise.resolve(report(options(args, cwd)));
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function causeOf(outcome: Result<string, ExportMigrationError>): unknown {
-  switch (outcome.kind) {
-    case 'ok':
-      return undefined;
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return outcome.defect;
-    case 'aborted':
-      return outcome.reason;
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));

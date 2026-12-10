@@ -89,8 +89,8 @@ export interface MemoOptions<Args extends readonly unknown[], A, E, K extends Me
    * `0`, a negative number or `NaN`: delivered to the waiting callers, not kept.
    */
   readonly ttl?: (result: Result<A, E>, key: K) => number;
-  /** Concurrent calls for one key share one load (default `true`, ⚑ Q-API-cache-03). */
-  readonly shareInFlight?: boolean;
+  /** Concurrent calls for one key share one load (default `'share'`, ⚑ Q-API-cache-03). */
+  readonly inFlight?: 'share' | 'separate';
   /** Most entries kept; least recently used leaves first. Positive integer or `Infinity`. Default 1 000 (⚑ Q-API-cache-03). */
   readonly capacity?: number;
   /** The clock that dates entries and checks their expiry. Default: the real clock (⚑ Q-API-cache-06). */

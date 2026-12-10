@@ -11,13 +11,11 @@ const MEMO =
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** An op body whose only statement is `statement`. */
 const inOp = (statement: string): string =>
   withHeader(
     lines(OP_IMPORT, "const load = op('load')(async ({ use }) => {", `  ${statement}`, '});'),
   );
 
-/** A fallback: one report and no fix. */
 const fallback = (name: string, code: string, messageId: string): InvalidCase => ({
   name,
   code,

@@ -625,11 +625,11 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 |---|---|---|---|---|
 | `Geolocation` | interface | `platform` | `Geolocation` from `lib.dom`: `navigator.geolocation.getCurrentPosition(ok, fail, options)`, `.watchPosition(ok, fail, options)`, `.clearWatch(id)` | Callback API; the recipe below turns it into a promise and a stream |
 | `Geolocation` | const | `not-needed` | `deps: { geolocation: Geolocation }`, wired as `wire({ geolocation: () => navigator.geolocation })`; or the global | Declare it only when a test needs a fake. No service tags or class-expression services (CC-03, C-07) |
-| `GeolocationError` | class | `not-needed` | `type GeoFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | Failures are flat `NamedError` unions (convention from C20): no wrapper with a `reason` field. Handle with `switch (e.name)` |
+| `GeolocationError` | class | `not-needed` | `type GeolocationFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | Failures are flat `NamedError` unions (convention from C20): no wrapper with a `reason` field. Handle with `switch (e.name)` |
 | `PositionUnavailable` | class | `core` | `class PositionUnavailable extends NamedError('PositionUnavailable')<{ cause: unknown }> {}` | `NamedError` from `@better-effect/core`. Platform code 2 |
 | `PermissionDenied` | class | `core` | `class PermissionDenied extends NamedError('PermissionDenied')<{ cause: unknown }> {}` | Platform code 1. Not retryable: the user said no |
 | `TimeoutError` | class | `core` | `class PositionTimeout extends NamedError('PositionTimeout')<{ cause: unknown }> {}` | Platform code 3 (`options.timeout` elapsed). Renamed so it does not read like the core `timeout` failure (Q-C08-01) |
-| `GeolocationErrorReason` | type | `core` | `type GeoFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | A union of `NamedError` classes; this is the error type the op declares |
+| `GeolocationErrorReason` | type | `core` | `type GeolocationFailure = PermissionDenied \| PositionUnavailable \| PositionTimeout` | A union of `NamedError` classes; this is the error type the op declares |
 | `layer` | const | `not-needed` | `const pos = await use(currentPosition({ enableHighAccuracy: true, timeout: 10_000 }))` (recipe below) | No layers (CC-08); the composition root is `wire()` |
 | `watchPosition` | const | `platform` | `for await (const p of positions({ enableHighAccuracy: true })) render(p.coords)`; stop by leaving the loop or `takeUntil(positions(), signal)` from `@better-effect/stream` | Cancelling the stream calls `clearWatch`. Upstream keeps the newest 16 positions when the reader is slow; add a queuing strategy and drop when `c.desiredSize` is 0 if that matters |
 
@@ -643,7 +643,7 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 **The concept is gone; write this instead** (`not-needed`, 3)
 
 - `Geolocation.Geolocation (const)` → `deps: { geolocation: Geolocation }`, wired as `wire({ geolocation: () => navigator.geolocation })`; or the global
-- `Geolocation.GeolocationError` → `type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
+- `Geolocation.GeolocationError` → `type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
 - `Geolocation.layer` → `const pos = await use(currentPosition({ enableHighAccuracy: true, timeout: 10_000 }))` (recipe below)
 
 **In `@better-effect/core`** (`core`, 4)
@@ -651,35 +651,37 @@ Package fate: not needed (`@effect/platform-browser`): no `@better-effect/platfo
 - `Geolocation.PositionUnavailable` → `class PositionUnavailable extends NamedError('PositionUnavailable')<{ cause: unknown }> {}`
 - `Geolocation.PermissionDenied` → `class PermissionDenied extends NamedError('PermissionDenied')<{ cause: unknown }> {}`
 - `Geolocation.Timeout` → `class PositionTimeout extends NamedError('PositionTimeout')<{ cause: unknown }> {}`
-- `Geolocation.GeolocationErrorReason` → `type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
+- `Geolocation.GeolocationErrorReason` → `type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout`
 
 ## Use these instead
 
-Three error classes named after the three error codes, wrapped in a fourth error class named after the API.
+A flat union of three error classes named after the three error codes, with no wrapper error around it.
 
 - Nothing to install: `navigator.geolocation` (secure contexts, user permission)
 
 Both operations, with flat typed failures:
 
 ```ts
+import { NamedError, airlock } from "@better-effect/core";
+
 class PermissionDenied extends NamedError("PermissionDenied")<{ cause: unknown }> {}
 class PositionUnavailable extends NamedError("PositionUnavailable")<{ cause: unknown }> {}
 class PositionTimeout extends NamedError("PositionTimeout")<{ cause: unknown }> {}
-type GeoFailure = PermissionDenied | PositionUnavailable | PositionTimeout;
+type GeolocationFailure = PermissionDenied | PositionUnavailable | PositionTimeout;
 
-const toGeoFailure = (cause: unknown): GeoFailure => {
+const toGeolocationFailure = (cause: unknown): GeolocationFailure => {
   const code = (cause as GeolocationPositionError).code;
   return code === 1 ? new PermissionDenied({ cause }) : code === 3 ? new PositionTimeout({ cause }) : new PositionUnavailable({ cause });
 };
 
 const currentPosition = (options?: PositionOptions) =>
-  airlock({ classify: toGeoFailure })(() => new Promise<GeolocationPosition>((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, options)));
+  airlock({ classify: toGeolocationFailure })(() => new Promise<GeolocationPosition>((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, options)));
 
 const positions = (options?: PositionOptions) => {
   let id = 0;
   return new ReadableStream<GeolocationPosition>({
     start(c) {
-      id = navigator.geolocation.watchPosition((p) => c.enqueue(p), (e) => c.error(toGeoFailure(e)), options);
+      id = navigator.geolocation.watchPosition((p) => c.enqueue(p), (e) => c.error(toGeolocationFailure(e)), options);
     },
     cancel: () => navigator.geolocation.clearWatch(id),
   });
@@ -1491,7 +1493,7 @@ const listen = (port: number, handle: (msg: Buffer, from: { address: string; por
 
 Upstream purpose: DNS for Bun behind upstream's DNS service: address lookup through Bun's system resolver, record queries through the shared Node resolver (configurable servers, timeout, tries) that lives as long as its scope; a default layer and one that reads the options from configuration.
 
-Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `Resolver`), which Bun implements, lifted with `airlock` into a `NamedError` `DnsFailed` (C23: `net/Dns` → platform); `Bun.dns.lookup` when only Bun matters
+Module disposition: platform → `node:dns/promises` (`lookup`, `resolve*`, `Resolver`), which Bun implements, lifted with `airlock` into a `NamedError` `DnsError` built by `toDnsError(hostname)` (C23: `net/Dns` → platform); `Bun.dns.lookup` when only Bun matters
 
 Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`airlocks/main.ts`). Bun runs the `node:*` modules and the Web standards the other batches already map to (C09 to C12, C22, C23); the server is `Bun.serve({ fetch: app.fetch })` with the framework behind the Hono recipe (`airlocks/hono.ts`); the one surviving export is `runMain`, which is the already-proposed `runMain` in the process-main recipe (`airlocks/main.ts`). This is the fate stated once in `packages/platform/bun/index` (batch C33) and followed here unchanged; whether `runMain` is the single entry point for Node, Bun and Deno is Q-C33-01 (recorded in C33 `BunRuntime`)
 
@@ -1500,7 +1502,7 @@ Package fate: not needed (`@effect/platform-bun`): no the process-main recipe (`
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Options` | re-export | `platform` | `ResolverOptions` from `node:dns` (`{ timeout: 2_000, tries: 2 }`) plus `resolver.setServers(['1.1.1.1', '[2606:4700:4700::1111]:53'])` | Re-export from node-shared: servers, timeout, tries |
-| `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` |
+| `make` | const | `platform` | `const resolver = new Resolver({ timeout: 2_000, tries: 2 }); const mx = await resolver.resolveMx('example.com')`; addresses: `await lookup(host, { all: true })`; Bun-native: `await Bun.dns.lookup(host, { family: 4 })` | `Resolver` and `lookup` from `node:dns/promises`. Pending queries are dropped with `resolver.cancel()`; wire it to the op's `signal` with `queryDns`, and classify with `toDnsError(host)` (both from the example on `platform/node-shared/NodeDns`) |
 | `layer` | const | `not-needed` | Nothing to wire: `await lookup(host)` in the op body; or `wire({ resolver: () => new Resolver() })` if tests replace it | No layers (CC-08); the composition root is `wire()` |
 | `layerConfig` | const | `package` | `wire({ settings: async () => unwrap(await run(config(DnsSettings, envSource()), {})), resolver: ({ settings }: { settings: Settings }) => { const r = new Resolver({ timeout: settings.timeoutMs }); r.setServers(settings.servers); return r } })` | `config` and `envSource` from `@better-effect/config`; `DnsSettings` is a validator (`z.object({ servers: z.array(z.string()), timeoutMs: z.number() })`). Settings are read once at the composition root |
 

@@ -81,7 +81,7 @@ function growsUpward(node: Node): boolean {
   );
 }
 
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const squash = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();
 
 interface Assertion {
   readonly text: string;
@@ -155,7 +155,7 @@ function differsOnlyInMasks(before: Assertion, after: Assertion): boolean {
   segments.push(squash(before.text.slice(cursor)));
   const target = squash(after.text);
   const first = segments[0] ?? '';
-  const last = segments[segments.length - 1] ?? '';
+  const last = segments.at(-1) ?? '';
   if (!target.startsWith(first)) return false;
   let position = first.length;
   for (const middle of segments.slice(1, -1)) {
@@ -261,7 +261,7 @@ export function assertionsUnchanged(
 ): AssertionDiff {
   const changed: AssertionChange[] = [];
   const allowed: AssertionChange[] = [];
-  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].sort(
+  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].toSorted(
     compare,
   );
   for (const file of files) {

@@ -1,0 +1,58 @@
+{
+  "changed": {
+    "packages/core/src/index.ts": {
+      "count": 106,
+      "digest": "9184761ef7d0a5a1bb78e491e902b109780c9adccadc38ef9cfb3b7f288be751"
+    },
+    "packages/kernel/src/airlock.ts": {
+      "count": 104,
+      "digest": "03a199260dce88e2a1a7ab1f32cc698ef5914f3543f07d9dd16425511d52efd1"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 104,
+      "digest": "9a2b90bfc007add2c56662382bb9f1a31cc74ab9d54f92a26a53fbb8a56d649d"
+    },
+    "packages/lint/src/rules/no-comments.ts": {
+      "count": 104,
+      "digest": "9a2b90bfc007add2c56662382bb9f1a31cc74ab9d54f92a26a53fbb8a56d649d"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 106,
+      "digest": "9184761ef7d0a5a1bb78e491e902b109780c9adccadc38ef9cfb3b7f288be751"
+    },
+    "packages/test/src/index.ts": {
+      "count": 106,
+      "digest": "9184761ef7d0a5a1bb78e491e902b109780c9adccadc38ef9cfb3b7f288be751"
+    },
+    "packages/core/test/types.spec.ts": {
+      "count": 99,
+      "digest": "eca4774c0d3c7c7acb5593b0aa586395b21a9e7018745dc498eb24e7dd4c94cb"
+    },
+    "packages/kernel/test/airlock.spec.ts": {
+      "count": 98,
+      "digest": "6b722063c4b0a5e80c4b1c6b7ecbbe0c42702f9164aa4eead3dbde35f7c3721d"
+    },
+    "packages/cache/test/memo.spec.ts": {
+      "count": 99,
+      "digest": "eca4774c0d3c7c7acb5593b0aa586395b21a9e7018745dc498eb24e7dd4c94cb"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 101,
+      "digest": "036c549bd5fc849a655e42096addb5cd7c6057df5db6a2ecbc0d38c4ad3f278c"
+    },
+    "tools/scripts/test/changed-lint.spec.ts": {
+      "count": 99,
+      "digest": "eca4774c0d3c7c7acb5593b0aa586395b21a9e7018745dc498eb24e7dd4c94cb"
+    },
+    "packages/kernel/src/fake-clock.ts": {
+      "count": 104,
+      "digest": "03a199260dce88e2a1a7ab1f32cc698ef5914f3543f07d9dd16425511d52efd1"
+    }
+  },
+  "listed": {
+    "packages/core/src/all.ts": {
+      "count": 105,
+      "digest": "138ffd81c65227f75cad4c961c17c87be2306253e51c8c0209455911e97ea625"
+    }
+  }
+}

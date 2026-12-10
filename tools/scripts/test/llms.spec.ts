@@ -13,11 +13,13 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import ts from 'typescript';
-import { SOURCE_CONDITION, publicEntries } from '../lint-api.ts';
+import { panic, settleSync } from '@better-effect/kernel';
+import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
+import { baseCompilerOptions, programOf } from '../typescript-source.ts';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
@@ -144,7 +146,7 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`${file} is not a JSON object`);
+  if (!isRecord(parsed)) return panic(new TypeError(`${file} is not a JSON object`));
   return parsed;
 }
 
@@ -200,24 +202,20 @@ function valueRoot(limit = 10): string {
 }
 
 function errorOf(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return undefined;
+  const settled = settleSync(run);
+  return settled.kind === 'defect' ? settled.defect : undefined;
 }
 
 function captureConsole(): { readonly out: () => string[]; readonly all: () => string } {
   const out: string[] = [];
   const all: string[] = [];
-  rs.spyOn(console, 'log').mockImplementation((...parts: unknown[]) => {
-    out.push(parts.join(' '));
-    all.push(parts.join(' '));
-  });
-  rs.spyOn(console, 'error').mockImplementation((...parts: unknown[]) => {
-    all.push(parts.join(' '));
-  });
+  const capture = (method: 'log' | 'error', targets: readonly string[][]): void => {
+    rs.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
+      for (const target of targets) target.push(parts.join(' '));
+    });
+  };
+  capture('log', [out, all]);
+  capture('error', [all]);
   return { out: () => out.join('\n').split('\n'), all: () => all.join('\n') };
 }
 
@@ -236,15 +234,9 @@ function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
 }
 
 function checkerNames(entries: readonly ApiEntry[]): ReadonlyMap<string, readonly string[]> {
-  const read = ts.readConfigFile(path.join(REPO_ROOT, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = isRecord(config) ? config['compilerOptions'] : undefined;
-  const { options } = ts.convertCompilerOptionsFromJson(raw, REPO_ROOT);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
-    options,
+    baseCompilerOptions(REPO_ROOT) ?? {},
   );
   const checker = program.getTypeChecker();
   return new Map(
@@ -362,9 +354,8 @@ describe('llms manifest', () => {
     expect(buildManifest(alphaAt('0.1.0-alpha.3')).release).toBe('0.1.0-alpha.3');
   });
 
-  it.each(BAD_VERSIONS)(
-    '[LL-03] one release has one valid version (valid and invalid): alpha %s',
-    (_label, version, found) => {
+  for (const [label, version, found] of BAD_VERSIONS) {
+    it(`[LL-03] one release has one valid version (valid and invalid): alpha ${label}`, () => {
       const root = alphaAt(version);
       const thrown = errorOf(() => buildManifest(root));
       expect(thrown).toBeInstanceOf(ManifestError);
@@ -372,8 +363,8 @@ describe('llms manifest', () => {
         name: 'ManifestError',
         message: `@better-effect/alpha: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
       });
-    },
-  );
+    });
+  }
 
   it('[LL-03] one release has one valid version (valid and invalid): two versions', () => {
     const root = clashRoot();
@@ -451,9 +442,8 @@ describe('llms command', () => {
     ],
   ];
 
-  it.each(refused)(
-    '[LL-07] a wrong argument or version writes nothing (invalid): %s',
-    (_label, build, args, fragments) => {
+  for (const [label, build, args, fragments] of refused) {
+    it(`[LL-07] a wrong argument or version writes nothing (invalid): ${label}`, () => {
       const root = build();
       const out = outFolder();
       const printed = captureConsole();
@@ -461,8 +451,8 @@ describe('llms command', () => {
       for (const fragment of fragments) expect(printed.all()).toContain(fragment);
       expect(existsSync(out)).toBe(false);
       expect(existsSync(path.join(root, 'dist'))).toBe(false);
-    },
-  );
+    });
+  }
 
   it('[LL-08] a missing migration guide writes nothing (exceptional)', () => {
     const root = alphaAt('0.1.0');
@@ -477,7 +467,7 @@ describe('llms command', () => {
 describe('llms on the repository', () => {
   it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = publicEntries(REPO_ROOT);
+    const entries = entriesOk(REPO_ROOT);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

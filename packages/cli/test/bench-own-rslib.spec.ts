@@ -1,10 +1,13 @@
-import { access } from 'node:fs/promises';
+import { causeOf } from '@better-effect/core';
+import { access, symlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { attempt } from '../src/airlocks/attempt.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
 import { measureBundles, ownRslibScript } from '../src/bench/bundle.ts';
 import { resolveBenchEntries } from '../src/bench/entry.ts';
 import { BenchError } from '../src/bench/types.ts';
 import { parseBenchArgs, runBenchCommand } from '../src/bench-command.ts';
-import { nodeIo } from '../src/node-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
@@ -19,11 +22,10 @@ function manifest(fields: Readonly<Record<string, unknown>>): string {
 }
 
 async function failureOf(run: Promise<unknown>): Promise<BenchError | undefined> {
-  const caught = await run.then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-  return caught instanceof BenchError ? caught : undefined;
+  const caught = await attempt(async () => run);
+  if (caught.kind === 'ok') return undefined;
+  const cause = causeOf(caught);
+  return cause instanceof BenchError ? cause : undefined;
 }
 
 describe('bench entry detection', () => {
@@ -35,7 +37,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/package.json`]: manifest({ main: 'dist/index.js' }),
       },
     });
-    expect(await resolveBenchEntries(ROOT, 'src/server.ts', world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, 'src/server.ts', world.ports)).toStrictEqual({
       server: 'src/server.ts',
     });
   });
@@ -48,11 +50,25 @@ describe('bench entry detection', () => {
     expect(error?.message).toContain('src/nope.ts');
   });
 
+  it('[ACL-38] a flag that names an unreadable path is a usage error with the error code', async () => {
+    const dir = await makeProject({});
+    await symlink('second', join(dir, 'first'));
+    await symlink('first', join(dir, 'second'));
+
+    const error = await failureOf(resolveBenchEntries(dir, 'first', realPorts));
+
+    expect(error?.code).toBe('entry/missing');
+    expect(error?.exitCode).toBe(2);
+    expect(error?.message).toBe(`--entry first: cannot be read in ${dir} (ELOOP)`);
+  });
+
   it('[T-1282] the bundler config of the project is used when it names an entry', async () => {
     const dir = await makeProject({
       'rslib.config.ts': "export default { source: { entry: { app: './src/app.ts' } } };\n",
     });
-    expect(await resolveBenchEntries(dir, undefined, realPorts)).toEqual({ app: './src/app.ts' });
+    expect(await resolveBenchEntries(dir, undefined, realPorts)).toStrictEqual({
+      app: './src/app.ts',
+    });
   });
 
   it('[T-1282] package.json exports, module and main are mapped to their source file', async () => {
@@ -62,7 +78,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/lambda.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, exported.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, exported.ports)).toStrictEqual({
       lambda: 'src/lambda.ts',
     });
     const viaModule = fakeWorld({
@@ -71,7 +87,7 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/worker.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, viaModule.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, viaModule.ports)).toStrictEqual({
       worker: 'src/worker.ts',
     });
   });
@@ -83,14 +99,16 @@ describe('bench entry detection', () => {
         [`${ROOT}/src/app.ts`]: '',
       },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({ app: 'src/app.ts' });
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
+      app: 'src/app.ts',
+    });
   });
 
   it('[T-1282] the conventional files are tried in their documented order', async () => {
     const world = fakeWorld({
       files: { [`${ROOT}/src/app.ts`]: '', [`${ROOT}/src/index.ts`]: '' },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
       index: 'src/index.ts',
     });
   });
@@ -99,7 +117,7 @@ describe('bench entry detection', () => {
     const world = fakeWorld({
       files: { [`${ROOT}/package.json`]: '{ not json', [`${ROOT}/src/main.ts`]: '' },
     });
-    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toEqual({
+    expect(await resolveBenchEntries(ROOT, undefined, world.ports)).toStrictEqual({
       main: 'src/main.ts',
     });
   });
@@ -135,7 +153,7 @@ describe('bench arguments and early exit', () => {
     };
     expect(await runBenchCommand([], io)).toBe(2);
     expect(err.join('')).toContain('--entry');
-    expect(world.execCalls).toEqual([]);
+    expect(world.execCalls).toStrictEqual([]);
   });
 });
 
@@ -146,10 +164,10 @@ describe('bench bundling with the CLI rslib', () => {
   it('[T-1282] a project without its own rslib is built with the CLI rslib', async () => {
     const world = fakeWorld({ files: { [`${ROOT}/dist/app.mjs`]: OUTPUT } });
     await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
-    expect(world.execCalls.length).toBe(2);
+    expect(world.execCalls).toHaveLength(2);
     for (const call of world.execCalls) {
       expect(call.command).toBe('node');
-      expect(call.args.slice(0, 2)).toEqual([OWN, 'build']);
+      expect(call.args.slice(0, 2)).toStrictEqual([OWN, 'build']);
       expect(call.args).toContain('-c');
     }
     expect(world.execCalls[0]?.args.at(-1)).toBe('rslib.be-bench.config.ts');
@@ -165,7 +183,7 @@ describe('bench bundling with the CLI rslib', () => {
       },
     });
     await measureBundles(SIDE, entries, world.ports, { rslibScript: OWN });
-    expect(world.execCalls[0]).toEqual({
+    expect(world.execCalls[0]).toStrictEqual({
       command: 'pnpm',
       args: ['exec', 'rslib', 'build'],
       cwd: ROOT,

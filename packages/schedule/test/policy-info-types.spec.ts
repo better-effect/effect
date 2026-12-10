@@ -1,18 +1,20 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { COMPILE_TIMEOUT_MS, compileFixture } from '../../kernel/test/support/scratch-compile.ts';
+import type { ScratchProject } from '../../kernel/test/support/scratch-compile.ts';
 
 const TEST_DIR = fileURLToPath(new URL('.', import.meta.url));
-const TSC_PATH = join(TEST_DIR, '..', '..', '..', 'node_modules', 'typescript', 'lib', 'tsc.js');
-// Outside the folders that repository-wide scans walk, so a scan running beside the tests never sees a vanishing file.
-const SCRATCH_ROOT = join(TEST_DIR, '..', 'node_modules');
-const COMPILE_TIMEOUT_MS = 120_000;
+const REPOSITORY_DIR = join(TEST_DIR, '..', '..', '..');
+const SCRATCH_PROJECT: ScratchProject = {
+  scratchRoot: join(TEST_DIR, '..', 'node_modules'),
+  typetestConfigPath: join(TEST_DIR, 'tsconfig.typetest.json'),
+  baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
+  tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
+};
 
 const FILE_DIAGNOSTIC = /^(.+?)\(\d+,\d+\): error (TS\d+): (.*)$/u;
 const PROJECT_DIAGNOSTIC = /^error (TS\d+): (.*)$/u;
-/** The member a TS2305 or TS2724 message calls missing, not the one it may suggest instead. */
 const MISSING_MEMBER = /has no exported member(?: named)? '([^']+)'/u;
 
 const VALID_SOURCE = `import type { Policy, PolicyInfo } from '../../src/index.ts';
@@ -125,47 +127,16 @@ function parseOutput(output: string): Pick<CompileResult, 'diagnostics' | 'unpar
   return { diagnostics, unparsed };
 }
 
-/** A project of one file that emits nothing, with the repository's strict flags. */
-function scratchConfig(fileName: string): string {
-  return JSON.stringify({
-    extends: '../../../../tsconfig.base.json',
-    compilerOptions: {
-      noEmit: true,
-      composite: false,
-      incremental: false,
-      declaration: false,
-      emitDeclarationOnly: false,
-      isolatedDeclarations: false,
-      rewriteRelativeImportExtensions: false,
-      types: ['node'],
-    },
-    files: [fileName],
-  });
+function compileNamed(fileName: string, source: string): CompileResult {
+  const compiled = compileFixture(SCRATCH_PROJECT, { fileName, source });
+  return {
+    spawnError: compiled.spawnError,
+    timedOut: compiled.signal === 'SIGTERM',
+    status: compiled.status,
+    ...parseOutput(`${compiled.stdout}\n${compiled.stderr}`),
+  };
 }
 
-/** Compiles one consumer in a scratch folder under `SCRATCH_ROOT`, and removes the folder. */
-function compileScratch(fileName: string, source: string): CompileResult {
-  const dir = mkdtempSync(join(SCRATCH_ROOT, '.work-'));
-  try {
-    writeFileSync(join(dir, fileName), source);
-    const config = join(dir, 'tsconfig.json');
-    writeFileSync(config, scratchConfig(fileName));
-    const child = spawnSync(process.execPath, [TSC_PATH, '-p', config, '--pretty', 'false'], {
-      encoding: 'utf8',
-      timeout: COMPILE_TIMEOUT_MS,
-    });
-    return {
-      spawnError: child.error,
-      timedOut: child.signal === 'SIGTERM',
-      status: child.status,
-      ...parseOutput(`${child.stdout}\n${child.stderr}`),
-    };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-/** The compiler ran, exited 0 and printed nothing. */
 function expectClean(result: CompileResult): void {
   expect(result).toEqual({
     spawnError: undefined,
@@ -176,7 +147,6 @@ function expectClean(result: CompileResult): void {
   });
 }
 
-/** The compiler ran and failed with diagnostics of these codes in this file, and printed nothing else. */
 function expectOnly(result: CompileResult, fileName: string, codes: readonly string[]): void {
   expect(result.spawnError).toBeUndefined();
   expect(result.timedOut).toBe(false);
@@ -189,7 +159,6 @@ function expectOnly(result: CompileResult, fileName: string, codes: readonly str
   expect(strays).toEqual([]);
 }
 
-/** What each diagnostic calls missing, sorted; a message without that clause stays whole. */
 function missingMembers(result: CompileResult): readonly string[] {
   return result.diagnostics
     .map(({ message }) => MISSING_MEMBER.exec(message)?.[1] ?? message)
@@ -200,7 +169,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:1] a consumer written against PolicyInfo compiles clean',
     () => {
-      expectClean(compileScratch('valid.ts', VALID_SOURCE));
+      expectClean(compileNamed('valid.ts', VALID_SOURCE));
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -208,7 +177,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:2] the retired record names are not exported',
     () => {
-      const result = compileScratch('retired.ts', RETIRED_SOURCE);
+      const result = compileNamed('retired.ts', RETIRED_SOURCE);
       expectOnly(result, 'retired.ts', ['TS2305', 'TS2724']);
       expect(missingMembers(result)).toEqual(['RetryFailureInfo', 'RetryInfo', 'RetryValueInfo']);
     },
@@ -218,7 +187,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:3] [regression] a callback that checks for the optional fields compiles before and after',
     () => {
-      expectClean(compileScratch('optional-fields.ts', OPTIONAL_FIELDS_SOURCE));
+      expectClean(compileNamed('optional-fields.ts', OPTIONAL_FIELDS_SOURCE));
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -226,7 +195,7 @@ describe('schedule/policy-info-types', () => {
   it(
     '[policy-info-types:4] a callback that relied on union narrowing no longer compiles (the documented break)',
     () => {
-      const result = compileScratch('union-narrowing.ts', UNION_NARROWING_SOURCE);
+      const result = compileNamed('union-narrowing.ts', UNION_NARROWING_SOURCE);
       expectOnly(result, 'union-narrowing.ts', ['TS18048']);
       expect(result.diagnostics).toHaveLength(1);
     },

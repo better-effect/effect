@@ -34,14 +34,16 @@ const expected = (rows: readonly PathRow[]): readonly string[] => rows.map((row)
 
 describe('projectRelativePath with drive letters in different case', () => {
   it('[PR-06] a file below the root is relative whatever the case of either drive letter', () => {
-    expect(read(OTHER_DRIVE_CASE_BELOW_ROOT)).toEqual(expected(OTHER_DRIVE_CASE_BELOW_ROOT));
+    expect(read(OTHER_DRIVE_CASE_BELOW_ROOT)).toStrictEqual(expected(OTHER_DRIVE_CASE_BELOW_ROOT));
   });
 
   it('[PR-07] [regression] another drive, another directory case and a longer directory name stay absolute', () => {
-    expect(read(OTHER_DRIVE_CASE_OUTSIDE_ROOT)).toEqual(expected(OTHER_DRIVE_CASE_OUTSIDE_ROOT));
+    expect(read(OTHER_DRIVE_CASE_OUTSIDE_ROOT)).toStrictEqual(
+      expected(OTHER_DRIVE_CASE_OUTSIDE_ROOT),
+    );
   });
 
   it('[PR-08] [regression] a drive-relative root reads as before', () => {
-    expect(read(DRIVE_RELATIVE_ROOT)).toEqual(expected(DRIVE_RELATIVE_ROOT));
+    expect(read(DRIVE_RELATIVE_ROOT)).toStrictEqual(expected(DRIVE_RELATIVE_ROOT));
   });
 });

@@ -20,7 +20,6 @@ const naming = (output: string): readonly ExpectedSuggestion[] => [
 ];
 
 const valid: ValidCase[] = [
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:none @QG-02 @DL-50
   {
     name: '[name-your-ops] valid, a literal name argument names the op, whatever the body is',
     code: lines(
@@ -31,7 +30,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:none @QG-02 @DL-50
   {
     name: '[name-your-ops] valid, builds of other packages are not judged',
     code: lines(
@@ -42,7 +40,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50 @DV-37
   {
     name: '[name-your-ops] an op without a name argument bound to a constant is reported and the binding name is suggested',
     code: lines(IMPORT, 'export const load = op()(async (ctx) => {', '  return ctx.deps;', '});'),
@@ -61,7 +58,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] a spec type argument stays when the name is inserted',
     code: lines(
@@ -89,7 +85,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] a named body function alone no longer names the op, its name moves into the argument',
     code: lines(
@@ -133,7 +128,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] an anonymous function expression and an expression-bodied arrow get the binding name',
     code: lines(
@@ -171,7 +165,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] a body that uses this or its own binding name still gets the suggestion, the body is not rewritten',
     code: lines(
@@ -227,7 +220,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:none @QG-02 @DL-50
   {
     name: '[name-your-ops] an op that is not bound to a constant and has no named body function is reported without a suggestion',
     code: lines(
@@ -239,7 +231,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('unnamedOp', 3, 27), []), suggest(reportAt('unnamedOp', 4, 16), [])],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] a body given as an identifier is judged too, the argument is needed',
     code: lines(
@@ -261,7 +252,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] an empty or blank string is no name, the suggestion replaces it with the binding name',
     code: lines(
@@ -293,7 +283,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:none @QG-02 @DL-50
   {
     name: '[name-your-ops] a template, an identifier or a call as name is reported without a suggestion',
     code: lines(
@@ -312,7 +301,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:name-your-ops @phase3 @catalogue:42 @fix:suggest @QG-02 @DL-50
   {
     name: '[name-your-ops] same output in all hosts',
     code: lines(IMPORT, 'export const refund = op()(async (ctx) => {', '  return ctx.deps;', '});'),
