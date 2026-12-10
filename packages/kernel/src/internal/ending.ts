@@ -1,10 +1,11 @@
 import { panic } from '../panic.ts';
 import type { RunContext } from '../types.ts';
+import { settleSync } from '../settle-sync.ts';
 import { isAborted } from './context.ts';
 
 export const ENDING_SINK: unique symbol = Symbol.for('@better-effect/core/ending');
 
-const ENDING_LISTENERS: unique symbol = Symbol.for('@better-effect/kernel/ending-listeners');
+const ENDING_STATE: unique symbol = Symbol.for('@better-effect/kernel/ending-state');
 
 export type EndingKind = 'failure' | 'defect' | 'aborted';
 
@@ -40,35 +41,65 @@ export interface EndingSink {
   readonly release: () => void;
 }
 
-function isListeners(value: unknown): value is Set<SinkFn> {
-  return value instanceof Set;
+interface DispatcherState {
+  readonly owner: object;
+  readonly listeners: Set<SinkFn>;
 }
 
-function listenersOf(ctx: RunContext): Set<SinkFn> {
-  const held: unknown = Object.hasOwn(ctx, ENDING_LISTENERS)
-    ? Reflect.get(ctx, ENDING_LISTENERS)
-    : undefined;
-  if (isListeners(held)) {
-    return held;
+function isDispatcherState(value: unknown): value is DispatcherState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'owner' in value &&
+    'listeners' in value &&
+    value.listeners instanceof Set
+  );
+}
+
+function dispatcherOf(ctx: RunContext): unknown {
+  const looked = settleSync(
+    (): unknown => Reflect.getOwnPropertyDescriptor(ctx, ENDING_SINK)?.value,
+  );
+  if (looked.kind === 'ok') {
+    return looked.value;
   }
-  const fresh = new Set<SinkFn>();
-  Object.defineProperty(ctx, ENDING_LISTENERS, {
-    value: fresh,
+  const read = settleSync((): unknown => Reflect.get(ctx, ENDING_SINK));
+  return read.kind === 'ok' ? read.value : undefined;
+}
+
+function ownedListeners(ctx: RunContext): Set<SinkFn> | undefined {
+  const dispatcher = dispatcherOf(ctx);
+  if (typeof dispatcher !== 'function') {
+    return undefined;
+  }
+  const held = settleSync(
+    (): unknown => Reflect.getOwnPropertyDescriptor(dispatcher, ENDING_STATE)?.value,
+  );
+  return held.kind === 'ok' && isDispatcherState(held.value) && held.value.owner === ctx
+    ? held.value.listeners
+    : undefined;
+}
+
+function installDispatcher(ctx: RunContext): Set<SinkFn> {
+  const listeners = new Set<SinkFn>();
+  const dispatcher = (record: EndingRecord): void => {
+    for (const each of listeners) {
+      each(record);
+    }
+  };
+  Object.defineProperty(dispatcher, ENDING_STATE, {
+    value: Object.freeze({ owner: ctx, listeners }),
     writable: false,
     configurable: false,
     enumerable: false,
   });
   Object.defineProperty(ctx, ENDING_SINK, {
-    value: (record: EndingRecord): void => {
-      for (const each of fresh) {
-        each(record);
-      }
-    },
+    value: dispatcher,
     writable: true,
     configurable: true,
     enumerable: true,
   });
-  return fresh;
+  return listeners;
 }
 
 function attach(
@@ -76,7 +107,7 @@ function attach(
   listener: SinkFn,
 ): { ctx: EndingContext; detach: () => void } {
   if (ctx !== undefined && Object.isExtensible(ctx)) {
-    const active = listenersOf(ctx);
+    const active = ownedListeners(ctx) ?? installDispatcher(ctx);
     active.add(listener);
     return {
       ctx,

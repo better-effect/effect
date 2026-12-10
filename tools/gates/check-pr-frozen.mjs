@@ -7,20 +7,17 @@ function panic(thrown) {
 }
 
 // packages/kernel/src/named-error.ts
-var MESSAGE_HOOK = /* @__PURE__ */ Symbol.for("@better-effect/kernel/named-error-message");
 function isNamedErrorConstructor(value) {
   return typeof value === "function";
 }
-function isMessageHook(value) {
-  return typeof value === "function";
+function defaultMessage(tag, preset, target, fields) {
+  return preset !== void 0 && target === preset.owner() ? preset.build(fields) : tag;
 }
-function NamedError(tag) {
+function namedBase(tag, preset) {
   class NamedBase extends Error {
     constructor(fields = {}) {
       const own = Reflect.get(fields, "message");
-      const hook = Object.getOwnPropertyDescriptor(new.target, MESSAGE_HOOK)?.value;
-      const fallback = isMessageHook(hook) ? hook(fields) : tag;
-      super(typeof own === "string" ? own : fallback);
+      super(typeof own === "string" ? own : defaultMessage(tag, preset, new.target, fields));
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === "name") continue;
@@ -47,15 +44,17 @@ function NamedError(tag) {
   const base = NamedBase;
   return isNamedErrorConstructor(base) ? base : panic(new TypeError("NamedBase is not a class"));
 }
-var TimeoutBase = NamedError("TimeoutLimitError");
+function NamedError(tag) {
+  return namedBase(tag, void 0);
+}
+var TimeoutBase = Object.freeze(
+  namedBase("TimeoutLimitError", {
+    owner: () => TimeoutLimitError,
+    build: (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`
+  })
+);
 var TimeoutLimitError = class extends TimeoutBase {
 };
-Object.defineProperty(TimeoutLimitError, MESSAGE_HOOK, {
-  value: (fields) => `timed out after ${String(Reflect.get(fields, "ms"))} ms`,
-  enumerable: false,
-  writable: false,
-  configurable: false
-});
 
 // packages/kernel/src/result.ts
 function ok(value) {
@@ -79,6 +78,15 @@ function causeOf(result) {
   }
 }
 
+// packages/kernel/src/settle-sync.ts
+function settleSync(call) {
+  try {
+    return ok(call());
+  } catch (error) {
+    return { kind: "defect", defect: error };
+  }
+}
+
 // packages/kernel/src/guards.ts
 function errorMessage(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
@@ -89,15 +97,6 @@ function errorCode(thrown) {
 function outcomeMessage(outcome) {
   if (outcome.kind === "ok") return "";
   return outcome.kind === "failure" ? outcome.error.message : errorMessage(causeOf(outcome));
-}
-
-// packages/kernel/src/settle-sync.ts
-function settleSync(call) {
-  try {
-    return ok(call());
-  } catch (error) {
-    return { kind: "defect", defect: error };
-  }
 }
 
 // packages/kernel/src/airlock-sync.ts
