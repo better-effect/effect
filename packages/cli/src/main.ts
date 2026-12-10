@@ -14,7 +14,7 @@ import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
-import { propertyOf } from '@better-effect/kernel/guards';
+import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -81,10 +81,10 @@ function sitesLine(report: string): string {
   if (parsed === null) {
     return NO_REPORT_LINE;
   }
-  const byOutcome = propertyOf(propertyOf(parsed, 'summary'), 'byOutcome');
+  const byOutcome = propertyOf(propertyOf(parsed, 'summary', isRecord), 'byOutcome', isRecord);
   const text = SITE_OUTCOMES.map((name) => {
-    const count = propertyOf(byOutcome, name);
-    return `${name} ${String(typeof count === 'number' ? count : 0)}`;
+    const count = propertyOf(byOutcome, name, isNumber);
+    return `${name} ${String(count ?? 0)}`;
   }).join(' · ');
   return `sites: ${text}`;
 }
