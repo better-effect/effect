@@ -38,10 +38,10 @@ const HOST_DISABLE = ['eslint', 'disable'].join('-');
 const OXLINT_DISABLE = ['oxlint', 'disable'].join('-');
 const RSLINT_DISABLE = ['rslint', 'disable'].join('-');
 const EXPECT_ERROR = ['@ts', 'expect-error'].join('-');
-export const IGNORE_COMMENT: string = `/* ${['@ts', 'ignore'].join('-')} */`;
-export const NEXT_LINE: string = `// ${HOST_DISABLE}-next-line no-undef\n`;
-export const SAME_LINE: string = `// ${HOST_DISABLE}-line no-undef -- probe`;
-export const SAME_LINE_BLOCK: string = `/* ${HOST_DISABLE}-line no-undef */`;
+export const IGNORE_COMMENT = `/* ${['@ts', 'ignore'].join('-')} */`;
+export const NEXT_LINE = `// ${HOST_DISABLE}-next-line no-undef\n`;
+export const SAME_LINE = `// ${HOST_DISABLE}-line no-undef -- probe`;
+export const SAME_LINE_BLOCK = `/* ${HOST_DISABLE}-line no-undef */`;
 export const RANGE_DIRECTIVES: readonly string[] = [
   `/* ${HOST_DISABLE} no-undef */`,
   `// ${HOST_DISABLE}-next-line no-undef`,

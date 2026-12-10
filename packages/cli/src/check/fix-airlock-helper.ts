@@ -5,7 +5,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 
 export const HELPER_FILE = 'classifying-airlock.ts';
 
-export const HELPER_PATH: string = `test/support/${HELPER_FILE}`;
+export const HELPER_PATH = `test/support/${HELPER_FILE}`;
 
 export const SPEC_CONFIG = 'tsconfig.spec.json';
 

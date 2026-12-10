@@ -14,9 +14,9 @@ export type Factories<D, E = never> = {
   readonly [K in keyof D]: (deps: D, context: FactoryContext<E>) => D[K] | PromiseLike<D[K]>;
 };
 
-export type FactoryRecord = {
-  readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+export type FactoryRecord = Readonly<
+  Record<string, (deps: never, context: FactoryContext) => unknown>
+>;
 
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;
 
@@ -326,7 +326,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   }
   const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
-  const lingering: Array<Promise<void>> = [];
+  const lingering: Promise<void>[] = [];
   let current: Build | undefined;
   let disposed = false;
   let disposing: Promise<void> | undefined;

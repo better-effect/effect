@@ -49,6 +49,9 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowNullableEnum: false,
   allowAny: false,
 });
+const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
+const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
+const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
 const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
 const THEN_IN_TESTS_REASON =
@@ -179,6 +182,36 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     },
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
+    {
+      id: '@typescript-eslint/array-type',
+      host: ESLINT,
+      internal: [on(TS, [ARRAY_TYPE_OPTIONS])],
+    },
+    {
+      id: '@typescript-eslint/consistent-type-definitions',
+      host: ESLINT,
+      internal: [on(TS, ['interface'])],
+    },
+    {
+      id: '@typescript-eslint/consistent-indexed-object-style',
+      host: ESLINT,
+      internal: [on(TS, ['record'])],
+    },
+    {
+      id: '@typescript-eslint/no-inferrable-types',
+      host: ESLINT,
+      internal: [on(TS, [INFERRABLE_TYPE_OPTIONS])],
+    },
+    {
+      id: '@typescript-eslint/explicit-member-accessibility',
+      host: ESLINT,
+      internal: [on(TS, [MEMBER_ACCESS_OPTIONS])],
+    },
+    {
+      id: '@typescript-eslint/class-literal-property-style',
+      host: ESLINT,
+      internal: [on(TS, ['fields'])],
+    },
     {
       id: 'local/no-export-all',
       host: OXLINT,

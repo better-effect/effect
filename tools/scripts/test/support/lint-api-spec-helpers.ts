@@ -294,13 +294,13 @@ export const byEntry = (
 
 export const entryNames = (
   report: ApiCheckReport,
-): ReadonlyArray<{ readonly packageName: string; readonly subpath: string }> =>
+): readonly { readonly packageName: string; readonly subpath: string }[] =>
   report.entries.map(({ packageName, subpath }) => ({ packageName, subpath }));
 
-export function shippedEntries(): ReadonlyArray<{
+export function shippedEntries(): readonly {
   readonly packageName: string;
   readonly subpath: string;
-}> {
+}[] {
   const packages = path.join(REPO_ROOT, 'packages');
   return readdirSync(packages)
     .map((folder) => path.join(packages, folder, 'package.json'))

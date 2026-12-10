@@ -56,8 +56,8 @@ export { parseAllow, parseVocabulary } from './vocabulary-parse.ts';
 export { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
 export { checkG4, renderTable } from './vocabulary-table.ts';
 
-const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
-const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
+const LLMS_FILE = /(^|\/)llms[^/]*\.txt$/u;
+const DOC_FILE = /^docs\/.*\.md$/u;
 
 function trackedDocuments(root: string): readonly string[] {
   const listed = gitSync(root, ['ls-files', '-z']);

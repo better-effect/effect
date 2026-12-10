@@ -19,9 +19,9 @@ export type GlobalScope = NonNullable<Context['sourceCode']['scopeManager']['glo
 
 export const GLOBAL_HOLDERS: ReadonlySet<string> = new Set(['globalThis', 'self']);
 
-const TYPE_ONLY_DEFINITION: string = 'Type';
+const TYPE_ONLY_DEFINITION = 'Type';
 
-const NAMESPACE_DEFINITION: string = 'TSModuleName';
+const NAMESPACE_DEFINITION = 'TSModuleName';
 
 const MODULE_SCOPE = 'module';
 

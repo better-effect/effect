@@ -10,7 +10,7 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
   /^tools\/lint-fixtures\//,
 ];
 
-export const LEGACY_FEATURE_FILES: RegExp = /^ai-plans\/bdd\/.+\.feature\.md$/u;
+export const LEGACY_FEATURE_FILES = /^ai-plans\/bdd\/.+\.feature\.md$/u;
 
 export class RawDiffError extends NamedError('RawDiffError')<{ readonly message: string }> {}
 

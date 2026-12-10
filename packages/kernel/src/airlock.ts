@@ -30,13 +30,13 @@ const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
-type AirlockPolicyInfo<E> = {
+interface AirlockPolicyInfo<E> {
   readonly attempt: number;
   readonly elapsed: number;
   readonly startedAt: number;
   readonly random: () => number;
   readonly error: E;
-};
+}
 
 type AirlockSpacing<E> =
   | { readonly delay?: number; readonly policy?: never }
