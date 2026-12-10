@@ -1,10 +1,10 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 import { SHORT_SHA_LENGTH } from './airlocks/git.ts';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import {
-  describeOutcome,
   EXIT_ERROR,
   historyOf,
   isAncestor,
@@ -18,7 +18,7 @@ import {
 import type { GateFailure } from './frozen-history.ts';
 import { RENAME_FAIL_HEADING, RENAME_PASS_NOTICE, renameRepair } from './frozen-rename.ts';
 
-const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_DRAFT = 'PR_DRAFT';
 const ENV_BASE = 'BASE_SHA';
@@ -157,7 +157,7 @@ async function gate(env: Environment, cwd: string): Promise<Result<number, GateF
 export async function main(env: Environment, cwd: string): Promise<number> {
   const outcome = await gate(env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

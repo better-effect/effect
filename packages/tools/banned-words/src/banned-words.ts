@@ -1,18 +1,16 @@
-import { err, ok } from '@better-effect/kernel';
+import { causeOf, err, ok, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
+import { entryKind, listEntries, mapIoError, parseJson, readText } from '@better-effect/tools-io';
+import type { DirectoryEntry, EntryKind, ToolIoError } from '@better-effect/tools-io';
 import path from 'node:path';
 import {
-  isStringLiteral,
-  listEntries,
-  parseJson,
+  exportHits,
+  isMappingDataKey,
+  lineOf,
+  onExitCodeHits,
   parseSource,
-  pathKind,
-  readText,
-  valueOrThrow,
-  visitChildren,
-} from './airlocks/banned-words-io.ts';
-import type { DirectoryEntry } from './airlocks/banned-words-io.ts';
-import { exportHits, isMappingDataKey, lineOf, onExitCodeHits, sourceLines } from './code-hits.ts';
+  sourceLines,
+} from './code-hits.ts';
 import { AllowListError } from './errors.ts';
 import {
   ALLOW_LIST_FILE,
@@ -33,6 +31,14 @@ import { isRecord } from '@better-effect/kernel/guards';
 
 type Step<A> = SyncResult<A, AllowListError>;
 
+function unreadable<A>(result: SyncResult<A, ToolIoError>): Step<A> {
+  return result.kind === 'failure' ? { kind: 'defect', defect: result.error } : result;
+}
+
+function pathKind(target: string): Step<EntryKind> {
+  return unreadable(entryKind(target, true));
+}
+
 function toPosix(relative: string): string {
   return relative.split(path.sep).join('/');
 }
@@ -43,7 +49,7 @@ function entryFiles(
   relative: string,
   extensions: readonly string[],
 ): Step<readonly string[]> {
-  if (!entry.folder) {
+  if (entry.kind !== 'directory') {
     return ok(extensions.some((extension) => entry.name.endsWith(extension)) ? [relative] : []);
   }
   const skipped =
@@ -61,10 +67,10 @@ function listFiles(
   if (kind.kind !== 'ok') {
     return kind;
   }
-  if (kind.value !== 'folder') {
+  if (kind.value !== 'directory') {
     return ok([]);
   }
-  const entries = listEntries(absolute);
+  const entries = unreadable(listEntries(absolute));
   if (entries.kind !== 'ok') {
     return entries;
   }
@@ -88,13 +94,13 @@ function packageNames(root: string): Step<readonly string[]> {
   if (kind.value === 'missing') {
     return ok([]);
   }
-  const entries = listEntries(packages);
+  const entries = unreadable(listEntries(packages));
   if (entries.kind !== 'ok') {
     return entries;
   }
   return ok(
     entries.value
-      .filter((entry) => entry.folder)
+      .filter((entry) => entry.kind === 'directory')
       .map((entry) => entry.name)
       .toSorted(),
   );
@@ -105,7 +111,7 @@ function readExisting(root: string, file: string): Step<string | undefined> {
   if (kind.kind !== 'ok') {
     return kind;
   }
-  return kind.value === 'missing' ? ok(undefined) : readText(path.join(root, file));
+  return kind.value === 'missing' ? ok(undefined) : unreadable(readText(path.join(root, file)));
 }
 
 function mappingHits(file: string, text: string): Hit[] {
@@ -113,7 +119,7 @@ function mappingHits(file: string, text: string): Hit[] {
   const hits: Hit[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      isStringLiteral(node) ||
+      ts.isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isTemplateHead(node) ||
       ts.isTemplateMiddle(node) ||
@@ -126,7 +132,7 @@ function mappingHits(file: string, text: string): Hit[] {
         hits.push(...onExitProseHits(file, lines, lineOf(source, start)));
       }
     }
-    visitChildren(node, visit);
+    ts.forEachChild(node, visit);
   };
   visit(source);
   return [...hits, ...onExitCodeHits(file, text, 1)];
@@ -158,7 +164,7 @@ function packageSourceHits(root: string, name: string): Step<readonly Hit[]> {
   }
   const hits: Hit[] = [];
   for (const file of files.value) {
-    const text = readText(path.join(root, file));
+    const text = unreadable(readText(path.join(root, file)));
     if (text.kind !== 'ok') {
       return text;
     }
@@ -185,7 +191,7 @@ function docHits(root: string): Step<readonly Hit[]> {
       return files;
     }
     for (const file of files.value) {
-      const text = readText(path.join(root, file));
+      const text = unreadable(readText(path.join(root, file)));
       if (text.kind !== 'ok') {
         return text;
       }
@@ -251,7 +257,10 @@ function allowEntryOf(entry: unknown, index: number): Step<AllowEntry> {
 }
 
 export function parseAllowList(text: string): Step<readonly AllowEntry[]> {
-  const parsed = parseJson(text, 'invalid banned-words allow-list: not valid JSON');
+  const parsed = mapIoError(
+    parseJson(text, 'invalid banned-words allow-list: not valid JSON'),
+    (failure) => new AllowListError({ message: failure.message }),
+  );
   if (parsed.kind !== 'ok') {
     return parsed;
   }
@@ -330,7 +339,8 @@ export function main(args: readonly string[], cwd: string, today: string = today
     console.error(result.error.message);
     return 2;
   }
-  const findings = valueOrThrow(result);
+  if (result.kind !== 'ok') return panic(causeOf(result));
+  const findings = result.value;
   if (args.includes('--json')) {
     console.log(JSON.stringify(findings));
   } else {

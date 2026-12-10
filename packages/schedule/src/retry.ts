@@ -3,6 +3,7 @@ import {
   isNonNegativeFinite,
   isNonNegativeInteger,
   isNonNegativeSafeInteger,
+  isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { retryAfterOf } from '@better-effect/kernel/internal';
@@ -30,7 +31,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
   readonly startedAt: number;
   readonly error?: E;
   readonly value?: A;
-  random(): number;
+  random: () => number;
 }
 
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
@@ -76,7 +77,7 @@ const readEnvironment = Object.freeze(
 function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  const seen = propertyOf(error, 'name');
+  const seen = propertyOf(error, 'name', isString);
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 

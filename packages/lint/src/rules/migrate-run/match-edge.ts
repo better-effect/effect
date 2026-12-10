@@ -18,6 +18,7 @@ import { enclosingFunction } from './run-sync.ts';
 export interface MatchEdgeEnv {
   readonly sourceCode: SourceCode;
   readonly runOf: (operand: NodeRecord, options: NodeRecord | undefined) => string;
+  readonly emitted: (name: string) => string;
 }
 
 type Handler =
@@ -198,9 +199,8 @@ export function matchEdgeRewrite(
     ...caseLines('ok', handlers.ok, result, inner),
     ...caseLines('failure', handlers.failure, result, inner),
     `${inner}case 'defect':`,
-    `${inner}${INDENT}throw ${result}.defect;`,
     `${inner}case 'aborted':`,
-    `${inner}${INDENT}throw ${result}.reason;`,
+    `${inner}${INDENT}return ${env.emitted('panic')}(${env.emitted('causeOf')}(${result}));`,
     `${inner}default:`,
     `${inner}${INDENT}return ${result} satisfies never;`,
     `${indent}}`,

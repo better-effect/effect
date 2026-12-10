@@ -1,5 +1,8 @@
+import { err, ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isIdentifier, isStringLiteral } from './airlocks/ts-nodes.ts';
+import { parseSource } from './typescript-source.ts';
+import type { TreeError } from './export-drift-error.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 
 export interface ModuleExports {
@@ -29,6 +32,7 @@ type Resolution = Binding | 'ambiguous' | undefined;
 interface Release {
   readonly tree: PinnedTree;
   readonly surfaceOf: (file: string) => Surface;
+  readonly refusals: TreeError[];
 }
 
 const DEFAULT = 'default';
@@ -40,7 +44,7 @@ const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
   ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((mod) => mod.kind === kind);
 
 function boundNames(name: ts.BindingName): readonly string[] {
-  if (isIdentifier(name)) return [name.text];
+  if (ts.isIdentifier(name)) return [name.text];
   return name.elements.flatMap((element) =>
     ts.isBindingElement(element) ? boundNames(element.name) : [],
   );
@@ -71,7 +75,7 @@ function declaredNames(statement: ts.Statement): readonly string[] {
   if (!isNamed(statement)) return [];
   const { name } = statement;
   if (name === undefined) return [DEFAULT];
-  return isIdentifier(name) ? [name.text] : [];
+  return ts.isIdentifier(name) ? [name.text] : [];
 }
 
 function own(file: string, local: string, internal: boolean): Source {
@@ -90,7 +94,7 @@ function declarations(file: string, statements: readonly ts.Statement[]): Locals
 }
 
 function imported(statement: ts.Statement): readonly (readonly [string, Source])[] {
-  if (!ts.isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
+  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
     return [];
   }
   const specifier = statement.moduleSpecifier.text;
@@ -118,7 +122,7 @@ function reexported(
 ): readonly (readonly [string, Source])[] {
   const { exportClause, moduleSpecifier } = statement;
   const specifier =
-    moduleSpecifier !== undefined && isStringLiteral(moduleSpecifier)
+    moduleSpecifier !== undefined && ts.isStringLiteral(moduleSpecifier)
       ? moduleSpecifier.text
       : undefined;
   if (exportClause === undefined) return [];
@@ -156,13 +160,13 @@ const isStar = (statement: ts.ExportDeclaration): boolean => statement.exportCla
 function starOf(statement: ts.Statement): readonly string[] {
   if (!ts.isExportDeclaration(statement) || !isStar(statement)) return [];
   const { moduleSpecifier } = statement;
-  return moduleSpecifier !== undefined && isStringLiteral(moduleSpecifier)
+  return moduleSpecifier !== undefined && ts.isStringLiteral(moduleSpecifier)
     ? [moduleSpecifier.text]
     : [];
 }
 
 function surface(file: string, text: string): Surface {
-  const { statements } = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const { statements } = parseSource(file, text);
   const locals: Locals = new Map([
     ...statements.flatMap(imported),
     ...declarations(file, statements),
@@ -175,9 +179,16 @@ function surface(file: string, text: string): Surface {
   return { explicit: new Map(explicit), stars: statements.flatMap(starOf) };
 }
 
+function targetOf(release: Release, file: string, specifier: string): string | undefined {
+  const target = release.tree.resolveSpecifier(file, specifier);
+  if (target.kind === 'ok') return target.value;
+  if (target.kind === 'failure') release.refusals.push(target.error);
+  return undefined;
+}
+
 function follow(release: Release, file: string, source: Source, seen: Set<string>): Resolution {
   if (source.kind === 'own') return source.binding;
-  const target = release.tree.resolveSpecifier(file, source.specifier);
+  const target = targetOf(release, file, source.specifier);
   if (source.kind === 'namespace') {
     return { id: `namespace of ${target ?? source.specifier}`, internal: false };
   }
@@ -192,7 +203,7 @@ function combined(results: readonly Resolution[]): Resolution {
 }
 
 function starTargets(release: Release, file: string): readonly (string | undefined)[] {
-  return release.surfaceOf(file).stars.map((star) => release.tree.resolveSpecifier(file, star));
+  return release.surfaceOf(file).stars.map((star) => targetOf(release, file, star));
 }
 
 function resolveExport(
@@ -235,15 +246,19 @@ function exportsOf(release: Release, file: string): ModuleExports {
   return { names: new Map(resolved), outside: starTargets(release, file).includes(undefined) };
 }
 
-export function releaseExports(tree: PinnedTree): ReadonlyMap<string, ModuleExports> {
+export function releaseExports(
+  tree: PinnedTree,
+): Result<ReadonlyMap<string, ModuleExports>, TreeError> {
   const parsed = new Map<string, Surface>();
   const surfaceOf = (file: string): Surface => {
     const found = parsed.get(file) ?? surface(file, tree.textOf(file));
     parsed.set(file, found);
     return found;
   };
-  const release: Release = { tree, surfaceOf };
-  return new Map(
+  const release: Release = { tree, surfaceOf, refusals: [] };
+  const exports = new Map(
     tree.modules.map((module: ModuleFile) => [module.id, exportsOf(release, module.path)]),
   );
+  const [first] = release.refusals;
+  return first === undefined ? ok(exports) : err(first);
 }

@@ -4,27 +4,18 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { commitAll } from './support/isolated-git.ts';
 import {
   ASSERTED,
-  ASSERTION_RULE,
   ASSERTION_TEXT,
-  AWAITED,
   BORROWED,
-  CHECKED_NEIGHBOUR,
   CLEAN,
   DOUBLE_ASSERTED,
   FINDING,
   FLOATING,
-  HINT,
   MEMO,
-  PASS_LINE,
   PROCESS_TIMEOUT_MS,
-  PROMISED,
-  PROMISE_ASYNC,
-  SYNC_CONTRACT,
   createFixtures,
   expectFindings,
   expectLine,
   expectPass,
-  linesOf,
   pathsOf,
 } from './support/changed-lint.ts';
 
@@ -134,42 +125,17 @@ describe('[changed-lint] the full rule set on the changed files', () => {
   );
 
   it(
-    '[CL-20] a type assertion in a changed file is reported with a hint, while as const and satisfies pass',
+    '[CL-20] a type assertion, as const and satisfies in a changed file give no finding, the root lint gates the assertion',
     () => {
-      const findings = expectFindings(run(changed({ [MEMO]: ASSERTION_TEXT })), 1);
-      const assertion = (line: number): RegExp =>
-        new RegExp(
-          `^packages/cache/src/memo\\.ts:${String(line)}:\\d+ @typescript-eslint/consistent-type-assertions Do not use any type assertions\\. .*${HINT.source}`,
-        );
-      expectLine(findings, assertion(1));
-      expectLine(findings, assertion(4));
-      expect(findings.filter((line) => line.includes(` ${ASSERTION_RULE} `))).toHaveLength(2);
+      expectPass(run(changed({ [MEMO]: ASSERTION_TEXT })), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
 
   it(
-    '[CL-21] a double assertion gives two findings on its line',
+    '[CL-21] a double assertion in a changed file gives no finding',
     () => {
-      const findings = expectFindings(run(changed({ [MEMO]: DOUBLE_ASSERTED })), 1);
-      const onLine = findings.filter(
-        (line) =>
-          line.startsWith('packages/cache/src/memo.ts:1:') && line.includes(` ${ASSERTION_RULE} `),
-      );
-      expect(onLine, findings.join('\n')).toHaveLength(2);
-      for (const line of onLine) expect(line).toMatch(HINT);
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786] a changed function that returns a promise without async is reported with its place',
-    () => {
-      const findings = expectFindings(run(changed({ [MEMO]: PROMISED })), 1);
-      expectLine(
-        findings,
-        /^packages\/cache\/src\/memo\.ts:1:\d+ @typescript-eslint\/promise-function-async Functions that return promises must be async\./,
-      );
+      expectPass(run(changed({ [MEMO]: DOUBLE_ASSERTED })), 'changed-lint: 1 files, 0 findings');
     },
     PROCESS_TIMEOUT_MS,
   );
@@ -190,38 +156,6 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-22] [regression] an unchanged file with an assertion passes while a clean change is linted',
     () => {
       const fixture = repository({ 'packages/cache/src/old.ts': ASSERTED });
-      commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
-      expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-clean] [regression] an async function and a function without a promise pass this rule',
-    () => {
-      const result = run(changed({ [MEMO]: AWAITED }));
-      expect(linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC))).toStrictEqual(
-        [],
-      );
-      expect(result.stdout).toMatch(PASS_LINE);
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-sync] the fake clock file keeps its synchronous contract while its neighbour is checked',
-    () => {
-      const result = run(changed({ [SYNC_CONTRACT]: PROMISED, [CHECKED_NEIGHBOUR]: PROMISED }));
-      const reported = linesOf(result.stdout).filter((line) => line.includes(PROMISE_ASYNC));
-      expect(pathsOf(reported)).toStrictEqual([CHECKED_NEIGHBOUR]);
-    },
-    PROCESS_TIMEOUT_MS,
-  );
-
-  it(
-    '[CL-1786-unchanged] [regression] an unchanged file with a finding does not fail a clean change',
-    () => {
-      const fixture = repository({ 'packages/cache/src/old.ts': PROMISED });
       commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
       expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
     },

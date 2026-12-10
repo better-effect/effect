@@ -38,7 +38,7 @@ export function loggerArguments(
   args: readonly NodeRecord[],
 ): string | undefined {
   if (args.length === 0 || args.some((arg) => arg['type'] === 'SpreadElement')) return undefined;
-  const last = args[args.length - 1];
+  const last = args.at(-1);
   const hasFields = args.length > 1 && last?.['type'] === 'ObjectExpression';
   const messages = hasFields ? args.slice(0, -1) : args;
   const fields = hasFields ? `, ${sourceCode.getText(asNode(last))}` : '';

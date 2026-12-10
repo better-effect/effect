@@ -80,10 +80,13 @@ export function hintRuleOptions(
     }
   }
   return new Map(
-    [...options.keys()]
-      .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-      .map((file) => [file, options.get(file) ?? {}]),
+    [...options.keys()].toSorted(byFile).map((file) => [file, options.get(file) ?? {}]),
   );
+}
+
+function byFile(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 function withGenOpImports(
@@ -117,7 +120,7 @@ async function readListedTexts(
   for (const file of files) {
     const absolute = resolve(cwd, file);
     const read = await attempt(async () => ports.fs.readText(absolute));
-    if (read.ok) texts.set(absolute.split(sep).join('/'), read.value);
+    if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
   }
   return texts;
 }
@@ -155,7 +158,7 @@ const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^
 
 export async function usesEffect(path: string, ports: Ports): Promise<boolean> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok && EFFECT_SPECIFIER.test(read.value);
+  return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
 }
 
 export function toRelative(cwd: string, absolute: string): string {
@@ -253,7 +256,7 @@ export function buildRules(
 }
 
 function literalGlob(file: string): string {
-  return file.replace(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
+  return file.replaceAll(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
 }
 
 export function hintEntries(

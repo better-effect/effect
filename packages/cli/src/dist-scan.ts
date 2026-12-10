@@ -1,10 +1,9 @@
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
-import ts from 'typescript';
+import { causeOf, NamedError, panic } from '@better-effect/core';
+import ts, { createSourceFile } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
-import { createSourceFile } from './airlocks/typescript.ts';
 import type { Fs } from './ports.ts';
-import { propertyOf } from '@better-effect/kernel/guards';
+import { isArray, propertyOf } from '@better-effect/kernel/guards';
 
 export const NO_TOP_LEVEL_AWAIT_ID = 'be/no-top-level-await';
 export const SIDE_EFFECTS_ID = 'be/side-effects';
@@ -123,8 +122,12 @@ function sideEffectsFinding(file: string, message: string): DistFinding {
   return { id: SIDE_EFFECTS_ID, file, line: 1, message };
 }
 
-function declaredSideEffects(manifest: unknown): unknown {
-  return propertyOf(manifest, 'sideEffects');
+function isSideEffectsShape(candidate: unknown): candidate is false | readonly unknown[] {
+  return candidate === false || isArray(candidate);
+}
+
+function declaredSideEffects(manifest: unknown): false | readonly unknown[] | undefined {
+  return propertyOf(manifest, 'sideEffects', isSideEffectsShape);
 }
 
 function isPackageRelative(entry: string): boolean {
@@ -150,8 +153,8 @@ export function checkSideEffects(file: string, manifest: unknown): readonly Dist
 
 async function orRefuse<Value>(call: () => Promise<Value>, failure: string): Promise<Value> {
   const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: outcome.error }));
+  if (outcome.kind === 'ok') return outcome.value;
+  return panic(new DistScanError({ message: `dist scan: ${failure}`, cause: causeOf(outcome) }));
 }
 
 interface Place {

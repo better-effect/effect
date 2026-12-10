@@ -65,7 +65,7 @@ export interface JSONSchemaOptions {
   readonly strict?: boolean;
 }
 
-export type JSONSchemaDocument = {
+export interface JSONSchemaDocument {
   readonly $schema: string;
   readonly [keyword: string]: unknown;
-};
+}
