@@ -163,6 +163,7 @@ describe('schema/sync-doors', () => {
     });
     expect(failure).toBeInstanceOf(Error);
     expect(failure.name).toBe('ParseError');
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(failure))).toEqual({
       name: 'ParseError',
       issues: [{ message: 'bad', path: ['x'] }],

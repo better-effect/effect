@@ -49,12 +49,28 @@ const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowNullableEnum: false,
   allowAny: false,
 });
+const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
+const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
+const THEN_IN_TESTS_REASON =
+  'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
+const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
+const PARAM_NAMES_REASON = 'temporary until #2756';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
+const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
   ignoreTypeValueShadow: true,
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
+const PINNED_SYNC_FILES: readonly string[] = Object.freeze([
+  'packages/kernel/src/fake-clock.ts',
+  'packages/kernel/src/internal/invoke.ts',
+  'packages/kernel/test/fake-clock.spec.ts',
+  'packages/test/test/fake-clock.spec.ts',
+  'packages/core/test/transform.spec.ts',
+]);
+const PINNED_SYNC_REASON =
+  'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
 const GUARD_COPY_TESTS_REASON =
   'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
@@ -111,6 +127,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     },
     { id: '@typescript-eslint/prefer-optional-chain', host: ESLINT, internal: [CHANGED_ON] },
     {
+      id: '@typescript-eslint/require-array-sort-compare',
+      host: ESLINT,
+      internal: [on(TS, [SORT_COMPARE_OPTIONS])],
+    },
+    {
       id: '@typescript-eslint/switch-exhaustiveness-check',
       host: ESLINT,
       internal: [
@@ -126,7 +147,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/promise-function-async',
       host: ESLINT,
-      internal: [on(['packages/kernel/src/internal/context.ts'])],
+      internal: [on(TS), rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON)],
     },
     plain('@typescript-eslint/no-implied-eval', ESLINT),
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
@@ -183,13 +204,56 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('unicorn/prefer-global-this', ESLINT),
     plain('unicorn/prefer-add-event-listener', ESLINT),
     plain('promise/no-multiple-resolved', ESLINT),
+    plain('unicorn/no-for-each', ESLINT),
+    plain('unicorn/no-array-reduce', ESLINT),
+    plain('unicorn/prefer-at', ESLINT),
+    plain('unicorn/prefer-string-replace-all', ESLINT),
+    plain('unicorn/prefer-module', ESLINT),
+    plain('unicorn/prefer-structured-clone', ESLINT),
+    plain('unicorn/prefer-node-protocol', ESLINT),
+    plain('promise/no-nesting', ESLINT),
+    plain('promise/no-return-wrap', ESLINT),
+    { id: 'unicorn/catch-error-name', host: ESLINT, internal: [on(TS, [CATCH_NAME_OPTIONS])] },
+    { id: 'unicorn/filename-case', host: ESLINT, internal: [on(TS, [FILENAME_OPTIONS])] },
+    {
+      id: 'promise/prefer-await-to-then',
+      host: ESLINT,
+      internal: [on(TS), testOff(THEN_IN_TESTS_REASON)],
+    },
+    {
+      id: 'promise/param-names',
+      host: ESLINT,
+      internal: [on(TS), rootOff(PARAM_NAMES_DEBT, PARAM_NAMES_REASON)],
+    },
     plain('node/no-process-exit', ESLINT),
     plain('node/no-deprecated-api', ESLINT),
     plain('node/no-unsupported-features/node-builtins', ESLINT),
     plain('node/no-unsupported-features/es-builtins', ESLINT),
     plain('node/no-unsupported-features/es-syntax', ESLINT),
     plain('no-param-reassign', ESLINT),
-    plain('@typescript-eslint/dot-notation', ESLINT),
+    {
+      id: '@typescript-eslint/dot-notation',
+      host: ESLINT,
+      internal: [on(TS), CHANGED_ON],
+    },
+    plain('object-shorthand', ESLINT),
+    plain('prefer-template', ESLINT),
+    plain('prefer-object-has-own', ESLINT),
+    plain('logical-assignment-operators', ESLINT),
+    plain('no-nested-ternary', ESLINT),
+    plain('no-return-assign', ESLINT),
+    plain('no-sequences', ESLINT),
+    plain('no-multi-assign', ESLINT),
+    plain('no-labels', ESLINT),
+    plain('no-implicit-coercion', ESLINT),
+    plain('yoda', ESLINT),
+    plain('no-else-return', ESLINT),
+    plain('no-lonely-if', ESLINT),
+    plain('no-useless-return', ESLINT),
+    plain('array-callback-return', ESLINT),
+    plain('no-self-compare', ESLINT),
+    plain('radix', ESLINT),
+    plain('symbol-description', ESLINT),
     { id: 'eqeqeq', host: ESLINT, internal: [on(TS, ['always', { null: 'ignore' }])] },
     {
       id: 'no-template-curly-in-string',

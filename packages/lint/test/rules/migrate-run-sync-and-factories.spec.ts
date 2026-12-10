@@ -50,7 +50,7 @@ const invalid: InvalidCase[] = [
         'async function cli() {',
         '  const exit = await run(main, {});',
         "  if (exit.kind !== 'ok') {",
-        "    const error = exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error;",
+        '    const error = causeOf(exit);',
         '    report(error);',
         '  }',
         '}',
@@ -58,7 +58,7 @@ const invalid: InvalidCase[] = [
     ),
   },
   {
-    name: '[migrate-run] Cause.squash inside a conditional keeps its three-kind read in parentheses (exceptional)',
+    name: '[migrate-run] Cause.squash inside a conditional becomes causeOf (exceptional)',
     code: withHeader(
       lines(
         'async function cli() {',
@@ -73,7 +73,7 @@ const invalid: InvalidCase[] = [
       lines(
         'async function cli() {',
         '  const exit = await run(main, {});',
-        "  const error = flag ? (exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error) : undefined;",
+        '  const error = flag ? causeOf(exit) : undefined;',
         '  report(error);',
         '}',
       ),

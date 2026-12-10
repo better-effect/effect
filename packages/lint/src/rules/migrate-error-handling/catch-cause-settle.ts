@@ -136,7 +136,7 @@ function bodyLinesOf(
     const [from, to] = rangeOf(body);
     return { lines: [`return ${applyEdits(source, from, to, edits)};`], sourceIndent: '' };
   }
-  const last = statements[statements.length - 1];
+  const last = statements.at(-1);
   if (first === undefined || last === undefined) return { lines: [], sourceIndent: '' };
   const [from] = rangeOf(first);
   const [, to] = rangeOf(last);

@@ -66,6 +66,7 @@ const ROOT_RUNTIME_KEPT: readonly string[] = [
   'TimeoutLimitError',
   'airlock',
   'asResult',
+  'causeOf',
   'err',
   'fakeClock',
   'isTransient',

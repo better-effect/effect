@@ -1,12 +1,8 @@
 /* eslint-disable @typescript-eslint/unbound-method -- OpContext members are written as methods and are meant to be destructured by bodies */
 import { describe, expect, it } from '@rstest/core';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import { map, orElse } from '../src/transform.ts';
-import { compileScratch } from '../../kernel/test/support/scratch-compile.ts';
-import type { ScratchProject } from '../../kernel/test/support/scratch-compile.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
@@ -15,54 +11,25 @@ import { flush, settledPlain, spy, throwNow } from '../../kernel/test/support/op
 import { settledProbe } from '../../kernel/test/support/unhandled.ts';
 import { returns, failsWith, throws } from './support/transform.ts';
 
-const CORE_DIR = fileURLToPath(new URL('..', import.meta.url));
-const REPOSITORY_DIR = join(CORE_DIR, '..', '..');
-const SCRATCH_PROJECT: ScratchProject = {
-  scratchRoot: join(CORE_DIR, 'node_modules'),
-  typetestConfigPath: join(CORE_DIR, 'test', 'tsconfig.typetest.json'),
-  baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
-  tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
-};
-
-const VALUE_HANDLER_CONSUMER = [
-  "import { op, orElse } from '../../src/index.ts';",
-  '',
-  "const source = op<{ errors: string }>('source')(({ fail }) => fail('e1'));",
-  "export const pending = orElse(source, (error: string) => 'recovered: ' + error);",
-].join('\n');
-
-const PROMISE_OF_OP_CONSUMER = [
-  "import { op, orElse } from '../../src/index.ts';",
-  '',
-  "const source = op<{ errors: string }>('source')(({ fail }) => fail('e1'));",
-  "const second = op('second')(async () => Promise.resolve('second'));",
-  'export const pending = orElse(source, async () => Promise.resolve(second));',
-].join('\n');
-
 describe('core/transform', () => {
   it('[B-Effect-coreconc02-05] orElse passes a success through without calling the handler', async () => {
-    const h = spy<[never], Op<number>>(() => returns(0));
+    const h = spy<[never], number>(() => 0);
     const result = await run(orElse(returns(42), h.fn), {});
     expect(result).toStrictEqual({ kind: 'ok', value: 42 });
     expect(h.calls).toHaveLength(0);
   });
 
-  it('[new] [regression] orElse with an op handler recovers', async () => {
+  it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
     const result = await run(
-      orElse(failsWith('original error'), (e) => returns('recovered: ' + e)),
+      orElse(failsWith('original error'), (e) => `recovered: ${e}`),
       {},
     );
     expect(result).toStrictEqual({ kind: 'ok', value: 'recovered: original error' });
   });
 
-  it('[new] a plain value from an orElse handler is a compile error', () => {
-    const compiled = compileScratch(SCRATCH_PROJECT, VALUE_HANDLER_CONSUMER);
-    expect(compiled.status).not.toBe(0);
-  });
-
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const h = spy<[string], Op<string>>((e) => returns('recovered: ' + e));
+    const h = spy((e: string) => `recovered: ${e}`);
     const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(20);
       return fail('slow');
@@ -124,9 +91,7 @@ describe('core/transform', () => {
   for (const row of conditionalRows) {
     it(`[B-Effect-coreconc01-83] a conditional handler leaves a non-matching failure unchanged (${row.label})`, async () => {
       const result = await run(
-        orElse(failsWith<unknown>(row.failure), (e) =>
-          isErrorA(e) ? returns('fixed') : failsWith(e),
-        ),
+        orElse(failsWith<unknown>(row.failure), (e) => (isErrorA(e) ? 'fixed' : failsWith(e))),
         {},
       );
       if (row.fixed) {
@@ -140,10 +105,8 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-83] a non-matching failure can be sent on to a chained fallback', async () => {
     const failure = { name: 'ErrorB' };
-    const inner = spy<[unknown], Op<unknown, unknown, never>>((e) =>
-      isErrorA(e) ? returns('fixed') : failsWith(e),
-    );
-    const outer = spy<[unknown], Op<string>>(() => returns('fallback'));
+    const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
+    const outer = spy<[unknown], string>(() => 'fallback');
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
     expect(result).toStrictEqual({ kind: 'ok', value: 'fallback' });
     expect(inner.calls).toHaveLength(1);
@@ -164,7 +127,7 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc01-83] an asynchronous handler is awaited before it decides', async () => {
     const gate = deferred<string>();
     const pending = run(
-      orElse(failsWith('e1'), () => op('late')(async () => gate.promise)),
+      orElse(failsWith('e1'), async () => gate.promise),
       {},
     );
     const probe = settledProbe(pending);
@@ -174,9 +137,13 @@ describe('core/transform', () => {
     expect(await pending).toStrictEqual({ kind: 'ok', value: 'late value' });
   });
 
-  it('[new] a promise of an op from an orElse handler is a compile error', () => {
-    const compiled = compileScratch(SCRATCH_PROJECT, PROMISE_OF_OP_CONSUMER);
-    expect(compiled.status).not.toBe(0);
+  it('[B-Effect-coreconc01-83] a handler may return an op wrapped in a promise', async () => {
+    const result = await run(
+      orElse(failsWith('e1'), async () => Promise.resolve(returns('from op'))),
+      {},
+    );
+    expect(result.kind).toBe('ok');
+    expect(result.kind === 'ok' ? result.value : undefined).toBe('from op');
   });
 
   it('[B-Effect-coreconc01-79] dropping a failure with an undefined-returning handler', async () => {
@@ -190,20 +157,20 @@ describe('core/transform', () => {
     }
     try {
       const dropped = await run(
-        orElse(failsWith('boom'), () => returns(undefined)),
+        orElse(failsWith('boom'), () => undefined),
         {},
       );
       expect(dropped.kind).toBe('ok');
       expect(dropped.kind === 'ok' ? dropped.value : 'not ok').toBeUndefined();
       const kept = await run(
-        orElse(returns(1), () => returns(undefined)),
+        orElse(returns(1), () => undefined),
         {},
       );
       expect(kept).toStrictEqual({ kind: 'ok', value: 1 });
     } finally {
-      methods.forEach((name, index) => {
+      for (const [index, name] of methods.entries()) {
         Reflect.set(console, name, originals[index]);
-      });
+      }
     }
     expect(called).toStrictEqual([]);
   });
@@ -228,10 +195,8 @@ describe('core/transform', () => {
   const describeFailure = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const row of foldRows) {
     it(`[B-Effect-coreconc01-84] folding both outcomes into one value (${row.sub})`, async () => {
-      const onFailure = spy<[unknown], Op<string>>((e) =>
-        returns('failed with ' + describeFailure(e)),
-      );
-      const onSuccess = spy((v: string) => 'got ' + v);
+      const onFailure = spy((e: unknown) => `failed with ${describeFailure(e)}`);
+      const onSuccess = spy((v: string) => `got ${v}`);
       const recipe = map(
         orElse(row.build(), (e) => onFailure.fn(e)),
         (v) => onSuccess.fn(v),
@@ -250,8 +215,8 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-06] folding outcomes after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const onFailure = spy<[string], Op<string>>((e) => returns('failed with ' + e));
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const sub = op<{ errors: string }>('sub')(async ({ sleep, fail }) => {
       await sleep(5);
       return fail('bad');
@@ -279,8 +244,8 @@ describe('core/transform', () => {
       calls += 1;
       return calls === 1 ? Promise.resolve('a') : fail('b');
     });
-    const onFailure = spy<[string], Op<string>>((e) => returns('failed with ' + e));
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const recipe = map(
       orElse(sub, (e) => onFailure.fn(e)),
       (v) => onSuccess.fn(v),
@@ -295,7 +260,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-84] a throwing handler in the match recipe is a defect', async () => {
     const e1 = new Error('E1');
-    const onFailure = spy<[never], Op<string>>(() => returns('unused'));
+    const onFailure = spy<[never], string>(() => 'unused');
     const recipe = map(orElse(returns(1), onFailure.fn), (): string => throwNow(e1));
     const outcome = await settledPlain(recipe);
     expect(outcome).toStrictEqual({ kind: 'defect', defect: e1 });
@@ -304,7 +269,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-84] a defect of the source never reaches the failure handler', async () => {
     const e2 = new Error('E2');
-    const onFailure = spy<[never], Op<string>>(() => returns('unused'));
+    const onFailure = spy<[never], string>(() => 'unused');
     const onSuccess = spy((v: unknown) => v);
     const outcome = await settledPlain(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
@@ -373,7 +338,7 @@ describe('core/transform', () => {
     expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(true);
     expect(
       await run(
-        orElse(returns(1), () => returns(2)),
+        orElse(returns(1), () => 2),
         {},
       ),
     ).toStrictEqual({ kind: 'ok', value: 1 });

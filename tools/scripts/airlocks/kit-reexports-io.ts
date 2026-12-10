@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { airlock, run, unreachable } from '@better-effect/core';
+import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ScriptIoError } from '../script-io-error.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -52,16 +52,16 @@ function isValueSymbol(checker: ts.TypeChecker, exported: ts.Symbol): boolean {
   return (target.flags & ts.SymbolFlags.Value) !== 0;
 }
 
-function exportedNames(root: string, name: string): ExportedNames {
-  const entry = path.join(root, 'packages', name, 'src', 'index.ts');
-  if (!existsSync(entry)) unreachable(`packages/${name}/src/index.ts is missing`);
+function exportedNames(root: string, name: string, entry: string): ExportedNames | ScriptIoError {
   const program = ts.createProgram({ rootNames: [entry], options: optionsFor(root) });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
-  if (source === undefined) unreachable(`packages/${name}/src/index.ts did not load`);
+  if (source === undefined) {
+    return new ScriptIoError({ message: `packages/${name}/src/index.ts did not load` });
+  }
   const moduleSymbol = checker.getSymbolAtLocation(source);
   if (moduleSymbol === undefined) {
-    unreachable(`packages/${name}/src/index.ts has no module symbol`);
+    return new ScriptIoError({ message: `packages/${name}/src/index.ts has no module symbol` });
   }
   const values: string[] = [];
   const types: string[] = [];
@@ -76,5 +76,11 @@ export async function readExportedNames(
   root: string,
   name: string,
 ): Promise<Result<ExportedNames, ScriptIoError>> {
-  return await run(reader(() => exportedNames(root, name)));
+  const entry = path.join(root, 'packages', name, 'src', 'index.ts');
+  if (!existsSync(entry)) {
+    return err(new ScriptIoError({ message: `packages/${name}/src/index.ts is missing` }));
+  }
+  const read = await run(reader(() => exportedNames(root, name, entry)));
+  if (read.kind !== 'ok') return read;
+  return read.value instanceof ScriptIoError ? err(read.value) : ok(read.value);
 }

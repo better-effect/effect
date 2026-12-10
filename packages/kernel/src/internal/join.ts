@@ -1,4 +1,4 @@
-import { isFunction, propertyOf } from '../guards.ts';
+import { isFunction, isNumber, propertyOf } from '../guards.ts';
 import { panic } from '../panic.ts';
 import type { RunContext, Work } from '../types.ts';
 import { NEVER_ABORTED_SIGNAL, REAL_CLOCK } from './context.ts';
@@ -16,12 +16,16 @@ interface Join {
 
 type JoinContext = RunContext & { readonly [JOIN_LIST]?: Join };
 
+function isSet(candidate: unknown): candidate is ReadonlySet<unknown> {
+  return candidate instanceof Set;
+}
+
 function isJoin(value: unknown): value is Join {
   return (
-    propertyOf(value, 'work') instanceof Set &&
-    isFunction(propertyOf(value, 'signal')) &&
-    isFunction(propertyOf(value, 'stop')) &&
-    typeof propertyOf(value, 'users') === 'number'
+    propertyOf(value, 'work', isSet) !== undefined &&
+    propertyOf(value, 'signal', isFunction) !== undefined &&
+    propertyOf(value, 'stop', isFunction) !== undefined &&
+    propertyOf(value, 'users', isNumber) !== undefined
   );
 }
 
@@ -71,6 +75,7 @@ function startGrace(ctx: RunContext | undefined, controller: AbortController): (
     };
   const owner = AbortSignal.any(owners);
   const begin = (): void => {
+    // eslint-disable-next-line promise/prefer-await-to-then -- the grace timer settles with no caller to await it
     (ctx?.clock ?? REAL_CLOCK).sleep(grace, { signal: stop.signal }).then(
       () => {
         controller.abort(owner.reason);

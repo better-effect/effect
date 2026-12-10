@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { NamedError, err, map, mapError, ok, op, orElse, recover, run, tap } from '../src/index.ts';
 import type { Op, Result, RunContext } from '../src/index.ts';
-import { returns } from './support/transform.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
@@ -11,8 +10,8 @@ async function kernelSignal(): Promise<AbortSignal> {
   const seen = deferred<AbortSignal>();
   await run(
     op('call-through-signal')(async (ctx) => {
-      await Promise.resolve();
       seen.resolve(ctx.signal);
+      return Promise.resolve();
     }),
     {},
   );
@@ -33,7 +32,7 @@ const ROWS: readonly Row[] = [
   { name: 'map', fails: false, wrap: (inner) => map(inner, (value) => value + 1) },
   { name: 'mapError', fails: true, wrap: (inner) => mapError(inner, (error) => error) },
   { name: 'tap', fails: false, wrap: (inner) => tap(inner, () => undefined) },
-  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => returns(0)) },
+  { name: 'orElse', fails: true, wrap: (inner) => orElse(inner, () => 0) },
   { name: 'recover', fails: true, wrap: (inner) => recover(inner, { NotFound: () => 0 }) },
 ];
 
@@ -44,8 +43,7 @@ describe('core/call-through', () => {
       const seen: { deps: Wiring; ctx: RunContext | undefined }[] = [];
       const inner = async (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
         seen.push({ deps, ctx });
-        await Promise.resolve();
-        return row.fails ? err(new NotFound()) : ok(1);
+        return Promise.resolve(row.fails ? err(new NotFound()) : ok(1));
       };
       const deps: Wiring = { tag: 'deps' };
       const ctx: RunContext = {
