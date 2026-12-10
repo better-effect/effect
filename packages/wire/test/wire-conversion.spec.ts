@@ -56,7 +56,7 @@ describe('wire/conversion', () => {
 
   it('[wire-conv:4] [regression] a value that arrives after the build closed and fails to dispose does not leak a rejection', async () => {
     const answer = deferred<AsyncDisposable>();
-    const reads: Array<string | undefined> = [];
+    const reads: (string | undefined)[] = [];
     const boom = new Error('boom');
     const stubborn: AsyncDisposable = {
       [Symbol.asyncDispose]: async () => Promise.reject(new Error('release failed')),

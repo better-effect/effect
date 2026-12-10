@@ -119,7 +119,7 @@ export function pnpmDocuments(text: string): readonly string[] {
   const documents: string[][] = [[]];
   for (const line of text.split(/\r?\n/)) {
     if (isDocumentMarker(line)) documents.push([]);
-    else documents[documents.length - 1]?.push(line);
+    else documents.at(-1)?.push(line);
   }
   return documents
     .filter((lines) => lines.some((line) => line.trim() !== '' && !line.trim().startsWith('#')))

@@ -1,31 +1,29 @@
 import { parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { nameOf, singleStringProperty } from './model.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** One `.name(...)` call of a method chain. */
 export interface ChainLink {
   readonly name: string;
   readonly call: NodeRecord;
 }
 
-/** A schema head (`Schema.String`, `Schema.Struct(...)`) with the method calls chained on it. */
 export interface Chain {
   readonly head: NodeRecord;
   readonly links: readonly ChainLink[];
   readonly top: NodeRecord;
 }
 
-/** Collects the `.method(...)` calls chained directly on `head`. */
 export function chainOf(head: NodeRecord): Chain {
   const links: ChainLink[] = [];
   let top = head;
   for (;;) {
     const member = parentOf(top);
-    if (member === undefined || member['type'] !== 'MemberExpression') break;
+    if (member?.['type'] !== 'MemberExpression') break;
     if (member['object'] !== top || member['computed'] === true) break;
     const call = parentOf(member);
     const name = nameOf(member['property']);
-    if (call === undefined || call['type'] !== 'CallExpression' || call['callee'] !== member) break;
+    if (call?.['type'] !== 'CallExpression' || call['callee'] !== member) break;
     if (name === undefined) break;
     links.push({ name, call });
     top = call;
@@ -33,17 +31,14 @@ export function chainOf(head: NodeRecord): Chain {
   return { head, links, top };
 }
 
-/** Message texts read from a leading run of `.annotate` / `.annotateKey` links. */
 export interface Annotation {
-  /** Source text of the type message literal. */
   readonly message: string | undefined;
-  /** Source text of the missing-key message literal. */
+
   readonly missing: string | undefined;
-  /** The last annotation link; the chain is rewritten up to its end. */
+
   readonly last: ChainLink;
 }
 
-/** Outcome of reading the chain links of a head. */
 export type ChainPlan =
   | { readonly kind: 'plain' }
   | { readonly kind: 'annotate'; readonly annotation: Annotation }
@@ -51,7 +46,7 @@ export type ChainPlan =
   | { readonly kind: 'pipe'; readonly call: NodeRecord };
 
 function oneArgument(link: ChainLink): unknown {
-  const args = link.call['arguments'] as readonly unknown[];
+  const args = listOf(link.call['arguments']);
   return args.length === 1 ? args[0] : undefined;
 }
 
@@ -69,13 +64,12 @@ function readAnnotation(text: string, run: readonly ChainLink[]): Annotation | u
       return undefined;
     }
   }
-  const last = run[run.length - 1];
+  const last = run.at(-1);
   return last === undefined ? undefined : { message, missing, last };
 }
 
 const ANNOTATIONS: ReadonlySet<string> = new Set(['annotate', 'annotateKey']);
 
-/** Reads what the chain of a head means: plain head, a rewritable annotation prefix, a pipe, or a fallback. */
 export function planChain(text: string, chain: Chain): ChainPlan {
   const run: ChainLink[] = [];
   for (const link of chain.links) {
@@ -92,13 +86,11 @@ export function planChain(text: string, chain: Chain): ChainPlan {
   return annotation === undefined ? { kind: 'fallback' } : { kind: 'annotate', annotation };
 }
 
-/** Value of a plain quoted literal, else the text as written; equal values need no callback. */
 function sameText(a: string, b: string | undefined): boolean {
   const plain = (value: string): string => /^(['"])([^\\'"]*)\1$/.exec(value)?.[2] ?? value;
   return b !== undefined && plain(a) === plain(b);
 }
 
-/** The `error` parameter text of a primitive schema for an annotation. */
 export function errorOption(annotation: Annotation): string {
   if (annotation.missing === undefined || sameText(annotation.missing, annotation.message))
     return `{ error: ${String(annotation.message)} }`;
@@ -106,7 +98,6 @@ export function errorOption(annotation: Annotation): string {
   return `{ error: (issue) => (issue.input === undefined ? ${annotation.missing} : ${otherwise}) }`;
 }
 
-/** Range from the start of the head to the end of the last annotation link. */
 export function annotatedRange(chain: Chain, annotation: Annotation): readonly [number, number] {
   return [rangeOf(chain.head)[0], rangeOf(annotation.last.call)[1]];
 }

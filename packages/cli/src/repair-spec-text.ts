@@ -23,11 +23,11 @@ export interface TextEdit {
   readonly text: string;
 }
 
-export type Addition = {
+export interface Addition {
   readonly kind: 'errors' | 'deps';
   readonly type: string;
   readonly needs: readonly string[];
-};
+}
 
 export interface OpTarget {
   readonly builder: CallExpression;
@@ -151,10 +151,9 @@ export function specEdit(
 }
 
 export function applyEdits(source: string, edits: readonly TextEdit[]): string {
-  return edits
-    .toSorted((a, b) => b.start - a.start)
-    .reduce(
-      (text, edit) => `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`,
-      source,
-    );
+  let text = source;
+  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+    text = `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`;
+  }
+  return text;
 }

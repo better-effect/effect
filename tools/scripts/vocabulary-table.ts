@@ -8,13 +8,13 @@ import {
 import { G4_HEADING, REVIEW_ONLY, VOCABULARY_FILE } from './vocabulary-model.ts';
 import type { Scope, Vocabulary, VocabularyEntry } from './vocabulary-model.ts';
 
-const G4_SECTION_END: RegExp = /^ {0,3}#{1,3}(?:\s|$)/u;
-const HEADING_INDENT: RegExp = /^ {0,3}(?=#)/u;
-const TABLE_ROW: RegExp = /^ {0,3}\|/u;
-const SETEXT_UNDERLINE: RegExp = /^ {0,3}(?:=+|-+)\s*$/u;
-const BLOCK_START: RegExp = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
-const THEMATIC_BREAK: RegExp = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
-const ATX_HEADING: RegExp = /^ {0,3}#{1,6}(?:\s|$)/u;
+const G4_SECTION_END = /^ {0,3}#{1,3}(?:\s|$)/u;
+const HEADING_INDENT = /^ {0,3}(?=#)/u;
+const TABLE_ROW = /^ {0,3}\|/u;
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/u;
+const BLOCK_START = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
+const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/u;
 type BlockState = 'none' | 'plain' | 'other';
 
 const TABLE_COLUMNS: readonly string[] = ['Meaning', 'Name', 'Banned', 'Where', 'Decision'];

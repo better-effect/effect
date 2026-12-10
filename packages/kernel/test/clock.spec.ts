@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
-import { REAL_CLOCK } from '../src/internal/context.ts';
+import { resolveContext } from '../src/internal/context.ts';
 import type { Clock, SleepOptions } from '../src/types.ts';
 import { expectAssignable, expectNotAssignable, typeOnly } from './support/expect-type.ts';
 import { abortController } from './support/abort-controller.ts';
@@ -11,6 +11,8 @@ import { early, flush, settledPlain, throwNow, untilAborted } from './support/op
 import { countAbortAdds, observe } from './support/probes.ts';
 import { trackTimers } from './support/host-timers.ts';
 import { rejectionOf } from './support/thrown-by.ts';
+
+const realClock: Clock = resolveContext().clock;
 
 interface RecordedSleep {
   readonly args: readonly unknown[];
@@ -185,8 +187,8 @@ describe('core/clock', () => {
   });
 
   it('[B-Clock-coreconc01-02] the default monotonic reading never decreases', () => {
-    const monotonic = (): number => REAL_CLOCK.monotonic?.() ?? Number.NaN;
-    expect(typeof REAL_CLOCK.monotonic).toBe('function');
+    const monotonic = (): number => realClock.monotonic?.() ?? Number.NaN;
+    expect(typeof realClock.monotonic).toBe('function');
     let previous = monotonic();
     expect(Number.isFinite(previous)).toBe(true);
     for (let i = 0; i < 1000; i += 1) {
@@ -211,7 +213,7 @@ describe('core/clock', () => {
     const controller = abortController();
     const timers = trackTimers();
     try {
-      const pending = REAL_CLOCK.sleep(20, { signal: controller.signal });
+      const pending = realClock.sleep(20, { signal: controller.signal });
       const state = observe(pending);
       expect(abortListenerCount(controller.signal)).toBe(1);
       expect(state().state).toBe('pending');
@@ -230,7 +232,7 @@ describe('core/clock', () => {
     const reason = { code: 'stop-now' };
     const timers = trackTimers();
     try {
-      const pending = REAL_CLOCK.sleep(60_000, { signal: controller.signal });
+      const pending = realClock.sleep(60_000, { signal: controller.signal });
       const rejection = rejectionOf(pending);
       expect(timers.live()).toBe(1);
       expect(abortListenerCount(controller.signal)).toBe(1);
@@ -250,7 +252,7 @@ describe('core/clock', () => {
     const adds = countAbortAdds(controller.signal);
     const timers = trackTimers();
     try {
-      const caught = await rejectionOf(REAL_CLOCK.sleep(1000, { signal: controller.signal }));
+      const caught = await rejectionOf(realClock.sleep(1000, { signal: controller.signal }));
       expect(Object.is(caught, reason)).toBe(true);
       expect(timers.created()).toBe(0);
       expect(adds()).toBe(0);
@@ -262,16 +264,16 @@ describe('core/clock', () => {
 
   it('[new] sleep(ms) with no options or with { signal: undefined } is not abortable', async () => {
     const results = await Promise.all([
-      REAL_CLOCK.sleep(30),
-      REAL_CLOCK.sleep(30, {}),
-      REAL_CLOCK.sleep(30, { signal: undefined }),
+      realClock.sleep(30),
+      realClock.sleep(30, {}),
+      realClock.sleep(30, { signal: undefined }),
     ]);
     expect(results).toEqual([undefined, undefined, undefined]);
   });
 
   it('[new] sleep(0) resolves on the next timer turn and not synchronously', async () => {
     const controller = abortController();
-    const pending = REAL_CLOCK.sleep(0, { signal: controller.signal });
+    const pending = realClock.sleep(0, { signal: controller.signal });
     const state = observe(pending);
     expect(state().state).toBe('pending');
     await Promise.resolve();

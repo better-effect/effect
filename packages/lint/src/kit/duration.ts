@@ -26,7 +26,7 @@ function isSimpleOperand(type: string): boolean {
 export function formatNumber(value: number): string {
   const digits = String(value);
   return Number.isInteger(value) && value >= 1_000
-    ? digits.replace(/\B(?=(\d{3})+$)/g, '_')
+    ? digits.replaceAll(/\B(?=(\d{3})+$)/g, '_')
     : digits;
 }
 

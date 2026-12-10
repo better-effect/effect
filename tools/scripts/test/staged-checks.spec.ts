@@ -77,7 +77,7 @@ afterAll(() => {
 });
 
 function formatted(text: string): string {
-  return `${text.replace(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
+  return `${text.replaceAll(/[ \t]+$/gm, '').replace(/\n+$/, '')}\n`;
 }
 
 function done(status: number): ToolRun {

@@ -17,7 +17,7 @@ describe('core/transform', () => {
     { name: 'map', wrap: (source, f) => map(source, f) },
     { name: 'mapError', wrap: (source, f) => mapError(source, f) },
     { name: 'tap', wrap: (source, f) => tap(source, f) },
-    { name: 'orElse', wrap: (source, f) => orElse(source, f) },
+    { name: 'orElse', wrap: (source, f) => orElse(source, (v) => returns(f(v))) },
   ];
 
   for (const { name, wrap } of wraps) {
@@ -72,7 +72,7 @@ describe('core/transform', () => {
     },
     {
       name: 'orElse',
-      build: () => orElse(failsWith('e'), (): string => throwNow(boom)),
+      build: () => orElse(failsWith('e'), (): Op<never> => throwNow(boom)),
     },
   ];
   for (const row of throwingRows) {
@@ -94,7 +94,7 @@ describe('core/transform', () => {
     { name: 'tap', build: () => tap(returns(1), async () => await Promise.reject(boom)) },
     {
       name: 'orElse',
-      build: () => orElse(failsWith('e'), async () => await Promise.reject(boom)),
+      build: () => orElse(failsWith('e'), () => op('reject')(async () => Promise.reject(boom))),
     },
   ];
   for (const row of rejectedRows) {
@@ -131,7 +131,7 @@ describe('core/transform', () => {
           controller.abort('stop');
           return e;
         });
-        wrapped = orElse(inner, spyFn.fn);
+        wrapped = orElse(inner, (v) => returns(spyFn.fn(v)));
       } else {
         const inner = map(returns(1), (n) => {
           controller.abort('stop');
@@ -170,7 +170,7 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-90] a handler throw is a defect, so outer handlers are not reached', async () => {
     const t = new Error('T');
-    const spyOuter = spy<[unknown], string>(() => 'outer');
+    const spyOuter = spy<[unknown], Op<string>>(() => returns('outer'));
     const outcome = await settledPlain(
       orElse(
         orElse(failsWith('e'), (): never => throwNow(t)),
