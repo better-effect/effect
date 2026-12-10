@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 99 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 106 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -22,6 +22,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: move the call into a file under `{{borders}}`, export the op from there and import it where it is used
 - `airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}
   - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
+
+## await-thenable
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- An `await` is applied to a value that is not a promise (an op is a function)
+  - Fix: Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`
 
 ## consistent-type-assertions
 
@@ -674,6 +681,13 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - A test drops the result of `run` or `settle`
   - Fix: wrap the awaited call in `expectOk(...)`
 
+## no-implied-eval
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- A string is passed where a function is expected, so it is run as code
+  - Fix: Pass a function instead of a string
+
 ## no-instanceof-failure
 
 Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
@@ -1027,6 +1041,20 @@ Severity: error. Autofix: none. Presets: none.
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property
 
+## only-throw-error
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- A value that is not an `Error` is thrown, so `recover` cannot match it by `name`
+  - Fix: Throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one
+
+## prefer-promise-reject-errors
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`
+  - Fix: Pass an `Error` to `reject`
+
 ## preserve-caught-error
 
 Severity: warn. Autofix: none. Presets: strict. A configured third-party rule.
@@ -1057,6 +1085,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - A resource, lease or permit is bound with `const`, so it is never released
   - Fix: Use `await using x = ...` (resource, lease) or `using x = ...` (permit)
 
+## return-await
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- A promise is returned without `await` inside `try`, so the `catch` never sees its rejection
+  - Fix: Await the promise inside `try`, and return it without `await` elsewhere
+
 ## suggest-extract
 
 Severity: warn. Autofix: none. Presets: strict.
@@ -1065,6 +1100,13 @@ Severity: warn. Autofix: none. Presets: strict.
   - Fix: move it into a named policy in `policies.ts` and use that policy
 - The library call `{{callee}}` appears {{count}} times outside an airlock
   - Fix: create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted
+
+## switch-exhaustiveness-check
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- A `switch` over a union has no case for one member, so a new failure falls through
+  - Fix: Add the missing case, or end with `default: return x satisfies never;`
 
 ## unwrap-at-edges
 
@@ -1078,3 +1120,10 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: make `{{config}}` valid JSON (comments are allowed) or name the border folder in the `airlockDirs` option of this rule
 - This `unwrap` wraps `await run(...)` inside an op
   - Fix: write `await use(sub)` instead
+
+## use-unknown-in-catch-callback-variable
+
+Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+
+- The parameter of a `.catch` callback is typed `any`, so nothing forces a check before it is used
+  - Fix: Write the parameter as `(error: unknown)` and narrow it by `name`
