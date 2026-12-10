@@ -33,6 +33,10 @@ function vocabularyText(entry: Readonly<Record<string, unknown>> = {}): string {
   });
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
 function writeUnder(root: string, relative: string, content: string): void {
   const file = path.join(root, relative);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -126,8 +130,15 @@ describe('vocabulary check edges', () => {
   it('[V-40] tools:test and tools:vocabulary build core before they run (valid)', () => {
     const read = parseJsonSync(readFileSync(PROJECT_FILE, 'utf8'), 'project.json');
     expect(read.kind).toBe('ok');
-    const project = read.kind === 'ok' ? read.value : undefined;
-    expect(project).toHaveProperty('targets.test.dependsOn', CORE_BUILD);
-    expect(project).toHaveProperty('targets.vocabulary.dependsOn', CORE_BUILD);
+    const project: Readonly<Record<string, unknown>> =
+      read.kind === 'ok' && isRecord(read.value) ? read.value : {};
+    const targets: Readonly<Record<string, unknown>> = isRecord(project['targets'])
+      ? project['targets']
+      : {};
+    const groups = Object.keys(targets).filter((name) => name.startsWith('test-'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const name of [...groups, 'vocabulary']) {
+      expect(targets[name]).toHaveProperty('dependsOn', CORE_BUILD);
+    }
   });
 });
