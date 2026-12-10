@@ -97,7 +97,7 @@ function runOf(lines: readonly string[]): string {
   return found.nested
     .map((line) => line.trim())
     .join(separator)
-    .replace(/\s*\\\n/g, ' ');
+    .replaceAll(/\s*\\\n/g, ' ');
 }
 
 function isUnconditional(lines: readonly string[]): boolean {

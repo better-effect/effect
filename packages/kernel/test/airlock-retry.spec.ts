@@ -21,14 +21,15 @@ class Throttled extends NamedError('Throttled')<{ cause: unknown; retryAfter: nu
 
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
-const LATER_ANSWERS: ReadonlyArray<readonly [string, (answer: boolean) => PromiseLike<boolean>]> = [
+const LATER_ANSWERS: readonly (readonly [string, (answer: boolean) => PromiseLike<boolean>])[] = [
   ['a promise', async (answer) => Promise.resolve(answer)],
   ['a thenable that is no promise', thenableOf],
 ];
 
-const TAG_OPTIONS: ReadonlyArray<
-  readonly [string, 'QueryFailed' | readonly ('QueryFailed' | 'Refused')[]]
-> = [
+const TAG_OPTIONS: readonly (readonly [
+  string,
+  'QueryFailed' | readonly ('QueryFailed' | 'Refused')[],
+])[] = [
   ["'QueryFailed'", 'QueryFailed'],
   ["['QueryFailed', 'Refused']", ['QueryFailed', 'Refused']],
 ];
@@ -224,9 +225,9 @@ describe('core/airlock-retry: policy fields', () => {
     expect(records.map((record) => record.startedAt)).toEqual([500, 500, 500]);
     expect(records.map((record) => record.elapsed)).toEqual([0, 10, 30]);
     expect(records.map((record) => record.random)).toEqual([0.5, 0.5, 0.5]);
-    records.forEach((record, index) => {
+    for (const [index, record] of records.entries()) {
       expect(record.error).toBe(made[index]);
-    });
+    }
   });
 
   for (const { times, failing, calls, ok } of COUNTED_POLICIES) {

@@ -1,17 +1,16 @@
-import { unreachable } from '@better-effect/kernel';
+import { settleSync, unreachable } from '@better-effect/kernel';
 import type { Context, Node } from '@oxlint/plugins';
 import type { Node as TsNode, Program as TsProgram, TypeChecker } from 'typescript';
-import { readTypeScript } from '../airlocks/typescript-api.ts';
 import { isRecord } from './ast.ts';
 
 export interface TypedServices {
   readonly program: TsProgram;
   readonly checker: TypeChecker;
-  toTsNode(node: Node): TsNode;
+  toTsNode: (node: Node) => TsNode;
 }
 
 interface NodeMap {
-  get(node: Node): TsNode | undefined;
+  get: (node: Node) => TsNode | undefined;
 }
 
 function isNodeMap(value: unknown): value is NodeMap {
@@ -40,5 +39,6 @@ function typedServicesOf(context: Context): TypedServices | undefined {
 }
 
 export function getTypedServices(context: Context): TypedServices | undefined {
-  return readTypeScript(() => typedServicesOf(context));
+  const read = settleSync(() => typedServicesOf(context));
+  return read.kind === 'ok' ? read.value : undefined;
 }

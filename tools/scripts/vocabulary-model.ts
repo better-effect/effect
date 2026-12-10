@@ -1,5 +1,4 @@
-import { NamedError, err } from '@better-effect/core';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { NamedError, panic } from '@better-effect/core';
 export { isRecord } from '@better-effect/kernel/guards';
 
 export type ScopeKind = 'export' | 'class' | 'member' | 'param' | 'literal' | 'subpath';
@@ -88,7 +87,7 @@ export const DEFAULT_WHERE: readonly Scope[] = [
 
 export const EXCLUDED_DOCS: readonly string[] = ['docs/naming-audit/**'];
 
-export const DECISION_ID: RegExp = /^(DL-\d+|Q\d+[a-z]?)$/u;
+export const DECISION_ID = /^(DL-\d+|Q\d+[a-z]?)$/u;
 
 export const SCOPE_KINDS: readonly ScopeKind[] = [
   'export',
@@ -105,12 +104,12 @@ export const G4_SETTINGS: readonly string[] = ['pending', 'active'];
 
 export const G4_ISSUE = '#829';
 
-export const SURFACE_SOURCE: RegExp = /^packages\/[^/]+\/src\//u;
+export const SURFACE_SOURCE = /^packages\/[^/]+\/src\//u;
 
 export class VocabularyError extends NamedError('VocabularyError')<{ readonly message: string }> {}
 
 export type Json = Readonly<Record<string, unknown>>;
 
 export function fail(message: string): never {
-  return valueOrThrow(err(new VocabularyError({ message })));
+  return panic(new VocabularyError({ message }));
 }

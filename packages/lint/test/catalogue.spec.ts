@@ -139,7 +139,7 @@ describe('catalogue and the registered rules', () => {
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
 
-  it('[catalogue] every built borrowed row has its third-party id in borrowed.recommended or borrowed.typed', () => {
+  it('[catalogue] every built borrowed row with a user preset has its third-party id in borrowed.recommended or borrowed.typed', () => {
     const lists: Readonly<Record<string, readonly { readonly id: string }[] | undefined>> = {
       ...borrowed,
     };
@@ -150,17 +150,25 @@ describe('catalogue and the registered rules', () => {
       (row) => row.kind === 'borrowed' && row.status === 'built',
     );
     expect(builtBorrowed.map((row) => row.id).toSorted()).toStrictEqual([
+      'await-thenable',
+      'consistent-type-assertions',
       'consistent-type-imports',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
       'no-floating-promises',
+      'no-implied-eval',
       'no-misused-promises',
       'no-namespace',
       'no-new-func',
       'no-promise-executor-return',
       'no-unsafe-finally',
+      'only-throw-error',
+      'prefer-promise-reject-errors',
       'preserve-caught-error',
+      'return-await',
+      'switch-exhaustiveness-check',
+      'use-unknown-in-catch-callback-variable',
     ]);
     const CORE_IDS: ReadonlySet<string> = new Set([
       'no-async-promise-executor',
@@ -173,7 +181,9 @@ describe('catalogue and the registered rules', () => {
     ]);
     const thirdPartyId = (id: string): string =>
       CORE_IDS.has(id) ? id : `@typescript-eslint/${id}`;
-    for (const row of builtBorrowed) expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
+    for (const row of builtBorrowed.filter((candidate) => candidate.presets.length > 0)) {
+      expect(listed.has(thirdPartyId(row.id)), row.id).toBe(true);
+    }
   });
 
   it('[catalogue] meta messages of a registered rule equal messagesOf (drift)', () => {

@@ -232,7 +232,10 @@ const countsLine = (
 const listOrDash = (items: readonly string[]): string =>
   items.length === 0 ? '-' : items.join(', ');
 
-type SiteEntry = { readonly file: string; readonly site: SiteRecord };
+interface SiteEntry {
+  readonly file: string;
+  readonly site: SiteRecord;
+}
 
 function polishLines(report: MigrationReport): string[] {
   const { polish } = report;
@@ -342,7 +345,7 @@ function markLines({ idempotentMarks }: MigrationReport): string[] {
       ? ['-']
       : idempotentMarks.map(
           (mark) =>
-            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replace(/\s+/gu, ' ')}\``,
+            `- ${mark.file}:${String(mark.line)} ${mark.op} · was \`${mark.oldRetry.replaceAll(/\s+/gu, ' ')}\``,
         )),
     '',
   ];

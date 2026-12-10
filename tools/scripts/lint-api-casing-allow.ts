@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFile } from './airlocks/casing-allow-io.ts';
+import { readJsonFileSync } from './airlocks/script-io.ts';
 import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
@@ -66,12 +66,19 @@ function appendEntry(
 export function readExceptions(root: string): Result<readonly CasingException[], CasingAllowError> {
   const file = path.join(root, CASING_ALLOW_FILE);
   if (!existsSync(file)) return ok([]);
-  const list = readJsonFile(file);
+  const list = readJsonFileSync(file, CASING_ALLOW_FILE);
+  if (list.kind === 'failure') {
+    return err(new CasingAllowError({ message: `${CASING_ALLOW_FILE} cannot be read as JSON` }));
+  }
   if (list.kind !== 'ok') return list;
   if (!Array.isArray(list.value)) {
     return err(new CasingAllowError({ message: `${CASING_ALLOW_FILE} holds no array` }));
   }
-  const empty: Result<readonly CasingException[], CasingAllowError> = ok([]);
   const entries: readonly unknown[] = list.value;
-  return entries.reduce(appendEntry, empty);
+  let collected: Result<readonly CasingException[], CasingAllowError> = ok([]);
+  for (const [index, value] of entries.entries()) {
+    collected = appendEntry(collected, value, index);
+    if (collected.kind !== 'ok') return collected;
+  }
+  return collected;
 }

@@ -158,8 +158,8 @@ function startWithoutProcess(): void {
   try {
     runMain(instantOp);
     writeSync(1, `${JSON.stringify({ event: 'started' })}\n`);
-  } catch (thrown) {
-    writeSync(1, `${JSON.stringify({ event: 'threw', name: nameOf(thrown) })}\n`);
+  } catch (error) {
+    writeSync(1, `${JSON.stringify({ event: 'threw', name: nameOf(error) })}\n`);
   } finally {
     Reflect.set(globalThis, 'process', host);
   }
@@ -169,8 +169,8 @@ function startInvalidTimeout(argument: string): void {
   try {
     runMain(instantOp, { exitTimeout: numberOf(argument) });
     emit({ event: 'started' });
-  } catch (thrown) {
-    emit({ event: 'threw', name: nameOf(thrown), listeners: listeners() });
+  } catch (error) {
+    emit({ event: 'threw', name: nameOf(error), listeners: listeners() });
   }
 }
 

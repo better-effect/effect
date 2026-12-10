@@ -102,12 +102,14 @@ export function failingWritePorts(shouldFail: (path: string) => boolean): Ports 
       shouldFail(path)
         ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.writeText(path, content),
-    createText: async (path, content) =>
-      shouldFail(path)
-        ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
-        : nodeFs.createText === undefined
-          ? nodeFs.writeText(path, content)
-          : nodeFs.createText(path, content),
+    createText: async (path, content) => {
+      if (shouldFail(path)) {
+        return Promise.reject(new FixtureError({ message: `disk full: ${path}` }));
+      }
+      return nodeFs.createText === undefined
+        ? nodeFs.writeText(path, content)
+        : nodeFs.createText(path, content);
+    },
     rename: async (from, to) =>
       shouldFail(to)
         ? Promise.reject(new FixtureError({ message: `rename failed: ${to}` }))
@@ -124,7 +126,7 @@ export async function projectInfo(
     JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
   );
   const packageJson: Readonly<Record<string, unknown>> =
-    read.ok && isRecord(read.value) ? read.value : {};
+    read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',

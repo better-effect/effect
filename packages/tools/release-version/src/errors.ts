@@ -21,7 +21,3 @@ export function fail(message: string, cause?: unknown): Step<never> {
       : new ReleaseVersionError({ message, cause }),
   );
 }
-
-export function thrownOf(outcome: Exclude<Step<unknown>, { readonly kind: 'ok' }>): unknown {
-  return outcome.kind === 'failure' ? outcome.error : outcome.defect;
-}

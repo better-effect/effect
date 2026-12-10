@@ -160,6 +160,10 @@ runRuleCases(
         name: '[no-floating-op] [regression] values that are awaited, bound, returned, tested, chained or foreign are not claimed: a `use` from react',
         code: FOREIGN_USE,
       },
+      {
+        name: '[no-floating-op] the statement form of the shadowed builder is claimed nowhere',
+        code: SHADOWED_BUILDER_STATEMENT,
+      },
     ],
     invalid: [
       {
@@ -199,12 +203,6 @@ runRuleCases(
         name: '[no-floating-op] a class static block never gets `await`: the plain statement',
         code: STATIC_BLOCK_PLAIN,
         errors: [reportAt('floatingCall', 15, 7)],
-        output: null,
-      },
-      {
-        name: '[no-floating-op] [regression] the statement form of the shadowed builder keeps only its plain report',
-        code: SHADOWED_BUILDER_STATEMENT,
-        errors: [reportAt('floatingOp', 14, 5)],
         output: null,
       },
       {

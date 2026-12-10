@@ -50,7 +50,7 @@ function sleeping(ms: number): Op<string> {
 
 interface Waiting {
   readonly target: Op<never>;
-  isAborted(): boolean;
+  isAborted: () => boolean;
 }
 
 function waitingForAbort(): Waiting {

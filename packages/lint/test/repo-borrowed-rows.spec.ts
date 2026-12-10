@@ -1,9 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
+import { gateBlocks } from '../src/repo/repo-configs.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
+import { effectiveRules } from './support/effective-rules.ts';
 
+const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
+const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
+const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
+const REQUIRE_AWAIT = '@typescript-eslint/require-await';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
+const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
@@ -21,6 +28,12 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
+const EVERY_TS: readonly string[] = ['**/*.ts'];
+const OUTCOME_LOSS_RULES: readonly string[] = [
+  'no-unsafe-finally',
+  'no-promise-executor-return',
+  'preserve-caught-error',
+];
 const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-empty', [{ allowEmptyCatch: false }]],
   ['consistent-type-imports', [{ prefer: 'type-imports', fixStyle: 'separate-type-imports' }]],
@@ -46,6 +59,14 @@ const ROOT_OFF_RULES: readonly string[] = [
   'no-promise-all-in-op',
   'no-shared-op-state',
   'no-underscore-tag',
+];
+const ONE_WAY_TYPE_RULES: readonly (readonly [string, readonly unknown[]])[] = [
+  ['@typescript-eslint/array-type', [{ default: 'array' }]],
+  ['@typescript-eslint/consistent-type-definitions', ['interface']],
+  ['@typescript-eslint/consistent-indexed-object-style', ['record']],
+  ['@typescript-eslint/no-inferrable-types', [{ ignoreParameters: true }]],
+  ['@typescript-eslint/explicit-member-accessibility', [{ accessibility: 'no-public' }]],
+  ['@typescript-eslint/class-literal-property-style', ['fields']],
 ];
 const rowOf = (id: string): RuleRow | undefined =>
   [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
@@ -104,5 +125,109 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         id,
       ).toStrictEqual([]);
     }
+  });
+
+  it('[BR-6] method-signature-style is off for exactly the three files of DL-384, each with its removal issue', () => {
+    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
+    expect(found).toMatchObject([
+      { gate: 'root', level: 'error', options: ['property'] },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
+        reason: 'temporary until #2286 (DL-384)',
+      },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/wire/src/wire.ts'],
+        reason: 'temporary until #2400 (DL-384)',
+      },
+    ]);
+    expect(found).toHaveLength(3);
+  });
+
+  it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
+    for (const id of OUTCOME_LOSS_RULES) {
+      const found = rowOf(id);
+      expect(found?.host, id).toStrictEqual(['eslint']);
+      expect(found?.internal, id).toMatchObject([
+        { gate: 'root', level: 'error', files: EVERY_TS },
+        { gate: 'changed', level: 'error' },
+      ]);
+    }
+  });
+
+  it('[BR-7] [regression] dot-notation is an eslint row with a root error and a changed error', () => {
+    const found = rowOf(DOT_NOTATION);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error' },
+      { gate: 'changed', level: 'error' },
+    ]);
+    expect(found?.internal).toHaveLength(2);
+  });
+
+  it('[BR-8] each of the six one-way type rules is an eslint-only row with one root setting', () => {
+    for (const [id, options] of ONE_WAY_TYPE_RULES) {
+      const found = rowOf(id);
+      expect(found?.host, id).toStrictEqual(['eslint']);
+      expect(found?.internal, id).toMatchObject([{ gate: 'root', level: 'error', options }]);
+      expect(found?.internal, id).toHaveLength(1);
+    }
+  });
+
+  it('[BR-9] the generated eslint root blocks turn the six rules on and no oxlint block names them', () => {
+    const eslint = gateBlocks('eslint', 'root', []).flatMap((block) => Object.entries(block.rules));
+    const oxlint = new Set(
+      gateBlocks('oxlint', 'root', []).flatMap((block) => Object.keys(block.rules)),
+    );
+    for (const [id, options] of ONE_WAY_TYPE_RULES) {
+      expect(eslint.find(([name]) => name === id)?.[1], id).toStrictEqual(['error', ...options]);
+      expect(oxlint.has(id), id).toBe(false);
+      expect(oxlint.has(id.replace('@typescript-eslint/', 'typescript/')), id).toBe(false);
+    }
+  });
+
+  it('[BR-1496-1] no-restricted-syntax is an ESLint row with one setting at error and no setting that is off', () => {
+    const found = rowOf(NO_RESTRICTED_SYNTAX);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal).toHaveLength(1);
+    expect(found?.internal.filter((setting) => setting.level === 'off')).toStrictEqual([]);
+    expect(found?.internal[0]).toMatchObject({ gate: 'root', level: 'error' });
+  });
+
+  it('[BR-1496-2] [regression] require-await is off for the unreachable spec only, in one root setting', () => {
+    const found = rowOf(REQUIRE_AWAIT)?.internal;
+    expect(found).toMatchObject([
+      { gate: 'root', level: 'off', files: ['packages/core/test/unreachable.spec.ts'] },
+    ]);
+    expect(found).toHaveLength(1);
+  });
+
+  it('[BR-1496-3] the unreachable spec gets the same no-restricted-syntax entry as its sibling and differs only in require-await', async () => {
+    const target = await effectiveRules('eslint', UNREACHABLE_SPEC_FILE);
+    const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
+    expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);
+    const differing = [...new Set([...Object.keys(target), ...Object.keys(sibling)])]
+      .filter((name) => JSON.stringify(target[name]) !== JSON.stringify(sibling[name]))
+      .toSorted();
+    expect(differing).toStrictEqual([REQUIRE_AWAIT]);
+    expect(target[REQUIRE_AWAIT]).toBeUndefined();
+    expect(sibling[REQUIRE_AWAIT]).toBeDefined();
+  });
+
+  it('[BR-1496-4] [regression] oxlint resolves the same rules for the unreachable spec as for its sibling', async () => {
+    const target = await effectiveRules('oxlint', UNREACHABLE_SPEC_FILE);
+    const sibling = await effectiveRules('oxlint', SIBLING_SPEC_FILE);
+    expect(target).toStrictEqual(sibling);
+    expect(Object.keys(target).length).toBeGreaterThan(0);
+  });
+
+  it('[BR-1496-5] [regression] the sibling resolves a no-restricted-syntax entry, so two missing entries cannot pass', async () => {
+    const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
+    const entry = sibling[NO_RESTRICTED_SYNTAX];
+    expect(Array.isArray(entry)).toBe(true);
+    expect(Array.isArray(entry) ? entry[0] : undefined).toBe('error');
   });
 });

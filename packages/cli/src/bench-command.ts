@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
@@ -25,7 +26,11 @@ export type ParsedBenchArgs =
 const RUNS_MESSAGE = 'Option --runs needs a whole number of at least 1.';
 const ENTRY_MESSAGE = 'Option --entry needs a source file path, for example --entry src/app.ts.';
 
-type ArgState = { runs: number; gate: boolean; entry: string | undefined };
+interface ArgState {
+  runs: number;
+  gate: boolean;
+  entry: string | undefined;
+}
 
 function readBenchArg(
   args: readonly string[],
@@ -101,14 +106,14 @@ export async function runBenchCommand(args: readonly string[], io: Io): Promise<
     return ExitCode.USAGE;
   }
   const entries = await attempt(async () => resolveBenchEntries(io.cwd, parsed.options.entry, io));
-  if (!entries.ok) return reportFailure(entries.error, io);
+  if (entries.kind !== 'ok') return reportFailure(causeOf(entries), io);
   const before = await attempt(async () => addBeforeWorktree(io.cwd, io));
-  if (!before.ok) return reportFailure(before.error, io);
+  if (before.kind !== 'ok') return reportFailure(causeOf(before), io);
   try {
     const measured = await attempt(async () =>
       measureAgainst(before.value, parsed.options, entries.value, io),
     );
-    return measured.ok ? measured.value : reportFailure(measured.error, io);
+    return measured.kind === 'ok' ? measured.value : reportFailure(causeOf(measured), io);
   } finally {
     await removeWorktree(io.cwd, before.value.root, io);
   }

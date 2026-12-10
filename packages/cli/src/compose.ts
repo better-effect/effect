@@ -116,7 +116,9 @@ interface ComposeAccumulator {
   readonly fallbacks: ComposeFallback[];
 }
 
-type Unusable = { readonly fallback: Omit<ComposeFallback, 'entry'> | undefined };
+interface Unusable {
+  readonly fallback: Omit<ComposeFallback, 'entry'> | undefined;
+}
 
 const LAMBDA_NOT_REWIRED =
   '`handler` is not a function that runs `provide(op(event), ...)` over the wired app; it keeps its hand-written run';

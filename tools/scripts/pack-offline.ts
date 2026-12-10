@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
@@ -69,7 +69,7 @@ function hasSourceCondition(value: unknown): boolean {
 }
 
 function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.+');
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.+');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -127,9 +127,14 @@ export interface SumEntry {
   readonly sha256: string;
 }
 
+function byName(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 export function formatSums(entries: readonly SumEntry[]): string {
   return [...entries]
-    .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .toSorted((a, b) => byName(a.file, b.file))
     .map((entry) => `${entry.sha256}  ${entry.file}\n`)
     .join('');
 }
@@ -252,7 +257,7 @@ async function packAll(
   for (const pkg of packages) {
     const result = await packOne(pkg, out);
     if (result.kind !== 'ok') return result;
-    clean = clean && result.value.clean;
+    clean &&= result.value.clean;
     sums.push(result.value.sum);
   }
   return ok({ sums, clean });
@@ -278,7 +283,7 @@ const program = (args: readonly string[], cwd: string): Op<number, PackFailure> 
   op<{ errors: PackFailure }>('pack-offline')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
