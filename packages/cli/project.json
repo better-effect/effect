@@ -19,7 +19,12 @@
         "command": "rstest run",
         "cwd": "{projectRoot}"
       },
-      "inputs": ["default", "^production", "{workspaceRoot}/.jscpd.json"]
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*"
+      ]
     },
     "lint": {
       "executor": "nx:run-commands",
