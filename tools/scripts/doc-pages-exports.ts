@@ -29,7 +29,7 @@ const NODE_MODULES = 'node_modules';
 const POSIX_SEPARATOR = '/';
 const FIRST_LINE = 1;
 
-class EntryReadError extends NamedError('EntryReadError')<{ readonly message: string }> {}
+export class EntryReadError extends NamedError('EntryReadError')<{ readonly message: string }> {}
 
 interface Located {
   readonly file: string;

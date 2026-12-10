@@ -1,5 +1,38 @@
-import { notImplemented } from '@better-effect/kernel';
-import type { PageProblem } from './doc-pages-model.ts';
+import path from 'node:path';
+import { argv } from 'node:process';
+import { panic } from '@better-effect/core';
+import type { SyncResult } from '@better-effect/core';
+import {
+  listFolder,
+  makeFolder,
+  readEntry,
+  readText,
+  readTitle,
+  realPathOf,
+  removeFile,
+  statEntry,
+  writeText,
+} from './airlocks/doc-pages-io.ts';
+import { readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { DOCS_FOLDER, EXAMPLES_HEADING, PAGE_SUFFIX } from './doc-pages-model.ts';
+import type { Page, PageProblem } from './doc-pages-model.ts';
+import {
+  buildPages,
+  examplesOf,
+  generatedPartOf,
+  isInsideFolder,
+  isPlaceholderExamples,
+  namesOnPage,
+  renderPage,
+} from './doc-pages-render.ts';
+
+export const USAGE = 'usage: doc-pages.ts [--check] --package <folder> [--package <folder>]...';
+export const CHECK_OPTION = '--check';
+export const PACKAGE_OPTION = '--package';
+export const PACKAGES_FOLDER = 'packages';
+export const OK_EXIT = 0;
+export const PROBLEM_EXIT = 1;
+export const USAGE_EXIT = 2;
 
 export interface PageWrite {
   readonly file: string;
@@ -13,15 +46,337 @@ export interface PackagePlan {
   readonly problems: readonly PageProblem[];
 }
 
-export const planPages: (root: string, packageDirs: readonly string[]) => readonly PackagePlan[] =
-  notImplemented;
+type Read<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly problems: readonly PageProblem[] };
 
-export const generatePages: (
+interface Moves {
+  readonly carried: ReadonlyMap<string, string>;
+  readonly taken: ReadonlySet<string>;
+  readonly problems: readonly PageProblem[];
+}
+
+interface Options {
+  readonly check: boolean;
+  readonly folders: readonly string[];
+}
+
+const good = <T>(value: T): Read<T> => ({ ok: true, value });
+const bad = (problems: readonly PageProblem[]): Read<never> => ({ ok: false, problems });
+const failure = (message: string): PageProblem => ({ message, failing: true });
+const notice = (message: string): PageProblem => ({ message, failing: false });
+
+function settle<T>(result: SyncResult<T, PageProblem>): Read<T> {
+  switch (result.kind) {
+    case 'ok':
+      return good(result.value);
+    case 'failure':
+      return bad([result.error]);
+    case 'defect':
+      return panic(result.defect);
+    default:
+      return result satisfies never;
+  }
+}
+
+function refusal(folder: string, shown: string): Read<never> {
+  return bad([
+    failure(
+      `${folder}: ${shown} is not a plain file or folder inside ${PACKAGES_FOLDER}/${folder}/${DOCS_FOLDER}`,
+    ),
+  ]);
+}
+
+function realPackageOf(root: string, folder: string, dir: string): Read<string> {
+  const realRoot = settle(realPathOf(folder, root));
+  const real = settle(realPathOf(folder, dir));
+  if (!realRoot.ok) return realRoot;
+  if (!real.ok) return real;
+  return real.value === path.join(realRoot.value, PACKAGES_FOLDER, folder)
+    ? real
+    : refusal(folder, `${PACKAGES_FOLDER}/${folder}`);
+}
+
+function hasDocsFolder(folder: string, realPackage: string, docs: string): Read<boolean> {
+  const stat = settle(statEntry(folder, docs));
+  if (!stat.ok) return stat;
+  if (stat.value === undefined) return good(false);
+  const shown = `${PACKAGES_FOLDER}/${folder}/${DOCS_FOLDER}`;
+  if (stat.value.kind !== 'folder') return refusal(folder, shown);
+  const real = settle(realPathOf(folder, docs));
+  if (!real.ok) return real;
+  return real.value === path.join(realPackage, DOCS_FOLDER) ? good(true) : refusal(folder, shown);
+}
+
+function plainPages(folder: string, docs: string): Read<readonly string[]> {
+  const listed = settle(listFolder(folder, docs));
+  if (!listed.ok) return listed;
+  const names = listed.value.filter((name) => name.endsWith(PAGE_SUFFIX));
+  for (const name of names) {
+    const stat = settle(statEntry(folder, path.join(docs, name)));
+    if (!stat.ok) return stat;
+    if (stat.value?.kind !== 'file' || stat.value.links !== 1) {
+      return refusal(folder, `${PACKAGES_FOLDER}/${folder}/${DOCS_FOLDER}/${name}`);
+    }
+  }
+  return good(names);
+}
+
+function textsOf(
+  folder: string,
+  docs: string,
+  names: readonly string[],
+): Read<ReadonlyMap<string, string>> {
+  const texts = new Map<string, string>();
+  for (const name of names) {
+    const text = settle(readText(folder, path.join(docs, name)));
+    if (!text.ok) return text;
+    texts.set(name, text.value);
+  }
+  return good(texts);
+}
+
+function existingPages(
+  root: string,
+  folder: string,
+  dir: string,
+): Read<ReadonlyMap<string, string>> {
+  const docs = path.join(dir, DOCS_FOLDER);
+  const real = realPackageOf(root, folder, dir);
+  if (!real.ok) return real;
+  const exists = hasDocsFolder(folder, real.value, docs);
+  if (!exists.ok) return exists;
+  if (!exists.value) return good(new Map());
+  const names = plainPages(folder, docs);
+  return names.ok ? textsOf(folder, docs, names.value) : names;
+}
+
+function pagesOfEntry(folder: string, dir: string): Read<readonly Page[]> {
+  const entry = resolveMainEntry(dir, '.');
+  if (entry.file === undefined) return bad([failure(`${folder}: ${entry.absent ?? ''}`)]);
+  const read = settle(readEntry(dir, entry.file));
+  if (!read.ok) return read;
+  const set = buildPages(read.value.specs);
+  const problems = [...read.value.problems, ...set.problems].map((message) =>
+    failure(`${folder}: ${message}`),
+  );
+  return problems.length > 0 ? bad(problems) : good(set.pages);
+}
+
+function titleProblem(folder: string, page: Page, text: string): readonly PageProblem[] {
+  const found = settle(readTitle(folder, page.fileName, text));
+  if (!found.ok) return found.problems;
+  return found.value.toLowerCase() === page.title.toLowerCase()
+    ? []
+    : [
+        failure(
+          `${folder}: ${DOCS_FOLDER}/${page.fileName} is titled ${found.value}, not ${page.title}; rename one of the pages`,
+        ),
+      ];
+}
+
+function placementProblems(
+  folder: string,
+  docs: string,
+  pages: readonly Page[],
+  texts: ReadonlyMap<string, string>,
+): readonly PageProblem[] {
+  return pages.flatMap((page) => {
+    if (!isInsideFolder(docs, path.join(docs, page.fileName))) {
+      return [failure(`${folder}: ${page.fileName} is not a file directly inside ${DOCS_FOLDER}`)];
+    }
+    const text = texts.get(page.fileName);
+    return text === undefined ? [] : titleProblem(folder, page, text);
+  });
+}
+
+function hasSamples(text: string | undefined): boolean {
+  const examples = text === undefined ? undefined : examplesOf(text);
+  return examples === undefined || !isPlaceholderExamples(examples);
+}
+
+function namesPage(text: string | undefined, page: Page): boolean {
+  const names = text === undefined ? [] : namesOnPage(text);
+  return names.some((name) => page.specs.some((spec) => spec.name === name));
+}
+
+function movesOf(
+  folder: string,
+  pages: readonly Page[],
+  texts: ReadonlyMap<string, string>,
+  orphans: readonly string[],
+): Moves {
+  const carried = new Map<string, string>();
+  const taken = new Set<string>();
+  const problems: PageProblem[] = [];
+  for (const page of pages.filter((candidate) => !texts.has(candidate.fileName))) {
+    const former = orphans.filter(
+      (file) => !taken.has(file) && hasSamples(texts.get(file)) && namesPage(texts.get(file), page),
+    );
+    const [only] = former;
+    if (former.length > 1) {
+      const files = former.map((file) => `${DOCS_FOLDER}/${file}`).join(' and ');
+      problems.push(failure(`${folder}: ${files} both hold samples for ${page.title}; keep one`));
+    } else if (only !== undefined) {
+      carried.set(page.fileName, examplesOf(texts.get(only) ?? '') ?? '');
+      taken.add(only);
+    }
+  }
+  return { carried, taken, problems };
+}
+
+function writesOf(
+  folder: string,
+  docs: string,
+  pages: readonly Page[],
+  texts: ReadonlyMap<string, string>,
+  carried: ReadonlyMap<string, string>,
+): { readonly writes: readonly PageWrite[]; readonly problems: readonly PageProblem[] } {
+  const writes: PageWrite[] = [];
+  const problems: PageProblem[] = [];
+  for (const page of pages) {
+    const rendered = renderPage(page);
+    const current = texts.get(page.fileName);
+    const examples =
+      current === undefined
+        ? (carried.get(page.fileName) ?? examplesOf(rendered))
+        : examplesOf(current);
+    const head = generatedPartOf(rendered);
+    const text = head === undefined || examples === undefined ? undefined : head + examples;
+    if (text === undefined) {
+      problems.push(
+        failure(`${folder}: ${DOCS_FOLDER}/${page.fileName} has no ${EXAMPLES_HEADING} heading`),
+      );
+    } else if (text !== current) {
+      writes.push({ file: path.join(docs, page.fileName), text });
+    }
+  }
+  return { writes, problems };
+}
+
+function stopped(folder: string, problems: readonly PageProblem[]): PackagePlan {
+  return { packageDir: folder, writes: [], deletes: [], problems };
+}
+
+function planFrom(
+  folder: string,
+  docs: string,
+  pages: readonly Page[],
+  texts: ReadonlyMap<string, string>,
+): PackagePlan {
+  const destinations = new Set(pages.map((page) => page.fileName));
+  const orphans = [...texts.keys()].filter((name) => !destinations.has(name)).toSorted();
+  const moves = movesOf(folder, pages, texts, orphans);
+  const written = writesOf(folder, docs, pages, texts, moves.carried);
+  const kept = orphans.filter((file) => !moves.taken.has(file) && hasSamples(texts.get(file)));
+  const problems = [
+    ...placementProblems(folder, docs, pages, texts),
+    ...moves.problems,
+    ...written.problems,
+    ...kept.map((file) =>
+      notice(
+        `${folder}: ${DOCS_FOLDER}/${file} is orphaned and holds samples; move them to a page, then delete the file`,
+      ),
+    ),
+  ];
+  if (problems.some((problem) => problem.failing)) return stopped(folder, problems);
+  const deletes = orphans.filter((file) => !kept.includes(file));
+  return {
+    packageDir: folder,
+    writes: written.writes,
+    deletes: deletes.map((file) => path.join(docs, file)),
+    problems,
+  };
+}
+
+function planPackage(root: string, folder: string): PackagePlan {
+  const dir = path.join(root, PACKAGES_FOLDER, folder);
+  const texts = existingPages(root, folder, dir);
+  if (!texts.ok) return stopped(folder, texts.problems);
+  const pages = pagesOfEntry(folder, dir);
+  if (!pages.ok) return stopped(folder, pages.problems);
+  return planFrom(folder, path.join(dir, DOCS_FOLDER), pages.value, texts.value);
+}
+
+export function planPages(root: string, packageDirs: readonly string[]): readonly PackagePlan[] {
+  return packageDirs.map((folder) => planPackage(root, folder));
+}
+
+function applyPlans(plans: readonly PackagePlan[]): void {
+  for (const write of plans.flatMap((plan) => plan.writes)) {
+    makeFolder(path.dirname(write.file));
+    writeText(write.file, write.text);
+  }
+  for (const file of plans.flatMap((plan) => plan.deletes)) removeFile(file);
+}
+
+export function generatePages(
   root: string,
   packageDirs: readonly string[],
-) => readonly PageProblem[] = notImplemented;
+): readonly PageProblem[] {
+  const plans = planPages(root, packageDirs);
+  const problems = plans.flatMap((plan) => plan.problems);
+  if (!problems.some((problem) => problem.failing)) applyPlans(plans);
+  return problems;
+}
 
-export const checkPages: (root: string, packageDirs: readonly string[]) => readonly PageProblem[] =
-  notImplemented;
+function folderNames(root: string): readonly string[] {
+  return [...readPackages(root).values()].map((dir) => path.basename(dir)).toSorted();
+}
 
-export const main: (args: readonly string[], cwd: string) => number = notImplemented;
+function documentedFolders(root: string): readonly string[] {
+  return folderNames(root).filter((folder) => {
+    const stat = settle(statEntry(folder, path.join(root, PACKAGES_FOLDER, folder, DOCS_FOLDER)));
+    return !stat.ok || stat.value !== undefined;
+  });
+}
+
+function checkLines(plan: PackagePlan): readonly PageProblem[] {
+  const hint = `run pnpm nx run tools:doc-pages -- --package ${plan.packageDir}`;
+  const line = (file: string, state: string): PageProblem =>
+    notice(`${plan.packageDir}: ${DOCS_FOLDER}/${path.basename(file)} is ${state}; ${hint}`);
+  const written = plan.writes.map((write) => {
+    const stat = settle(statEntry(plan.packageDir, write.file));
+    return line(write.file, stat.ok && stat.value !== undefined ? 'stale' : 'missing');
+  });
+  return [...plan.problems, ...written, ...plan.deletes.map((file) => line(file, 'orphaned'))];
+}
+
+export function checkPages(root: string, packageDirs: readonly string[]): readonly PageProblem[] {
+  const folders = packageDirs.length === 0 ? documentedFolders(root) : packageDirs;
+  return planPages(root, folders).flatMap((plan) => checkLines(plan));
+}
+
+function parseArguments(args: readonly string[]): Options | undefined {
+  const folders: string[] = [];
+  let check = false;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    const value = args[index + 1];
+    if (arg === CHECK_OPTION) check = true;
+    else if (arg === PACKAGE_OPTION && value !== undefined && !value.startsWith('--')) {
+      folders.push(value);
+      index += 1;
+    } else return undefined;
+  }
+  return check || folders.length > 0 ? { check, folders } : undefined;
+}
+
+export function main(args: readonly string[], cwd: string): number {
+  const options = parseArguments(args);
+  const listed = folderNames(cwd);
+  if (options === undefined || options.folders.some((folder) => !listed.includes(folder))) {
+    console.error(USAGE);
+    return USAGE_EXIT;
+  }
+  const problems = options.check
+    ? checkPages(cwd, options.folders)
+    : generatePages(cwd, options.folders);
+  for (const problem of problems) console.error(problem.message);
+  console.log(`doc-pages: ${String(problems.length)} problems`);
+  return problems.length === 0 ? OK_EXIT : PROBLEM_EXIT;
+}
+
+if (argv[1] === import.meta.filename) {
+  process.exitCode = main(argv.slice(2), process.cwd());
+}
