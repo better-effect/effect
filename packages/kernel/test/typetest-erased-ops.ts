@@ -9,7 +9,7 @@ import {
 
 class Boom extends NamedError('Boom')<{ id: string }> {}
 interface Db {
-  get(id: string): string;
+  get: (id: string) => string;
 }
 type WaitUntil = NonNullable<RunContext['waitUntil']>;
 type WithDb = Op<number, Boom, { db: Db }>;

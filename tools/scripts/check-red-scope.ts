@@ -1,24 +1,23 @@
 import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { settleSync } from '@better-effect/kernel';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { getJson } from './airlocks/github-io.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
-import {
-  describeOutcome,
-  EXIT_ERROR,
-  knowsCommit,
-  mergeBase,
-  refuse,
-  runAsEntry,
-} from './frozen-history.ts';
+import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
+import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
+import type { Commit } from './red-scope-history.ts';
+import { approvedRedFiles, targetOf } from './red-scope-plan.ts';
+import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
 const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const GENERATED_ATTRIBUTE = 'linguist-generated';
@@ -29,10 +28,14 @@ const UNSPECIFIED_VALUES = new Set(['', 'set', 'unset', 'unspecified']);
 const USAGE =
   'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
 const HINT =
-  'A stub belongs in tools/scripts/*.ts or packages/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
+  'A stub belongs in tools/scripts/*.ts, packages/*/src or packages/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
 const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
+const GREEN_HEADING = 'RED scope (Q42, Q43): GREEN commits on the branch: ';
+const JSON_EXTENSION = '.json';
+const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
+const ALLOWED_HEADING = 'RED scope (DL-423): allowed by the approved red-files list of #';
 
 interface Attributes {
   readonly generated: boolean;
@@ -54,7 +57,7 @@ function parseBaseline(body: string): Result<string | undefined, GateFailure> {
 }
 
 function isSourcePath(file: string): boolean {
-  return /^packages\/[^/]+\/src\/.+\.ts$/u.test(file);
+  return /^packages\/(?:tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
 }
 
 function isToolScript(file: string): boolean {
@@ -134,6 +137,68 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
   return records;
 }
 
+function sameJson(before: unknown, after: unknown): boolean {
+  return JSON.stringify(before) === JSON.stringify(after);
+}
+
+function childrenOf(value: unknown): ReadonlyMap<string, unknown> | undefined {
+  if (Array.isArray(value))
+    return new Map(value.map((item: unknown, index) => [String(index), item]));
+  return isRecord(value) ? new Map(Object.entries(value)) : undefined;
+}
+
+function gainsLastItem(before: unknown, after: unknown): boolean {
+  if (Array.isArray(before) && Array.isArray(after) && after.length === before.length + 1) {
+    return sameJson(before, after.slice(0, before.length));
+  }
+  const oldChildren = childrenOf(before);
+  const newChildren = childrenOf(after);
+  if (oldChildren === undefined || newChildren === undefined) return false;
+  if (!sameJson([...oldChildren.keys()], [...newChildren.keys()])) return false;
+  const changed = [...oldChildren.keys()].filter(
+    (key) => !sameJson(oldChildren.get(key), newChildren.get(key)),
+  );
+  const [only] = changed;
+  return (
+    changed.length === 1 &&
+    only !== undefined &&
+    gainsLastItem(oldChildren.get(only), newChildren.get(only))
+  );
+}
+
+function isListAppend(beforeText: string, afterText: string): boolean {
+  const parsed = settleSync((): { readonly before: unknown; readonly after: unknown } => ({
+    before: JSON.parse(beforeText),
+    after: JSON.parse(afterText),
+  }));
+  return parsed.kind === 'ok' && gainsLastItem(parsed.value.before, parsed.value.after);
+}
+
+async function keepWhere(
+  files: readonly string[],
+  test: (file: string) => Promise<Result<boolean, GateFailure>>,
+): Promise<Result<readonly string[], GateFailure>> {
+  const kept: string[] = [];
+  for (const file of files) {
+    const verdict = await test(file);
+    if (verdict.kind !== 'ok') return verdict;
+    if (verdict.value) kept.push(file);
+  }
+  return ok(kept);
+}
+
+async function appendsListEntry(
+  cwd: string,
+  base: string,
+  red: string,
+  file: string,
+): Promise<Result<boolean, GateFailure>> {
+  const before = await git(cwd, ['show', `${base}:${file}`]);
+  if (before.kind !== 'ok') return before;
+  const after = await git(cwd, ['show', `${red}:${file}`]);
+  return after.kind === 'ok' ? ok(isListAppend(before.value, after.value)) : after;
+}
+
 async function oneLineAdditions(
   cwd: string,
   base: string,
@@ -153,29 +218,64 @@ async function oneLineAdditions(
     ...files,
   ]);
   if (output.kind !== 'ok') return output;
-  return ok(
-    new Set(
-      [...numstatRecords(output.value)]
-        .filter(([, [added, deleted]]) => added === '1' && deleted === '0')
-        .map(([file]) => file),
-    ),
-  );
+  const records = [...numstatRecords(output.value)];
+  const single = records
+    .filter(([, [added, deleted]]) => added === '1' && deleted === '0')
+    .map(([file]) => file);
+  const listed = records
+    .filter(
+      ([file, [added, deleted]]) =>
+        file.endsWith(JSON_EXTENSION) && added === '2' && deleted === '1',
+    )
+    .map(([file]) => file);
+  const appended = await keepWhere(listed, async (file) => appendsListEntry(cwd, base, red, file));
+  return appended.kind === 'ok' ? ok(new Set([...single, ...appended.value])) : appended;
+}
+
+interface Refs {
+  readonly base: string;
+  readonly fork: string;
+  readonly red: string;
+}
+
+async function greenCommits(
+  cwd: string,
+  fork: string,
+  red: string,
+): Promise<Result<readonly Commit[], GateFailure>> {
+  const commits = await branchCommits(cwd, fork, red);
+  if (commits.kind !== 'ok') return commits;
+  const greens = commits.value.filter((entry) => entry.green).length;
+  if (greens === 0) return ok([]);
+  console.log(`${GREEN_HEADING}${String(greens)}`);
+  return commits;
 }
 
 async function outOfScope(
   cwd: string,
-  base: string,
-  red: string,
+  refs: Refs,
 ): Promise<Result<readonly string[], GateFailure>> {
-  const changed = await git(cwd, ['diff', '-z', '--no-renames', '--name-only', base, red, '--']);
+  const { base, fork, red } = refs;
+  const changed = await git(cwd, ['diff', '-z', '--no-renames', '--name-only', fork, red, '--']);
   if (changed.kind !== 'ok') return changed;
-  const remaining = nulPaths(changed.value).filter((file) => !isRedScopePath(file));
+  const commits = await greenCommits(cwd, fork, red);
+  if (commits.kind !== 'ok') return commits;
+  const owned = await ownershipOf(cwd, commits.value);
+  if (owned.kind !== 'ok') return owned;
+  const remaining = nulPaths(changed.value).filter(
+    (file) => !isRedScopePath(file) && !owned.value.greenOnly.has(file),
+  );
   const marked = await generatedAttributes(cwd, base, remaining);
   if (marked.kind !== 'ok') return marked;
   const notGenerated = remaining.filter((file) => !isGenerated(marked.value.get(file)));
-  const additions = await oneLineAdditions(cwd, base, red, notGenerated);
+  const additions = await oneLineAdditions(cwd, fork, red, notGenerated);
   if (additions.kind !== 'ok') return additions;
-  return ok(notGenerated.filter((file) => !additions.value.has(file)).toSorted());
+  const rest = notGenerated.filter((file) => !additions.value.has(file));
+  const listed = await keepWhere(rest, async (file) => {
+    const exempt = await isOwnerPassFile(cwd, file, owned.value.keepers.get(file) ?? []);
+    return exempt.kind === 'ok' ? ok(!exempt.value) : exempt;
+  });
+  return listed.kind === 'ok' ? ok(listed.value.toSorted()) : listed;
 }
 
 function redShaFrom(
@@ -192,11 +292,46 @@ function pass(red: string): number {
   return EXIT_PASS;
 }
 
-function report(red: string, files: readonly string[]): number {
+function report(red: string, files: readonly string[], issue: number | undefined): number {
   console.log(`${OUTSIDE_HEADING}${red.slice(0, SHORT_SHA_LENGTH)}:`);
   for (const file of files) console.log(file);
   console.log(HINT);
+  if (issue === undefined) return EXIT_VIOLATION;
+  for (const file of files) {
+    console.log(
+      `${file} is not in the approved red-files list of #${String(issue)}; add it to the plan or move it to GREEN`,
+    );
+  }
   return EXIT_VIOLATION;
+}
+
+async function lookupPlan(
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
+  const target = targetOf(env, env[ENV_BODY] ?? '');
+  return target.kind === 'ok' ? await approvedRedFiles(getJson, target.value) : target;
+}
+
+interface Remaining {
+  readonly files: readonly string[];
+  readonly issue: number | undefined;
+}
+
+function applyPlan(
+  plan: Result<ApprovedPlan, PlanEvidenceError>,
+  files: readonly string[],
+): Remaining {
+  if (plan.kind !== 'ok') {
+    console.log(`${NOTE_PREFIX}${outcomeMessage(plan)}`);
+    return { files, issue: undefined };
+  }
+  const listed = new Set(plan.value.files);
+  const allowed = files.filter((file) => listed.has(file));
+  if (allowed.length > 0) {
+    console.log(`${ALLOWED_HEADING}${String(plan.value.issue)}:`);
+    for (const file of allowed) console.log(file);
+  }
+  return { files: files.filter((file) => !listed.has(file)), issue: plan.value.issue };
 }
 
 async function check(
@@ -217,9 +352,13 @@ async function check(
   const base = env[ENV_BASE] ?? DEFAULT_BASE_REF;
   const fork = await mergeBase(cwd, base, red);
   if (fork.kind !== 'ok') return fork;
-  const files = await outOfScope(cwd, fork.value, red);
+  const files = await outOfScope(cwd, { base, fork: fork.value, red });
   if (files.kind !== 'ok') return files;
-  return ok(files.value.length === 0 ? pass(red) : report(red, files.value));
+  if (files.value.length === 0) return ok(pass(red));
+  const remaining = applyPlan(await lookupPlan(env), files.value);
+  return ok(
+    remaining.files.length === 0 ? pass(red) : report(red, remaining.files, remaining.issue),
+  );
 }
 
 export async function main(
@@ -229,7 +368,7 @@ export async function main(
 ): Promise<number> {
   const outcome = await check(args, env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

@@ -3,10 +3,10 @@ import type { Op } from '../../src/index.ts';
 
 export type User = { id: string; admin: boolean };
 export type Db = {
-  query(sql: string, args: unknown[], o: { signal: AbortSignal }): Promise<User[]>;
+  query: (sql: string, args: unknown[], o: { signal: AbortSignal }) => Promise<User[]>;
 };
-export type Cache = { get(key: string): string | undefined };
-export type Conn = { query(sql: string): Promise<unknown>; close(): Promise<void> };
+export type Cache = { get: (key: string) => string | undefined };
+export type Conn = { query: (sql: string) => Promise<unknown>; close: () => Promise<void> };
 
 export class NotFound extends NamedError('NotFound')<{ id: string }> {}
 export class DbError extends NamedError('DbError')<{ cause: unknown }> {}
