@@ -107,6 +107,18 @@ const ROWS: readonly HostRow[] = [
     rules: { oxlint: 'oxc(no-accumulating-spread)' },
   },
   {
+    id: 'LH-1797-01',
+    file: 'file-wide-disable.ts',
+    title: 'rule-named file-wide disable is reported by oxlint',
+    rules: { oxlint: 'local(no-file-wide-disable)' },
+  },
+  {
+    id: 'LH-1797-02',
+    file: 'abusive-disable.ts',
+    title: 'blanket disable is reported by oxlint',
+    rules: { oxlint: 'unicorn(no-abusive-eslint-disable)' },
+  },
+  {
     id: 'LH-1804-01',
     file: 'object-shorthand.ts',
     title: 'a property written name: name is reported by eslint',
