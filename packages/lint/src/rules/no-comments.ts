@@ -1,10 +1,7 @@
-import type { Comment, SourceCode } from '@oxlint/plugins';
+import type { Comment } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asRecord, isRecord } from '../kit/ast.ts';
-import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { listOf } from '../kit/node-guards.ts';
 import {
   directiveOf,
   hasReason,
@@ -14,7 +11,7 @@ import {
 import { docShapeProblem, isDocBlock } from './no-comments/doc-shape.ts';
 import { DEFAULT_NO_COMMENTS_OPTIONS } from './no-comments/options.ts';
 import type { NoCommentsOptions } from './no-comments/options.ts';
-import { attachedDoc, publicNamesOf } from './no-comments/public-names.ts';
+import { attachedDocStarts, publicNamesOf } from './no-comments/public-names.ts';
 
 interface Finding {
   readonly messageId: string;
@@ -39,18 +36,6 @@ function judge(comment: Comment, attached: boolean): Finding | undefined {
   if (isWorkaround(comment)) return undefined;
   if (startsWorkaround(comment.value)) return { messageId: 'workaroundTarget' };
   return judgeDirective(comment.value);
-}
-
-function attachedStarts(
-  statements: readonly NodeRecord[],
-  sourceCode: SourceCode,
-  names: ReadonlySet<string>,
-): ReadonlySet<number> {
-  const starts = statements.flatMap((statement, index) => {
-    const doc = attachedDoc(statement, statements[index - 1], sourceCode, names);
-    return doc === undefined ? [] : [doc.range[0]];
-  });
-  return new Set(starts);
 }
 
 export const noCommentsRule: YagniRule = Object.freeze(
@@ -88,9 +73,7 @@ export const noCommentsRule: YagniRule = Object.freeze(
         },
         Program(program): void {
           const { sourceCode } = context;
-          const body = asRecord(program)['body'];
-          const statements = listOf(body).filter(isRecord);
-          const attached = attachedStarts(statements, sourceCode, publicNames);
+          const attached = attachedDocStarts(program, sourceCode, publicNames);
           for (const comment of sourceCode.getAllComments()) {
             const found = judge(comment, attached.has(comment.range[0]));
             if (found === undefined) continue;
