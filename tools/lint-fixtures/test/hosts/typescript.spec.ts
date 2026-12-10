@@ -153,8 +153,8 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1802-08',
     file: 'useless-empty-export.ts',
-    title: 'an unnecessary empty export passes when another export exists',
-    rules: {},
+    title: '[regression] empty export in a module with exports is reported by eslint',
+    rules: { eslint: '@typescript-eslint/no-useless-empty-export' },
   },
   {
     id: 'LH-1802-09',
