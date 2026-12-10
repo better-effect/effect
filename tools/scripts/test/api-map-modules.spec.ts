@@ -39,6 +39,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
     'MAPPING_SOURCE',
     'NO_MIGRATION',
     'OUT_DIR',
+    'RECIPE_DRAFT_PREFIX',
     'SPECS_DIR',
     'byName',
     'isRecord',
