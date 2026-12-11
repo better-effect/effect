@@ -1,10 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ok } from '@better-effect/core';
+import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isMethodDeclaration, modifierFlagsOf, nameOfDeclaration } from './airlocks/ts-nodes.ts';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
+import { baseCompilerOptions, programOf } from './typescript-source.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,
@@ -51,6 +50,41 @@ export type {
   PublicSignature,
   SignatureKind,
 } from './lint-api-model.ts';
+
+export type ReusableSources = Map<string, ts.SourceFile>;
+
+export function createReusableSources(): ReusableSources {
+  return new Map();
+}
+
+const LIBRARY_FOLDER = `${path.sep}node_modules${path.sep}`;
+
+export const INTERNAL_SUBPATH = './internal';
+
+type EntryScope = 'published' | 'all';
+
+const NO_CODE_EXPORTS = Object.freeze({
+  published:
+    'no published package under packages/ has a code export: the API check has nothing to check',
+  all: 'no package under packages/ has a code export: the API check has nothing to check',
+} as const);
+
+function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const readSource = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
+    if (!name.includes(LIBRARY_FOLDER)) {
+      return readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    }
+    const key = `${name}|${JSON.stringify(languageVersionOrOptions)}`;
+    const known = reusable.get(key);
+    if (known !== undefined) return known;
+    const parsed = readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    if (parsed !== undefined) reusable.set(key, parsed);
+    return parsed;
+  };
+  return host;
+}
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
@@ -115,11 +149,20 @@ function toEntry(
   });
 }
 
-function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], ApiCheckError> {
-  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  if (!isRecord(manifest) || manifest['private'] === true) return ok([]);
+function codeEntries(
+  root: string,
+  folder: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
+  const read = settleSync((): unknown =>
+    JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')),
+  );
+  if (read.kind !== 'ok') return read;
+  const manifest = read.value;
+  if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
   const entries: ApiEntry[] = [];
   const subpaths = Object.entries(shippedMap(manifest))
+    .filter(([subpath]) => subpath !== INTERNAL_SUBPATH)
     .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
     .map(([subpath]) => subpath);
   for (const subpath of subpaths) {
@@ -130,39 +173,39 @@ function codeEntries(root: string, folder: string): Result<readonly ApiEntry[], 
   return ok(entries);
 }
 
-function collectEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+function collectEntries(
+  root: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
   const entries: ApiEntry[] = [];
   for (const folder of packageFolders(root)) {
-    const found = codeEntries(root, folder);
+    const found = codeEntries(root, folder, scope);
     if (found.kind !== 'ok') return found;
     entries.push(...found.value);
   }
   if (entries.length === 0) {
-    return failed(
-      'no published package under packages/ has a code export: the API check has nothing to check',
-    );
+    return failed(NO_CODE_EXPORTS[scope]);
   }
   return ok(entries);
 }
 
-export function publicEntries(root: string): readonly ApiEntry[] {
-  return valueOrThrow(collectEntries(root));
+export function publicEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'published');
+}
+
+export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'all');
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
-  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
-  const converted = isRecord(raw) ? ts.convertCompilerOptionsFromJson(raw, root) : undefined;
-  if (converted === undefined || converted.errors.length > 0) {
+  const base = baseCompilerOptions(root);
+  if (base === undefined) {
     return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
     );
   }
   return ok({
-    ...converted.options,
+    ...base,
     types: [...AMBIENT_TYPES],
     typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
@@ -212,6 +255,209 @@ function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Dec
   return program.isSourceFileFromExternalLibrary(source) ? fallback : signature.declaration;
 }
 
+export const returnTypeTextOf = (reader: Reader, signature: ts.Signature): string =>
+  reader.checker.typeToString(
+    signature.getReturnType(),
+    undefined,
+    ts.TypeFormatFlags.NoTruncation,
+  );
+
+export const guardedParameterOf = (reader: Reader, signature: ts.Signature): string | undefined =>
+  reader.checker.getTypePredicateOfSignature(signature)?.parameterName;
+
+interface CauseArm {
+  readonly kind: string;
+  readonly property: string;
+}
+
+const CAUSE_ARMS: readonly CauseArm[] = [
+  { kind: 'failure', property: 'error' },
+  { kind: 'defect', property: 'defect' },
+  { kind: 'aborted', property: 'reason' },
+];
+
+type CauseReturn = 'error' | 'defect' | 'reason' | 'never';
+
+function kindLiteral(checker: ts.TypeChecker, type: ts.Type, at: ts.Node): string | undefined {
+  const property = type.getProperty('kind');
+  if (property === undefined) return undefined;
+  const location = property.valueDeclaration ?? at;
+  const kindType = checker.getTypeOfSymbolAtLocation(property, location);
+  return kindType.isStringLiteral() ? kindType.value : undefined;
+}
+
+function isUnknownArgument(node: ts.TypeNode | undefined): boolean {
+  return node?.kind === ts.SyntaxKind.UnknownKeyword;
+}
+
+function isNamedUnknown(node: ts.TypeNode | undefined, name: string, count: number): boolean {
+  if (node === undefined || !ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) {
+    return false;
+  }
+  const args = node.typeArguments ?? [];
+  return node.typeName.text === name && args.length === count && args.every(isUnknownArgument);
+}
+
+function isPinnedCauseAnnotation(type: ts.TypeNode | undefined): boolean {
+  if (type === undefined || !ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) {
+    return false;
+  }
+  const args = type.typeArguments ?? [];
+  const [target, omitted] = args;
+  return (
+    type.typeName.text === 'Exclude' &&
+    args.length === 2 &&
+    isNamedUnknown(target, 'Result', 2) &&
+    isNamedUnknown(omitted, 'Ok', 1)
+  );
+}
+
+function isNonOkResult(checker: ts.TypeChecker, parameter: ts.ParameterDeclaration): boolean {
+  const type = checker.getTypeAtLocation(parameter);
+  if (type.isUnion() && type.types.length === CAUSE_ARMS.length) {
+    return CAUSE_ARMS.every((arm) =>
+      type.types.some(
+        (part) =>
+          kindLiteral(checker, part, parameter) === arm.kind &&
+          part.getProperty(arm.property) !== undefined,
+      ),
+    );
+  }
+  const unresolved = (type.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any)) !== 0;
+  return unresolved && isPinnedCauseAnnotation(parameter.type);
+}
+
+function parameterNameOf(node: ts.ParameterDeclaration): string | undefined {
+  return ts.isIdentifier(node.name) ? node.name.text : undefined;
+}
+
+function propertyCause(expression: ts.Expression, parameterName: string): CauseReturn | undefined {
+  if (
+    !ts.isPropertyAccessExpression(expression) ||
+    !ts.isIdentifier(expression.expression) ||
+    expression.expression.text !== parameterName
+  ) {
+    return undefined;
+  }
+  const name = expression.name.text;
+  if (name === 'error') return 'error';
+  if (name === 'defect') return 'defect';
+  if (name === 'reason') return 'reason';
+  return undefined;
+}
+
+function neverCause(
+  expression: ts.Expression,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): CauseReturn | undefined {
+  if (
+    !ts.isSatisfiesExpression(expression) ||
+    !ts.isIdentifier(expression.expression) ||
+    expression.expression.text !== parameterName ||
+    expression.type.kind !== ts.SyntaxKind.NeverKeyword
+  ) {
+    return undefined;
+  }
+  const typed = checker.getTypeFromTypeNode(expression.type);
+  return (typed.flags & ts.TypeFlags.Never) === 0 ? undefined : 'never';
+}
+
+const CAUSE_BRANCH: Readonly<Record<string, CauseReturn>> = {
+  failure: 'error',
+  defect: 'defect',
+  aborted: 'reason',
+};
+
+function kindSwitchOf(body: ts.Block, parameterName: string): ts.SwitchStatement | undefined {
+  const [only, extra] = body.statements;
+  if (extra !== undefined || only === undefined || !ts.isSwitchStatement(only)) return undefined;
+  const { expression } = only;
+  if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) {
+    return undefined;
+  }
+  if (expression.expression.text !== parameterName || expression.name.text !== 'kind') {
+    return undefined;
+  }
+  return only;
+}
+
+function soleReturnOf(clause: ts.CaseOrDefaultClause): ts.Expression | undefined {
+  const [only, extra] = clause.statements;
+  if (extra !== undefined || only === undefined || !ts.isReturnStatement(only)) return undefined;
+  return only.expression;
+}
+
+function caseCause(clause: ts.CaseClause, parameterName: string): CauseReturn | undefined {
+  if (!ts.isStringLiteral(clause.expression)) return undefined;
+  const expected = CAUSE_BRANCH[clause.expression.text];
+  if (expected === undefined) return undefined;
+  const expression = soleReturnOf(clause);
+  if (expression === undefined) return undefined;
+  return propertyCause(expression, parameterName) === expected ? expected : undefined;
+}
+
+function defaultNever(
+  clause: ts.DefaultClause,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const expression = soleReturnOf(clause);
+  return expression !== undefined && neverCause(expression, parameterName, checker) === 'never';
+}
+
+function declaredBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) return node.body;
+  return ts.isConstructorDeclaration(node) ? node.body : undefined;
+}
+
+function accessorBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)) return node.body;
+  return undefined;
+}
+
+function writtenBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isFunctionExpression(node)) return node.body;
+  if (ts.isArrowFunction(node) && ts.isBlock(node.body)) return node.body;
+  return undefined;
+}
+
+function functionBlock(node: ts.Node): ts.Block | undefined {
+  return declaredBlock(node) ?? accessorBlock(node) ?? writtenBlock(node);
+}
+
+function pinnedCauseSwitch(
+  body: ts.Block,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const switched = kindSwitchOf(body, parameterName);
+  if (switched === undefined) return false;
+  if (switched.caseBlock.clauses.length !== 4) return false;
+  const seen = new Set<CauseReturn>();
+  let neverBranch = false;
+  for (const clause of switched.caseBlock.clauses) {
+    if (ts.isDefaultClause(clause)) {
+      neverBranch = defaultNever(clause, parameterName, checker);
+      continue;
+    }
+    const cause = caseCause(clause, parameterName);
+    if (cause !== undefined) seen.add(cause);
+  }
+  return neverBranch && seen.has('error') && seen.has('defect') && seen.has('reason');
+}
+
+export const returnsNonOkResultCauseOf = (reader: Reader, signature: ts.Signature): boolean => {
+  const [first] = signature.getParameters();
+  const declaration = first?.valueDeclaration;
+  if (declaration === undefined || !ts.isParameter(declaration)) return false;
+  const body = functionBlock(declaration.parent);
+  if (body === undefined || !isNonOkResult(reader.checker, declaration)) return false;
+  const parameterName = parameterNameOf(declaration);
+  if (parameterName === undefined) return false;
+  return pinnedCauseSwitch(body, parameterName, reader.checker);
+};
+
 function toSignature(
   reader: Reader,
   label: Label,
@@ -237,6 +483,9 @@ function toSignature(
       file: relativeFile(reader.root, source.fileName),
       line: source.getLineAndCharacterOfPosition(declaration.getStart(source)).line + 1,
       parameters,
+      returnTypeText: returnTypeTextOf(reader, signature),
+      guardedParameter: guardedParameterOf(reader, signature),
+      returnsNonOkResultCause: returnsNonOkResultCauseOf(reader, signature),
     },
   ];
 }
@@ -259,7 +508,7 @@ function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  if (!ts.isMethodSignature(node) && !isMethodDeclaration(node)) return false;
+  if (!ts.isMethodSignature(node) && !ts.isMethodDeclaration(node)) return false;
   return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
@@ -267,7 +516,7 @@ function isOwnStaticMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
   return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
 }
 
@@ -280,7 +529,7 @@ function keptMethods(
   return reader.checker.getPropertiesOfType(type).flatMap((member) => {
     const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
-    const name = `${exportName}.${nameOfDeclaration(method)?.getText() ?? member.name}`;
+    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
@@ -368,12 +617,18 @@ function entrySignatures(
   );
 }
 
-function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicApi, ApiCheckError> {
+export function readPublicApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): Result<PublicApi, ApiCheckError> {
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
-  const program = ts.createProgram(
+  const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
+  const program = programOf(
     entries.map((entry) => entry.file),
     options.value,
+    host,
   );
   const collected: PublicSignature[] = [];
   for (const entry of entries) {
@@ -387,15 +642,16 @@ function collectApi(root: string, entries: readonly ApiEntry[]): Result<PublicAp
   return ok({ root, program, entries, signatures });
 }
 
-export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
-  return valueOrThrow(collectApi(root, entries));
-}
-
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
-): ApiCheckReport {
-  const api = readPublicApi(root, publicEntries(root));
+  reusable?: ReusableSources,
+): Result<ApiCheckReport, ApiCheckError> {
+  const entries = checkedEntries(root);
+  if (entries.kind !== 'ok') return entries;
+  const read = readPublicApi(root, entries.value, reusable);
+  if (read.kind !== 'ok') return read;
+  const api = read.value;
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
@@ -403,7 +659,7 @@ export function checkRepository(
     .toSorted((left, right) =>
       thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
     );
-  return { entries: api.entries, signatures: api.signatures, findings };
+  return ok({ entries: api.entries, signatures: api.signatures, findings });
 }
 
 export function formatFinding(finding: ApiFinding): string {

@@ -1,41 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { parseBenchArgs } from '../src/bench-command.ts';
 import { fenceCheck } from '../src/polish.ts';
-
-const RUNS_MESSAGE = 'Option --runs needs a whole number of at least 1.';
-const ENTRY_MESSAGE = 'Option --entry needs a source file path, for example --entry src/app.ts.';
-
-describe('parseBenchArgs', () => {
-  it('reads defaults and every option in any order', () => {
-    const none = parseBenchArgs([]);
-    expect(none.ok && none.options.gate).toBe(false);
-    expect(none.ok && 'entry' in none.options).toBe(false);
-    const all = parseBenchArgs(['--entry', 'a.ts', '--gate', '--runs', '4']);
-    expect(all.ok && all.options).toEqual({ runs: 4, gate: true, entry: 'a.ts' });
-  });
-
-  it.each([[['--runs']], [['--runs', '0']], [['--runs', '1.5']], [['--runs', 'x']]])(
-    'rejects a bad --runs value %j',
-    (args) => {
-      expect(parseBenchArgs(args)).toEqual({ ok: false, message: RUNS_MESSAGE });
-    },
-  );
-
-  it.each([[['--entry']], [['--entry', '']], [['--entry', '--gate']]])(
-    'rejects a bad --entry value %j',
-    (args) => {
-      expect(parseBenchArgs(args)).toEqual({ ok: false, message: ENTRY_MESSAGE });
-    },
-  );
-
-  it('rejects an unknown option and names it', () => {
-    expect(parseBenchArgs(['--nope'])).toEqual({
-      ok: false,
-      message:
-        'Unknown option: --nope. Usage: better-effect bench [--runs <n>] [--gate] [--entry <path>]',
-    });
-  });
-});
 
 describe('fenceCheck', () => {
   const dir = 'be-migration';

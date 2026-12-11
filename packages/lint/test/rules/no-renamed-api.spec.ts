@@ -144,7 +144,7 @@ runRuleCases(
 
 describe('no-renamed-api table and text', () => {
   it('[DL-123] the table holds the DL-123 rows and the DL-114 row', () => {
-    expect(RENAMED_API.map((row) => [row.from, row.to, row.kind])).toEqual([
+    expect(RENAMED_API.map((row) => [row.from, row.to, row.kind])).toStrictEqual([
       ['Tagged', 'NamedError', 'value'],
       ['TaggedError', 'NamedError', 'type'],
       ['TaggedConstructor', 'NamedErrorConstructor', 'type'],

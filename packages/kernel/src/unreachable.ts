@@ -1,4 +1,12 @@
-// unreachable: ends a branch that cannot happen; inside an op the throw is a defect (DL-122).
+import { NamedError } from './named-error.ts';
+import type { NamedErrorConstructor } from './named-error.ts';
+import { panic } from './panic.ts';
+
+const UnreachableError: NamedErrorConstructor<'UnreachableError'> = Object.freeze(
+  NamedError('UnreachableError'),
+);
+
 export function unreachable(message?: string): never {
-  throw new Error(message === undefined ? 'unreachable' : `unreachable: ${message}`);
+  const text = message === undefined ? 'unreachable' : `unreachable: ${message}`;
+  return panic(new UnreachableError({ message: text }));
 }

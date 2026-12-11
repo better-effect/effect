@@ -8,8 +8,8 @@ import type { AnyOp } from '@better-effect/core';
 import type { Deps } from '@better-effect/core';
 import type { ErrorOf } from '@better-effect/core';
 import type { Idempotent } from '@better-effect/core';
+import type { NameOf } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import type { TagOf } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
 // @public (undocumented)
@@ -24,7 +24,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
     // (undocumented)
     readonly error?: E;
     // (undocumented)
-    random(): number;
+    random: () => number;
     // (undocumented)
     readonly startedAt: number;
     // (undocumented)
@@ -35,7 +35,7 @@ export interface PolicyInfo<E = unknown, A = unknown> {
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
 // @public (undocumented)
-export type RetryOnError<E> = TagOf<E> | readonly TagOf<E>[] | ((error: E) => boolean | Promise<boolean>);
+export type RetryOnError<E> = NameOf<E> | readonly NameOf<E>[] | ((error: E) => boolean | Promise<boolean>);
 
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //

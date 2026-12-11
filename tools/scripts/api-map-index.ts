@@ -7,7 +7,14 @@ import {
   target,
   upgradeTable,
 } from './api-map-markdown.ts';
-import { ADOPT_ISSUES, byName, GUIDE_PATH, ISSUES_URL, NO_MIGRATION } from './api-map-model.ts';
+import {
+  ADOPT_ISSUES,
+  byName,
+  GUIDE_PATH,
+  ISSUES_URL,
+  NO_MIGRATION,
+  RECIPE_DRAFT_PREFIX,
+} from './api-map-model.ts';
 import type { Migration, PackageReport, UpgradeRow } from './api-map-model.ts';
 import { counts, unlistedIntroduces } from './api-map-report.ts';
 
@@ -36,7 +43,7 @@ function migrationSection(migration: Migration, unlisted: readonly string[]): st
 }
 
 export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
-  const targets = [...new Set(upgrade.map((row) => row.target))].sort(byName);
+  const targets = [...new Set(upgrade.map((row) => row.target))].toSorted(byName);
   return [
     '# Upgrade from Effect 3 and 4',
     '',
@@ -57,7 +64,7 @@ export function renderUpgrade(upgrade: readonly UpgradeRow[]): string {
       '',
       `## ${destination}`,
       '',
-      ...upgradeTable(upgrade.filter((row) => row.target === destination).sort(byKey)),
+      ...upgradeTable(upgrade.filter((row) => row.target === destination).toSorted(byKey)),
     ]),
     '',
   ].join('\n');
@@ -68,21 +75,39 @@ function stateOf({ entry, absent }: PackageReport): string {
   return entry.partOf === undefined ? (absent ?? 'compared') : `part of ${entry.partOf}`;
 }
 
+function indexCounts(report: PackageReport): {
+  readonly built: number;
+  readonly missing: number;
+  readonly draft: number;
+  readonly extra: number;
+} {
+  const count = counts(report);
+  const isDraft =
+    report.entry.pkg === undefined && report.entry.key.startsWith(RECIPE_DRAFT_PREFIX);
+  return {
+    built: count.built,
+    missing: isDraft ? 0 : count.missing,
+    draft: isDraft ? count.missing : 0,
+    extra: count.extra,
+  };
+}
+
 export function renderIndex(
   reports: readonly PackageReport[],
   packagesWithoutSpec: readonly string[],
   unknownTracking: readonly string[],
   migration: Migration = NO_MIGRATION,
 ): string {
-  const total = { built: 0, missing: 0, extra: 0 };
+  const total = { built: 0, missing: 0, draft: 0, extra: 0 };
   const rows = reports.map((report) => {
-    const count = counts(report);
+    const count = indexCounts(report);
     if (report.entry.partOf === undefined) {
       total.built += count.built;
       total.missing += count.missing;
+      total.draft += count.draft;
       total.extra += count.extra;
     }
-    return `| ${link(report.entry.key, `${report.entry.key}.md`)} | ${report.entry.pkg === undefined ? '' : target(report.entry)} | ${cell(stateOf(report))} | ${String(count.built)} | ${String(count.missing)} | ${String(count.extra)} |`;
+    return `| ${link(report.entry.key, `${report.entry.key}.md`)} | ${report.entry.pkg === undefined ? '' : target(report.entry)} | ${cell(stateOf(report))} | ${String(count.built)} | ${String(count.missing)} | ${String(count.draft)} | ${String(count.extra)} |`;
   });
   const orphans = [
     ...reports.flatMap((report) =>
@@ -100,13 +125,14 @@ export function renderIndex(
     '',
     '- built: the same name is in the TypeScript export list of main (not a grep). A kind difference (spec type, main const) is noted in Notes.',
     '- missing: in the spec, not on main (all exports of a spec without a package or entry).',
+    '- draft: a recipe spec with no package; its exports are not counted as missing.',
     '- extra: on main, not in the spec: needs a decision or a spec update.',
     '- part of: the spec lists some names of an entry that another spec covers. Its page lists no extras and the total leaves its row out, because the other spec counts those names.',
     '',
-    '| Spec | Package entry | State | Built | Missing | Extra |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Spec | Package entry | State | Built | Missing | Draft | Extra |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
-    `| **total** | | | ${String(total.built)} | ${String(total.missing)} | ${String(total.extra)} |`,
+    `| **total** | | | ${String(total.built)} | ${String(total.missing)} | ${String(total.draft)} | ${String(total.extra)} |`,
     '',
     `Packages on main without a spec file: ${packagesWithoutSpec.length === 0 ? 'none' : packagesWithoutSpec.map((name) => `\`${name}\``).join(', ')}.`,
     '',

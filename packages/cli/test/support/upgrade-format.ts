@@ -1,11 +1,12 @@
 import { chmod, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import type { CodemodResult } from '../../src/codemod.ts';
 import { ExitCode } from '../../src/exit-codes.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckResult, GeneratedFile } from '../../src/types.ts';
-import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../../src/upgrade.ts';
+import type { UpgradeOptions, UpgradeStages } from '../../src/upgrade.ts';
 import { fakeWorld } from './fake-ports.ts';
 import type { ExecCall, FakeWorld } from './fake-ports.ts';
 import { OXFMT_WRAPPER, makeProject, readFileText, realPorts } from './project.ts';
@@ -63,13 +64,13 @@ export function fakeStages(
   choices: StageChoices,
 ): Partial<UpgradeStages> {
   return {
-    codemod: () => Promise.resolve(codemodResult(choices.codemodChanged)),
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    generate: () => Promise.resolve(choices.generated),
+    codemod: async () => Promise.resolve(codemodResult(choices.codemodChanged)),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    generate: async () => Promise.resolve(choices.generated),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: () => Promise.resolve(choices.install),
-    repair: () => Promise.resolve(repairResult()),
-    check: () => {
+    applyDependencies: async () => Promise.resolve(choices.install),
+    repair: async () => Promise.resolve(repairResult()),
+    check: async () => {
       log.push('check');
       return Promise.resolve(withFindings(state.findings));
     },
@@ -99,7 +100,6 @@ export const FAKE_BASE: UpgradeOptions = {
   cwd: CWD,
   install: false,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
@@ -134,10 +134,42 @@ export function formattedArgs(w: FakeWorld): readonly (readonly string[])[] {
   return formatterCalls(w).map((call) => call.args.toSorted());
 }
 
-export function record(w: FakeWorld): UpgradeRecord {
+export interface StoredUpgrade {
+  readonly exitCode: number;
+  readonly notes: readonly string[];
+  readonly filesRewritten: boolean;
+  readonly node: { readonly mismatch: boolean; readonly allowed: boolean };
+  readonly harness: { readonly exitCode: number } | undefined;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isStoredNode = (value: unknown): value is StoredUpgrade['node'] =>
+  isRecord(value) &&
+  typeof value['mismatch'] === 'boolean' &&
+  typeof value['allowed'] === 'boolean';
+
+const isStoredHarness = (value: unknown): value is { readonly exitCode: number } =>
+  isRecord(value) && typeof value['exitCode'] === 'number';
+
+export function record(w: FakeWorld): StoredUpgrade {
   const text = w.files.get(RECORD);
   expect(text, 'no upgrade.json written').toBeDefined();
-  return JSON.parse(String(text)) as UpgradeRecord;
+  const parsed: unknown = JSON.parse(String(text));
+  if (!isRecord(parsed)) return unreachable('upgrade.json is not an object');
+  const { exitCode, notes, filesRewritten, node, harness } = parsed;
+  if (
+    typeof exitCode !== 'number' ||
+    !Array.isArray(notes) ||
+    !notes.every((note: unknown) => typeof note === 'string') ||
+    typeof filesRewritten !== 'boolean' ||
+    !isStoredNode(node) ||
+    (harness !== undefined && !isStoredHarness(harness))
+  ) {
+    return unreachable('upgrade.json lacks exitCode, notes, filesRewritten, node or harness');
+  }
+  return { exitCode, notes, filesRewritten, node, harness };
 }
 
 export const inSrc = (file: string): string => `${CWD}/${file}`;
@@ -164,14 +196,17 @@ export async function oxfmtProject(): Promise<string> {
   return dir;
 }
 
-export function formatCheck(dir: string): Promise<ExecResult> {
+export async function formatCheck(dir: string): Promise<ExecResult> {
   return realPorts.exec.run(join(dir, 'node_modules', '.bin', 'oxfmt'), ['--check'], dir);
 }
 
 export function projectPorts(): Ports {
   return {
     ...realPorts,
-    git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+    git: {
+      isClean: async () => Promise.resolve(true),
+      headSha: async () => Promise.resolve('abc1234'),
+    },
     clock: { nowMs: () => 1_000 },
   };
 }
@@ -196,10 +231,10 @@ export function realStages(dir: string, ports: Ports, install: Applied): Partial
       await ports.fs.writeText(index, MIGRATED);
       return codemodResult(['src/index.ts']);
     },
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: () => Promise.resolve(install),
-    repair: () => Promise.resolve(repairResult()),
+    applyDependencies: async () => Promise.resolve(install),
+    repair: async () => Promise.resolve(repairResult()),
     check: async () => withFindings((await ports.fs.exists(polished)) ? 0 : 1),
   };
 }

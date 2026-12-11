@@ -8,6 +8,7 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -72,10 +73,10 @@ async function migrate(source: string): Promise<{
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/a.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/a.ts');
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   const second = await readFileText(dir, 'src/a.ts');
   const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
   const handles = result.findings.filter((finding) => finding.rule === HANDLE_RULE).length;
@@ -83,29 +84,45 @@ async function migrate(source: string): Promise<{
 }
 
 describe('codemod keeps handles out of op bodies', () => {
-  it('[T-1334] a cache built in a layer that reads other services passes the handle check', async () => {
-    const { first, handles } = await migrate(LAYER_AND_RUN);
-    expect(first).toContain('memo(');
-    expect(first).not.toContain('await use(memo(');
-    expect(handles).toBe(0);
-  });
+  it(
+    '[T-1334] a cache built in a layer that reads other services passes the handle check',
+    async () => {
+      const { first, handles } = await migrate(LAYER_AND_RUN);
+      expect(first).toContain('memo(');
+      expect(first).not.toContain('await use(memo(');
+      expect(handles).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a layer provided to a run at module level is wired in front of the run', async () => {
-    const { first } = await migrate(LAYER_AND_RUN);
-    expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
-    expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
-    expect(first).toContain('plainLoggerWiring.deps');
-    expect(first).not.toContain('use(wire(');
-  });
+  it(
+    '[T-1334] a layer provided to a run at module level is wired in front of the run',
+    async () => {
+      const { first } = await migrate(LAYER_AND_RUN);
+      expect(first).toContain('const plainLoggerWiring = wire(plainLogger');
+      expect(first.indexOf('const plainLoggerWiring')).toBeLessThan(first.indexOf('await run('));
+      expect(first).toContain('await use(plainLoggerWiring)');
+      expect(first).not.toContain('use(wire(');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a second run changes nothing', async () => {
-    const { first, second } = await migrate(LAYER_AND_RUN);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1334] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(LAYER_AND_RUN);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1334] a cache built in a plain op that reads a service is still reported (exceptional)', async () => {
-    const { first, handles } = await migrate(PLAIN_OP);
-    expect(first).toContain('memo(');
-    expect(handles).toBe(1);
-  });
+  it(
+    '[T-1334] a cache built in a plain op that reads a service is still reported (exceptional)',
+    async () => {
+      const { first, handles } = await migrate(PLAIN_OP);
+      expect(first).toContain('memo(');
+      expect(handles).toBe(1);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

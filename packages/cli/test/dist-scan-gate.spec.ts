@@ -1,9 +1,10 @@
+import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { refuse } from '../src/airlocks/refuse.ts';
+import { messagesOf } from '../scripts/dist-scan-gate.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -51,7 +52,7 @@ function runGate(root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -64,7 +65,7 @@ function runGateAt(gate: string, root: string, args: readonly string[]): Run {
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (run.error !== undefined) refuse(run.error);
+  if (run.error !== undefined) panic(run.error);
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
@@ -82,7 +83,7 @@ describe('dist-scan-gate', () => {
     '[DG-01] a clean build passes (valid)',
     () => {
       const run = runGate(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }), ['demo']);
-      expect(run).toEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
+      expect(run).toStrictEqual({ status: 0, stdout: 'dist scan demo: 0 findings\n', stderr: '' });
     },
     CASE_TIMEOUT_MS,
   );
@@ -221,4 +222,81 @@ describe('dist-scan-gate', () => {
     },
     CASE_TIMEOUT_MS,
   );
+
+  it(
+    '[DG-12] [regression] no argument prints the usage line and nothing else (invalid)',
+    () => {
+      const run = runGate(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }), []);
+      expect(run).toStrictEqual({ status: 2, stdout: '', stderr: `${USAGE}\n` });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-13] [regression] an unknown project is the only line printed (invalid)',
+    () => {
+      const run = runGate(demoRoot(), ['ghost']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: 'ghost: no packages/ghost/package.json\n',
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-14] [regression] a symbolic link is refused with one line (exceptional)',
+    () => {
+      const root = demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } });
+      const dist = path.join(root, 'packages/demo/dist');
+      symlinkSync(path.join(dist, 'index.js'), path.join(dist, 'link.js'));
+      const run = runGate(root, ['demo']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr:
+          'dist scan: dist/link.js is a symbolic link; replace it with the real file or folder\n',
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[DG-15] a failure with a cause prints each message once, outermost first, and skips a cause the outer message already contains (exceptional)',
+    () => {
+      const root = realpathSync(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }));
+      const loop = path.join(root, 'packages/demo/dist/loop.js');
+      symlinkSync(loop, loop);
+      const run = runGate(root, ['demo']);
+      expect(run).toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: `dist scan: cannot inspect dist/loop.js\nentryKind ${loop} failed: ELOOP: too many symbolic links encountered, stat '${loop}'\n`,
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it('[DG-15] a cause is dropped only when an outer message equals it or ends with it after a colon and a space', () => {
+    expect(
+      messagesOf(new Error('read failed: ENOENT', { cause: new Error('ENOENT') })),
+    ).toStrictEqual(['read failed: ENOENT']);
+    expect(messagesOf(new Error('same', { cause: new Error('same') }))).toStrictEqual(['same']);
+  });
+
+  it('[DG-15] a cause that is only a substring of an outer message, or empty, is still printed (invalid)', () => {
+    expect(messagesOf(new Error('open failed', { cause: new Error('open') }))).toStrictEqual([
+      'open failed',
+      'open',
+    ]);
+    expect(messagesOf(new Error('cannot inspect', { cause: new Error('') }))).toStrictEqual([
+      'cannot inspect',
+      '',
+    ]);
+  });
+
+  it('[DG-15] a thrown value that is not an Error prints as text (exceptional)', () => {
+    expect(messagesOf('plain')).toStrictEqual(['plain']);
+  });
 });

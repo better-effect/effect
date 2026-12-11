@@ -74,7 +74,7 @@ describe('tools/runtime-smoke', () => {
     expect(lineNaming(report, '@fixture/uses').join('\n')).toMatch(
       /Cannot find package '@fixture\/sibling'/,
     );
-    expect(lineNaming(report, '@fixture/declares')).toEqual([]);
+    expect(lineNaming(report, '@fixture/declares')).toStrictEqual([]);
   });
 
   it('[RS-15] a declared dependency that is not installed ends with exit code 2 naming both', () => {
@@ -85,7 +85,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.exitCode).toBe(2);
     expect(outputOf(report)).toContain('@fixture/needs');
     expect(outputOf(report)).toContain('missing-dep');
-    expect(readLog()).toEqual([]);
+    expect(readLog()).toStrictEqual([]);
   });
 
   it('[RS-15] a missing optional dependency or optional peer dependency is left out', () => {
@@ -123,7 +123,7 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE, { stageRoot });
     expect(report.exitCode).toBe(0);
     expect(readLog().length).toBeGreaterThan(0);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
   });
 
   it('[RS-16] the staged folder is gone after a failing run and after a setup failure', () => {
@@ -133,9 +133,9 @@ describe('tools/runtime-smoke', () => {
       packageOf('bad', logged('bad', "throw new Error('boom from bad');")),
     ]);
     expect(smoke(failing, NODE, { stageRoot }).exitCode).toBe(1);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
     const needs = packageOf('needs', logged('needs'), { dependencies: { 'missing-dep': '1' } });
     expect(smoke(makeRoot([coreWith(), needs]), NODE, { stageRoot }).exitCode).toBe(2);
-    expect(readdirSync(stageRoot)).toEqual([]);
+    expect(readdirSync(stageRoot)).toStrictEqual([]);
   });
 });

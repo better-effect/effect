@@ -73,6 +73,83 @@ const valid: ValidCase[] = [
     name: '[explicit-return-type] an annotated name exported later is accepted',
     code: lines('const h = (): number => 1', 'export { h }'),
   },
+  {
+    name: '[explicit-return-type] a constant that declares its function type is accepted',
+    code: lines(
+      'type Handler = () => Promise<number>',
+      'export const f: () => number = () => 1',
+      'export const g: Handler = async function () { return 1 }',
+      'const h: () => number = () => 1',
+      'export { h }',
+    ),
+  },
+  {
+    name: '[explicit-return-type][regression] a private method and a #name method are not checked',
+    code: lines(
+      'export class Repo {',
+      '  private load() { return 1 }',
+      '  #secret() { return 2 }',
+      '}',
+    ),
+  },
+  {
+    name: '[explicit-return-type][regression] a protected method is not checked',
+    code: lines('export class Repo {', '  protected load() { return 1 }', '}'),
+  },
+  {
+    name: '[explicit-return-type][regression] a setter is not checked',
+    code: lines('export class Repo {', '  set size(value: number) {}', '}'),
+  },
+  {
+    name: '[explicit-return-type][regression] methods of a class that is not exported are not checked',
+    code: lines('class Repo {', '  load() { return 1 }', '}', 'export const n = 1'),
+  },
+  {
+    name: '[explicit-return-type][regression] annotated public, static and async methods are accepted',
+    code: lines(
+      'export class Repo {',
+      '  load(): number { return 1 }',
+      '  static make(): number { return 1 }',
+      '  async run(): Promise<number> { return 1 }',
+      '}',
+    ),
+  },
+  {
+    name: '[explicit-return-type][regression] abstract methods, overload signatures and a declare class are not checked',
+    code: lines(
+      'export abstract class Shape {',
+      '  abstract area()',
+      '}',
+      'export class Box {',
+      '  get(a: string)',
+      '  get(a: number)',
+      '  get(a: string | number): string | number { return a }',
+      '}',
+      'export declare class Ambient {',
+      '  run()',
+      '}',
+    ),
+  },
+  {
+    name: '[explicit-return-type][regression] a class property that holds a function is not checked',
+    code: lines('export class Repo {', '  load = () => 1', '}'),
+  },
+  {
+    name: '[explicit-return-type][regression] a class declared inside an exported function is not checked',
+    code: lines(
+      'export function make(): number {',
+      '  class Inner {',
+      '    load() { return 1 }',
+      '  }',
+      '  return new Inner().load()',
+      '}',
+    ),
+  },
+  {
+    name: '[explicit-return-type][regression] onlyOps ignores a public method that returns a plain value',
+    code: lines('export class Repo {', '  load(id: string) { return id }', '}'),
+    options: ONLY_OPS,
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -162,6 +239,73 @@ const invalid: InvalidCase[] = [
     code: lines('export const g = () => 1', 'export function h() { return 2 }'),
     errors: [reportAt('missingReturnType', 1, 14), reportAt('missingReturnType', 2, 17)],
   },
+  {
+    name: '[explicit-return-type] a public method of an exported class without a return type is reported on its name',
+    code: lines('export class Repo {', '  load(id: string) {', '    return id', '  }', '}'),
+    errors: [reportAt('missingReturnType', 2, 3)],
+  },
+  {
+    name: '[explicit-return-type] a static method of an exported class is reported on its name',
+    code: lines('export class Repo {', '  static make() { return 1 }', '}'),
+    errors: [reportAt('missingReturnType', 2, 10)],
+  },
+  {
+    name: '[explicit-return-type] an async method with the public keyword is reported on its name',
+    code: lines('export class Repo {', '  public async run() { return 1 }', '}'),
+    errors: [reportAt('missingReturnType', 2, 16)],
+  },
+  {
+    name: '[explicit-return-type] only the unannotated methods of one class are reported',
+    code: lines(
+      'export class Repo {',
+      '  a(): number { return 1 }',
+      '  b() { return 2 }',
+      '  c() { return 3 }',
+      '}',
+    ),
+    errors: [reportAt('missingReturnType', 3, 3), reportAt('missingReturnType', 4, 3)],
+  },
+  {
+    name: '[explicit-return-type] a class exported later with an export list is checked',
+    code: lines('class Repo {', '  load() { return 1 }', '}', 'export { Repo }'),
+    errors: [reportAt('missingReturnType', 2, 3)],
+  },
+  {
+    name: '[explicit-return-type] a class exported under another name is checked',
+    code: lines('class Repo {', '  load() { return 1 }', '}', 'export { Repo as Store }'),
+    errors: [reportAt('missingReturnType', 2, 3)],
+  },
+  {
+    name: '[explicit-return-type] export default class is checked',
+    code: lines('export default class {', '  load() { return 1 }', '}'),
+    errors: [reportAt('missingReturnType', 2, 3)],
+  },
+  {
+    name: '[explicit-return-type] a class exported by name as default is checked',
+    code: lines('class Repo {', '  load() { return 1 }', '}', 'export default Repo'),
+    errors: [reportAt('missingReturnType', 2, 3)],
+  },
+  {
+    name: '[explicit-return-type] a method of a subclass of an exported class is reported',
+    code: lines(
+      'declare class Base {}',
+      'export class Repo extends Base {',
+      '  load() { return 1 }',
+      '}',
+    ),
+    errors: [reportAt('missingReturnType', 3, 3)],
+  },
+  {
+    name: '[explicit-return-type] onlyOps catches a public method that returns an op call',
+    code: lines(
+      "import { op } from '@better-effect/core';",
+      'export class Repo {',
+      '  load(id: string) { return op()(async () => id) }',
+      '}',
+    ),
+    options: ONLY_OPS,
+    errors: [reportAt('missingReturnType', 3, 3)],
+  },
 ];
 
 const LOAD_IMPORTS = lines(
@@ -177,6 +321,20 @@ const COUNT_SOURCE = lines('export function count(xs: string[]) {', '  return xs
 const COUNT_ANNOTATED = lines(
   'export function count(xs: string[]): number {',
   '  return xs.length',
+  '}',
+);
+const METHOD_SOURCE = lines(
+  'export class Counter {',
+  '  count(xs: string[]) {',
+  '    return xs.length',
+  '  }',
+  '}',
+);
+const METHOD_ANNOTATED = lines(
+  'export class Counter {',
+  '  count(xs: string[]): number {',
+  '    return xs.length',
+  '  }',
   '}',
 );
 
@@ -197,6 +355,10 @@ const typedValid: ValidCase[] = [
     name: '[explicit-return-type] idempotent: the annotated count is accepted',
     code: COUNT_ANNOTATED,
   },
+  {
+    name: '[explicit-return-type] idempotent: the annotated method is accepted',
+    code: METHOD_ANNOTATED,
+  },
 ];
 
 const typedInvalid: InvalidCase[] = [
@@ -209,6 +371,11 @@ const typedInvalid: InvalidCase[] = [
     name: '[explicit-return-type] typed suggestion on a function declaration with a block body',
     code: COUNT_SOURCE,
     errors: [addReturnType(COUNT_ANNOTATED, 1, 17)],
+  },
+  {
+    name: '[explicit-return-type] typed mode suggests the inferred return type of a public method',
+    code: METHOD_SOURCE,
+    errors: [addReturnType(METHOD_ANNOTATED, 2, 3)],
   },
 ];
 

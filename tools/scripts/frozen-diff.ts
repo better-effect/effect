@@ -10,7 +10,7 @@ export const FROZEN_PATTERNS: readonly RegExp[] = [
   /^tools\/lint-fixtures\//,
 ];
 
-export const LEGACY_FEATURE_FILES: RegExp = /^ai-plans\/bdd\/.+\.feature\.md$/u;
+export const LEGACY_FEATURE_FILES = /^ai-plans\/bdd\/.+\.feature\.md$/u;
 
 export class RawDiffError extends NamedError('RawDiffError')<{ readonly message: string }> {}
 
@@ -168,7 +168,7 @@ export async function listDiffEndpoints(options: {
 function groupByKey(endpoints: readonly Endpoint[]): ReadonlyMap<string, readonly string[]> {
   const groups = new Map<string, string[]>();
   for (const { path: file, key } of endpoints) {
-    groups.set(key, [...(groups.get(key) ?? []), file].sort());
+    groups.set(key, [...(groups.get(key) ?? []), file].toSorted());
   }
   return groups;
 }
@@ -202,7 +202,7 @@ export function filterEndpoints(
 export function frozenChanges(endpoints: DiffEndpoints): readonly string[] {
   const listed = endpoints.listed.filter(isFrozenPath);
   const unpaired = unpairedPaths(endpoints.removed, endpoints.added);
-  return [...new Set([...listed, ...unpaired])].sort();
+  return [...new Set([...listed, ...unpaired])].toSorted();
 }
 
 export function frozenFiles(endpoints: DiffEndpoints): readonly string[] {

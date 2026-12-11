@@ -1,22 +1,21 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { durationToMs } from '../../src/kit/duration.ts';
 import { parse } from '../support/parse.ts';
-import type { Node } from '@oxlint/plugins';
 
 function convert(expression: string): string | undefined {
   const parsed = parse(`import { Duration } from 'effect';\nconst d = ${expression};`);
   const bindings = collectEffectBindings(parsed.program);
-  const declaration = parsed.program.body[1] as unknown as {
-    declarations: ReadonlyArray<{ init: Node }>;
-  };
+  const declaration = parsed.program.body[1];
+  assert(declaration?.type === 'VariableDeclaration', 'the second statement is no declaration');
   const init = declaration.declarations[0]?.init;
-  if (init === undefined) throw new Error('no initializer');
+  assert(init !== undefined && init !== null, 'no initializer');
   return durationToMs(init, bindings, parsed.sourceCode);
 }
 
 describe('durationToMs', () => {
-  const accepted: ReadonlyArray<readonly [string, string]> = [
+  const accepted: readonly (readonly [string, string])[] = [
     ['Duration.millis(250)', '250'],
     ['Duration.seconds(5)', '5_000'],
     ['Duration.minutes(2)', '120_000'],

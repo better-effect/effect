@@ -3,6 +3,7 @@ dist/
 .nx/
 artifacts/
 coverage/
+/be-check.jsonl
 *.tsbuildinfo
 /ai-plans/*
 !/ai-plans/bdd/

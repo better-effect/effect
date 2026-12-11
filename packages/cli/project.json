@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/cli/src",
   "tags": ["scope:tooling", "type:cli"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -18,6 +19,21 @@
         "command": "rstest run",
         "cwd": "{projectRoot}"
       },
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*"
+      ]
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run --config rstest.e2e.config.ts",
+        "cwd": "{projectRoot}"
+      },
       "inputs": ["default", "^production", "{workspaceRoot}/.jscpd.json"]
     },
     "lint": {
@@ -25,7 +41,6 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
@@ -34,13 +49,13 @@
     "api-report": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts cli"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cli"
       }
     },
     "api-report-write": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/api-report.ts cli --write"
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cli --write"
       }
     },
     "dist-scan": {

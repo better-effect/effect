@@ -1,10 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
 import { publicEntries, readPublicApi } from './lint-api.ts';
 import type { ApiEntry } from './lint-api.ts';
 import { isTypeOnly } from './lint-api-symbols.ts';
+import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;
 export const MANIFEST_FILE = 'api-manifest.json';
@@ -14,9 +17,9 @@ export const MIGRATION_GUIDE = 'docs/agent-guide/llms-migration.txt';
 export const LLMS_TITLE = 'better-effect';
 export const LLMS_SUMMARY =
   'Typed errors, typed dependencies, structured concurrency and cancellation on native async/await.';
-export const DEFAULT_NAME: RegExp = /(^|_)DEFAULTS?(_|$)/;
+export const DEFAULT_NAME = /(^|_)DEFAULTS?(_|$)/;
 export const WRITE_TRAPS: readonly string[] = ['set', 'defineProperty', 'deleteProperty'];
-export const RELEASE_VERSION: RegExp =
+export const RELEASE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
 export const USAGE = 'node tools/scripts/llms.ts [--out <dir>]';
 export const EXIT_OK = 0;
@@ -50,9 +53,7 @@ export interface ApiManifest {
   readonly packages: readonly ManifestPackage[];
 }
 
-export class ManifestError extends Error {
-  override readonly name = 'ManifestError';
-}
+export class ManifestError extends NamedError('ManifestError')<{ readonly message: string }> {}
 
 type JsonValue =
   | null
@@ -76,16 +77,13 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isJsonObject(value: JsonValue): value is { readonly [key: string]: JsonValue } {
+// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
+function isJsonObject(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
-  return Array.isArray(value);
+  return isArray(value);
 }
 
 function stripWrappers(node: ts.Expression): ts.Expression {
@@ -271,7 +269,7 @@ function summaryOf(context: Context, symbol: ts.Symbol): string {
   const [firstLine = ''] = text.split(/\r?\n/);
   const stop = firstLine.indexOf('. ');
   const sentence = stop === -1 ? firstLine : firstLine.slice(0, stop + 1);
-  return sentence.replace(/\s+/g, ' ').trim();
+  return sentence.replaceAll(/\s+/g, ' ').trim();
 }
 
 function exportOf(context: Context, exported: ts.Symbol): ManifestExport {
@@ -313,8 +311,10 @@ function versionOf(name: string, manifest: Readonly<Record<string, unknown>>): s
   const version = manifest['version'];
   if (typeof version === 'string' && RELEASE_VERSION.test(version)) return version;
   const found = version === undefined ? 'none' : JSON.stringify(version);
-  throw new ManifestError(
-    `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+  return panic(
+    new ManifestError({
+      message: `${name}: package.json has no valid release version (found ${found}); write MAJOR.MINOR.PATCH with an optional -prerelease, for example 0.1.0-alpha.3`,
+    }),
   );
 }
 
@@ -323,8 +323,10 @@ function releaseOf(packages: readonly ManifestPackage[]): string {
   const versions = new Set(packages.map((found) => found.version));
   if (first === undefined || versions.size === 1) return first?.version ?? '';
   const listed = packages.map((found) => `${found.name} ${found.version}`).join(', ');
-  throw new ManifestError(
-    `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+  return panic(
+    new ManifestError({
+      message: `published packages have different versions: ${listed}; one release has one version (Q93.2)`,
+    }),
   );
 }
 
@@ -347,9 +349,17 @@ function packageOf(
   };
 }
 
+function apiFailure(result: Result<unknown, { readonly message: string }>): never {
+  return panic(new ManifestError({ message: outcomeMessage(result) }));
+}
+
 export function buildManifest(root: string): ApiManifest {
-  const entries = publicEntries(root);
-  const { program } = readPublicApi(root, entries);
+  const found = publicEntries(root);
+  if (found.kind !== 'ok') return apiFailure(found);
+  const entries = found.value;
+  const api = readPublicApi(root, entries);
+  if (api.kind !== 'ok') return apiFailure(api);
+  const { program } = api.value;
   const context: Context = { program, checker: program.getTypeChecker(), active: new Set() };
   const byPackage = Map.groupBy(entries, (entry) => entry.packageName);
   const packages = [...byPackage]
@@ -392,10 +402,12 @@ function parseOut(args: readonly string[]): string | undefined {
   const [flag, value, ...rest] = args;
   if (flag === undefined) return undefined;
   if (flag !== '--out') {
-    throw new ManifestError(`llms: unknown argument ${flag}; usage: ${USAGE}`);
+    return panic(new ManifestError({ message: `llms: unknown argument ${flag}; usage: ${USAGE}` }));
   }
   if (value === undefined || rest.length > 0) {
-    throw new ManifestError(`llms: --out takes one directory; usage: ${USAGE}`);
+    return panic(
+      new ManifestError({ message: `llms: --out takes one directory; usage: ${USAGE}` }),
+    );
   }
   return value;
 }
@@ -414,11 +426,10 @@ function defaultNotes(manifest: ApiManifest): readonly string[] {
 }
 
 function readGuide(root: string): Buffer {
-  try {
-    return readFileSync(path.join(root, MIGRATION_GUIDE));
-  } catch {
-    throw new ManifestError(`${MIGRATION_GUIDE} not found: llms.txt links to it`);
-  }
+  const read = settleSync(() => readFileSync(path.join(root, MIGRATION_GUIDE)));
+  return read.kind === 'ok'
+    ? read.value
+    : panic(new ManifestError({ message: `${MIGRATION_GUIDE} not found: llms.txt links to it` }));
 }
 
 function generate(args: readonly string[], root: string): void {
@@ -443,13 +454,12 @@ function generate(args: readonly string[], root: string): void {
 }
 
 export function main(args: readonly string[], options?: { readonly root?: string }): number {
-  try {
+  const settled = settleSync(() => {
     generate(args, options?.root ?? process.cwd());
-    return EXIT_OK;
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return EXIT_ERROR;
-  }
+  });
+  if (settled.kind === 'ok') return EXIT_OK;
+  console.error(errorMessage(settled.defect));
+  return EXIT_ERROR;
 }
 
 if (argv[1] === import.meta.filename) {

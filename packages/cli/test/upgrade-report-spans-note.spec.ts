@@ -7,7 +7,12 @@ import { buildReport, renderMarkdown } from '../src/report.ts';
 import type { ReportParts } from '../src/report.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeStages } from '../src/upgrade.ts';
-import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
+import {
+  FIXTURE_TSCONFIG,
+  realPorts,
+  writeTree,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const NOTE =
   'Every migrated op is named where it is defined and now records a span of that name; the old code recorded spans only where it asked for them, so with tracing on a trace holds more spans than before.';
@@ -22,7 +27,7 @@ type Files = Readonly<Record<string, string>>;
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 async function project(files: Files): Promise<string> {
@@ -65,16 +70,16 @@ function stages(dir: string, scenario: Scenario): Partial<UpgradeStages> {
         residual: [],
       };
     },
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: () =>
+    repair: async () =>
       Promise.resolve({
         rounds: 0,
         changedFiles: [],
@@ -82,7 +87,7 @@ function stages(dir: string, scenario: Scenario): Partial<UpgradeStages> {
         unknownFailureSites: [],
         exitCode: 0,
       }),
-    check: () => {
+    check: async () => {
       scenario.beforeCheckEnds?.();
       return Promise.resolve({
         findings,
@@ -97,7 +102,10 @@ function stages(dir: string, scenario: Scenario): Partial<UpgradeStages> {
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -113,7 +121,6 @@ async function migrate(dir: string, scenario: Scenario): Promise<Outcome> {
       cwd: dir,
       install: false,
       bench: false,
-      gate: false,
       reportDir: 'be-migration',
       timeout: 'wait-for-cleanup',
       importStyle: 'packages',
@@ -123,7 +130,8 @@ async function migrate(dir: string, scenario: Scenario): Promise<Outcome> {
     },
     scenario.ports ?? PORTS,
   );
-  const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, 'be-migration', name), 'utf8');
   const report: unknown = JSON.parse(await read('report.json'));
   return { code, report, markdown: await read('report.md') };
 }
@@ -144,7 +152,7 @@ function expectNote(outcome: Outcome): void {
 
 function expectNoNote(outcome: Outcome): void {
   expect(outcome.report).not.toHaveProperty('spansNote');
-  expect(noteLines(outcome.markdown)).toEqual([]);
+  expect(noteLines(outcome.markdown)).toStrictEqual([]);
 }
 
 async function rewritten(after: Files): Promise<Outcome> {
@@ -153,12 +161,16 @@ async function rewritten(after: Files): Promise<Outcome> {
 }
 
 describe('upgrade report: the note about more spans', () => {
-  it('[SN-01] a changed file that defines an op puts the note in both reports, right after the Check line', async () => {
-    const out = await rewritten({ 'src/index.ts': ONE_OP });
-    expectNote(out);
-    const [next = ''] = summaryAfterCheck(out.markdown);
-    expect(next).toContain(NOTE);
-  });
+  it(
+    '[SN-01] a changed file that defines an op puts the note in both reports, right after the Check line',
+    async () => {
+      const out = await rewritten({ 'src/index.ts': ONE_OP });
+      expectNote(out);
+      const [next = ''] = summaryAfterCheck(out.markdown);
+      expect(next).toContain(NOTE);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[SN-01] with a repair note in the same run the order is Check, spans note, repair note', async () => {
     const dir = await project({ 'src/index.ts': OLD });
@@ -221,7 +233,7 @@ describe('upgrade report: the note about more spans', () => {
       ...PORTS,
       fs: {
         ...PORTS.fs,
-        readText: (path) => {
+        readText: async (path) => {
           if (!armed || resolve(path) !== target) return PORTS.fs.readText(path);
           reads += 1;
           return reads === 1
@@ -282,7 +294,7 @@ describe('report builder: the note about more spans', () => {
   it('[SN-05] the same parts give the same texts, each with the note once', () => {
     const first = rendered({ ...PARTS, spansNote: NOTE });
     const second = rendered({ ...PARTS, spansNote: NOTE });
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
     expect(first.json.split(NOTE)).toHaveLength(2);
     expect(noteLines(first.markdown)).toHaveLength(1);
     const withoutNote = first.markdown.split('\n').filter((line) => !line.includes(NOTE));
@@ -291,7 +303,7 @@ describe('report builder: the note about more spans', () => {
 
   it('[SN-12] [regression] parts without the note keep the report as it is today', () => {
     const report = buildReport(PARTS);
-    expect(Object.keys(report)).toEqual([
+    expect(Object.keys(report)).toStrictEqual([
       'schemaVersion',
       'tool',
       'startedAt',
@@ -309,6 +321,9 @@ describe('report builder: the note about more spans', () => {
       'problems',
       'exitCode',
     ]);
-    expect(summaryAfterCheck(renderMarkdown(report)).slice(0, 2)).toEqual(['repair: 0 rounds', '']);
+    expect(summaryAfterCheck(renderMarkdown(report)).slice(0, 2)).toStrictEqual([
+      'repair: 0 rounds',
+      '',
+    ]);
   });
 });

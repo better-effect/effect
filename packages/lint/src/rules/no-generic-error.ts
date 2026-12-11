@@ -1,79 +1,130 @@
-import type { Definition, Node, Reference, Scope, SourceCode } from '@oxlint/plugins';
+import type { Definition, Node, Reference, Scope } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, isRecord } from '../kit/ast.ts';
+import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { isUnderRootDir } from '../kit/edges.ts';
+import { scopeAt } from '../kit/node-guards.ts';
+import { GLOBAL_HOLDERS } from '../kit/platform-globals.ts';
 import { isTestFile } from '../kit/test-file.ts';
 
-/** The global constructor this rule judges. */
 const GENERIC_ERROR_NAME = 'Error';
 
-/**
- * The definition type typescript-eslint gives to an `interface` or a `type` alias. `@oxlint/plugins` leaves it out of
- * its `DefinitionType` union, because it only models the value kinds.
- */
-const TYPE_DEFINITION = 'Type';
+export const PLATFORM_ERROR_CLASSES: ReadonlySet<string> = new Set([
+  'Error',
+  'EvalError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+  'AggregateError',
+  'DOMException',
+  'SuppressedError',
+]);
 
-/** True when the definition creates a runtime binding; an `interface` or `type` alias creates none. */
-const bindsValue = (definition: Definition): boolean =>
-  (definition.type as string) !== TYPE_DEFINITION;
+export const KERNEL_DIRECTORY = 'packages/kernel';
 
-/**
- * The reference the scope analysis made for this identifier. It can sit outside the innermost scope of the node: a
- * `switch` discriminant and a decorator are read before the scope of their statement or class opens.
- */
-function referenceTo(identifier: unknown, innermost: Scope): Reference | undefined {
+export const UNNAMED_CLASS_NAME = 'UnnamedError';
+
+const GENERIC_ERROR_NAMES: ReadonlySet<string> = new Set([GENERIC_ERROR_NAME]);
+
+const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
+
+const bindsValue = (definition: Definition): boolean => !TYPE_DEFINITIONS.has(definition.type);
+
+function referenceTo(identifier: unknown, innermost: Scope | null): Reference | undefined {
   for (let scope: Scope | null = innermost; scope !== null; scope = scope.upper) {
     const found = scope.references.find(
-      (candidate: Reference) => (candidate.identifier as unknown) === identifier,
+      (candidate: Reference) => candidate.identifier === identifier,
     );
     if (found !== undefined) return found;
   }
   return undefined;
 }
 
-/** Reports a bare `Error` that non-test code builds, so that app errors get a class with a name (DL-122). */
-export const noGenericErrorRule: YagniRule = defineYagniRule({
-  name: 'no-generic-error',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: {
-      description:
-        'Report a bare Error built in non-test code; declare a NamedError class instead.',
-    },
-    messages: messagesOf('no-generic-error'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let exempt = false;
+function classNameOf(node: NodeRecord): string {
+  const own = identifierName(node['id']);
+  if (own !== undefined) return own;
+  const parent = parentOf(node);
+  if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === node) {
+    const bound = identifierName(parent['id']);
+    if (bound !== undefined) return bound;
+  }
+  return UNNAMED_CLASS_NAME;
+}
 
-    /** True when the callee is the identifier `Error` and no value binding of that name hides the global. */
-    const isGlobalError = (callee: unknown): callee is NodeRecord => {
-      if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
-      if (callee['name'] !== GENERIC_ERROR_NAME) return false;
-      const scope = context.sourceCode.getScope(
-        asNode(callee) as Parameters<SourceCode['getScope']>[0],
-      );
-      const reference = referenceTo(callee, scope);
-      if (reference === undefined) return false;
-      // An unresolved reference is the global itself. A resolved one is shadowed only by a definition that binds a value.
-      return reference.resolved === null || !reference.resolved.defs.some(bindsValue);
-    };
-
-    const check = (node: Node): void => {
-      if (exempt) return;
-      if (!isGlobalError((node as unknown as NodeRecord)['callee'])) return;
-      context.report({ node, messageId: 'genericError' });
-    };
-
-    return {
-      before(): void {
-        exempt = isTestFile(context.filename);
+export const noGenericErrorRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-generic-error',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: {
+        description:
+          'Report a bare Error built in non-test code, and a class that extends a platform error class; declare a NamedError class instead.',
       },
-      NewExpression: check,
-      CallExpression: check,
-    };
-  },
-});
+      messages: messagesOf('no-generic-error'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let exempt = false;
+      let kernel = false;
+
+      const isGlobalName = (
+        identifier: unknown,
+        names: ReadonlySet<string>,
+      ): identifier is NodeRecord => {
+        if (!isRecord(identifier) || identifier['type'] !== 'Identifier') return false;
+        const name = identifier['name'];
+        if (typeof name !== 'string' || !names.has(name)) return false;
+        const scope = scopeAt(context.sourceCode, identifier);
+        const reference = referenceTo(identifier, scope);
+        if (reference === undefined) return false;
+        return reference.resolved?.defs.some(bindsValue) !== true;
+      };
+
+      const superclassBase = (superClass: unknown): string | undefined => {
+        if (isGlobalName(superClass, PLATFORM_ERROR_CLASSES)) return identifierName(superClass);
+        if (!isRecord(superClass) || superClass['type'] !== 'MemberExpression') return undefined;
+        if (superClass['computed'] === true) return undefined;
+        const holder = superClass['object'];
+        const member = identifierName(superClass['property']);
+        if (member === undefined || !PLATFORM_ERROR_CLASSES.has(member)) return undefined;
+        const holderName = identifierName(holder);
+        if (holderName === undefined || !isGlobalName(holder, GLOBAL_HOLDERS)) return undefined;
+        return `${holderName}.${member}`;
+      };
+
+      const check = (node: Node): void => {
+        if (exempt) return;
+        if (!isGlobalName(asRecord(node)['callee'], GENERIC_ERROR_NAMES)) return;
+        context.report({ node, messageId: 'genericError' });
+      };
+
+      const checkClass = (node: Node): void => {
+        if (exempt || kernel) return;
+        const record = asRecord(node);
+        const base = superclassBase(record['superClass']);
+        if (base === undefined) return;
+        context.report({
+          node,
+          messageId: 'platformErrorSubclass',
+          data: { name: classNameOf(record), base },
+        });
+      };
+
+      return {
+        before(): void {
+          exempt = isTestFile(context.filename);
+          kernel = isUnderRootDir(context.filename, context.cwd, [KERNEL_DIRECTORY]);
+        },
+        NewExpression: check,
+        CallExpression: check,
+        ClassDeclaration: checkClass,
+        ClassExpression: checkClass,
+      };
+    },
+  }),
+);

@@ -2,9 +2,8 @@ import { defineConfig } from '@rstest/core';
 
 export default defineConfig({
   include: ['test/**/*.spec.ts'],
+  exclude: ['**/*.e2e.spec.ts', '**/node_modules/**', '**/dist/**'],
   testEnvironment: 'node',
   passWithNoTests: true,
-  // workaround: #2080
-  testTimeout: 30_000,
   resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
 });

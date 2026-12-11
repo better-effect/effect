@@ -1,11 +1,5 @@
-import path from 'node:path';
 import ts from 'typescript';
-import {
-  isConstructorDeclaration,
-  isMethodDeclaration,
-  modifierFlagsOf,
-  nameOfDeclaration,
-} from './airlocks/ts-nodes.ts';
+import { isHidden, relativeFile } from './lint-api-symbols.ts';
 
 export type SiteShape = 'callable' | 'callback';
 
@@ -68,21 +62,12 @@ export interface Shown {
   readonly lineage: Lineage;
 }
 
-function relativeFile(root: string, file: string): string {
-  return path.relative(root, file).split(path.sep).join('/');
-}
-
 export function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
 export function thenBy(first: number, next: () => number): number {
   return first === 0 ? next() : first;
-}
-
-function isHidden(declaration: ts.Declaration): boolean {
-  const flags = modifierFlagsOf(declaration);
-  return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
 export function isOurs(root: string, node: ts.Node): boolean {
@@ -100,10 +85,12 @@ const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== unde
 
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
-    ts.isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node);
   if (!overloadable) return undefined;
-  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
-  return `${String(node.kind)} ${String(isStatic)} ${nameOfDeclaration(node)?.getText() ?? ''}`;
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return `${String(node.kind)} ${String(isStatic)} ${ts.getNameOfDeclaration(node)?.getText() ?? ''}`;
 }
 
 export function withoutImplementations<T extends ts.Node>(nodes: readonly T[]): readonly T[] {
@@ -192,9 +179,9 @@ export function addSite(
 export function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
     ts.isFunctionDeclaration(node) ||
-    isMethodDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
     ts.isMethodSignature(node) ||
-    isConstructorDeclaration(node);
+    ts.isConstructorDeclaration(node);
   if (callable) return 'callable';
   const callback =
     ts.isFunctionTypeNode(node) ||

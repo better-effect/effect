@@ -17,7 +17,7 @@ const MARKER = 'jane-doe-home';
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const FILES: Readonly<Record<string, string>> = {
@@ -30,11 +30,8 @@ const FILES: Readonly<Record<string, string>> = {
 type Layout = 'root' | 'nested' | 'none';
 
 interface Place {
-  /** Temp directory as `mkdtemp` made it. */
   readonly top: string;
-  /** Its resolved path (macOS `/var` is `/private/var`). */
   readonly realTop: string;
-  /** The parent of the repo or project; its name is the personal marker. */
   readonly base: string;
   readonly project: string;
 }
@@ -80,24 +77,24 @@ interface StubChoices {
 
 function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
   return {
-    codemod: (options) => {
+    codemod: async (options) => {
       choices.cwds?.push(options.cwd);
       return Promise.resolve(choices.codemod ?? CODEMOD_OK);
     },
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    generate: () =>
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    generate: async () =>
       choices.generateError === undefined
         ? Promise.resolve([])
         : Promise.reject(new Error(choices.generateError)),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: () =>
+    repair: async () =>
       Promise.resolve({
         rounds: 1,
         changedFiles: [],
@@ -105,14 +102,17 @@ function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
         unknownFailureSites: [],
         exitCode: 0,
       }),
-    check: () => Promise.resolve(checkWith(choices.findings ?? [])),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? [])),
     ...(choices.harness === undefined ? {} : { harness: choices.harness }),
   };
 }
 
 const REAL_PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -121,7 +121,6 @@ function optionsFor(cwd: string, more: Partial<UpgradeOptions> = {}): UpgradeOpt
     cwd,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -137,14 +136,23 @@ type Written = Readonly<Record<(typeof NAMES)[number], string>>;
 
 async function readReportDir(project: string, dir = 'be-migration'): Promise<Written> {
   const [json, markdown, record] = await Promise.all(
-    NAMES.map((name) => readFile(join(project, dir, name), 'utf8')),
+    NAMES.map(async (name) => readFile(join(project, dir, name), 'utf8')),
   );
   return { 'report.json': json ?? '', 'report.md': markdown ?? '', 'upgrade.json': record ?? '' };
 }
 
+function pathOf(value: unknown, ...keys: readonly string[]): unknown {
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
+}
+
 function rootOf(written: Written): string | undefined {
-  const report = JSON.parse(written['report.json']) as { project: { root?: string } };
-  return report.project.root;
+  const root = pathOf(JSON.parse(written['report.json']), 'project', 'root');
+  return typeof root === 'string' ? root : undefined;
 }
 
 async function runIn(
@@ -207,10 +215,10 @@ describe('what the written files may quote', () => {
       },
     );
     expectNoLeak(written, where);
-    const report = JSON.parse(written['report.json']) as {
-      check: { findings: { message: string }[] };
-    };
-    const message = report.check.findings[0]?.message ?? '';
+    const findings = pathOf(JSON.parse(written['report.json']), 'check', 'findings');
+    const first: unknown = Array.isArray(findings) ? findings[0] : undefined;
+    const reported = pathOf(first, 'message');
+    const message = typeof reported === 'string' ? reported : '';
     expect(message).toContain('tsc: src/index.ts(1,1): TS2307 cannot find ../shared/x.ts');
     expect(message).toContain('cache ~/.cache/x');
   });
@@ -258,6 +266,31 @@ describe('what the written files may quote', () => {
     expect(record).not.toContain(where.project);
     expect(record).not.toContain(MARKER);
   });
+
+  it('[portable-report] [regression] report.md quotes no machine path in the default and in a custom report directory', async () => {
+    for (const reportDir of ['be-migration', 'out/rep']) {
+      const where = await place('root');
+      const reason = `see ${where.project}/scripts/x.sh`;
+      const base = stubs();
+      const stages: Partial<UpgradeStages> = {
+        ...base,
+        applyDependencies: async (_project, plan) =>
+          Promise.resolve({
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+            tooling: [
+              { kind: 'script-left', file: 'package.json', name: 'build', before: 'tsc', reason },
+            ],
+          }),
+      };
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      const written = await readReportDir(where.project, reportDir);
+      expectNoLeak(written, where);
+      expect(written['report.md']).toContain('see scripts/x.sh');
+    }
+  });
 });
 
 describe('--deps-from and the config hash', () => {
@@ -279,7 +312,7 @@ describe('the same text on every machine and on every run', () => {
     const message = (where: Place): string => `at ${where.project}/src/a.ts and ${where.base}/s.ts`;
     const first = await runIn(one, {}, { findings: [message(one)] });
     const second = await runIn(two, {}, { findings: [message(two)] });
-    expect(first).toEqual(second);
+    expect(first).toStrictEqual(second);
   });
 
   it('[portable-report] a second run writes the same text', async () => {
@@ -287,7 +320,7 @@ describe('the same text on every machine and on every run', () => {
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
     expectNoLeak(first, where);
   });
 });
@@ -354,7 +387,7 @@ describe('what the stages and the harness see', () => {
   it('[portable-report] the harness quotes of the before and after worktree paths are not written', async () => {
     const w = fakeProject();
     const seen: string[] = [];
-    const harness: UpgradeStages['harness'] = (before, after) => {
+    const harness: UpgradeStages['harness'] = async (before, after) => {
       seen.push(before.path, after.path);
       return Promise.resolve(harnessQuoting(before, after));
     };
@@ -380,7 +413,7 @@ describe('what the stages and the harness see', () => {
     const w = fakeProject();
     const cwds: string[] = [];
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports);
-    expect(cwds).toEqual([FAKE_DIR]);
+    expect(cwds).toStrictEqual([FAKE_DIR]);
   });
 
   it('[portable-report] the site rows and the mapping hash do not change', async () => {
@@ -400,16 +433,20 @@ describe('what the stages and the harness see', () => {
       ],
     };
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports);
-    const report = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}') as {
-      tool: { mappingsHash: string };
-      project: { root: string };
-      files: { file: string; sites: { line: number; outcome: string; row: { id: string } }[] }[];
-    };
-    expect(report.tool.mappingsHash).toMatch(/^[0-9a-f]{8,}$/);
-    expect(report.project.root).toBe('.');
-    const site = report.files.flatMap((file) => file.sites)[0];
-    expect(site?.row.id).toBe('Effect.runPromise');
-    expect(site?.line).toBe(2);
-    expect(site?.outcome).not.toBe('fallback');
+    const report: unknown = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}');
+    const hash = pathOf(report, 'tool', 'mappingsHash');
+    expect(typeof hash === 'string' ? hash : '').toMatch(/^[0-9a-f]{8,}$/);
+    expect(pathOf(report, 'project', 'root')).toBe('.');
+    const files = pathOf(report, 'files');
+    const sites: readonly unknown[] = Array.isArray(files)
+      ? files.flatMap((file: unknown): readonly unknown[] => {
+          const own = pathOf(file, 'sites');
+          return Array.isArray(own) ? own : [];
+        })
+      : [];
+    const site = sites[0];
+    expect(pathOf(site, 'row', 'id')).toBe('Effect.runPromise');
+    expect(pathOf(site, 'line')).toBe(2);
+    expect(pathOf(site, 'outcome')).not.toBe('fallback');
   });
 });

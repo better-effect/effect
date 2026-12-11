@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -140,6 +148,49 @@ function makeWorkspace(legacyLimit?: number, withEntry = true): Workspace {
   };
 }
 
+const PACKAGE_BYTES = 500;
+
+function makeKitWorkspace(): Workspace {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'size-kit-'));
+  tempDirs.push(tmp);
+  write(
+    tmp,
+    'dist/index.js',
+    [
+      "import { sep } from 'node:path';",
+      "import { z } from 'zod';",
+      "import { text } from '@better-effect/x';",
+      'export const schema = z;',
+      'export const separator = sep;',
+      'export const read = () => text;',
+      '',
+    ].join('\n'),
+  );
+  write(
+    tmp,
+    'node_modules/@better-effect/x/package.json',
+    JSON.stringify({ name: '@better-effect/x', type: 'module', exports: './index.js' }),
+  );
+  write(
+    tmp,
+    'node_modules/@better-effect/x/index.js',
+    `export const text = ${JSON.stringify(tokenFixture(400))};\n`,
+  );
+  write(
+    tmp,
+    'budgets.json',
+    JSON.stringify({
+      'kit/solid': { entry: 'dist/index.js', standalone: true },
+      'kit/plain': { entry: 'dist/index.js' },
+    }),
+  );
+  return {
+    tmp,
+    budgets: path.join(tmp, 'budgets.json'),
+    entry: path.join(tmp, 'dist/index.js'),
+  };
+}
+
 function field(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') {
     return undefined;
@@ -250,7 +301,13 @@ describe('size-check', () => {
     const result = await run(workspace, ['demo', '--json']);
     expect(result.code).toBe(0);
     const parsed = parseObject(result.text);
-    expect(Object.keys(parsed).sort()).toEqual(['entry', 'gzip', 'minified', 'project', 'raw']);
+    expect(Object.keys(parsed).toSorted()).toStrictEqual([
+      'entry',
+      'gzip',
+      'minified',
+      'project',
+      'raw',
+    ]);
     expect(parsed).toMatchObject({ project: 'demo', entry: 'dist/index.js' });
     expect(typeof parsed['gzip']).toBe('number');
   });
@@ -260,7 +317,7 @@ describe('size-check', () => {
     const parsed = valueOf(
       await parseBudgets(JSON.stringify({ demo: { entry: 'dist/index.js' } })),
     );
-    expect(parsed.get('demo')).toEqual({ entry: 'dist/index.js' });
+    expect(parsed.get('demo')).toStrictEqual({ entry: 'dist/index.js' });
     expect(messageOf(await parseBudgets(JSON.stringify({ demo: {} })))).toContain(
       'invalid size budgets',
     );
@@ -310,16 +367,16 @@ describe('size-check', () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--bogus']);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['unknown option: --bogus']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['unknown option: --bogus']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-14] [regression] --budgets without a value exits 2 with a message on stderr only', async () => {
     const workspace = makeWorkspace();
     const result = await run(workspace, ['demo', '--budgets'], false);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['missing value for --budgets']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['missing value for --budgets']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-15] [regression] a budgets file that is not JSON exits 2 with the fixed message', async () => {
@@ -327,19 +384,18 @@ describe('size-check', () => {
     write(workspace.tmp, 'budgets.json', '{ not json');
     const result = await run(workspace);
     expect(result.code).toBe(EXIT_USAGE);
-    expect(capture.errors).toEqual(['invalid size budgets: not valid JSON']);
-    expect(capture.logs).toEqual([]);
+    expect(capture.errors).toStrictEqual(['invalid size budgets: not valid JSON']);
+    expect(capture.logs).toStrictEqual([]);
   });
 
-  it('[SZ-16] [regression] a missing budgets file exits 2 with the raw read message', async () => {
+  it('[SZ-16] [regression] a missing budgets file exits 2 with the file name and the ENOENT code', async () => {
     const workspace = makeWorkspace();
     const absent = path.join(workspace.tmp, 'absent.json');
     const result = await run(workspace, ['demo', '--budgets', absent], false);
     expect(result.code).toBe(EXIT_USAGE);
     expect(capture.errors).toHaveLength(1);
-    expect(result.text).toMatch(/^ENOENT: no such file or directory/);
-    expect(result.text).toContain(absent);
-    expect(capture.logs).toEqual([]);
+    expect(result.text).toBe(`${absent} cannot be read: ENOENT`);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-17] an entry esbuild cannot parse exits 1 with the build message, without a rejection', async () => {
@@ -348,7 +404,7 @@ describe('size-check', () => {
     const result = await run(workspace);
     expect(result.code).toBe(EXIT_FAILED);
     expect(result.text).toContain('Build failed with 1 error');
-    expect(capture.logs).toEqual([]);
+    expect(capture.logs).toStrictEqual([]);
   });
 
   it('[SZ-18] [regression] the script runs as a command with the source condition', () => {
@@ -365,7 +421,10 @@ describe('size-check', () => {
 
   it('[SZ-19] every size target runs the script with the source condition', () => {
     const packagesDir = path.join(ROOT, 'packages');
-    const commands = readdirSync(packagesDir).flatMap((folder) => {
+    const folders = readdirSync(packagesDir).filter((folder) =>
+      existsSync(path.join(packagesDir, folder, 'project.json')),
+    );
+    const commands = folders.flatMap((folder) => {
       const project = readJson(path.join(packagesDir, folder, 'project.json'));
       const size = field(field(project, 'targets'), 'size');
       return size === undefined
@@ -381,6 +440,87 @@ describe('size-check', () => {
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
     const nxJson = readJson(path.join(ROOT, 'nx.json'));
     const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
-    expect(Array.isArray(inputs) ? inputs : []).toEqual(expect.arrayContaining([...SIZE_SOURCES]));
+    const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
+    expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toStrictEqual([]);
+  });
+
+  it('[SZ-21] a budget row may be marked standalone and a row without the mark keeps only its entry', async () => {
+    const { parseBudgets } = await loadScript();
+    const parsed = valueOf(
+      await parseBudgets(
+        JSON.stringify({
+          'kit/core': { entry: 'dist/core.js', standalone: true },
+          demo: { entry: 'dist/index.js' },
+        }),
+      ),
+    );
+    expect(parsed.get('kit/core')).toStrictEqual({ entry: 'dist/core.js', standalone: true });
+    expect(parsed.get('demo')).toStrictEqual({ entry: 'dist/index.js' });
+  });
+
+  it('[SZ-22] a standalone mark that is not a boolean is an invalid budgets file', async () => {
+    const { parseBudgets } = await loadScript();
+    const message = messageOf(
+      await parseBudgets(
+        JSON.stringify({ 'kit/core': { entry: 'dist/core.js', standalone: 'yes' } }),
+      ),
+    );
+    expect(message).toContain('invalid size budgets');
+    expect(message).toContain('standalone');
+  });
+
+  it('[SZ-23] a project that has rows under its name prints one line per row, in file order', async () => {
+    const result = await run(makeKitWorkspace(), ['kit']);
+    expect(result.code).toBe(0);
+    const lines = result.text.split('\n');
+    expect(lines.map((line) => line.replace(/: \d+ B min\+gz$/, ''))).toStrictEqual([
+      'kit/solid',
+      'kit/plain',
+    ]);
+  });
+
+  it('[SZ-24] the JSON output of a project with rows is one JSON line per row', async () => {
+    const result = await run(makeKitWorkspace(), ['kit', '--json']);
+    expect(result.code).toBe(0);
+    const rows = result.text.split('\n').map(parseObject);
+    expect(rows.map((row) => row['project'])).toStrictEqual(['kit/solid', 'kit/plain']);
+    for (const row of rows) {
+      expect(Object.keys(row).toSorted()).toStrictEqual([
+        'entry',
+        'gzip',
+        'minified',
+        'project',
+        'raw',
+      ]);
+      expect(row['entry']).toBe('dist/index.js');
+    }
+  });
+
+  it('[SZ-25] a standalone row counts the packages it imports and a plain row does not', async () => {
+    const result = await run(makeKitWorkspace(), ['kit', '--json']);
+    const [solid, plain] = result.text.split('\n').map(parseObject);
+    expect(Number(solid?.['minified'])).toBeGreaterThan(
+      Number(plain?.['minified']) + PACKAGE_BYTES,
+    );
+    expect(Number(solid?.['gzip'])).toBeGreaterThan(Number(plain?.['gzip']));
+  });
+
+  it('[SZ-26] a standalone row is measured by its own name and still keeps node modules and zod outside the bundle', async () => {
+    const workspace = makeKitWorkspace();
+    const solid = await run(workspace, ['kit/solid', '--json']);
+    const plain = await run(workspace, ['kit/plain', '--json']);
+    expect(solid.code).toBe(0);
+    expect(plain.code).toBe(0);
+    const solidRow = parseObject(solid.text.split('\n').at(-1) ?? '');
+    const plainRow = parseObject(plain.text.split('\n').at(-1) ?? '');
+    expect(Number(solidRow['minified'])).toBeGreaterThan(
+      Number(plainRow['minified']) + PACKAGE_BYTES,
+    );
+  });
+
+  it('[SZ-27] [regression] a name that only starts like a row prefix has no budget', async () => {
+    const result = await run(makeKitWorkspace(), ['kitchen']);
+    expect(result.code).toBe(EXIT_USAGE);
+    expect(result.text).toContain('no size budget');
   });
 });

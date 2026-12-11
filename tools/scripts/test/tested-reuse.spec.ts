@@ -118,7 +118,7 @@ function fakeLister(listings: Readonly<Record<string, readonly string[] | undefi
 
 function registryOf(...ids: readonly string[]): RegistryLoader {
   const templates = Object.fromEntries(ids.map((id) => [id, { path: id, text: () => '' }]));
-  return () => Promise.resolve(templates);
+  return async () => await Promise.resolve(templates);
 }
 
 function temporaryRoot(files: Readonly<Record<string, string>>): string {
@@ -154,7 +154,7 @@ const namesIn = (cases: readonly CollectedCase[] | undefined, file: string): rea
   (cases ?? [])
     .filter((found) => path.basename(found.file) === file)
     .map((found) => found.name)
-    .sort();
+    .toSorted();
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
@@ -189,7 +189,7 @@ describe('tested-reuse checks', () => {
     });
     const report = testedReuse(reader, lister, [recipe('airlocks/x.ts'), recipe('airlocks/y.ts')]);
     expect(report).toEqual({ packages: 2, recipes: 2, problems: [], failed: [] });
-    expect([...asked].sort()).toEqual(['a', 'cli']);
+    expect([...asked].toSorted()).toEqual(['a', 'cli']);
   });
 
   it('[TR-02] a published package without a runnable case is reported', () => {
@@ -224,7 +224,7 @@ describe('tested-reuse checks', () => {
   it('[TR-05] a manifest that is no object with a name is reported and the rest is checked', () => {
     const reader = memoryReader({ a: '[]', b: manifest('@sample/b') });
     const report = testedReuse(reader, fakeLister({ b: [] }).lister, []);
-    expect([...report.problems].sort()).toEqual([
+    expect([...report.problems].toSorted()).toEqual([
       'packages/a: package.json is not an object with a name',
       noCaseIn('b'),
     ]);
@@ -262,7 +262,11 @@ describe('tested-reuse command', () => {
     const failing = fakeLister({ cli: ['writes airlocks/x.ts'], b: undefined }).lister;
     const setups = [
       await runMain(temporaryRoot({}), registryOf('airlocks/x.ts'), passing),
-      await runMain(workspaceOf('cli'), () => Promise.resolve('airlocks/x.ts'), passing),
+      await runMain(
+        workspaceOf('cli'),
+        async () => await Promise.resolve('airlocks/x.ts'),
+        passing,
+      ),
       await runMain(workspaceOf('b', 'cli'), registryOf('airlocks/x.ts'), failing),
     ];
     expect(setups.map((result) => result.code)).toEqual([2, 2, 2]);
@@ -340,9 +344,9 @@ describe('tested-reuse runner', () => {
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);
-      expect(report.recipes).toBe(10);
-      expect([...report.problems].sort()).toEqual(
-        ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).sort(),
+      expect(report.recipes).toBe(15);
+      expect([...report.problems].toSorted()).toEqual(
+        ['sync'].map(noCaseIn).concat(UNTESTED_RECIPES.map(noTitleFor)).toSorted(),
       );
     },
   );

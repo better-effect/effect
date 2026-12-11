@@ -1,8 +1,11 @@
-// Internal ending side channel: lets an op report endings that a thrown value cannot carry (errors ones, abort kinds).
+import { panic } from '../panic.ts';
 import type { RunContext } from '../types.ts';
+import { settleSync } from '../settle-sync.ts';
 import { isAborted } from './context.ts';
 
 export const ENDING_SINK: unique symbol = Symbol.for('@better-effect/core/ending');
+
+const ENDING_STATE: unique symbol = Symbol.for('@better-effect/kernel/ending-state');
 
 export type EndingKind = 'failure' | 'defect' | 'aborted';
 
@@ -18,18 +21,23 @@ export type EndingContext = RunContext & {
   readonly [ENDING_SINK]?: SinkFn;
 };
 
-export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
-  const sink: SinkFn | undefined = (ctx as EndingContext | undefined)?.[ENDING_SINK];
-  sink?.(record);
+function isSink(value: unknown): value is SinkFn {
+  return typeof value === 'function';
 }
 
-// A defect thrown while the caller is aborted wins over the abort, which is kept as errors; the defect is rethrown.
+export function reportEnding(ctx: RunContext | undefined, record: EndingRecord): void {
+  const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
+  if (isSink(sink)) {
+    sink(record);
+  }
+}
+
 export function rethrowDefect(ctx: RunContext | undefined, thrown: unknown): never {
   const caller = ctx?.signal;
   if (isAborted(caller)) {
     reportEnding(ctx, { kind: 'defect', value: thrown, errors: [caller?.reason] });
   }
-  throw thrown;
+  return panic(thrown);
 }
 
 export interface EndingSink {
@@ -38,32 +46,73 @@ export interface EndingSink {
   readonly release: () => void;
 }
 
-// One dispatcher per context object: concurrent runs that share a context object each get their own record list.
-const DISPATCHERS = new WeakMap<object, Set<SinkFn>>();
+interface DispatcherState {
+  readonly owner: object;
+  readonly listeners: Set<SinkFn>;
+}
 
-// Installs the dispatcher on the caller's own context object so the op sees that very object; a frozen object gets a copy.
+function isDispatcherState(value: unknown): value is DispatcherState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'owner' in value &&
+    'listeners' in value &&
+    value.listeners instanceof Set
+  );
+}
+
+function dispatcherOf(ctx: RunContext): unknown {
+  const looked = settleSync(
+    (): unknown => Reflect.getOwnPropertyDescriptor(ctx, ENDING_SINK)?.value,
+  );
+  if (looked.kind === 'ok') {
+    return looked.value;
+  }
+  const read = settleSync((): unknown => Reflect.get(ctx, ENDING_SINK));
+  return read.kind === 'ok' ? read.value : undefined;
+}
+
+function ownedListeners(ctx: RunContext): Set<SinkFn> | undefined {
+  const dispatcher = dispatcherOf(ctx);
+  if (typeof dispatcher !== 'function') {
+    return undefined;
+  }
+  const held = settleSync(
+    (): unknown => Reflect.getOwnPropertyDescriptor(dispatcher, ENDING_STATE)?.value,
+  );
+  return held.kind === 'ok' && isDispatcherState(held.value) && held.value.owner === ctx
+    ? held.value.listeners
+    : undefined;
+}
+
+function installDispatcher(ctx: RunContext): Set<SinkFn> {
+  const listeners = new Set<SinkFn>();
+  const dispatcher = (record: EndingRecord): void => {
+    for (const each of listeners) {
+      each(record);
+    }
+  };
+  Object.defineProperty(dispatcher, ENDING_STATE, {
+    value: Object.freeze({ owner: ctx, listeners }),
+    writable: false,
+    configurable: false,
+    enumerable: false,
+  });
+  Object.defineProperty(ctx, ENDING_SINK, {
+    value: dispatcher,
+    writable: true,
+    configurable: true,
+    enumerable: true,
+  });
+  return listeners;
+}
+
 function attach(
   ctx: RunContext | undefined,
   listener: SinkFn,
 ): { ctx: EndingContext; detach: () => void } {
   if (ctx !== undefined && Object.isExtensible(ctx)) {
-    let listeners = DISPATCHERS.get(ctx);
-    if (listeners === undefined) {
-      const fresh = new Set<SinkFn>();
-      listeners = fresh;
-      DISPATCHERS.set(ctx, fresh);
-      Object.defineProperty(ctx, ENDING_SINK, {
-        value: (record: EndingRecord): void => {
-          for (const each of fresh) {
-            each(record);
-          }
-        },
-        writable: true,
-        configurable: true,
-        enumerable: true,
-      });
-    }
-    const active = listeners;
+    const active = ownedListeners(ctx) ?? installDispatcher(ctx);
     active.add(listener);
     return {
       ctx,
@@ -75,7 +124,6 @@ function attach(
   return { ctx: { ...ctx, [ENDING_SINK]: listener }, detach: () => undefined };
 }
 
-// The record is only trusted for the very value it was written for, so a stale record of a recovered ending is never used.
 export function withSink(ctx: RunContext | undefined): EndingSink {
   const records: EndingRecord[] = [];
   const attached = attach(ctx, (record) => {

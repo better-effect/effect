@@ -1,5 +1,12 @@
-docs/api-map/** linguist-generated=true
-docs/migration/exports/** linguist-generated=true
-tools/gates/** linguist-generated=true
-/pnpm-lock.yaml linguist-generated=true
-**/__snapshots__/** linguist-generated=true
+docs/api-map/** linguist-generated=true generator=nx:api-map gate=spec:tools/scripts/test/api-map-check.spec.ts
+docs/migration/exports/** linguist-generated=true generator=nx:export-migration gate=spec:tools/scripts/test/render-export-migration.spec.ts
+tools/gates/** linguist-generated=true generator=nx:gate-bundle gate=spec:tools/scripts/test/gate-bundle.spec.ts
+/pnpm-lock.yaml linguist-generated=true generator=tool:pnpm gate=ci:frozen-lockfile
+**/__snapshots__/** linguist-generated=true generator=tool:rstest gate=check:test
+/packages/kit/src/** linguist-generated=true generator=script:package.json:gen:kit-reexports gate=spec:tools/scripts/test/kit-reexports.spec.ts
+.oxlintrc.json linguist-generated=true generator=script:packages/lint/package.json:gen:repo-config gate=spec:packages/lint/test/repo-config.spec.ts
+packages/*/etc/*.api.md linguist-generated=true generator=nx:api-report-write gate=check:api-report
+/tools/tsconfig.lib.json linguist-generated=true generator=tool:nx gate=ci:sync:check
+/packages/*/tsconfig.lib.json linguist-generated=true generator=tool:nx gate=ci:sync:check
+packages/*/docs/*.md linguist-generated=true generator=nx:doc-pages gate=spec:tools/scripts/test/doc-pages-current.spec.ts
+docs/agent-guide/llms-migration.txt linguist-generated=true generator=nx:migration-guide gate=spec:tools/scripts/test/migration-guide.spec.ts

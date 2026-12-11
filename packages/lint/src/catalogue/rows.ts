@@ -1,14 +1,81 @@
 import type { CatalogueRow } from '../catalogue.ts';
+import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import {
+  CHANGED_ON,
+  GENERIC_ERROR_REASON,
+  THROW_FIXTURES_REASON,
+  OLD_TAG_REASON,
+  RUNTIME_SOURCES_ONLY,
+  SOURCES_ONLY,
+  TEST_PROBES_REASON,
+  TEST_SHAPES_REASON,
+  changedError,
+  rootOff,
+  testOff,
+} from './internal-settings.ts';
 import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
+const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
+
+const NAMED_ERROR_MODULES: readonly string[] = Object.freeze([
+  '@better-effect/kernel',
+  'packages/kernel/src/named-error',
+]);
+
+const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
+const TYPE_IMPORT_OPTIONS = Object.freeze({
+  prefer: 'type-imports',
+  fixStyle: 'separate-type-imports',
+});
+
+const CODE_AS_STRING_BAN = Object.freeze({
+  internal: Object.freeze([
+    Object.freeze({ gate: 'root', level: 'error', files: TS } as const),
+    CHANGED_ON,
+  ]),
+  goal: 'Borrowed: no string is run as code (QG-02)',
+  severity: 'error',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'RS',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'lint-and-tooling-plan §4.2',
+} as const);
+
+const OUTCOME_LOSS_BAN = Object.freeze({
+  internal: CODE_AS_STRING_BAN.internal,
+  goal: 'Borrowed: no outcome is lost to a statement in finally or an async executor (G1)',
+  severity: 'error',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'RS',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'lint-and-tooling-plan §4.2',
+} as const);
+
+const DROPPED_VALUE_BAN = Object.freeze({
+  internal: CODE_AS_STRING_BAN.internal,
+  goal: 'Borrowed: no value or cause is dropped in a promise executor or a rethrow (G1)',
+  needs: 'syntax',
+  fix: 'none',
+  letter: 'S',
+  kind: 'borrowed',
+  status: 'built',
+  docRow: 'kernel-types and lint-strictness review of 5 Dec 2026 (epic #1747)',
+} as const);
+
 const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
+      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
+      requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
       needs: 'syntax',
@@ -19,15 +86,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         missingReturnType: [
           'An exported function has no declared return type',
-          'Declare the return type of this exported function',
+          'Write the return type after the parameter list of this exported function, as in `function f(): T`',
         ],
-        addReturnType: ['The return type is inferred only', 'Add the inferred return type'],
+        addReturnType: [
+          'The return type is inferred only',
+          'Add the inferred return type after the parameter list, as in `function f(): T`',
+        ],
       },
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-floating-op',
+      internal: [testOff(TEST_SHAPES_REASON)],
       goal: 'A dropped result loses its failure (G1)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -37,11 +108,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         floatingCall: [
           'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-          'Put `await` (or `return`) in front of it',
+          'Put `await` in front of it',
         ],
         floatingOp: [
           'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-          'Put `await` (or `return`) in front of it',
+          'Put `await` in front of it',
+        ],
+        floatingChain: [
+          'A promise chain on the result of `use` is dropped, and its `.then`, `.catch` or `.finally` handler can swallow a defect',
+          'Await `use(<op>)` on its own and use its value after that; read a typed failure with `settle`, and let a defect reach the caller',
         ],
         awaitUse: ['This op is built but never run', 'Wrap it as `await use(<expr>)`'],
       },
@@ -50,10 +125,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'forward-signal',
+      internal: [testOff(TEST_SHAPES_REASON)],
       goal: 'Cancellable calls receive the run signal (G3)',
       severity: 'error',
       needs: 'syntax-subset',
-      fix: 'suggestion',
+      fix: 'fix',
       letter: 'R',
       renamedFrom: 'no-dropped-signal',
       status: 'built',
@@ -62,13 +138,21 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'This call can be cancelled but the run signal is not passed, so cancelling will not stop it',
           'Add `{ signal }` to the call options (options go last)',
         ],
-        addSignal: ['The run signal is not passed', 'Pass the run signal in the call options'],
+        addSignal: [
+          'The run signal is not passed',
+          'Pass `signal` in the call options, as in `{ signal }`',
+        ],
+        unlinkedControllerSignal: [
+          '`{{controller}}.signal` is not linked to the run signal, so cancelling the op does not stop this work',
+          'Replace `{{controller}}.signal` with `AbortSignal.any([{{run}}, {{controller}}.signal])`',
+        ],
       },
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-nonexhaustive-switch',
+      internal: [testOff(TEST_PROBES_REASON)],
       renamedFrom: 'no-nonexhaustive-tag-switch',
       docRow: 'lint-and-tooling-plan §3.1 #3',
       goal: 'New failures never fall through a tag switch (G1)',
@@ -88,6 +172,14 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-duplicate-error-name',
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: SRC,
+          options: [{ platformNames: 'all', namedErrorModules: NAMED_ERROR_MODULES }],
+        },
+      ],
       renamedFrom: 'unique-tag',
       docRow: 'lint-and-tooling-plan §3.1 #4',
       goal: 'Failure tags identify one class and never reuse a platform error name (G1, DL-144)',
@@ -103,6 +195,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
       },
       status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-foreign-fail',
+      goal: "Only an op's own fail ends that op as a failure (DL-333)",
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      docRow: 'D1 DL-333',
+      status: 'built',
+      messages: {
+        foreignFail: [
+          "this `fail(...)` belongs to op '{{outer}}' and runs inside op '{{inner}}', so it ends the run as a defect",
+          "use this op's own `fail` and declare the error in this op's spec",
+        ],
+      },
     }),
   ),
   Object.freeze(
@@ -181,6 +291,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-instanceof-failure',
+      internal: [testOff(TEST_PROBES_REASON)],
       docRow: 'lint-and-tooling-plan §3.1 #8',
       goal: 'Failures are compared by tag (G1)',
       severity: 'error',
@@ -199,6 +310,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-name-class-mismatch',
+      internal: [testOff(TEST_SHAPES_REASON), rootOff(NAME_CLASS_EXEMPT, TEST_SHAPES_REASON)],
       docRow: 'lint-and-tooling-plan §3.1 #9',
       goal: 'A failure class and its tag agree (G1, QG-02)',
       severity: 'error',
@@ -210,7 +322,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         tagMismatch: [
           'The class name and the string given to `NamedError` differ, so logs and `name` disagree',
-          'make the two equal',
+          'make the string given to `NamedError` equal to the class name',
         ],
         extendsError: [
           'A failure class extends an error class directly',
@@ -222,7 +334,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         renameTag: [
           'The string given to `NamedError` differs from the class name',
-          'Replace the string with the class name',
+          'Replace the string given to `NamedError` with the class name',
         ],
         extendTagged: [
           'The class does not extend `NamedError`',
@@ -253,6 +365,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-ignored-outcome',
+      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Settled outcomes are branched on kind (G6)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -261,7 +374,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         ignoredOutcome: [
           'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
-          'check `kind`, pass the result to `unwrap` or another function, or in a test wrap it in `expectOk`',
+          'check `kind` of the result before you use the value',
         ],
         expectOk: [
           'A test drops the result of `run` or `settle`',
@@ -283,11 +396,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         abortSwallowed: [
           'This catch or ignored result eats an abort, so a cancelled run carries on as if nothing happened',
-          'Rethrow the abort, or move the recovery into `recover` or `orElse`',
+          'Rethrow the abort in the handler with `if (signal.aborted) throw error;`',
         ],
         rethrowAbort: [
           'Rethrow the abort before the catch block handles the error',
-          'Add a check of the run signal that rethrows the error as the first statement of the catch block',
+          'Add `if (signal.aborted) throw error;` as the first statement of the catch block',
         ],
       },
       status: 'built',
@@ -296,6 +409,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-promise-all-in-op',
+      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Concurrency inside ops uses typed combinators (G5)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -305,7 +419,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         promiseCombinator: [
           '`Promise.all`, `allSettled`, `race` or `any` inside an op leaves losers running and loses typed failures',
-          'Use `await use(all([...]))` (or `allSettled`, `race`, `any`)',
+          'Use `await use(all([...]))`',
         ],
         useCombinator: [
           'Run the ops through the core combinator instead of the `Promise` one',
@@ -326,7 +440,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         ambientClock: [
           '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests',
-          'Use `now()`, `await sleep(ms)` or `random()` from the op context',
+          'Replace the ambient call with `now()` for the time, `await sleep(ms)` for a wait and `random()` for a random number, all from the op context',
         ],
         useNow: [
           'The op context has a clock that tests can control',
@@ -353,7 +467,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         requireUsing: [
           'A resource, lease or permit is bound with `const`, so it is never released',
-          'Use `await using x = ...` (resource, lease) or `using x = ...` (permit)',
+          'Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit',
         ],
       },
     }),
@@ -394,7 +508,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         escapingLeaseValue: [
           '`lease.value` is stored or returned past the lease block, so it may be disposed when used',
-          'Keep every use inside the lease block',
+          'Keep every use of `lease.value` inside the lease block',
         ],
       },
       status: 'built',
@@ -432,7 +546,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         resultInFactory: [
           'A `wire` factory returns a `Result` (`ok(...)`, `err(...)` or a `{ kind }` object), which would be stored as the dependency itself',
-          'Return the value, or raise a typed failure through the factory context `fail`',
+          'Use `fail` of the factory context to raise the failure instead of returning a `Result`',
         ],
         opInFactory: [
           'A `wire` factory returns an op, which would be stored as the dependency and never run',
@@ -453,7 +567,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         handleInOpBody: [
           '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache',
-          'Create it once in a `wire` factory or at module level',
+          'Create it once in a `wire` factory',
         ],
       },
       status: 'built',
@@ -476,7 +590,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         retryIfDoesNotFitRetryOnError: [
           '`retryIf` decides on the returned value, but the types show this predicate takes the error, and as written it does not fit `retryOnError`',
-          'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a boolean or a promise of one',
+          'Move the predicate to `retryOnError`, widen its parameter to every error of the op and return a `boolean`',
         ],
         retryOnErrorAlreadySet: [
           '`retryIf` decides on the returned value, but the types show this predicate takes the error, and `retryOnError` is already set',
@@ -515,7 +629,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         unboundedRepeat: [
           '`repeat` has no `times` and no `until`, so only the signal can end it',
-          'Add a bound, or run it with a signal',
+          'Add `times` to the repeat options',
         ],
       },
       status: 'built',
@@ -532,7 +646,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         unboundedCapacity: [
           '`Infinity` capacity on a channel, topic or semaphore hides a memory risk',
-          'Write a number, or justify `Infinity` in a comment',
+          'Replace `Infinity` with a number',
         ],
       },
       status: 'built',
@@ -591,7 +705,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         revealOutsideBoundary: [
           '`reveal(...)` is called in a file that is not listed in `allowRevealIn`',
-          'move the call into one of the boundary modules',
+          'move the `reveal(...)` call into a file listed in `allowRevealIn`',
         ],
       },
       status: 'built',
@@ -647,7 +761,48 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         widenedFailures: [
           '`failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check',
-          'remove the cast and add the missing tag entry',
+          'remove the `as any` cast and add the missing tag entry to `failures`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-untyped-failure',
+      docRow: 'D1 DL-452',
+      goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'S',
+      messages: {
+        untypedFailure: [
+          "The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name",
+          'Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-undeclared-use',
+      goal: 'A use() of an op with an undeclared failure or dep names what to declare (G1, DL-309)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'R',
+      messages: {
+        undeclaredError: [
+          'use: error not declared: {{name}}',
+          "declare it in the `errors` of the op's spec",
+        ],
+        undeclaredDep: [
+          'use: dep not declared: {{name}}',
+          "declare it in the `deps` of the op's spec",
         ],
       },
       status: 'built',
@@ -665,7 +820,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         leakyFailureBody: [
           'A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`',
-          'write a mapper that picks the public fields',
+          'write a mapper that picks only the public fields of `{{tag}}`',
         ],
       },
       status: 'built',
@@ -692,6 +847,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-orphan-promise',
+      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Started promises have an owner (G3)',
       severity: 'error',
       needs: 'types',
@@ -701,7 +857,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         orphanPromise: [
           'A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)',
-          'Await it, or wrap it in an airlock op and give that op to `s.spawn(...)` so the scope waits for it',
+          'Put `await` in front of it',
         ],
       },
       status: 'built',
@@ -739,11 +895,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         manualRelease: [
           '`release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped',
-          'Declare it with `using` or `await using` and let the scope release it',
+          'Declare it with `await using` and let the scope release it',
         ],
         removeManualRelease: [
           'The block that declares the binding already releases it',
-          'Delete the manual call',
+          'Delete the manual `release()` call',
         ],
       },
       status: 'built',
@@ -794,7 +950,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         loopIgnoresSignal: [
           'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
-          'Add `signal.throwIfAborted()` in the loop body, or `await yieldNow()` in a long CPU loop',
+          'Add `signal.throwIfAborted()` in the loop body',
         ],
         throwIfAborted: [
           'Check the run signal at the start of each pass',
@@ -807,6 +963,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-generic-error',
+      internal: [rootOff(GENERIC_ERROR_DEBT, GENERIC_ERROR_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #39',
       goal: 'A created error carries a name to recover by (G1, DL-122)',
       severity: 'error',
@@ -816,7 +973,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         genericError: [
           'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+        ],
+        platformErrorSubclass: [
+          '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',
+          "Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`",
         ],
       },
       status: 'built',
@@ -834,23 +995,45 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         comment: [
           'This comment is not a workaround link or a tool directive, and our code carries no other comments',
-          'Delete it and say the same in a name, a type or a test title; keep only a "// workaround: <https URL or #issue>" line for a known bug',
+          'Delete the comment and put what it says into a name, as in `const retryDelay = 100`',
         ],
         workaroundTarget: [
           'This workaround comment is not exactly "workaround: <https URL or #issue>"',
-          'Write "// workaround: <https URL or #issue>" and nothing else on the line',
+          'Write `// workaround: #<issue>` and nothing else on the line',
         ],
         directiveReason: [
           'This tool directive gives no reason',
-          'Add " -- <why the rule or the type error does not apply here>" after it, or remove the directive',
+          'Add `-- <why the directive applies here>` after it',
         ],
         docNotPublic: [
           'This doc comment is not on an exported declaration of the public entry',
-          'Delete it; internal code, members and bodies carry no doc comments (DL-217)',
+          'Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)',
         ],
         docShape: [
           'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
-          'Write one summary sentence and "@see <https link to the doc page>"; move examples and other prose to the doc page',
+          'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'see-link-resolves',
+      docRow: 'D1 DL-217',
+      goal: 'A @see link of a public export points to a doc page that exists (DL-217)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      messages: {
+        seeLinkMalformed: [
+          'This @see link is not a page URL of the docs site: {{link}}',
+          'Write `@see {{origin}}/api/<package>/<export>` with https, that origin, no query, no fragment and no trailing slash',
+        ],
+        seeLinkDead: [
+          'This @see link points to a doc page that does not exist: {{link}}',
+          'Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`',
         ],
       },
       status: 'built',
@@ -881,6 +1064,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-shared-op-state',
+      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Ops are re-runnable (G7)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -889,7 +1073,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         sharedOpState: [
           'An op writes to state that outlives one run, so a retry or a memo re-run sees half-finished data',
-          'keep the state inside the op body, or put it in a handle created in a `wire` factory',
+          'keep the state in a `const` inside the op body',
         ],
       },
       status: 'built',
@@ -898,6 +1082,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'name-your-ops',
+      internal: [testOff(TEST_PROBES_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #42',
       goal: 'Ops have names in traces (QG-02)',
       severity: 'error',
@@ -933,7 +1118,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         effectGen: [
           'An Effect generator (`Effect.gen`, `Effect.fn`) is still in the code, but op bodies are plain async functions',
-          'Run `better-effect upgrade` (the `migrate-gen` rule converts it), or write an `async` op body with `await use(...)`',
+          'Run `better-effect upgrade`; the `migrate-gen` rule converts the generator',
         ],
       },
     }),
@@ -966,7 +1151,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         wrapperTooDeep: [
           'Wrappers are nested {{depth}} deep, more than the limit of {{max}}',
-          'name the inner step as a constant, then wrap that constant',
+          'name the inner step as a `const`, then wrap that `const`',
         ],
         extractInner: [
           'The inner wrappers can be a constant of their own',
@@ -993,7 +1178,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         repeatedRawCall: [
           'The library call `{{callee}}` appears {{count}} times outside an airlock',
-          'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock',
+          'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted',
         ],
       },
       status: 'built',
@@ -1030,7 +1215,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         transientUnjustified: [
           'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-          'list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry',
+          'remove the entry from the `transient` list',
         ],
         transientNotLiteral: [
           '`transient` is not a literal list, so the rule cannot check each error',
@@ -1041,18 +1226,19 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-raw-throwing-call',
-      docRow: 'lint-and-tooling-plan §3.2 #49',
-      goal: 'Third-party calls go through an airlock (G1)',
+      id: 'no-raw-library-call',
+      renamedFrom: 'no-raw-throwing-call',
+      docRow: 'lint-and-tooling-plan §3.2e #64',
+      goal: 'Library promises inside ops go through an airlock (G1, G2, DL-122)',
       severity: 'warn',
       needs: 'syntax-subset',
       fix: 'none',
       letter: 'R',
       status: 'built',
       messages: {
-        rawThrowingCall: [
-          'A third-party call inside an op does not go through an airlock, so its errors arrive untyped',
-          "Wrap it with the library's airlock (copy the recipe from the agent guide when one exists), or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`",
+        rawLibraryCall: [
+          'Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed',
+          "Wrap it in the library's airlock so errors are typed and the signal is passed: create `airlocks/<lib>.ts` from the recipe in the agent guide",
         ],
       },
     }),
@@ -1069,7 +1255,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         effectImport: [
           'This file still imports Effect (`effect`, `@effect/*`)',
-          'Run the migration codemod, or rewrite it with the Effect to better-effect table in the agent guide',
+          'Run `better-effect upgrade`',
         ],
       },
     }),
@@ -1087,7 +1273,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         missingOnExit: [
           'A `scope(...)` call does not state how it ends its children, so that is a silent default',
-          "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
+          "Pass `scope(fn, { onExit: 'abort' })`, which aborts the children still running, then waits for them",
         ],
         addOnExitAbort: [
           'This scope aborts the children still running when its body returns, then waits for them',
@@ -1113,7 +1299,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         instantNetworkRetry: [
           'A retry of a network call has no delay, so a failing service is hit again at once',
-          'Add `delay: <milliseconds>` or a `policy` to the retry options',
+          'Add `delay: <milliseconds>` to the retry options',
         ],
       },
     }),
@@ -1139,6 +1325,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-effect-data-shape',
+      internal: [testOff(TEST_SHAPES_REASON)],
       goal: 'Plain data replaces Effect data shapes (CK-05, MR-04)',
       severity: 'error',
       needs: 'syntax',
@@ -1149,7 +1336,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         effectDataShape: [
           "An object or comparison uses an Effect data shape (`_tag` of `'Some'`, `'None'`, `'Left'`, `'Right'`, `'Success'` or `'Failure'`), but better-effect uses plain data",
-          'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success or failure, or `{ kind }` for your own variants',
+          'Use `T | undefined` for a missing value, a `Result` (`ok` / `err`) for success and failure, and `{ kind }` for your own variants',
         ],
       },
     }),
@@ -1157,20 +1344,21 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'core-mcwa-only',
+      internal: RUNTIME_SOURCES_ONLY,
       goal: 'Core uses only the WinterTC Minimum Common Web API (C-03, DL-36)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'lint-and-tooling-plan §3.2a #54',
       messages: {
         nonMcwaGlobal: [
           '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',
-          'use the listed web API, or move the code out of core',
+          'replace `{{name}}` with the listed web API',
         ],
         nonMcwaImport: [
           '`{{source}}` is a Node module, which core must not import',
-          'use a web API, or move the code out of core',
+          'replace `{{source}}` with a web API',
         ],
       },
       status: 'built',
@@ -1179,16 +1367,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-top-level-await',
+      internal: SOURCES_ONLY,
       goal: 'Published packages have no top-level await (C-06, DL-37)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'lint-and-tooling-plan §3.2a #55',
       messages: {
         topLevelAwait: [
           '`await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later',
-          'move the work into a function that the caller awaits',
+          'move the `await` into a function that the caller awaits',
         ],
       },
       status: 'built',
@@ -1197,16 +1386,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-runtime-sniffing',
+      internal: RUNTIME_SOURCES_ONLY,
       goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'G8-platform-conventions PC-011',
       messages: {
         runtimeSniffing: [
           '`{{name}}` reads the name or version of the runtime, so the code depends on which runtime runs it instead of on what the runtime can do',
-          "check for the feature itself, for example `typeof Uint8Array.fromBase64 === 'function'`, or import the entry point that provides it",
+          "check for the feature itself, as in `typeof Uint8Array.fromBase64 === 'function'`",
         ],
       },
       status: 'built',
@@ -1219,16 +1409,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'lint-and-tooling-plan §3.2 #65',
       messages: {
         magicOptionValue: [
           'The option `{{name}}` is set to an inline number, so nobody can find or tune it in one place',
-          'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+          'move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline',
         ],
         magicTimeout: [
           'The deadline of `timeout` is an inline number, so nobody can find or tune it in one place',
-          'move the number into a named constant next to the use, or into config when it differs per environment, and pass the constant; 0 and 1 may stay inline',
+          'move the number into a named `const` next to the use and pass the `const`; 0 and 1 may stay inline',
         ],
       },
       status: 'built',
@@ -1237,20 +1427,17 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'kernel-boundary',
-      goal: 'Raw primitives are used only in `@better-effect/kernel` (DL-191)',
+      internal: [{ gate: 'changed', level: 'off', files: KERNEL }],
+      goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'D1 DL-191',
       messages: {
-        rawThrow: [
-          'a `throw` is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-          'return the failure with `fail` in an op, call `unreachable()` for a bug, or move a public argument check behind `unwrap` in `src/airlocks/`',
-        ],
         rawCatch: [
           'a `catch` clause is raw control flow that only `@better-effect/kernel` may use (DL-191 reason a)',
-          'read the outcome with `settle`, recover with `recover` or `orElse`, or put the throwing third-party call behind an `airlock` in `src/airlocks/`',
+          'read the outcome with `settle`',
         ],
         promiseCatch: [
           '`.{{name}}(handler)` installs a raw rejection handler, which only `@better-effect/kernel` may do (DL-191 reason e)',
@@ -1258,11 +1445,42 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         cancellationGraph: [
           '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
-          'use `ctx.signal`, or bound the work with `timeout`',
+          'use `ctx.signal` from the op context',
+        ],
+        cancellationTimeout: [
+          '`{{name}}` builds the cancellation graph, which only `@better-effect/kernel` may do (DL-191 reason b)',
+          'use `timeout` from `@better-effect/core` to bound the work',
         ],
         hostScheduler: [
           '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
-          'use `ctx.sleep`, `yieldNow` or `timeout`, so that the clock can be replaced in tests',
+          'use `ctx.sleep` so that the clock can be replaced in tests',
+        ],
+        hostYield: [
+          '`{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)',
+          'use `yieldNow` from `@better-effect/core`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-raw-throw',
+      internal: [
+        { gate: 'root', level: 'error', files: TS },
+        rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
+        { gate: 'changed', level: 'off', files: THROW_FIXTURES },
+      ],
+      goal: 'Only the kernel function `panic` throws; every other throw calls it (#2593)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'flag',
+      docRow: '#2593',
+      messages: {
+        rawThrow: [
+          'a `throw` statement is banned: `panic` is the one place that throws, so every throw is easy to find',
+          'return the failure with `fail` in an op',
         ],
       },
       status: 'built',
@@ -1271,11 +1489,12 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-weakmap-side-table',
+      internal: SOURCES_ONLY,
       goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'D1 DL-226',
       messages: {
         sideTable: [
@@ -1284,7 +1503,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         disableWithoutDecision: [
           'this directive turns `no-weakmap-side-table` off without an owner decision id',
-          'add after `--` the `DL-<n>` decision that needs the value to stay invisible, or use a `Symbol.for` property',
+          'add after `--` the `DL-<n>` decision that needs the value to stay invisible',
         ],
       },
       status: 'built',
@@ -1293,16 +1512,21 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })],
       goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'I',
+      letter: 'flag',
       docRow: 'D1 DL-196',
       messages: {
         airlockOutsideEdge: [
           '`airlock(...)` is called outside the border folders (`{{borders}}`), so throwing third-party code is turned into typed failures in the wrong place',
           'move the call into a file under `{{borders}}`, export the op from there and import it where it is used',
+        ],
+        borderConfigUnreadable: [
+          '`airlock(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON; comments are allowed in it',
         ],
       },
       status: 'built',
@@ -1329,6 +1553,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'unwrap-at-edges',
+      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER, anywhere: true })],
       goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -1342,7 +1567,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         unwrapOutsideEdge: [
           '`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border',
-          'return the result to the caller, or move the call into a file under `{{borders}}` and export that function from there',
+          'move the call into a file under `{{borders}}` and export that function from there',
+        ],
+        borderConfigUnreadable: [
+          '`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}',
+          'make `{{config}}` valid JSON; comments are allowed in it',
         ],
         useUse: [
           'This `unwrap` wraps `await run(...)` inside an op',
@@ -1369,6 +1598,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-underscore-tag',
+      internal: [testOff(OLD_TAG_REASON)],
       goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
       severity: 'error',
       needs: 'syntax',
@@ -1397,7 +1627,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         unusedDep: [
           'The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use',
-          'remove the dep from the spec, or read it from `deps`',
+          'remove the dep from the `deps` of the spec',
         ],
       },
       status: 'built',
@@ -1417,7 +1647,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         inconsistentDepName: [
           'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-          'Use one name for the dependency in every op',
+          'Use one name in `deps` for the dependency in every op',
         ],
       },
     }),
@@ -1425,6 +1655,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-promises',
+      internal: [
+        {
+          gate: 'root',
+          level: 'error',
+          files: TS,
+          options: [{ ignoreVoid: false, ignoreIIFE: false }],
+        },
+        changedError({ ignoreVoid: false, ignoreIIFE: false }),
+      ],
       goal: 'Borrowed: promises are awaited or handled',
       severity: 'error',
       needs: 'types',
@@ -1435,12 +1674,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A promise is created and neither awaited nor handled',
-      how: 'Await it, return it, or hand it to a scope',
+      how: 'Put `await` in front of the promise, and start a program with `runMain` from `@better-effect/core`',
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-misused-promises',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: promises are not used where a value is expected',
       severity: 'error',
       needs: 'types',
@@ -1451,12 +1691,125 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A promise is passed where a plain value or a synchronous callback is expected',
-      how: 'Await the promise first, or pass a synchronous callback',
+      how: 'Put `await` on the promise before the call',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'await-thenable',
+      goal: 'Borrowed: await is applied only to promises (an op is a function)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'An `await` is applied to a value that is not a promise (an op is a function)',
+      how: 'Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'return-await',
+      goal: 'Borrowed: a promise returned inside try is awaited, so the catch sees its rejection',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is returned without `await` inside `try`, so the `catch` never sees its rejection',
+      how: 'Await the promise inside `try`, and return it without `await` elsewhere',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'only-throw-error',
+      goal: 'Borrowed: only errors are thrown, so recover can match them by name',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A value that is not an `Error` is thrown, so `recover` cannot match it by `name`',
+      how: 'Throw `new Error(...)` instead',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'prefer-promise-reject-errors',
+      goal: 'Borrowed: promises are rejected only with errors',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`',
+      how: 'Pass an `Error` to `reject`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'use-unknown-in-catch-callback-variable',
+      goal: 'Borrowed: a .catch callback takes an unknown error',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'The parameter of a `.catch` callback is typed `any`, so nothing forces a check before it is used',
+      how: 'Write the parameter as `(error: unknown)` and narrow it by `name`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'switch-exhaustiveness-check',
+      goal: 'Borrowed: a switch over a union names every member',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A `switch` over a union has no case for one member, so a new failure falls through',
+      how: 'Add the missing `case`',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-implied-eval',
+      goal: 'Borrowed: no timer or Function constructor runs a string as code',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'T',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'A string is passed where a function is expected, so it is run as code',
+      how: 'Pass a function, as in `() => work()`, instead of a string',
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-namespace',
+      internal: [CHANGED_ON],
       goal: 'Borrowed: namespaces are not erasable syntax',
       severity: 'warn',
       needs: 'syntax',
@@ -1466,12 +1819,16 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A namespace is declared, but only erasable syntax is allowed',
-      how: 'Replace it with a module or a plain object',
+      how: 'Replace the `namespace` with a module',
     }),
   ),
   Object.freeze(
     plan({
       id: 'consistent-type-imports',
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [TYPE_IMPORT_OPTIONS] },
+        changedError(TYPE_IMPORT_OPTIONS),
+      ],
       goal: 'Borrowed: a type-only name comes from import type (DL-166)',
       severity: 'error',
       needs: 'syntax',
@@ -1487,6 +1844,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-empty',
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [{ allowEmptyCatch: false }] },
+        changedError({ allowEmptyCatch: false }),
+      ],
       goal: 'Borrowed: errors are handled, not dropped (G6)',
       severity: 'error',
       needs: 'syntax',
@@ -1497,37 +1858,75 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'lint-and-tooling-plan §4.1',
       renamedFrom: 'no-empty-catch',
       what: 'A block is empty; an empty `catch` swallows the error and the outcome is lost',
-      how: 'Handle the error (convert it with `recover`, keyed by error `name`), or rethrow it; a comment inside the block counts as handled',
+      how: 'Handle the error: convert it with `recover`, keyed by error `name`',
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-eval',
-      goal: 'Borrowed: no string is run as code (QG-02)',
-      severity: 'error',
-      needs: 'syntax',
-      fix: 'none',
-      letter: 'RS',
-      kind: 'borrowed',
-      status: 'built',
-      docRow: 'lint-and-tooling-plan §4.2',
+      ...CODE_AS_STRING_BAN,
       what: '`eval` runs a string as code, which the type checker, the debugger and type stripping cannot see',
-      how: 'Pass a function instead of a code string; read data with `JSON.parse` or a schema',
+      how: 'Pass a function instead of a code string; read data with `JSON.parse`',
     }),
   ),
   Object.freeze(
     plan({
       id: 'no-new-func',
-      goal: 'Borrowed: no string is run as code (QG-02)',
+      ...CODE_AS_STRING_BAN,
+      what: '`new Function` builds a function from a string of code, which the type checker cannot see',
+      how: 'Write the function in the source, as in `(x) => x + 1`, and pass it',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-unsafe-finally',
+      ...OUTCOME_LOSS_BAN,
+      what: 'A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost',
+      how: 'Move the statement out of `finally`, and keep `finally` for cleanup that must always run',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-async-promise-executor',
+      ...OUTCOME_LOSS_BAN,
+      what: 'The executor of `new Promise` is `async`, so a throw inside it is not a rejection and the promise stays pending',
+      how: 'Remove `async` from the executor',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-promise-executor-return',
+      ...DROPPED_VALUE_BAN,
+      severity: 'error',
+      what: 'The executor of `new Promise` returns a value, which is ignored, so the promise is never resolved with it',
+      how: 'Call `resolve(value)` inside a block body and return nothing',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'preserve-caught-error',
+      ...DROPPED_VALUE_BAN,
+      severity: 'warn',
+      what: 'A `throw` inside `catch` drops the caught error, so the original failure is lost',
+      how: 'Pass the caught error as `{ cause: error }` to the new error',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'consistent-type-assertions',
+      internal: [
+        { gate: 'root', level: 'error', files: TS, options: [{ assertionStyle: 'never' }] },
+      ],
+      goal: 'Borrowed: no type assertion hides the real shape of a value (DL-301)',
       severity: 'error',
       needs: 'syntax',
       fix: 'none',
-      letter: 'RS',
+      letter: 'none',
       kind: 'borrowed',
       status: 'built',
-      docRow: 'lint-and-tooling-plan §4.2',
-      what: '`new Function` builds a function from a string of code, which the type checker cannot see',
-      how: 'Write the function in the source and pass it; pick one from a map when the choice is dynamic',
+      docRow: 'D1 DL-219 and #1748',
+      what: 'A type assertion overrides what the compiler knows about a value, so a wrong shape is not caught',
+      how: 'Check the shape at run time with a type guard; `as const` stays allowed',
     }),
   ),
 ]);

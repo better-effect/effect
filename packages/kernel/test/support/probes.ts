@@ -9,8 +9,8 @@ export function observe<T>(pending: Promise<T>): () => Settled<T> {
     (value) => {
       seen = { state: 'resolved', value };
     },
-    (reason: unknown) => {
-      seen = { state: 'rejected', reason };
+    (error: unknown) => {
+      seen = { state: 'rejected', reason: error };
     },
   );
   return () => seen;
@@ -19,9 +19,13 @@ export function observe<T>(pending: Promise<T>): () => Settled<T> {
 export function countAbortAdds(signal: AbortSignal): () => number {
   let adds = 0;
   const original = signal.addEventListener.bind(signal);
-  signal.addEventListener = ((...args: Parameters<AbortSignal['addEventListener']>) => {
-    if (args[0] === 'abort') adds += 1;
-    original(...args);
-  }) as AbortSignal['addEventListener'];
+  Reflect.set(
+    signal,
+    'addEventListener',
+    (...args: Parameters<AbortSignal['addEventListener']>) => {
+      if (args[0] === 'abort') adds += 1;
+      original(...args);
+    },
+  );
   return () => adds;
 }

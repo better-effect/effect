@@ -123,7 +123,7 @@ async function run(args: readonly string[], cwd: string = folder): Promise<Run> 
 
 async function reportOf(made: Fixture): Promise<string> {
   const result = await run(argumentsOf(made));
-  expect({ code: result.code, err: result.err }).toEqual({ code: 0, err: '' });
+  expect({ code: result.code, err: result.err }).toStrictEqual({ code: 0, err: '' });
   expect(result.out.split('\n')[0]).toBe(`export drift against ${made.pin}`);
   return result.out;
 }
@@ -226,7 +226,7 @@ describe('export-drift', () => {
     );
     expect(
       Object.fromEntries(barrels.map((name) => [name, namesOf(report, `fix/${name}`)])),
-    ).toEqual({
+    ).toStrictEqual({
       conflict: ['y'],
       same: ['x', 'y'],
       explicit: ['x', 'y'],
@@ -256,7 +256,7 @@ describe('export-drift', () => {
     };
     const ids = ['fix/viaRoot', 'fix/viaPattern', 'fix/viaFeature', 'fix/viaCondition'];
     const report = await reportOf(fixture(files, dummyTables(ids)));
-    expect(ids.map((id) => namesOf(report, id))).toEqual([
+    expect(ids.map((id) => namesOf(report, id))).toStrictEqual([
       ['rootName'],
       ['plainName'],
       ['narrow'],
@@ -287,9 +287,9 @@ describe('export-drift', () => {
   it('[ED-18] a star of a package outside the release marks its module', async () => {
     const files = pack('fix', { 'wrapper.ts': "export * from 'outside';" });
     const report = await reportOf(fixture(files, { 'fix/wrapper': [quoted('borrowed')] }));
-    expect(section(report, OUTSIDE)).toEqual(['fix/wrapper']);
-    expect(section(report, LACKING)).toEqual([]);
-    expect(section(report, UNKNOWN)).toEqual([]);
+    expect(section(report, OUTSIDE)).toStrictEqual(['fix/wrapper']);
+    expect(section(report, LACKING)).toStrictEqual([]);
+    expect(section(report, UNKNOWN)).toStrictEqual([]);
   });
 
   it('[ED-19] a replacement ref cannot swap the pinned content', async () => {
@@ -313,7 +313,7 @@ describe('export-drift', () => {
     for (const [first, second] of orders) {
       const ids = [`fix/${first}`, `fix/${second}`, 'fix/top'];
       const report = await reportOf(fixture(cycle(first, second), dummyTables(ids), first));
-      expect(ids.map((id) => namesOf(report, id))).toEqual([
+      expect(ids.map((id) => namesOf(report, id))).toStrictEqual([
         ['p', 'q'],
         ['p', 'q'],
         ['p', 'q'],
@@ -332,7 +332,7 @@ describe('export-drift', () => {
     );
     expect(command.status).toBe(0);
     const direct = await run(argumentsOf(made));
-    expect({ status: command.status, stdout: command.stdout }).toEqual({
+    expect({ status: command.status, stdout: command.stdout }).toStrictEqual({
       status: direct.code,
       stdout: direct.out,
     });
@@ -355,7 +355,7 @@ describe('export-drift', () => {
       ],
       { encoding: 'utf8', env },
     );
-    expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
+    expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
       status: 0,
       stdout: '',
       stderr: '',

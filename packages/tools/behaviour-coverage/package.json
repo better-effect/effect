@@ -1,0 +1,26 @@
+{
+  "name": "@better-effect/tools-behaviour-coverage",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The behaviour-coverage gate: spec rows of the behaviour ledger against test titles.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

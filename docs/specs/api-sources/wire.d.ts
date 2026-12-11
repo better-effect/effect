@@ -203,7 +203,7 @@ export type WiredDeps<F> = Wired<F>;
  */
 export interface Wiring<F> extends Op<WiredDeps<F>, BuildError<F>, {}>, AsyncDisposable {
   /** `true` once a build has completed and its deps are current. Never builds. */
-  readonly isBuilt: boolean;
+  readonly built: boolean;
 }
 
 /** What a call with a bad map returns instead of a wiring; running or disposing it is a type error naming the keys. */
