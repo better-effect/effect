@@ -178,6 +178,12 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'remove the cast and add the missing tag entry',
     ],
   },
+  'no-untyped-failure': {
+    untypedFailure: [
+      "The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name",
+      'Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure',
+    ],
+  },
   'no-use-in-stream-callback': {
     useInStreamCallback: [
       '`use(...)` inside a stream element callback ties the element to the body and loses the per-element signal',
