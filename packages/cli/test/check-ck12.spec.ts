@@ -235,7 +235,6 @@ describe('check removed exports', () => {
           cwd: dir,
           install: false,
           bench: false,
-          gate: false,
           reportDir: REPORT_DIR,
           timeout: 'wait-for-cleanup',
           importStyle: 'packages',

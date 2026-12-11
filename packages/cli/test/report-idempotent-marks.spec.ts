@@ -199,7 +199,6 @@ const BASE: UpgradeOptions = {
   cwd: '',
   install: false,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
