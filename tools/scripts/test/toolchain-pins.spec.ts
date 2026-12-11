@@ -4,7 +4,6 @@ import { parseJson, readText } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const SECTION_HEADING = /^## 10\. /u;
 const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
@@ -97,7 +96,7 @@ function satisfies(spec: string, actual: string): boolean | undefined {
 
 function sectionEntries(agents: string): readonly string[] | undefined {
   const lines = agents.split('\n');
-  const start = lines.findIndex((line) => SECTION_HEADING.test(line));
+  const start = lines.findIndex((line) => line.startsWith('## 10. '));
   if (start === -1) return undefined;
   const after = lines.slice(start + 1);
   const end = after.findIndex((line) => line.startsWith('## '));
