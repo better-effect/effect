@@ -1,28 +1,21 @@
 // tools/scripts/check-pr-frozen.ts
 import { argv } from "node:process";
 
-// packages/kernel/src/panic.ts
-function panic(thrown) {
-  throw thrown;
-}
-
 // packages/kernel/src/named-error.ts
-function isNamedErrorConstructor(value) {
-  return typeof value === "function";
+function defaultMessage(name, preset, target, fields) {
+  return preset !== void 0 && target === preset.owner() ? preset.build(fields) : name;
 }
-function defaultMessage(tag, preset, target, fields) {
-  return preset !== void 0 && target === preset.owner() ? preset.build(fields) : tag;
-}
-function namedBase(tag, preset) {
+function namedBase(name, preset) {
   class NamedBase extends Error {
     constructor(fields = {}) {
       const own = Reflect.get(fields, "message");
-      super(typeof own === "string" ? own : defaultMessage(tag, preset, new.target, fields));
+      super(typeof own === "string" ? own : defaultMessage(name, preset, new.target, fields));
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === "name") continue;
+        const value = Reflect.get(fields, key);
         Object.defineProperty(this, key, {
-          value: Reflect.get(fields, key),
+          value,
           enumerable: true,
           writable: false,
           configurable: false
@@ -30,22 +23,21 @@ function namedBase(tag, preset) {
       }
     }
     toJSON() {
-      const wire = { name: tag };
+      const wire = { name };
       for (const key of Object.keys(this)) wire[key] = Reflect.get(this, key);
       return wire;
     }
   }
   Object.defineProperty(NamedBase.prototype, "name", {
-    value: tag,
+    value: name,
     enumerable: false,
     writable: false,
     configurable: true
   });
-  const base = NamedBase;
-  return isNamedErrorConstructor(base) ? base : panic(new TypeError("NamedBase is not a class"));
+  return NamedBase;
 }
-function NamedError(tag) {
-  return namedBase(tag, void 0);
+function NamedError(name) {
+  return namedBase(name, void 0);
 }
 var TimeoutBase = Object.freeze(
   namedBase("TimeoutLimitError", {

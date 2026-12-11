@@ -22,7 +22,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoLayerMerge: [
           'Merged layers are merged factory maps',
-          'Put the maps into one object with spreads; see `#services-wire`',
+          'Put the maps into one object with `...` spreads; see `#services-wire`',
         ],
         autoServiceDeps: [
           'The service named as the R of an effect type is a key of the deps object',
@@ -34,7 +34,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoLayerReturnType: [
           'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
-          'Drop the annotation and let the type be inferred; see `#services-wire`',
+          'Drop the `Layer.Layer<X, E>` annotation and let the type be inferred; see `#services-wire`',
         ],
         autoLayerParamType: [
           'A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments',
@@ -46,7 +46,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoStaticLayerUse: [
           'A static layer of a service class is an exported factory constant',
-          'Use the constant named after the service and the member, and import it; see `#services-wire`',
+          'Replace the use with the factory constant named after the service and the member, and add its `import`; see `#services-wire`',
         ],
         autoServiceImport: [
           'An imported service class is only a type now',
@@ -54,15 +54,15 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackLayer: [
           'This layer use has no per-file rewrite',
-          'Write the dependency by hand as a factory function; see `#services-wire`',
+          'Write the dependency by hand as a factory `function`; see `#services-wire`',
         ],
         fallbackServiceMember: [
           'This service member has no counterpart on an interface',
-          'Move it to a plain function or constant by hand; see `#services-wire`',
+          'Move the member to a plain `function` by hand; see `#services-wire`',
         ],
         pendingInner: [
           'An argument still holds an Effect call that another migration rule rewrites first',
-          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+          'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
         ],
       },
     ),
@@ -75,7 +75,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       {
         autoRecover: [
           "Effect's error combinator has a direct counterpart",
-          'Use `recover`, `orElse`, `mapError` or `asResult`; see `#error-handling`',
+          'Replace the Effect combinator with `recover`; see `#error-handling`',
         ],
         autoOrElse: [
           'An Effect fallback has a direct better-effect form',
@@ -91,7 +91,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoRecoverFail: [
           'A handler that fails again needs an op',
-          'Return a failing op from the handler; see `#error-handling`',
+          'Return an op that calls `fail(error)` from the handler; see `#error-handling`',
         ],
         autoSettleBody: [
           "Effect's cause handler becomes a settle body",
@@ -111,7 +111,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackCause: [
           'This handler reads the cause structure, which is flat here',
-          'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+          'Switch on `kind` of the result and read the member that `kind` names yourself; see `#compensation-settle`',
         ],
         autoDefectText: [
           'Rendering a thrown value as text needs no cause',
@@ -119,11 +119,11 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackCausePretty: [
           'A cause has no counterpart here',
-          'Read the thrown value from the `defect` member of `settle(op)` and write the text by hand, or move the code that builds the value out of the call so it can be read twice; see `#error-handling`',
+          'Read the thrown value from the `defect` member of `settle(op)` and write the text by hand; see `#error-handling`',
         ],
         pendingInner: [
           'An argument still holds an Effect call that another migration rule rewrites first',
-          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+          'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
         ],
       },
     ),
@@ -140,7 +140,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoOp: [
         'A standalone value, failure or defect is an op',
-        "Write `op('name')(async ({ fail }) => fail(e))` or `op('name')(async () => { throw e; })`; see `#combinators`",
+        "Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`",
       ],
       autoFlip: [
         '`flip` has no core counterpart',
@@ -152,7 +152,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       pendingInner: [
         'An argument still holds an Effect call that another migration rule rewrites first',
-        'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+        'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
       ],
     }),
   ),
@@ -176,7 +176,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoClockMover: [
           'TestClock moves with async mover calls',
-          'Write `await clock.advance(ms)` or `await clock.set(time)`; see `#time`',
+          'Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`',
         ],
         autoParseDuration: [
           'This duration text is not a plain literal of the duration grammar',
