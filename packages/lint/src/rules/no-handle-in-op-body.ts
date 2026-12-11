@@ -1,4 +1,5 @@
 import type { Node } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, childNodes, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -40,10 +41,7 @@ export const noHandleInOpBodyRule: YagniRule = Object.freeze(
         description:
           'Report a cache, batch, lazy, resource map or wire handle created inside an op.',
       },
-      messages: {
-        handleInOpBody:
-          '`memo`, `batch`, `lazy`, `resourceMap` or `wire` is created inside an op, so every run builds a new cache. Fix: Create it once in a `wire` factory or at module level',
-      },
+      messages: messagesOf('no-handle-in-op-body'),
     },
     defaultOptions: [{ names: DEFAULT_HANDLE_NAMES }],
     createOnce: (context) => {
