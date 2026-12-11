@@ -93,9 +93,24 @@ jobs:
           fi
 
   tools-test:
-    name: Tools tests
+    name: Tools tests (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Each shard runs some of the `test-*` targets that `tools:test` aggregates, under 4 minutes
+      # each when cold. tools/scripts/test/tools-test-shards.spec.ts fails unless every target is in
+      # exactly one shard.
+      matrix:
+        include:
+          - name: shard-1
+            targets: test-changed-lint,test-api-report,test-vocabulary
+          - name: shard-2
+            targets: test-lint-fixtures,test-frozen-gates,test-repo-scans
+          - name: shard-3
+            targets: test-docs,test-release,test-api-map,test-lint-rules
+          - name: shard-4
+            targets: test-lint-api,test-quality-gates,test-pr-process,test-exports
     steps:
       # The full history gives `nx affected` its base, origin/main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,12 +120,15 @@ jobs:
       - uses: ./.github/actions/setup
 
       # `tools` has no Nx dependency on the packages and `cli` is the slowest project, so each one
-      # runs alone on its runner and only when `nx affected` marks it.
-      - name: Tools tests (pnpm nx run tools:test)
+      # runs alone on its runner and only when `nx affected` marks it. The shards together run
+      # `pnpm nx run tools:test`.
+      - name: Tools tests (pnpm nx run tools:test, the shard's test-* targets)
+        env:
+          TARGETS: ${{ matrix.targets }}
         run: |
           affected="$(pnpm nx show projects --affected --base=origin/main --json)"
           if grep -q '"tools"' <<< "$affected"; then
-            pnpm nx run tools:test --output-style=static
+            pnpm nx run-many -t "$TARGETS" -p tools --output-style=static
           fi
 
   gates:
