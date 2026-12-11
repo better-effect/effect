@@ -311,3 +311,15 @@ describe('see-link-resolves row', () => {
     expect(Object.keys(rules)).toContain('see-link-resolves');
   });
 });
+
+describe('no-untyped-failure row', () => {
+  it('[NUF-24] is one built enforce row on the eslint host with one message id, in the rules record', () => {
+    const found = rowOf('no-untyped-failure');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual(['untypedFailure']);
+    expect(CATALOGUE.filter((row) => row.id === 'no-untyped-failure')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-untyped-failure');
+  });
+});
