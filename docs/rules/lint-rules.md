@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 107 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 108 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1021,6 +1021,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: list only classes declared with the `transient` flag; retry a deadlock by listing it on the airlock that wraps the whole transaction; or remove the entry
 - `transient` is not a literal list, so the rule cannot check each error
   - Fix: Write the errors out in an array literal of classes declared with the `transient` flag
+
+## no-untyped-failure
+
+Severity: error. Autofix: none. Presets: strict, typed.
+
+- The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name
+  - Fix: Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure
 
 ## no-unused-deps
 
