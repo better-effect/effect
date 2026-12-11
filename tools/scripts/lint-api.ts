@@ -363,28 +363,47 @@ function neverCause(
   return (typed.flags & ts.TypeFlags.Never) === 0 ? undefined : 'never';
 }
 
-function causeReturnOf(
-  statement: ts.ReturnStatement,
-  parameterName: string,
-  checker: ts.TypeChecker,
-): CauseReturn | undefined {
-  const expression = statement.expression;
-  if (expression === undefined) return undefined;
-  return propertyCause(expression, parameterName) ?? neverCause(expression, parameterName, checker);
+const CAUSE_BRANCH: Readonly<Record<string, CauseReturn>> = {
+  failure: 'error',
+  defect: 'defect',
+  aborted: 'reason',
+};
+
+function kindSwitchOf(body: ts.Block, parameterName: string): ts.SwitchStatement | undefined {
+  const [only, extra] = body.statements;
+  if (extra !== undefined || only === undefined || !ts.isSwitchStatement(only)) return undefined;
+  const { expression } = only;
+  if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) {
+    return undefined;
+  }
+  if (expression.expression.text !== parameterName || expression.name.text !== 'kind') {
+    return undefined;
+  }
+  return only;
 }
 
-function returnStatementsOf(body: ts.Block): readonly ts.ReturnStatement[] {
-  const found: ts.ReturnStatement[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
-    if (ts.isReturnStatement(node)) {
-      found.push(node);
-      return;
-    }
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(body, visit);
-  return found;
+function soleReturnOf(clause: ts.CaseOrDefaultClause): ts.Expression | undefined {
+  const [only, extra] = clause.statements;
+  if (extra !== undefined || only === undefined || !ts.isReturnStatement(only)) return undefined;
+  return only.expression;
+}
+
+function caseCause(clause: ts.CaseClause, parameterName: string): CauseReturn | undefined {
+  if (!ts.isStringLiteral(clause.expression)) return undefined;
+  const expected = CAUSE_BRANCH[clause.expression.text];
+  if (expected === undefined) return undefined;
+  const expression = soleReturnOf(clause);
+  if (expression === undefined) return undefined;
+  return propertyCause(expression, parameterName) === expected ? expected : undefined;
+}
+
+function defaultNever(
+  clause: ts.DefaultClause,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const expression = soleReturnOf(clause);
+  return expression !== undefined && neverCause(expression, parameterName, checker) === 'never';
 }
 
 function declaredBlock(node: ts.Node): ts.Block | undefined {
@@ -407,27 +426,24 @@ function functionBlock(node: ts.Node): ts.Block | undefined {
   return declaredBlock(node) ?? accessorBlock(node) ?? writtenBlock(node);
 }
 
-function causeReturnsOf(
+function pinnedCauseSwitch(
   body: ts.Block,
   parameterName: string,
   checker: ts.TypeChecker,
-): readonly CauseReturn[] | undefined {
-  const classified: CauseReturn[] = [];
-  for (const statement of returnStatementsOf(body)) {
-    const kind = causeReturnOf(statement, parameterName, checker);
-    if (kind === undefined) return undefined;
-    classified.push(kind);
+): boolean {
+  const switched = kindSwitchOf(body, parameterName);
+  if (switched === undefined || switched.caseBlock.clauses.length !== 4) return false;
+  const seen = new Set<CauseReturn>();
+  let neverBranch = false;
+  for (const clause of switched.caseBlock.clauses) {
+    if (ts.isDefaultClause(clause)) {
+      neverBranch = defaultNever(clause, parameterName, checker);
+      continue;
+    }
+    const cause = caseCause(clause, parameterName);
+    if (cause !== undefined) seen.add(cause);
   }
-  return classified;
-}
-
-function hasEveryCause(returns: readonly CauseReturn[]): boolean {
-  return (
-    returns.includes('error') &&
-    returns.includes('defect') &&
-    returns.includes('reason') &&
-    returns.includes('never')
-  );
+  return neverBranch && seen.has('error') && seen.has('defect') && seen.has('reason');
 }
 
 export const returnsNonOkResultCauseOf = (reader: Reader, signature: ts.Signature): boolean => {
@@ -438,8 +454,7 @@ export const returnsNonOkResultCauseOf = (reader: Reader, signature: ts.Signatur
   if (body === undefined || !isNonOkResult(reader.checker, declaration)) return false;
   const parameterName = parameterNameOf(declaration);
   if (parameterName === undefined) return false;
-  const classified = causeReturnsOf(body, parameterName, reader.checker);
-  return classified !== undefined && hasEveryCause(classified);
+  return pinnedCauseSwitch(body, parameterName, reader.checker);
 };
 
 function toSignature(
