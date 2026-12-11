@@ -160,7 +160,7 @@ runRuleCases(
         code: CHAIN_STATEMENTS,
       },
       {
-        name: '[no-orphan-promise] typed compound values stay with no-floating-op',
+        name: '[no-orphan-promise] [regression] typed compound values stay with no-floating-op',
         code: COMPOUND_CHAIN,
       },
     ],
