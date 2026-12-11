@@ -1,5 +1,5 @@
 name: Setup
-description: Node, pnpm, dependencies, the clean-room reference, the Nx sync check, the lint plugin build and the Nx cache. Every job of .github/workflows/ci.yml runs it after checkout.
+description: Node, pnpm, dependencies, the clean-room reference, the Nx sync check, the lint plugin build and the Nx cache. Every job of .github/workflows/ci.yml and .github/workflows/merge-queue.yml runs it after checkout.
 
 runs:
   using: composite
