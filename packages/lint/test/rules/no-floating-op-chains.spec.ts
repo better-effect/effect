@@ -44,7 +44,7 @@ const COMPOUND_CHAIN_FIXED = source(
 
 const OTHER_VALUES = source(
   "import type { OpContext } from '@better-effect/core';",
-  "declare const other: OpContext<never, {}>['use'];",
+  "declare const other: OpContext<{}>['use'];",
   'declare const method: string;',
   'declare const holder: { use: (value: number) => Promise<void> };',
   "export const main = op('controls')(async ({ use }) => {",
@@ -71,7 +71,7 @@ const OTHER_VALUES = source(
 
 const REASSIGNED_CHAIN = source(
   "import type { OpContext } from '@better-effect/core';",
-  "declare const other: OpContext<never, {}>['use'];",
+  "declare const other: OpContext<{}>['use'];",
   "export const reassigned = op('reassigned')(async ({ use }) => {",
   '  use = other;',
   '  ready && use(sub).then(done);',
