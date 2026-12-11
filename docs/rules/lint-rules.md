@@ -665,7 +665,9 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - A bare `new Error(...)` in app code has no name to recover by and no typed fields
-  - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt
+  - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt
+- `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
+  - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
 
 ## no-handle-in-op-body
 

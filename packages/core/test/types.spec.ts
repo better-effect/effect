@@ -157,9 +157,7 @@ describe('core/types', () => {
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
     type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
-    interface Other {
-      (deps: { n: number }, ctx?: RunContext): Promise<Result<number, never>>;
-    }
+    type Other = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
       expectEqual<Plain, Op<number, never, { n: number }>>();
