@@ -90,7 +90,7 @@ describe('[presets] generated presets', () => {
     expect(Object.keys(presets.typed).toSorted()).toStrictEqual(
       typedRows.map((r) => fullId(r.id)).toSorted(),
     );
-    expect(typedRows).toHaveLength(6);
+    expect(typedRows).toHaveLength(7);
   });
 
   it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {
