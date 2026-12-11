@@ -20,7 +20,8 @@ import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/t
 import { messagesOf } from '../catalogue.ts';
 import { coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
-import { floatingOwnedCall, isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
+import { isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
+import { floatingOwnedValue } from '../kit/owned-chain.ts';
 
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
 
@@ -113,6 +114,10 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
 
       const textOf = (node: NodeRecord): string => context.sourceCode.getText(asNode(node));
 
+      const reportChain = (node: NodeRecord): void => {
+        context.report({ node: asNode(node), messageId: 'floatingChain' });
+      };
+
       const canAwait = (statement: NodeRecord): boolean => {
         let current = parentOf(statement);
         while (current !== undefined) {
@@ -133,8 +138,10 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
         const access = stableOpContext(context.sourceCode, statement, names)?.access;
         for (const value of droppedValues(dropped)) {
           if (value['type'] !== 'CallExpression') continue;
-          const owned = floatingOwnedCall(context.sourceCode, value, names);
-          if (owned !== undefined) reportCall(statement, value, value, access, owned);
+          const owned = floatingOwnedValue(context.sourceCode, value, names);
+          if (owned === undefined) continue;
+          if (owned.chained) reportChain(value);
+          else reportCall(statement, value, value, access, owned.exported);
         }
       };
 
@@ -146,14 +153,18 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
           return;
         }
         const { expression, call: dropped } = found;
+        const owned = floatingOwnedValue(context.sourceCode, dropped, names);
+        if (owned?.chained === true) {
+          reportChain(expression);
+          return;
+        }
         if (isImportedOpBuild(context.sourceCode, dropped, names)) {
           context.report({ node: asNode(expression), messageId: 'floatingOp' });
           return;
         }
         const access = stableOpContext(context.sourceCode, statement, names)?.access;
-        const owned = floatingOwnedCall(context.sourceCode, dropped, names);
         if (owned !== undefined) {
-          reportCall(statement, expression, dropped, access, owned);
+          reportCall(statement, expression, dropped, access, owned.exported);
           return;
         }
         reportTypedOp(statement, expression, dropped, access);
