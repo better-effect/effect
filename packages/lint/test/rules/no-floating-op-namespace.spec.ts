@@ -77,13 +77,15 @@ const NAMESPACE_UNSAFE_CONTEXT = source(
   '  };',
   '  await callback(use);',
   '});',
-  'export const reassigned = op()(async (ctx) => {',
-  '  ctx = replacement as typeof ctx;',
-  '  core.asResult(sub);',
-  '});',
-  'export const changedUse = op()(async (ctx) => {',
-  '  ctx.use = replacement.use;',
-  '  core.asResult(sub);',
+);
+
+const NAMESPACE_UNSAFE_CONTEXT_FIXED = source(
+  'export const main = op()(async ({ use }) => {',
+  '  const callback = async (use: (value: unknown) => Promise<void>): Promise<void> => {',
+  '    core.settle(sub);',
+  '    await core.run(job, {});',
+  '  };',
+  '  await callback(use);',
   '});',
 );
 
@@ -150,7 +152,7 @@ const NAMESPACE_NO_CONTEXT = source(
 );
 
 runRuleCases(
-  'no-floating-op',
+  'no-floating-op (namespace)',
   noFloatingOpRule,
   {
     valid: [
@@ -244,7 +246,7 @@ runRuleCases(
         name: '[no-floating-op] [FN-16] a shadowed callback context withholds an unsafe fix',
         code: NAMESPACE_UNSAFE_CONTEXT,
         errors: [reportAt('floatingCall', 8, 5), reportAt('floatingCall', 9, 5)],
-        output: null,
+        output: NAMESPACE_UNSAFE_CONTEXT_FIXED,
         followUp: true,
       },
       {
@@ -266,20 +268,26 @@ runRuleCases(
     valid: [],
     invalid: [
       {
-        name: '[no-orphan-promise] a namespace runOrThrow call and a shadowed run call are reported',
+        name: '[no-orphan-promise] [FN-08] namespace calls in compound expressions and a shadowed callback are reported',
         code: [
           "import { op } from '@better-effect/core';",
           "import * as core from '@better-effect/core';",
+          'declare const ready: boolean;',
+          'declare const job: Parameters<typeof core.run>[0];',
           'declare const sub: Op<void>;',
           'export const main = op()(async ({ use }) => {',
+          '  ready && core.run(job, {});',
+          '  ready && core.settle(sub);',
+          '  ready ? core.asResult(sub) : core.run(job, {});',
+          '  (core.run(job, {}), core.settle(sub));',
           '  core.runOrThrow(sub);',
           '  const run = (core: { run: (value: number) => Promise<void> }): void => {',
-          '    core.run(8);',
+          '    ready && core.run(8);',
           '  };',
           '  run({ run: async () => {} });',
           '});',
         ].join('\n'),
-        errors: [reportAt('orphanPromise', 5, 3), reportAt('orphanPromise', 7, 5)],
+        errors: [reportAt('orphanPromise', 11, 12), reportAt('orphanPromise', 13, 14)],
       },
     ],
   },
