@@ -88,7 +88,7 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
       ([name]) => !name.startsWith('GIT_') && !GATE_VARIABLES.includes(name),
     ),
   );
-  const clean = {
+  const clean: NodeJS.ProcessEnv = {
     ...inherited,
     GIT_CONFIG_GLOBAL: devNull,
     GIT_CONFIG_NOSYSTEM: '1',
