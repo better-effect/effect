@@ -75,12 +75,14 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## forward-signal
 
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
 
 - This call can be cancelled but the run signal is not passed, so cancelling will not stop it
   - Fix: Add `{ signal }` to the call options (options go last)
 - The run signal is not passed
   - Fix: Pass the run signal in the call options
+- `{{controller}}.signal` is not linked to the run signal, so cancelling the op does not stop this work
+  - Fix: Replace `{{controller}}.signal` with `AbortSignal.any([{{run}}, {{controller}}.signal])`
 
 ## kernel-boundary
 
@@ -663,7 +665,9 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - A bare `new Error(...)` in app code has no name to recover by and no typed fields
-  - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt
+  - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt
+- `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
+  - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
 
 ## no-handle-in-op-body
 
