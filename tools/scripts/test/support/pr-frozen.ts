@@ -88,7 +88,7 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
       ([name]) => !name.startsWith('GIT_') && !GATE_VARIABLES.includes(name),
     ),
   );
-  return {
+  const clean: NodeJS.ProcessEnv = {
     ...inherited,
     GIT_CONFIG_GLOBAL: devNull,
     GIT_CONFIG_NOSYSTEM: '1',
@@ -96,6 +96,13 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
     XDG_CONFIG_HOME: devNull,
     ...variables,
   };
+  const forceColorKey = 'FORCE_COLOR';
+  const noColorKey = 'NO_COLOR';
+  if (typeof clean[forceColorKey] === 'string' && clean[forceColorKey] !== '') {
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Remove the overridden color variable.
+    delete clean[noColorKey];
+  }
+  return clean;
 }
 
 export function git(cwd: string, args: readonly string[]): string {
