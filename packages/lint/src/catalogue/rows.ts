@@ -755,6 +755,25 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-untyped-failure',
+      docRow: 'D1 DL-452',
+      goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'S',
+      messages: {
+        untypedFailure: [
+          "The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name",
+          'Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-undeclared-use',
       goal: 'A use() of an op with an undeclared failure or dep names what to declare (G1, DL-309)',
       severity: 'error',
