@@ -4,11 +4,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ESLint } from 'eslint';
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import { nodeClock, nodeExec, nodeFs, nodeGit } from '../../src/node-ports.ts';
+import { NamedError, panic } from '@better-effect/core';
+import { attempt } from '../../src/airlocks/attempt.ts';
+import { nodeClock, nodeExec, nodeFs, nodeGit } from '../../src/airlocks/node.ts';
 import type { Fs, Ports } from '../../src/ports.ts';
 import type { ProjectInfo } from '../../src/types.ts';
 
-/** Root of the workspace packages (`packages/`). */
 export const PACKAGES_DIR: string = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -16,7 +17,6 @@ export const PACKAGES_DIR: string = resolve(
   '..',
 );
 
-/** Strict tsconfig that every fixture project uses. */
 export const FIXTURE_TSCONFIG = JSON.stringify({
   compilerOptions: {
     target: 'es2023',
@@ -35,7 +35,11 @@ export const FIXTURE_TSCONFIG = JSON.stringify({
 
 const created: string[] = [];
 
-/** Writes `files` (path to text) into a fresh temp project that has a strict tsconfig. */
+class FixtureError extends NamedError('FixtureError')<{ readonly message: string }> {}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 export async function makeProject(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'be-cli-'));
   created.push(dir);
@@ -44,7 +48,6 @@ export async function makeProject(files: Readonly<Record<string, string>>): Prom
   return dir;
 }
 
-/** Writes (or overwrites) files below `dir`, creating directories. */
 export async function writeTree(
   dir: string,
   files: Readonly<Record<string, string>>,
@@ -55,27 +58,24 @@ export async function writeTree(
   }
 }
 
-/** Reads one file of a project as text. */
-export function readFileText(dir: string, path: string): Promise<string> {
+export async function readFileText(dir: string, path: string): Promise<string> {
   return readFile(join(dir, path), 'utf8');
 }
 
-/** Names in one directory of a project, sorted. */
 export async function listDir(dir: string, path: string): Promise<readonly string[]> {
-  return (await readdir(join(dir, path))).sort();
+  return (await readdir(join(dir, path))).toSorted();
 }
 
-/** Removes every project made by `makeProject`. */
 export async function cleanupProjects(): Promise<void> {
-  // T-1285: under load a late pipeline write can race the removal (ENOTEMPTY), so retry.
   await Promise.all(
     created
       .splice(0)
-      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+      .map(async (dir) =>
+        rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+      ),
   );
 }
 
-/** Makes `@better-effect/<name>` resolvable from the project (symlinks to the workspace packages). */
 export async function linkWorkspace(dir: string, names: readonly string[]): Promise<void> {
   await mkdir(join(dir, 'node_modules', '@better-effect'), { recursive: true });
   for (const name of names) {
@@ -83,44 +83,50 @@ export async function linkWorkspace(dir: string, names: readonly string[]): Prom
   }
 }
 
-/** Real ports (processes, files, git, clock). */
 export const realPorts: Ports = { exec: nodeExec, fs: nodeFs, git: nodeGit, clock: nodeClock };
 
-/**
- * Time budget for a case that runs the real migration pipeline (codemod runs, the repair loop and
- * `tsc` over a linked temp project). The first such case of a file pays for the whole run, and on a
- * loaded GitHub runner that has taken more than the 30 s default (#713).
- */
 export const PIPELINE_TEST_TIMEOUT_MS = 120_000;
 
-/** Ports whose `fs` wraps the real one but fails every write or rename whose path matches `shouldFail`. */
+export const REAL_OXFMT_TEST_TIMEOUT_MS = 300_000;
+
+const WORKSPACE_OXFMT_CLI = join(PACKAGES_DIR, '..', 'node_modules', 'oxfmt', 'bin', 'oxfmt');
+const ESCAPED_QUOTE = `'\\''`;
+const shellWord = (value: string): string => `'${value.replaceAll("'", ESCAPED_QUOTE)}'`;
+
+export const OXFMT_WRAPPER = `#!/bin/sh\nexec ${shellWord(process.execPath)} ${shellWord(WORKSPACE_OXFMT_CLI)} "$@"\n`;
+
 export function failingWritePorts(shouldFail: (path: string) => boolean): Ports {
   const fs: Fs = {
     ...nodeFs,
-    writeText: (path, content) =>
+    writeText: async (path, content) =>
       shouldFail(path)
-        ? Promise.reject(new Error(`disk full: ${path}`))
+        ? Promise.reject(new FixtureError({ message: `disk full: ${path}` }))
         : nodeFs.writeText(path, content),
-    rename: (from, to) =>
-      shouldFail(to) ? Promise.reject(new Error(`rename failed: ${to}`)) : nodeFs.rename(from, to),
+    createText: async (path, content) => {
+      if (shouldFail(path)) {
+        return Promise.reject(new FixtureError({ message: `disk full: ${path}` }));
+      }
+      return nodeFs.createText === undefined
+        ? nodeFs.writeText(path, content)
+        : nodeFs.createText(path, content);
+    },
+    rename: async (from, to) =>
+      shouldFail(to)
+        ? Promise.reject(new FixtureError({ message: `rename failed: ${to}` }))
+        : nodeFs.rename(from, to),
   };
   return { ...realPorts, fs };
 }
 
-/** Project info for a fixture directory; `packageJson` is parsed from the project's package.json when it has one. */
 export async function projectInfo(
   dir: string,
   overrides: Partial<ProjectInfo> = {},
 ): Promise<ProjectInfo> {
-  let packageJson: Readonly<Record<string, unknown>> = {};
-  try {
-    packageJson = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as Record<
-      string,
-      unknown
-    >;
-  } catch {
-    packageJson = {};
-  }
+  const read = await attempt(async (): Promise<unknown> =>
+    JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
+  );
+  const packageJson: Readonly<Record<string, unknown>> =
+    read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
@@ -132,48 +138,55 @@ export async function projectInfo(
   };
 }
 
-/** The real migrate rules of `@better-effect/lint`, wrapped as an ESLint plugin (loaded from the workspace sources). */
+const isCompatInput = (value: unknown): value is Parameters<typeof eslintCompatPlugin>[0] =>
+  isRecord(value) && isRecord(value['meta']) && isRecord(value['rules']);
+
+const isPlugin = (value: unknown): value is ESLint.Plugin =>
+  isRecord(value) && isRecord(value['rules']);
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+
 export async function loadRealPlugin(): Promise<ESLint.Plugin> {
   const url = pathToFileURL(join(PACKAGES_DIR, 'lint', 'src', 'rules', 'index.ts')).href;
-  const loaded: unknown = await import(/* webpackIgnore: true */ url);
+  const loaded: unknown = await import(url);
   if (typeof loaded !== 'object' || loaded === null || !('rules' in loaded)) {
-    throw new Error('lint rules index has no `rules` export');
+    return panic(new FixtureError({ message: 'lint rules index has no `rules` export' }));
   }
-  const compat: unknown = eslintCompatPlugin({
-    meta: { name: 'be' },
-    rules: loaded.rules,
-  } as Parameters<typeof eslintCompatPlugin>[0]);
-  return compat as ESLint.Plugin;
+  const input: unknown = { meta: { name: 'be' }, rules: loaded.rules };
+  if (!isCompatInput(input)) {
+    return panic(new FixtureError({ message: 'lint `rules` export is not a rule record' }));
+  }
+  const compat: unknown = eslintCompatPlugin(input);
+  return isPlugin(compat)
+    ? compat
+    : panic(new FixtureError({ message: 'the compat plugin has no rules' }));
 }
 
-/** Group, outcome and confidence of one row of the lint mapping table. */
 export interface MappingFacts {
   readonly group: string;
   readonly outcome: string;
   readonly confidence: string;
 }
 
-/** The real lint mapping table by key, read from its source module (not the package entry). */
 export async function loadMappingTable(): Promise<ReadonlyMap<string, MappingFacts>> {
   const url = pathToFileURL(join(PACKAGES_DIR, 'lint', 'src', 'mapping.ts')).href;
-  const loaded: unknown = await import(/* webpackIgnore: true */ url);
+  const loaded: unknown = await import(url);
   if (typeof loaded !== 'object' || loaded === null || !('MAPPING' in loaded)) {
-    throw new Error('lint mapping module has no `MAPPING` export');
+    return panic(new FixtureError({ message: 'lint mapping module has no `MAPPING` export' }));
   }
   const rows: unknown = loaded.MAPPING;
-  if (!Array.isArray(rows)) throw new Error('MAPPING is not an array');
+  if (!isList(rows)) return panic(new FixtureError({ message: 'MAPPING is not an array' }));
   const table = new Map<string, MappingFacts>();
-  for (const row of rows as unknown[]) {
+  for (const row of rows) {
     const entry = readMappingRow(row);
     if (entry !== undefined) table.set(entry.key, entry.facts);
   }
   return table;
 }
 
-/** One mapping row as `[key, facts]`, or undefined when the row is not a fully string-typed record. */
 function readMappingRow(row: unknown): { key: string; facts: MappingFacts } | undefined {
-  if (typeof row !== 'object' || row === null) return undefined;
-  const { key, group, outcome, confidence } = { ...row } as Record<string, unknown>;
+  if (!isRecord(row)) return undefined;
+  const { key, group, outcome, confidence } = row;
   if (
     typeof key !== 'string' ||
     typeof group !== 'string' ||

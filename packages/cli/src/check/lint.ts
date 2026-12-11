@@ -3,78 +3,50 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
-import type { CheckFinding } from '../types.ts';
+import type { Ports } from '../ports.ts';
+import type { CheckFinding, CheckPreset } from '../types.ts';
+import { detectPresets, mergedLevels } from './presets.ts';
 
-/** Namespace under which the plugin runs inside the check. */
 const NAMESPACE = 'be';
 
-/** Prefix of the rule ids printed in findings. */
 export const FINDING_PREFIX = '@better-effect/';
 
-/** Name of the preset that defines what "migrated" means. */
-export const MIGRATE_PRESET = 'migrate-from-effect';
-
-/** CK-01 and CK-05 rules, used while the preset of the lint package is empty. */
-export const CK_SOURCE_RULES: readonly string[] = [
+export const CK_SOURCE_RULES: readonly string[] = Object.freeze([
   'no-effect-import',
   'no-generator-ops',
   'no-pipe-chains',
   'no-effect-data-shape',
   'no-duration-string',
-];
+]);
 
-/** The `migrate-*` rules are the codemod's fixers; a leftover import is already reported by `no-effect-import`, so the check does not repeat it per call site. */
 const CODEMOD_PREFIX = 'migrate-';
 
-/** Source files the check reads. */
 const SOURCE_GLOB = '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}';
 
-/** Output folders, declaration files and CK-06 probes are not source. */
-const IGNORED: readonly string[] = [
+const IGNORED: readonly string[] = Object.freeze([
   '**/dist/**',
   '**/out-tsc/**',
   '**/coverage/**',
   '**/*.d.ts',
   '**/*.be-probe.ts',
-];
+]);
 
-/** What linting the sources found. */
 export interface LintOutcome {
   readonly findings: readonly CheckFinding[];
   readonly warnings: readonly CheckFinding[];
-  /** Source files read. */
   readonly files: number;
-  /** Source files with at least one finding. */
   readonly filesWithEffect: number;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
-/** Rule names (without prefix) that the preset switches on; empty when the preset has no rules yet. */
-function presetRuleNames(plugin: Readonly<Record<string, unknown>>): readonly string[] {
-  const configs = plugin['configs'];
-  const entries = isRecord(configs) ? configs[MIGRATE_PRESET] : undefined;
-  if (!Array.isArray(entries)) return [];
-  const names: string[] = [];
-  for (const entry of entries as readonly unknown[]) {
-    const rules = isRecord(entry) ? entry['rules'] : undefined;
-    if (!isRecord(rules)) continue;
-    for (const [id, level] of Object.entries(rules)) {
-      if (level !== 'off') names.push(id.slice(id.lastIndexOf('/') + 1));
-    }
-  }
-  return names;
 }
 
 function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
 }
 
-function sourceRules(plugin: ESLint.Plugin): Linter.RulesRecord {
+function sourceRules(plugin: ESLint.Plugin, presets: readonly CheckPreset[]): Linter.RulesRecord {
   const available = Object.keys(plugin.rules ?? {});
-  const fromPreset = presetRuleNames({ ...plugin });
+  const fromPreset = [...mergedLevels({ ...plugin }, presets)]
+    .filter(([, level]) => level !== 'off')
+    .map(([name]) => name);
   const wanted = (fromPreset.length > 0 ? fromPreset : CK_SOURCE_RULES).filter(
     (name) => !name.startsWith(CODEMOD_PREFIX),
   );
@@ -85,7 +57,6 @@ function sourceRules(plugin: ESLint.Plugin): Linter.RulesRecord {
   return rules;
 }
 
-/** A parse or project-service failure: a warning when the file is outside the tsconfig, else a finding. */
 function fatalEntry(
   file: string,
   message: Linter.LintMessage,
@@ -109,14 +80,19 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
 }
 
-/** Runs the migrate-from-effect rules (no fix) over every source file below `cwd`. */
-export async function lintSources(cwd: string): Promise<LintOutcome> {
+async function sourceLinter(
+  cwd: string,
+  fix: boolean,
+  scoped: boolean,
+  presets: readonly CheckPreset[],
+): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
-  const rules = sourceRules(plugin);
-  const eslint = new ESLint({
+  const rules = sourceRules(plugin, presets);
+  return new ESLint({
     cwd,
     overrideConfigFile: true,
-    fix: false,
+    fix,
+    errorOnUnmatchedPattern: !scoped,
     overrideConfig: [
       { ignores: [...IGNORED] },
       {
@@ -130,6 +106,60 @@ export async function lintSources(cwd: string): Promise<LintOutcome> {
       },
     ],
   });
+}
+
+export interface LintFix {
+  readonly base: string;
+  readonly text: string;
+}
+
+function readingOnce(ports: Ports): Ports {
+  const texts = new Map<string, string>();
+  return {
+    ...ports,
+    fs: {
+      ...ports.fs,
+      readText: async (path) => {
+        const known = texts.get(path);
+        if (known !== undefined) return known;
+        const text = await ports.fs.readText(path);
+        texts.set(path, text);
+        return text;
+      },
+    },
+  };
+}
+
+export async function lintFixes(
+  cwd: string,
+  uncached: Ports,
+  scope: readonly string[],
+): Promise<ReadonlyMap<string, LintFix>> {
+  const ports = readingOnce(uncached);
+  const { presets } = await detectPresets(cwd, ports, scope);
+  const eslint = await sourceLinter(cwd, true, scope.length > 0, presets);
+  const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
+  const results = await eslint.lintFiles(inputs);
+  const candidates = results
+    .filter((result) => result.output !== undefined)
+    .map((result) => result.filePath)
+    .toSorted();
+  const fixes = new Map<string, LintFix>();
+  for (const filePath of candidates) {
+    if (!(await ports.fs.exists(filePath))) continue;
+    const base = await ports.fs.readText(filePath);
+    const [result] = await eslint.lintText(base, { filePath });
+    const text = result?.output;
+    if (text !== undefined && text !== base) fixes.set(toRelative(cwd, filePath), { base, text });
+  }
+  return fixes;
+}
+
+export async function lintSources(
+  cwd: string,
+  presets: readonly CheckPreset[],
+): Promise<LintOutcome> {
+  const eslint = await sourceLinter(cwd, false, false, presets);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];

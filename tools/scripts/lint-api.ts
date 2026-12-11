@@ -1,122 +1,101 @@
-// The shared base of the CI API check (G8 §1, `lint:api/<rule>`): a reader of the public call signatures of
-// every published package, and a runner that hands them to the registered rules.
-// A rule is a module `lint-api/<rule-id>.ts` that takes its types from here with `import type` and exports
-// one `ApiRule`. List it in `API_RULES`; the repository case in `tools:test` then fails on its findings.
-// The one program over all packages loads the Node types, so that a Node name is never read as `any`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
+import { ok, settleSync } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { isHidden, isTypeOnly, relativeFile } from './lint-api-symbols.ts';
-import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+import { baseCompilerOptions, programOf } from './typescript-source.ts';
+import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
+import {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  failed,
+  isRecord,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+import type {
+  ApiCheckError,
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  Json,
+  Label,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  Reader,
+  SignatureKind,
+} from './lint-api-model.ts';
+import { isExempt, mirroredDeclarations } from './lint-api/mirrors-tag.ts';
 
-/** The export condition that names the source file behind a shipped export. */
-export const SOURCE_CONDITION = '@better-effect/source';
+export {
+  AMBIENT_TYPE_ROOT,
+  AMBIENT_TYPES,
+  API_RULES,
+  ApiCheckError,
+  METADATA_EXPORT,
+  RULE_PREFIX,
+  SOURCE_CONDITION,
+} from './lint-api-model.ts';
+export type {
+  ApiCheckReport,
+  ApiEntry,
+  ApiFinding,
+  ApiRule,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+  SignatureKind,
+} from './lint-api-model.ts';
 
-/** Export map targets that are data, not code. */
-export const METADATA_EXPORT: RegExp = /\.json$/;
+export type ReusableSources = Map<string, ts.SourceFile>;
 
-/** What a printed finding puts in front of the rule id. */
-export const RULE_PREFIX = 'lint:api/';
-
-/** The type packages the program loads, whatever the checked root lists in its own `types`. */
-export const AMBIENT_TYPES: readonly string[] = ['node'];
-
-/** Where they are found: beside the `@types/node` of this module, from any working directory. */
-export const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
-);
-
-/** One shipped code export of a published package. */
-export interface ApiEntry {
-  readonly packageName: string;
-  readonly subpath: string;
-  /** Absolute path of the source file behind the export. */
-  readonly file: string;
+export function createReusableSources(): ReusableSources {
+  return new Map();
 }
 
-/** One parameter, as the emitted declaration shows it. */
-export interface PublicParameter {
-  readonly name: string;
-  readonly typeText: string;
-  readonly optional: boolean;
-  readonly rest: boolean;
-}
+const LIBRARY_FOLDER = `${path.sep}node_modules${path.sep}`;
 
-export type SignatureKind = 'function' | 'method' | 'constructor';
+export const INTERNAL_SUBPATH = './internal';
 
-/** One public call signature. */
-export interface PublicSignature {
-  readonly packageName: string;
-  /** Export name, or `<Type>.<member>`. */
-  readonly name: string;
-  readonly kind: SignatureKind;
-  /** Path of the declaring file, relative to the root, with `/` separators. */
-  readonly file: string;
-  /** 1-based line of the declaration. */
-  readonly line: number;
-  readonly parameters: readonly PublicParameter[];
-}
+type EntryScope = 'published' | 'all';
 
-/** What every rule reads. */
-export interface PublicApi {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-}
+const NO_CODE_EXPORTS = Object.freeze({
+  published:
+    'no published package under packages/ has a code export: the API check has nothing to check',
+  all: 'no package under packages/ has a code export: the API check has nothing to check',
+} as const);
 
-/** One broken rule at one declaration. */
-export interface ApiFinding {
-  readonly rule: string;
-  readonly file: string;
-  readonly line: number;
-  readonly name: string;
-  /** What is wrong and how to fix it. */
-  readonly message: string;
-}
-
-/** One `lint:api` rule. */
-export interface ApiRule {
-  readonly id: string;
-  readonly check: (api: PublicApi) => readonly ApiFinding[];
-}
-
-/** The result of one run of the check. */
-export interface ApiCheckReport {
-  readonly entries: readonly ApiEntry[];
-  readonly signatures: readonly PublicSignature[];
-  readonly findings: readonly ApiFinding[];
-}
-
-/** The rules of a run that names none. */
-export const API_RULES: readonly ApiRule[] = [syncTwinNaming];
-
-/** The repository cannot be checked; the message says what is missing and where. */
-export class ApiCheckError extends Error {
-  override readonly name = 'ApiCheckError';
-}
-
-type Json = Readonly<Record<string, unknown>>;
-
-/** What the signatures of one entry are read with. */
-interface Reader {
-  readonly root: string;
-  readonly program: ts.Program;
-  readonly checker: ts.TypeChecker;
-  readonly packageName: string;
-}
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function hostReusing(options: ts.CompilerOptions, reusable: ReusableSources): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const readSource = host.getSourceFile.bind(host);
+  host.getSourceFile = (name, languageVersionOrOptions, onError, shouldCreateNewSourceFile) => {
+    if (!name.includes(LIBRARY_FOLDER)) {
+      return readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    }
+    const key = `${name}|${JSON.stringify(languageVersionOrOptions)}`;
+    const known = reusable.get(key);
+    if (known !== undefined) return known;
+    const parsed = readSource(name, languageVersionOrOptions, onError, shouldCreateNewSourceFile);
+    if (parsed !== undefined) reusable.set(key, parsed);
+    return parsed;
+  };
+  return host;
 }
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, 'en');
 }
 
+function thenBy(first: number, next: () => number): number {
+  return first === 0 ? next() : first;
+}
+
 function byPosition(left: Pick<ApiFinding, 'file' | 'line'>, right: typeof left): number {
-  return compareText(left.file, right.file) || left.line - right.line;
+  return thenBy(compareText(left.file, right.file), () => left.line - right.line);
 }
 
 function packageFolders(root: string): readonly string[] {
@@ -128,7 +107,6 @@ function packageFolders(root: string): readonly string[] {
     .filter((folder) => existsSync(path.join(folder, 'package.json')));
 }
 
-/** The export map that is published: `publishConfig.exports` when there is one. */
 function shippedMap(manifest: Json): Json {
   const publish = manifest['publishConfig'];
   const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
@@ -142,69 +120,99 @@ function sourceOf(manifest: Json, subpath: string): string | undefined {
   return typeof source === 'string' ? source : undefined;
 }
 
-/** How an error names one export of the manifest in `folder`. */
 function subjectOf(root: string, folder: string, subpath: string): string {
   return `${relativeFile(root, folder)}/package.json: export "${subpath}"`;
 }
 
-function toEntry(root: string, folder: string, manifest: Json, subpath: string): ApiEntry {
+function toEntry(
+  root: string,
+  folder: string,
+  manifest: Json,
+  subpath: string,
+): Result<ApiEntry, ApiCheckError> {
   const subject = subjectOf(root, folder, subpath);
   const source = sourceOf(manifest, subpath);
   if (source === undefined) {
-    throw new ApiCheckError(
+    return failed(
       `${subject} has no ${SOURCE_CONDITION} condition: add one that points at its source file`,
     );
   }
   const file = path.resolve(folder, source);
   if (!existsSync(file)) {
-    throw new ApiCheckError(
-      `${subject} points at ${relativeFile(root, file)}, which does not exist`,
-    );
+    return failed(`${subject} points at ${relativeFile(root, file)}, which does not exist`);
   }
   const name = manifest['name'];
-  return { packageName: typeof name === 'string' ? name : path.basename(folder), subpath, file };
+  return ok({
+    packageName: typeof name === 'string' ? name : path.basename(folder),
+    subpath,
+    file,
+  });
 }
 
-function codeEntries(root: string, folder: string): readonly ApiEntry[] {
-  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  if (!isRecord(manifest) || manifest['private'] === true) return [];
-  return Object.entries(shippedMap(manifest))
-    .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
-    .map(([subpath]) => toEntry(root, folder, manifest, subpath));
-}
-
-/** The shipped code entries of every published package under `<root>/packages`. */
-export function publicEntries(root: string): readonly ApiEntry[] {
-  const entries = packageFolders(root).flatMap((folder) => codeEntries(root, folder));
-  if (entries.length === 0) {
-    throw new ApiCheckError(
-      'no published package under packages/ has a code export: the API check has nothing to check',
-    );
-  }
-  return entries;
-}
-
-function compilerOptions(root: string): ts.CompilerOptions {
-  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
+function codeEntries(
+  root: string,
+  folder: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
+  const read = settleSync((): unknown =>
+    JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')),
   );
-  const config: unknown = read.config;
-  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
-  const converted = isRecord(raw) ? ts.convertCompilerOptionsFromJson(raw, root) : undefined;
-  if (converted === undefined || converted.errors.length > 0) {
-    throw new ApiCheckError(
+  if (read.kind !== 'ok') return read;
+  const manifest = read.value;
+  if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
+  const entries: ApiEntry[] = [];
+  const subpaths = Object.entries(shippedMap(manifest))
+    .filter(([subpath]) => subpath !== INTERNAL_SUBPATH)
+    .filter(([, target]) => !(typeof target === 'string' && METADATA_EXPORT.test(target)))
+    .map(([subpath]) => subpath);
+  for (const subpath of subpaths) {
+    const entry = toEntry(root, folder, manifest, subpath);
+    if (entry.kind !== 'ok') return entry;
+    entries.push(entry.value);
+  }
+  return ok(entries);
+}
+
+function collectEntries(
+  root: string,
+  scope: EntryScope,
+): Result<readonly ApiEntry[], ApiCheckError> {
+  const entries: ApiEntry[] = [];
+  for (const folder of packageFolders(root)) {
+    const found = codeEntries(root, folder, scope);
+    if (found.kind !== 'ok') return found;
+    entries.push(...found.value);
+  }
+  if (entries.length === 0) {
+    return failed(NO_CODE_EXPORTS[scope]);
+  }
+  return ok(entries);
+}
+
+export function publicEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'published');
+}
+
+export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
+  return collectEntries(root, 'all');
+}
+
+function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
+  const base = baseCompilerOptions(root);
+  if (base === undefined) {
+    return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
     );
   }
-  return {
-    ...converted.options,
+  return ok({
+    ...base,
     types: [...AMBIENT_TYPES],
     typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
     composite: false,
     declaration: false,
     emitDeclarationOnly: false,
-  };
+  });
 }
 
 function hasUndefined(type: ts.Type): boolean {
@@ -212,7 +220,6 @@ function hasUndefined(type: ts.Type): boolean {
   return members.some((member) => (member.flags & ts.TypeFlags.Undefined) !== 0);
 }
 
-/** The type as the declaration emit writes it: a default that cannot be left out admits `undefined`. */
 function typeTextOf(
   checker: ts.TypeChecker,
   declaration: ts.ParameterDeclaration,
@@ -242,16 +249,218 @@ function toParameter(
   };
 }
 
-/** Where a signature is reported: where we wrote it, else `fallback`, the declaration of the export. */
 function placeOf(program: ts.Program, signature: ts.Signature, fallback?: ts.Declaration) {
   const source = signature.declaration?.getSourceFile();
   if (source === undefined || program.isSourceFileDefaultLibrary(source)) return fallback;
   return program.isSourceFileFromExternalLibrary(source) ? fallback : signature.declaration;
 }
 
+export const returnTypeTextOf = (reader: Reader, signature: ts.Signature): string =>
+  reader.checker.typeToString(
+    signature.getReturnType(),
+    undefined,
+    ts.TypeFormatFlags.NoTruncation,
+  );
+
+export const guardedParameterOf = (reader: Reader, signature: ts.Signature): string | undefined =>
+  reader.checker.getTypePredicateOfSignature(signature)?.parameterName;
+
+interface CauseArm {
+  readonly kind: string;
+  readonly property: string;
+}
+
+const CAUSE_ARMS: readonly CauseArm[] = [
+  { kind: 'failure', property: 'error' },
+  { kind: 'defect', property: 'defect' },
+  { kind: 'aborted', property: 'reason' },
+];
+
+type CauseReturn = 'error' | 'defect' | 'reason' | 'never';
+
+function kindLiteral(checker: ts.TypeChecker, type: ts.Type, at: ts.Node): string | undefined {
+  const property = type.getProperty('kind');
+  if (property === undefined) return undefined;
+  const location = property.valueDeclaration ?? at;
+  const kindType = checker.getTypeOfSymbolAtLocation(property, location);
+  return kindType.isStringLiteral() ? kindType.value : undefined;
+}
+
+function isUnknownArgument(node: ts.TypeNode | undefined): boolean {
+  return node?.kind === ts.SyntaxKind.UnknownKeyword;
+}
+
+function isNamedUnknown(node: ts.TypeNode | undefined, name: string, count: number): boolean {
+  if (node === undefined || !ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) {
+    return false;
+  }
+  const args = node.typeArguments ?? [];
+  return node.typeName.text === name && args.length === count && args.every(isUnknownArgument);
+}
+
+function isPinnedCauseAnnotation(type: ts.TypeNode | undefined): boolean {
+  if (type === undefined || !ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) {
+    return false;
+  }
+  const args = type.typeArguments ?? [];
+  const [target, omitted] = args;
+  return (
+    type.typeName.text === 'Exclude' &&
+    args.length === 2 &&
+    isNamedUnknown(target, 'Result', 2) &&
+    isNamedUnknown(omitted, 'Ok', 1)
+  );
+}
+
+function isNonOkResult(checker: ts.TypeChecker, parameter: ts.ParameterDeclaration): boolean {
+  const type = checker.getTypeAtLocation(parameter);
+  if (type.isUnion() && type.types.length === CAUSE_ARMS.length) {
+    return CAUSE_ARMS.every((arm) =>
+      type.types.some(
+        (part) =>
+          kindLiteral(checker, part, parameter) === arm.kind &&
+          part.getProperty(arm.property) !== undefined,
+      ),
+    );
+  }
+  const unresolved = (type.flags & (ts.TypeFlags.Never | ts.TypeFlags.Any)) !== 0;
+  return unresolved && isPinnedCauseAnnotation(parameter.type);
+}
+
+function parameterNameOf(node: ts.ParameterDeclaration): string | undefined {
+  return ts.isIdentifier(node.name) ? node.name.text : undefined;
+}
+
+function propertyCause(expression: ts.Expression, parameterName: string): CauseReturn | undefined {
+  if (
+    !ts.isPropertyAccessExpression(expression) ||
+    !ts.isIdentifier(expression.expression) ||
+    expression.expression.text !== parameterName
+  ) {
+    return undefined;
+  }
+  const name = expression.name.text;
+  if (name === 'error') return 'error';
+  if (name === 'defect') return 'defect';
+  if (name === 'reason') return 'reason';
+  return undefined;
+}
+
+function neverCause(
+  expression: ts.Expression,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): CauseReturn | undefined {
+  if (
+    !ts.isSatisfiesExpression(expression) ||
+    !ts.isIdentifier(expression.expression) ||
+    expression.expression.text !== parameterName ||
+    expression.type.kind !== ts.SyntaxKind.NeverKeyword
+  ) {
+    return undefined;
+  }
+  const typed = checker.getTypeFromTypeNode(expression.type);
+  return (typed.flags & ts.TypeFlags.Never) === 0 ? undefined : 'never';
+}
+
+const CAUSE_BRANCH: Readonly<Record<string, CauseReturn>> = {
+  failure: 'error',
+  defect: 'defect',
+  aborted: 'reason',
+};
+
+function kindSwitchOf(body: ts.Block, parameterName: string): ts.SwitchStatement | undefined {
+  const [only, extra] = body.statements;
+  if (extra !== undefined || only === undefined || !ts.isSwitchStatement(only)) return undefined;
+  const { expression } = only;
+  if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) {
+    return undefined;
+  }
+  if (expression.expression.text !== parameterName || expression.name.text !== 'kind') {
+    return undefined;
+  }
+  return only;
+}
+
+function soleReturnOf(clause: ts.CaseOrDefaultClause): ts.Expression | undefined {
+  const [only, extra] = clause.statements;
+  if (extra !== undefined || only === undefined || !ts.isReturnStatement(only)) return undefined;
+  return only.expression;
+}
+
+function caseCause(clause: ts.CaseClause, parameterName: string): CauseReturn | undefined {
+  if (!ts.isStringLiteral(clause.expression)) return undefined;
+  const expected = CAUSE_BRANCH[clause.expression.text];
+  if (expected === undefined) return undefined;
+  const expression = soleReturnOf(clause);
+  if (expression === undefined) return undefined;
+  return propertyCause(expression, parameterName) === expected ? expected : undefined;
+}
+
+function defaultNever(
+  clause: ts.DefaultClause,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const expression = soleReturnOf(clause);
+  return expression !== undefined && neverCause(expression, parameterName, checker) === 'never';
+}
+
+function declaredBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) return node.body;
+  return ts.isConstructorDeclaration(node) ? node.body : undefined;
+}
+
+function accessorBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)) return node.body;
+  return undefined;
+}
+
+function writtenBlock(node: ts.Node): ts.Block | undefined {
+  if (ts.isFunctionExpression(node)) return node.body;
+  if (ts.isArrowFunction(node) && ts.isBlock(node.body)) return node.body;
+  return undefined;
+}
+
+function functionBlock(node: ts.Node): ts.Block | undefined {
+  return declaredBlock(node) ?? accessorBlock(node) ?? writtenBlock(node);
+}
+
+function pinnedCauseSwitch(
+  body: ts.Block,
+  parameterName: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const switched = kindSwitchOf(body, parameterName);
+  if (switched === undefined) return false;
+  if (switched.caseBlock.clauses.length !== 4) return false;
+  const seen = new Set<CauseReturn>();
+  let neverBranch = false;
+  for (const clause of switched.caseBlock.clauses) {
+    if (ts.isDefaultClause(clause)) {
+      neverBranch = defaultNever(clause, parameterName, checker);
+      continue;
+    }
+    const cause = caseCause(clause, parameterName);
+    if (cause !== undefined) seen.add(cause);
+  }
+  return neverBranch && seen.has('error') && seen.has('defect') && seen.has('reason');
+}
+
+export const returnsNonOkResultCauseOf = (reader: Reader, signature: ts.Signature): boolean => {
+  const [first] = signature.getParameters();
+  const declaration = first?.valueDeclaration;
+  if (declaration === undefined || !ts.isParameter(declaration)) return false;
+  const body = functionBlock(declaration.parent);
+  if (body === undefined || !isNonOkResult(reader.checker, declaration)) return false;
+  const parameterName = parameterNameOf(declaration);
+  if (parameterName === undefined) return false;
+  return pinnedCauseSwitch(body, parameterName, reader.checker);
+};
+
 function toSignature(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   signature: ts.Signature,
   fallback: ts.Declaration | undefined,
@@ -268,18 +477,22 @@ function toSignature(
   return [
     {
       packageName: reader.packageName,
-      name,
+      subpath: reader.subpath,
+      ...label,
       kind,
       file: relativeFile(reader.root, source.fileName),
       line: source.getLineAndCharacterOfPosition(declaration.getStart(source)).line + 1,
       parameters,
+      returnTypeText: returnTypeTextOf(reader, signature),
+      guardedParameter: guardedParameterOf(reader, signature),
+      returnsNonOkResultCause: returnsNonOkResultCauseOf(reader, signature),
     },
   ];
 }
 
 function signaturesOf(
   reader: Reader,
-  name: string,
+  label: Label,
   kind: SignatureKind,
   symbol: ts.Symbol,
 ): readonly PublicSignature[] {
@@ -288,10 +501,9 @@ function signaturesOf(
   const wanted = kind === 'constructor' ? ts.SignatureKind.Construct : ts.SignatureKind.Call;
   return checker
     .getSignaturesOfType(type, wanted)
-    .flatMap((signature) => toSignature(reader, name, kind, signature, symbol.valueDeclaration));
+    .flatMap((signature) => toSignature(reader, label, kind, signature, symbol.valueDeclaration));
 }
 
-/** A method written in one of the export's own declarations, or in the type literal of its alias. */
 function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
@@ -300,24 +512,52 @@ function isOwnMethod(
   return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
 }
 
+function isOwnStaticMethod(
+  node: ts.Declaration,
+  owners: ReadonlySet<ts.Node>,
+): node is ts.MethodSignature | ts.MethodDeclaration {
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+}
+
+function keptMethods(
+  reader: Reader,
+  exportName: string,
+  type: ts.Type,
+  keeps: (node: ts.Declaration) => boolean,
+): readonly PublicSignature[] {
+  return reader.checker.getPropertiesOfType(type).flatMap((member) => {
+    const method = member.declarations?.find(keeps);
+    if (method === undefined) return [];
+    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
+    return signaturesOf(reader, { exportName, name }, 'method', member);
+  });
+}
+
 function methodSignatures(
   reader: Reader,
   typeName: string,
   symbol: ts.Symbol,
+  withStatics: boolean,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
     (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
   );
-  const declared = reader.checker.getDeclaredTypeOfSymbol(symbol);
-  return reader.checker.getPropertiesOfType(declared).flatMap((member) => {
-    const method = member.declarations?.find((node) => isOwnMethod(node, owners));
-    if (method === undefined) return [];
-    const name = `${typeName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
-    return signaturesOf(reader, name, 'method', member);
-  });
+  const { checker } = reader;
+  const declared = checker.getDeclaredTypeOfSymbol(symbol);
+  const instance = keptMethods(reader, typeName, declared, (node) => isOwnMethod(node, owners));
+  if (!withStatics) return instance;
+  const statics = keptMethods(reader, typeName, checker.getTypeOfSymbol(symbol), (node) =>
+    isOwnStaticMethod(node, owners),
+  );
+  return [...instance, ...statics];
 }
 
-function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicSignature[] {
+function exportSignatures(
+  reader: Reader,
+  moduleSymbol: ts.Symbol,
+  exported: ts.Symbol,
+): readonly PublicSignature[] {
   const symbol =
     (exported.flags & ts.SymbolFlags.Alias) === 0
       ? exported
@@ -325,23 +565,35 @@ function exportSignatures(reader: Reader, exported: ts.Symbol): readonly PublicS
   const is = (flags: ts.SymbolFlags): boolean => (symbol.flags & flags) !== 0;
   const { name } = exported;
   const { Function: Func, Variable, Class, Interface, TypeAlias } = ts.SymbolFlags;
-  const value = !isTypeOnly(reader.checker, exported);
+  const value = isValueExport(reader.checker, moduleSymbol, name);
   return [
-    ...(value && is(Func | Variable) ? signaturesOf(reader, name, 'function', symbol) : []),
-    ...(value && is(Class)
-      ? signaturesOf(reader, `${name}.constructor`, 'constructor', symbol)
+    ...(value && is(Func | Variable)
+      ? signaturesOf(reader, { exportName: name, name }, 'function', symbol)
       : []),
-    ...(is(Class | Interface | TypeAlias) ? methodSignatures(reader, name, symbol) : []),
+    ...(value && is(Class)
+      ? signaturesOf(
+          reader,
+          { exportName: name, name: `${name}.constructor` },
+          'constructor',
+          symbol,
+        )
+      : []),
+    ...(is(Class | Interface | TypeAlias)
+      ? methodSignatures(reader, name, symbol, value && is(Class))
+      : []),
   ];
 }
 
-/** The compiled source behind an entry; one the compiler cannot load fails the check. */
-function sourceFileOf(root: string, program: ts.Program, entry: ApiEntry): ts.SourceFile {
+function sourceFileOf(
+  root: string,
+  program: ts.Program,
+  entry: ApiEntry,
+): Result<ts.SourceFile, ApiCheckError> {
   const source = program.getSourceFile(entry.file);
-  if (source !== undefined) return source;
+  if (source !== undefined) return ok(source);
   const packages = path.join(root, 'packages');
   const folder = path.join(packages, ...path.relative(packages, entry.file).split(path.sep, 1));
-  throw new ApiCheckError(
+  return failed(
     `${subjectOf(root, folder, entry.subpath)} points at ${relativeFile(root, entry.file)}, which the compiler cannot load: point it at a TypeScript source file`,
   );
 }
@@ -350,41 +602,66 @@ function entrySignatures(
   root: string,
   program: ts.Program,
   entry: ApiEntry,
-): readonly PublicSignature[] {
+): Result<readonly PublicSignature[], ApiCheckError> {
   const checker = program.getTypeChecker();
-  const moduleSymbol = checker.getSymbolAtLocation(sourceFileOf(root, program, entry));
-  if (moduleSymbol === undefined) return [];
-  const reader: Reader = { root, program, checker, packageName: entry.packageName };
-  return checker
-    .getExportsOfModule(moduleSymbol)
-    .flatMap((exported) => exportSignatures(reader, exported));
-}
-
-/** One program over the entries and the public signatures they export. */
-export function readPublicApi(root: string, entries: readonly ApiEntry[]): PublicApi {
-  const program = ts.createProgram(
-    entries.map((entry) => entry.file),
-    compilerOptions(root),
+  const source = sourceFileOf(root, program, entry);
+  if (source.kind !== 'ok') return source;
+  const moduleSymbol = checker.getSymbolAtLocation(source.value);
+  if (moduleSymbol === undefined) return ok([]);
+  const { packageName, subpath } = entry;
+  const reader: Reader = { root, program, checker, packageName, subpath };
+  return ok(
+    checker
+      .getExportsOfModule(moduleSymbol)
+      .flatMap((exported) => exportSignatures(reader, moduleSymbol, exported)),
   );
-  const signatures = entries
-    .flatMap((entry) => entrySignatures(root, program, entry))
-    .toSorted((left, right) => byPosition(left, right) || compareText(left.name, right.name));
-  return { root, program, entries, signatures };
 }
 
-/** Reads the public API of the repository and runs the rules over it. */
+export function readPublicApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): Result<PublicApi, ApiCheckError> {
+  const options = compilerOptions(root);
+  if (options.kind !== 'ok') return options;
+  const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
+  const program = programOf(
+    entries.map((entry) => entry.file),
+    options.value,
+    host,
+  );
+  const collected: PublicSignature[] = [];
+  for (const entry of entries) {
+    const found = entrySignatures(root, program, entry);
+    if (found.kind !== 'ok') return found;
+    collected.push(...found.value);
+  }
+  const signatures = collected.toSorted((left, right) =>
+    thenBy(byPosition(left, right), () => compareText(left.name, right.name)),
+  );
+  return ok({ root, program, entries, signatures });
+}
+
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
-): ApiCheckReport {
-  const api = readPublicApi(root, publicEntries(root));
+  reusable?: ReusableSources,
+): Result<ApiCheckReport, ApiCheckError> {
+  const entries = checkedEntries(root);
+  if (entries.kind !== 'ok') return entries;
+  const read = readPublicApi(root, entries.value, reusable);
+  if (read.kind !== 'ok') return read;
+  const api = read.value;
+  const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
-    .toSorted((left, right) => byPosition(left, right) || compareText(left.rule, right.rule));
-  return { entries: api.entries, signatures: api.signatures, findings };
+    .filter((finding) => !isExempt(finding, mirrored))
+    .toSorted((left, right) =>
+      thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
+    );
+  return ok({ entries: api.entries, signatures: api.signatures, findings });
 }
 
-/** One finding as a line of output. */
 export function formatFinding(finding: ApiFinding): string {
   const { file, line, rule, name, message } = finding;
   return `${file}:${String(line)}: ${RULE_PREFIX}${rule} ${name}: ${message}`;

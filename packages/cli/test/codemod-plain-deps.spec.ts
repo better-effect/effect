@@ -1,49 +1,3 @@
-/*
-Feature: codemod tells a file that merges an imported plain deps factory into a layer how to wrap it (T-1270, e2e re-run #7)
-  As the migration CLI
-  I want a file that merges an imported layer function into Layer.merge* or ManagedRuntime.make to know that T-1187 turns that function into plain deps
-  So that migrate-services wraps the plain value as a wire factory instead of spreading it (wire: factories must be functions)
-
-  Background:
-    Given an in-memory project: a map of absolute posix paths to source text
-    And store.ts exports makeStoreLayer, a function that returns Layer.succeed(Store)(...)
-    And provide.ts provides makeStoreLayer(f) as deps, so store.ts gets providedDepsExports (T-1189)
-    And hintRuleOptions returns a map from a file to its options per rule name (without plugin prefix)
-
-  @DL-T1000 @SP-T1000 @T-1270
-  Scenario: a runtime file that merges the provided factory gets plainDepsImports with the service name
-    Given app.ts writes ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
-    When the hint options are built
-    Then app.ts has migrate-services { plainDepsImports: ["makeStoreLayer:Store"] }
-    And store.ts keeps exactly { providedDepsExports: ["makeStoreLayer"] } and provide.ts has only { serviceImports: ["Store"] } (T-1310: it imports the class Store)
-
-  @DL-T1000 @T-1270
-  Scenario: a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too
-    Given app.ts writes import { makeStoreLayer as mk } and ManagedRuntime.make(mk(f)), and store.ts returns Layer.succeed(Store, impl)
-    When the hint options are built
-    Then app.ts has migrate-services { plainDepsImports: ["mk:Store"] }
-
-  @DL-T1000 @T-1270
-  Scenario: no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it
-    Given app.ts merges makeStoreLayer(f) but nothing provides it; or store.ts builds it with Layer.effect; or app.ts only passes it to provide
-    When the hint options are built
-    Then app.ts has no plainDepsImports in each case (T-1310: a file that only provides it, and imports the class Store, still gets serviceImports ["Store"])
-
-  @DL-T1000 @T-1270
-  Scenario: an unparsable importer gives no hint and nothing is thrown
-    Given app.ts has a syntax error
-    When the hint options are built
-    Then app.ts has no option and nothing is thrown
-
-  @DL-T1000 @SP-T1000 @T-1270 @e2e:e2e-sample/src/app.ts:9
-  Scenario: the codemod wraps the plain deps of the exporter in the runtime file
-    Given a real project with store.ts, provide.ts that provides makeStoreLayer(f) and app.ts with ManagedRuntime.make(Layer.mergeAll(makeStoreLayer(f)))
-    When the codemod runs over the three files
-    Then store.ts returns the plain deps value { store: Store }
-    And app.ts holds wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false }) and no spread of makeStoreLayer
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { hintRuleOptions, runCodemod } from '../src/codemod.ts';
 import type { FileHintOptions } from '../src/codemod.ts';
@@ -53,6 +7,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -111,20 +66,24 @@ function build(files: Readonly<Record<string, string>>): ReadonlyMap<string, Fil
 }
 
 describe('hintRuleOptions plain deps imports', () => {
-  it('[T-1270] a runtime file that merges the provided factory gets plainDepsImports with the service name', () => {
-    const result = build({
-      [STORE]: storeSource(SUCCEED_CURRIED),
-      [TEST]: TEST_SRC,
-      [APP]: APP_SRC,
-    });
-    expect(result.get(APP)).toEqual({
-      'migrate-services': { plainDepsImports: ['makeStoreLayer:Store'] },
-    });
-    expect(result.get(STORE)).toEqual({
-      'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
-    });
-    expect(result.get(TEST)).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
-  });
+  it(
+    '[T-1270] a runtime file that merges the provided factory gets plainDepsImports with the service name',
+    () => {
+      const result = build({
+        [STORE]: storeSource(SUCCEED_CURRIED),
+        [TEST]: TEST_SRC,
+        [APP]: APP_SRC,
+      });
+      expect(result.get(APP)).toStrictEqual({
+        'migrate-services': { plainDepsImports: ['makeStoreLayer:Store'] },
+      });
+      expect(result.get(STORE)).toStrictEqual({
+        'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
+      });
+      expect(result.get(TEST)).toStrictEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1270] a renamed import gives the local name, and a direct runtime layer and the two-argument succeed count too', () => {
     const result = build({
@@ -137,18 +96,26 @@ describe('hintRuleOptions plain deps imports', () => {
         '',
       ].join('\n'),
     });
-    expect(result.get(APP)).toEqual({ 'migrate-services': { plainDepsImports: ['mk:Store'] } });
+    expect(result.get(APP)).toStrictEqual({
+      'migrate-services': { plainDepsImports: ['mk:Store'] },
+    });
   });
 
-  it('[T-1270] no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it', () => {
-    expect(build({ [STORE]: storeSource(SUCCEED_CURRIED), [APP]: APP_SRC }).has(APP)).toBe(false);
-    expect(
-      build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
-    ).toBe(false);
-    expect(
-      build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(APP),
-    ).toEqual({ 'migrate-services': { serviceImports: ['Store'] } });
-  });
+  it(
+    '[T-1270] no hint when nothing provides the factory, when it is not built by Layer.succeed, or when the file only provides it',
+    () => {
+      expect(build({ [STORE]: storeSource(SUCCEED_CURRIED), [APP]: APP_SRC }).has(APP)).toBe(false);
+      expect(
+        build({ [STORE]: storeSource(EFFECT_LAYER), [TEST]: TEST_SRC, [APP]: APP_SRC }).has(APP),
+      ).toBe(false);
+      expect(
+        build({ [STORE]: storeSource(SUCCEED_CURRIED), [TEST]: TEST_SRC, [APP]: TEST_SRC }).get(
+          APP,
+        ),
+      ).toStrictEqual({ 'migrate-services': { serviceImports: ['Store'] } });
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1270] an unparsable importer gives no hint and nothing is thrown', () => {
     const files = {
@@ -162,25 +129,29 @@ describe('hintRuleOptions plain deps imports', () => {
 });
 
 describe('codemod with plain deps imports', () => {
-  it('[T-1270] the codemod wraps the plain deps of the exporter in the runtime file', async () => {
-    const dir = await makeProject({
-      'src/store.ts': storeSource(SUCCEED_CURRIED),
-      'src/provide.ts': TEST_SRC,
-      'src/app.ts': APP_SRC,
-    });
-    const plugin = await loadRealPlugin();
-    const result = await runCodemod(
-      { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
-      realPorts,
-    );
-    expect(result.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/store.ts')).toContain(
-      'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
-    );
-    const app = await readFileText(dir, 'src/app.ts');
-    expect(app).toContain(
-      'wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })',
-    );
-    expect(app).not.toContain('...makeStoreLayer');
-  });
+  it(
+    '[T-1270] the codemod wraps the plain deps of the exporter in the runtime file',
+    async () => {
+      const dir = await makeProject({
+        'src/store.ts': storeSource(SUCCEED_CURRIED),
+        'src/provide.ts': TEST_SRC,
+        'src/app.ts': APP_SRC,
+      });
+      const plugin = await loadRealPlugin();
+      const result = await runCodemod(
+        { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
+        realPorts,
+      );
+      expect(result.errors).toStrictEqual([]);
+      expect(await readFileText(dir, 'src/store.ts')).toContain(
+        'makeStoreLayer(fetchItem: (id: string) => string): { store: Store }',
+      );
+      const app = await readFileText(dir, 'src/app.ts');
+      expect(app).toContain(
+        'wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })',
+      );
+      expect(app).not.toContain('...makeStoreLayer');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

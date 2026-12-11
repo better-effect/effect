@@ -1,56 +1,3 @@
-/*
-Feature: the codemod applies Effect.map / Effect.flatMap over a cache construction to the memo and the output type-checks
-
-  Background:
-    Given a real project in a temp directory with a strict tsconfig and the workspace packages linked
-    And the real plugin and real ports
-    And "type-checks" means `tsc --noEmit -p tsconfig.json` prints nothing and exits 0
-
-  # valid
-  Scenario: Effect.map over Cache.make yielded in Effect.gen becomes a module-level memo and type-checks
-    Given one generator with `yield* Effect.map(Cache.make(...), f)` and one with `yield* Cache.make(...).pipe(Effect.map(f))`,
-      each reading the mapped function with `yield*`
-    When the codemod runs
-    Then each mapped value is declared at module level as `const <name> = ((cache) => ...)(memo(`
-    And the output has no `map(memo(`, no `use(memo(` and no import from 'effect'
-    And the output type-checks
-    And a second run changes nothing
-
-  # valid
-  Scenario: runners over Effect.map and Effect.flatMap become the function applied to the memo and type-check
-    Given `Effect.runSync(Effect.map(Cache.make(...), f))`, `Cache.make(...).pipe(Effect.map(f), Effect.runSync)`,
-      an awaited `Effect.runPromise(Effect.map(Cache.makeWith(...), f))` and `Effect.runPromise(Effect.flatMap(Cache.make(...), f))`
-    When the codemod runs
-    Then the output applies each function to `memo(` and has no `map(memo(`, no `run(memo(` and no import from 'effect'
-    And the output type-checks
-    And a second run changes nothing
-
-  # valid
-  Scenario: pipe(Cache.make(...), Effect.runSync) leaves no pipe import
-    Given `export const cache = pipe(Cache.make(...), Effect.runSync)` read by `Effect.runPromise(Cache.get(cache, 'a'))`
-    When the codemod runs
-    Then the output has `export const cache = memo(`, no `pipe` and no import from 'effect'
-    And the output type-checks
-    And a second run changes nothing
-
-  # invalid
-  Scenario: andThen, tap and a kept Effect.map are left for the user
-    Given `yield* Effect.andThen(Cache.make(...), f)`, `yield* Effect.tap(Cache.make(...), f)` and
-      `export const made = Effect.map(Cache.make(...), f)`
-    When the codemod runs
-    Then each construction is left as written and no `memo(` is written
-    And the residual lists a `migrate-cache` `fallbackCacheShape` site for each
-    And a second run changes nothing
-
-  # exceptional
-  Scenario: an Effect.map handed to Layer.effect is left for the user and the run does not throw
-    Given `Layer.effect(Store, Effect.map(Cache.make(...), f))`
-    When the codemod runs
-    Then the construction is left as written, the residual lists a `migrate-cache` `fallbackCacheShape` site,
-      and the run reports no write errors
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -145,7 +92,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -158,7 +105,6 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** The output type-checks and a second run over it changes nothing. */
 async function expectCleanAndStable(dir: string, file: string, text: string): Promise<void> {
   const checked = await typecheck(dir);
   expect(checked.output).toBe('');
@@ -166,14 +112,12 @@ async function expectCleanAndStable(dir: string, file: string, text: string): Pr
   await expectStable(dir, file, text);
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The `migrate-cache` `fallbackCacheShape` sites the run left for the user. */
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
     (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',

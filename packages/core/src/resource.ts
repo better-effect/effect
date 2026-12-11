@@ -1,43 +1,114 @@
-// resource: pairs an acquisition with its release; the value is handed out as an async disposable.
-import { NEVER_ABORTED_SIGNAL, checkMs, isAborted, resolveContext } from './internal/context.ts';
-import type { ResolvedContext } from './internal/context.ts';
-import { rethrowDefect } from './internal/ending.ts';
-import { invoke } from './internal/invoke.ts';
-import { ok } from './result.ts';
-import type { OpResult } from './result.ts';
-import type { Op, Resource, ResourceOptions, RunContext } from './types.ts';
+import {
+  DEFAULT_SIGNAL,
+  NamedError,
+  causeOf,
+  err,
+  op,
+  ok,
+  scope,
+  settle,
+} from '@better-effect/kernel';
+import {
+  checkMs,
+  invoke,
+  isAborted,
+  reportEnding,
+  resolveContext,
+} from '@better-effect/kernel/internal';
+import { okValue } from './ok-value.ts';
+import type {
+  Clock,
+  Op,
+  OpResult,
+  Resource,
+  ResourceOptions,
+  Result,
+  RunContext,
+  RunnableOp,
+} from '@better-effect/kernel';
 
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
   'resource needs a releaseDeadline of 0 or more milliseconds (not NaN)';
 
-// The release is never cut short: past the deadline the run moves on with a defect while the release keeps going on its own.
-async function bounded(
-  release: () => void | PromiseLike<void>,
-  deadline: number,
-  ctx: ResolvedContext,
-): Promise<void> {
-  const running = (async () => release())();
-  if (deadline === Infinity) {
-    await running;
+class ResourceReleaseTimeoutError extends NamedError('ResourceReleaseTimeoutError')<{
+  readonly ms: number;
+  readonly message: string;
+}> {}
+
+type Ending = Result<unknown, unknown>;
+type Release = (value: unknown) => void | PromiseLike<void>;
+
+function deadlineOf(ms: number): Op<never, ResourceReleaseTimeoutError> {
+  return op<{ readonly errors: ResourceReleaseTimeoutError }>('release-deadline')(async (ctx) => {
+    await ctx.sleep(ms);
+    return ctx.fail(
+      new ResourceReleaseTimeoutError({
+        ms,
+        message: `release did not finish within ${String(ms)} ms`,
+      }),
+    );
+  });
+}
+
+function releasing(release: Release, value: unknown): Op<undefined, never, unknown> {
+  return async () => {
+    await release(value);
+    return ok(undefined);
+  };
+}
+
+async function endingOf(
+  target: RunnableOp,
+  deps: unknown,
+  ctx: RunContext | undefined,
+): Promise<Ending> {
+  return okValue(await invoke(settle(target), deps, ctx));
+}
+
+async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
+  return invoke(async () => Promise.resolve(ending), undefined, undefined);
+}
+
+function forwardEnding(ctx: RunContext | undefined, ending: Ending): void {
+  if (ending.kind === 'ok') {
     return;
   }
-  const timer = new AbortController();
-  const expired = ctx.clock.sleep(deadline, { signal: timer.signal }).then(() => {
-    running.catch(() => undefined);
-    throw new Error(`release did not finish within ${String(deadline)} ms`);
-  });
-  try {
-    await Promise.race([running, expired]);
-  } finally {
-    timer.abort();
-    expired.catch(() => undefined);
+  const caller = ctx?.signal;
+  if (ending.kind !== 'failure' && isAborted(caller)) {
+    reportEnding(ctx, { kind: 'defect', value: causeOf(ending), errors: [caller?.reason] });
+    return;
+  }
+  const errors = ending.errors ?? [];
+  if (errors.length > 0) {
+    reportEnding(ctx, { kind: ending.kind, value: causeOf(ending), errors });
   }
 }
 
+async function boundedEnding(
+  release: Release,
+  value: unknown,
+  deadline: number,
+  clock: Clock,
+): Promise<Ending> {
+  const running = endingOf(releasing(release, value), undefined, undefined);
+  if (deadline === Infinity) {
+    return running;
+  }
+  const waited = await invoke(
+    scope<Ending, ResourceReleaseTimeoutError>(async (timers) => {
+      const timer = timers.spawn(deadlineOf(deadline));
+      return Promise.race([running, timer.done]);
+    }),
+    {},
+    { clock },
+  );
+  return waited.kind === 'ok' ? waited.value : { kind: 'defect', defect: waited.error };
+}
+
 async function runResource(
-  acquire: Op<unknown, unknown, unknown>,
-  release: (value: unknown) => void | PromiseLike<void>,
+  acquire: RunnableOp,
+  release: Release,
   deadline: number,
   deps: unknown,
   ctx: RunContext | undefined,
@@ -45,38 +116,31 @@ async function runResource(
   checkMs(deadline, INVALID_RELEASE_DEADLINE_MESSAGE);
   const resolved = resolveContext(ctx);
   const { signal } = resolved;
-  if (signal.aborted) {
-    throw signal.reason;
+  signal.throwIfAborted();
+  const acquired = await endingOf(acquire, deps, { ...ctx, signal: DEFAULT_SIGNAL });
+  if (acquired.kind === 'defect' || acquired.kind === 'aborted') {
+    forwardEnding(ctx, acquired);
+    return raise(acquired);
   }
-  let acquired: OpResult<unknown, unknown>;
-  try {
-    acquired = await invoke(acquire, deps, { ...ctx, signal: NEVER_ABORTED_SIGNAL });
-  } catch (thrown) {
-    rethrowDefect(ctx, thrown);
-  }
-  if (acquired.kind !== 'ok') {
-    if (isAborted(signal)) {
-      throw signal.reason;
-    }
-    return acquired;
+  if (acquired.kind === 'failure') {
+    signal.throwIfAborted();
+    forwardEnding(ctx, acquired);
+    return err(acquired.error);
   }
   const { value } = acquired;
   if (isAborted(signal)) {
-    try {
-      await bounded(() => release(value), deadline, resolved);
-    } catch (thrown) {
-      rethrowDefect(ctx, thrown);
-    }
-    throw signal.reason;
+    const ending = await boundedEnding(release, value, deadline, resolved.clock);
+    forwardEnding(ctx, ending);
+    await raise(ending);
+    signal.throwIfAborted();
   }
   let disposal: Promise<void> | undefined;
-  const dispose = (): Promise<void> => {
+  const dispose = async (): Promise<void> => {
     disposal ??= (async () => {
       const abortedBefore = isAborted(signal);
-      await bounded(() => release(value), deadline, resolved);
-      // An abort that arrived while the release ran ends the op aborted, after the release completed.
-      if (!abortedBefore && isAborted(signal)) {
-        throw signal.reason;
+      await raise(await boundedEnding(release, value, deadline, resolved.clock));
+      if (!abortedBefore) {
+        signal.throwIfAborted();
       }
     })();
     return disposal;
@@ -90,11 +154,11 @@ export function resource<T, E, R>(
   options?: ResourceOptions,
 ): Op<Resource<T>, E, R>;
 export function resource(
-  acquire: Op<unknown, unknown, unknown>,
-  release: (value: unknown) => void | PromiseLike<void>,
+  acquire: RunnableOp,
+  release: Release,
   options?: ResourceOptions,
-): Op<unknown, unknown, unknown> {
-  return (deps: unknown, ctx?: RunContext) =>
+): RunnableOp {
+  return async (deps: unknown, ctx?: RunContext) =>
     runResource(
       acquire,
       release,

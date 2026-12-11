@@ -1,89 +1,5 @@
-/*
-Feature: test equality in the before/after harness (HM-01)
-  As someone who migrated a project and must show that nothing broke
-  I want the project's own tests run three times on each side and compared
-  So that the same tests pass or fail, flaky ones are named, and no assertion was weakened to get there
-
-  Background:
-    Given a worktree with a package.json whose `test` script names the runner
-    And the runner is started through the Exec port and prints a machine-readable result (JSON, or TAP for node --test)
-    And a test id is the file and the full test name
-
-  Scenario: the same ids and statuses on both sides are equal
-    Given three runs per side with identical results
-    When the sides are compared
-    Then there is no difference, equal is true and the exit code is 0
-
-  Scenario: the suite runs as many times as asked, in the worktree
-    When runTests runs with 3 runs
-    Then Exec was called 3 times with the worktree as the working directory
-    And the run reports the runner, 3 runs, and the totals of passed and failed tests
-
-  Scenario: a test that failed before and passes after is a difference
-    Given one test failing on the before side and passing on the after side
-    When the sides are compared
-    Then the difference names the test with both statuses, equal is false and the exit code is 4
-
-  Scenario: a missing or an added test id is a difference
-    Given a test only on the before side and another only on the after side
-    When the sides are compared
-    Then one difference is "missing" and one is "added"
-
-  Scenario: a test whose status changes between runs is flaky, excluded and listed
-    Given a test that passes in two runs and fails in one
-    When runTests runs
-    Then the test is in flaky and not in cases
-    And comparing against a side where it always passes shows no difference and lists it as flaky
-
-  Scenario: node --test output (TAP) is read
-    Given a package.json test script "node --test" and TAP output with one ok and one not ok line
-    When runTests runs
-    Then the runner is node-test and the two tests have the statuses passed and failed
-
-  Scenario: an unknown runner is a usage error
-    Given a package.json test script "echo no tests"
-    When runTests runs
-    Then it rejects with a BenchError of exit code 2 whose message names the script
-    And Exec was not called
-
-  Scenario: a missing package.json or test script is a usage error
-    Given a worktree without a test script
-    When runTests runs
-    Then it rejects with a BenchError of exit code 2
-
-  Scenario: output that cannot be read is an internal error
-    Given a runner that prints text that is not the expected format
-    When runTests runs
-    Then it rejects with a BenchError of exit code 7
-
-  Scenario: identical assertions are unchanged
-    Given the same test file on both sides
-    When assertions are compared
-    Then unchanged is true and nothing is listed
-
-  Scenario: a changed matcher is an assertion difference
-    Given `expect(a).toBe(1)` before and `expect(a).toEqual(1)` after
-    When assertions are compared
-    Then unchanged is false and the change is listed with the file and both texts
-
-  Scenario: a removed or added assertion is an assertion difference
-    Given a test file that lost one `expect` call
-    When assertions are compared
-    Then unchanged is false
-
-  Scenario: an assert-style call that changed is a difference
-    Given `assert.equal(a, 1)` before and `assert.ok(a)` after
-    When assertions are compared
-    Then unchanged is false
-
-  Scenario: a subject that changed only where an Effect call was is allowed and listed
-    Given `expect(Effect.runSync(load())).toBe(2)` before and `expect(load()).toBe(2)` after
-    When assertions are compared
-    Then unchanged is true, the change is in allowed and changed is empty
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
+import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 import { assertionsUnchanged, compareTests, runTests } from '../../src/bench/tests.ts';
 import type { TestRun } from '../../src/bench/tests.ts';
 import { BenchError } from '../../src/bench/types.ts';
@@ -93,32 +9,30 @@ import { realPorts } from '../support/project.ts';
 
 const SIDE: Worktree = { path: '/work/before', gitSha: 'aaa111' };
 
-/** A Fs that serves one package.json (or none). */
 function fsWithPackage(testScript: string | undefined): Fs {
   const text = JSON.stringify(
     testScript === undefined ? { name: 'x' } : { name: 'x', scripts: { test: testScript } },
   );
   return {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json')
         ? Promise.resolve(text)
         : Promise.reject(new Error(`missing: ${path}`)),
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path.endsWith('package.json')),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path.endsWith('package.json')),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
 }
 
-/** Ports whose Exec plays one scripted stdout per call (the last repeats) and records cwd values. */
 function scripted(
   testScript: string | undefined,
   outputs: readonly string[],
 ): { ports: Ports; cwds: string[] } {
   const cwds: string[] = [];
   const exec: Exec = {
-    run: (_command, _args, cwd): Promise<ExecResult> => {
+    run: async (_command, _args, cwd): Promise<ExecResult> => {
       cwds.push(cwd);
       const stdout = outputs[Math.min(cwds.length - 1, outputs.length - 1)] ?? '';
       return Promise.resolve({ code: 0, stdout, stderr: '' });
@@ -127,7 +41,6 @@ function scripted(
   return { ports: { ...realPorts, fs: fsWithPackage(testScript), exec }, cwds };
 }
 
-/** JSON result in the jest/vitest shape: file to test name to status. */
 function jsonResult(files: Readonly<Record<string, Readonly<Record<string, string>>>>): string {
   return JSON.stringify({
     testResults: Object.entries(files).map(([name, tests]) => ({
@@ -198,7 +111,7 @@ describe('bench tests', () => {
         .ports,
     );
     const comparison = compareTests(before, after);
-    expect(comparison.differences.map((d) => d.kind).sort()).toEqual(['added', 'missing']);
+    expect(comparison.differences.map((d) => d.kind).toSorted()).toEqual(['added', 'missing']);
     expect(comparison.exitCode).toBe(4);
   });
 
@@ -218,8 +131,13 @@ describe('bench tests', () => {
     const tap = ['TAP version 13', 'ok 1 - adds', 'not ok 2 - subtracts', '1..2', ''].join('\n');
     const run = await runTests(SIDE, 1, scripted('node --test', [tap]).ports);
     expect(run.runner).toBe('node-test');
-    const statuses = run.cases.map((c) => [c.id.includes('adds') ? 'adds' : 'subtracts', c.status]);
-    expect(statuses.sort()).toEqual([
+    const statuses = run.cases.map((c): [string, string] => [
+      c.id.includes('adds') ? 'adds' : 'subtracts',
+      c.status,
+    ]);
+    expect(
+      statuses.toSorted(([left], [right]) => Number(left > right) - Number(left < right)),
+    ).toEqual([
       ['adds', 'passed'],
       ['subtracts', 'failed'],
     ]);
@@ -227,10 +145,7 @@ describe('bench tests', () => {
 
   it('[bench-tests] an unknown runner is a usage error', async () => {
     const { ports, cwds } = scripted('echo no tests', [GOOD]);
-    const error = await runTests(SIDE, 3, ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(runTests(SIDE, 3, ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.exitCode).toBe(2);
     expect(error instanceof Error && error.message).toContain('echo no tests');
@@ -238,18 +153,14 @@ describe('bench tests', () => {
   });
 
   it('[bench-tests] a missing package.json or test script is a usage error', async () => {
-    const error = await runTests(SIDE, 1, scripted(undefined, [GOOD]).ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(runTests(SIDE, 1, scripted(undefined, [GOOD]).ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.exitCode).toBe(2);
   });
 
   it('[bench-tests] output that cannot be read is an internal error', async () => {
-    const error = await runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
+    const error = await rejectionOf(
+      runTests(SIDE, 1, scripted('vitest run', ['this is not json']).ports),
     );
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.exitCode).toBe(7);

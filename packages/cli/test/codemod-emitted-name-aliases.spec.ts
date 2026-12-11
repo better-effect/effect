@@ -1,35 +1,3 @@
-/*
-Feature: every better-effect name a fixer writes is aliased when the file declares it (T-1339, follow-up of T-1337)
-  As the migration codemod
-  I want the migrated file to call the core `map`, `op` and `wire` under aliases when the file has its own bindings of those names
-  So that the migrated program still runs and the local bindings keep their meaning
-
-  Background:
-    Given a real project with one source file and the real lint plugin
-
-  Scenario: the migrated file imports each name under an alias and calls it
-    Given a file with a local `map`, `op` and `wire` and an Effect program that is mapped, built with a generator and run through a managed runtime
-    When the codemod runs
-    Then there is no error and the text imports `map as mapOp`, `op as opOp` and `wire as wireOp`
-    And the text calls `mapOp(`, `opOp` and `wireOp(` and the local bindings are still declared
-
-  Scenario: the migrated file runs
-    Given the migrated file
-    When it is executed with node
-    Then it prints the result of the program and the values of the three local bindings, and exits 0
-
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  Scenario: a file without the clash keeps the plain names (valid)
-    Given the same program without the local bindings
-    When the codemod runs
-    Then it imports `map`, `op` and `wire` without an alias and the file runs
-
-Unit tests are generated from this BDD description.
-*/
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -42,6 +10,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -101,7 +70,6 @@ async function migrate(source: string): Promise<Migrated> {
   return { errors: first.errors, text, second: await readFileText(dir, 'src/sample.ts'), dir };
 }
 
-/** Executes the migrated file with node (workspace packages resolve to their sources). */
 async function execute(dir: string): Promise<{ stdout: string }> {
   await linkWorkspace(dir, ['core', 'wire']);
   return run(process.execPath, ['--conditions=@better-effect/source', join(dir, 'src/sample.ts')], {
@@ -111,38 +79,54 @@ async function execute(dir: string): Promise<{ stdout: string }> {
 }
 
 describe('codemod emitted name aliases', () => {
-  it('[T-1339] the migrated file imports map, op and wire under aliases and calls them', async () => {
-    const { errors, text } = await migrate(WITH_LOCALS);
-    expect(errors).toEqual([]);
-    expect(text).toContain('map as mapOp');
-    expect(text).toContain('op as opOp');
-    expect(text).toContain('wire as wireOp');
-    expect(text).toContain('mapOp(');
-    expect(text).toContain('opOp');
-    expect(text).toContain('wireOp(');
-    expect(text).toContain('const map = ');
-    expect(text).toContain('const op = ');
-    expect(text).toContain('const wire = ');
-  });
+  it(
+    '[T-1339] the migrated file imports map, op and wire under aliases and calls them',
+    async () => {
+      const { errors, text } = await migrate(WITH_LOCALS);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('map as mapOp');
+      expect(text).toContain('op as opOp');
+      expect(text).toContain('wire as wireOp');
+      expect(text).toContain('mapOp(');
+      expect(text).toContain('opOp');
+      expect(text).toContain('wireOp(');
+      expect(text).toContain('const map = ');
+      expect(text).toContain('const op = ');
+      expect(text).toContain('const wire = ');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] the migrated file runs and keeps the meaning of the local bindings', async () => {
-    const { dir } = await migrate(WITH_LOCALS);
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42 map=3 op=local-op wire=wired:x\n');
-  });
+  it(
+    '[T-1339] the migrated file runs and keeps the meaning of the local bindings',
+    async () => {
+      const { dir } = await migrate(WITH_LOCALS);
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42 map=3 op=local-op wire=wired:x\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] a second codemod run leaves the migrated file as it is (idempotent)', async () => {
-    const { text, second } = await migrate(WITH_LOCALS);
-    expect(second).toBe(text);
-  });
+  it(
+    '[T-1339] a second codemod run leaves the migrated file as it is (idempotent)',
+    async () => {
+      const { text, second } = await migrate(WITH_LOCALS);
+      expect(second).toBe(text);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1339] a file without the clash keeps the plain names and runs', async () => {
-    const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain(' as mapOp');
-    expect(text).not.toContain('Op(');
-    expect(text).toContain('wire(');
-    const { stdout } = await execute(dir);
-    expect(stdout).toBe('result=42\n');
-  });
+  it(
+    '[T-1339] a file without the clash keeps the plain names and runs',
+    async () => {
+      const { errors, text, dir } = await migrate(WITHOUT_LOCALS);
+      expect(errors).toStrictEqual([]);
+      expect(text).not.toContain(' as mapOp');
+      expect(text).not.toContain('Op(');
+      expect(text).toContain('wire(');
+      const { stdout } = await execute(dir);
+      expect(stdout).toBe('result=42\n');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

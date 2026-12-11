@@ -1,0 +1,141 @@
+import { PLUGIN_PREFIX } from '../../src/presets.ts';
+import type { PresetRules } from '../../src/presets.ts';
+
+export const RECOMMENDED_IDS: readonly string[] = [
+  'no-unsafe-transient',
+  'explicit-scope-exit',
+  'forward-signal',
+  'loop-checks-signal',
+  'max-wrapper-depth',
+  'name-your-ops',
+  'no-ambient-clock',
+  'no-ambient-deps',
+  'no-catch-all-in-op',
+  'no-detached-work',
+  'no-duration-string',
+  'no-effect-data-shape',
+  'no-escaping-lease-value',
+  'no-fail-without-return',
+  'no-floating-op',
+  'no-floating-spawn',
+  'no-foreign-fail',
+  'no-generator-ops',
+  'no-generic-error',
+  'no-handle-in-op-body',
+  'no-ignored-outcome',
+  'no-instanceof-failure',
+  'no-instant-network-retry',
+  'no-leaked-secret',
+  'no-manual-release',
+  'no-nested-run',
+  'no-nonexhaustive-switch',
+  'no-orphan-promise',
+  'no-pipe-chains',
+  'no-platform-duplicate',
+  'no-promise-all-in-op',
+  'no-raw-library-call',
+  'no-renamed-api',
+  'no-result-in-factory',
+  'no-retry-if',
+  'no-shared-op-state',
+  'no-signal-swallow',
+  'no-suspicious-duration',
+  'no-name-class-mismatch',
+  'no-throw-in-op',
+  'no-throwing-parse',
+  'no-unannotated-factory',
+  'no-unbounded-repeat',
+  'no-underscore-tag',
+  'no-unfiltered-retry',
+  'no-undeclared-use',
+  'no-unmapped-failure',
+  'no-unused-deps',
+  'no-use-in-stream-callback',
+  'require-abandon-after',
+  'require-using',
+  'no-duplicate-error-name',
+  'unwrap-at-edges',
+];
+
+export const RECOMMENDED_WARN: readonly string[] = [
+  'loop-checks-signal',
+  'no-ambient-clock',
+  'no-ambient-deps',
+  'no-escaping-lease-value',
+  'no-handle-in-op-body',
+  'no-ignored-outcome',
+  'no-instant-network-retry',
+  'no-manual-release',
+  'no-promise-all-in-op',
+  'no-raw-library-call',
+  'no-shared-op-state',
+  'no-signal-swallow',
+  'no-suspicious-duration',
+  'no-throwing-parse',
+  'no-unbounded-repeat',
+  'no-unfiltered-retry',
+  'no-unused-deps',
+  'no-use-in-stream-callback',
+];
+
+export const STRICT_EXTRA: readonly string[] = [
+  'no-dynamic-span-name',
+  'no-leaky-failure-body',
+  'no-tag-on-data',
+  'no-unbounded-capacity',
+  'no-unlisted-secret',
+  'no-untyped-failure',
+  'suggest-extract',
+];
+
+export const MIGRATE_EXTRA: readonly string[] = [
+  'migrate-cache',
+  'migrate-combinators',
+  'migrate-concurrency',
+  'migrate-error-handling',
+  'migrate-gen',
+  'migrate-imports',
+  'migrate-logging',
+  'migrate-pipe',
+  'migrate-promise-interop',
+  'migrate-resources',
+  'migrate-run',
+  'migrate-schedule',
+  'migrate-schema',
+  'migrate-services',
+  'migrate-tagged-error',
+  'migrate-time',
+  'no-effect-import',
+  'race-semantics',
+];
+
+export const INTERNAL_EXTRA: readonly string[] = [
+  'core-mcwa-only',
+  'no-top-level-await',
+  'no-runtime-sniffing',
+  'kernel-boundary',
+  'no-raw-throw',
+  'airlock-at-edges',
+  'no-magic-option-values',
+  'no-weakmap-side-table',
+];
+
+export const TYPES_ROWS: readonly string[] = [
+  'no-leaky-failure-body',
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-tag-on-data',
+  'no-undeclared-use',
+  'no-unmapped-failure',
+  'no-untyped-failure',
+];
+
+export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
+
+export function sorted(ids: readonly string[]): string[] {
+  return [...ids].toSorted();
+}
+
+export function plainIds(rulesOfPreset: PresetRules): string[] {
+  return sorted(Object.keys(rulesOfPreset).map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)));
+}

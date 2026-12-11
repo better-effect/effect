@@ -1,24 +1,53 @@
-// Public entry of @better-effect/core. Named re-exports only (no wildcard re-exports).
-export { ok, err, unwrap } from './result.ts';
-export type { Ok, Err, Result } from './result.ts';
-export { airlock } from './airlock.ts';
-export type { Airlock, AirlockBaseOptions, AirlockOptions } from './airlock.ts';
-export { all, allSettled } from './all.ts';
+export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
+export type { Ok, Err, Result } from '@better-effect/kernel';
+export {
+  AIRLOCK_RETRY_BASE,
+  AIRLOCK_RETRY_FACTOR,
+  AIRLOCK_RETRY_MAX_DELAY,
+  AIRLOCK_RETRY_TIMES,
+  airlock,
+  airlockSync,
+  isTransient,
+} from '@better-effect/kernel';
+export type {
+  Airlock,
+  AirlockBaseOptions,
+  AirlockOptions,
+  FailureClass,
+  SyncResult,
+} from '@better-effect/kernel';
+export { DEFAULT_CONCURRENCY, all, allSettled } from './all.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_CLOCK,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from '@better-effect/kernel';
 export { race, any } from './race-any.ts';
-export { op } from './op.ts';
+export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
 export type { Idempotent } from './idempotent.ts';
-export { settle, asResult } from './outcome.ts';
+export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
 export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
-export { run } from './run.ts';
+export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, run, runMain } from '@better-effect/kernel';
+export type { MainArgs, MainOptions, MainSignal } from '@better-effect/kernel';
+export {
+  AbandonedWork,
+  DEFAULT_ABANDON_AFTER,
+  DEFAULT_ON_EXIT,
+  scope,
+} from '@better-effect/kernel';
+export type { ScopeOptions } from '@better-effect/kernel';
 export { shield } from './shield.ts';
-export { NamedError, TimeoutLimitError } from './named-error.ts';
-export type { NamedErrorConstructor } from './named-error.ts';
+export { NamedError, TimeoutLimitError } from '@better-effect/kernel';
+export type { NamedErrorConstructor } from '@better-effect/kernel';
 export { timeout } from './timeout.ts';
-export { unreachable } from './unreachable.ts';
-export { yieldNow } from './yield-now.ts';
+export { panic } from '@better-effect/kernel';
+export { unreachable } from '@better-effect/kernel';
+export { yieldNow } from '@better-effect/kernel';
 export { map, mapError, tap, orElse } from './transform.ts';
 export type {
   AllOptions,
@@ -31,11 +60,11 @@ export type {
   Handlers,
   Intersect,
   MemberOf,
+  NameOf,
   Op,
   OpCollection,
-  OpContext,
-  UseArg,
   OpSpec,
+  OpContext,
   Recovered,
   Resource,
   ResourceOptions,
@@ -50,10 +79,9 @@ export type {
   SpawnOptions,
   SpecDeps,
   SpecErrors,
-  TagOf,
   Task,
   TimeoutOptions,
   UnknownTags,
   ValueOf,
   ValuesOf,
-} from './types.ts';
+} from '@better-effect/kernel';

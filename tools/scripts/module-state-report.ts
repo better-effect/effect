@@ -1,47 +1,32 @@
-/**
- * Lists every module-level value of the packages that is not immutable (QG-04.2, owner decision
- * Q24). A report only: findings never fail it. Run it with `pnpm nx run tools:module-state`.
- */
 import path from 'node:path';
-import { parseArgs } from 'node:util';
-import { ESLint } from 'eslint';
-import type { Linter } from 'eslint';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
+import type { Err, Op, Result } from '@better-effect/core';
+import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import localPlugin from '../lint-local/plugin.ts';
+import { lintFiles, readFlags, writeFixes } from './airlocks/module-state-io.ts';
+import type { ScriptIoError } from './script-io-error.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
-/** The sources the report reads, from the root. */
 export const MODULE_STATE_GLOB = 'packages/*/src/**/*.ts';
 
-/**
- * Files below those sources that hold no state of a published package. The `test` folders are the
- * ones below `src`: `packages/test` is a published package and stays in the report.
- */
 export const MODULE_STATE_IGNORES: readonly string[] = Object.freeze([
   '**/*.spec.ts',
   '**/*.d.ts',
   'packages/*/src/**/test/**',
 ]);
 
-/** The one rule whose messages are findings. */
 export const MODULE_STATE_RULE = 'local/no-module-state';
 
-/** The root the report reads without `--root`: the folder it runs in. */
 export const DEFAULT_ROOT = '.';
 
-/** Exit code of a run that read every source, with or without findings. */
 export const EXIT_REPORTED = 0;
 
-/** Exit code of a run that could not read the sources, so its counts would mean nothing. */
 export const EXIT_UNREADABLE = 2;
 
-/** The reasons ESLint gives when the pattern leaves nothing to read. */
-export const NO_FILE_REASONS: readonly string[] = Object.freeze([
-  'file-not-found',
-  'all-matched-files-ignored',
-]);
+export const EXIT_DEFECT = 1;
 
 export interface ModuleStateFinding {
-  /** Path from the root, with `/` separators. */
   readonly file: string;
   readonly line: number;
   readonly column: number;
@@ -50,90 +35,133 @@ export interface ModuleStateFinding {
 }
 
 export interface ModuleStateReport {
-  /** Sorted by file, then line, then column. */
   readonly findings: readonly ModuleStateFinding[];
+  readonly fixed: readonly string[];
 }
 
-/** The sources could not be read in full. */
-export class ModuleStateReportError extends Error {
-  override readonly name = 'ModuleStateReportError';
-}
+export class ModuleStateReportError extends NamedError('ModuleStateReportError')<{
+  readonly message: string;
+}> {}
+
+type ReportFailure = ModuleStateReportError | ScriptIoError;
+
+const reportError = (message: string): Err<ModuleStateReportError> =>
+  err(new ModuleStateReportError({ message }));
 
 function isEslintPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-function linterFor(root: string): ESLint {
+function configFor(): Result<readonly Linter.Config[], ModuleStateReportError> {
   const plugin: unknown = localPlugin;
-  if (!isEslintPlugin(plugin)) throw new ModuleStateReportError('the local plugin has no rules');
-  return new ESLint({
-    cwd: root,
-    overrideConfigFile: true,
-    overrideConfig: [
-      { ignores: [...MODULE_STATE_IGNORES] },
-      {
-        files: [MODULE_STATE_GLOB],
-        languageOptions: { parser: tseslint.parser },
-        plugins: { local: plugin },
-        rules: { [MODULE_STATE_RULE]: 'warn' },
-      },
-    ],
-  });
-}
-
-async function lintSources(root: string): Promise<readonly ESLint.LintResult[]> {
-  try {
-    return await linterFor(root).lintFiles([MODULE_STATE_GLOB]);
-  } catch (error) {
-    const reason: unknown =
-      error instanceof Error ? Reflect.get(error, 'messageTemplate') : undefined;
-    if (typeof reason !== 'string' || !NO_FILE_REASONS.includes(reason)) throw error;
-    throw new ModuleStateReportError(`no file to read: ${MODULE_STATE_GLOB} below ${root}`);
-  }
+  if (!isEslintPlugin(plugin)) return reportError('the local plugin has no rules');
+  return ok([
+    { ignores: [...MODULE_STATE_IGNORES] },
+    {
+      files: [MODULE_STATE_GLOB],
+      languageOptions: { parser: tseslint.parser },
+      plugins: { local: plugin },
+      rules: { [MODULE_STATE_RULE]: 'warn' },
+    },
+  ]);
 }
 
 function pathFrom(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
-function findingOf(file: string, message: Linter.LintMessage): ModuleStateFinding {
+function findingOf(
+  file: string,
+  message: Linter.LintMessage,
+): Result<ModuleStateFinding, ModuleStateReportError> {
   if (message.fatal === true) {
-    throw new ModuleStateReportError(
-      `could not read ${file}:${String(message.line)}: ${message.message}`,
-    );
+    return reportError(`could not read ${file}:${String(message.line)}: ${message.message}`);
   }
-  return {
+  return ok({
     file,
     line: message.line,
     column: message.column,
     messageId: String(message.messageId),
     message: message.message,
-  };
+  });
 }
 
 function byPosition(left: ModuleStateFinding, right: ModuleStateFinding): number {
   if (left.file !== right.file) return left.file < right.file ? -1 : 1;
-  return left.line - right.line || left.column - right.column;
+  const lines = left.line - right.line;
+  return lines === 0 ? left.column - right.column : lines;
 }
 
-/**
- * Runs the rule over the sources below `root`. A message of anything else, such as a disable comment
- * for a rule this run does not load, is no finding.
- */
+function findingsOf(
+  root: string,
+  results: readonly ESLint.LintResult[],
+): Result<readonly ModuleStateFinding[], ModuleStateReportError> {
+  const findings: ModuleStateFinding[] = [];
+  for (const result of results) {
+    const file = pathFrom(root, result.filePath);
+    for (const message of result.messages) {
+      if (message.fatal !== true && message.ruleId !== MODULE_STATE_RULE) continue;
+      const finding = findingOf(file, message);
+      if (finding.kind !== 'ok') return finding;
+      findings.push(finding.value);
+    }
+  }
+  return ok(findings);
+}
+
+async function targetsOf(
+  root: string,
+  config: readonly Linter.Config[],
+  files: readonly string[],
+): Promise<Result<readonly string[], ReportFailure>> {
+  if (files.length === 0) return ok([]);
+  const known = await lintFiles(root, config, MODULE_STATE_GLOB);
+  if (known.kind !== 'ok') return known;
+  const readable = new Set(known.value.map((result) => result.filePath));
+  const named = files.map((file) => ({ file, target: path.resolve(root, file) }));
+  const refused = named.find(({ target }) => !readable.has(target));
+  if (refused !== undefined) return reportError(`${refused.file} is not a file the report reads`);
+  return ok([...new Set(named.map(({ target }) => target))]);
+}
+
+const fixesModuleState = (message: Linter.LintMessage): boolean =>
+  message.ruleId === MODULE_STATE_RULE;
+
+async function lintTargets(
+  root: string,
+  config: readonly Linter.Config[],
+  fix: boolean,
+  files: readonly string[],
+): Promise<Result<readonly ESLint.LintResult[], ReportFailure>> {
+  const targets = await targetsOf(root, config, files);
+  if (targets.kind !== 'ok') return targets;
+  const patterns = targets.value.length === 0 ? MODULE_STATE_GLOB : targets.value;
+  return lintFiles(root, config, patterns, fix ? fixesModuleState : undefined);
+}
+
 export async function runModuleStateReport(options: {
   readonly root: string;
-}): Promise<ModuleStateReport> {
+  readonly fix?: boolean;
+  readonly files?: readonly string[];
+}): Promise<Result<ModuleStateReport, ReportFailure>> {
   const root = path.resolve(options.root);
-  const results = await lintSources(root);
-  const findings = results.flatMap((result) =>
-    result.messages
-      .filter((message) => message.fatal === true || message.ruleId === MODULE_STATE_RULE)
-      .map((message) => findingOf(pathFrom(root, result.filePath), message)),
-  );
-  return { findings: findings.toSorted(byPosition) };
+  const { fix = false, files = [] } = options;
+  if (files.length > 0 && !fix) return reportError('files are taken only with --fix');
+  const config = configFor();
+  if (config.kind !== 'ok') return config;
+  const results = await lintTargets(root, config.value, fix, files);
+  if (results.kind !== 'ok') return results;
+  const findings = findingsOf(root, results.value);
+  if (findings.kind !== 'ok') return findings;
+  const changed = results.value.filter((result) => result.output !== undefined);
+  const written = await writeFixes(changed);
+  if (written.kind !== 'ok') return written;
+  return ok({
+    findings: findings.value.toSorted(byPosition),
+    fixed: changed.map((result) => pathFrom(root, result.filePath)).toSorted(),
+  });
 }
 
-/** One line per finding, then the count of each package that has findings, then the total. */
 export function formatModuleStateReport(report: ModuleStateReport): string {
   const counts = new Map<string, number>();
   for (const { file } of report.findings) {
@@ -141,6 +169,7 @@ export function formatModuleStateReport(report: ModuleStateReport): string {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [
+    ...report.fixed.map((file) => `fixed: ${file}`),
     ...report.findings.map(
       ({ file, line, column, messageId, message }) =>
         `${file}:${String(line)}:${String(column)} ${messageId} ${message}`,
@@ -150,26 +179,27 @@ export function formatModuleStateReport(report: ModuleStateReport): string {
   ].join('\n');
 }
 
-function isArgumentError(error: unknown): error is TypeError {
-  return (
-    error instanceof TypeError && String(Reflect.get(error, 'code')).startsWith('ERR_PARSE_ARGS')
-  );
+async function execute(argv: readonly string[]): Promise<Result<number, ReportFailure>> {
+  const flags = await readFlags(argv, DEFAULT_ROOT);
+  if (flags.kind !== 'ok') return flags;
+  const report = await runModuleStateReport(flags.value);
+  if (report.kind !== 'ok') return report;
+  console.log(formatModuleStateReport(report.value));
+  return ok(EXIT_REPORTED);
 }
 
+const program = (argv: readonly string[]): Op<number, ReportFailure> =>
+  op<{ errors: ReportFailure }>('module-state-report')(async (ctx) => {
+    const result = await execute(argv);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+  });
+
 export async function main(argv: readonly string[]): Promise<number> {
-  try {
-    const { values } = parseArgs({
-      args: [...argv],
-      options: { root: { type: 'string', default: DEFAULT_ROOT } },
-    });
-    console.log(formatModuleStateReport(await runModuleStateReport({ root: values.root })));
-    return EXIT_REPORTED;
-  } catch (error) {
-    // an unknown error is not a clean run either: it leaves the process with its own failure
-    if (!(error instanceof ModuleStateReportError) && !isArgumentError(error)) throw error;
-    console.error(error.message);
-    return EXIT_UNREADABLE;
-  }
+  const outcome = await run(program(argv));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(outcomeMessage(outcome));
+  return outcome.kind === 'failure' ? EXIT_UNREADABLE : EXIT_DEFECT;
 }
 
 if (process.argv[1] === import.meta.filename) {

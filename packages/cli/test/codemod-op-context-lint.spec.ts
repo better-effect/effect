@@ -1,35 +1,3 @@
-/*
-Feature: the codemod output passes the project's own no-shadow and no-unused-vars (T-1391, router upgrade run 6)
-  As the migration CLI
-  I want the bindings the rewrites emit (op context members, layer type parameters, release parameters) to hide nothing and to be read
-  So that a project whose lint config has `no-shadow` and `no-unused-vars` stays lint-clean after the upgrade
-
-  Background:
-    Given a real project with the router shapes: a nested `Effect.gen` inside an `Effect.fn` that both read the clock, a `Layer.effect` factory whose cache read is the only `yield*` left besides services, a function over a `Layer.Layer<R, E>` parameter, and an `acquireUseRelease` whose use and release both name the value `dir`
-    And the real lint plugin with every migrate rule
-
-  @T-1391 @router:src/delivery.ts:146 @router:src/secrets.ts:23 @router:src/handler.ts:181 @router:src/cli/aws-secrets.ts:87
-  Scenario: the migrated files have no no-shadow and no unused binding outside the imports
-    When the codemod runs to a fixed point
-    And typescript-eslint `no-shadow` and `no-unused-vars` lint the written files
-    Then no `no-shadow` finding is left
-    And no `no-unused-vars` finding is left outside an import declaration
-    And the nested op reads its own context through fresh names (`use2(`)
-
-  @T-1391
-  Scenario: a second run changes nothing (idempotent)
-    Given the files the first run wrote
-    When the codemod runs again
-    Then every file text is the same
-
-  @T-1391
-  Scenario: the same lint over the unmigrated files is clean, so every finding would be the rewrite's (exceptional)
-    Given the original Effect files
-    When the same lint runs over them
-    Then no `no-shadow` finding and no `no-unused-vars` finding outside an import is reported
-
-Unit tests are generated from this BDD description.
-*/
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import type { ESLint } from 'eslint';
@@ -41,6 +9,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -151,10 +120,8 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
   return typeof value === 'object' && value !== null && 'rules' in value;
 }
 
-/** The typescript-eslint plugin, whose `no-shadow` and `no-unused-vars` understand type positions. */
 const TS_PLUGIN: ESLint.Plugin = isPlugin(tseslint.plugin) ? tseslint.plugin : {};
 
-/** `<file>:<line> <rule>: <message>` of every no-shadow finding and every no-unused-vars finding outside an import. */
 function bindingFindings(path: string, text: string): readonly string[] {
   const config: Linter.Config[] = [
     {
@@ -190,26 +157,34 @@ async function migrate(): Promise<{
     for (const path of PATHS) texts[path] = await readFileText(dir, path);
     return texts;
   };
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { first, second: await read() };
 }
 
 describe('codemod output against no-shadow and no-unused-vars', () => {
-  it('[T-1391] the migrated files have no no-shadow and no unused binding outside the imports', async () => {
-    const { first } = await migrate();
-    expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toEqual([]);
-    expect(first['src/delivery.ts']).toContain('use2(');
-    expect(first['src/delivery.ts']).not.toContain('Effect.gen');
-  });
+  it(
+    '[T-1391] the migrated files have no no-shadow and no unused binding outside the imports',
+    async () => {
+      const { first } = await migrate();
+      expect(PATHS.flatMap((path) => bindingFindings(path, first[path] ?? ''))).toStrictEqual([]);
+      expect(first['src/delivery.ts']).toContain('use2(');
+      expect(first['src/delivery.ts']).not.toContain('Effect.gen');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1391] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toEqual(first);
-  });
+  it(
+    '[T-1391] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toStrictEqual(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1391] the unmigrated files are clean under the same lint (exceptional)', () => {
-    expect(PATHS.flatMap((path) => bindingFindings(path, FILES[path] ?? ''))).toEqual([]);
+    expect(PATHS.flatMap((path) => bindingFindings(path, FILES[path] ?? ''))).toStrictEqual([]);
   });
 });

@@ -1,0 +1,223 @@
+import { presetMembers, rowOf } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue.ts';
+import { rules } from '../../src/rules/index.ts';
+
+export const KINDS: readonly string[] = ['migrate', 'enforce', 'borrowed'];
+
+export const SEVERITIES: readonly string[] = ['error', 'warn'];
+
+export const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
+
+export const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
+
+export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
+
+export const STATUSES: readonly string[] = ['built', 'backlog'];
+
+export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+
+export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
+
+export const GATES: readonly string[] = ['root', 'changed'];
+
+export const IMPERATIVE_VERBS: readonly string[] = [
+  'add',
+  'avoid',
+  'await',
+  'call',
+  'change',
+  'check',
+  'compare',
+  'convert',
+  'create',
+  'declare',
+  'delete',
+  'drop',
+  'extract',
+  'fix',
+  'give',
+  'handle',
+  'import',
+  'justify',
+  'keep',
+  'let',
+  'list',
+  'make',
+  'move',
+  'name',
+  'pass',
+  'put',
+  'read',
+  'remove',
+  'rename',
+  'replace',
+  'rethrow',
+  'return',
+  'rewrite',
+  'run',
+  'spawn',
+  'state',
+  'switch',
+  'throw',
+  'update',
+  'use',
+  'wrap',
+  'write',
+];
+
+export const PLAN_IDS: readonly string[] = [
+  'no-floating-op',
+  'forward-signal',
+  'no-nonexhaustive-switch',
+  'no-duplicate-error-name',
+  'no-fail-without-return',
+  'no-throw-in-op',
+  'no-nested-run',
+  'no-instanceof-failure',
+  'no-name-class-mismatch',
+  'no-tag-on-data',
+  'no-ignored-outcome',
+  'no-signal-swallow',
+  'no-promise-all-in-op',
+  'no-ambient-clock',
+  'require-using',
+  'no-suspicious-duration',
+  'no-escaping-lease-value',
+  'no-unannotated-factory',
+  'no-result-in-factory',
+  'no-handle-in-op-body',
+  'no-retry-if',
+  'no-unfiltered-retry',
+  'no-unbounded-repeat',
+  'no-unbounded-capacity',
+  'no-use-in-stream-callback',
+  'no-throwing-parse',
+  'no-leaked-secret',
+  'no-unlisted-secret',
+  'no-dynamic-span-name',
+  'no-unmapped-failure',
+  'no-leaky-failure-body',
+  'no-ambient-deps',
+  'no-orphan-promise',
+  'require-abandon-after',
+  'no-manual-release',
+  'no-floating-spawn',
+  'no-detached-work',
+  'loop-checks-signal',
+  'no-empty',
+  'no-catch-all-in-op',
+  'no-shared-op-state',
+  'name-your-ops',
+  'no-generator-ops',
+  'no-pipe-chains',
+  'max-wrapper-depth',
+  'suggest-extract',
+  'no-platform-duplicate',
+  'no-unsafe-transient',
+  'no-raw-library-call',
+  'no-effect-import',
+  'explicit-scope-exit',
+  'no-instant-network-retry',
+  'core-mcwa-only',
+  'no-top-level-await',
+];
+
+export const ROUTER_IDS: readonly string[] = [
+  'explicit-return-type',
+  'no-duration-string',
+  'no-effect-data-shape',
+];
+
+export const H7_IDS: readonly string[] = [
+  'race-semantics',
+  'unwrap-at-edges',
+  'no-underscore-tag',
+  'no-conflicting-dep-names',
+  'no-unused-deps',
+];
+
+export const FAILURE_NAME_IDS: readonly string[] = [
+  'no-nonexhaustive-switch',
+  'no-duplicate-error-name',
+  'no-instanceof-failure',
+  'no-name-class-mismatch',
+  'no-tag-on-data',
+  'no-unfiltered-retry',
+  'no-empty',
+  'no-catch-all-in-op',
+];
+
+export const DOC_ROWS: Readonly<Record<string, string>> = {
+  'no-retry-if': 'lint-and-tooling-plan §3.1 #21',
+  'no-throw-in-op': 'lint-and-tooling-plan §3.1 #6',
+  'no-nonexhaustive-switch': 'lint-and-tooling-plan §3.1 #3',
+  'no-duplicate-error-name': 'lint-and-tooling-plan §3.1 #4',
+  'no-instanceof-failure': 'lint-and-tooling-plan §3.1 #8',
+  'no-name-class-mismatch': 'lint-and-tooling-plan §3.1 #9',
+  'no-tag-on-data': 'lint-and-tooling-plan §3.1 #10',
+  'no-unfiltered-retry': 'lint-and-tooling-plan §3.1 #22',
+  'consistent-type-imports': 'lint-and-tooling-plan §4.1',
+  'consistent-type-assertions': 'D1 DL-219 and #1748',
+  'no-empty': 'lint-and-tooling-plan §4.1',
+  'no-ambient-deps': 'lint-and-tooling-plan §3.2 #32',
+  'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
+  'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
+  'no-comments': 'D1 DL-216 and DL-217',
+  'see-link-resolves': 'D1 DL-217',
+  'no-untyped-failure': 'D1 DL-452',
+  'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
+  'suggest-extract': 'lint-and-tooling-plan §3.2 #46',
+  'no-raw-library-call': 'lint-and-tooling-plan §3.2e #64',
+  'no-unsafe-transient': 'lint-and-tooling-plan §3.2 #48',
+  'unwrap-at-edges': 'lint-and-tooling-plan §3.2c #57',
+  'no-underscore-tag': 'lint-and-tooling-plan §3.2c #58',
+  'no-unused-deps': 'lint-and-tooling-plan §3.2c #59',
+  'no-runtime-sniffing': 'G8-platform-conventions PC-011',
+  'kernel-boundary': 'D1 DL-191',
+  'no-raw-throw': '#2593',
+  'airlock-at-edges': 'D1 DL-196',
+  'no-foreign-fail': 'D1 DL-333',
+  'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
+  'no-weakmap-side-table': 'D1 DL-226',
+};
+
+export function textsOf(id: string): readonly string[] {
+  return Object.values(rowOf(id)?.messages ?? {}).flatMap((m) => [m.what, m.fix]);
+}
+
+export function fixOf(id: string, messageId: string): string {
+  return rowOf(id)?.messages[messageId]?.fix ?? '';
+}
+
+export function whatOf(id: string, messageId: string): string {
+  return rowOf(id)?.messages[messageId]?.what ?? '';
+}
+
+export const REPO_ONLY_IDS: readonly string[] = [
+  'core-mcwa-only',
+  'no-top-level-await',
+  'no-runtime-sniffing',
+  'kernel-boundary',
+  'no-raw-throw',
+  'airlock-at-edges',
+  'no-magic-option-values',
+  'no-weakmap-side-table',
+];
+
+export type MessageTable = Readonly<
+  Record<string, Readonly<Record<string, readonly [string, string]>>>
+>;
+
+export const registeredNames: readonly string[] = Object.keys(rules);
+
+export const PRESET_NAMES: readonly PresetName[] = [
+  'recommended',
+  'strict',
+  'migrate-from-effect',
+  'typed',
+];
+
+export function membersOf(preset: string): readonly string[] {
+  const name = PRESET_NAMES.find((candidate) => candidate === preset);
+  return name === undefined ? [] : presetMembers(name);
+}

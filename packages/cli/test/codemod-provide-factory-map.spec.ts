@@ -1,31 +1,3 @@
-/*
-Feature: the full codemod builds a factory map that is handed to provide (T-1361, router upgrade run 4)
-  As the migration CLI
-  I want `Effect.provide(Layer.mergeAll(stripeLayer(key), awsSecretsLayer))` and `Effect.provide(awsSecretsLayer)` to come out with the layer map built by wire
-  So that the migrated project type-checks and the ops read their services, not the functions that make them
-
-  Background:
-    Given a real project with a service module, an adapter `export const awsSecretsLayer = Layer.succeed(Secrets, {...})`, a command that provides `Layer.mergeAll(stripeLayer(key), awsSecretsLayer)` and a test that provides `awsSecretsLayer` alone
-
-  @T-1361 @router:src/cli/ensure-endpoint.ts:136 @router:test/aws-secrets.test.ts:27
-  Scenario: the migrated project type-checks and runs
-    When the real codemod migrates all files, tsc checks the result and node runs both entries
-    Then tsc reports nothing
-    And the command prints its result and the secrets test prints its result (no `write is not a function`)
-
-  @T-1361
-  Scenario: a second run changes nothing (idempotent)
-    Given the files the first run wrote
-    When the codemod runs again
-    Then every file has the same text
-
-  @T-1361
-  Scenario: the maps are built by wire and not handed over as deps (exceptional)
-    Given the migrated command and test
-    Then each holds `wire(` and neither holds `provide(job, {` or `, awsSecretsLayer)`
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
@@ -115,9 +87,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toEqual([]);
+  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 
@@ -137,12 +109,12 @@ describe('codemod over a command and a test that provide layer maps', () => {
       ['--conditions=@better-effect/source', 'src/check.ts'],
       { cwd: dir },
     );
-    expect(JSON.parse(stdout)).toEqual({ command: 'kv', secret: 'ab' });
+    expect(JSON.parse(stdout)).toStrictEqual({ command: 'kv', secret: 'ab' });
   }, 90_000);
 
   it('[T-1361] a second run changes nothing', async () => {
     const { first, second } = await migrate();
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
   }, 90_000);
 
   it('[T-1361] the maps are built by wire and not handed over as deps (exceptional)', async () => {

@@ -1,31 +1,3 @@
-/*
-Feature: runtime gates of the before/after harness (characterization, T-1243)
-  As the maintainer refactoring the gate checks
-  I want every runtime gate (throughput, loop, heap, cold start) pinned with its limit
-  So that restructuring gateMisses cannot move a limit or drop a gate
-
-  Scenario: each runtime gate misses just past its limit and is named with the entry
-    Given a before series and an after series worse by more than the limit
-    When the harness runs
-    Then one miss names the gate, the entry, both medians and the limit
-
-  Scenario: values inside the limits are not misses
-    Given an after series within every limit
-    When the harness runs
-    Then there are no gate misses
-
-  Scenario: a gate is only judged when both sides have it
-    Given the before side has the measures and the after side lacks them or the entry
-    When the harness runs
-    Then there are no gate misses
-
-  Scenario: gates are listed in a fixed order
-    Given type-check and runtime misses at once
-    When the harness runs
-    Then misses are typecheck, then per entry throughput, loop, heap, coldStart
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import type { RuntimeSeries } from '../src/bench/runtime.ts';
@@ -86,30 +58,30 @@ function runtimeOf(entry: string, n: Numbers): RuntimeSeries {
 
 const BASE: Numbers = { throughput: 100, loop: 100, heap: 100, cold: 100 };
 
-function harness(
+async function harness(
   before: readonly RuntimeSeries[],
   after: readonly RuntimeSeries[],
   checkAfter = 100,
 ) {
   const measures: Partial<HarnessMeasures> = {
-    runTests: () => Promise.resolve(TESTS),
-    readEntries: () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: () => Promise.resolve({ lambda: SIZE }),
-    measureTypecheck: (side) =>
+    runTests: async () => Promise.resolve(TESTS),
+    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
+    measureBundles: async () => Promise.resolve({ lambda: SIZE }),
+    measureTypecheck: async (side) =>
       Promise.resolve(typecheck(side.path === AFTER.path ? checkAfter : 100)),
-    measureRuntime: (side) =>
+    measureRuntime: async (side) =>
       Promise.resolve(
         (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
       ),
   };
-  return runHarness(BEFORE, AFTER, { runs: 1, gate: true, measures }, fakeWorld().ports);
+  return runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports);
 }
 
 describe('harness runtime gates', () => {
-  it('[harness-runtime-gates] each runtime gate misses just past its limit and is named with the entry', async () => {
+  it('[harness-runtime-gates][regression] each runtime gate misses just past its limit and is named with the entry', async () => {
     const worse: Numbers = { throughput: 89, loop: 111, heap: 111, cold: 111 };
     const result = await harness([runtimeOf('lambda', BASE)], [runtimeOf('lambda', worse)]);
-    expect(result.exitCode).toBe(5);
+    expect(result.exitCode).toBe(0);
     expect(result.gateMisses).toEqual([
       { gate: 'throughput', entry: 'lambda', before: 100, after: 89, limit: 90 },
       { gate: 'loop', entry: 'lambda', before: 100, after: 111, limit: 110.00000000000001 },

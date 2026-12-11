@@ -1,55 +1,3 @@
-/*
-Feature: Better-effect import resolution
-  As a rule author
-  I want one place that resolves which local names are better-effect exports
-  So that every rule recognises the same imports from every package and both specifier styles
-
-  Scenario: named import
-    Given import { retry } from '@better-effect/schedule'
-    Then the local name retry maps to package schedule and export retry
-
-  Scenario: aliased import
-    Given import { retry as again } from '@better-effect/schedule'
-    Then the local name again maps to export retry, and retry is not a local name
-
-  Scenario: kit subpath
-    Given import { op } from '@better-effect/kit/core'
-    Then op maps to package core
-
-  Scenario: every listed package
-    Given one import from each of the ten packages (core, schedule, cache, wire, sync, stream, schema, config, otel, test)
-    Then every local name is resolved
-
-  Scenario: namespace import
-    Given import * as be from '@better-effect/core'
-    Then the namespace be maps to package core and be.op() is recognised as the core export op
-
-  Scenario: type-only specifiers are skipped
-    Given import type { Op } from '@better-effect/core' and import { type Op, op } from '@better-effect/core'
-    Then only op is resolved
-
-  Scenario: other libraries with the same export name are ignored
-    Given import { retry } from 'some-lib' and import { retry } from '@better-effect-x/core'
-    Then no name is resolved
-
-  Scenario: a call of something that is not imported
-    Given a call retry(op) without any import
-    Then beCallee and isBeCall return undefined and false
-
-  Scenario: isBeCall checks package and export
-    Given retry imported from schedule
-    Then isBeCall is true for pkg schedule and export retry, false for pkg core, and false for export repeat
-
-  Scenario: non-call and malformed input
-    Given undefined, a string, an expression that is not a call, and a computed member callee
-    Then beCallee returns undefined and isBeCall returns false without throwing
-
-  Scenario: Effect imports
-    Given imports of effect, effect/Effect, @effect/platform, or neither
-    Then importsEffect is true for the first three and false for the last, and false for effect-like lookalikes (effective, @effects/x)
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { Node } from '@oxlint/plugins';
 import {
@@ -57,20 +5,21 @@ import {
   beCallee,
   betterEffectNamespaces,
   betterEffectNames,
+  importedNames,
+  importedNamespaces,
   importsEffect,
   isBeCall,
 } from '../../src/kit/better-effect-imports.ts';
 import type { BeName } from '../../src/kit/better-effect-imports.ts';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import { parse } from '../support/parse.ts';
 
 function firstExpression(program: Node): unknown {
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return undefined;
-  for (const statement of body as readonly unknown[]) {
-    if (typeof statement === 'object' && statement !== null) {
-      const record = statement as Record<string, unknown>;
-      if (record['type'] === 'ExpressionStatement') return record['expression'];
+  for (const statement of body) {
+    if (isRecord(statement) && statement['type'] === 'ExpressionStatement') {
+      return statement['expression'];
     }
   }
   return undefined;
@@ -90,9 +39,7 @@ function resolve(code: string): {
 }
 
 function calleeOf(expression: unknown): unknown {
-  return typeof expression === 'object' && expression !== null
-    ? (expression as Record<string, unknown>)['callee']
-    : undefined;
+  return isRecord(expression) ? expression['callee'] : undefined;
 }
 
 describe('BE_PACKAGES', () => {
@@ -172,6 +119,39 @@ describe('betterEffectNamespaces', () => {
       `import type * as t from '@better-effect/core';\nimport * as other from 'other';`,
     );
     expect(namespaces.size).toBe(0);
+  });
+});
+
+describe('a given package list', () => {
+  const OWN: readonly string[] = ['cli', 'lint'];
+
+  it('importedNames resolves the listed packages only and skips type-only specifiers', () => {
+    const { program } = parse(
+      [
+        `import { check } from '@better-effect/cli';`,
+        `import { fix as repair } from '@better-effect/kit/lint';`,
+        `import { op } from '@better-effect/core';`,
+        `import type { Options } from '@better-effect/cli';`,
+      ].join('\n'),
+    );
+    expect([...importedNames(program, OWN)]).toEqual([
+      ['check', { pkg: 'cli', name: 'check' }],
+      ['repair', { pkg: 'lint', name: 'fix' }],
+    ]);
+  });
+
+  it('importedNamespaces resolves the listed packages only', () => {
+    const { program } = parse(
+      [
+        `import * as cli from '@better-effect/cli';`,
+        `import * as kitLint from '@better-effect/kit/lint';`,
+        `import * as be from '@better-effect/core';`,
+      ].join('\n'),
+    );
+    expect([...importedNamespaces(program, OWN)]).toEqual([
+      ['cli', 'cli'],
+      ['kitLint', 'lint'],
+    ]);
   });
 });
 

@@ -1,50 +1,6 @@
-/*
-Feature: Option-object helpers
-  As a rule author
-  I want one reader for the object literals passed to calls
-  So that rules that check options (concurrency, retry, capacity, durations, secrets) agree on what a literal is
-
-  Scenario: last object argument
-    Given f(a, { x: 1 }) then lastObjectArgument returns the object
-    And f(a, b) or f() returns undefined, and f({ x: 1 }, b) returns undefined
-
-  Scenario: options argument at an index
-    Given f(a, { x: 1 }) then optionsArgument(call, 1) is the object
-    And f(a) gives 'missing' at index 1
-    And an identifier, a call or a spread argument at the index gives 'opaque'
-
-  Scenario: object property by key
-    Given { x: 1, 'y': 2, [z]: 3, w } then objectProperty finds x and 'y' by key
-    And a bracketed string-literal key is matched by its value, a computed non-literal key is never matched
-    And a shorthand property is matched by its name, an absent key gives undefined
-
-  Scenario: opaque key detection (T-1286)
-    Given { x: 1, ['s']: 2 }, { ...a } and {} then hasOpaqueKey is false
-    And { [k]: 1 }, { [f()]: 1 } and { [1]: 1 } then hasOpaqueKey is true
-    And a spread element alone never counts
-
-  Scenario: spread detection
-    Given { ...a, x: 1 } then hasSpread is true, and { x: 1 } is false
-
-  Scenario: property key name
-    Given identifier and string-literal keys then propertyKeyName returns the name
-    And a computed string-literal key reads its value
-    And a computed non-string key, a spread element and a non-property give undefined
-
-  Scenario: numeric value
-    Given 5, 1_000, -1, -0, 0.5, Infinity, -Infinity and Number.POSITIVE_INFINITY
-    Then numericValue returns 5, 1000, -1, -0, 0.5, Infinity, -Infinity, Infinity
-    And Infinity is read by syntax, so a shadowed identifier named Infinity still gives Infinity
-    And a string literal, an identifier, a template literal and a binary expression give undefined
-
-  Scenario: callee name
-    Given f(), obj.method() and obj['method']()
-    Then calleeName returns f, method and undefined
-    And a call whose callee is itself a call gives undefined
-
-Unit tests are generated from this BDD description.
-*/
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
+import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   calleeName,
@@ -59,19 +15,19 @@ import {
 import { parse } from '../support/parse.ts';
 
 function expressionOf(code: string): NodeRecord {
-  const body = (parse(code).program as unknown as { body: NodeRecord[] }).body;
+  const body = nodesOf(asRecord(parse(code).program)['body']);
   const statement = body[0];
   const expression = statement?.['expression'];
-  if (typeof expression !== 'object' || expression === null) throw new Error('no expression');
-  return expression as NodeRecord;
+  assert(isRecord(expression), 'no expression');
+  return expression;
 }
 
 function propertiesOf(object: NodeRecord): readonly NodeRecord[] {
-  return object['properties'] as readonly NodeRecord[];
+  return nodesOf(object['properties']);
 }
 
 function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
-  return call['arguments'] as readonly NodeRecord[];
+  return nodesOf(call['arguments']);
 }
 
 describe('lastObjectArgument', () => {
@@ -204,16 +160,10 @@ describe('numericValue', () => {
   });
 
   it('reads a shadowed Infinity as syntax-Infinity (documented: no scope analysis)', () => {
-    const body = (
-      parse('const Infinity = 3; (Infinity);').program as unknown as { body: NodeRecord[] }
-    ).body;
+    const body = nodesOf(asRecord(parse('const Infinity = 3; (Infinity);').program)['body']);
     const statement = body[1];
     const expression = statement?.['expression'];
-    expect(
-      typeof expression === 'object' && expression !== null
-        ? numericValue(expression as NodeRecord)
-        : 0,
-    ).toBe(Infinity);
+    expect(isRecord(expression) ? numericValue(expression) : 0).toBe(Infinity);
   });
 
   it('returns undefined for non-numeric expressions', () => {

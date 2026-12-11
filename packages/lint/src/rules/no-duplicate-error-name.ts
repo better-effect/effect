@@ -4,86 +4,112 @@ import { asNode, rangeOf } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { packageKeyOf, registryFor } from '../kit/program-registry.ts';
-import { RESERVED_FAILURE_NAMES } from './no-duplicate-error-name/reserved-names.ts';
-import { tagUses } from './no-duplicate-error-name/tag-classes.ts';
+import { importsModule } from '../kit/edges.ts';
+import { createProgramRegistries } from '../kit/program-registries.ts';
+import { programOf } from '../kit/program-of.ts';
+import { packageKeyOf } from '../kit/program-registry.ts';
+import { withEslintCreate } from '../kit/with-eslint-create.ts';
+import {
+  ALL_RESERVED_FAILURE_NAMES,
+  RESERVED_FAILURE_NAMES,
+} from './no-duplicate-error-name/reserved-names.ts';
+import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
+import { namedErrorImports, tagUses } from './no-duplicate-error-name/tag-classes.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Id of the program registry that holds the tags of this rule. */
-const REGISTRY_ID = 'no-duplicate-error-name';
+export type { DuplicateErrorNamePlatformNames };
 
-/** Registry key of every file when the scope is the whole workspace. */
+const RULE_NAME = 'no-duplicate-error-name';
+
 export const WORKSPACE_REGISTRY_KEY = 'workspace';
 
-/** A tag a file registered: where its first class lives. */
 interface TagSite {
   readonly tag: string;
-  /** `<file>:<line>` with the file relative to the lint root. */
   readonly where: string;
 }
 
-/** Registry scope of `no-duplicate-error-name`: one key per package, or one key for the whole workspace. */
 export type DuplicateErrorNameScope = 'package' | 'workspace';
 
-/** Options of `no-duplicate-error-name`. */
 export interface DuplicateErrorNameOptions {
-  /** Where a tag must be unique. */
   readonly scope: DuplicateErrorNameScope;
+  readonly platformNames: DuplicateErrorNamePlatformNames;
+  readonly namedErrorModules: readonly string[];
 }
 
-/** Default of `scope`. */
 export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
 
-/** Default options. */
-export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = {
-  scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
-};
+export const DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES: DuplicateErrorNamePlatformNames =
+  'errors';
 
-/** Builds the rule over the registry `REGISTRY_ID`. */
-function duplicateErrorNameRule(): YagniRule {
+export const DEFAULT_NAMED_ERROR_MODULES: readonly string[] = Object.freeze([]);
+
+const NAMED_ERROR_MODULES_SCHEMA = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
+
+export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = Object.freeze({
+  scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
+  platformNames: DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES,
+  namedErrorModules: DEFAULT_NAMED_ERROR_MODULES,
+});
+
+export function duplicateErrorNameRule(): YagniRule {
   return defineYagniRule({
-    name: 'no-duplicate-error-name',
+    name: RULE_NAME,
     meta: {
       type: 'problem',
       schema: [
         {
           type: 'object',
-          properties: { scope: { enum: ['package', 'workspace'] } },
+          properties: {
+            scope: { enum: ['package', 'workspace'] },
+            platformNames: { enum: ['errors', 'all'] },
+            namedErrorModules: NAMED_ERROR_MODULES_SCHEMA,
+          },
           additionalProperties: false,
         },
       ],
       docs: { description: 'Require every failure class to have its own name string.' },
-      messages: messagesOf('no-duplicate-error-name'),
+      messages: messagesOf(RULE_NAME),
     },
     defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
+      const registries = createProgramRegistries<TagSite>();
+      let registry = registries.forProgram(undefined);
       let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
+      let reserved = RESERVED_FAILURE_NAMES;
+      let modules = DEFAULT_NAMED_ERROR_MODULES;
       let file = '';
       let root = '';
 
       return {
         before(): void {
+          registry = registries.forProgram(programOf(context));
           const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
             DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
           ]);
           scope = options.scope;
+          reserved =
+            options.platformNames === 'all' ? ALL_RESERVED_FAILURE_NAMES : RESERVED_FAILURE_NAMES;
+          modules = options.namedErrorModules;
           file = context.filename;
           root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
         },
         Program(program: Node): void {
-          const registry = registryFor<TagSite>(REGISTRY_ID);
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
-          const shown = relative(root, file).split('\\').join('/');
+          const shown = relative(root, file).replaceAll('\\', '/');
           const source = context.sourceCode.text;
-          // Reserved names own their tag before any file; they are never entered in the registry.
-          const owners = new Map<string, string>(RESERVED_FAILURE_NAMES);
+          const owners = new Map<string, string>(reserved);
           for (const entry of registry.others(key, file)) {
             if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
           }
           const mine: TagSite[] = [];
+          const listed = (specifier: string): boolean =>
+            modules.includes(specifier) || importsModule(file, root, specifier, modules);
           const classes = tagUses(
             program,
-            betterEffectNames(program),
+            new Map([...betterEffectNames(program), ...namedErrorImports(program, listed)]),
             betterEffectNamespaces(program),
           );
           for (const found of classes) {
@@ -110,5 +136,6 @@ function duplicateErrorNameRule(): YagniRule {
   });
 }
 
-/** Reports a failure class whose tag (its `name`) an earlier class or a reserved platform/core error name already uses. */
-export const noDuplicateErrorNameRule: YagniRule = duplicateErrorNameRule();
+export const noDuplicateErrorNameRule: YagniRule = Object.freeze(
+  withEslintCreate(RULE_NAME, duplicateErrorNameRule()),
+);

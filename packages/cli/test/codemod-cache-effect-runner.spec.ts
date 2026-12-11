@@ -1,46 +1,3 @@
-/*
-Feature: the codemod turns a run cache construction into memo and the output type-checks
-
-  Background:
-    Given a real project in a temp directory with a strict tsconfig and the workspace packages linked
-    And the real plugin and real ports
-    And "type-checks" means `tsc --noEmit -p tsconfig.json` prints nothing and exits 0
-
-  # valid
-  Scenario: a module-level Effect.runSync over Cache.make becomes memo and type-checks
-    Given a file with `export const cache = Effect.runSync(Cache.make(...))` read by `Effect.runPromise(Cache.get(cache, 'a'))`
-    When the codemod runs
-    Then the output has `export const cache = memo(` and no `Effect.runSync` and no `run(memo(`
-    And the output type-checks
-    And a second run changes nothing
-
-  # valid
-  Scenario: an awaited Effect.runPromise over Cache.makeWith in an async function becomes memo and type-checks
-    Given an async handler with `const cache = await Effect.runPromise(Cache.makeWith(...))` that returns
-      `Effect.runPromise(Cache.get(cache, key))`
-    When the codemod runs
-    Then the output has `const cache = memo(` and no `run(memo(`
-    And the output type-checks
-    And a second run changes nothing
-
-  # invalid
-  Scenario: Exit runners and a promise that is not awaited are left for the user
-    Given a file with `Effect.runSyncExit(Cache.make(...))`, an awaited `Effect.runPromiseExit(Cache.make(...))` and
-      `export const pending = Effect.runPromise(Cache.make(...))`
-    When the codemod runs
-    Then each construction is left as written and no `memo(` is written
-    And the residual lists a `migrate-cache` `fallbackCacheShape` site for each
-    And a second run changes nothing
-
-  # exceptional
-  Scenario: a runner with options is left for the user and the run does not throw
-    Given an async function with `await Effect.runPromise(Cache.make(...), { signal })`
-    When the codemod runs
-    Then the construction is left as written, the residual lists a `migrate-cache` `fallbackCacheShape` site,
-      and the run reports no write errors
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -122,7 +79,7 @@ async function migrate(file: string, source: string): Promise<Migrated> {
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const result = await codemod(dir, file);
-  expect(result.errors).toEqual([]);
+  expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file), result };
 }
 
@@ -135,14 +92,12 @@ async function typecheck(dir: string): Promise<{ code: number; output: string }>
   return { code: ran.code, output: ran.stdout + ran.stderr };
 }
 
-/** A second run over the migrated file changes nothing. */
 async function expectStable(dir: string, file: string, text: string): Promise<void> {
   const again = await codemod(dir, file);
-  expect(again.changedFiles).toEqual([]);
+  expect(again.changedFiles).toStrictEqual([]);
   expect(await readFileText(dir, file)).toBe(text);
 }
 
-/** The `migrate-cache` `fallbackCacheShape` sites the run left for the user. */
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
     (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',

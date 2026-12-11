@@ -1,7 +1,6 @@
-// Public entry of cli. Named re-exports only (no wildcard re-exports).
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
-export { nodeClock, nodeExec, nodeFs, nodeGit, nodeIo } from './node-ports.ts';
+export { nodeClock, nodeExec, nodeFs, nodeGit, nodeIo } from './airlocks/node.ts';
 export type { Clock, Exec, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
@@ -23,6 +22,7 @@ export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
 export type {
   CheckFinding,
+  CheckPreset,
   CheckResult,
   DependencyChange,
   GeneratedFile,
@@ -120,8 +120,6 @@ export type {
 } from './upgrade.ts';
 export { UNMAPPED_GROUP, resolveSite } from './report-sites.ts';
 export type { DraftFate, GeneratedNameRow, ResolvedSite } from './report-sites.ts';
-export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
-export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';
 export { MIGRATION_DEFAULTS } from './polish.ts';
 export { batchOf, execPolishGit, fenceCheck, runPolish } from './polish.ts';
 export type {

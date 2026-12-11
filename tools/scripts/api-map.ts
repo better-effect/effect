@@ -1,16 +1,20 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
+import type { Err, Op, Result } from '@better-effect/core';
+import { ApiMapError } from './api-map-error.ts';
 import { staleMessages } from './api-map-check.ts';
 import { loadMigration, parseTracking } from './api-map-data.ts';
 import { renderIndex, renderUpgrade } from './api-map-index.ts';
 import { buildLinks } from './api-map-links.ts';
 import { byName, NO_MIGRATION, OUT_DIR, SPECS_DIR } from './api-map-model.ts';
-import type { ExportInfo, Migration, SpecEntry } from './api-map-model.ts';
+import type { ExportInfo, Migration, SpecEntry, Tracking } from './api-map-model.ts';
 import { refsOf, renderPackage } from './api-map-page.ts';
 import { buildReport, exportListsOf } from './api-map-report.ts';
 import { checkPartNames, checkParts, discoverEntries, SPEC_MAP } from './api-map-specs.ts';
 import { listExports, readPackages, resolveMainEntry } from './api-map-workspace.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export {
   buildReport,
@@ -24,80 +28,91 @@ export {
 export { renderUpgrade, resolveMainEntry, SPEC_MAP };
 export type { ExportInfo, SpecEntry } from './api-map-model.ts';
 
-/** Rejects a key that two entries share: they would write one page, and all but one would be lost. */
-function checkKeys(entries: readonly SpecEntry[]): void {
+function checkKeys(entries: readonly SpecEntry[]): Result<void, ApiMapError> {
   const specsByKey = new Map<string, string[]>();
   for (const { key, spec } of entries) {
     specsByKey.set(key, [...(specsByKey.get(key) ?? []), spec]);
   }
   const [shared] = [...specsByKey]
     .filter(([, specs]) => specs.length > 1)
-    .sort(([left], [right]) => byName(left, right));
-  if (shared === undefined) return;
+    .toSorted(([left], [right]) => byName(left, right));
+  if (shared === undefined) return ok(undefined);
   const [key, specs] = shared;
   const files = specs.toSorted(byName).join(', ');
-  throw new Error(
+  return failure(
     `spec key "${key}" is shared by ${String(specs.length)} spec entries (${files}); give every entry its own key`,
   );
 }
 
-/** All generated files, name to content: README.md plus one file per spec. */
-export function generate(
-  root: string,
-  map: readonly SpecEntry[] = SPEC_MAP,
-  migration: Migration = NO_MIGRATION,
-): ReadonlyMap<string, string> {
-  const specsDir = path.join(root, SPECS_DIR);
-  if (!existsSync(specsDir)) {
-    throw new Error(`${SPECS_DIR} not found`);
-  }
+const failure = (message: string): Err<ApiMapError> => err(new ApiMapError({ message }));
+
+async function readTracking(root: string): Promise<Result<Tracking, ApiMapError>> {
   const trackingFile = path.join(root, OUT_DIR, 'tracking.json');
-  const tracking = existsSync(trackingFile)
-    ? parseTracking(readFileSync(trackingFile, 'utf8'))
-    : {};
-  const entries = discoverEntries(readdirSync(specsDir), map);
-  checkParts(entries);
-  checkKeys(entries);
+  return existsSync(trackingFile) ? parseTracking(readFileSync(trackingFile, 'utf8')) : ok({});
+}
+
+function validateEntries(
+  specsDir: string,
+  entries: readonly SpecEntry[],
+): Result<void, ApiMapError> {
+  const parts = checkParts(entries);
+  if (parts.kind !== 'ok') return parts;
+  const keys = checkKeys(entries);
+  if (keys.kind !== 'ok') return keys;
   const missingSpec = entries.find((entry) => !existsSync(path.join(specsDir, entry.spec)));
-  if (missingSpec !== undefined) {
-    throw new Error(`${SPECS_DIR}/${missingSpec.spec} not found`);
-  }
-  const packages = readPackages(root);
-  const mains = entries.map((entry): ReturnType<typeof resolveMainEntry> => {
+  return missingSpec === undefined
+    ? ok(undefined)
+    : failure(`${SPECS_DIR}/${missingSpec.spec} not found`);
+}
+
+function mainEntriesOf(
+  entries: readonly SpecEntry[],
+  packages: ReadonlyMap<string, string>,
+): readonly ReturnType<typeof resolveMainEntry>[] {
+  return entries.map((entry): ReturnType<typeof resolveMainEntry> => {
     const dir = entry.pkg === undefined ? undefined : packages.get(entry.pkg);
     if (entry.pkg !== undefined && dir === undefined) {
       return { absent: `package ${entry.pkg} not found in packages/` };
     }
     return dir === undefined ? {} : resolveMainEntry(dir, entry.subpath ?? '.');
   });
-  const exported = listExports(
-    [
-      ...entries.map((entry) => path.join(specsDir, entry.spec)),
-      ...mains.flatMap((found) => (found.file === undefined ? [] : [found.file])),
-    ],
-    root,
-  );
-  const specExportsOf = (entry: SpecEntry): readonly ExportInfo[] =>
-    exported.get(path.join(specsDir, entry.spec)) ?? [];
-  checkPartNames(entries, specExportsOf);
-  const reports = entries.map((entry, index) => {
-    const main = mains[index];
-    const file = main?.file;
-    const absent = main?.absent;
+}
+
+function reportsOf(
+  entries: readonly SpecEntry[],
+  mains: readonly ReturnType<typeof resolveMainEntry>[],
+  exported: ReadonlyMap<string, readonly ExportInfo[]>,
+  specsDir: string,
+  tracking: Tracking,
+): readonly ReturnType<typeof buildReport>[] {
+  return entries.map((entry, index) => {
+    const entryMain = mains[index];
+    const file = entryMain?.file;
     return buildReport(
       entry,
-      specExportsOf(entry),
+      exported.get(path.join(specsDir, entry.spec)) ?? [],
       file === undefined ? undefined : exported.get(file),
       tracking,
-      absent,
+      entryMain?.absent,
     );
   });
+}
+
+function pagesOf(
+  root: string,
+  reports: readonly ReturnType<typeof buildReport>[],
+  packages: ReadonlyMap<string, string>,
+  tracking: Tracking,
+  migration: Migration,
+): ReadonlyMap<string, string> {
   const linked: Migration = {
     ...migration,
     links: buildLinks(migration.docs, exportListsOf(reports)),
   };
-  const keys = new Set(entries.map((entry) => entry.key));
-  const specced = new Set(entries.flatMap((entry) => (entry.pkg === undefined ? [] : [entry.pkg])));
+  const keys = new Set(reports.map((report) => report.entry.key));
+  const specced = new Set(
+    reports.flatMap((report) => (report.entry.pkg === undefined ? [] : [report.entry.pkg])),
+  );
   const out = new Map<string, string>(
     reports.map((report) => [`${report.entry.key}.md`, renderPackage(report, root, linked)]),
   );
@@ -105,10 +120,10 @@ export function generate(
     'README.md',
     renderIndex(
       reports,
-      [...packages.keys()].filter((name) => !specced.has(name)).sort(byName),
+      [...packages.keys()].filter((name) => !specced.has(name)).toSorted(byName),
       Object.keys(tracking)
         .filter((key) => !keys.has(key))
-        .sort(byName)
+        .toSorted(byName)
         .map((key) => `${key}: no such spec key`),
       linked,
     ),
@@ -117,6 +132,38 @@ export function generate(
     out.set('upgrade.md', renderUpgrade(migration.upgrade));
   }
   return out;
+}
+
+export async function generate(
+  root: string,
+  map: readonly SpecEntry[] = SPEC_MAP,
+  migration: Migration = NO_MIGRATION,
+): Promise<Result<ReadonlyMap<string, string>, ApiMapError>> {
+  const specsDir = path.join(root, SPECS_DIR);
+  if (!existsSync(specsDir)) return failure(`${SPECS_DIR} not found`);
+  const tracking = await readTracking(root);
+  if (tracking.kind !== 'ok') return tracking;
+  const entries = discoverEntries(readdirSync(specsDir), map);
+  if (entries.kind !== 'ok') return entries;
+  const valid = validateEntries(specsDir, entries.value);
+  if (valid.kind !== 'ok') return valid;
+  const packages = readPackages(root);
+  const mains = mainEntriesOf(entries.value, packages);
+  const exported = listExports(
+    [
+      ...entries.value.map((entry) => path.join(specsDir, entry.spec)),
+      ...mains.flatMap((found) => (found.file === undefined ? [] : [found.file])),
+    ],
+    root,
+  );
+  if (exported.kind !== 'ok') return exported;
+  const named = checkPartNames(
+    entries.value,
+    (entry) => exported.value.get(path.join(specsDir, entry.spec)) ?? [],
+  );
+  if (named.kind !== 'ok') return named;
+  const reports = reportsOf(entries.value, mains, exported.value, specsDir, tracking.value);
+  return ok(pagesOf(root, reports, packages, tracking.value, migration));
 }
 
 const USAGE = 'usage: api-map.ts [--check] [--root <dir>]';
@@ -129,25 +176,30 @@ interface Options {
   readonly root: string;
 }
 
-const usageError = (problem: string): Error => new Error(`api-map: ${problem}; ${USAGE}`);
+const usageError = (problem: string): Err<ApiMapError> => failure(`api-map: ${problem}; ${USAGE}`);
 
-/** A token that starts with `--` is an option, never the directory. */
-function rootValue(value: string | undefined): string {
-  if (value === undefined || value.startsWith('--')) throw usageError('--root needs a directory');
-  return value;
+function rootValue(value: string | undefined): Result<string, ApiMapError> {
+  return value === undefined || value.startsWith('--')
+    ? usageError('--root needs a directory')
+    : ok(value);
 }
 
-/** The options of the command line. Anything unknown stops, so a mistyped flag never writes. */
-function readOptions(args: readonly string[], cwd: string): Options {
+function readOptions(args: readonly string[], cwd: string): Result<Options, ApiMapError> {
   const rest = [...args];
   let check = false;
   let root = cwd;
   for (let arg = rest.shift(); arg !== undefined; arg = rest.shift()) {
-    if (arg === '--check') check = true;
-    else if (arg === '--root') root = path.resolve(cwd, rootValue(rest.shift()));
-    else throw usageError(`unknown argument ${arg}`);
+    if (arg === '--check') {
+      check = true;
+    } else if (arg === '--root') {
+      const value = rootValue(rest.shift());
+      if (value.kind !== 'ok') return value;
+      root = path.resolve(cwd, value.value);
+    } else {
+      return usageError(`unknown argument ${arg}`);
+    }
   }
-  return { check, root };
+  return ok({ check, root });
 }
 
 function writePages(root: string, pages: ReadonlyMap<string, string>): number {
@@ -159,23 +211,41 @@ function writePages(root: string, pages: ReadonlyMap<string, string>): number {
   return EXIT_OK;
 }
 
-function checkPages(root: string, pages: ReadonlyMap<string, string>): number {
-  const messages = staleMessages(root, OUT_DIR, pages);
-  for (const message of messages) console.error(message);
-  if (messages.length > 0) return EXIT_STALE;
+async function checkPages(
+  root: string,
+  pages: ReadonlyMap<string, string>,
+): Promise<Result<number, ApiMapError>> {
+  const messages = await staleMessages(root, OUT_DIR, pages);
+  if (messages.kind !== 'ok') return messages;
+  for (const message of messages.value) console.error(message);
+  if (messages.value.length > 0) return ok(EXIT_STALE);
   console.log(`api-map: ${String(pages.size)} files in ${OUT_DIR} are current`);
-  return EXIT_OK;
+  return ok(EXIT_OK);
 }
 
+async function execute(args: readonly string[], cwd: string): Promise<Result<number, ApiMapError>> {
+  const options = readOptions(args, cwd);
+  if (options.kind !== 'ok') return options;
+  const { check, root } = options.value;
+  const migration = await loadMigration(root);
+  if (migration.kind !== 'ok') return migration;
+  const pages = await generate(root, SPEC_MAP, migration.value);
+  if (pages.kind !== 'ok') return pages;
+  return check ? checkPages(root, pages.value) : ok(writePages(root, pages.value));
+}
+
+const program = (args: readonly string[], cwd: string): Op<number, ApiMapError> =>
+  op<{ errors: ApiMapError }>('api-map')(async (ctx) => {
+    const result = await execute(args, cwd);
+    if (result.kind === 'ok') return result.value;
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
+  });
+
 export async function main(args: readonly string[], cwd: string): Promise<number> {
-  try {
-    const { check, root } = readOptions(args, cwd);
-    const pages = generate(root, SPEC_MAP, await loadMigration(root));
-    return check ? checkPages(root, pages) : writePages(root, pages);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    return EXIT_ERROR;
-  }
+  const outcome = await run(program(args, cwd));
+  if (outcome.kind === 'ok') return outcome.value;
+  console.error(outcomeMessage(outcome));
+  return EXIT_ERROR;
 }
 
 if (argv[1] === import.meta.filename) {

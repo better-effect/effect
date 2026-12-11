@@ -1,79 +1,5 @@
-/*
-BDD: ai-plans/bdd/cli/upgrade-report-generated-and-repair-note.feature.md (copied here; the spec is generated from it)
-
-Feature: the upgrade report agrees with the files it generated, and says why repair did nothing (T-1599; feedback-worker run 3, gaps R8 and R9)
-
-  As a developer who reads be-migration/report.md after `better-effect upgrade`
-  I want "generated N" in the summary, the Generated section and the files on disk to say the same thing
-  And I want a plain reason when the repair stage ran no round while the check still has findings
-  So that I never hunt for a file the report promised, and never wonder whether repair was skipped by a bug
-
-  Background
-    Given a project whose codemod rewrote `Effect.tryPromise` sites (row `Effect.tryPromise`, which may introduce `airlock` and `UnknownFailure`)
-    And the real generate stage, which writes `airlocks/unknown.ts` only when a migrated file imports it
-    And the check, repair and dependency stages are stubs
-
-  Rule 1: a site is reported as generated only when its module was generated (or was already present) in this run
-
-  Scenario: tryPromise sites rewritten with an inline classifier are not reported as generated
-    Given the rewritten source writes `airlock({ classify, retry: false })(…)` inline and imports nothing from `airlocks/`
-    When upgrade runs
-    Then report.json summary.byTarget.generated is 0 and the two tryPromise sites have target kind `better-effect`
-    And report.json generated.airlocks is empty and no file `airlocks/unknown.ts` exists
-    And report.md summary says `generated 0` and its Generated section says `Airlocks: -`
-
-  Scenario: a module a migrated file imports is generated, listed and counted
-    Given the rewritten source imports `UnknownFailure` from `../airlocks/unknown.ts`
-    When upgrade runs
-    Then `airlocks/unknown.ts` exists on disk
-    And report.json generated.airlocks is `["airlocks/unknown.ts"]`
-    And the tryPromise sites have target kind `generated` and module `airlocks/unknown.ts`
-    And report.md summary says `generated 2` for the two sites and its Generated section lists `airlocks/unknown.ts`
-
-  Scenario: counts, section and disk agree for every generated module (invariant)
-    Given any run of the two scenarios above
-    Then the module of every site with target kind `generated` is listed in generated.airlocks or generated.helpers
-    And every listed path exists on disk
-    And summary.byTarget.generated equals the number of sites with target kind `generated`
-
-  Scenario: a module that was already in the project and is imported counts as generated (exceptional)
-    Given `airlocks/unknown.ts` already exists and the rewritten source imports it
-    When upgrade runs
-    Then the file is not overwritten, it is listed under Generated and the sites have target kind `generated`
-
-  Scenario: a row that introduces no generated name keeps its own target (unchanged)
-    Given a rewritten `Effect.runPromise` site
-    When upgrade runs
-    Then its target is `better-effect` with module `@better-effect/core`, as before
-
-  Rule 2: when repair runs no round, the run says why (upgrade.json notes)
-
-  Scenario: type-check clean, check findings left (feedback-worker run 3)
-    Given the repair stage found the project type-checking and ran 0 rounds
-    And the check reports 3 findings
-    When upgrade runs
-    Then upgrade.json notes hold one line starting `repair:` that says 0 rounds, that the type-check was clean, that repair widens failures from compiler diagnostics only, and that 3 check findings are left for the polish loop or by hand
-    And the exit code is still 1
-
-  Scenario: type errors left and no fix applied
-    Given the repair stage ran 0 rounds and 2 type errors remain
-    When upgrade runs
-    Then upgrade.json notes hold a `repair:` line that says 0 rounds and 2 type errors remain with no repair applicable
-    And the exit code is still 3
-
-  Scenario: repair did its work (no note)
-    Given the repair stage ran 2 rounds and the project type-checks and the check is clean
-    When upgrade runs
-    Then upgrade.json notes hold no `repair:` line
-
-  Scenario: nothing to repair and nothing to check (no note)
-    Given the repair stage ran 0 rounds, the project type-checks and the check is clean
-    When upgrade runs
-    Then upgrade.json notes hold no `repair:` line and the exit code is 0
-
-Unit tests are generated from this BDD description.
-*/
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -83,26 +9,31 @@ import type { RepairResult } from '../src/repair.ts';
 import type { CheckResult } from '../src/types.ts';
 import { upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
-import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
+import {
+  FIXTURE_TSCONFIG,
+  realPorts,
+  writeTree,
+  PIPELINE_TEST_TIMEOUT_MS,
+} from './support/project.ts';
 
 const tops: string[] = [];
 
 afterAll(async () => {
-  await Promise.all(tops.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  await Promise.all(tops.splice(0).map(async (dir) => rm(dir, { recursive: true, force: true })));
 });
 
 const INLINE = [
   "import { airlock, op } from '@better-effect/core';",
-  'export const a = airlock({ classify: () => new Error("x"), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: () => new Error("y"), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: () => new Error("x"), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: () => new Error("y"), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
 const IMPORTING = [
   "import { airlock } from '@better-effect/core';",
   "import { UnknownFailure } from '../airlocks/unknown.ts';",
-  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("u"));',
-  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retry: false })(() => fetch("v"));',
+  'export const a = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("u"));',
+  'export const b = airlock({ classify: (cause) => new UnknownFailure({ cause }), retryOnError: false })(() => fetch("v"));',
   '',
 ].join('\n');
 
@@ -189,24 +120,27 @@ interface Choices {
 
 function stages(choices: Choices): Partial<UpgradeStages> {
   return {
-    codemod: () => Promise.resolve(choices.codemod ?? TRY_PROMISE()),
-    compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
+    codemod: async () => Promise.resolve(choices.codemod ?? TRY_PROMISE()),
+    compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-    applyDependencies: (_project, plan) =>
+    applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,
         installCode: undefined,
         installOutput: '',
         exitCode: 0,
       }),
-    repair: () => Promise.resolve(choices.repair ?? repairOf(0, 0)),
-    check: () => Promise.resolve(checkWith(choices.findings ?? 0)),
+    repair: async () => Promise.resolve(choices.repair ?? repairOf(0, 0)),
+    check: async () => Promise.resolve(checkWith(choices.findings ?? 0)),
   };
 }
 
 const PORTS: Ports = {
   ...realPorts,
-  git: { isClean: () => Promise.resolve(true), headSha: () => Promise.resolve('abc1234') },
+  git: {
+    isClean: async () => Promise.resolve(true),
+    headSha: async () => Promise.resolve('abc1234'),
+  },
   clock: { nowMs: () => 1_000 },
 };
 
@@ -217,6 +151,51 @@ interface ReportView {
   summary: { byTarget: Record<string, number> };
   generated: { airlocks: string[]; helpers: string[] };
   files: { sites: SiteView[] }[];
+}
+
+function field(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function stringsOf(value: unknown): string[] {
+  return listOf(value).filter((item): item is string => typeof item === 'string');
+}
+
+function countsOf(value: unknown): Record<string, number> {
+  const entries = typeof value === 'object' && value !== null ? Object.entries(value) : [];
+  return Object.fromEntries(
+    entries.flatMap(([key, count]): [string, number][] =>
+      typeof count === 'number' ? [[key, count]] : [],
+    ),
+  );
+}
+
+function siteOf(value: unknown): SiteView {
+  const kind = field(field(value, 'to'), 'kind');
+  const module = field(field(value, 'to'), 'module');
+  return {
+    to: {
+      kind: typeof kind === 'string' ? kind : '',
+      ...(typeof module === 'string' ? { module } : {}),
+    },
+  };
+}
+
+function viewOf(value: unknown): ReportView {
+  return {
+    summary: { byTarget: countsOf(field(field(value, 'summary'), 'byTarget')) },
+    generated: {
+      airlocks: stringsOf(field(field(value, 'generated'), 'airlocks')),
+      helpers: stringsOf(field(field(value, 'generated'), 'helpers')),
+    },
+    files: listOf(field(value, 'files')).map((file) => ({
+      sites: listOf(field(file, 'sites')).map(siteOf),
+    })),
+  };
 }
 
 interface Outcome {
@@ -232,7 +211,6 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -241,41 +219,43 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     stages: stages(choices),
   };
   const code = await upgrade(options, PORTS);
-  const read = (name: string): Promise<string> => readFile(join(dir, 'be-migration', name), 'utf8');
-  const record = JSON.parse(await read('upgrade.json')) as { notes: string[] };
+  const read = async (name: string): Promise<string> =>
+    readFile(join(dir, 'be-migration', name), 'utf8');
+  const record: unknown = JSON.parse(await read('upgrade.json'));
+  const report: unknown = JSON.parse(await read('report.json'));
   return {
     code,
     dir,
-    report: JSON.parse(await read('report.json')) as ReportView,
+    report: viewOf(report),
     markdown: await read('report.md'),
-    notes: record.notes,
+    notes: stringsOf(field(record, 'notes')),
   };
 }
 
-const exists = (dir: string, path: string): Promise<boolean> =>
-  stat(join(dir, path)).then(
-    () => true,
-    () => false,
-  );
+const exists = (dir: string, path: string): boolean => existsSync(join(dir, path));
 
 const sitesOf = (outcome: Outcome): SiteView[] => outcome.report.files.flatMap((f) => f.sites);
 
 describe('rule 1: a site is reported as generated only when its module was generated', () => {
-  it('[T-1599] tryPromise sites with an inline classifier are not reported as generated', async () => {
-    const out = await run(await project(INLINE));
-    expect(sitesOf(out).map((s) => s.to.kind)).toEqual(['better-effect', 'better-effect']);
-    expect(out.report.summary.byTarget['generated']).toBe(0);
-    expect(out.report.generated.airlocks).toEqual([]);
-    expect(await exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
-    expect(out.markdown).toContain('generated 0');
-    expect(out.markdown).toContain('Airlocks: -');
-  });
+  it(
+    '[T-1599] tryPromise sites with an inline classifier are not reported as generated',
+    async () => {
+      const out = await run(await project(INLINE));
+      expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
+      expect(out.report.summary.byTarget['generated']).toBe(0);
+      expect(out.report.generated.airlocks).toStrictEqual([]);
+      expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
+      expect(out.markdown).toContain('generated 0');
+      expect(out.markdown).toContain('Airlocks: -');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1599] a module a migrated file imports is generated, listed and counted', async () => {
     const out = await run(await project(IMPORTING));
-    expect(await exists(out.dir, 'airlocks/unknown.ts')).toBe(true);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
-    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toEqual([
+    expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(true);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
+    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toStrictEqual([
       ['generated', 'airlocks/unknown.ts'],
       ['generated', 'airlocks/unknown.ts'],
     ]);
@@ -290,7 +270,7 @@ describe('rule 1: a site is reported as generated only when its module was gener
       const listed = [...out.report.generated.airlocks, ...out.report.generated.helpers];
       const generated = sitesOf(out).filter((s) => s.to.kind === 'generated');
       for (const site of generated) expect(listed).toContain(site.to.module);
-      for (const path of listed) expect(await exists(out.dir, path)).toBe(true);
+      for (const path of listed) expect(exists(out.dir, path)).toBe(true);
       expect(out.report.summary.byTarget['generated']).toBe(generated.length);
     }
   });
@@ -299,7 +279,7 @@ describe('rule 1: a site is reported as generated only when its module was gener
     const dir = await project(IMPORTING, { 'airlocks/unknown.ts': PRESENT });
     const out = await run(dir);
     expect(await readFile(join(dir, 'airlocks/unknown.ts'), 'utf8')).toBe(PRESENT);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
     expect(sitesOf(out).every((s) => s.to.kind === 'generated')).toBe(true);
   });
 
@@ -307,7 +287,7 @@ describe('rule 1: a site is reported as generated only when its module was gener
     const out = await run(await project(INLINE), {
       codemod: codemodOf(draft(2, 'Effect.runPromise', 'migrate-run')),
     });
-    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toEqual([
+    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toStrictEqual([
       ['better-effect', '@better-effect/core'],
     ]);
   });
@@ -340,12 +320,12 @@ describe('rule 2: when repair runs no round, the run says why', () => {
 
   it('[T-1599] repair did its work: no note', async () => {
     const out = await run(await project(INLINE), { repair: repairOf(2, 0), findings: 0 });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
   });
 
   it('[T-1599] nothing to repair and nothing to check: no note', async () => {
     const out = await run(await project(INLINE), { repair: repairOf(0, 0), findings: 0 });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
     expect(out.code).toBe(0);
   });
 });

@@ -1,30 +1,9 @@
-/*
-Feature: Generated names
-  As a migration rule author
-  I want deterministic dependency keys and safe new names
-  So that generated code is stable and never shadows or collides with existing names
-
-  Scenario: dependency keys are lower camel case
-    Given the class names RouterConfig, SQSClient, A and URLBuilder
-    Then the keys are routerConfig, sqsClient, a and urlBuilder
-
-  Scenario: edge class names
-    Given an empty name, an all-caps name and a name with digits
-    Then the keys are still deterministic and never throw
-
-  Scenario: name collisions
-    Given a name declared in the same scope, an enclosing scope, or imported
-    Then canIntroduceName is false
-    And it is true for a name that is free in every enclosing scope
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import { canIntroduceName, depKey } from '../../src/kit/names.ts';
 import { nodeOf, parse } from '../support/parse.ts';
 
 describe('depKey', () => {
-  const table: ReadonlyArray<readonly [string, string]> = [
+  const table: readonly (readonly [string, string])[] = [
     ['RouterConfig', 'routerConfig'],
     ['SQSClient', 'sqsClient'],
     ['A', 'a'],

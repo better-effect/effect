@@ -1,40 +1,3 @@
-/*
-Feature: the multi-pass codemod is stable when an op's context members were renamed or aliased (T-1402)
-  As the migration CLI
-  I want rules that write `use(...)` into an existing op body to read the member's local name
-  So that a nested op whose context migrate-gen renamed to `use2` (T-1391) still gets its catchCause, resource and fork rewrites, and the result type-checks
-
-  Background:
-    Given a real project with the workspace packages linked
-    And one source file with an outer generator and a nested generator that both read the clock; the nested one acquires a resource, runs an op and returns a catchCause recovery
-    And in the same file an already migrated op whose context is destructured under aliases (`{ use: step, fail: stop }`) and that still holds an `Effect.acquireRelease` and a returned `Effect.catchCause` that fails
-    And the real lint plugin with every migrate rule
-
-  @T-1402
-  Scenario: the nested op's rewrites are written through its renamed members (valid)
-    When the codemod runs to a fixed point
-    Then there is no error, the nested op reads its context as `use: use2`, no `Effect.catchCause` or `Effect.acquireRelease` is left, the nested body calls `use2(` for resource and settle, and the aliased op calls `step(` for resource and settle and `stop(` for its failure
-
-  @T-1402
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1402
-  Scenario: the migrated file type-checks (valid)
-    Given the file after both runs
-    When tsc checks the project
-    Then it reports nothing
-
-  @T-1402
-  Scenario: the outer op's own members stay `use` and are not renamed by the nested rewrites (exceptional)
-    Given the same file
-    When the codemod runs
-    Then the outer body still calls `use(` for its own statements, no rewrite wrote `use(` into the nested body or into the aliased op
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -45,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -123,12 +87,11 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
-/** Text of the exported op `name`: from its declaration to the next top-level export (or the end). */
 function exportText(text: string, name: string): string {
   const from = text.indexOf(`export const ${name} =`);
   const next = text.indexOf('\nexport ', from + 1);
@@ -136,20 +99,24 @@ function exportText(text: string, name: string): string {
 }
 
 describe('codemod over ops whose context members are renamed or aliased', () => {
-  it("[T-1402] the nested op's rewrites are written through its renamed members (valid)", async () => {
-    const { errors, first } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('Effect.catchCause');
-    expect(first).not.toContain('Effect.acquireRelease');
-    const outer = exportText(first, 'outer');
-    expect(outer).toContain('{ use: use2,');
-    expect(outer).toContain('await use2(resource(open,');
-    expect(outer).toContain('await use2(settle(write))');
-    const aliased = exportText(first, 'aliased');
-    expect(aliased).toContain('await step(resource(open,');
-    expect(aliased).toContain('await step(settle(write))');
-    expect(aliased).toContain('return stop(new Boom())');
-  });
+  it(
+    "[T-1402] the nested op's rewrites are written through its renamed members (valid)",
+    async () => {
+      const { errors, first } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('Effect.catchCause');
+      expect(first).not.toContain('Effect.acquireRelease');
+      const outer = exportText(first, 'outer');
+      expect(outer).toContain('{ use: use2,');
+      expect(outer).toContain('await use2(resource(open,');
+      expect(outer).toContain('await use2(settle(write))');
+      const aliased = exportText(first, 'aliased');
+      expect(aliased).toContain('await step(resource(open,');
+      expect(aliased).toContain('await step(settle(write))');
+      expect(aliased).toContain('return stop(new Boom())');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1402] a second run changes nothing (idempotent)', async () => {
     const { first, second } = await migrated();

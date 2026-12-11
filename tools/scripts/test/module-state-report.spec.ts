@@ -1,62 +1,32 @@
-/*
-Feature: tools/scripts/module-state-report, the module state report (QG-04.2, owner decision Q24)
-
-  `pnpm nx run tools:module-state` runs the rule `local/no-module-state` over our packages and lists every finding. It is a report: findings never make it fail, and `pnpm check` does not run it. The script takes `--root <folder>`, which defaults to the current folder.
-
-  It lints every `.ts` file below the `src` folder of a package under `packages`, except spec files (`.spec.ts`), declaration files (`.d.ts`) and everything below a `test` folder.
-  A finding is a message of `local/no-module-state` only. A message about anything else, such as a disable comment that names a rule the report does not load, or an unused disable comment, is not printed and not counted.
-  It prints one line per finding as `<path>:<line>:<column> <messageId> <message>`, with the path relative to the root with `/` separators, sorted by path, then line, then column. Then it prints `<package>: <count>` for each package folder that has findings, sorted by name, and last `total: <count>`. It exits 0, with or without findings.
-  When no file matches, or a file does not parse, it exits 2 and prints the reason on stderr, naming the pattern it searched or the file.
-
-  Scenario: [MR-01] findings in two packages are listed and counted
-    Given the fixture tree `tools/fixtures/module-state/findings`, with three findings in package `alpha`, two in `beta`, and a spec file, a file below `src/test` and a declaration file that would each be reported if linted
-    And one line of `alpha` under a disable comment for the rule, and one under a disable comment for a rule the report does not load
-    When the script runs from the workspace root with that folder as `--root`, and again in that folder without any argument
-    Then each run exits 0 and prints exactly the five finding lines, then `alpha: 3`, `beta: 2` and `total: 5`
-    And every finding message contains "Fix:"
-
-  Scenario: [MR-02] a clean tree, with the root taken from the current folder
-    Given the fixture tree `tools/fixtures/module-state/clean`, which holds a disable comment for the rule that silences nothing
-    When the script runs in that folder without any argument, as the Nx target runs it in the workspace root
-    Then it prints exactly `total: 0` and exits 0
-
-  Scenario: [MR-03] a tree where nothing matches is not a clean run (exceptional)
-    Given an empty temporary folder
-    When the script runs with that folder as `--root`
-    Then it exits 2 and stderr names the searched pattern
-
-  Scenario: [MR-04] a file that does not parse is not a clean run (exceptional)
-    Given a temporary tree with one package whose `src/broken.ts` does not parse
-    When the script runs with that folder as `--root`
-    Then it exits 2 and stderr names `broken.ts`
-
-  Scenario: [MR-05] the report has an Nx target
-    Given `tools/project.json`
-    Then its target `module-state` runs `node tools/scripts/module-state-report.ts` without cache
-
-  Scenario: [MR-06] [regression] the rule is on report only
-    Given the `check` script of `package.json` and the root configs `.oxlintrc.json`, `eslint.config.ts` and `rslint.config.ts`
-    Then the `check` script does not run `module-state`
-    And no root config names `no-module-state`
-
-Unit tests are generated from this BDD description.
-*/
-
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 
-// the `tools` test target runs in `tools/`, so every path starts at the workspace root
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
-const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
+const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
-/** Path, position and id of every finding of the fixture tree `findings`, in report order. */
+const LITERAL_MESSAGE =
+  'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const REGEX_MESSAGE =
+  'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const ERROR_BASE_MESSAGE =
+  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const LET_MESSAGE =
+  'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope';
+const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
+const LITERAL_BASE =
+  'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too';
+const FIRST = 'packages/alpha/src/one.ts';
+const SECOND = 'packages/beta/src/two.ts';
+const SPEC = 'packages/alpha/src/one.spec.ts';
 const EXPECTED: readonly string[] = [
   `${ALPHA}:1:5 moduleLet`,
   `${ALPHA}:2:25 unfrozenLiteral`,
@@ -73,15 +43,25 @@ interface Run {
 
 const tempDirs: string[] = [];
 
-function runScript(args: readonly string[], cwd: string): Run {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], {
-    cwd,
-    encoding: 'utf8',
-  });
+function runScript(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Run {
+  const childEnv = { ...env };
+  if (childEnv['FORCE_COLOR']) delete childEnv['NO_COLOR'];
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [SOURCE_CONDITION, SCRIPT, ...args],
+    {
+      cwd,
+      encoding: 'utf8',
+      env: childEnv,
+    },
+  );
   return { status, stdout, stderr };
 }
 
-/** Runs the report on `root`, named with `--root`, from the workspace root. */
 function report(root: string): Run {
   return runScript(['--root', root], WORKSPACE);
 }
@@ -101,6 +81,15 @@ function temporaryTree(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
+function bytesOf(
+  root: string,
+  files: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.keys(files).map((file) => [file, readFileSync(path.join(root, file), 'utf8')]),
+  );
+}
+
 function read(file: string): string {
   return readFileSync(path.join(WORKSPACE, file), 'utf8');
 }
@@ -109,7 +98,6 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
 
-/** The value below the given keys of a JSON file, or undefined. */
 function jsonValue(file: string, ...keys: readonly string[]): unknown {
   let value: unknown = JSON.parse(read(file));
   for (const key of keys) value = isRecord(value) ? value[key] : undefined;
@@ -123,21 +111,20 @@ afterEach(() => {
 describe('module-state-report', () => {
   it('[MR-01] findings in two packages are listed and counted', () => {
     const root = path.join(FIXTURES, 'findings');
-    // the Nx target passes no argument, so the default must scan the current folder
     for (const result of [report(root), runScript([], root)]) {
       expect(result.status, result.stderr).toBe(0);
       const lines = linesOf(result.stdout);
       const findings = lines.slice(0, -3);
-      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(EXPECTED);
+      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toStrictEqual(EXPECTED);
       for (const finding of findings) expect(finding).toContain('Fix:');
-      expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+      expect(lines.slice(-3)).toStrictEqual(['alpha: 3', 'beta: 2', 'total: 5']);
     }
   });
 
   it('[MR-02] a clean tree, with the root taken from the current folder', () => {
     const result = runScript([], path.join(FIXTURES, 'clean'));
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout)).toEqual(['total: 0']);
+    expect(linesOf(result.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-03] a tree where nothing matches is not a clean run (exceptional)', () => {
@@ -158,15 +145,224 @@ describe('module-state-report', () => {
     const target = jsonValue('tools/project.json', 'targets', 'module-state');
     expect(target).toMatchObject({
       cache: false,
-      options: { command: 'node tools/scripts/module-state-report.ts' },
+      options: {
+        command: `node ${SOURCE_CONDITION} tools/scripts/module-state-report.ts`,
+      },
     });
   });
 
   it('[MR-06] [regression] the rule is on report only', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
-    expect(check).toEqual(expect.any(String));
+    expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');
     for (const config of ROOT_CONFIGS)
       expect(read(config), config).not.toContain('no-module-state');
+  });
+
+  it('[MR-07] [regression] an unknown option is not a clean run (invalid)', () => {
+    const result = runScript(['--bogus'], WORKSPACE);
+    expect(result.status, result.stderr).toBe(2);
+    expect(result.stderr).toContain("Unknown option '--bogus'");
+    expect(result.stdout).not.toContain('total:');
+  });
+
+  it('[MR-08] [regression] --root without a value is not a clean run (invalid)', () => {
+    const result = runScript(['--root'], WORKSPACE);
+    expect(result.status, result.stderr).toBe(2);
+    expect(result.stderr).toContain("Option '--root <value>' argument missing");
+    expect(result.stdout).not.toContain('total:');
+  });
+
+  it('[MR-09] --fix with named files rewrites only those files and reports what remains of them', () => {
+    const files = {
+      [FIRST]:
+        "export const NAMES = ['a', 'b'];\n// eslint-disable-next-line no-console -- reason\nconsole.log(NAMES);\nexport const WORD = /a+/u;\nexport const STATEFUL = /a+/g;\n",
+      [SECOND]: 'export const LIMITS = { max: 3 };\n',
+      'packages/gamma/src/three.ts': 'export const OTHER = [1];\n',
+    };
+    const root = temporaryTree(files);
+    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe('');
+    const lines = linesOf(result.stdout);
+    expect(lines.slice(0, 2)).toStrictEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`]);
+    expect(lines.slice(2, -2)).toHaveLength(1);
+    expect(lines[2]).toMatch(new RegExp(`^${FIRST}:5:25 statefulRegex .*Fix: `, 'u'));
+    expect(lines.slice(-2)).toStrictEqual(['alpha: 1', 'total: 1']);
+    expect(bytesOf(root, files)).toStrictEqual({
+      ...files,
+      [FIRST]:
+        "export const NAMES = Object.freeze(['a', 'b']);\n// eslint-disable-next-line no-console -- reason\nconsole.log(NAMES);\nexport const WORD = Object.freeze(/a+/u);\nexport const STATEFUL = /a+/g;\n",
+      [SECOND]: 'export const LIMITS = Object.freeze({ max: 3 });\n',
+    });
+  });
+
+  it('[MR-10] --fix without files fixes every file the report reads, leaves spec files, and a second run fixes nothing', () => {
+    const files = {
+      [FIRST]: "export const NAMES = ['a', 'b'];\n",
+      [SECOND]: 'export const LIMITS = { max: 3 };\n',
+      [SPEC]: 'export const SAMPLE = [1];\n',
+    };
+    const root = temporaryTree(files);
+    const first = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(first.status, first.stderr).toBe(0);
+    expect(linesOf(first.stdout)).toStrictEqual([
+      `fixed: ${FIRST}`,
+      `fixed: ${SECOND}`,
+      'total: 0',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual({
+      [FIRST]: "export const NAMES = Object.freeze(['a', 'b']);\n",
+      [SECOND]: 'export const LIMITS = Object.freeze({ max: 3 });\n',
+      [SPEC]: files[SPEC],
+    });
+    const second = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(second.status, second.stderr).toBe(0);
+    expect(linesOf(second.stdout)).toStrictEqual(['total: 0']);
+  });
+
+  it('[MR-11] --fix with a file the report does not read, or files without --fix, exits 2 and writes nothing (invalid)', () => {
+    const files = {
+      [FIRST]: "export const NAMES = ['a', 'b'];\n",
+      [SECOND]: 'export const LIMITS = { max: 3 };\n',
+      [SPEC]: 'export const SAMPLE = [1];\n',
+      'packages/alpha/src/script.js': 'export const SCRIPT = [1];\n',
+      'tools/outside.ts': 'export const OUTSIDE = [1];\n',
+      'packages/alpha/src/broken.ts': 'const = ;\n',
+    };
+    const refused: readonly string[] = [
+      'packages/alpha/src',
+      'packages/alpha/src/*.ts',
+      SPEC,
+      'packages/alpha/src/script.js',
+      'tools/outside.ts',
+      'packages/alpha/src/missing.ts',
+      'packages/alpha/src/broken.ts',
+    ];
+    for (const argument of refused) {
+      const root = temporaryTree(files);
+      const result = runScript(['--root', root, '--fix', FIRST, argument, SECOND], WORKSPACE);
+      expect(result.status, `${argument}: ${result.stderr}`).toBe(2);
+      expect(result.stderr, argument).toContain(
+        argument.includes('broken') ? 'broken.ts' : argument,
+      );
+      expect(result.stdout, argument).not.toMatch(/^(fixed:|total:)/mu);
+      expect(bytesOf(root, files), argument).toStrictEqual(files);
+    }
+    const root = temporaryTree(files);
+    const withoutFix = runScript(['--root', root, FIRST], WORKSPACE);
+    expect(withoutFix.status, withoutFix.stderr).toBe(2);
+    expect(withoutFix.stderr).toContain('files are taken only with --fix');
+    expect(withoutFix.stdout).not.toMatch(/^(fixed:|total:)/mu);
+    expect(bytesOf(root, files)).toStrictEqual(files);
+  });
+
+  it('[MR-11] a file whose name looks like a pattern is taken as the name it spells', () => {
+    const bracketed = 'packages/alpha/src/[id].ts';
+    const lookalike = 'packages/alpha/src/i.ts';
+    const files = {
+      [bracketed]: "export const NAMES = ['a'];\n",
+      [lookalike]: "export const OTHER = ['b'];\n",
+    };
+    const root = temporaryTree(files);
+    const result = runScript(['--root', root, '--fix', bracketed], WORKSPACE);
+    expect(result.status, result.stderr).toBe(0);
+    expect(linesOf(result.stdout).slice(0, 1)).toStrictEqual([`fixed: ${bracketed}`]);
+    expect(bytesOf(root, files)).toStrictEqual({
+      ...files,
+      [bracketed]: "export const NAMES = Object.freeze(['a']);\n",
+    });
+  });
+
+  it('[MR-12] the ordinary report shows the full message text with the command, and writes nothing', () => {
+    const files = {
+      [FIRST]:
+        "export const NAMES = ['a', 'b'];\nexport const WORD = /a+/u;\nexport let depth = 0;\n",
+    };
+    const root = temporaryTree(files);
+    const result = runScript(['--root', root], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(linesOf(result.stdout)).toStrictEqual([
+      `${FIRST}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
+      `${FIRST}:2:21 unfrozenRegex ${REGEX_MESSAGE}`,
+      `${FIRST}:3:12 moduleLet ${LET_MESSAGE}`,
+      'alpha: 3',
+      'total: 3',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual(files);
+  });
+
+  it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
+    const files = { [FIRST]: "export const NAMES = ['a'];\nNAMES.push('b');\n" };
+    const root = temporaryTree(files);
+    for (const result of [
+      runScript(['--root', root], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+      runScript(['--root', root, '--fix'], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+    ]) {
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(linesOf(result.stdout)).toStrictEqual([
+        `${FIRST}:1:22 unfrozenLiteral ${LITERAL_BASE}${HAND_REPAIR}`,
+        'alpha: 1',
+        'total: 1',
+      ]);
+      expect(result.stdout).not.toContain('fixed:');
+      expect(bytesOf(root, files)).toStrictEqual(files);
+    }
+  });
+
+  it('[MR-14] an unfrozen NamedError base is reported with the command, and --fix writes the freeze', () => {
+    const files = {
+      [FIRST]:
+        "import { NamedError, type NamedErrorConstructor } from '@better-effect/kernel';\nconst ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');\nexport class ParseError extends ParseErrorBase<object> {}\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(linesOf(plain.stdout)).toStrictEqual([
+      `${FIRST}:2:61 unfrozenErrorBase ${ERROR_BASE_MESSAGE}`,
+      'alpha: 1',
+      'total: 1',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual(files);
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout)).toStrictEqual([`fixed: ${FIRST}`, 'total: 0']);
+    const [line] = (bytesOf(root, files)[FIRST] ?? '').split('\n').slice(1, 2);
+    expect(line).toMatch(/Object\.freeze\(NamedError\('ParseError'\)\);$/u);
+  });
+
+  it('[MR-15] [regression] an unresolved NamedError call is reported as opaqueValue, and --fix writes nothing', () => {
+    const files = {
+      [FIRST]: "import { NamedError } from './fake.ts';\nexport const Base = NamedError('Base');\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    const [finding] = linesOf(plain.stdout);
+    expect(finding).toMatch(new RegExp(`^${FIRST}:2:21 opaqueValue `, 'u'));
+    expect(finding).not.toContain('--fix');
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout).at(-1)).toBe('total: 1');
+    expect(fixed.stdout).not.toContain('fixed:');
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 });

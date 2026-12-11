@@ -1,23 +1,3 @@
-/*
-Feature: the op spec of a converted resource states the exact errors and deps of generic core combinators (T-1340)
-  Source: ai-plans/bdd/lint/migrate-query-generic-combinators.feature.md. The query of a call is an op type built from
-  the query of its inner op(s): `settle` has no failures; `timeout` adds `TimeoutLimitError`; `provide` drops the provided keys
-  from the deps; `all`/`race`/`any` over a literal union the failures and intersect the deps; `map`/`tap`/`shield`
-  keep the query of their op (nested too). Shapes the syntax cannot express fall back and keep their text. A callee is
-  a core combinator when it is bound to an import of `@better-effect/core` (alias or namespace member); a name bound
-  to anything else is an ordinary call; an unbound name keeps the by-name reading.
-
-  Scenario (valid): `ensuring(settle(x), cleanup)`, `timeout(x, 100)`, `provide(x, { a: 1 })`, `provide(x, extra)`,
-    `all([a, b])`, `all({ k: a })`, `race([a, b])`, `any([a, b])`, nested `map(timeout(x, 5), f)`, an aliased and a
-    namespace import of the combinator each get the exact spec.
-  Scenario (invalid): `recover(x, handlers)`, `timeout(x, 5, options)`, `provide(x, { ...rest })`,
-    `provide(x, { [k]: 1 })`, `all(ops)`, `all([])`, `race([...xs])`: `fallbackResourceShape`, text unchanged.
-  Scenario (exceptional): `settle()` and `all([() => 1])`: `fallbackResourceShape`; a user function named `map`
-    (own declaration or import from another module) gets `ReturnType<typeof map>`.
-
-Unit tests are generated from this BDD description.
-*/
-
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -26,15 +6,12 @@ import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 const EFFECT = "import { Effect } from 'effect';";
 
-/** An op type with the given errors and deps, the way the query of a combinator call spells it. */
 const opOf = (errors: string, deps: string): string => `Op<unknown, ${errors}, ${deps}>`;
 
-/** `Effect.ensuring(<expr>, cleanup)` under the given import lines. */
 function source(expr: string, imports: readonly string[] = [EFFECT]): string {
   return lines(...imports, `Effect.ensuring(${expr}, cleanup);`);
 }
 
-/** The block the rule writes for `source(expr, imports)` when the operand has the op type `query`. */
 function converted(expr: string, query: string, imports: readonly string[] = [EFFECT]): string {
   return lines(
     ...imports,

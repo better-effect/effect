@@ -54,7 +54,7 @@ Feature: the committed API map is the generated one
   Scenario: [MC-06] [regression] check on a root without specs fails and creates nothing (exceptional)
     Given an empty root
     When check runs
-    Then it returns 2 with "docs/architecture/specs/api-sources not found"
+    Then it returns 2 with "docs/specs/api-sources not found"
     And nothing is created
 
   Scenario: [MC-07] the pages committed in the repository are the generated ones (valid)

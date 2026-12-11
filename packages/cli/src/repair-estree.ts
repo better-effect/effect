@@ -1,22 +1,54 @@
-import ts from 'typescript';
+import {
+  SyntaxKind,
+  createCompilerHost,
+  createProgram,
+  isArrayLiteralExpression,
+  isArrowFunction,
+  isBlock,
+  isCallExpression,
+  isComputedPropertyName,
+  isElementAccessExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isImportSpecifier,
+  isNamedImports,
+  isNamespaceImport,
+  isNumericLiteral,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isSpreadElement,
+  isStringLiteral,
+} from 'typescript';
+import type {
+  CallExpression,
+  CompilerHost,
+  CompilerOptions,
+  ElementAccessExpression,
+  Expression,
+  NamedImportBindings,
+  Node,
+  ObjectLiteralElementLike,
+  PropertyAccessExpression,
+  PropertyName,
+  SourceFile,
+  Statement,
+  TypeChecker,
+} from 'typescript';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 import type { CoreCallee, NodeRecord, TextOf } from '@better-effect/lint';
 
-/**
- * A TypeScript expression seen in the ESTree shape that the lint query helpers (`callSpecOf`) read, so repair asks the
- * same question the migrate rules ask instead of spelling its own query. Only the shapes those helpers read are
- * converted (calls, paths, array and object literals, arrows); anything else becomes an `Unsupported` node, for which
- * the helpers answer `undefined`.
- */
 export interface EstreeView {
   readonly node: NodeRecord;
-  /** Source text of a converted node (type arguments included), read from the TypeScript node it came from. */
   readonly text: TextOf;
 }
 
-type Convert = (node: ts.Node) => NodeRecord;
+type Convert = (node: Node) => NodeRecord;
 
-/** One converter: the ESTree record for `node`, or `undefined` when `node` is not its kind. */
-type Converter = (node: ts.Node, convert: Convert) => NodeRecord | undefined;
+type Converter = (node: Node, convert: Convert) => NodeRecord | undefined;
 
 const CORE_SOURCES: ReadonlySet<string> = new Set(['@better-effect/core', '@better-effect/kit']);
 
@@ -24,33 +56,27 @@ function unsupported(): NodeRecord {
   return { type: 'Unsupported' };
 }
 
-function isRecord(value: unknown): value is NodeRecord {
-  return typeof value === 'object' && value !== null;
+function keyOf(name: PropertyName, convert: Convert): NodeRecord {
+  if (isIdentifier(name)) return { type: 'Identifier', name: name.text };
+  if (isStringLiteral(name)) return { type: 'Literal', value: name.text };
+  if (isNumericLiteral(name)) return { type: 'Literal', value: Number(name.text) };
+  return isComputedPropertyName(name) ? convert(name.expression) : unsupported();
 }
 
-/** ESTree key of an object member name: an identifier, a literal or the expression of a computed name. */
-function keyOf(name: ts.PropertyName, convert: Convert): NodeRecord {
-  if (ts.isIdentifier(name)) return { type: 'Identifier', name: name.text };
-  if (ts.isStringLiteral(name)) return { type: 'Literal', value: name.text };
-  if (ts.isNumericLiteral(name)) return { type: 'Literal', value: Number(name.text) };
-  return ts.isComputedPropertyName(name) ? convert(name.expression) : unsupported();
-}
-
-/** `Property` record of an object literal member that has a name; spreads become `SpreadElement`. */
-function propertyOf(node: ts.ObjectLiteralElementLike, convert: Convert): NodeRecord {
-  if (ts.isSpreadAssignment(node)) return { type: 'SpreadElement' };
+function propertyNode(node: ObjectLiteralElementLike, convert: Convert): NodeRecord {
+  if (isSpreadAssignment(node)) return { type: 'SpreadElement' };
   const name = node.name;
-  const value = ts.isPropertyAssignment(node) ? convert(node.initializer) : unsupported();
+  const value = isPropertyAssignment(node) ? convert(node.initializer) : unsupported();
   return {
     type: 'Property',
-    computed: ts.isComputedPropertyName(name),
-    shorthand: ts.isShorthandPropertyAssignment(node),
+    computed: isComputedPropertyName(name),
+    shorthand: isShorthandPropertyAssignment(node),
     key: keyOf(name, convert),
-    value: ts.isShorthandPropertyAssignment(node) ? keyOf(name, convert) : value,
+    value: isShorthandPropertyAssignment(node) ? keyOf(name, convert) : value,
   };
 }
 
-function callOf(node: ts.CallExpression, convert: Convert): NodeRecord {
+function callOf(node: CallExpression, convert: Convert): NodeRecord {
   if (node.questionDotToken !== undefined) return unsupported();
   const params = node.typeArguments?.map(convert);
   return {
@@ -62,11 +88,11 @@ function callOf(node: ts.CallExpression, convert: Convert): NodeRecord {
 }
 
 function memberOf(
-  node: ts.PropertyAccessExpression | ts.ElementAccessExpression,
+  node: PropertyAccessExpression | ElementAccessExpression,
   convert: Convert,
 ): NodeRecord {
   if (node.questionDotToken !== undefined) return unsupported();
-  const computed = ts.isElementAccessExpression(node);
+  const computed = isElementAccessExpression(node);
   return {
     type: 'MemberExpression',
     computed,
@@ -75,85 +101,87 @@ function memberOf(
   };
 }
 
-const CONVERTERS: readonly Converter[] = [
-  (node) => (ts.isIdentifier(node) ? { type: 'Identifier', name: node.text } : undefined),
-  (node, convert) => (ts.isParenthesizedExpression(node) ? convert(node.expression) : undefined),
-  (node, convert) => (ts.isCallExpression(node) ? callOf(node, convert) : undefined),
+const CONVERTERS: readonly Converter[] = Object.freeze([
+  (node) => (isIdentifier(node) ? { type: 'Identifier', name: node.text } : undefined),
+  (node, convert) => (isParenthesizedExpression(node) ? convert(node.expression) : undefined),
+  (node, convert) => (isCallExpression(node) ? callOf(node, convert) : undefined),
   (node, convert) =>
-    ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
+    isPropertyAccessExpression(node) || isElementAccessExpression(node)
       ? memberOf(node, convert)
       : undefined,
   (node, convert) =>
-    ts.isArrayLiteralExpression(node)
+    isArrayLiteralExpression(node)
       ? { type: 'ArrayExpression', elements: node.elements.map(convert) }
       : undefined,
-  (node) => (ts.isSpreadElement(node) ? { type: 'SpreadElement' } : undefined),
+  (node) => (isSpreadElement(node) ? { type: 'SpreadElement' } : undefined),
   (node, convert) =>
-    ts.isObjectLiteralExpression(node)
+    isObjectLiteralExpression(node)
       ? {
           type: 'ObjectExpression',
-          properties: node.properties.map((member) => propertyOf(member, convert)),
+          properties: node.properties.map((member) => propertyNode(member, convert)),
         }
       : undefined,
   (node, convert) =>
-    ts.isArrowFunction(node)
+    isArrowFunction(node)
       ? {
           type: 'ArrowFunctionExpression',
-          body: ts.isBlock(node.body) ? { type: 'BlockStatement' } : convert(node.body),
+          body: isBlock(node.body) ? { type: 'BlockStatement' } : convert(node.body),
         }
       : undefined,
-];
+]);
 
-/**
- * The TypeScript node each record came from. One table for every view, so the resolver can ask where a callee stands
- * (its use site) and `text` can read its source; the first node recorded for a record wins (parentheses unwrap).
- */
-const ORIGINS = new WeakMap<NodeRecord, ts.Node>();
+const ORIGIN: unique symbol = Symbol.for('@better-effect/cli/repair-origin');
 
-/** A node the parser made up for a token it did not find (`use(f.)` lacks the name): zero width at a real position. */
-function isMissing(node: ts.Node): boolean {
-  return node.pos >= 0 && node.pos === node.end && node.kind !== ts.SyntaxKind.EndOfFileToken;
+interface Origin {
+  readonly [ORIGIN]?: Node;
 }
 
-/** The ESTree view of `root`, an expression of `file`. */
-export function estreeView(root: ts.Expression, file: ts.SourceFile): EstreeView {
+function hasOrigin(record: NodeRecord): record is NodeRecord & Origin {
+  return Object.hasOwn(record, ORIGIN);
+}
+
+function originOf(record: NodeRecord): Node | undefined {
+  return hasOrigin(record) ? record[ORIGIN] : undefined;
+}
+
+function isMissing(node: Node): boolean {
+  return node.pos >= 0 && node.pos === node.end && node.kind !== SyntaxKind.EndOfFileToken;
+}
+
+export function estreeView(root: Expression, file: SourceFile): EstreeView {
   const convert: Convert = (node) => {
     let record: NodeRecord | undefined = isMissing(node) ? unsupported() : undefined;
     for (const converter of CONVERTERS) {
       record ??= converter(node, convert);
     }
     const found = record ?? unsupported();
-    if (!ORIGINS.has(found)) ORIGINS.set(found, node);
+    if (originOf(found) === undefined) Object.defineProperty(found, ORIGIN, { value: node });
     return found;
   };
-  return { node: convert(root), text: (node) => ORIGINS.get(node)?.getText(file) ?? '' };
+  return { node: convert(root), text: (node) => originOf(node)?.getText(file) ?? '' };
 }
 
-/** Value names a file imports from core: named imports by local name (alias aware) and namespace imports. */
 interface CoreBindings {
   readonly names: ReadonlyMap<string, string>;
   readonly namespaces: ReadonlySet<string>;
 }
 
-/** The value bindings of a core import statement (a type-only import has none). */
-function coreBindingsIn(statement: ts.Statement): ts.NamedImportBindings | undefined {
-  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+function coreBindingsIn(statement: Statement): NamedImportBindings | undefined {
+  if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
     return undefined;
   }
   const clause = statement.importClause;
   if (!CORE_SOURCES.has(statement.moduleSpecifier.text) || clause === undefined) return undefined;
-  return clause.phaseModifier === ts.SyntaxKind.TypeKeyword ? undefined : clause.namedBindings;
+  return clause.phaseModifier === SyntaxKind.TypeKeyword ? undefined : clause.namedBindings;
 }
 
-function coreBindingsOf(file: ts.SourceFile): CoreBindings {
+function coreBindingsOf(file: SourceFile): CoreBindings {
   const names = new Map<string, string>();
   const namespaces = new Set<string>();
   for (const statement of file.statements) {
     const bindings = coreBindingsIn(statement);
-    if (bindings !== undefined && ts.isNamespaceImport(bindings))
-      namespaces.add(bindings.name.text);
-    const specifiers =
-      bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+    if (bindings !== undefined && isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
+    const specifiers = bindings !== undefined && isNamedImports(bindings) ? bindings.elements : [];
     for (const specifier of specifiers.filter((element) => !element.isTypeOnly)) {
       names.set(specifier.name.text, (specifier.propertyName ?? specifier.name).text);
     }
@@ -161,46 +189,42 @@ function coreBindingsOf(file: ts.SourceFile): CoreBindings {
   return { names, namespaces };
 }
 
-/** A checker over `file` alone (no lib, no module resolution): enough to tell which declaration a name binds to. */
-function checkerOf(file: ts.SourceFile): ts.TypeChecker {
-  const options: ts.CompilerOptions = { noLib: true, noResolve: true, types: [] };
-  const host: ts.CompilerHost = { ...ts.createCompilerHost(options), getSourceFile: () => file };
-  return ts.createProgram([file.fileName], options, host).getTypeChecker();
+function checkerOf(file: SourceFile): TypeChecker {
+  const options: CompilerOptions = { noLib: true, noResolve: true, types: [] };
+  const host: CompilerHost = { ...createCompilerHost(options), getSourceFile: () => file };
+  return createProgram([file.fileName], options, host).getTypeChecker();
 }
 
-/**
- * True when an identifier record names the file's import binding where it stands: the checker symbol of its node is
- * declared by an import, not by a parameter or local that shadows it. A record with no node in `file` (built by hand)
- * has no use site and keeps the file-level answer.
- */
-function importBoundIn(file: ts.SourceFile): (record: NodeRecord) => boolean {
-  let checker: ts.TypeChecker | undefined;
+function importBoundIn(file: SourceFile): (record: NodeRecord) => boolean {
+  let checker: TypeChecker | undefined;
   return (record) => {
-    const node = ORIGINS.get(record);
-    if (node === undefined || node.getSourceFile() !== file) return true;
+    const node = originOf(record);
+    if (node?.getSourceFile() !== file) return true;
     checker ??= checkerOf(file);
     const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0];
     return (
       declaration !== undefined &&
-      (ts.isImportSpecifier(declaration) || ts.isNamespaceImport(declaration))
+      (isImportSpecifier(declaration) || isNamespaceImport(declaration))
     );
   };
 }
 
-/** The string `name` of an `Identifier` record, or undefined. */
 function identifierName(node: unknown): string | undefined {
-  if (!isRecord(node) || node['type'] !== 'Identifier') return undefined;
+  if (!isRecordOrArray(node) || node['type'] !== 'Identifier') return undefined;
   const name = node['name'];
   return typeof name === 'string' ? name : undefined;
 }
 
-/** `ns.member` with a plain property where `ns` is a core namespace: the `ns` record and the member (as lint reads it). */
 function namespaceMember(
   callee: NodeRecord,
   namespaces: ReadonlySet<string>,
 ): { readonly namespace: NodeRecord; readonly member: string } | undefined {
   const object = callee['object'];
-  if (callee['type'] !== 'MemberExpression' || callee['computed'] === true || !isRecord(object)) {
+  if (
+    callee['type'] !== 'MemberExpression' ||
+    callee['computed'] === true ||
+    !isRecordOrArray(object)
+  ) {
     return undefined;
   }
   const namespace = identifierName(object);
@@ -209,12 +233,7 @@ function namespaceMember(
   return namespaces.has(namespace) ? { namespace: object, member } : undefined;
 }
 
-/**
- * Resolves callees to core exports by their import binding (alias aware), at the callee's use site: `rescue` imported
- * as `recover as rescue` is `recover`, `core.all` with `import * as core` is `all`; a name the file declares itself,
- * imports from anywhere else, or that a parameter or local shadows where it is called, is no core export.
- */
-export function coreCalleeOfFile(file: ts.SourceFile): CoreCallee {
+export function coreCalleeOfFile(file: SourceFile): CoreCallee {
   const { names, namespaces } = coreBindingsOf(file);
   const importBound = importBoundIn(file);
   const identifier = (callee: NodeRecord): string | undefined => {
@@ -226,7 +245,7 @@ export function coreCalleeOfFile(file: ts.SourceFile): CoreCallee {
     return parts !== undefined && importBound(parts.namespace) ? parts.member : undefined;
   };
   return (callee) => {
-    if (!isRecord(callee)) return undefined;
+    if (!isRecordOrArray(callee)) return undefined;
     return callee['type'] === 'Identifier' ? identifier(callee) : member(callee);
   };
 }

@@ -1,18 +1,14 @@
-// Temporary repository roots for the `lint:api` specs (LA-01 to LA-09 and every later rule spec).
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { unreachable } from '@better-effect/core';
 
-/** One package of a fixture root. */
 export interface FixturePackage {
-  /** Files written into the package folder, by relative path, exactly as given. */
   readonly files: Readonly<Record<string, string>>;
-  /** Export map: subpath to a `./src/<file>.ts` source, or to a `.json` file kept as a plain string. */
   readonly exports?: Readonly<Record<string, string>>;
-  /** Keys of the export map that `publishConfig.exports` holds; every key when left out. */
   readonly publishExports?: readonly string[];
-  /** A whole `package.json` written as given, for private packages and broken export maps. */
   readonly packageJson?: Readonly<Record<string, unknown>>;
+  readonly fields?: Readonly<Record<string, unknown>>;
 }
 
 const BASE_CONFIG = path.resolve(import.meta.dirname, '../../../../tsconfig.base.json');
@@ -46,16 +42,14 @@ function workspaceShape(source: string): unknown {
 }
 
 function sourceOf(exportMap: Readonly<Record<string, string>>, subpath: string): string {
-  const source = exportMap[subpath];
-  if (source === undefined) throw new Error(`publishExports names "${subpath}", not in exports`);
-  return source;
+  return exportMap[subpath] ?? unreachable(`publishExports names "${subpath}", not in exports`);
 }
 
 function manifestOf(name: string, fixture: FixturePackage): Readonly<Record<string, unknown>> {
   if (fixture.packageJson !== undefined) return fixture.packageJson;
   const exportMap = fixture.exports ?? DEFAULT_EXPORTS;
   const published = fixture.publishExports ?? Object.keys(exportMap);
-  return {
+  const generated = {
     name: `@better-effect/${name}`,
     type: 'module',
     exports: Object.fromEntries(
@@ -67,6 +61,7 @@ function manifestOf(name: string, fixture: FixturePackage): Readonly<Record<stri
       ),
     },
   };
+  return { ...generated, ...fixture.fields };
 }
 
 function writeText(file: string, content: string): void {
@@ -82,7 +77,6 @@ function writePackage(root: string, name: string, fixture: FixturePackage): void
   }
 }
 
-/** A temporary root with the repository's `tsconfig.base.json`; a string package is its `src/index.ts`. */
 export function createFixtureRoot(
   packages: Readonly<Record<string, string | FixturePackage>>,
 ): string {
@@ -99,7 +93,6 @@ export function createFixtureRoot(
   return root;
 }
 
-/** Removes every root this module created. */
 export function removeFixtureRoots(): void {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 }

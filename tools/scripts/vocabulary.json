@@ -1,0 +1,555 @@
+{
+  "version": 1,
+  "g4Table": "pending",
+  "decisions": {
+    "DL-05": "Libraries are used directly; the outside meets us through optional airlocks in both directions.",
+    "DL-72": "The word adapter is banned in current docs and names; say airlock, recipe or integration.",
+    "DL-144": "Our error names never reuse a platform name; core's timeout failure is TimeoutLimitError.",
+    "Q51": "XError classes keep the name XError but never reuse a platform name (TimeoutLimitError, McpTimeoutError).",
+    "DL-153": "Keep asResult (ok or failure only); Effect's either migrates to asResult.",
+    "DL-156": "Retry naming: retryOnError for error conditions, retryIf for value conditions.",
+    "DL-166": "No ./types subpath: the helper types stay in the root entry @better-effect/core.",
+    "DL-168": "Unit-free duration names (timeout, detachGrace, retryAfter, idle), values in milliseconds.",
+    "DL-171": "Breaker and limiter contract; the state store is the KeyValueStore.",
+    "Q69": "KeyValueStore keeps its name (was Kv).",
+    "DL-174": "Stream operators: curried only; callback sources use fromCallback.",
+    "DL-179": "Not-yet-stable APIs live under an experimental subpath, not unstable.",
+    "Q53": "withSpan (withSpanScoped and withLogSpan merged in), was traced.",
+    "Q99": "Tracing with OpenTelemetry: spans from named ops and withSpan.",
+    "Q52": "Result.getOrThrow is unwrap.",
+    "Q54": "cached* and the keyed Cache are memo.",
+    "Q55": "PubSub is Topic.",
+    "Q56": "Queue is Channel, with send and receive.",
+    "Q57": "Latch is Gate.",
+    "Q58": "Result builders are Ok, Err, ok() and err(); the outcome value is 'failure'.",
+    "Q59": "RunOptions, was RunContext.",
+    "Q60": "Stream mapping is only map(fn, { concurrency }); mapOp is dropped.",
+    "Q62": "Schedule.jittered is jitter.",
+    "Q64": "Test assertions are assertOk and assertFailure, were expectOk and expectFailure.",
+    "Q65": "clock.setTime, was clock.set.",
+    "Q66": "FiberMap.awaitEmpty is whenEmpty() on TaskMap and TaskSlot.",
+    "Q67": "FiberMap.remove is TaskMap.delete(key, reason?).",
+    "Q70": "generateText, generateObject and streamText keep their names.",
+    "Q71": "MCP errors are McpUnsupportedError, McpLimitError and McpValidationError.",
+    "Q72": "Op-to-tool converters are toTool and toMcpTool, were opTool and mcpTool.",
+    "Q73b": "IoErrorKind with the raw code, was IoKind.",
+    "Q73c": "DatagramSocketFailure, was UdpFailure.",
+    "Q73d": "GeolocationFailure and toGeolocationFailure, were GeoFailure and toGeoFailure.",
+    "Q73e": "DnsError and toDnsError, were DnsFailed and toDnsFailed.",
+    "Q74": "AsymmetricAlgorithm, JwsAlgorithm, RegisteredClaims and WorkloadIdentityOptions, were SigAlg, Alg, Registered and Wif.",
+    "DL-335": "Errors are told apart by name, not by tag: NameOf, was TagOf (owner decision Q249).",
+    "DL-381": "A Sync suffix is allowed only on the synchronous twin of a callable that the same entry exports under the base name (owner decision Q295).",
+    "DL-452": "New lint rule no-untyped-failure reports an op whose declared failure type is unknown or any (owner decision Q381)."
+  },
+  "entries": [
+    {
+      "meaning": "a bridge between an op and an outside library or platform",
+      "name": "airlock",
+      "banned": ["adapter", "Adapter"],
+      "bannedPattern": "[Aa]dapter",
+      "context": "Say airlock (inbound or outbound) or recipe, never adapter.",
+      "decision": "DL-05, DL-72"
+    },
+    {
+      "meaning": "core's timeout failure, and any error name a platform already uses",
+      "name": "TimeoutLimitError",
+      "banned": ["TimeoutError"],
+      "context": "Never reuse a platform error name; the MCP recipe uses McpTimeoutError.",
+      "where": [
+        {
+          "kind": "class"
+        },
+        {
+          "kind": "literal",
+          "of": ["*Error"]
+        }
+      ],
+      "decision": "DL-144, Q51"
+    },
+    {
+      "meaning": "the union of the names of an error union",
+      "name": "NameOf",
+      "banned": ["TagOf"],
+      "context": "Errors are told apart by name, not by a tag.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-335"
+    },
+    {
+      "meaning": "run an op and get ok or failure as a value",
+      "name": "asResult",
+      "banned": ["either"],
+      "context": "Defects and aborts propagate; only ok and failure come back.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-153"
+    },
+    {
+      "meaning": "retry while the error matches a condition",
+      "name": "retryOnError",
+      "banned": [],
+      "context": "A name for error conditions; the table row only, no synonym is banned.",
+      "decision": "DL-156"
+    },
+    {
+      "meaning": "retry while the value matches a condition",
+      "name": "retryIf",
+      "banned": [],
+      "context": "A name for value conditions; the table row only, no synonym is banned.",
+      "decision": "DL-156"
+    },
+    {
+      "meaning": "where the helper types live",
+      "name": "@better-effect/core",
+      "banned": ["@better-effect/core/types"],
+      "context": "The helper types stay in the root entry; there is no types subpath.",
+      "where": [
+        {
+          "kind": "subpath"
+        }
+      ],
+      "decision": "DL-166"
+    },
+    {
+      "meaning": "a duration option or field (milliseconds)",
+      "name": "a unit-free name (timeout, detachGrace, retryAfter, idle)",
+      "banned": ["timeoutMs", "detachGraceMs", "retryAfterMs", "idleMs"],
+      "bannedPattern": "[a-z](Ms|Millis|Milliseconds|Seconds|Secs)$",
+      "context": "Values are plain milliseconds; no unit in the name.",
+      "where": [
+        {
+          "kind": "member"
+        },
+        {
+          "kind": "param"
+        }
+      ],
+      "decision": "DL-168"
+    },
+    {
+      "meaning": "the key-value store of breaker and limiter state",
+      "name": "KeyValueStore",
+      "banned": ["StateStore", "Kv"],
+      "context": "One store name for the breaker and the limiter.",
+      "decision": "DL-171, Q69"
+    },
+    {
+      "meaning": "turn a callback source into a stream",
+      "name": "fromCallback",
+      "banned": ["pushSource"],
+      "context": "The stream constructor for callback sources.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-174"
+    },
+    {
+      "meaning": "where not-yet-stable APIs live",
+      "name": "experimental",
+      "banned": [],
+      "bannedPattern": "(^unstable_|/unstable(/|$))",
+      "context": "The platform word; not unstable, no unstable_ prefix.",
+      "where": [
+        {
+          "kind": "subpath"
+        },
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "DL-179"
+    },
+    {
+      "meaning": "wrap an op in a tracing span",
+      "name": "withSpan",
+      "banned": ["traced"],
+      "context": "withSpan covers withSpanScoped and withLogSpan.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q53, Q99"
+    },
+    {
+      "meaning": "take the value of an ok result or throw",
+      "name": "unwrap",
+      "banned": ["getOrThrow"],
+      "context": "For edges only.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "member"
+        }
+      ],
+      "decision": "Q52"
+    },
+    {
+      "meaning": "cache an op's result by key",
+      "name": "memo",
+      "banned": ["Cache"],
+      "bannedPattern": "^cached",
+      "context": "Covers the cached* helpers and the keyed Cache.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q54"
+    },
+    {
+      "meaning": "publish to many subscribers",
+      "name": "Topic",
+      "banned": ["PubSub"],
+      "context": "topic and Topic<T>.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "class"
+        }
+      ],
+      "decision": "Q55"
+    },
+    {
+      "meaning": "a bounded queue between producers and consumers",
+      "name": "Channel",
+      "banned": ["Queue"],
+      "context": "channel, send and receive.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "class"
+        }
+      ],
+      "decision": "Q56"
+    },
+    {
+      "meaning": "a one-time open signal that waiters await",
+      "name": "Gate",
+      "banned": ["Latch"],
+      "context": "gate.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "class"
+        }
+      ],
+      "decision": "Q57"
+    },
+    {
+      "meaning": "result builders and the failure outcome",
+      "name": "Ok, Err, ok(), err(), 'failure'",
+      "banned": [],
+      "context": "The outcome value is 'failure'; the table row only.",
+      "decision": "Q58"
+    },
+    {
+      "meaning": "the options of a run",
+      "name": "RunOptions",
+      "banned": ["RunContext"],
+      "context": "What a run receives.",
+      "decision": "Q59"
+    },
+    {
+      "meaning": "map a stream with an op, with concurrency",
+      "name": "map",
+      "banned": ["mapOp"],
+      "context": "Only map(fn, { concurrency }).",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "member"
+        }
+      ],
+      "decision": "Q60"
+    },
+    {
+      "meaning": "add random spread to a schedule",
+      "name": "jitter",
+      "banned": ["jittered"],
+      "context": "Schedule jitter.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "member"
+        }
+      ],
+      "decision": "Q62"
+    },
+    {
+      "meaning": "assert that an op succeeded",
+      "name": "assertOk",
+      "banned": ["expectOk"],
+      "context": "Test helper.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q64"
+    },
+    {
+      "meaning": "assert that an op failed with an expected error",
+      "name": "assertFailure",
+      "banned": ["expectFailure"],
+      "context": "Test helper.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q64"
+    },
+    {
+      "meaning": "move the test clock to a time",
+      "name": "setTime",
+      "banned": ["set"],
+      "context": "clock.setTime; set stays legal on other types.",
+      "where": [
+        {
+          "kind": "member",
+          "of": ["FakeClock"]
+        }
+      ],
+      "decision": "Q65"
+    },
+    {
+      "meaning": "wait until a task map or slot is empty",
+      "name": "whenEmpty",
+      "banned": ["awaitEmpty"],
+      "context": "On TaskMap and TaskSlot.",
+      "where": [
+        {
+          "kind": "member",
+          "of": ["TaskMap*", "TaskSlot*"]
+        }
+      ],
+      "decision": "Q66"
+    },
+    {
+      "meaning": "stop and drop one task of a task map",
+      "name": "delete",
+      "banned": ["remove"],
+      "context": "TaskMap.delete(key, reason?).",
+      "where": [
+        {
+          "kind": "member",
+          "of": ["TaskMap*"]
+        }
+      ],
+      "decision": "Q67"
+    },
+    {
+      "meaning": "AI text and object generation",
+      "name": "generateText, generateObject, streamText",
+      "banned": [],
+      "context": "The names are kept; the table row only.",
+      "decision": "Q70"
+    },
+    {
+      "meaning": "the MCP error for an unsupported request",
+      "name": "McpUnsupportedError",
+      "banned": ["UnsupportedError"],
+      "context": "The MCP recipe has no package; review only.",
+      "where": [],
+      "decision": "Q71"
+    },
+    {
+      "meaning": "the MCP error for a hit limit",
+      "name": "McpLimitError",
+      "banned": ["LimitError"],
+      "context": "The MCP recipe has no package; review only.",
+      "where": [],
+      "decision": "Q71"
+    },
+    {
+      "meaning": "the MCP error for invalid input",
+      "name": "McpValidationError",
+      "banned": ["ValidationError"],
+      "context": "The MCP recipe has no package; review only.",
+      "where": [],
+      "decision": "Q71"
+    },
+    {
+      "meaning": "turn an op into an AI tool",
+      "name": "toTool",
+      "banned": ["opTool"],
+      "context": "Converter name.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q72"
+    },
+    {
+      "meaning": "turn an op into an MCP tool",
+      "name": "toMcpTool",
+      "banned": ["mcpTool"],
+      "context": "Converter name.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q72"
+    },
+    {
+      "meaning": "the portable category of an I/O error",
+      "name": "IoErrorKind",
+      "banned": ["IoKind"],
+      "context": "Kept with the raw code.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q73b"
+    },
+    {
+      "meaning": "the expected errors of a datagram socket",
+      "name": "DatagramSocketFailure",
+      "banned": ["UdpFailure"],
+      "context": "Failure union.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q73c"
+    },
+    {
+      "meaning": "the expected errors of geolocation",
+      "name": "GeolocationFailure",
+      "banned": ["GeoFailure"],
+      "context": "Failure union.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q73d"
+    },
+    {
+      "meaning": "the classifier of geolocation errors",
+      "name": "toGeolocationFailure",
+      "banned": ["toGeoFailure"],
+      "context": "Classifier.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q73d"
+    },
+    {
+      "meaning": "the DNS error class",
+      "name": "DnsError",
+      "banned": ["DnsFailed"],
+      "context": "With kind: DnsErrorKind and the raw code.",
+      "where": [
+        {
+          "kind": "export"
+        },
+        {
+          "kind": "class"
+        }
+      ],
+      "decision": "Q73e"
+    },
+    {
+      "meaning": "the classifier of DNS errors",
+      "name": "toDnsError",
+      "banned": ["toDnsFailed"],
+      "context": "Classifier.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q73e"
+    },
+    {
+      "meaning": "an asymmetric JWK signing algorithm",
+      "name": "AsymmetricAlgorithm",
+      "banned": ["SigAlg"],
+      "context": "JWK type.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "a JWS algorithm name",
+      "name": "JwsAlgorithm",
+      "banned": ["Alg", "Algorithm"],
+      "context": "Not Algorithm: that is a DOM global.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "the registered JWT claims",
+      "name": "RegisteredClaims",
+      "banned": ["Registered"],
+      "context": "JWT type.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "the workload identity options",
+      "name": "WorkloadIdentityOptions",
+      "banned": ["Wif"],
+      "context": "Options type.",
+      "where": [
+        {
+          "kind": "export"
+        }
+      ],
+      "decision": "Q74"
+    },
+    {
+      "meaning": "the synchronous twin of an exported callable",
+      "name": "xSync, only as the twin of an exported x",
+      "banned": [],
+      "context": "A callable may end in Sync only when the same entry exports a callable under the base name, as settle and settleSync or airlock and airlockSync. A lone fooSync stays a lint:api/sync-twin-naming finding.",
+      "decision": "DL-381"
+    },
+    {
+      "meaning": "a lint rule that reports an op whose declared failure type is unknown or any",
+      "name": "no-untyped-failure",
+      "banned": [],
+      "context": "The rule is named for the failure, the declared errors of an op spec. Its message names the op and the fix errors: NotFound | Timeout.",
+      "decision": "DL-452"
+    }
+  ]
+}

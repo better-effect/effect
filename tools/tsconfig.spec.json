@@ -9,6 +9,7 @@
     "rewriteRelativeImportExtensions": false,
     "paths": {
       "@better-effect/core": ["../packages/core/src/index.ts"],
+      "@better-effect/kernel": ["../packages/kernel/src/index.ts"],
       "@better-effect/schedule": ["../packages/schedule/src/index.ts"],
       "@better-effect/cache": ["../packages/cache/src/index.ts"],
       "@better-effect/wire": ["../packages/wire/src/index.ts"],
@@ -21,10 +22,19 @@
     "rstest.config.ts",
     "../docs/migration/examples/**/*.ts",
     "../packages/core/src/**/*.ts",
+    "../packages/kernel/src/**/*.ts",
     "../packages/schedule/src/**/*.ts",
     "../packages/cache/src/**/*.ts",
     "../packages/wire/src/**/*.ts",
-    "../packages/test/src/**/*.ts"
+    "../packages/test/src/**/*.ts",
+    "../packages/tools/release-version/src/**/*.ts",
+    "../packages/tools/banned-words/src/**/*.ts",
+    "../packages/tools/behaviour-coverage/src/**/*.ts",
+    "../packages/tools/check-boundaries/src/**/*.ts",
+    "../packages/tools/clean-room/src/**/*.ts",
+    "../packages/tools/io/src/**/*.ts",
+    "../packages/tools/global-changes/src/**/*.ts",
+    "../packages/tools/lint-parity/src/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

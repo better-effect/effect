@@ -1,119 +1,99 @@
-/*
-How to add a fixture (no shared table to edit, so parallel PRs do not conflict):
-  1. add `tools/fixtures/lint-parity/<migrate|recommended>/src/<name>.ts` and its fixed text `expected/<name>.ts`;
-  2. if a rule reports on it, add `tools/fixtures/lint-parity/<migrate|recommended>/findings/<name>.json`, an array of
-     `{ "rule": "@better-effect/<rule>", "file": "src/<name>.ts", "line": N, "col": N }` that every host must report;
-  3. report-only or clean sources need no findings file. This spec discovers the files; it needs no edit.
-*/
-
-/*
-Feature: Lint host parity (tools/scripts/lint-parity.ts, fixture project tools/fixtures/lint-parity)
-  As a maintainer of the better-effect lint rules
-  I want ESLint, oxlint and rslint to give the same diagnostics and the same fixed files on one small fixture project
-  So that a rule written once behaves the same in every host and the presets load everywhere
-
-  Task T-821 (phase 3 re-plan, tooling). The fixture project has two folders, one per preset under test
-  (`migrate` runs migrate-from-effect, `recommended` runs recommended); each holds `src/` (one source per rule, from the
-  rule specs' first invalid scenario) and `expected/` (the fixed tree). Each host's real CLI runs on a temp copy:
-  rslint `--format jsonline`/`--fix`, eslint `-f json`/`--fix`, oxlint `--format json`/`--fix`; findings are normalised
-  to `{ rule, file, line, col }`. Documented differences live in `tools/scripts/lint-parity-allow.json`.
-
-  Scenario: every syntax rule reports the same findings in the three hosts on its fixture
-  Scenario: after --fix the three fixed trees are byte-identical and equal the expected tree
-  Scenario: a second --fix changes nothing (idempotent)
-  Scenario: typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)
-  Scenario: a host missing from node_modules fails with a message naming the host (exceptional)
-
-  T-1172: the `migrate` fixture also holds `tagged-error.ts`: a `Data.TaggedError` class and a comparison of `e._tag` on a parameter
-  typed with it; after --fix the class extends `NamedError` and the comparison reads `e.name`, identical in the three hosts.
-
-  T-1317: the `migrate` fixture also holds `cache-hoist.ts`: an op body that builds a cache with `Cache.make` and reads only module names;
-  after --fix the memo sits at module level before the op, the declaration is gone from the op body, identical in the three hosts.
-
-  T-1335: the `migrate` fixture also holds `cache-keyless.ts`: a cache built from a lookup without parameters and read with a constant key;
-  after --fix the construction is `memo(() => ...)` and the read is `cache()` with no key, identical in the three hosts.
-
-  T-1316: the `migrate` fixture also holds `run-flip.test.ts`: a flipped promise awaited in a test with no failure tag to find, and a
-  `runSync` of an imported operand inside an arrow. After --fix the flip becomes a plain failure read (`await run(write, {}).then(...)`
-  that yields `error` on a failure result and unwraps any other result) and the `runSync` stays as it is, identical in the three hosts.
-
-  T-990 (integration RED step): the `recommended` fixture also holds one source and expected pair per autofix rule of the backlog
-  (`no-nonexhaustive-switch`, `no-instanceof-failure`, `no-use-in-stream-callback`, `no-platform-duplicate`; text from the rule
-  features' first invalid scenario) and report-only sources (expected equals source) for `no-shared-op-state`
-  and `no-signal-swallow`. The same scenarios above cover them; EXPECTED lists their findings.
-
-  T-1527 (DL-85, review fix): the `recommended` fixture's `empty-catch.ts` is reported by the borrowed core rule `no-empty`
-  (`allowEmptyCatch: false`, written into the generated flat config and oxlint preset), at the `{` of the empty catch block (6:11).
-  Each host reports it under its own id for the core rule; the findings file names it `no-empty`.
-
-  T-1310: the `migrate` fixture also holds `services.ts`, a service class with a static layer (`Delivery.alb`) that is used in the
-  same file; after --fix the class is an interface plus the constant `deliveryAlb` and the use reads that constant, in all three hosts.
-  The same scenarios above cover it; EXPECTED lists the class finding (1:14) and the use finding (4:21).
-
-  T-1318: the `recommended` fixture also holds `shared-op-state.test.ts`, the same write as `shared-op-state.ts` in a test file;
-  `no-shared-op-state` does not judge test files, so EXPECTED lists no finding for it and the expected tree equals the source.
-
-  T-1311: the `migrate` fixture also holds `services-factory.ts`, an arrow function annotated `Layer.Layer<Config, Bad>` that returns
-  `Layer.effect(Config, ...)`; after --fix the annotation is gone and the body is the parenthesised factory map `({ config: () => ... })`,
-  in all three hosts. The same scenarios above cover it; EXPECTED lists the type finding (1:30) and the call finding (1:58).
-
-  T-1320: the `migrate` fixture also holds `clock-yield.ts`, an `Effect.gen` that reads `yield* Clock.currentTimeMillis` with no imports;
-  after --fix the file holds `import { op }` only (no `import type { Clock }` left unused), in all three hosts. EXPECTED lists the
-  `migrate-gen` finding (1:18).
-
-  T-1330: the `migrate` fixture also holds `gen-nested-yield.ts`, an `Effect.gen` with `yield* sink({ ms: (yield* Clock.currentTimeMillis) - 5 })`,
-  a yield inside another yield's operand; after --fix the inner read is `now()` and the outer is `await use(sink({ ms: (now()) - 5 }))`,
-  with no generator left, in all three hosts. EXPECTED lists the `migrate-gen` finding (2:18).
-
-  Scenario: the allow-list names the four typed rows as typed-only (no-leaky-failure-body, no-orphan-promise, no-tag-on-data, no-unmapped-failure)
-
-  Added scenarios (same feature, our words):
-  Scenario: compareHosts reports a finding that one host lacks
-    Given the same findings from every host but one missing finding in one host
-    Then identical is false and the difference names the finding, where it is present and where it is missing
-  Scenario: compareHosts ignores the order of findings
-    Given the same findings in a different order per host
-    Then identical is true with no differences
-  Scenario: the allow-list file has the documented shape
-    Given tools/scripts/lint-parity-allow.json
-    Then it lists typed-only rules with the hosts that lack them and host-specific rule ids, each with a note
-
-Unit tests are generated from this BDD description.
-*/
-
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
 import {
   ALLOW_LIST_FILE,
   FIXTURE_ROOT,
   HOSTS,
+  LintParityError,
+  applyAllowList,
   compareHosts,
   prepareHostProject,
   readTree,
   resolveHostBin,
   runHost,
-} from '../lint-parity.ts';
-import type { FileTree, FixtureName, HostName, ParityFinding } from '../lint-parity.ts';
+} from '../../../packages/tools/lint-parity/src/index.ts';
+import type {
+  AllowList,
+  FileTree,
+  FixtureName,
+  HostName,
+  ParityFinding,
+} from '../../../packages/tools/lint-parity/src/index.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { messageOf, valueOf } from './support/api-map-results.ts';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_NODE_MODULES = path.resolve(import.meta.dirname, '../../../node_modules');
 const SLOW_MS = 240_000;
 
-/** Findings that every host must report on the fixtures: the union of `<fixture>/findings/*.json` (sorted by file name). */
-function loadExpected(fixture: FixtureName): readonly ParityFinding[] {
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isStrings = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
+
+const isHosts = (value: unknown): value is readonly HostName[] =>
+  isStrings(value) && value.every((item) => HOSTS.some((host) => host === item));
+
+const isFinding = (value: unknown): value is ParityFinding =>
+  isRecord(value) &&
+  typeof value['rule'] === 'string' &&
+  typeof value['file'] === 'string' &&
+  typeof value['line'] === 'number' &&
+  typeof value['col'] === 'number';
+
+async function listedFindingsOf(text: string, file: string): Promise<readonly ParityFinding[]> {
+  const parsed = valueOf(await parseJson(text, file));
+  if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
+    return unreachable(`${file} is not a list of findings`);
+  }
+  return parsed;
+}
+
+const isIdEntry = (value: unknown): value is { readonly rule: string; readonly note: string } =>
+  isRecord(value) && typeof value['rule'] === 'string' && typeof value['note'] === 'string';
+
+async function allowListOf(text: string): Promise<AllowList> {
+  const parsed = valueOf(await parseJson(text, ALLOW_LIST_FILE));
+  const typedOnly = isRecord(parsed) ? parsed['typedOnly'] : undefined;
+  const ids = isRecord(parsed) ? parsed['hostSpecificIds'] : undefined;
+  if (
+    !isRecord(typedOnly) ||
+    typeof typedOnly['note'] !== 'string' ||
+    !isHosts(typedOnly['absentIn']) ||
+    !isStrings(typedOnly['rules']) ||
+    !Array.isArray(ids) ||
+    !ids.every(isIdEntry)
+  ) {
+    return unreachable(`${ALLOW_LIST_FILE} has an unexpected shape`);
+  }
+  return {
+    typedOnly: {
+      note: typedOnly['note'],
+      absentIn: typedOnly['absentIn'],
+      rules: typedOnly['rules'],
+    },
+    hostSpecificIds: ids,
+  };
+}
+
+async function loadExpected(fixture: FixtureName): Promise<readonly ParityFinding[]> {
   const dir = path.join(FIXTURE_ROOT, fixture, 'findings');
-  return readdirSync(dir)
-    .filter((name) => name.endsWith('.json'))
-    .sort()
-    .flatMap((name) => JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as ParityFinding[]);
+  const names = (await readdir(dir)).filter((name) => name.endsWith('.json')).toSorted();
+  const lists = await Promise.all(
+    names.map(async (name) => listedFindingsOf(await readFile(path.join(dir, name), 'utf8'), name)),
+  );
+  return lists.flat();
 }
 
 const EXPECTED: Readonly<Record<FixtureName, readonly ParityFinding[]>> = {
-  migrate: loadExpected('migrate'),
-  recommended: loadExpected('recommended'),
+  migrate: await loadExpected('migrate'),
+  recommended: await loadExpected('recommended'),
 };
 
 const tempRoot = mkdtempSync(path.join(tmpdir(), 'lint-parity-'));
@@ -141,7 +121,14 @@ async function projects(
 ): Promise<Readonly<Record<HostName, string>>> {
   const dirs: Record<HostName, string> = { rslint: '', eslint: '', oxlint: '' };
   for (const host of HOSTS) {
-    dirs[host] = await prepareHostProject(host, fixture, path.join(tempRoot, label, fixture, host));
+    dirs[host] = valueOf(
+      await prepareHostProject(
+        host,
+        fixture,
+        path.join(tempRoot, label, fixture, host),
+        FIXTURE_ROOT,
+      ),
+    );
   }
   return dirs;
 }
@@ -155,7 +142,7 @@ async function findingsOf(
     eslint: [],
     oxlint: [],
   };
-  for (const host of HOSTS) out[host] = await runHost(host, dirs[host], mode);
+  for (const host of HOSTS) out[host] = valueOf(await runHost(host, dirs[host], mode));
   return out;
 }
 
@@ -167,8 +154,37 @@ async function treesOf(
     eslint: {},
     oxlint: {},
   };
-  for (const host of HOSTS) out[host] = await readTree(path.join(dirs[host], 'src'));
+  for (const host of HOSTS) out[host] = valueOf(await readTree(path.join(dirs[host], 'src')));
   return out;
+}
+
+function folderWith(label: string, files: Readonly<Record<string, string>>): string {
+  const root = path.join(tempRoot, label);
+  mkdirSync(root, { recursive: true });
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  return root;
+}
+
+function failureOf<A>(result: Result<A, LintParityError>): LintParityError | undefined {
+  return result.kind === 'failure' ? result.error : undefined;
+}
+
+function expectParityFailure<A>(result: Result<A, LintParityError>, text: string): void {
+  expect(failureOf(result)).toBeInstanceOf(LintParityError);
+  expect(failureOf(result)?.name).toBe('LintParityError');
+  expect(messageOf(result)).toContain(text);
+}
+
+const TYPED_RULE = '@better-effect/typed-demo';
+
+function allowing(absentIn: readonly HostName[]): AllowList {
+  return {
+    typedOnly: { note: 'typed rules need a type checker', absentIn, rules: [TYPED_RULE] },
+    hostSpecificIds: [],
+  };
 }
 
 afterAll(() => {
@@ -188,8 +204,8 @@ describe('[lint-host-parity] compareHosts', () => {
     expect(report.differences).toHaveLength(1);
     const [difference] = report.differences;
     expect(difference === undefined ? undefined : same(difference.finding, extra)).toBe(true);
-    expect(difference?.presentIn).toEqual(['rslint', 'eslint']);
-    expect(difference?.missingIn).toEqual(['oxlint']);
+    expect(difference?.presentIn).toStrictEqual(['rslint', 'eslint']);
+    expect(difference?.missingIn).toStrictEqual(['oxlint']);
   });
 
   it('[lint-host-parity] compareHosts ignores the order of findings', () => {
@@ -200,21 +216,19 @@ describe('[lint-host-parity] compareHosts', () => {
       eslint: [two, one],
       oxlint: [two, one],
     });
-    expect(report).toEqual({ identical: true, differences: [] });
+    expect(report).toStrictEqual({ identical: true, differences: [] });
   });
 
   it('[lint-host-parity] exceptional: no findings anywhere is identical', () => {
-    expect(compareHosts(everyHost([]))).toEqual({
+    expect(compareHosts(everyHost([]))).toStrictEqual({
       identical: true,
       differences: [],
     });
   });
 
   it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
-    const allow = JSON.parse(await readFile(ALLOW_LIST_FILE, 'utf8')) as {
-      typedOnly: { rules: string[] };
-    };
-    expect([...allow.typedOnly.rules].sort()).toEqual([
+    const allow = await allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
+    expect([...allow.typedOnly.rules].toSorted()).toStrictEqual([
       '@better-effect/no-leaky-failure-body',
       '@better-effect/no-orphan-promise',
       '@better-effect/no-tag-on-data',
@@ -223,12 +237,9 @@ describe('[lint-host-parity] compareHosts', () => {
   });
 
   it('[lint-host-parity] typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)', async () => {
-    const allow: unknown = JSON.parse(await readFile(ALLOW_LIST_FILE, 'utf8'));
-    expect(typeof allow === 'object' && allow !== null).toBe(true);
-    const { typedOnly, hostSpecificIds } = allow as {
-      typedOnly: { note: string; absentIn: string[]; rules: string[] };
-      hostSpecificIds: { rule: string; note: string }[];
-    };
+    const { typedOnly, hostSpecificIds } = await allowListOf(
+      await readFile(ALLOW_LIST_FILE, 'utf8'),
+    );
     expect(typedOnly.absentIn).toContain('oxlint');
     expect(typedOnly.note.length).toBeGreaterThan(0);
     expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
@@ -241,12 +252,68 @@ describe('[lint-host-parity] compareHosts', () => {
       oxlint: [],
     });
     expect(report.identical).toBe(false);
-    expect(report.differences[0]?.missingIn).toEqual(['oxlint']);
+    expect(report.differences[0]?.missingIn).toStrictEqual(['oxlint']);
     for (const difference of report.differences) {
       const listed = typedOnly.rules.includes(difference.finding.rule);
-      // a typed-only finding is an expected difference only when the allow-list names its rule
       expect(listed || difference.finding.rule === typedRule).toBe(true);
     }
+  });
+});
+
+describe('[lint-host-parity] gate values', () => {
+  it('[LPR-01] resolveHostBin returns the path of an installed host (valid)', () => {
+    const root = folderWith('installed-hosts', { '.bin/oxlint': '' });
+    expect(valueOf(resolveHostBin('oxlint', root))).toBe(path.join(root, '.bin', 'oxlint'));
+  });
+
+  it('[LPR-02] runHost fails with a typed error when the host prints no JSON (invalid)', async () => {
+    const empty = folderWith('empty-project', {});
+    expectParityFailure(await runHost('eslint', empty, 'lint'), 'eslint output');
+  });
+
+  it('[LPR-03] prepareHostProject fails when the fixture root holds no src for the fixture (exceptional)', async () => {
+    const bare = folderWith('bare-fixture-root', { 'migrate/expected/a.ts': 'export {};\n' });
+    const dest = path.join(tempRoot, 'bare-dest');
+    const prepared = await prepareHostProject('eslint', 'migrate', dest, bare);
+    expect(failureOf(prepared)).toBeInstanceOf(LintParityError);
+    expect(failureOf(prepared)?.name).toBe('LintParityError');
+  });
+
+  it('[LPR-04] readTree keys the files of nested folders by their / path (valid)', async () => {
+    const root = folderWith('nested-tree', { 'a.ts': 'one', 'inner/deep/b.ts': 'two' });
+    expect(valueOf(await readTree(root))).toStrictEqual({
+      'a.ts': 'one',
+      'inner/deep/b.ts': 'two',
+    });
+  });
+
+  it('[LPR-05] applyAllowList drops a typed-only rule that only an absent host misses (valid)', () => {
+    const typed = sample(TYPED_RULE, 2);
+    const report = compareHosts({ rslint: [typed], eslint: [typed], oxlint: [] });
+    expect(applyAllowList(report, allowing(['oxlint']))).toStrictEqual({
+      identical: true,
+      differences: [],
+    });
+  });
+
+  it('[LPR-06] applyAllowList keeps a difference of a rule that is not listed (invalid)', () => {
+    const other = sample('@better-effect/no-floating-op', 3);
+    const report = compareHosts({ rslint: [other], eslint: [other], oxlint: [] });
+    const kept = applyAllowList(report, allowing(['oxlint']));
+    expect(kept.identical).toBe(false);
+    expect(kept.differences).toStrictEqual(report.differences);
+  });
+
+  it('[LPR-07] applyAllowList keeps a typed-only rule that a host outside the list misses (exceptional)', () => {
+    const typed = sample(TYPED_RULE, 2);
+    const report = compareHosts({ rslint: [typed], eslint: [], oxlint: [typed] });
+    const kept = applyAllowList(report, allowing(['oxlint']));
+    expect(kept.identical).toBe(false);
+    expect(kept.differences[0]?.missingIn).toStrictEqual(['eslint']);
+  });
+
+  it('[LPR-08] readTree of a missing folder is a failure value (exceptional)', async () => {
+    expectParityFailure(await readTree(path.join(tempRoot, 'absent-folder')), 'ENOENT');
   });
 });
 
@@ -254,9 +321,12 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
   it('[lint-host-parity] exceptional: a host missing from node_modules fails with a message naming the host', () => {
     const empty = path.join(tempRoot, 'empty-node-modules');
     for (const host of HOSTS) {
-      expect(() => resolveHostBin(host, empty), host).toThrow(new RegExp(host));
+      const message = messageOf(resolveHostBin(host, empty));
+      expect(message, host).toMatch(new RegExp(host));
+      expect(message, host).toContain(path.join(empty, '.bin', host));
+      expect(message, host).toContain('run pnpm install');
     }
-    expect(() => resolveHostBin('oxlint', REPO_NODE_MODULES)).not.toThrow();
+    expect(resolveHostBin('oxlint', REPO_NODE_MODULES).kind).toBe('ok');
   });
 
   describe.each(FIXTURES)('fixture %s', (fixture) => {
@@ -278,7 +348,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
 
     it('[lint-host-parity] every syntax rule reports the same findings in the three hosts on its fixture', () => {
       const report = compareHosts(before);
-      expect(report.differences).toEqual([]);
+      expect(report.differences).toStrictEqual([]);
       expect(report.identical).toBe(true);
       for (const wanted of EXPECTED[fixture]) {
         for (const host of HOSTS) {
@@ -295,9 +365,9 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         await findingsOf(dirs, 'fix');
         const trees = await treesOf(dirs);
-        const expected = await readTree(path.join(FIXTURE_ROOT, fixture, 'expected'));
+        const expected = valueOf(await readTree(path.join(FIXTURE_ROOT, fixture, 'expected')));
         expect(Object.keys(expected).length).toBeGreaterThan(0);
-        for (const host of HOSTS) expect(trees[host], host).toEqual(expected);
+        for (const host of HOSTS) expect(trees[host], host).toStrictEqual(expected);
       },
       SLOW_MS,
     );
@@ -307,7 +377,7 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         const first = await treesOf(dirs);
         const remaining = await findingsOf(dirs, 'fix');
-        expect(await treesOf(dirs)).toEqual(first);
+        expect(await treesOf(dirs)).toStrictEqual(first);
         expect(compareHosts(remaining).identical).toBe(true);
       },
       SLOW_MS,

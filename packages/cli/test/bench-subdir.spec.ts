@@ -1,54 +1,8 @@
-/*
-Feature: the before worktree of bench and upgrade follows a project that lives in a subdirectory of the git root
-  As a developer whose project is a package inside a larger repository
-  I want the before side to be installed and measured in the same package path as my working tree
-  So that better-effect bench and upgrade work when package.json is not at the git root
-
-  Background:
-    Given the git worktree of HEAD is added under a temp directory
-    And the project path relative to the git root comes from git rev-parse --show-prefix
-
-  @T-1010
-  Scenario: a project at the git root installs in the worktree root
-    Given git rev-parse --show-prefix prints an empty line
-    When the before worktree is added
-    Then the install runs in the worktree root
-    And the before side path is the worktree root
-
-  @T-1010
-  Scenario: a project in a subdirectory installs and is measured in the same subdirectory of the worktree
-    Given git rev-parse --show-prefix prints "lambda/stripe-webhook-router/"
-    When the before worktree is added
-    Then the install runs in <worktree root>/lambda/stripe-webhook-router
-    And the before side path is <worktree root>/lambda/stripe-webhook-router
-    And the worktree root is kept separately for removal
-
-  @T-1010
-  Scenario: removing the before worktree of a subdirectory project removes the worktree root
-    Given a before worktree of a project in "lambda/stripe-webhook-router/"
-    When the worktree is removed
-    Then git worktree remove gets the worktree root, not the project subdirectory
-
-  @T-1010
-  Scenario: a failing install of a subdirectory project removes the worktree root
-    Given git rev-parse --show-prefix prints "lambda/stripe-webhook-router/"
-    And the install exits 1 with ERR_PNPM_NO_PKG_MANIFEST
-    When the before worktree is added
-    Then it fails naming the install command
-    And git worktree remove gets the worktree root
-
-  @T-1010
-  Scenario: a failing git rev-parse stops before any worktree is added
-    Given git rev-parse --show-prefix exits 128 with "not a git repository"
-    When the before worktree is added
-    Then it fails naming git rev-parse and the git output
-    And no git worktree add was run
-
-
-Unit tests are generated from this BDD description.
-*/
+import { causeOf } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
+import { attempt } from '../src/airlocks/attempt.ts';
+import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktree.ts';
+import type { ExecResult } from '../src/ports.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 
@@ -61,12 +15,28 @@ const isAdd = (c: ExecCall): boolean => c.args.includes('worktree') && c.args.in
 const isRemove = (c: ExecCall): boolean => c.args.includes('worktree') && c.args.includes('remove');
 const isInstall = (c: ExecCall): boolean => c.command === 'pnpm' && c.args.includes('install');
 
-/** The worktree directory git was asked to add (the argument after `--detach`). */
 function addedRoot(calls: readonly ExecCall[]): string {
   const add = calls.find(isAdd);
   const index = add === undefined ? -1 : add.args.indexOf('--detach');
   return add?.args[index + 1] ?? '<no worktree add>';
 }
+
+async function rejectionOfBefore(
+  exec: (call: ExecCall) => ExecResult,
+): Promise<{ readonly error: WorktreeError | undefined; readonly calls: readonly ExecCall[] }> {
+  const w = fakeWorld({ exec });
+  const caught = await attempt(async () => addBeforeWorktree(PROJECT, w.ports));
+  const cause = caught.kind === 'ok' ? undefined : causeOf(caught);
+  const error = cause instanceof WorktreeError ? cause : undefined;
+  return { error, calls: w.execCalls };
+}
+
+const failingAt =
+  (isStep: (call: ExecCall) => boolean, code: number) =>
+  (call: ExecCall): ExecResult => {
+    if (isStep(call)) return { code, stdout: 'out\n', stderr: 'err ' };
+    return { code: 0, stdout: isPrefix(call) ? `${PREFIX}\n` : '', stderr: '' };
+  };
 
 describe('before worktree of a project in a subdirectory of the git root', () => {
   it('[bench-subdir] a project at the git root installs in the worktree root', async () => {
@@ -132,5 +102,60 @@ describe('before worktree of a project in a subdirectory of the git root', () =>
       'git rev-parse --show-prefix failed: fatal: not a git repository',
     );
     expect(w.execCalls.some(isAdd)).toBe(false);
+  });
+});
+
+describe('a git step that has to succeed', () => {
+  it('[WT-01] a failing git rev-parse rejects with a WorktreeError that names the step and status', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isPrefix, 128));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'git rev-parse --show-prefix',
+      code: 128,
+      message: 'git rev-parse --show-prefix failed: err out',
+    });
+    expect(calls.some(isAdd)).toBe(false);
+  });
+
+  it('[WT-02] a failing git worktree add rejects with a WorktreeError and installs nothing', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isAdd, 128));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'git worktree add',
+      code: 128,
+      message: 'git worktree add failed: err out',
+    });
+    expect(calls.some(isInstall)).toBe(false);
+  });
+
+  it('[WT-03] a failing install removes the worktree and rejects with a WorktreeError', async () => {
+    const { error, calls } = await rejectionOfBefore(failingAt(isInstall, 1));
+
+    expect(error).toMatchObject({
+      name: 'WorktreeError',
+      step: 'pnpm install --frozen-lockfile',
+      code: 1,
+      message: 'pnpm install --frozen-lockfile failed: err out',
+    });
+    expect(calls.some(isRemove)).toBe(true);
+  });
+
+  it('[WT-04] [regression] removeWorktree resolves when the exec port rejects', async () => {
+    const w = fakeWorld();
+    const attempted: string[] = [];
+    const ports = {
+      ...w.ports,
+      exec: {
+        run: async (command: string): Promise<never> => {
+          attempted.push(command);
+          return Promise.reject(new TypeError('spawn failed'));
+        },
+      },
+    };
+
+    await expect(removeWorktree(PROJECT, '/tmp/be-before-x', ports)).resolves.toBeUndefined();
+    expect(attempted).toStrictEqual(['git']);
   });
 });

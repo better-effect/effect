@@ -1,37 +1,3 @@
-/*
-Feature: the codemod declares the errors and deps of `Effect.map` / `Effect.as` operands in the op spec (T-1417)
-  Source: ai-plans/bdd/cli/codemod-gen-effect-map-errors.feature.md (found by T-1403)
-  As the migration CLI
-  I want a generator that yields `Effect.map(op, f)`, `Effect.as(op, v)` or a pipe of `Effect.map` steps over a
-    fallible op to declare the error and the dep of that op in its spec
-  So that a mapped op leaves nothing undeclared and the repair stage has no round to run
-
-  Background:
-    Given a real project with the workspace packages linked, one source file with the op `lookup` (error `Gone`, dep
-      `store`), five generators (`Effect.map(lookup('k'), f)`, `Effect.as(lookup('k'), 1)`,
-      `pipe(lookup('k'), Effect.map(f))`, `lookup('k').pipe(Effect.map(f))` and a two-step data-first pipe) and a
-      consumer file that compares the errors and deps of each migrated op with the exact expected types in both
-      directions
-
-  @T-1417
-  Scenario: the multi-pass codemod writes the entries and the file type-checks (valid)
-    When the codemod runs to its fixpoint
-    Then there is no error, the text has no `pipe`, no `typeof pipe` and no import from 'effect', and tsc reports nothing
-
-  @T-1417
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1417
-  Scenario: the repair stage has nothing left to add (valid)
-    Given the file the codemod wrote (after both runs)
-    When the repair stage runs
-    Then no round runs and the text is the same
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -142,7 +108,7 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }

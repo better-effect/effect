@@ -1,40 +1,3 @@
-/*
-Feature: the codemod keeps the service type on wire factories, so member parameters stay typed (T-1331, router upgrade T-852 run 2)
-  As the migration CLI
-  I want `Layer.sync(Table, () => { ...; return { query: (input) => ... } })` and `Layer.succeed(Endpoints, { create: ({ url }) => ... })`
-    to become factories that return the service type
-  So that the migrated router has no implicit any (TS7006, TS7031) in service members
-
-  Background:
-    Given a real strict project (noImplicitAny) that resolves @better-effect/core, with one source file and the real lint plugin
-
-  @T-1331 @router:src/aws.ts:23 @router:src/cli/ensure-endpoint.ts:86
-  Scenario: the codemod output type-checks under strict
-    Given a service whose members take a plain parameter and a destructured parameter, built by a Layer.sync thunk and a Layer.succeed literal
-    When the codemod runs and tsc --noEmit runs on the result
-    Then the factories name their service as return type
-    And tsc reports no TS7006 or TS7031 and exits with code 0
-
-  @T-1331
-  Scenario: a second run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1331
-  Scenario: a factory whose value has a type of its own keeps its plain form (valid)
-    Given `Layer.succeed(Endpoints, impl)` where impl is a typed constant
-    When the codemod runs and tsc --noEmit runs
-    Then the file holds `endpoints: () => impl` and tsc exits with code 0
-
-  @T-1331
-  Scenario: a layer the rule cannot rewrite is left alone (exceptional)
-    Given a file with `Layer.scoped(Table, acquire)`
-    When the codemod runs
-    Then the text keeps `Layer.scoped` and no return type is added
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -102,7 +65,7 @@ async function migrate(source: string): Promise<Migrated> {
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/services.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/services.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
@@ -110,7 +73,7 @@ async function migrate(source: string): Promise<Migrated> {
     dir,
   );
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return {
     first,
     second: await readFileText(dir, 'src/services.ts'),

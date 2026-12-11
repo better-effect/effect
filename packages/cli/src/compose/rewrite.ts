@@ -34,19 +34,17 @@ interface Edit {
   readonly text: string;
 }
 
-/** Milliseconds a Lambda waits for an op that ignores the abort before giving up. */
 const ABANDON_AFTER_VALUE = '2_000';
 const ABANDON_CONSTANT = 'ABANDON_AFTER_MS';
-const IDENTIFIER_KEY = /^[A-Za-z_$][\w$]*$/;
+const IDENTIFIER_KEY = Object.freeze(/^[A-Za-z_$][\w$]*$/);
 
-/** Result of planning the rewrite of one entry: the new text, or why the entry stays as it is. */
 export type Rewrite =
   | { readonly kind: 'changed'; readonly text: string }
   | { readonly kind: 'unchanged'; readonly reason: string | undefined };
 
 function applyEdits(text: string, edits: readonly Edit[]): string {
   let out = text;
-  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+  for (const edit of [...edits].toSorted((a, b) => b.start - a.start)) {
     out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
   }
   return out;
@@ -60,11 +58,9 @@ function hasExport(statement: Statement): boolean {
   );
 }
 
-/** A top-level `export const handler = <function>` and the name of its first parameter. */
 export interface HandlerShape {
   readonly statement: Statement;
   readonly eventName: string;
-  /** `routeWebhook` of `provide(routeWebhook(event), ...)`, when the body has that shape. */
   readonly handle: string | undefined;
   readonly composed: boolean;
 }
@@ -82,7 +78,6 @@ function functionShape(statement: Statement, fn: ArrowFunction | FunctionExpress
   return { ...PLAIN_SHAPE(statement), eventName, handle: provided(fn, eventName) };
 }
 
-/** The shape of `handler = <initializer>`: a `lambdaHandler(...)` call, a function, or something unrecognised. */
 function shapeOfDeclaration(statement: Statement, declaration: VariableDeclaration): HandlerShape {
   const init = declaration.initializer === undefined ? undefined : unwrap(declaration.initializer);
   if (init === undefined) return PLAIN_SHAPE(statement);
@@ -106,7 +101,6 @@ function handlerOfStatement(statement: Statement): HandlerShape | undefined {
   return declaration === undefined ? undefined : shapeOfDeclaration(statement, declaration);
 }
 
-/** The exported `handler` of a file, or undefined when it has none. */
 export function findHandler(sf: SourceFile): HandlerShape | undefined {
   for (const statement of sf.statements) {
     if (!hasExport(statement)) continue;
@@ -116,7 +110,6 @@ export function findHandler(sf: SourceFile): HandlerShape | undefined {
   return undefined;
 }
 
-/** The inner call `F(event)` of a `provide(F(event), ...)` call. */
 function provideInner(n: Node): CallExpression | undefined {
   if (!isCallExpression(n) || !isIdentifier(n.expression) || n.expression.text !== 'provide') {
     return undefined;
@@ -125,7 +118,6 @@ function provideInner(n: Node): CallExpression | undefined {
   return first !== undefined && isCallExpression(first) ? first : undefined;
 }
 
-/** `F` of `provide(F(event), ...)` when `n` is such a call over `eventName`. */
 function providedBy(n: Node, eventName: string): string | undefined {
   const inner = provideInner(n);
   if (inner === undefined || !isIdentifier(inner.expression)) return undefined;
@@ -135,11 +127,10 @@ function providedBy(n: Node, eventName: string): string | undefined {
   return matches ? inner.expression.text : undefined;
 }
 
-/** `F` of the first `provide(F(event), ...)` call in a handler body. */
 function provided(fn: Node, eventName: string): string | undefined {
   let found: string | undefined;
   walk(fn, (n) => {
-    if (found === undefined) found = providedBy(n, eventName);
+    found ??= providedBy(n, eventName);
   });
   return found;
 }
@@ -148,7 +139,6 @@ function factoriesPackage(project: ProjectInfo): string {
   return project.importStyle === 'kit' ? '@better-effect/kit' : '@better-effect/wire';
 }
 
-/** Specifier from the entry to the root-level lambda airlock, relative to the importing file. */
 export function lambdaSpecifier(project: ProjectInfo, entryRel: string): string {
   const relative = posix.relative(posix.dirname(entryRel), 'airlocks/lambda');
   const prefixed = relative.startsWith('.') ? relative : `./${relative}`;
@@ -166,7 +156,7 @@ function depsType(analysis: EntryAnalysis): string {
   }
   const lines = analysis.graph.factories.map((node) => {
     const map = owner.get(node.key) ?? '';
-    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replace(/"/g, "'")}]>>;`;
+    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replaceAll('"', "'")}]>>;`;
   });
   return `type AppDeps = {\n${lines.join('\n')}\n};`;
 }
@@ -177,7 +167,6 @@ function removalRange(sf: SourceFile, statement: Statement): { start: number; en
   return { start, end };
 }
 
-/** The edit that removes the unused candidate names from one import declaration, if any are unused. */
 function importEdit(
   sf: SourceFile,
   statement: ImportDeclaration,
@@ -200,7 +189,6 @@ function importEdit(
   return { ...removalRange(sf, statement), text: '' };
 }
 
-/** Removes the named imports that no longer occur outside import declarations. */
 function dropUnusedImports(text: string, candidates: ReadonlySet<string>): string {
   const sf = createSourceFile('entry.ts', text, ScriptTarget.Latest, true);
   const used = new Set<string>();
@@ -217,22 +205,18 @@ function dropUnusedImports(text: string, candidates: ReadonlySet<string>): strin
   return applyEdits(text, edits);
 }
 
-/** The top-level statement that holds `node` (parent pointers are not set on program files). */
 function statementOf(sf: SourceFile, node: Node): Statement | undefined {
   return sf.statements.find((s) => s.pos <= node.pos && node.end <= s.end);
 }
 
-/** The declaration whose initializer is exactly `call`. */
 function declarationOf(sf: SourceFile, call: CallExpression): VariableDeclaration | undefined {
   const statement = statementOf(sf, call);
   if (statement === undefined || !isVariableStatement(statement)) return undefined;
   return statement.declarationList.declarations.find((d) => d.initializer === call);
 }
 
-/** The wire options every composed root carries. */
 const KEEP_FAILED_BUILD = '{ retryFailedBuild: false }';
 
-/** A variable statement that declares exactly one binding and is not exported. */
 function isSoleUnexportedConst(statement: Statement | undefined): statement is VariableStatement {
   return (
     statement !== undefined &&
@@ -244,7 +228,6 @@ function isSoleUnexportedConst(statement: Statement | undefined): statement is V
 
 const unchanged = (reason: string | undefined): Rewrite => ({ kind: 'unchanged', reason });
 
-/** The layer const statement when it is a sole, unexported declaration used only by `wire(...)`. */
 function soleLayerStatement(
   sf: SourceFile,
   layerDecl: VariableDeclaration,
@@ -256,7 +239,6 @@ function soleLayerStatement(
   return sole ? layerStatement : undefined;
 }
 
-/** The wire call's statement when the handler may absorb it: a sole, unexported `const wired = wire(...)` used only by the handler. */
 function absorbableWireStatement(
   sf: SourceFile,
   wireCall: CallExpression,
@@ -279,7 +261,6 @@ interface LambdaRewrite {
   readonly imports: readonly string[];
 }
 
-/** Folds a hand-written `handler` and its wire call into `lambdaHandler(...)`; undefined when the shapes do not allow it. */
 function lambdaRewrite(
   project: ProjectInfo,
   entryRel: string,
@@ -316,15 +297,13 @@ function lambdaRewrite(
   };
 }
 
-/** The edit that inserts the new import lines after the last import (or at the top). */
 function importInsertion(sf: SourceFile, imports: readonly string[]): Edit {
-  const lastImport = [...sf.statements].reverse().find(isImportDeclaration);
+  const lastImport = [...sf.statements].toReversed().find(isImportDeclaration);
   const at = lastImport?.end ?? 0;
   const lines = imports.join('\n');
   return { start: at, end: at, text: lastImport === undefined ? `${lines}\n` : `\n${lines}` };
 }
 
-/** A wire options argument the author wrote stays untouched; a failed composition-root build is kept otherwise (DV-34). */
 function wireArguments(sf: SourceFile, ownOptions: Node | undefined): string {
   return `factories, ${ownOptions === undefined ? KEEP_FAILED_BUILD : ownOptions.getText(sf)}`;
 }
@@ -337,7 +316,6 @@ interface EntryParts {
   readonly layerName: string;
 }
 
-/** The pieces a rewrite needs, or undefined when the analysis found no wired layer. */
 function entryParts(analysis: EntryAnalysis): EntryParts | undefined {
   const { sf, wireCall, layerDecl, layerName } = analysis;
   const arg = wireCall?.arguments[0];
@@ -346,7 +324,6 @@ function entryParts(analysis: EntryAnalysis): EntryParts | undefined {
   return { sf, wireCall, arg, layerDecl, layerName };
 }
 
-/** Plans the composition root of one entry that has not been composed yet. */
 export function rewriteEntry(
   project: ProjectInfo,
   entryRel: string,
@@ -389,7 +366,6 @@ export function rewriteEntry(
   return { kind: 'changed', text: lambda === undefined ? text : dropAbsorbed(text, lambda) };
 }
 
-/** Drops the imports that only the absorbed statements used. */
 function dropAbsorbed(text: string, lambda: LambdaRewrite): string {
   const names = new Set<string>();
   for (const node of lambda.removed)
@@ -397,7 +373,6 @@ function dropAbsorbed(text: string, lambda: LambdaRewrite): string {
   return dropUnusedImports(text, names);
 }
 
-/** Whether an entry's `isSatisfies` composition already exists (the layer const carries `satisfies`). */
 export function isComposed(analysis: EntryAnalysis): boolean {
   const init = analysis.layerDecl?.initializer;
   return init !== undefined && isSatisfiesExpression(init);

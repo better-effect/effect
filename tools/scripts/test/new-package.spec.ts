@@ -1,91 +1,18 @@
-/*
-@tools @generator
-Feature: Package skeleton generator
-  The generator writes the standard files of a new workspace package so every package
-  has the same exports map, Nx targets, tsconfig layout, build and test config.
-
-  Scenario: [NP-01] a core-kind package is rendered with the standard file set
-    When renderPackage runs for name "core", kind "core"
-    Then it returns exactly: package.json, project.json, tsconfig.json, tsconfig.lib.json, tsconfig.spec.json, rslib.config.ts, rstest.config.ts, src/index.ts, README.md under "packages/core/"
-
-  Scenario: [NP-02] library manifests are ESM, side-effect free and scoped
-    Then package.json has name "@better-effect/core", type "module", sideEffects false, files ["dist","README.md"], engines.node ">=24"
-    And exports["."] has keys in order "@better-effect/source", "types", "import", "default" pointing to ./src/index.ts, ./dist/index.d.ts, ./dist/index.js, ./dist/index.js
-    And publishConfig.exports["."] has no "@better-effect/source" key
-
-  Scenario: [NP-03] Nx project carries tags and explicit targets
-    Then project.json has name "core", tags ["scope:lib","type:core"] and targets build, test, lint, size,
-    dist-scan
-    And the size target runs "node tools/scripts/size-check.ts core"
-    And the dist-scan target is the executor "nx:run-commands" with the one option
-    "command": "node packages/cli/scripts/dist-scan-gate.ts core"
-
-  Scenario: [NP-04] peers become peerDependencies and devDependencies
-    When renderPackage runs for name "wire", kind "package", peers ["core"]
-    Then package.json has peerDependencies { "@better-effect/core": "workspace:^" } and devDependencies { "@better-effect/core": "workspace:*" }
-    And project.json tags are ["scope:lib","type:package"]
-
-  Scenario: [NP-05] the plugin kind is unscoped, Node-typed and has no size target
-    When renderPackage runs for name "@better-effect/lint", kind "plugin"
-    Then package.json name is "@better-effect/lint"
-    And project.json tags are ["scope:tooling","type:plugin"] and there is no size target
-    And its targets are build, test, lint, dist-scan
-    And its dist-scan target is the executor "nx:run-commands" with the one option
-    "command": "node packages/cli/scripts/dist-scan-gate.ts @better-effect/lint", the folder it renders
-    And tsconfig.lib.json compilerOptions.types is ["node"]
-
-  Scenario: [NP-06] the entry point is an empty named-export module
-    Then src/index.ts contains "export {};" and no "export *"
-
-  Scenario: [NP-07] spec tsconfig avoids the cross-project rewrite error
-    Then tsconfig.spec.json has rewriteRelativeImportExtensions false and isolatedDeclarations false and references ./tsconfig.lib.json
-
-  Scenario: [NP-08] running the CLI writes files and registers the root reference
-    Given a temporary workspace with tsconfig.json { "references": [{ "path": "./tools" }] }
-    When main runs with "--name schedule --kind package --peer core" after "core" exists
-    Then packages/schedule/package.json exists
-    And the root tsconfig.json references are ["./packages/schedule", "./tools"] sorted and unique
-
-  Scenario: [NP-09] an existing package directory is never overwritten
-    Given packages/core already exists
-    When main runs with "--name core --kind core"
-    Then it exits 1 and prints "already exists" and no file changed
-
-  Scenario: [NP-10] invalid arguments are usage errors
-    When main runs with "--name Core", or "--kind app", or without "--name"
-    Then it exits 2
-
-  Scenario: [NP-11] an unknown peer is a usage error
-    When main runs with "--peer nope" and packages/nope does not exist
-    Then it exits 2 and prints "unknown peer"
-
-  Scenario: [NP-12] dry run writes nothing
-    When main runs with "--dry-run"
-    Then it prints every path it would write and the workspace is unchanged
-
-  Scenario: [NP-13] a new package carries no size cap (T-1601)
-    When renderPackage runs for kinds "core", "package" and "plugin"
-    Then no rendered file mentions "limitBytes" or a size budget number
-    And the size target of a library only runs the report command
-
-  Scenario: [NP-14] the build targets ES2022 (PC-113)
-    When renderPackage runs for kinds "core", "package" and "plugin"
-    Then each rslib.config.ts contains "syntax: 'es2022'"
-    And none contains "es2023"
-
-Unit tests are generated from this BDD description.
-*/
-
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import type { PackageOptions } from '../new-package.ts';
 import { main, renderPackage } from '../new-package.ts';
+import { useConsoleCapture } from './support/console.ts';
 
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const SCRIPT = path.resolve(import.meta.dirname, '../new-package.ts');
 const ROOT_TSCONFIG = JSON.stringify({ references: [{ path: './tools' }] }, null, 2);
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function options(overrides: Partial<PackageOptions> = {}): PackageOptions {
   return {
@@ -100,14 +27,14 @@ function options(overrides: Partial<PackageOptions> = {}): PackageOptions {
 function parseObject(text: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('expected a JSON object');
+    return unreachable('expected a JSON object');
   }
   return Object.fromEntries(Object.entries(parsed));
 }
 
 function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error(`expected an object before "${key}"`);
+    return unreachable(`expected an object before "${key}"`);
   }
   const next: unknown = Object.fromEntries(Object.entries(value))[key];
   return typeof next === 'object' && next !== null && !Array.isArray(next)
@@ -115,11 +42,32 @@ function child(value: unknown, key: string): Readonly<Record<string, unknown>> {
     : {};
 }
 
-/** The dist-scan target of the package rendered into `packages/<folder>`. */
 const distScanTarget = (folder: string): unknown => ({
   executor: 'nx:run-commands',
   options: { command: `node packages/cli/scripts/dist-scan-gate.ts ${folder}` },
 });
+
+function expectReportTargets(targets: ReturnType<typeof child>, folder: string): void {
+  const command = `node --conditions=@better-effect/source tools/scripts/api-report.ts ${folder}`;
+  expect(child(targets, 'api-report')).toStrictEqual({
+    executor: 'nx:run-commands',
+    options: { command },
+  });
+  expect(child(targets, 'api-report-write')).toStrictEqual({
+    executor: 'nx:run-commands',
+    options: { command: `${command} --write` },
+  });
+}
+
+const KIT_PEERS: readonly string[] = [
+  'cache',
+  'core',
+  'schedule',
+  'schema',
+  'sync',
+  'test',
+  'wire',
+];
 
 function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, string> {
   const name = overrides.name ?? 'core';
@@ -129,10 +77,19 @@ function render(overrides: Partial<PackageOptions> = {}): ReadonlyMap<string, st
   );
 }
 
+function renderKit(): ReadonlyMap<string, string> {
+  return render({
+    name: 'kit',
+    kind: 'kit',
+    peers: KIT_PEERS,
+    description: 'One subpath per package.',
+  });
+}
+
 function fileText(files: ReadonlyMap<string, string>, name: string): string {
   const text = files.get(name);
   if (text === undefined) {
-    throw new Error(`missing rendered file ${name}`);
+    return unreachable(`missing rendered file ${name}`);
   }
   return text;
 }
@@ -161,29 +118,19 @@ function snapshot(dir: string): readonly string[] {
       const full = path.join(entry.parentPath, entry.name);
       return `${path.relative(dir, full)}:${readFileSync(full, 'utf8')}`;
     })
-    .sort();
+    .toSorted();
 }
 
 async function run(
   tmp: string,
   args: readonly string[],
 ): Promise<{ readonly code: number; readonly text: string }> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(args, tmp);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.splice(0).join('\n') };
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
-
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -203,7 +150,7 @@ describe('new-package', () => {
       'src/index.ts',
       'README.md',
     ].map((file) => `packages/core/${file}`);
-    expect(rendered.map((file) => file.path).sort()).toEqual([...expected].sort());
+    expect(rendered.map((file) => file.path).toSorted()).toStrictEqual([...expected].toSorted());
   });
 
   it('[NP-02] library manifests are ESM, side-effect free and scoped', () => {
@@ -211,11 +158,16 @@ describe('new-package', () => {
     expect(manifest['name']).toBe('@better-effect/core');
     expect(manifest['type']).toBe('module');
     expect(manifest['sideEffects']).toBe(false);
-    expect(manifest['files']).toEqual(['dist', 'README.md']);
+    expect(manifest['files']).toStrictEqual(['dist', 'README.md']);
     expect(child(manifest, 'engines')['node']).toBe('>=24');
     const entry = child(child(manifest, 'exports'), '.');
-    expect(Object.keys(entry)).toEqual(['@better-effect/source', 'types', 'import', 'default']);
-    expect(Object.values(entry)).toEqual([
+    expect(Object.keys(entry)).toStrictEqual([
+      '@better-effect/source',
+      'types',
+      'import',
+      'default',
+    ]);
+    expect(Object.values(entry)).toStrictEqual([
       './src/index.ts',
       './dist/index.d.ts',
       './dist/index.js',
@@ -223,19 +175,28 @@ describe('new-package', () => {
     ]);
     const published = child(child(child(manifest, 'publishConfig'), 'exports'), '.');
     expect(Object.keys(published)).not.toContain('@better-effect/source');
-    expect(Object.keys(published)).toEqual(['types', 'import', 'default']);
+    expect(Object.keys(published)).toStrictEqual(['types', 'import', 'default']);
   });
 
   it('[NP-03] Nx project carries tags and explicit targets', () => {
     const project = json(render(), 'project.json');
     expect(project['name']).toBe('core');
-    expect(project['tags']).toEqual(['scope:lib', 'type:core']);
+    expect(project['tags']).toStrictEqual(['scope:lib', 'type:core']);
     const targets = child(project, 'targets');
-    expect(Object.keys(targets)).toEqual(['build', 'test', 'lint', 'size', 'dist-scan']);
-    expect(child(targets, 'size')['options']).toEqual({
-      command: 'node tools/scripts/size-check.ts core',
+    expect(Object.keys(targets)).toStrictEqual([
+      'build',
+      'test',
+      'lint',
+      'size',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(targets, 'core');
+    expect(child(targets, 'size')['options']).toStrictEqual({
+      command: 'node --conditions=@better-effect/source tools/scripts/size-check.ts core',
     });
-    expect(child(targets, 'dist-scan')).toEqual(distScanTarget('core'));
+    expect(child(targets, 'dist-scan')).toStrictEqual(distScanTarget('core'));
   });
 
   it('[NP-13] a new package carries no size cap', () => {
@@ -246,7 +207,7 @@ describe('new-package', () => {
       }
     }
     const sizeTarget = child(child(json(render(), 'project.json'), 'targets'), 'size');
-    expect(Object.keys(child(sizeTarget, 'options'))).toEqual(['command']);
+    expect(Object.keys(child(sizeTarget, 'options'))).toStrictEqual(['command']);
   });
 
   it('[NP-14] the build targets ES2022', () => {
@@ -261,21 +222,31 @@ describe('new-package', () => {
   it('[NP-04] peers become peerDependencies and devDependencies', () => {
     const files = render({ name: 'wire', kind: 'package', peers: ['core'] });
     const manifest = json(files, 'package.json');
-    expect(manifest['peerDependencies']).toEqual({ '@better-effect/core': 'workspace:^' });
-    expect(manifest['devDependencies']).toEqual({ '@better-effect/core': 'workspace:*' });
-    expect(json(files, 'project.json')['tags']).toEqual(['scope:lib', 'type:package']);
+    expect(manifest['peerDependencies']).toStrictEqual({ '@better-effect/core': 'workspace:^' });
+    expect(manifest['devDependencies']).toStrictEqual({ '@better-effect/core': 'workspace:*' });
+    expect(json(files, 'project.json')['tags']).toStrictEqual(['scope:lib', 'type:package']);
   });
 
   it('[NP-05] the plugin kind is unscoped, Node-typed and has no size target', () => {
     const files = render({ name: '@better-effect/lint', kind: 'plugin' });
     expect(json(files, 'package.json')['name']).toBe('@better-effect/lint');
     const project = json(files, 'project.json');
-    expect(project['tags']).toEqual(['scope:tooling', 'type:plugin']);
-    expect(Object.keys(child(project, 'targets'))).toEqual(['build', 'test', 'lint', 'dist-scan']);
-    expect(child(child(project, 'targets'), 'dist-scan')).toEqual(
+    expect(project['tags']).toStrictEqual(['scope:tooling', 'type:plugin']);
+    expect(Object.keys(child(project, 'targets'))).toStrictEqual([
+      'build',
+      'test',
+      'lint',
+      'api-report',
+      'api-report-write',
+      'dist-scan',
+    ]);
+    expectReportTargets(child(project, 'targets'), '@better-effect/lint');
+    expect(child(child(project, 'targets'), 'dist-scan')).toStrictEqual(
       distScanTarget('@better-effect/lint'),
     );
-    expect(child(json(files, 'tsconfig.lib.json'), 'compilerOptions')['types']).toEqual(['node']);
+    expect(child(json(files, 'tsconfig.lib.json'), 'compilerOptions')['types']).toStrictEqual([
+      'node',
+    ]);
   });
 
   it('[NP-06] the entry point is an empty named-export module', () => {
@@ -289,7 +260,7 @@ describe('new-package', () => {
     const compilerOptions = child(spec, 'compilerOptions');
     expect(compilerOptions['rewriteRelativeImportExtensions']).toBe(false);
     expect(compilerOptions['isolatedDeclarations']).toBe(false);
-    expect(spec['references']).toEqual([{ path: './tsconfig.lib.json' }]);
+    expect(spec['references']).toStrictEqual([{ path: './tsconfig.lib.json' }]);
   });
 
   it('[NP-08] running the CLI writes files and registers the root reference', async () => {
@@ -302,7 +273,10 @@ describe('new-package', () => {
     );
     expect(manifest['name']).toBe('@better-effect/schedule');
     const root = parseObject(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8'));
-    expect(root['references']).toEqual([{ path: './packages/schedule' }, { path: './tools' }]);
+    expect(root['references']).toStrictEqual([
+      { path: './packages/schedule' },
+      { path: './tools' },
+    ]);
   });
 
   it('[NP-09] an existing package directory is never overwritten', async () => {
@@ -312,7 +286,7 @@ describe('new-package', () => {
     const result = await run(tmp, ['--name', 'core', '--kind', 'core']);
     expect(result.code).toBe(1);
     expect(result.text).toContain('already exists');
-    expect(snapshot(tmp)).toEqual(before);
+    expect(snapshot(tmp)).toStrictEqual(before);
   });
 
   it('[NP-10] invalid arguments are usage errors', async () => {
@@ -320,7 +294,7 @@ describe('new-package', () => {
     expect((await run(tmp, ['--name', 'Core', '--kind', 'core'])).code).toBe(2);
     expect((await run(tmp, ['--name', 'demo', '--kind', 'app'])).code).toBe(2);
     expect((await run(tmp, ['--kind', 'core'])).code).toBe(2);
-    expect(snapshot(tmp)).toEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
   });
 
   it('[NP-11] an unknown peer is a usage error', async () => {
@@ -328,6 +302,35 @@ describe('new-package', () => {
     const result = await run(tmp, ['--name', 'wire', '--kind', 'package', '--peer', 'nope']);
     expect(result.code).toBe(2);
     expect(result.text).toContain('unknown peer');
+  });
+
+  it('[NP-15] [regression] an unknown argument and a flag without a value are usage errors', async () => {
+    const tmp = makeWorkspace();
+    const unknown = await run(tmp, ['--name', 'demo', '--kind', 'core', '--bogus']);
+    expect(unknown.code).toBe(2);
+    expect(unknown.text).toContain('unknown argument --bogus');
+    const missing = await run(tmp, ['--name', 'demo', '--kind']);
+    expect(missing.code).toBe(2);
+    expect(missing.text).toContain('missing value for --kind');
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-16] a root tsconfig that is not a JSON object fails with a message and exit 1 (exceptional)', async () => {
+    const tmp = makeWorkspace();
+    writeFileSync(path.join(tmp, 'tsconfig.json'), '[1, 2]');
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core']);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('root tsconfig.json must be a JSON object');
+    expect(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8')).toBe('[1, 2]');
+  });
+
+  it('[NP-17] a root tsconfig that is not JSON fails with a message and exit 1 (invalid)', async () => {
+    const tmp = makeWorkspace();
+    writeFileSync(path.join(tmp, 'tsconfig.json'), '{ not json');
+    const result = await run(tmp, ['--name', 'demo', '--kind', 'core']);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('tsconfig.json is not valid JSON');
+    expect(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8')).toBe('{ not json');
   });
 
   it('[NP-12] dry run writes nothing', async () => {
@@ -338,6 +341,134 @@ describe('new-package', () => {
     for (const file of renderPackage(options({ name: 'demo' }))) {
       expect(result.text).toContain(file.path);
     }
-    expect(snapshot(tmp)).toEqual(before);
+    expect(snapshot(tmp)).toStrictEqual(before);
+  });
+
+  it('[NP-18] [regression] the script started as a command with the source condition prints the dry-run paths', () => {
+    const tmp = makeWorkspace();
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [SOURCE_CONDITION, SCRIPT, '--name', 'demo', '--kind', 'core', '--dry-run'],
+      { cwd: tmp, encoding: 'utf8' },
+    );
+    expect(status, stderr).toBe(0);
+    for (const file of renderPackage(options({ name: 'demo' }))) {
+      expect(stdout).toContain(file.path);
+    }
+  });
+
+  it('[NP-19] the generated lint target runs eslint through the report script', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
+      expect(child(lint, 'options')['commands']).toStrictEqual([
+        'oxlint --deny-warnings {projectRoot}',
+        'eslint --max-warnings 0 {projectRoot}',
+      ]);
+    }
+  });
+
+  it('[NP-21] a kit package exports one subpath per peer, none for the root, and the published copy has no source condition', () => {
+    const files = renderKit();
+    const manifest = json(files, 'package.json');
+    const exported = child(manifest, 'exports');
+    const published = child(child(manifest, 'publishConfig'), 'exports');
+    const expectedKeys = [...KIT_PEERS.map((peer) => `./${peer}`), './package.json'].toSorted();
+    expect(Object.keys(exported).toSorted()).toStrictEqual(expectedKeys);
+    expect(Object.keys(published).toSorted()).toStrictEqual(expectedKeys);
+    expect(child(exported, './core')).toStrictEqual({
+      '@better-effect/source': './src/core.ts',
+      types: './dist/core.d.ts',
+      import: './dist/core.js',
+      default: './dist/core.js',
+    });
+    expect(child(published, './core')).toStrictEqual({
+      types: './dist/core.d.ts',
+      import: './dist/core.js',
+      default: './dist/core.js',
+    });
+  });
+
+  it('[NP-22] a kit package is private and holds each peer as a dependency', () => {
+    const manifest = json(renderKit(), 'package.json');
+    expect(manifest['name']).toBe('@better-effect/kit');
+    expect(manifest['private']).toBe(true);
+    expect(manifest['dependencies']).toStrictEqual(
+      Object.fromEntries(KIT_PEERS.map((peer) => [`@better-effect/${peer}`, 'workspace:^'])),
+    );
+  });
+
+  it('[NP-23] a kit package carries the kit tags', () => {
+    expect(json(renderKit(), 'project.json')['tags']).toStrictEqual(['scope:kit', 'type:kit']);
+  });
+
+  it('[NP-24] a kit package has no api-report targets and a size target that builds its packages first', () => {
+    const targets = child(json(renderKit(), 'project.json'), 'targets');
+    expect(Object.keys(targets)).not.toContain('api-report');
+    expect(Object.keys(targets)).not.toContain('api-report-write');
+    expect(child(targets, 'size')).toMatchObject({
+      executor: 'nx:run-commands',
+      options: {
+        command: `node ${SOURCE_CONDITION} tools/scripts/size-check.ts kit`,
+      },
+      dependsOn: ['build', '^build'],
+      inputs: ['production', '^production'],
+    });
+  });
+
+  it('[NP-25] a kit package has an empty export file per subpath and no index file', () => {
+    const files = renderKit();
+    for (const peer of KIT_PEERS) {
+      expect(fileText(files, `src/${peer}.ts`)).toContain('export {};');
+      expect(fileText(files, `src/${peer}.ts`)).not.toContain('export *');
+    }
+    expect(files.has('src/index.ts')).toBe(false);
+  });
+
+  it('[NP-26] the kit readme lists every import path', () => {
+    const readmeText = fileText(renderKit(), 'README.md');
+    for (const peer of KIT_PEERS) {
+      expect(readmeText).toContain(`@better-effect/kit/${peer}`);
+    }
+  });
+
+  it('[NP-27] a kit without a peer is a usage error and writes nothing', async () => {
+    const tmp = makeWorkspace();
+    const result = await run(tmp, ['--name', 'kit', '--kind', 'kit']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('--peer');
+    expect(snapshot(tmp)).toStrictEqual([`tsconfig.json:${ROOT_TSCONFIG}`]);
+  });
+
+  it('[NP-28] running the CLI for a kit writes the subpath files and registers the root reference', async () => {
+    const tmp = makeWorkspace();
+    addExistingPackage(tmp, 'core');
+    addExistingPackage(tmp, 'schedule');
+    const result = await run(tmp, ['--name', 'kit', '--kind', 'kit', '--peer', 'core,schedule']);
+    expect(result.code).toBe(0);
+    expect(readFileSync(path.join(tmp, 'packages/kit/src/schedule.ts'), 'utf8')).toContain(
+      'export {};',
+    );
+    const manifest = parseObject(readFileSync(path.join(tmp, 'packages/kit/package.json'), 'utf8'));
+    expect(Object.keys(child(manifest, 'exports')).toSorted()).toStrictEqual([
+      './core',
+      './package.json',
+      './schedule',
+    ]);
+    const root = parseObject(readFileSync(path.join(tmp, 'tsconfig.json'), 'utf8'));
+    expect(root['references']).toStrictEqual([{ path: './packages/kit' }, { path: './tools' }]);
+  });
+
+  it('[NP-29] the message for an unknown kind lists the kit kind', async () => {
+    const result = await run(makeWorkspace(), ['--name', 'demo', '--kind', 'app']);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('core|package|plugin|kit');
+  });
+
+  it('[NP-20] the generated project opts out of the inferred edge to the tools project', () => {
+    for (const kind of ['core', 'package', 'plugin'] as const) {
+      const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
+      expect(json(files, 'project.json')['implicitDependencies']).toStrictEqual(['!tools']);
+    }
   });
 });

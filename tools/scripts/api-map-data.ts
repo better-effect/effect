@@ -1,88 +1,148 @@
-/** What the API map loads beside the exports: tracking.json and the migration data. */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { err, ok } from '@better-effect/core';
+import type { Result } from '@better-effect/core';
+import { ApiMapError } from './api-map-error.ts';
+import { parseJson } from './airlocks/script-io.ts';
 import { byName, CATALOGUE_SOURCE, isRecord, MAPPING_SOURCE } from './api-map-model.ts';
-import type { Migration, Tracking, TrackingEntry, UpgradeRow } from './api-map-model.ts';
+import type { Decision, Migration, Tracking, TrackingEntry, UpgradeRow } from './api-map-model.ts';
+import type { ExportMigrationError } from './export-migration-error.ts';
 import { BUNDLES_DIR, parseBundle, readBundles } from './render-export-migration.ts';
+import type { ModuleDoc } from './render-export-migration.ts';
+import { isUnknownList } from './unknown-list.ts';
 
-/** Parses tracking.json: an empty file is an empty map, a malformed one is rejected. */
-export function parseTracking(text: string): Tracking {
-  if (text.trim() === '') {
-    return {};
+const INVALID_JSON_MESSAGE = 'invalid tracking.json: not valid JSON';
+
+const TRACKING_FILE = 'tracking.json';
+
+const failure = (message: string): Result<never, ApiMapError> => err(new ApiMapError({ message }));
+
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+const isString = (value: unknown): value is string => typeof value === 'string';
+const isAbsentOr = (value: unknown, test: (item: unknown) => boolean): boolean =>
+  value === undefined || test(value);
+const isEveryOf = (value: unknown, test: (item: unknown) => boolean): boolean =>
+  isUnknownList(value) && value.every(test);
+
+const isDecision = (value: unknown): value is Decision =>
+  isRecord(value) &&
+  isString(value['id']) &&
+  isString(value['url']) &&
+  isAbsentOr(value['offset'], isNumber) &&
+  isAbsentOr(value['line'], isNumber);
+
+const isTrackingEntry = (value: unknown): value is TrackingEntry =>
+  isRecord(value) &&
+  isAbsentOr(value['issues'], (issues) => isEveryOf(issues, isNumber)) &&
+  isAbsentOr(value['decisions'], (decisions) => isEveryOf(decisions, isDecision)) &&
+  isAbsentOr(value['notes'], isString);
+
+function trackingEntriesOf(value: unknown): Record<string, TrackingEntry> | undefined {
+  if (!isRecord(value)) return undefined;
+  const pairs: (readonly [string, TrackingEntry])[] = [];
+  for (const [name, entry] of Object.entries(value)) {
+    if (!isTrackingEntry(entry)) return undefined;
+    pairs.push([name, entry]);
   }
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('invalid tracking.json: not valid JSON');
-  }
-  if (!isRecord(data)) {
-    throw new Error('invalid tracking.json: expected an object');
-  }
-  const result: Record<string, Record<string, TrackingEntry>> = {};
+  return Object.fromEntries(pairs);
+}
+
+function trackingOf(data: Readonly<Record<string, unknown>>): Result<Tracking, ApiMapError> {
+  const pairs: (readonly [string, Record<string, TrackingEntry>])[] = [];
   for (const [key, exported] of Object.entries(data)) {
-    if (!isRecord(exported) || Object.values(exported).some((value) => !isRecord(value))) {
-      throw new Error(`invalid tracking.json: "${key}" must map export names to objects`);
+    const entries = trackingEntriesOf(exported);
+    if (entries === undefined) {
+      return failure(`invalid tracking.json: "${key}" must map export names to tracking entries`);
     }
-    result[key] = exported as Record<string, TrackingEntry>;
+    pairs.push([key, entries]);
   }
-  return result;
+  return ok(Object.fromEntries(pairs));
+}
+
+export async function parseTracking(text: string): Promise<Result<Tracking, ApiMapError>> {
+  if (text.trim() === '') return ok({});
+  const data = await parseJson(text, TRACKING_FILE);
+  if (data.kind === 'failure') return failure(INVALID_JSON_MESSAGE);
+  if (data.kind !== 'ok') return data;
+  if (!isRecord(data.value)) return failure('invalid tracking.json: expected an object');
+  return trackingOf(data.value);
 }
 
 const strings = (value: unknown): readonly string[] =>
-  Array.isArray(value)
-    ? (value as readonly unknown[]).filter((item): item is string => typeof item === 'string')
-    : [];
+  isUnknownList(value) ? value.filter(isString) : [];
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-async function loadArray(file: string, name: string): Promise<readonly unknown[]> {
+async function loadArray(
+  file: string,
+  name: string,
+): Promise<Result<readonly unknown[], ApiMapError>> {
   const loaded: unknown = await import(pathToFileURL(file).href);
   const value = isRecord(loaded) ? loaded[name] : undefined;
-  if (!Array.isArray(value)) {
-    throw new Error(`${file} does not export an array "${name}"`);
-  }
-  return value as readonly unknown[];
+  return isUnknownList(value) ? ok(value) : failure(`${file} does not export an array "${name}"`);
 }
 
-/** Reads the mapping table and the catalogue of the lint package; nothing is read when the files are absent (a fixture workspace). */
-export async function loadMigration(root: string): Promise<Migration> {
-  const mapping = path.join(root, MAPPING_SOURCE);
-  const catalogue = path.join(root, CATALOGUE_SOURCE);
-  const upgrade = existsSync(mapping)
-    ? (await loadArray(mapping, 'MAPPING')).flatMap((entry): UpgradeRow[] =>
-        isRecord(entry)
-          ? [
-              {
-                key: text(entry['key']),
-                target: text(entry['target']),
-                replacement: text(entry['replacement']),
-                introduces: strings(entry['introduces']),
-                outcome: text(entry['outcome']),
-                confidence: text(entry['confidence']),
-                fix: text(entry['fix']),
-                group: text(entry['group']),
-                anchor: text(entry['anchor']),
-                deviations: strings(entry['deviations']),
-                decisions: strings(entry['decisions']),
-              },
-            ]
-          : [],
-      )
+const upgradeRowOf = (entry: Readonly<Record<string, unknown>>): UpgradeRow => ({
+  key: text(entry['key']),
+  target: text(entry['target']),
+  replacement: text(entry['replacement']),
+  introduces: strings(entry['introduces']),
+  outcome: text(entry['outcome']),
+  confidence: text(entry['confidence']),
+  fix: text(entry['fix']),
+  group: text(entry['group']),
+  anchor: text(entry['anchor']),
+  deviations: strings(entry['deviations']),
+  decisions: strings(entry['decisions']),
+});
+
+const adoptRuleOf = (row: unknown): readonly string[] =>
+  isRecord(row) &&
+  row['status'] === 'built' &&
+  strings(row['presets']).includes('adopt') &&
+  typeof row['id'] === 'string'
+    ? [row['id']]
     : [];
-  const rules = existsSync(catalogue)
-    ? (await loadArray(catalogue, 'CATALOGUE')).flatMap((row) =>
-        isRecord(row) &&
-        row['status'] === 'built' &&
-        strings(row['presets']).includes('adopt') &&
-        typeof row['id'] === 'string'
-          ? [row['id']]
-          : [],
-      )
-    : [];
-  const bundlesDir = path.join(root, BUNDLES_DIR);
-  const docs = existsSync(bundlesDir)
-    ? [...readBundles(root)].flatMap(([name, text]) => parseBundle(name, text))
-    : [];
-  return { upgrade, adopt: { rules: rules.sort(byName) }, docs, links: new Map() };
+
+async function loadRows<A>(
+  file: string,
+  name: string,
+  read: (entry: unknown) => readonly A[],
+): Promise<Result<readonly A[], ApiMapError>> {
+  if (!existsSync(file)) return ok([]);
+  const rows = await loadArray(file, name);
+  return rows.kind === 'ok' ? ok(rows.value.flatMap(read)) : rows;
+}
+
+const carried = <A>(result: Result<A, ExportMigrationError>): Result<A, ApiMapError> =>
+  result.kind === 'failure' ? failure(result.error.message) : result;
+
+function loadDocs(root: string): Result<readonly ModuleDoc[], ApiMapError> {
+  if (!existsSync(path.join(root, BUNDLES_DIR))) return ok([]);
+  const bundles = carried(readBundles(root));
+  if (bundles.kind !== 'ok') return bundles;
+  const docs: ModuleDoc[] = [];
+  for (const [name, content] of bundles.value) {
+    const parsed = carried(parseBundle(name, content));
+    if (parsed.kind !== 'ok') return parsed;
+    docs.push(...parsed.value);
+  }
+  return ok(docs);
+}
+
+export async function loadMigration(root: string): Promise<Result<Migration, ApiMapError>> {
+  const upgrade = await loadRows(path.join(root, MAPPING_SOURCE), 'MAPPING', (entry) =>
+    isRecord(entry) ? [upgradeRowOf(entry)] : [],
+  );
+  if (upgrade.kind !== 'ok') return upgrade;
+  const rules = await loadRows(path.join(root, CATALOGUE_SOURCE), 'CATALOGUE', adoptRuleOf);
+  if (rules.kind !== 'ok') return rules;
+  const docs = loadDocs(root);
+  if (docs.kind !== 'ok') return docs;
+  return ok({
+    upgrade: upgrade.value,
+    adopt: { rules: [...rules.value].toSorted(byName) },
+    docs: docs.value,
+    links: new Map(),
+  });
 }

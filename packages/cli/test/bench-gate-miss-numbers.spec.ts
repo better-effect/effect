@@ -1,46 +1,3 @@
-/*
-Feature: a bundle gate miss reports the numbers of the measure that missed
-  As a developer reading the bench report
-  I want each missed size measure to carry its own before, after and limit
-  So that a miss on the minified size never shows the smaller gzip numbers and looks like a pass
-
-  Background:
-    Given a before side and an after side with one entry, lambda
-    And the bundle gate allows no growth in either the minified or the min+gzip size
-
-  @T-1283
-  Scenario: only the minified size grows
-    Given the minified size goes from 1034 to 1038 while the min+gzip size goes from 624 to 565
-    When the harness runs with --gate
-    Then there is exactly one miss, for the bundle gate, entry lambda, measure min, before 1034, after 1038, limit 1034
-    And the exit code is 5
-
-  @T-1283
-  Scenario: only the min+gzip size grows
-    Given the minified size shrinks while the min+gzip size goes from 624 to 630
-    When the harness runs with --gate
-    Then there is exactly one miss, measure minGzip, before 624, after 630, limit 624
-
-  @T-1283
-  Scenario: both sizes grow
-    Given the minified size and the min+gzip size both grow
-    When the harness runs
-    Then there are two misses for lambda, one with measure min and one with measure minGzip, each with its own numbers
-
-  @T-1283
-  Scenario: neither size grows
-    Given both sizes shrink or stay equal
-    When the harness runs with --gate
-    Then there are no misses and the exit code is 0
-
-  @T-1283
-  Scenario: an entry that exists only before is not judged
-    Given the after side lacks the entry lambda
-    When the harness runs with --gate
-    Then there are no bundle misses
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
@@ -85,43 +42,38 @@ function bundle(sizes: Sizes): BundleSize {
 
 function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasures> {
   return {
-    runTests: () => Promise.resolve(TESTS),
-    readEntries: () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: (side) => {
+    runTests: async () => Promise.resolve(TESTS),
+    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
+    measureBundles: async (side) => {
       const sizes = side.path === AFTER.path ? after : before;
       return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
     },
-    measureTypecheck: () => Promise.resolve(TYPECHECK),
-    measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureTypecheck: async () => Promise.resolve(TYPECHECK),
+    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
   };
 }
 
-const run = (before: Sizes, after: Sizes | undefined, gate: boolean) =>
-  runHarness(
-    BEFORE,
-    AFTER,
-    { runs: 1, gate, measures: measures(before, after) },
-    fakeWorld().ports,
-  );
+const run = async (before: Sizes, after: Sizes | undefined) =>
+  runHarness(BEFORE, AFTER, { runs: 1, measures: measures(before, after) }, fakeWorld().ports);
 
 describe('[bench-gate-miss-numbers]', () => {
   it('[bench-gate-miss-numbers] only the minified size grows: one min miss with the min numbers', async () => {
-    const result = await run({ min: 1034, minGzip: 624 }, { min: 1038, minGzip: 565 }, true);
+    const result = await run({ min: 1034, minGzip: 624 }, { min: 1038, minGzip: 565 });
     expect(result.gateMisses).toEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1034, after: 1038, limit: 1034 },
     ]);
-    expect(result.exitCode).toBe(5);
+    expect(result.exitCode).toBe(0);
   });
 
   it('[bench-gate-miss-numbers] only the min+gzip size grows: one minGzip miss', async () => {
-    const result = await run({ min: 1034, minGzip: 624 }, { min: 1000, minGzip: 630 }, true);
+    const result = await run({ min: 1034, minGzip: 624 }, { min: 1000, minGzip: 630 });
     expect(result.gateMisses).toEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 624, after: 630, limit: 624 },
     ]);
   });
 
   it('[bench-gate-miss-numbers] both sizes grow: two misses, each with its own numbers', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, { min: 1100, minGzip: 650 }, false);
+    const result = await run({ min: 1000, minGzip: 600 }, { min: 1100, minGzip: 650 });
     expect(result.gateMisses).toEqual([
       { gate: 'bundle', entry: 'lambda', measure: 'min', before: 1000, after: 1100, limit: 1000 },
       { gate: 'bundle', entry: 'lambda', measure: 'minGzip', before: 600, after: 650, limit: 600 },
@@ -130,13 +82,13 @@ describe('[bench-gate-miss-numbers]', () => {
   });
 
   it('[bench-gate-miss-numbers] neither size grows: no misses', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, { min: 900, minGzip: 600 }, true);
+    const result = await run({ min: 1000, minGzip: 600 }, { min: 900, minGzip: 600 });
     expect(result.gateMisses).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[bench-gate-miss-numbers] an entry missing after is not judged', async () => {
-    const result = await run({ min: 1000, minGzip: 600 }, undefined, true);
+    const result = await run({ min: 1000, minGzip: 600 }, undefined);
     expect(result.gateMisses).toEqual([]);
     expect(result.exitCode).toBe(0);
   });

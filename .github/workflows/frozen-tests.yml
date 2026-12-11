@@ -29,7 +29,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      # Both gate scripts use only `node:` modules, so nothing is installed.
+      # The gate is one committed bundle with no import except `node:` modules, so nothing is installed.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -50,11 +50,10 @@ jobs:
             echo "::error::base branch $BASE_REF is not available in the checkout; the checkout step needs the full history (fetch-depth: 0)"
             exit 1
           fi
-          if [ -z "$(git ls-tree --name-only "$base_tip" -- tools/scripts/check-pr-frozen.ts)" ]; then
-            echo "::error::base branch $BASE_REF does not hold the frozen-tests gate; restore tools/scripts/check-pr-frozen.ts on that branch"
+          if [ -z "$(git ls-tree --name-only "$base_tip" -- tools/gates/check-pr-frozen.mjs)" ]; then
+            echo "::error::base branch $BASE_REF does not hold the frozen-tests gate; restore tools/gates/check-pr-frozen.mjs on that branch"
             exit 1
           fi
 
-          git show "$base_tip:tools/scripts/check-pr-frozen.ts" > "$gate/check-pr-frozen.ts"
-          git show "$base_tip:tools/scripts/check-tests-frozen.ts" > "$gate/check-tests-frozen.ts"
-          BASE_SHA="$base_tip" node "$gate/check-pr-frozen.ts"
+          git show "$base_tip:tools/gates/check-pr-frozen.mjs" > "$gate/check-pr-frozen.mjs"
+          BASE_SHA="$base_tip" node "$gate/check-pr-frozen.mjs"
