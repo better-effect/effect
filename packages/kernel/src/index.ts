@@ -35,6 +35,7 @@ export type {
   ValueHandlers,
   ValueOf,
   ValuesOf,
+  Work,
 } from './types.ts';
 export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
@@ -62,6 +63,7 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
 export { airlockSync } from './airlock-sync.ts';
 export type { SyncResult } from './airlock-sync.ts';
 export {

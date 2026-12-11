@@ -12,7 +12,8 @@ import { reportEnding } from './internal/ending.ts';
 import { retryAfterOf } from './internal/retry-after.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
-import type { Clock, Op, RunContext, NameOf } from './types.ts';
+import type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
+import type { Clock, Op, RunContext } from './types.ts';
 
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
@@ -30,37 +31,16 @@ const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
 const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
 
-interface AirlockPolicyInfo<E> {
-  readonly attempt: number;
-  readonly elapsed: number;
-  readonly startedAt: number;
-  readonly random: () => number;
-  readonly error: E;
-}
-
-type AirlockSpacing<E> =
-  | { readonly delay?: number; readonly policy?: never }
-  | {
-      readonly delay?: never;
-      readonly policy?: (info: AirlockPolicyInfo<E>) => number | undefined;
-    };
-
-type RetryChoice<E> =
-  | NameOf<E>
-  | readonly NameOf<E>[]
-  | ((failure: E) => boolean | PromiseLike<boolean>)
-  | false;
-
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-  readonly retryOnError?: RetryChoice<NoInfer<E>>;
+  readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
   readonly times?: number;
-} & AirlockSpacing<NoInfer<E>>;
+} & RetryDelay<NoInfer<E>>;
 
 interface RetryRules<E> {
-  readonly retryOnError: RetryChoice<E>;
+  readonly retryOnError: RetryOnError<E> | false;
   readonly times: number;
   readonly delay: number | undefined;
-  readonly policy: ((info: AirlockPolicyInfo<E>) => number | undefined) | undefined;
+  readonly policy: Policy<E> | undefined;
 }
 
 export const isTransient = (failure: unknown): boolean =>
@@ -91,7 +71,7 @@ function checkSpacing(delay: number | undefined, policy: unknown): void {
   }
 }
 
-function selects<E>(choice: RetryChoice<E>, error: E): boolean | PromiseLike<boolean> {
+function selects<E>(choice: RetryOnError<E> | false, error: E): boolean | PromiseLike<boolean> {
   if (choice === false) return false;
   if (typeof choice === 'function') return choice(error);
   const tags: readonly unknown[] = typeof choice === 'string' ? [choice] : choice;
@@ -106,7 +86,7 @@ function backoffWait(attempt: number, random: () => number): number {
   return random() * ceiling;
 }
 
-function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
+function plannedWait<E>(rules: RetryRules<E>, info: PolicyInfo<E>): number | undefined {
   if (rules.policy === undefined) return rules.delay ?? backoffWait(info.attempt, info.random);
   const asked = rules.policy(info);
   if (asked !== undefined && !isNonNegativeFinite(asked)) {
@@ -115,7 +95,7 @@ function plannedWait<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): numbe
   return asked;
 }
 
-function waitOf<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | undefined {
+function waitOf<E>(rules: RetryRules<E>, info: PolicyInfo<E>): number | undefined {
   const planned = plannedWait(rules, info);
   return planned === undefined ? undefined : Math.ceil(Math.max(planned, retryAfterOf(info.error)));
 }
@@ -123,7 +103,7 @@ function waitOf<E>(rules: RetryRules<E>, info: AirlockPolicyInfo<E>): number | u
 interface AirlockRun {
   readonly signal: AbortSignal;
   readonly clock: Clock;
-  readonly infoOf: <E>(attempt: number, error: E) => AirlockPolicyInfo<E>;
+  readonly infoOf: <E>(attempt: number, error: E) => PolicyInfo<E>;
 }
 
 function startRun(ctx: RunContext | undefined): AirlockRun {
