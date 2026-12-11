@@ -229,13 +229,12 @@ describe('[pr-size] wiring', () => {
     );
   });
 
-  it('[PS-21] the merge queue passes its base and queue ref to the full gate', () => {
-    const step = stepOf(
-      readRepoFile('.github/workflows/merge-queue.yml'),
-      'Full gate (pnpm check)',
-    );
+  it('[PS-21] the merge queue passes its base and queue ref to the repository gates', () => {
+    const step = stepOf(readRepoFile('.github/workflows/merge-queue.yml'), 'Repository gates');
 
-    expect(step.run).toBe('pnpm check');
+    expect(step.run).toContain('-t format-check,');
+    expect(step.run).toContain(',pr-size,');
+    expect(step.run).toContain('-p tools');
     containsAll(step.env, [
       'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
       'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
