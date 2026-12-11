@@ -208,24 +208,21 @@ export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 
 // @public (undocumented)
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 // @public (undocumented)
-export interface NamedError<Tag extends string> extends Error {
+export interface NamedError<Name extends string> extends Error {
     // (undocumented)
-    readonly name: Tag;
+    readonly name: Name;
     // (undocumented)
     toJSON(): {
-        readonly name: Tag;
+        readonly name: Name;
         readonly [field: string]: unknown;
     };
 }
 
 // @public (undocumented)
-export interface NamedErrorConstructor<Tag extends string> {
-    // (undocumented)
-    new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]) => NamedError<Name> & Readonly<Fields>;
 
 // @public (undocumented)
 export type NameOf<E> = E extends {
@@ -247,10 +244,7 @@ export interface Ok<A> {
 export function ok<A>(value: A): Ok<A>;
 
 // @public (undocumented)
-export interface Op<A, E = never, R = {}> {
-    // (undocumented)
-    (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
-}
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 // @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;

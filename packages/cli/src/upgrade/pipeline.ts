@@ -2,6 +2,7 @@ import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import type { check } from '../check.ts';
+import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
@@ -256,7 +257,11 @@ async function polishStage(
 async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
   run.ran.push('check');
   const runCheck = async (): ReturnType<typeof check> =>
-    run.stages.check(project, { strict: false, json: false, duplicates: false }, run.ports);
+    run.stages.check(
+      project,
+      { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
+      run.ports,
+    );
   const checked = await runCheck();
   const { polish } = run.options;
   if (polish === undefined || checked.clean) {

@@ -24,15 +24,15 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoAnnotate: [
           'A custom message is the `error` parameter of the schema',
-          `Write \`z.string({ error: 'message' })\`, or \`z.object(shape, { error: 'message' })\`; ${SEE_RULE}`,
+          `Pass the message as the \`error\` option, as in \`z.string({ error: 'message' })\`; ${SEE_RULE}`,
         ],
         autoMissingKey: [
           'A message for a missing key is an `error` callback that looks at the input',
-          `Write \`z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })\`, or \`z.string({ error: 'text' })\` when both messages are the same; ${SEE_RULE}`,
+          `Write \`z.string({ error: (issue) => (issue.input === undefined ? 'missing key message' : 'type message') })\`; ${SEE_RULE}`,
         ],
         fallbackAnnotate: [
           'This annotation has no counterpart',
-          `Keep the text in a comment, or write the schema by hand; ${SEE_RULE}`,
+          `Write the \`z\` schema by hand without this annotation; ${SEE_RULE}`,
         ],
         autoNonEmpty: [
           'A non-empty check is a minimum length of one',
@@ -84,7 +84,7 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoIssueFormatter: [
           'The standard-schema formatter is not needed, the issues are already flat',
-          `Delete the formatter; ${SEE_RULE}`,
+          `Delete the formatter and read \`issues\` directly; ${SEE_RULE}`,
         ],
         autoIssueRead: [
           'The first issue message is read from `issues` directly',
@@ -100,7 +100,7 @@ export const SCHEMA_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackTransform: [
           'A transformation, class, brand or tagged struct has no automatic rewrite',
-          `Write a \`z.codec\` or keep a stub, and read the report entry; ${SEE_RULE}`,
+          `Write a \`z.codec\` by hand and read the report entry; ${SEE_RULE}`,
         ],
       },
     ),

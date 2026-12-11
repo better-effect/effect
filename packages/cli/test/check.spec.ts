@@ -346,7 +346,7 @@ describe('check', () => {
   });
 
   it(
-    '[check] --format=json prints the findings as one JSON array',
+    '[check] --format=json prints the presets and the findings as one object',
     async () => {
       const dir = await makeProject({
         'src/late.ts': LATE_SOURCE,
@@ -356,10 +356,16 @@ describe('check', () => {
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(1);
       const parsed: unknown = JSON.parse(outcome.lines[0] ?? '');
-      expect(Array.isArray(parsed)).toBe(true);
-      expect(parsed).toHaveLength(1);
+      expect(Array.isArray(parsed)).toBe(false);
       const result = await check(await projectInfo(dir), { strict: false, json: true }, realPorts);
-      expect(outcome.lines[0]).toBe(JSON.stringify(result.findings));
+      expect(result.findings).toHaveLength(1);
+      expect(parsed).toStrictEqual({
+        presets: ['migrate-from-effect', 'strict'],
+        findings: result.findings,
+      });
+      expect(outcome.lines[0]).toBe(
+        JSON.stringify({ presets: result.presets, findings: result.findings }),
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -403,6 +409,7 @@ describe('check', () => {
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding),
         'warning: pnpm-lock.yaml: CK-03: Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
+        'presets: migrate-from-effect, strict',
         `1 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 1 warnings, 0 autofixable.',
       ]);

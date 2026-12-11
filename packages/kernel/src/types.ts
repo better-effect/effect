@@ -17,9 +17,7 @@ export interface RunContext {
   readonly detachGraceMs?: number;
 }
 
-export interface Op<A, E = never, R = {}> {
-  (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
-}
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 export type AnyOp = Op<unknown, unknown, never>;
 export type RunnableOp = Op<unknown, unknown, unknown>;

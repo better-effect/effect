@@ -83,11 +83,13 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'race-semantics'
   | 'require-abandon-after'
   | 'require-using'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
   | 'unwrap-at-edges';

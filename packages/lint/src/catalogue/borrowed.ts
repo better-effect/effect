@@ -58,6 +58,15 @@ const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
 const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
 const PARAM_NAMES_REASON = 'temporary until #2756';
+const PREFER_FOR_OF_DEBT: readonly string[] = Object.freeze([
+  'packages/lint/src/rules/no-weakmap-side-table.ts',
+]);
+const PREFER_FOR_OF_REASON = 'temporary until #2748';
+const PROBE_FILES: readonly string[] = Object.freeze([
+  'packages/tools/global-changes/src/global-changes-probe.ts',
+]);
+const PROBE_REASON =
+  'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -162,7 +171,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
           ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
           'temporary until #2286 (DL-384)',
         ),
-        rootOff(['packages/wire/src/wire.ts'], 'temporary until #2400 (DL-384)'),
       ],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
@@ -277,6 +285,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: '@typescript-eslint/dot-notation',
       host: ESLINT,
       internal: [on(TS), CHANGED_ON],
+    },
+    plain('@typescript-eslint/prefer-includes', ESLINT),
+    plain('@typescript-eslint/prefer-string-starts-ends-with', ESLINT),
+    plain('@typescript-eslint/prefer-regexp-exec', ESLINT),
+    plain('@typescript-eslint/prefer-find', ESLINT),
+    plain('@typescript-eslint/prefer-function-type', ESLINT),
+    plain('@typescript-eslint/adjacent-overload-signatures', ESLINT),
+    plain('@typescript-eslint/default-param-last', ESLINT),
+    {
+      id: '@typescript-eslint/prefer-for-of',
+      host: ESLINT,
+      internal: [
+        on(TS),
+        rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON),
+        rootOff(PROBE_FILES, PROBE_REASON),
+      ],
     },
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),

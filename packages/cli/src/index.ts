@@ -22,6 +22,7 @@ export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
 export type {
   CheckFinding,
+  CheckPreset,
   CheckResult,
   DependencyChange,
   GeneratedFile,

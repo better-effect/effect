@@ -6,7 +6,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
     migrate('migrate-run', 'Effect run entry points become run and its result kinds', 'fix', {
       autoRun: [
         "Effect's runner rejects on failure, while `run` never rejects",
-        'Write `unwrap(await run(op, deps))` where the caller relied on the rejection, or switch on the result kind; see `#running`',
+        'Write `unwrap(await run(op, deps))` where the caller relied on the rejection; see `#running`',
       ],
       autoRunExit: [
         'The exit value of Effect is a cause tree, while `run` returns a flat result read by `kind`',
@@ -22,7 +22,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoRunSyncUnwrap: [
         'The operand of the synchronous runner is already a plain function',
-        'Call it directly; see `#running`',
+        'Replace the synchronous runner call with a direct call, as in `fn()`; see `#running`',
       ],
       fallbackExitUsage: [
         'This use of the exit value has no automatic rewrite',
@@ -34,11 +34,11 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       fallbackRunSync: [
         'An op is async and cannot be run synchronously',
-        'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
+        'Make the caller async and write `unwrap(await run(op, {}))`; see `#running`',
       ],
       fallbackRunFork: [
         '`run` has no background fork',
-        'Run inside `scope` with `s.spawn` or await `run(...)`; see `#running`',
+        'Run the op inside `scope` with `s.spawn`; see `#running`',
       ],
       pendingInner: [
         'The operand is still an `Effect.gen`',
@@ -54,7 +54,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCallback: [
         'Effect.callback is replaced by a Promise executor inside an airlock',
-        'Call `resolve` or `reject` and classify tagged failures; see `#promise-interop`',
+        'Call `resolve` for a value and `reject` for an error, and classify tagged failures; see `#promise-interop`',
       ],
       noteSignal: [
         'The cancellation signal is not passed to `{{name}}`',
@@ -66,11 +66,11 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       fallbackCatchEffect: [
         'The catch mapping returns an effect, but `classify` must return an error value',
-        'Return the error object itself; see `#promise-interop`',
+        'Return the error object itself from `classify`; see `#promise-interop`',
       ],
       fallbackFinalizer: [
         'The callback returns a finalizer that is not `Effect.sync`',
-        'Add an abort listener on the signal by hand; see `#promise-interop`',
+        "Add `signal.addEventListener('abort', cleanup)` by hand; see `#promise-interop`",
       ],
     }),
   ),
@@ -98,7 +98,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackTimeoutFallback: [
           'The `orElse` fallback is not a plain value',
-          'Rewrite it by hand as `() => value` or an op; see `#timeout`',
+          'Rewrite it by hand as `() => value`; see `#timeout`',
         ],
         fallbackTimeoutShape: [
           'This timeout has a shape without an automatic rewrite',
@@ -114,7 +114,7 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         pendingInner: [
           'An argument still holds an Effect call that another migration rule rewrites first',
-          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+          'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
         ],
       },
     ),
@@ -127,15 +127,15 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       {
         autoRetry: [
           "Effect's schedule options map to explicit `retry` options",
-          'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
+          'Write `times`, `delay` and `retryOnError` in the retry options; see `#retry`',
         ],
         autoRetryIdempotent: [
           'A retry around a deadline needs the `idempotent` mark',
-          'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+          'Add the `idempotent` mark to the call after you check that it is safe to repeat; see `#retry`',
         ],
         autoRepeat: [
           "Effect's `repeat` options map to `repeat(op, { times, delay })`",
-          'Write the count and the wait explicitly; see `#retry`',
+          'Write `repeat(op, { times, delay })` with the count and the wait; see `#retry`',
         ],
         suggestRetryOnValue: [
           'A fake error forces this retry',
@@ -147,11 +147,11 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackSchedule: [
           'This schedule has no `retry` counterpart yet',
-          'Write `times`, `delay` or a `policy` function by hand; see `#retry`',
+          'Write `times` and `delay` in the retry options by hand; see `#retry`',
         ],
         fallbackDuration: [
           'This duration is not a constant',
-          'Pass the number of milliseconds, computed by hand; see `#retry`',
+          'Pass the number of milliseconds as `delay`, computed by hand; see `#retry`',
         ],
       },
     ),
@@ -172,15 +172,15 @@ export const RUNNING_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoCacheMember: [
         'Cache maintenance is a member of the memoised function',
-        'Call `cache.invalidate(key)` or `cache.clear()`; see `#cache-memo`',
+        'Call `cache.invalidate(key)` for one entry and `cache.clear()` for all entries; see `#cache-memo`',
       ],
       fallbackTtl: [
         'This TTL reads more than the Result of the load',
-        'Write `ttl: (result, key) => ms` by hand using `result.kind`, `result.value` or `result.error`; see `#cache-memo`',
+        'Write `ttl: (result, key) => ms` by hand and read `result.kind` first; see `#cache-memo`',
       ],
       fallbackCacheMember: [
         '`set` and `refresh` have no counterpart on `memo`',
-        'Call `invalidate(key)` and then the memoised function, or drop the call; see `#cache-memo`',
+        'Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`',
       ],
       fallbackCacheShape: [
         'This cache construction has a shape without an automatic rewrite',

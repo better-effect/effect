@@ -179,7 +179,7 @@ describe('render-migration-guide', () => {
     };
     const block = valueOf(renderGuide(input)).markdownBlocks['rules'];
     const [row] = rows(block);
-    const header = (block ?? '').split('\n').filter((line) => line.trim().startsWith('|'))[0] ?? '';
+    const header = (block ?? '').split('\n').find((line) => line.trim().startsWith('|')) ?? '';
     expect(row).toContain('a \\| b');
     expect(cells(row ?? '')).toHaveLength(cells(header).length);
   });
