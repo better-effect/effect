@@ -432,7 +432,8 @@ function pinnedCauseSwitch(
   checker: ts.TypeChecker,
 ): boolean {
   const switched = kindSwitchOf(body, parameterName);
-  if (switched === undefined || switched.caseBlock.clauses.length !== 4) return false;
+  if (switched === undefined) return false;
+  if (switched.caseBlock.clauses.length !== 4) return false;
   const seen = new Set<CauseReturn>();
   let neverBranch = false;
   for (const clause of switched.caseBlock.clauses) {
