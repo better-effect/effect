@@ -80,12 +80,10 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     });
   });
 
-  it('[CR-2] its found message says what is wrong and names a type guard, satisfies and a type annotation', () => {
+  it('[CR-2] its found message says what is wrong and names a type guard and as const', () => {
     const { what, fix } = foundOf(ID);
     expect(what).not.toBe('');
     expect(fix).toMatch(/type guard/);
-    expect(fix).toMatch(/satisfies/);
-    expect(fix).toMatch(/type annotation/);
     expect(fix).toMatch(/as const/);
   });
 

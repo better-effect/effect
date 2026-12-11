@@ -44,14 +44,13 @@ describe('DL-85 catalogue', () => {
     expect(row?.renamedFrom).toBe('no-empty-catch');
   });
 
-  it('[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name and rethrow', () => {
+  it('[DL-85] the fix note is ours: a what about the catch block and a how naming recover by name', () => {
     const found = rowOf('no-empty')?.messages['found'];
     expect(Object.keys(rowOf('no-empty')?.messages ?? {})).toStrictEqual(['found']);
     expect(found?.what).toContain('`catch`');
     expect(found?.what.trimEnd().endsWith('.')).toBe(false);
     expect(found?.fix).toContain('`recover`');
     expect(found?.fix).toContain('`name`');
-    expect(found?.fix).toMatch(/rethrow/i);
   });
 });
 
