@@ -18,7 +18,7 @@ import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
 import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
 import { messagesOf } from '../catalogue.ts';
-import { coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
+import { FLOATING_RESULT_EXPORTS, coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
 import { floatingOwnedValue } from '../kit/owned-chain.ts';
@@ -183,7 +183,7 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
           wrapInUse && access !== undefined ? `${access.text}(${textOf(call)})` : textOf(call);
         const [start, end] = rangeOf(expression);
         context.report({
-          node: asNode(expression),
+          node: asNode(reportedFloatingCall(expression, call, exported)),
           messageId: 'floatingCall',
           ...(fixable
             ? { fix: (fixer: Fixer) => fixer.replaceTextRange([start, end], `await ${text}`) }
@@ -250,6 +250,23 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
     },
   }),
 );
+
+function reportedFloatingCall(
+  expression: NodeRecord,
+  call: NodeRecord,
+  exported: string | undefined,
+): NodeRecord {
+  const callee = call['callee'];
+  if (
+    exported !== undefined &&
+    FLOATING_RESULT_EXPORTS.has(exported) &&
+    isRecord(callee) &&
+    callee['type'] === 'MemberExpression'
+  ) {
+    return call;
+  }
+  return expression;
+}
 
 function differentValue(left: unknown, right: unknown): boolean {
   return left !== right;
