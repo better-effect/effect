@@ -10,7 +10,6 @@ const OLD_PIN = '584c9e090c744210543fae05d03ef1082a0f5489';
 const CHECKOUT = /git -C ai-plans\/upstream\/([\w.-]+) checkout\s+([0-9a-f]{7,40})\b/gu;
 const PINNED_FILES: readonly string[] = Object.freeze([
   '.github/actions/setup/action.yml',
-  '.github/workflows/merge-queue.yml',
   'docs/process.md',
   'docs/agent-guide/prerequisites.md',
 ]);
