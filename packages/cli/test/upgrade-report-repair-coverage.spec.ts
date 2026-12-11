@@ -220,7 +220,6 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir,
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

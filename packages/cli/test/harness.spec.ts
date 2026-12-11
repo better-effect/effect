@@ -63,12 +63,12 @@ function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   };
 }
 
-const run = async (scenario: Scenario, gate: boolean) =>
-  runHarness(BEFORE, AFTER, { runs: 1, gate, measures: measures(scenario) }, fakeWorld().ports);
+const run = async (scenario: Scenario) =>
+  runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports);
 
 describe('[harness]', () => {
   it('[harness] both sides are measured and the machine is recorded', async () => {
-    const result = await run({}, false);
+    const result = await run({});
     expect(result.tests.before.total).toBe(1);
     expect(result.tests.after.total).toBe(1);
     expect(result.bundle.before['lambda']?.minGzip).toBe(100);
@@ -85,14 +85,14 @@ describe('[harness]', () => {
   });
 
   it('[harness] tests that differ always exit 4', async () => {
-    const result = await run({ afterTests: 'failed' }, false);
+    const result = await run({ afterTests: 'failed' });
     expect(result.exitCode).toBe(4);
     expect(result.tests.comparison.equal).toBe(false);
     expect(result.tests.comparison.differences.map((d) => d.id)).toEqual(['a.spec.ts > works']);
   });
 
-  it('[harness] a gate miss is recorded without --gate and exits 0', async () => {
-    const result = await run({ afterBundle: 150 }, false);
+  it('[harness][regression] a gate miss is recorded and the exit code stays 0', async () => {
+    const result = await run({ afterBundle: 150 });
     expect(result.exitCode).toBe(0);
     expect(result.gateMisses.map((m) => [m.gate, m.entry])).toEqual([
       ['bundle', 'lambda'],
@@ -100,31 +100,27 @@ describe('[harness]', () => {
     ]);
   });
 
-  it('[harness] a gate miss exits 5 with --gate', async () => {
-    expect((await run({ afterBundle: 150 }, true)).exitCode).toBe(5);
-  });
-
-  it('[harness] differing tests win over a gate miss', async () => {
-    const result = await run({ afterTests: 'failed', afterBundle: 150 }, true);
+  it('[harness][regression] differing tests give 4 when a limit is also missed', async () => {
+    const result = await run({ afterTests: 'failed', afterBundle: 150 });
     expect(result.exitCode).toBe(4);
     expect(result.gateMisses).toHaveLength(2);
   });
 
-  it('[harness] the type-check gate allows up to 1.30 times before', async () => {
-    expect((await run({ afterCheckMs: 125 }, true)).exitCode).toBe(0);
-    const over = await run({ afterCheckMs: 140 }, true);
-    expect(over.exitCode).toBe(5);
+  it('[harness][regression] the type-check limit is 1.30 times before and a miss keeps exit code 0', async () => {
+    expect((await run({ afterCheckMs: 125 })).gateMisses).toEqual([]);
+    const over = await run({ afterCheckMs: 140 });
+    expect(over.exitCode).toBe(0);
     expect(over.gateMisses.map((m) => m.gate)).toEqual(['typecheck']);
   });
 
   it('[harness] a bundle equal to before passes the gate', async () => {
-    const result = await run({ afterBundle: 100 }, true);
+    const result = await run({ afterBundle: 100 });
     expect(result.gateMisses).toEqual([]);
     expect(result.exitCode).toBe(0);
   });
 
   it('[harness] a failing measurement rejects with its BenchError', async () => {
     const error = new BenchError('build/failed', 7, 'build failed');
-    await expect(run({ bundleError: error }, false)).rejects.toBe(error);
+    await expect(run({ bundleError: error })).rejects.toBe(error);
   });
 });

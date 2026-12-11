@@ -186,7 +186,7 @@ async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean
 }
 
 function nodeProblem(version: string, engines: string): string {
-  return `Node ${version.replace(/^v/, '')} does not satisfy engines.node "${engines}"; use a matching Node or pass --allow-node-mismatch.`;
+  return `Node ${version.replace(/^v/, '')} does not satisfy engines.node "${engines}"; use a Node version that satisfies it.`;
 }
 
 function nodeStatus(
