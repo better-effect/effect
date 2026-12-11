@@ -9,7 +9,7 @@ class Refused extends NamedError('Refused')<{ cause: unknown }> {
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' || typeof value === 'bigint';
 
-const asCount = (value: unknown): number => [value].filter(isCount)[0] ?? 0;
+const asCount = (value: unknown): number => [value].find(isCount) ?? 0;
 
 describe('[kernel] airlock times bounds', () => {
   it('[PC-042:10] [regression] a bigint times is refused at creation and the classifier never runs', () => {

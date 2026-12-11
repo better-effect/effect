@@ -6,15 +6,13 @@ export interface NamedError<Tag extends string> extends Error {
   // eslint-disable-next-line @typescript-eslint/method-signature-style -- a property here makes a subclass toJSON() method fail with TS2425 (DL-384)
   toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
 }
-export interface NamedErrorConstructor<Tag extends string> {
-  new <Fields extends object = {}>(
-    ...args: 'name' extends keyof Fields
-      ? [fieldsCannotDeclareName: never]
-      : {} extends Fields
-        ? [fields?: Fields]
-        : [fields: Fields]
-  ): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Tag extends string> = new <Fields extends object = {}>(
+  ...args: 'name' extends keyof Fields
+    ? [fieldsCannotDeclareName: never]
+    : {} extends Fields
+      ? [fields?: Fields]
+      : [fields: Fields]
+) => NamedError<Tag> & Readonly<Fields>;
 
 type FieldRecord = Readonly<Record<PropertyKey, unknown>>;
 
