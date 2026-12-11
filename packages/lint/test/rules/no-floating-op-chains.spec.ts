@@ -59,7 +59,7 @@ const OTHER_VALUES = source(
   '  };',
   '  return use(sub).catch(done);',
   '});',
-  "export const reassigned = op('reassigned')(async ({ use }) => {",
+  'export const reassigned = op()(async ({ use }) => {',
   '  use = other;',
   '  use(sub).then(done);',
   '});',
@@ -72,7 +72,7 @@ const OTHER_VALUES = source(
 const REASSIGNED_CHAIN = source(
   "import type { OpContext } from '@better-effect/core';",
   "declare const other: OpContext<{}>['use'];",
-  "export const reassigned = op('reassigned')(async ({ use }) => {",
+  'export const reassigned = op()(async ({ use }) => {',
   '  use = other;',
   '  ready && use(sub).then(done);',
   '});',
