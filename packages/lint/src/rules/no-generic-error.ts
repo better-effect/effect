@@ -1,13 +1,34 @@
 import type { Definition, Node, Reference, Scope } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asRecord, isRecord } from '../kit/ast.ts';
+import { asRecord, identifierName, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isTestFile } from '../kit/test-file.ts';
+import { isUnderRootDir } from '../kit/edges.ts';
 import { scopeAt } from '../kit/node-guards.ts';
+import { GLOBAL_HOLDERS } from '../kit/platform-globals.ts';
+import { isTestFile } from '../kit/test-file.ts';
 
 const GENERIC_ERROR_NAME = 'Error';
+
+export const PLATFORM_ERROR_CLASSES: ReadonlySet<string> = new Set([
+  'Error',
+  'EvalError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+  'AggregateError',
+  'DOMException',
+  'SuppressedError',
+]);
+
+export const KERNEL_DIRECTORY = 'packages/kernel';
+
+export const UNNAMED_CLASS_NAME = 'UnnamedError';
+
+const GENERIC_ERROR_NAMES: ReadonlySet<string> = new Set([GENERIC_ERROR_NAME]);
 
 const TYPE_DEFINITIONS: ReadonlySet<string> = new Set(['Type']);
 
@@ -23,6 +44,17 @@ function referenceTo(identifier: unknown, innermost: Scope | null): Reference | 
   return undefined;
 }
 
+function classNameOf(node: NodeRecord): string {
+  const own = identifierName(node['id']);
+  if (own !== undefined) return own;
+  const parent = parentOf(node);
+  if (parent?.['type'] === 'VariableDeclarator' && parent['init'] === node) {
+    const bound = identifierName(parent['id']);
+    if (bound !== undefined) return bound;
+  }
+  return UNNAMED_CLASS_NAME;
+}
+
 export const noGenericErrorRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-generic-error',
@@ -31,35 +63,67 @@ export const noGenericErrorRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description:
-          'Report a bare Error built in non-test code; declare a NamedError class instead.',
+          'Report a bare Error built in non-test code, and a class that extends a platform error class; declare a NamedError class instead.',
       },
       messages: messagesOf('no-generic-error'),
     },
     defaultOptions: [],
     createOnce: (context) => {
       let exempt = false;
+      let kernel = false;
 
-      const isGlobalError = (callee: unknown): callee is NodeRecord => {
-        if (!isRecord(callee) || callee['type'] !== 'Identifier') return false;
-        if (callee['name'] !== GENERIC_ERROR_NAME) return false;
-        const scope = scopeAt(context.sourceCode, callee);
-        const reference = referenceTo(callee, scope);
+      const isGlobalName = (
+        identifier: unknown,
+        names: ReadonlySet<string>,
+      ): identifier is NodeRecord => {
+        if (!isRecord(identifier) || identifier['type'] !== 'Identifier') return false;
+        const name = identifier['name'];
+        if (typeof name !== 'string' || !names.has(name)) return false;
+        const scope = scopeAt(context.sourceCode, identifier);
+        const reference = referenceTo(identifier, scope);
         if (reference === undefined) return false;
         return reference.resolved?.defs.some(bindsValue) !== true;
       };
 
+      const superclassBase = (superClass: unknown): string | undefined => {
+        if (isGlobalName(superClass, PLATFORM_ERROR_CLASSES)) return identifierName(superClass);
+        if (!isRecord(superClass) || superClass['type'] !== 'MemberExpression') return undefined;
+        if (superClass['computed'] === true) return undefined;
+        const holder = superClass['object'];
+        const member = identifierName(superClass['property']);
+        if (member === undefined || !PLATFORM_ERROR_CLASSES.has(member)) return undefined;
+        const holderName = identifierName(holder);
+        if (holderName === undefined || !isGlobalName(holder, GLOBAL_HOLDERS)) return undefined;
+        return `${holderName}.${member}`;
+      };
+
       const check = (node: Node): void => {
         if (exempt) return;
-        if (!isGlobalError(asRecord(node)['callee'])) return;
+        if (!isGlobalName(asRecord(node)['callee'], GENERIC_ERROR_NAMES)) return;
         context.report({ node, messageId: 'genericError' });
+      };
+
+      const checkClass = (node: Node): void => {
+        if (exempt || kernel) return;
+        const record = asRecord(node);
+        const base = superclassBase(record['superClass']);
+        if (base === undefined) return;
+        context.report({
+          node,
+          messageId: 'platformErrorSubclass',
+          data: { name: classNameOf(record), base },
+        });
       };
 
       return {
         before(): void {
           exempt = isTestFile(context.filename);
+          kernel = isUnderRootDir(context.filename, context.cwd, [KERNEL_DIRECTORY]);
         },
         NewExpression: check,
         CallExpression: check,
+        ClassDeclaration: checkClass,
+        ClassExpression: checkClass,
       };
     },
   }),
