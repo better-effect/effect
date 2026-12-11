@@ -60,7 +60,7 @@ describe('core/resource', () => {
       () => throwNow(bodyError),
     );
     const outcome = await run(block);
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       kind: 'defect',
       defect: releaseError,
       errors: [bodyError],
@@ -97,7 +97,7 @@ describe('core/resource', () => {
       keep(disposable);
       return 1;
     });
-    expect(await run(typed)).toEqual({
+    expect(await run(typed)).toStrictEqual({
       kind: 'failure',
       error: 'no-connection',
     });
@@ -122,14 +122,14 @@ describe('core/resource', () => {
       keep(held);
       return 'done';
     });
-    expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
-    expect(log).toEqual(['y:release', 'x:release']);
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+    expect(log).toStrictEqual(['y:release', 'x:release']);
   });
 
-  const tempRows: ReadonlyArray<{
+  const tempRows: readonly {
     readonly ending: string;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     { ending: 'by returning "v"', expected: { kind: 'ok', value: 'v' } },
     {
       ending: 'by failing with "e"',
@@ -179,7 +179,7 @@ describe('core/resource', () => {
           expect(existedInside).toBe(true);
           expect(path.startsWith(join(parent, 'prefix-'))).toBe(true);
           expect(await exists(path)).toBe(false);
-          expect(outcome).toEqual(row.expected);
+          expect(outcome).toStrictEqual(row.expected);
         });
       },
       SPEC_TIMEOUT_MS,
@@ -198,7 +198,7 @@ describe('core/resource', () => {
         await rm(dir, { recursive: true, force: true });
         return 'done';
       });
-      expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
     });
   });
 
@@ -234,7 +234,7 @@ describe('core/resource', () => {
         };
         return 'done';
       });
-      expect(await run(block)).toEqual({ kind: 'ok', value: 'done' });
+      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
       expect(seen?.content).toBe('content');
       expect(seen?.file.endsWith('.txt')).toBe(true);
       expect(await exists(seen?.file ?? '')).toBe(false);

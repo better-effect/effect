@@ -45,7 +45,7 @@ interface Draft {
   readonly rules: Record<string, RuleEntry>;
 }
 
-const KNOWN_HOSTS: readonly string[] = Object.freeze(['eslint', 'rslint', 'oxlint']);
+const KNOWN_HOSTS: readonly string[] = Object.freeze(['eslint', 'oxlint']);
 const KNOWN_GATES: readonly string[] = Object.freeze(['root', 'changed']);
 const EVERY_FILE = -1;
 
@@ -71,7 +71,8 @@ function entryOf({ level, options = [] }: InternalSetting): RuleEntry {
 }
 
 function settingsFor(row: RuleRow, host: LintHost, gate: InternalGate): readonly InternalSetting[] {
-  if (!row.host.includes(host)) return [];
+  const everyRow = gate === 'changed' && host === 'eslint';
+  if (!everyRow && !row.host.includes(host)) return [];
   return row.internal.filter(
     (setting) => setting.gate === gate && (setting.hosts?.includes(host) ?? true),
   );

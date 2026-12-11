@@ -1,18 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { airlockSync, NamedError } from '@better-effect/kernel';
-import type { NamedErrorConstructor, SyncResult } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-const BorderConfigBase: NamedErrorConstructor<'BorderConfigError'> = Object.freeze(
-  NamedError('BorderConfigError'),
-);
-
-export class BorderConfigError extends BorderConfigBase<{
+export class BorderConfigError extends NamedError('BorderConfigError')<{
   readonly message: string;
   readonly file: string;
 }> {}
 
 function configError(file: string, problem: string, thrown: unknown): BorderConfigError {
-  const detail = thrown instanceof Error ? thrown.message : String(thrown);
+  const detail = errorMessage(thrown);
   return new BorderConfigError({ file, message: `${problem} (${detail})` });
 }
 

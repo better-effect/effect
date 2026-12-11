@@ -1,22 +1,13 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { isRecord } from '../../kit/ast.ts';
+import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { coreCalleeOf } from '../../kit/core-callee.ts';
 import { newClassOf, opBlock, queryOf, renamed, textOf } from './suggest.ts';
 
-/**
- * Query of an effect expression, reading `@better-effect/core` combinators by their import in this file; undefined
- * when it names something declared inside `site` (the callback around `node`, else `node` itself), which is out of
- * scope at the op spec (T-1395).
- */
 function queryIn(sourceCode: SourceCode, node: NodeRecord, site = node): string | undefined {
   return queryOf(node, coreCalleeOf(sourceCode), undefined, site);
 }
 
-/**
- * Syntactic test for a callback body that yields an effect: a call or an identifier, or a conditional with such a branch
- * (a wrong guess is a type error).
- */
 export function looksLikeEffect(body: NodeRecord): boolean {
   if (body['type'] === 'CallExpression' || body['type'] === 'Identifier') return true;
   if (body['type'] === 'ConditionalExpression') {
@@ -48,27 +39,21 @@ function wrapped(wrapper: string, query: string | undefined): string | undefined
   return query === undefined ? undefined : `${wrapper}<${query}>`;
 }
 
-/** Expression body of a function literal, or undefined when it is a block body. */
 function expressionBodyOf(fn: NodeRecord): NodeRecord | undefined {
   const body = fn['body'];
   return isRecord(body) && body['type'] !== 'BlockStatement' ? body : undefined;
 }
 
-/** True for a plain (non-async, non-generator) function literal. */
 function isPlainFunction(fn: NodeRecord): boolean {
   return fn['async'] !== true && fn['generator'] !== true;
 }
 
-/**
- * Op body for `andThen` / `flatMap` with a function that returns an effect: the source is awaited, bound to the
- * function parameter, then the returned effect is awaited. Undefined for shapes without a rewrite.
- */
 export function callbackBody(
   sourceCode: SourceCode,
   source: NodeRecord,
   callback: NodeRecord,
 ): string | undefined {
-  const params = callback['params'] as readonly NodeRecord[];
+  const params = nodesOf(callback['params']);
   const body = expressionBodyOf(callback);
   if (params.length > 1 || body === undefined || !isPlainFunction(callback)) return undefined;
   const bind = params[0] === undefined ? '' : `const ${textOf(sourceCode, params[0])} = `;
@@ -86,7 +71,6 @@ export function callbackBody(
   );
 }
 
-/** Op body for `andThen(a, next)` with an effect value, or `fail(...)` as the second operand. */
 export function sequenceBody(
   sourceCode: SourceCode,
   source: NodeRecord,
@@ -122,9 +106,8 @@ interface FunctionLiteralParts {
   readonly body: NodeRecord;
 }
 
-/** Zero/one identifier parameter and an expression body; undefined for any other function shape. */
 function simpleFunctionParts(fn: NodeRecord): FunctionLiteralParts | undefined {
-  const params = fn['params'] as readonly NodeRecord[];
+  const params = nodesOf(fn['params']);
   const param = params[0];
   if (params.length > 1 || (param !== undefined && param['type'] !== 'Identifier')) {
     return undefined;
@@ -180,7 +163,6 @@ function planFailure(
   };
 }
 
-/** Op body for `filterOrFail(source, predicate, orFail)`; function literals are inlined, references are called. */
 export function filterBody(
   sourceCode: SourceCode,
   source: NodeRecord,

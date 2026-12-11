@@ -69,7 +69,7 @@ function citesName(item: CitedLine | undefined, name: string): boolean {
   let found = false;
   if (item !== undefined) {
     for (let line = item.from; line <= item.to; line += 1) {
-      found = found || lineAt(item.bundle, line).includes(name);
+      found ||= lineAt(item.bundle, line).includes(name);
     }
   }
   return found;
@@ -114,11 +114,11 @@ function fateOffenders(): readonly string[] {
 describe('mapping provenance', () => {
   it('points every MAPPING source at a line that mentions the member', () => {
     const offenders = mappingOffenders();
-    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toEqual([]);
+    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });
 
   it('points every module fate at its Module disposition line', () => {
     const offenders = fateOffenders();
-    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toEqual([]);
+    expect(offenders.slice(0, 20), `${String(offenders.length)} offenders`).toStrictEqual([]);
   });
 });

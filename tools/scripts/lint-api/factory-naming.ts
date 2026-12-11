@@ -2,7 +2,7 @@ import type { ApiFinding, ApiRule, PublicApi, PublicSignature } from '../lint-ap
 
 export const FACTORY_NAMING_RULE = 'factory-naming';
 
-export const CREATE_PREFIX: RegExp = /^create(?:[A-Z0-9]|$)/;
+export const CREATE_PREFIX = /^create(?:[A-Z0-9]|$)/;
 
 const CREATE = 'create';
 const SPELLABLE_REST = /^[A-Z][a-z]/;

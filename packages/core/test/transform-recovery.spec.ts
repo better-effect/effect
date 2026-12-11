@@ -13,33 +13,33 @@ import { returns, failsWith, throws } from './support/transform.ts';
 
 describe('core/transform', () => {
   it('[B-Effect-coreconc02-05] orElse passes a success through without calling the handler', async () => {
-    const h = spy<[never], number>(() => 0);
+    const h = spy<[never], Op<number>>(() => returns(0));
     const result = await run(orElse(returns(42), h.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 42 });
-    expect(h.calls.length).toBe(0);
+    expect(result).toStrictEqual({ kind: 'ok', value: 42 });
+    expect(h.calls).toHaveLength(0);
   });
 
-  it('[B-Effect-coreconc02-05] orElse with a plain value handler recovers', async () => {
+  it('[B-Effect-coreconc02-05] orElse with a handler that returns an op of a value recovers', async () => {
     const result = await run(
-      orElse(failsWith('original error'), (e) => 'recovered: ' + e),
+      orElse(failsWith('original error'), (e) => returns(`recovered: ${e}`)),
       {},
     );
-    expect(result).toEqual({ kind: 'ok', value: 'recovered: original error' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'recovered: original error' });
   });
 
   it('[B-Effect-coreconc02-05] orElse after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const h = spy((e: string) => 'recovered: ' + e);
+    const h = spy((e: string) => returns(`recovered: ${e}`));
     const source = op<{ errors: string }>('source')(async ({ sleep, fail }) => {
       await sleep(20);
       return fail('slow');
     });
     const pending = run(orElse(source, h.fn), {}, { clock });
     await flush();
-    expect(h.calls.length).toBe(0);
+    expect(h.calls).toHaveLength(0);
     await clock.advance(20);
-    expect(await pending).toEqual({ kind: 'ok', value: 'recovered: slow' });
-    expect(h.calls.length).toBe(1);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'recovered: slow' });
+    expect(h.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that fails replaces the failure', async () => {
@@ -47,7 +47,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => failsWith('e2')),
       {},
     );
-    expect(result).toEqual({ kind: 'failure', error: 'e2' });
+    expect(result).toStrictEqual({ kind: 'failure', error: 'e2' });
   });
 
   it('[B-Effect-coreconc01-83] orElse handler returning an op that succeeds ends ok with its value', async () => {
@@ -55,7 +55,7 @@ describe('core/transform', () => {
       orElse(failsWith('e1'), () => returns('second')),
       {},
     );
-    expect(result).toEqual({ kind: 'ok', value: 'second' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'second' });
   });
 
   it('[B-Effect-coreconc01-83] the op returned by a handler runs with the same deps and context', async () => {
@@ -91,11 +91,13 @@ describe('core/transform', () => {
   for (const row of conditionalRows) {
     it(`[B-Effect-coreconc01-83] a conditional handler leaves a non-matching failure unchanged (${row.label})`, async () => {
       const result = await run(
-        orElse(failsWith<unknown>(row.failure), (e) => (isErrorA(e) ? 'fixed' : failsWith(e))),
+        orElse(failsWith<unknown>(row.failure), (e) =>
+          isErrorA(e) ? returns('fixed') : failsWith(e),
+        ),
         {},
       );
       if (row.fixed) {
-        expect(result).toEqual({ kind: 'ok', value: 'fixed' });
+        expect(result).toStrictEqual({ kind: 'ok', value: 'fixed' });
       } else {
         expect(result.kind).toBe('failure');
         expect(result.kind === 'failure' ? result.error : undefined).toBe(row.failure);
@@ -105,45 +107,36 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc01-83] a non-matching failure can be sent on to a chained fallback', async () => {
     const failure = { name: 'ErrorB' };
-    const inner = spy((e: unknown) => (isErrorA(e) ? 'fixed' : failsWith(e)));
-    const outer = spy<[unknown], string>(() => 'fallback');
+    const inner = spy((e: unknown) => (isErrorA(e) ? returns('fixed') : failsWith(e)));
+    const outer = spy<[unknown], Op<string>>(() => returns('fallback'));
     const result = await run(orElse(orElse(failsWith<unknown>(failure), inner.fn), outer.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 'fallback' });
-    expect(inner.calls.length).toBe(1);
-    expect(outer.calls.length).toBe(1);
+    expect(result).toStrictEqual({ kind: 'ok', value: 'fallback' });
+    expect(inner.calls).toHaveLength(1);
+    expect(outer.calls).toHaveLength(1);
     expect(outer.calls[0]?.[0]).toBe(failure);
   });
 
   it('[B-Effect-coreconc01-83] orElse on success passes the value and a handler that re-fails with the same error leaves it unchanged', async () => {
     const h = spy((e: string) => failsWith(e));
     const first = await run(orElse(returns(1), h.fn), {});
-    expect(first).toEqual({ kind: 'ok', value: 1 });
-    expect(h.calls.length).toBe(0);
+    expect(first).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(h.calls).toHaveLength(0);
     const second = await run(orElse(failsWith('same'), h.fn), {});
-    expect(second).toEqual({ kind: 'failure', error: 'same' });
-    expect(h.calls.length).toBe(1);
+    expect(second).toStrictEqual({ kind: 'failure', error: 'same' });
+    expect(h.calls).toHaveLength(1);
   });
 
-  it('[B-Effect-coreconc01-83] an asynchronous handler is awaited before it decides', async () => {
+  it('[B-Effect-coreconc01-83] an op returned by a handler that settles late is awaited', async () => {
     const gate = deferred<string>();
     const pending = run(
-      orElse(failsWith('e1'), async () => gate.promise),
+      orElse(failsWith('e1'), () => op('late')(async () => gate.promise)),
       {},
     );
     const probe = settledProbe(pending);
     await flush();
     expect(probe.isDone()).toBe(false);
     gate.resolve('late value');
-    expect(await pending).toEqual({ kind: 'ok', value: 'late value' });
-  });
-
-  it('[B-Effect-coreconc01-83] a handler may return an op wrapped in a promise', async () => {
-    const result = await run(
-      orElse(failsWith('e1'), async () => Promise.resolve(returns('from op'))),
-      {},
-    );
-    expect(result.kind).toBe('ok');
-    expect(result.kind === 'ok' ? result.value : undefined).toBe('from op');
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'late value' });
   });
 
   it('[B-Effect-coreconc01-79] dropping a failure with an undefined-returning handler', async () => {
@@ -157,22 +150,22 @@ describe('core/transform', () => {
     }
     try {
       const dropped = await run(
-        orElse(failsWith('boom'), () => undefined),
+        orElse(failsWith('boom'), () => returns(undefined)),
         {},
       );
       expect(dropped.kind).toBe('ok');
       expect(dropped.kind === 'ok' ? dropped.value : 'not ok').toBeUndefined();
       const kept = await run(
-        orElse(returns(1), () => undefined),
+        orElse(returns(1), () => returns(undefined)),
         {},
       );
-      expect(kept).toEqual({ kind: 'ok', value: 1 });
+      expect(kept).toStrictEqual({ kind: 'ok', value: 1 });
     } finally {
-      methods.forEach((name, index) => {
+      for (const [index, name] of methods.entries()) {
         Reflect.set(console, name, originals[index]);
-      });
+      }
     }
-    expect(called).toEqual([]);
+    expect(called).toStrictEqual([]);
   });
 
   const foldRows = [
@@ -195,17 +188,17 @@ describe('core/transform', () => {
   const describeFailure = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const row of foldRows) {
     it(`[B-Effect-coreconc01-84] folding both outcomes into one value (${row.sub})`, async () => {
-      const onFailure = spy((e: unknown) => 'failed with ' + describeFailure(e));
-      const onSuccess = spy((v: string) => 'got ' + v);
+      const onFailure = spy((e: unknown) => `failed with ${describeFailure(e)}`);
+      const onSuccess = spy((v: string) => `got ${v}`);
       const recipe = map(
-        orElse(row.build(), (e) => onFailure.fn(e)),
+        orElse(row.build(), (e) => returns(onFailure.fn(e))),
         (v) => onSuccess.fn(v),
       );
       const result = await run(recipe, {});
-      expect(result).toEqual({ kind: 'ok', value: row.value });
+      expect(result).toStrictEqual({ kind: 'ok', value: row.value });
       const failed = row.sub !== "returns 'a'";
-      expect(onFailure.calls.length).toBe(failed ? 1 : 0);
-      expect(onSuccess.calls.length).toBe(1);
+      expect(onFailure.calls).toHaveLength(failed ? 1 : 0);
+      expect(onSuccess.calls).toHaveLength(1);
       expect(onSuccess.calls[0]?.length).toBe(1);
       if (failed) {
         expect(onFailure.calls[0]?.length).toBe(1);
@@ -215,27 +208,27 @@ describe('core/transform', () => {
 
   it('[B-Effect-coreconc02-06] folding outcomes after a delay on the manual clock', async () => {
     const clock = manualClock();
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const sub = op<{ errors: string }>('sub')(async ({ sleep, fail }) => {
       await sleep(5);
       return fail('bad');
     });
     const pending = run(
       map(
-        orElse(sub, (e) => onFailure.fn(e)),
+        orElse(sub, (e) => returns(onFailure.fn(e))),
         (v) => onSuccess.fn(v),
       ),
       {},
       { clock },
     );
     await flush();
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
     await clock.advance(5);
-    expect(await pending).toEqual({ kind: 'ok', value: 'got failed with bad' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(1);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'got failed with bad' });
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-06] the folding recipe can be run twice and picks one branch each time', async () => {
@@ -244,38 +237,38 @@ describe('core/transform', () => {
       calls += 1;
       return calls === 1 ? Promise.resolve('a') : fail('b');
     });
-    const onFailure = spy((e: string) => 'failed with ' + e);
-    const onSuccess = spy((v: string) => 'got ' + v);
+    const onFailure = spy((e: string) => `failed with ${e}`);
+    const onSuccess = spy((v: string) => `got ${v}`);
     const recipe = map(
-      orElse(sub, (e) => onFailure.fn(e)),
+      orElse(sub, (e) => returns(onFailure.fn(e))),
       (v) => onSuccess.fn(v),
     );
     const first = await run(recipe, {});
     const second = await run(recipe, {});
-    expect(first).toEqual({ kind: 'ok', value: 'got a' });
-    expect(second).toEqual({ kind: 'ok', value: 'got failed with b' });
-    expect(onFailure.calls.length).toBe(1);
-    expect(onSuccess.calls.length).toBe(2);
+    expect(first).toStrictEqual({ kind: 'ok', value: 'got a' });
+    expect(second).toStrictEqual({ kind: 'ok', value: 'got failed with b' });
+    expect(onFailure.calls).toHaveLength(1);
+    expect(onSuccess.calls).toHaveLength(2);
   });
 
   it('[B-Effect-coreconc01-84] a throwing handler in the match recipe is a defect', async () => {
     const e1 = new Error('E1');
-    const onFailure = spy<[never], string>(() => 'unused');
+    const onFailure = spy<[never], Op<string>>(() => returns('unused'));
     const recipe = map(orElse(returns(1), onFailure.fn), (): string => throwNow(e1));
     const outcome = await settledPlain(recipe);
-    expect(outcome).toEqual({ kind: 'defect', defect: e1 });
+    expect(outcome).toStrictEqual({ kind: 'defect', defect: e1 });
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e1)).toBe(true);
   });
 
   it('[B-Effect-coreconc01-84] a defect of the source never reaches the failure handler', async () => {
     const e2 = new Error('E2');
-    const onFailure = spy<[never], string>(() => 'unused');
+    const onFailure = spy<[never], Op<string>>(() => returns('unused'));
     const onSuccess = spy((v: unknown) => v);
     const outcome = await settledPlain(map(orElse(throws(e2), onFailure.fn), onSuccess.fn));
     expect(outcome.kind).toBe('defect');
     expect(outcome.kind === 'defect' && Object.is(outcome.defect, e2)).toBe(true);
-    expect(onFailure.calls.length).toBe(0);
-    expect(onSuccess.calls.length).toBe(0);
+    expect(onFailure.calls).toHaveLength(0);
+    expect(onSuccess.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-89] first-success chain stops at the first success', async () => {
@@ -290,7 +283,7 @@ describe('core/transform', () => {
     const third = candidate('third', returns('never'));
     const chain = orElse(first, () => orElse(second, () => third));
     const result = await run(chain, {});
-    expect(result).toEqual({ kind: 'ok', value: 'success' });
+    expect(result).toStrictEqual({ kind: 'ok', value: 'success' });
     expect(ran.join(',')).toBe('first,second');
   });
 
@@ -310,13 +303,13 @@ describe('core/transform', () => {
       });
     const candidates = [failsWith('e1'), failsWith('e2'), failsWith('e3')];
     const looped = await run(firstSuccess(candidates), {});
-    expect(looped).toEqual({ kind: 'failure', error: 'e3' });
+    expect(looped).toStrictEqual({ kind: 'failure', error: 'e3' });
     const [a, b, c] = candidates;
     const nested = await run(
       orElse(a ?? failsWith('x'), () => orElse(b ?? failsWith('x'), () => c ?? failsWith('x'))),
       {},
     );
-    expect(nested).toEqual({ kind: 'failure', error: 'e3' });
+    expect(nested).toStrictEqual({ kind: 'failure', error: 'e3' });
   });
 
   it('[B-Effect-coreconc01-89] an empty candidate list is a defect', async () => {
@@ -338,9 +331,9 @@ describe('core/transform', () => {
     expect(outcome.kind === 'defect' && outcome.defect instanceof RangeError).toBe(true);
     expect(
       await run(
-        orElse(returns(1), () => 2),
+        orElse(returns(1), () => returns(2)),
         {},
       ),
-    ).toEqual({ kind: 'ok', value: 1 });
+    ).toStrictEqual({ kind: 'ok', value: 1 });
   });
 });

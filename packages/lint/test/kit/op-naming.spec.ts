@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
@@ -15,7 +16,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { findAll, parse } from '../support/parse.ts';
 
-/** The first call `make(...)` of the source: the node the naming helpers are asked about. */
 function loadCall(source: string): { readonly call: NodeRecord; readonly text: string } {
   const parsed = parse(source);
   const [found] = findAll(parsed.program, (node) => {
@@ -23,14 +23,13 @@ function loadCall(source: string): { readonly call: NodeRecord; readonly text: s
     const callee = record['callee'];
     return record['type'] === 'CallExpression' && isRecord(callee) && callee['name'] === 'make';
   });
-  if (found === undefined) throw new Error(`no make() call in ${source}`);
+  assert(found !== undefined, `no make() call in ${source}`);
   return { call: asRecord(found), text: parsed.text };
 }
 
-/** Reads a single-quoted literal produced by `quoteOpName` back into its text. */
 function unquote(literal: string): string {
   const escapes: Readonly<Record<string, string>> = { n: '\n', r: '\r' };
-  return literal.slice(1, -1).replace(/\\(.)/g, (_all, char: string) => escapes[char] ?? char);
+  return literal.slice(1, -1).replaceAll(/\\(.)/g, (_all, char: string) => escapes[char] ?? char);
 }
 
 describe('withOpName', () => {

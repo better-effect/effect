@@ -1,16 +1,17 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
+import { ruleOf, runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noFloatingOpRule } from '../../src/rules/no-floating-op.ts';
+import { isRecord } from '../../src/kit/ast.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const call = (line: number, column: number): ExpectedReport =>
@@ -277,8 +278,9 @@ function writeTwoCores(root: string): void {
     readFileSync(join(TYPED_FIXTURE_DIR, 'tsconfig.json'), 'utf8'),
   );
   const include = CONSUMER_FOLDERS.map((folder) => `${folder}/*.ts`);
-  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...(fixture as object), include }));
-  CONSUMER_FOLDERS.forEach((folder, index) => {
+  assert(isRecord(fixture), 'the typed fixture tsconfig is not an object');
+  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...fixture, include }));
+  for (const [index, folder] of CONSUMER_FOLDERS.entries()) {
     const core = join(root, folder, 'node_modules', '@better-effect', 'core');
     const version = `0.1.0-alpha.${String(index + 1)}`;
     mkdirSync(core, { recursive: true });
@@ -288,7 +290,7 @@ function writeTwoCores(root: string): void {
     );
     writeFileSync(join(core, 'index.d.ts'), installedCoreTypes);
     writeFileSync(join(root, folder, 'consumer.ts'), twoCoresConsumer);
-  });
+  }
 }
 
 function lintConsumer(root: string, folder: string): readonly string[] {
@@ -296,7 +298,7 @@ function lintConsumer(root: string, folder: string): readonly string[] {
     meta: { name: 'better-effect-lint-harness' },
     rules: { 'no-floating-op': noFloatingOpRule },
   });
-  const eslintRule = plugin.rules['no-floating-op'] as unknown as Rule.RuleModule;
+  const eslintRule = ruleOf(plugin, 'no-floating-op');
   const config: Linter.Config[] = [
     {
       files: ['**/*.ts'],

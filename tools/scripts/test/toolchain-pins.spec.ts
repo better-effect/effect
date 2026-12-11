@@ -4,7 +4,6 @@ import { parseJson, readText } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const SECTION_HEADING = /^## 10\. /u;
 const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
@@ -97,7 +96,7 @@ function satisfies(spec: string, actual: string): boolean | undefined {
 
 function sectionEntries(agents: string): readonly string[] | undefined {
   const lines = agents.split('\n');
-  const start = lines.findIndex((line) => SECTION_HEADING.test(line));
+  const start = lines.findIndex((line) => line.startsWith('## 10. '));
   if (start === -1) return undefined;
   const after = lines.slice(start + 1);
   const end = after.findIndex((line) => line.startsWith('## '));
@@ -290,28 +289,28 @@ const BOUNDARIES: readonly (readonly [string, string, boolean])[] = [
 describe('AGENTS.md section 10 toolchain pins', () => {
   it('[TPIN-01] every documented version matches the catalog or the root manifest', async () => {
     const { agents, workspace } = await readRepository();
-    expect(toolchainProblems(agents, workspace)).toEqual([]);
+    expect(toolchainProblems(agents, workspace)).toStrictEqual([]);
   });
 
   it('[TPIN-02] [regression] documented versions match pins at their exact, abbreviated, x and minimum boundaries', () => {
-    expect(problemsWith({})).toEqual([]);
+    expect(problemsWith({})).toStrictEqual([]);
     for (const [spec, actual, accepted] of BOUNDARIES) {
       const found = problemsWith({
         entries: swapped('oxfmt 0.77', `oxfmt ${spec}`),
         catalog: { ...BASE.catalog, oxfmt: actual },
       });
-      expect(found).toEqual(
+      expect(found).toStrictEqual(
         accepted ? [] : [`oxfmt: AGENTS.md says ${spec}, catalog oxfmt is ${actual}`],
       );
     }
-    expect(problemsWith({ catalog: { ...BASE.catalog, '@nx/js': '24.0.5' } })).toEqual([
+    expect(problemsWith({ catalog: { ...BASE.catalog, '@nx/js': '24.0.5' } })).toStrictEqual([
       'nx: AGENTS.md says 24.0.6, catalog @nx/js is 24.0.5',
     ]);
     expect(
       problemsWith({
         manifest: { engines: { node: '>=22', pnpm: '>=12.5.0' }, packageManager: 'pnpm@12.7.0' },
       }),
-    ).toEqual([
+    ).toStrictEqual([
       'pnpm: AGENTS.md says 12.6.0, packageManager is 12.7.0',
       'pnpm: AGENTS.md says 12.6.0, engines.pnpm is 12.5.0',
       'Node: AGENTS.md says 24 or newer, engines.node is 22',
@@ -319,32 +318,32 @@ describe('AGENTS.md section 10 toolchain pins', () => {
   });
 
   it('[TPIN-03] [regression] a missing, duplicate, unknown or malformed entry is reported', () => {
-    expect(problemsWith({}, '# Rules\n\n## 9. Safety\n')).toEqual([MISSING_SECTION]);
+    expect(problemsWith({}, '# Rules\n\n## 9. Safety\n')).toStrictEqual([MISSING_SECTION]);
     expect(
       problemsWith({ entries: BASE.entries.filter((entry) => entry !== 'eslint 10') }),
-    ).toEqual(['eslint: documented entry is missing']);
-    expect(problemsWith({ entries: [...BASE.entries, 'oxfmt 0.77'] })).toEqual([
+    ).toStrictEqual(['eslint: documented entry is missing']);
+    expect(problemsWith({ entries: [...BASE.entries, 'oxfmt 0.77'] })).toStrictEqual([
       'oxfmt: documented twice',
     ]);
-    expect(problemsWith({ entries: [...BASE.entries, 'bun 1.2.0'] })).toEqual([
+    expect(problemsWith({ entries: [...BASE.entries, 'bun 1.2.0'] })).toStrictEqual([
       'bun 1.2.0: unknown entry',
     ]);
-    expect(problemsWith({ entries: swapped('eslint 10', 'eslint ten') })).toEqual([
+    expect(problemsWith({ entries: swapped('eslint 10', 'eslint ten') })).toStrictEqual([
       'eslint: malformed version "ten"',
     ]);
-    expect(problemsWith({ entries: swapped('oxfmt 0.77', 'oxfmt 0.77.') })).toEqual([
+    expect(problemsWith({ entries: swapped('oxfmt 0.77', 'oxfmt 0.77.') })).toStrictEqual([
       'oxfmt: malformed version "0.77."',
     ]);
-    expect(problemsWith({ entries: swapped('eslint 10', 'eslint') })).toEqual([
+    expect(problemsWith({ entries: swapped('eslint 10', 'eslint') })).toStrictEqual([
       'eslint: malformed version ""',
     ]);
-    expect(problemsWith({ catalog: withoutKey('oxfmt') })).toEqual([
+    expect(problemsWith({ catalog: withoutKey('oxfmt') })).toStrictEqual([
       'oxfmt: catalog oxfmt is missing',
     ]);
-    expect(problemsWith({ catalog: withoutKey('@oxlint/plugins') })).toEqual([
+    expect(problemsWith({ catalog: withoutKey('@oxlint/plugins') })).toStrictEqual([
       '@oxlint/plugins: catalog @oxlint/plugins is missing',
     ]);
-    expect(problemsWith({ manifest: {} })).toEqual([
+    expect(problemsWith({ manifest: {} })).toStrictEqual([
       'pnpm: packageManager is missing',
       'pnpm: engines.pnpm is missing',
       'Node: engines.node is missing',

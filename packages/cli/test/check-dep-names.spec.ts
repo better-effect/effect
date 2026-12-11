@@ -95,9 +95,9 @@ describe('consistent dep names', () => {
   it(
     '[SP-56] the same name with the same type is silent',
     async () => {
-      expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', QUERY) })).toEqual(
-        [],
-      );
+      expect(
+        await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', QUERY) }),
+      ).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -111,7 +111,7 @@ describe('consistent dep names', () => {
         "export const a = op<{ deps: { db: Db } }>('a')(async () => 1);",
         '',
       ].join('\n');
-      expect(await run({ 'src/a.ts': aliased, 'src/b.ts': opWith('b', QUERY) })).toEqual([]);
+      expect(await run({ 'src/a.ts': aliased, 'src/b.ts': opWith('b', QUERY) })).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -124,7 +124,7 @@ describe('consistent dep names', () => {
         `export const b = op<{ deps: { cache: ${FIND} } }>('b')(async () => 1);`,
         '',
       ].join('\n');
-      expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': cache })).toEqual([]);
+      expect(await run({ 'src/a.ts': opWith('a', QUERY), 'src/b.ts': cache })).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -138,7 +138,7 @@ describe('consistent dep names', () => {
         'packages/b/package.json': PACKAGE,
         'packages/b/src/b.ts': opWith('b', FIND),
       });
-      expect(found).toEqual([]);
+      expect(found).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -188,7 +188,7 @@ describe('consistent dep names', () => {
         "export const a = op<{ deps: { db: Missing } }>('a')(async () => 1);",
         '',
       ].join('\n');
-      expect(await run({ 'src/a.ts': broken, 'src/b.ts': opWith('b', FIND) })).toEqual([]);
+      expect(await run({ 'src/a.ts': broken, 'src/b.ts': opWith('b', FIND) })).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -202,7 +202,7 @@ describe('consistent dep names', () => {
         "export const b = op('b')(async () => 1);",
         '',
       ].join('\n');
-      expect(await run({ 'src/a.ts': plain, 'src/b.ts': opWith('b', FIND) })).toEqual([]);
+      expect(await run({ 'src/a.ts': plain, 'src/b.ts': opWith('b', FIND) })).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -216,7 +216,7 @@ describe('consistent dep names', () => {
         'node_modules/lib/index.ts': opWith('lib', QUERY),
         'src/b.ts': opWith('b', FIND),
       });
-      expect(found).toEqual([]);
+      expect(found).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -228,7 +228,7 @@ describe('consistent dep names', () => {
     });
     const { rm } = await import('node:fs/promises');
     await rm(`${dir}/tsconfig.json`);
-    expect(await checkDepNames(await projectInfo(dir), realPorts)).toEqual([]);
+    expect(await checkDepNames(await projectInfo(dir), realPorts)).toStrictEqual([]);
   });
 
   it(

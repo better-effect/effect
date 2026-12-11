@@ -15,15 +15,15 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-04] mapError leaves a successful op alone', async () => {
     const g = spy((e: never) => e);
     const result = await run(mapError(returns(5), g.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 5 });
-    expect(g.calls.length).toBe(0);
+    expect(result).toStrictEqual({ kind: 'ok', value: 5 });
+    expect(g.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc02-04] mapError rewrites a typed failure', async () => {
     const g = spy((e: string) => e.toUpperCase());
     const result = await run(mapError(failsWith('original error'), g.fn), {});
-    expect(result).toEqual({ kind: 'failure', error: 'ORIGINAL ERROR' });
-    expect(g.calls).toEqual([['original error']]);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'ORIGINAL ERROR' });
+    expect(g.calls).toStrictEqual([['original error']]);
   });
 
   it('[B-Effect-coreconc02-04] mapError after a delay on the manual clock', async () => {
@@ -33,12 +33,12 @@ describe('core/transform', () => {
       return fail('late');
     });
     const pending = run(
-      mapError(source, (e) => 'wrapped:' + e),
+      mapError(source, (e) => `wrapped:${e}`),
       {},
       { clock },
     );
     await clock.advance(10);
-    expect(await pending).toEqual({ kind: 'failure', error: 'wrapped:late' });
+    expect(await pending).toStrictEqual({ kind: 'failure', error: 'wrapped:late' });
   });
 
   const bothRows = [
@@ -61,9 +61,9 @@ describe('core/transform', () => {
       const g = spy((e: string) => e.toUpperCase());
       const source: Op<number, string> = row.gCalls === 1 ? failsWith('bad') : returns(3);
       const result = await run(map(mapError(source, g.fn), f.fn), {});
-      expect(f.calls.length).toBe(row.fCalls);
-      expect(g.calls.length).toBe(row.gCalls);
-      expect(result).toEqual(row.expected);
+      expect(f.calls).toHaveLength(row.fCalls);
+      expect(g.calls).toHaveLength(row.gCalls);
+      expect(result).toStrictEqual(row.expected);
     });
   }
 
@@ -81,21 +81,21 @@ describe('core/transform', () => {
     const notFound = new NotFound();
     const denied = new Denied();
     const first = await run(recipe(failsWith(notFound)), {});
-    expect(seen).toEqual(['A']);
+    expect(seen).toStrictEqual(['A']);
     expect(first.kind === 'failure' ? first.error : undefined).toBe(notFound);
     const second = await run(recipe(failsWith(denied)), {});
-    expect(seen).toEqual(['A']);
+    expect(seen).toStrictEqual(['A']);
     expect(second.kind === 'failure' ? second.error : undefined).toBe(denied);
     const third = await run(recipe(failsWith('untagged')), {});
-    expect(seen).toEqual(['A']);
-    expect(third).toEqual({ kind: 'failure', error: 'untagged' });
+    expect(seen).toStrictEqual(['A']);
+    expect(third).toStrictEqual({ kind: 'failure', error: 'untagged' });
   });
 
   it('[B-Result-coreother04-06] tap observes the value once and passes it on', async () => {
     const f = spy<[string], string>(() => 'ignored');
     const result = await run(tap(returns('v'), f.fn), {});
-    expect(f.calls).toEqual([['v']]);
-    expect(result).toEqual({ kind: 'ok', value: 'v' });
+    expect(f.calls).toStrictEqual([['v']]);
+    expect(result).toStrictEqual({ kind: 'ok', value: 'v' });
   });
 
   it('[B-Result-coreother04-06] tap waits for an asynchronous callback before the value passes on', async () => {
@@ -108,13 +108,13 @@ describe('core/transform', () => {
     await flush();
     expect(probe.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'ok', value: 'v' });
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 'v' });
   });
 
   it('[B-Result-coreother04-06] tap is not called for a typed failure', async () => {
     const f = spy<[never], number>(() => 1);
     const result = await run(tap(failsWith('nope'), f.fn), {});
-    expect(f.calls.length).toBe(0);
-    expect(result).toEqual({ kind: 'failure', error: 'nope' });
+    expect(f.calls).toHaveLength(0);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'nope' });
   });
 });

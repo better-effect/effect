@@ -18,25 +18,21 @@ export type Factories<D, E = never> = {
 
 // @public (undocumented)
 export interface FactoryContext<E = never> {
+    // Warning: (ae-forgotten-export) The symbol "Bivariant" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly fail: {
-        bivariant(error: E): never;
-    }['bivariant'];
+    readonly fail: Bivariant<E>['fail'];
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    readonly use: {
-        bivariant<A>(sub: Op<A, E>): Promise<A>;
-    }['bivariant'];
+    readonly use: Bivariant<E>['use'];
 }
 
 // @public (undocumented)
 export type FactoryError<Fn> = Fn extends (deps: never, context: infer C) => unknown ? unknown extends C ? never : C extends FactoryContext<infer E> ? E : never : never;
 
 // @public (undocumented)
-export type FactoryRecord = {
-    readonly [key: string]: (deps: never, context: FactoryContext) => unknown;
-};
+export type FactoryRecord = Readonly<Record<string, (deps: never, context: FactoryContext) => unknown>>;
 
 // @public (undocumented)
 export type InputOf<Fn> = Fn extends (deps: infer In, ...rest: never[]) => unknown ? In : never;

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   OXFMT_CONFIG,
   PENDING_BACKING,
@@ -12,11 +12,11 @@ import {
 } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
 import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
+import { useConsoleCapture } from './support/console-capture.ts';
 
 type Files = Readonly<Record<string, string | null>>;
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const CAPTURED_METHODS: readonly ('log' | 'error' | 'warn')[] = ['log', 'error', 'warn'];
 const API_MAP = 'docs/api-map/**';
 const REPORT = 'packages/*/etc/*.api.md';
 const LOCK = '/pnpm-lock.yaml';
@@ -39,6 +39,10 @@ const REAL_PATTERNS: readonly string[] = [
   KIT_SOURCE,
   '.oxlintrc.json',
   REPORT,
+  '/tools/tsconfig.lib.json',
+  '/packages/*/tsconfig.lib.json',
+  'packages/*/docs/*.md',
+  'docs/agent-guide/llms-migration.txt',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
@@ -49,9 +53,13 @@ const SAMPLE_PATHS: readonly string[] = [
   'packages/kit/src/core.ts',
   '.oxlintrc.json',
   'packages/core/etc/core.api.md',
+  'tools/tsconfig.lib.json',
+  'packages/core/tsconfig.lib.json',
+  'packages/cache/docs/memo.md',
+  'docs/agent-guide/llms-migration.txt',
 ];
 const temporary: string[] = [];
-let logged: string[] = [];
+const captured = useConsoleCapture();
 
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
@@ -78,6 +86,10 @@ const BASE: Files = {
   '.github/workflows/ci.yml': lines(
     '      - name: Repository gates (pnpm nx run-many -t generated-paths)',
     '        run: pnpm install --frozen-lockfile',
+  ),
+  '.github/actions/setup/action.yml': lines(
+    '      - name: Nx workspace is in sync (pnpm nx sync:check)',
+    '        run: pnpm nx sync:check',
   ),
   'tools/scripts/test/api-map-check.spec.ts': '',
 };
@@ -106,18 +118,6 @@ async function findings(overrides: Files): Promise<string> {
 function textOf(root: string, relative: string): string {
   return readFileSync(path.join(root, relative), 'utf8');
 }
-
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  logged = [];
-  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
-});
-
-afterEach(() => {
-  rs.restoreAllMocks();
-});
 
 afterAll(() => {
   for (const folder of temporary) rmSync(folder, { recursive: true, force: true });
@@ -215,6 +215,10 @@ describe('generated-paths', () => {
       expect(text, reference).toContain(API_MAP);
       expect(text, reference).toContain(reference);
     }
+    const fromAction = await findings(
+      attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map gate=ci:sync:check`),
+    );
+    expect(fromAction).not.toContain('ci:sync:check');
   });
 
   it('[GP-08] a reference with an unknown form lists the known forms (invalid)', async () => {
@@ -363,20 +367,43 @@ describe('generated-paths', () => {
 
   it('[GP-16] main exits 0 when clean, 1 with findings and 2 when it cannot read its input', async () => {
     expect(await main([], scene())).toBe(0);
-    logged = [];
+    captured.lines.splice(0);
     expect(await main([], scene(attributesOf(`${API_MAP} ${GENERATED}`)))).toBe(1);
-    expect(logged.join('\n')).toContain(API_MAP);
+    expect(captured.lines.join('\n')).toContain(API_MAP);
     for (const bad of [
       [['--nope'], scene()],
       [[], scene({ '.gitattributes': null })],
       [[], scene({ [OXFMT_CONFIG]: '{ not json' })],
     ] as const) {
-      logged = [];
+      captured.lines.splice(0);
       expect(await main(bad[0], bad[1])).toBe(2);
-      expect(logged.join('\n')).not.toBe('');
+      expect(captured.lines.join('\n')).not.toBe('');
     }
     const stale = scene({ [OXFMT_CONFIG]: oxfmt(HAND_WRITTEN) });
     expect(await main(['--write'], stale)).toBe(0);
     expect(await main([], stale)).toBe(0);
+  });
+
+  it('[GP-17] the generator form tool:nx resolves when nx is a devDependency and is reported when it is not (valid, invalid)', async () => {
+    const project = '/tools/tsconfig.lib.json';
+    const line = `${project} ${GENERATED} generator=tool:nx gate=${SPEC_GATE}`;
+    const manifest = (devDependencies: Readonly<Record<string, string>>): string =>
+      json({
+        packageManager: 'pnpm@12.6.0',
+        scripts: {
+          check: 'nx run-many -t format-check,generated-paths,api-report',
+          'gen:presets': 'node gen.ts',
+        },
+        devDependencies,
+      });
+    const overrides = (devDependencies: Readonly<Record<string, string>>): Files => ({
+      ...attributesOf(API_MAP_LINE, REPORT_LINE, LOCK_LINE, PRESETS_LINE, line),
+      [OXFMT_CONFIG]: oxfmt([...BLOCK, project, ...HAND_WRITTEN]),
+      'package.json': manifest(devDependencies),
+    });
+    expect(await findings(overrides({ '@rstest/core': '0.12.6', nx: '24.0.6' }))).toBe('');
+    const missing = await findings(overrides({ '@rstest/core': '0.12.6' }));
+    expect(missing).toContain(project);
+    expect(missing).toContain('tool:nx');
   });
 });

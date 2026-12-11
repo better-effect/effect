@@ -58,7 +58,8 @@ export type RuleName =
   | 'no-pipe-chains'
   | 'no-platform-duplicate'
   | 'no-promise-all-in-op'
-  | 'no-raw-throwing-call'
+  | 'no-raw-library-call'
+  | 'no-raw-throw'
   | 'no-renamed-api'
   | 'no-result-in-factory'
   | 'no-retry-if'
@@ -82,11 +83,13 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'race-semantics'
   | 'require-abandon-after'
   | 'require-using'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
   | 'unwrap-at-edges';
@@ -140,6 +143,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
     readonly platformNames?: 'errors' | 'all';
+    readonly namedErrorModules?: readonly string[];
   };
   'unwrap-at-edges': {
     readonly edgeDirs?: readonly string[];
@@ -160,20 +164,16 @@ export interface RuleModule {
     readonly fixable?: 'code';
     readonly hasSuggestions?: boolean;
     readonly schema: readonly object[];
-    readonly messages: { readonly [messageId: string]: string };
+    readonly messages: Readonly<Record<string, string>>;
   };
-  readonly create: (context: unknown) => {
-    readonly [selector: string]: (node: never) => void;
-  };
+  readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
 }
 
 export interface BetterEffectConfigEntry {
   readonly name?: string;
   readonly files?: readonly string[];
-  readonly plugins?: { readonly [namespace: string]: BetterEffectLintPlugin };
-  readonly rules?: {
-    readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]];
-  };
+  readonly plugins?: Readonly<Record<string, BetterEffectLintPlugin>>;
+  readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
 export interface BetterEffectLintPlugin {
@@ -181,7 +181,7 @@ export interface BetterEffectLintPlugin {
     readonly name: '@better-effect/lint';
     readonly version: string;
   };
-  readonly rules: { readonly [K in RuleName]: RuleModule };
+  readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
     readonly all: readonly BetterEffectConfigEntry[];

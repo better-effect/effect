@@ -11,8 +11,8 @@ describe('core/transform', () => {
   it('[B-Effect-coreconc02-03] map turns the value of a successful op', async () => {
     const f = spy((n: number) => n * 2);
     const result = await run(map(returns(5), f.fn), {});
-    expect(result).toEqual({ kind: 'ok', value: 10 });
-    expect(f.calls.length).toBe(1);
+    expect(result).toStrictEqual({ kind: 'ok', value: 10 });
+    expect(f.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-03] map after a delay on the manual clock', async () => {
@@ -24,17 +24,17 @@ describe('core/transform', () => {
     });
     const pending = run(map(source, f.fn), {}, { clock });
     await flush();
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
     await clock.advance(1);
-    expect(await pending).toEqual({ kind: 'ok', value: 15 });
-    expect(f.calls.length).toBe(1);
+    expect(await pending).toStrictEqual({ kind: 'ok', value: 15 });
+    expect(f.calls).toHaveLength(1);
   });
 
   it('[B-Effect-coreconc02-03] map is skipped for a typed failure', async () => {
     const f = spy((n: never) => n);
     const result = await run(map(failsWith('error'), f.fn), {});
-    expect(result).toEqual({ kind: 'failure', error: 'error' });
-    expect(f.calls.length).toBe(0);
+    expect(result).toStrictEqual({ kind: 'failure', error: 'error' });
+    expect(f.calls).toHaveLength(0);
   });
 
   const failure = { name: 'Carried' };
@@ -43,7 +43,7 @@ describe('core/transform', () => {
     const result = await run(map(failsWith(failure), f.fn), {});
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error : undefined).toBe(failure);
-    expect(f.calls.length).toBe(0);
+    expect(f.calls).toHaveLength(0);
   });
 
   interface Seen {
@@ -129,7 +129,7 @@ describe('core/transform', () => {
                       self: this,
                       extras: [b, c, d],
                     });
-                    return 'y';
+                    return returns('y');
                   },
                 ),
                 {},
@@ -137,7 +137,7 @@ describe('core/transform', () => {
             ).kind === 'ok';
           break;
       }
-      expect(seen.length).toBe(1);
+      expect(seen).toHaveLength(1);
       expect(seen[0]?.args).toBe(1);
       expect(seen[0]?.self).toBeUndefined();
       expect(seen[0]?.extras.every((extra) => extra === undefined)).toBe(true);
@@ -163,6 +163,6 @@ describe('core/transform', () => {
     );
     expect(result.kind).toBe('ok');
     expect(result.kind === 'ok' ? result.value : undefined).toBe(inner.fn);
-    expect(inner.calls.length).toBe(0);
+    expect(inner.calls).toHaveLength(0);
   });
 });

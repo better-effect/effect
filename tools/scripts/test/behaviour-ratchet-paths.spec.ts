@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_ROWS_DIR } from '../behaviour-coverage.ts';
+import { DEFAULT_ROWS_DIR } from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import {
   DEFAULT_LAYOUT,
   DEMO,

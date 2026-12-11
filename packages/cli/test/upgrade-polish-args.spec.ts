@@ -1,0 +1,49 @@
+import { describe, expect, it } from '@rstest/core';
+import { HARNESS_ORDER } from '../src/polish/launchers.ts';
+import { parseUpgradeArgs } from '../src/upgrade.ts';
+
+const DEFAULTS = {
+  install: true,
+  bench: true,
+  reportDir: 'be-migration',
+  timeout: 'wait-for-cleanup',
+  airlockTransient: 'preserve',
+  importStyle: 'packages',
+  allowNodeMismatch: false,
+} as const;
+
+const UNKNOWN = (flag: string): string =>
+  `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`;
+
+describe('upgrade --polish parsing', () => {
+  it('[PO-01] --polish in every form is an unknown option of upgrade', () => {
+    const forms = [
+      '--polish',
+      '--polish=auto',
+      ...HARNESS_ORDER.map((name) => `--polish=${name}`),
+      '--polish=claude',
+      '--polish=',
+    ];
+    for (const form of forms) {
+      expect(parseUpgradeArgs([form]), form).toStrictEqual({
+        ok: false,
+        message: UNKNOWN(form),
+      });
+    }
+  });
+
+  it('[PO-01][regression] without a polish flag the options hold no polishHarness key', () => {
+    const parsed = parseUpgradeArgs([]);
+    expect(parsed).toStrictEqual({ ok: true, options: DEFAULTS });
+    expect(parsed.ok && 'polishHarness' in parsed.options).toBe(false);
+  });
+
+  it('[PO-02][regression] --polish-rounds and --max-rounds stay unknown options', () => {
+    for (const flag of ['--polish-rounds', '--max-rounds']) {
+      expect(parseUpgradeArgs([flag, '3']), flag).toStrictEqual({
+        ok: false,
+        message: UNKNOWN(flag),
+      });
+    }
+  });
+});

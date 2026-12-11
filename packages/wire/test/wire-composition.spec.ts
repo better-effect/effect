@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, provide, run } from '@better-effect/core';
+import { op, panic, provide, run } from '@better-effect/core';
 import { wire } from '../src/index.ts';
-import { raise } from '../src/airlocks/raise.ts';
 import type { Factories } from '../src/index.ts';
 import { virtualClock } from './support/clock.ts';
 import { defectOf, valueOf } from './support/outcomes.ts';
@@ -45,7 +44,7 @@ describe('wire/build', () => {
 
   it('[B-Logger-coreother03-01] a wired log port is local to the deps object', async () => {
     interface Log {
-      info(message: string, fields: Record<string, unknown>): void;
+      info: (message: string, fields: Record<string, unknown>) => void;
     }
     const recorded: string[] = [];
     const original: string[] = [];
@@ -88,7 +87,7 @@ describe('wire/build', () => {
 
   it('[Q-RP-02] router composition root and whole-graph override for tests', async () => {
     interface Secrets {
-      get(name: string): string;
+      get: (name: string) => string;
     }
     const started: string[] = [];
     function routerFactories(secretValue: string) {
@@ -137,7 +136,7 @@ describe('wire/build', () => {
   it('[Q-P3-24] a server fails fast by running the wiring at start', async () => {
     const app = wire({
       config: (): string => {
-        return raise(new Error('bad env'));
+        return panic(new Error('bad env'));
       },
     });
     const outcome = await run(app);

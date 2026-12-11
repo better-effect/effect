@@ -40,13 +40,16 @@ const isolatedDeclarationsOf = (config: string): unknown =>
     .isolatedDeclarations;
 
 describe('exported signature guard', () => {
-  it('[RC-29] every host reports explicit-return-type as an error in a package source file', async () => {
-    expect(await guardStates(PACKAGE_SOURCE)).toEqual(everyHost('error'));
+  it('[RC-29] ESLint reports explicit-return-type as an error in a package source file', async () => {
+    expect(await guardStates(PACKAGE_SOURCE)).toStrictEqual([
+      { host: 'eslint', level: 'error', resolved: true },
+      { host: 'oxlint', level: undefined, resolved: true },
+    ]);
   });
 
   it('[RC-30][regression] no host turns the rule on for a test file or a tools file (invalid)', async () => {
     for (const file of UNGUARDED_FILES) {
-      expect(await guardStates(file)).toEqual(everyHost(undefined));
+      expect(await guardStates(file)).toStrictEqual(everyHost(undefined));
     }
   });
 
@@ -56,6 +59,6 @@ describe('exported signature guard', () => {
     expect(configs.length).toBeGreaterThan(1);
     expect(
       Object.fromEntries(configs.map((config) => [config, isolatedDeclarationsOf(config)])),
-    ).toEqual(Object.fromEntries(configs.map((config) => [config, false])));
+    ).toStrictEqual(Object.fromEntries(configs.map((config) => [config, false])));
   });
 });

@@ -4,6 +4,7 @@ import { settle } from '../../kernel/src/outcome.ts';
 import { provide } from '../src/provide.ts';
 import { run } from '../../kernel/src/run.ts';
 import { timeout } from '../src/timeout.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -50,7 +51,7 @@ describe('core/timeout-fallback', () => {
       const guarded = timeout(neverWithLog(log), 0, {
         orElse: () => {
           log.push('fallback');
-          return token;
+          return returns(token);
         },
       });
       const first = await started(guarded, { clock });
@@ -58,7 +59,7 @@ describe('core/timeout-fallback', () => {
       const outcome = await first.pending;
       expect(outcome.kind).toBe('ok');
       expect(outcome.kind === 'ok' ? outcome.value : undefined).toBe(token);
-      expect(log).toEqual(['never:aborted', 'never:cleanup', 'fallback']);
+      expect(log).toStrictEqual(['never:aborted', 'never:cleanup', 'fallback']);
       const second = await started(guarded, { clock });
       await clock.advance(0);
       const again = await second.pending;
@@ -77,7 +78,7 @@ describe('core/timeout-fallback', () => {
         const guarded = timeout(stoppingOnGate(gate), 10, {
           orElse: () => {
             called += 1;
-            return 'fallback';
+            return returns('fallback');
           },
         });
         const { pending, probe } = await started(guarded, { clock });
@@ -86,7 +87,7 @@ describe('core/timeout-fallback', () => {
         expect(called).toBe(0);
         expect(probe.isDone()).toBe(false);
         gate.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
         expect(called).toBe(1);
       });
     },
@@ -98,11 +99,11 @@ describe('core/timeout-fallback', () => {
     async () => {
       const clock = manualClock();
       const { pending } = await started(
-        timeout(delayed(60_000, 'slow'), 10, { orElse: () => undefined }),
+        timeout(delayed(60_000, 'slow'), 10, { orElse: () => returns(undefined) }),
         { clock },
       );
       await clock.advance(10);
-      expect(await pending).toEqual({ kind: 'ok', value: undefined });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: undefined });
       expect(clock.pending()).toBe(0);
     },
     SPEC_TIMEOUT_MS,
@@ -134,11 +135,11 @@ describe('core/timeout-fallback', () => {
         });
         await clock.advance(5);
         expect(sourceSignal?.aborted).toBe(true);
-        expect(log).toEqual([]);
+        expect(log).toStrictEqual([]);
         await clock.advance(10);
         gate.resolve(undefined);
-        expect(await pending).toEqual({ kind: 'ok', value: 'fallback' });
-        expect(log).toEqual([]);
+        expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
+        expect(log).toStrictEqual([]);
         expect(fallbackAborted).toBe(false);
       });
     },
@@ -154,7 +155,7 @@ describe('core/timeout-fallback', () => {
         { clock },
       );
       await clock.advance(10);
-      expect(await pending).toEqual({
+      expect(await pending).toStrictEqual({
         kind: 'failure',
         error: 'fallback-failed',
       });
@@ -185,8 +186,8 @@ describe('core/timeout-fallback', () => {
       const pending = early(run(whole, { tag: 'caller' }, { clock }));
       await flushAll();
       await clock.advance(10);
-      expect(await pending).toEqual({ kind: 'ok', value: 'done' });
-      expect(tags).toEqual(['inner', 'caller', 'after:caller']);
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 'done' });
+      expect(tags).toStrictEqual(['inner', 'caller', 'after:caller']);
     },
     SPEC_TIMEOUT_MS,
   );
@@ -259,7 +260,7 @@ describe('core/timeout-fallback', () => {
       const outer = await pending;
       expect(outer.kind).toBe('ok');
       if (outer.kind !== 'ok') return;
-      expect(outer.value).toEqual({ kind: 'aborted', reason: 'halt' });
+      expect(outer.value).toStrictEqual({ kind: 'aborted', reason: 'halt' });
       expect(log).toContain('fallback-cleanup');
       expect(log.indexOf('source:cleanup')).toBeLessThan(log.indexOf('fallback-cleanup'));
       expect(calls).toBe(1);
@@ -310,9 +311,9 @@ describe('core/timeout-fallback', () => {
     async () => {
       const clock = manualClock();
       const seen: { count: number; self: unknown }[] = [];
-      function orElseFn(this: unknown, ...args: unknown[]): number {
+      function orElseFn(this: unknown, ...args: unknown[]): Op<number> {
         seen.push({ count: args.length, self: this });
-        return 1;
+        return returns(1);
       }
       const { pending } = await started(timeout(abortAware(), 1, { orElse: orElseFn }), { clock });
       await clock.advance(1);

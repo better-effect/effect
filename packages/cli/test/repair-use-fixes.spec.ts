@@ -140,7 +140,7 @@ describe('widenSpecsForUses', () => {
       widen(BOTH_SOURCE, ["load('x')", 'error', 'NotFound'], ["load('x')", 'dep', 'db']) ?? '';
     expect(written).toContain(OPERAND_ERROR);
     expect(written).toContain('Deps<ReturnType<typeof load>>');
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-04] two error items of one use write the operand type once', () => {
@@ -152,13 +152,13 @@ describe('widenSpecsForUses', () => {
   it('[UF-05] a ternary argument declares the named failure (T-1050)', () => {
     const written = widen(TERNARY_SOURCE, ['item === undefined', 'error', 'NotFound']) ?? '';
     expect(written).toContain("op<{ errors: NotFound }>('main')");
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-06] an imported failure joins an existing errors member (T-1050)', () => {
     const written = widen(IMPORTED_SOURCE, ['airlock({', 'error', 'Unavailable']) ?? '';
     expect(written).toContain('errors: NotFound | Unavailable');
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-07] every missing failure of an inline call is added (T-1050)', () => {
@@ -169,7 +169,7 @@ describe('widenSpecsForUses', () => {
         ['airlock({', 'error', 'Unavailable2'],
       ) ?? '';
     expect(written).toContain('errors: Unavailable | Unavailable2');
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-08] a failure name that is not declared or not a plain name is not written (T-1050)', () => {
@@ -206,19 +206,19 @@ describe('widenSpecsForUses', () => {
     const written = widen(ELEMENT_SOURCE, ["api['load']", 'error', 'NotFound']) ?? '';
     expect(written).toContain("op<{ errors: NotFound }>('main')");
     expect(written).not.toContain('typeof api[');
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-13] a module-level property chain callee becomes typeof of the chain (T-1001)', () => {
     const written = widen(CHAIN_SOURCE, ['api.load', 'error', 'NotFound']) ?? '';
     expect(written).toContain('ErrorOf<ReturnType<typeof api.load>>');
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-14] an op without a spec gets one', () => {
     const written = widen(NO_SPEC_SOURCE, ["load('x')", 'error', 'NotFound']) ?? '';
     expect(written).toContain(`op<{ errors: ${OPERAND_ERROR} }>('main')`);
-    expect(parseErrors(written)).toEqual([]);
+    expect(parseErrors(written)).toStrictEqual([]);
   });
 
   it('[UF-15] no item, or a second pass over the written text, changes nothing', () => {

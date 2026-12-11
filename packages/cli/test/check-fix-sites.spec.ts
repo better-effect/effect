@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import { LEFT_NOT_ALLOW_LISTED } from '../src/check/fix-sites.ts';
-import { nodeExec } from '../src/node-ports.ts';
+import { nodeExec } from '../src/airlocks/node.ts';
 import type { PolishHarness, PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
@@ -99,7 +99,7 @@ describe('check --fix: site lines and agent step', () => {
   it('[CFP-01] prints fixed lines first, then one line per site in file and line order', async () => {
     const dir = await fixtureProject({ [FILE]: TWO_AND_TWO });
     const { lines } = await rewrite(dir, FILE);
-    expect(lines).toEqual([
+    expect(lines).toStrictEqual([
       `fixed: ${FILE} (require-await)`,
       siteAt(13, MECHANICAL),
       siteAt(14, MECHANICAL),
@@ -114,7 +114,7 @@ describe('check --fix: site lines and agent step', () => {
     const dir = await fixtureProject({ [FILE]: original });
     const { lines, text } = await rewrite(dir, FILE);
     expect(text).toBe(original);
-    expect(lines).toEqual([NO_FIXES, siteAt(13, NOT_LISTED), ...(await checkReport(dir))]);
+    expect(lines).toStrictEqual([NO_FIXES, siteAt(13, NOT_LISTED), ...(await checkReport(dir))]);
   });
 
   it('[CFP-03] asks with the producer require-await and writes nothing on another answer', async () => {
@@ -164,8 +164,8 @@ describe('check --fix: site lines and agent step', () => {
     });
     expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
     expect(readBeforeAnswer.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
-    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toEqual([]);
-    expect(outcome.lines).toEqual([
+    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toStrictEqual([]);
+    expect(outcome.lines).toStrictEqual([
       `fixed: ${FILE} (require-await)`,
       siteAt(13, MECHANICAL),
       ...(await checkReport(dir)),
@@ -187,7 +187,7 @@ describe('check --fix: site lines and agent step', () => {
       );
       expect(batches.join('\n')).toMatch(/test\/a\.spec\.ts:14: /);
       const counts =
-        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+)$/.exec(
+        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+) presets=\S+$/.exec(
           outcome.lines.at(-1) ?? '',
         );
       const [findings, byTool, byAgent, left] = (counts?.slice(1) ?? []).map(Number);
@@ -209,7 +209,7 @@ describe('check --fix: site lines and agent step', () => {
     const dir = await fixtureProject({ 'src/a.ts': 'export const a = 1;\n' });
     const { lines } = await rewrite(dir, 'src/a.ts');
     expect(lines[0]).toBe(NO_FIXES);
-    expect(lines.filter((line) => line.startsWith('check --fix:'))).toEqual([NO_FIXES]);
+    expect(lines.filter((line) => line.startsWith('check --fix:'))).toStrictEqual([NO_FIXES]);
   });
 
   it('[CFP-08] a file changed after the fixes were computed is not written', async () => {

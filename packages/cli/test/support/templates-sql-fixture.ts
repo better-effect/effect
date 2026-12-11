@@ -238,7 +238,7 @@ export function expectSameAsPlain(rows: readonly Described[], id: string): void 
   const plain = rowOf(rows, id);
   const explicit = rowOf(rows, falseId(id));
   expect(plain.name, id).not.toBe('CommitOutcomeUnknown');
-  expect(factsOf(explicit), id).toEqual(factsOf(plain));
+  expect(factsOf(explicit), id).toStrictEqual(factsOf(plain));
   expect(explicit.causeSame, id).toBe(true);
 }
 

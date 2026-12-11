@@ -1,118 +1,37 @@
 import { describe, expect, it } from '@rstest/core';
 import { airlock } from '../src/airlock.ts';
-import type { Airlock } from '../src/airlock.ts';
 import { NamedError } from '../src/named-error.ts';
-import type { Result } from '../src/result.ts';
-import { run } from '../src/run.ts';
-import type { Op, RunContext } from '../src/types.ts';
-import { abortController } from './support/abort-controller.ts';
-import { deferred } from './support/deferred.ts';
-import { manualClock } from './support/manual-clock.ts';
-import type { ManualClock } from './support/manual-clock.ts';
 import {
-  defectOf,
-  failureOf,
-  flush,
-  reasonOf,
-  spy,
-  throwNow,
-  untilAborted,
-} from './support/ops.ts';
+  ALL_WAITS,
+  always,
+  classifier,
+  finish,
+  flaky,
+  half,
+  start,
+} from './support/airlock-retry.ts';
+import type { Failure } from './support/airlock-retry.ts';
+import { manualClock } from './support/manual-clock.ts';
+import { defectOf, failureOf, spy } from './support/ops.ts';
 import { thenableOf } from './support/thenable.ts';
 
-class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
-  readonly transient = true as const;
-}
-class Refused extends NamedError('Refused')<{ cause: unknown }> {
-  readonly transient = false as const;
-}
-class QueryFailed extends NamedError('QueryFailed')<{ cause: unknown }> {}
 class Throttled extends NamedError('Throttled')<{ cause: unknown; retryAfter: number }> {
   readonly transient = true as const;
 }
 
-type Failure = ConnectionLost | Refused | QueryFailed;
-
-const TIMES_MESSAGE = 'airlock: times must be a count';
-const DELAY_MESSAGE = 'airlock: delay must be whole milliseconds';
-const SPACING_MESSAGE = 'airlock: give delay or policy, not both';
 const POLICY_MESSAGE = 'airlock: policy must return milliseconds of 0 or more, or undefined';
-const ALL_WAITS = 10_000;
 
-function failureFor(thrown: unknown): Failure {
-  const message = thrown instanceof Error ? thrown.message : '';
-  if (message === 'refused') return new Refused({ cause: thrown });
-  if (message === 'bad') return new QueryFailed({ cause: thrown });
-  return new ConnectionLost({ cause: thrown });
-}
-
-function classifier(): {
-  readonly made: Failure[];
-  readonly classify: (thrown: unknown) => Failure;
-} {
-  const made: Failure[] = [];
-  return {
-    made,
-    classify: (thrown) => {
-      const error = failureFor(thrown);
-      made.push(error);
-      return error;
-    },
-  };
-}
-
-function flaky(clock: ManualClock, failing: number, value = 0, message = 'lost') {
-  const at: number[] = [];
-  const call = async (): Promise<number> => {
-    at.push(clock.monotonic());
-    return at.length > failing ? Promise.resolve(value) : Promise.reject(new Error(message));
-  };
-  return { at, call };
-}
-
-const always = Number.POSITIVE_INFINITY;
-const half = (): number => 0.5;
-
-async function start<A, E>(
-  target: Op<A, E>,
-  clock: ManualClock,
-  random: () => number = half,
-  signal?: AbortSignal,
-): Promise<Result<A, E>> {
-  const ctx: RunContext = signal === undefined ? { clock, random } : { clock, random, signal };
-  return run(target, {}, ctx);
-}
-
-async function finish<A, E>(
-  target: Op<A, E>,
-  clock: ManualClock,
-  random: () => number = half,
-): Promise<Result<A, E>> {
-  const pending = start(target, clock, random);
-  await clock.advance(ALL_WAITS);
-  return pending;
-}
-
-function expectRange(make: () => unknown, message: string): void {
-  expect(make).toThrow(RangeError);
-  expect(make).toThrow(message);
-}
-
-const LATER_ANSWERS: ReadonlyArray<readonly [string, (answer: boolean) => PromiseLike<boolean>]> = [
+const LATER_ANSWERS: readonly (readonly [string, (answer: boolean) => PromiseLike<boolean>])[] = [
   ['a promise', async (answer) => Promise.resolve(answer)],
   ['a thenable that is no promise', thenableOf],
 ];
 
-const TAG_OPTIONS: ReadonlyArray<
-  readonly [string, 'QueryFailed' | readonly ('QueryFailed' | 'Refused')[]]
-> = [
+const TAG_OPTIONS: readonly (readonly [
+  string,
+  'QueryFailed' | readonly ('QueryFailed' | 'Refused')[],
+])[] = [
   ["'QueryFailed'", 'QueryFailed'],
   ["['QueryFailed', 'Refused']", ['QueryFailed', 'Refused']],
-];
-
-const ABORTED_OPTIONS: ReadonlyArray<readonly [string, { readonly times?: number }]> = [
-  ['the default options', {}],
-  ['times 0', { times: 0 }],
 ];
 
 const COUNTED_POLICIES = [
@@ -135,23 +54,6 @@ const throttled =
     made.push(error);
     return error;
   };
-
-const FAILING_CALLBACKS: ReadonlyArray<
-  readonly [string, (classify: (thrown: unknown) => Failure, broken: Error) => Airlock<Failure>]
-> = [
-  [
-    'a predicate that throws',
-    (classify, broken) => airlock({ classify, retryOnError: () => throwNow(broken) }),
-  ],
-  [
-    'a predicate that rejects',
-    (classify, broken) => airlock({ classify, retryOnError: async () => Promise.reject(broken) }),
-  ],
-  [
-    'a policy that throws',
-    (classify, broken) => airlock({ classify, policy: () => throwNow(broken) }),
-  ],
-];
 
 describe('core/airlock-retry: default retry', () => {
   it('[AR-01] a transient failure is tried again with the default backoff until the tries are used up', async () => {
@@ -323,9 +225,9 @@ describe('core/airlock-retry: policy fields', () => {
     expect(records.map((record) => record.startedAt)).toEqual([500, 500, 500]);
     expect(records.map((record) => record.elapsed)).toEqual([0, 10, 30]);
     expect(records.map((record) => record.random)).toEqual([0.5, 0.5, 0.5]);
-    records.forEach((record, index) => {
+    for (const [index, record] of records.entries()) {
       expect(record.error).toBe(made[index]);
-    });
+    }
   });
 
   for (const { times, failing, calls, ok } of COUNTED_POLICIES) {
@@ -380,158 +282,4 @@ describe('core/airlock-retry: policy fields', () => {
       expect(stopped.at).toHaveLength(1);
     });
   }
-});
-
-describe('core/airlock-retry: invalid input', () => {
-  for (const times of [
-    -1,
-    1.5,
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    Number.MAX_SAFE_INTEGER + 1,
-  ]) {
-    it(`[AR-17] an invalid times is rejected when the airlock is created (${String(times)})`, () => {
-      const { classify } = classifier();
-      expectRange(() => airlock({ classify, times }), TIMES_MESSAGE);
-      expectRange(() => airlock({ classify, times, retryOnError: false }), TIMES_MESSAGE);
-      expectRange(() => airlock({ classify, times, policy: () => 1 }), TIMES_MESSAGE);
-    });
-  }
-
-  it('[AR-17a] [regression] the largest safe integer is a valid times', async () => {
-    const clock = manualClock();
-    const { classify } = classifier();
-    const { at, call } = flaky(clock, 0, 1);
-    const target = airlock({ classify, times: Number.MAX_SAFE_INTEGER });
-    expect(await finish(target(call), clock)).toEqual({ kind: 'ok', value: 1 });
-    expect(at).toHaveLength(1);
-  });
-
-  for (const delay of [-1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-    it(`[AR-18] an invalid delay is rejected when the airlock is created (${String(delay)})`, () => {
-      const { classify } = classifier();
-      expectRange(() => airlock({ classify, delay }), DELAY_MESSAGE);
-    });
-  }
-
-  it('[AR-18a] delay and policy together are rejected for a caller without types', () => {
-    const { classify } = classifier();
-    const policy = spy(() => 1);
-    const untyped: unknown = { classify, delay: 5, policy: policy.fn };
-    expectRange((): unknown => Reflect.apply(airlock, undefined, [untyped]), SPACING_MESSAGE);
-    expect(policy.calls).toHaveLength(0);
-  });
-
-  for (const [label, make] of FAILING_CALLBACKS) {
-    it(`[AR-19] a callback of the caller that fails ends the op as a defect (${label})`, async () => {
-      const clock = manualClock();
-      const { classify } = classifier();
-      const { at, call } = flaky(clock, always);
-      const broken = new Error('callback broke');
-      const outcome = await finish(make(classify, broken)(call), clock);
-      expect(defectOf(outcome)).toBe(broken);
-      expect(at).toHaveLength(1);
-    });
-  }
-
-  it('[AR-20] a classify that throws on a later try ends the op as a defect', async () => {
-    const clock = manualClock();
-    const broken = new Error('classify broke');
-    const { at, call } = flaky(clock, always);
-    let asked = 0;
-    const classify = (thrown: unknown): ConnectionLost =>
-      asked++ > 0 ? throwNow(broken) : new ConnectionLost({ cause: thrown });
-    const outcome = await finish(airlock({ classify })(call), clock);
-    expect(defectOf(outcome)).toBe(broken);
-    expect(at).toHaveLength(2);
-  });
-});
-
-describe('core/airlock-retry: abort and signal', () => {
-  it('[AR-21] an abort during a wait ends the run aborted with the reason, at once', async () => {
-    const clock = manualClock();
-    const controller = abortController();
-    const { classify, made } = classifier();
-    const { at, call } = flaky(clock, always);
-    const pending = start(airlock({ classify })(call), clock, half, controller.signal);
-    await clock.advance(10);
-    expect(clock.pending()).toBe(1);
-    const reason = new Error('stop');
-    controller.abort(reason);
-    expect(reasonOf(await pending)).toBe(reason);
-    expect(clock.pending()).toBe(0);
-    await clock.advance(ALL_WAITS);
-    expect(at).toHaveLength(1);
-    expect(made).toHaveLength(1);
-  });
-
-  it('[AR-22] [regression] an abort while the call is pending is not classified', async () => {
-    const clock = manualClock();
-    const controller = abortController();
-    const { classify, made } = classifier();
-    const call = spy(async (signal: AbortSignal): Promise<number> => untilAborted(signal));
-    const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
-    await flush();
-    const reason = new Error('stop');
-    controller.abort(reason);
-    expect(reasonOf(await pending)).toBe(reason);
-    expect(made).toHaveLength(0);
-    expect(call.calls).toHaveLength(1);
-  });
-
-  for (const [label, options] of ABORTED_OPTIONS) {
-    it(`[AR-23] a transient failure that arrives after an abort is not tried again (${label})`, async () => {
-      const clock = manualClock();
-      const controller = abortController();
-      const release = deferred<number>();
-      const call = spy(async (): Promise<number> => release.promise);
-      const { classify } = classifier();
-      const target = airlock({ classify, ...options });
-      const pending = start(target(call.fn), clock, half, controller.signal);
-      await flush();
-      const reason = new Error('stop');
-      controller.abort(reason);
-      release.reject(new Error('lost'));
-      expect(reasonOf(await pending)).toBe(reason);
-      expect(call.calls).toHaveLength(1);
-      expect(clock.pending()).toBe(0);
-    });
-  }
-
-  it('[AR-24] an abort while the predicate decides wins over its yes', async () => {
-    const clock = manualClock();
-    const controller = abortController();
-    const answer = deferred<boolean>();
-    const { classify } = classifier();
-    const { at, call } = flaky(clock, always);
-    const predicate = spy(async () => answer.promise);
-    const target = airlock({ classify, retryOnError: predicate.fn });
-    const pending = start(target(call), clock, half, controller.signal);
-    await flush();
-    expect(predicate.calls).toHaveLength(1);
-    const reason = new Error('stop');
-    controller.abort(reason);
-    answer.resolve(true);
-    await clock.advance(ALL_WAITS);
-    expect(reasonOf(await pending)).toBe(reason);
-    expect(at).toHaveLength(1);
-  });
-
-  it("[AR-25] a synchronous throw inside the call is tried again, with the run's own signal each time", async () => {
-    const clock = manualClock();
-    const controller = abortController();
-    const { classify } = classifier();
-    let tries = 0;
-    const call = spy((signal: AbortSignal): PromiseLike<number> => {
-      if (tries++ === 0) {
-        return throwNow(new Error('sync'));
-      }
-      return Promise.resolve(signal.aborted ? 0 : 4);
-    });
-    const pending = start(airlock({ classify })(call.fn), clock, half, controller.signal);
-    await clock.advance(ALL_WAITS);
-    expect(await pending).toEqual({ kind: 'ok', value: 4 });
-    expect(call.calls).toHaveLength(2);
-    for (const [signal] of call.calls) expect(signal).toBe(controller.signal);
-  });
 });

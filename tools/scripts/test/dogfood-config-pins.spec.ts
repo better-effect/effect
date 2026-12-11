@@ -8,17 +8,12 @@ const EXEMPTION_LISTED = Object.freeze([
   'packages/cli/src/dist-scan.ts',
 ]);
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', 'rslint.config.ts', '.oxlintrc.json'];
+const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', '.oxlintrc.json'];
 const OVERRIDDEN_FILE = 'packages/test/src/expect.ts';
 const REPAIR_EXEMPTION_SOURCES: readonly string[] = Object.freeze([
   'packages/lint/src/catalogue/globs.ts',
   '.oxlintrc.json',
 ]);
-const TYPES_ONLY_FILES: readonly string[] = Object.freeze([
-  'packages/cli/src/repair-estree.ts',
-  'packages/cli/src/tidy.ts',
-]);
-const COMPILER_VALUE_IMPORT = Object.freeze(/^import (?!type\b)[^;]*from 'typescript';/m);
 const EXEMPTION_SOURCES = Object.freeze(['packages/lint/src/catalogue/globs.ts', '.oxlintrc.json']);
 const CODEMOD_MODULES = Object.freeze([
   'packages/cli/src/codemod.ts',
@@ -61,9 +56,9 @@ describe('dogfood/config-pins', () => {
     });
   }
 
-  for (const file of TYPES_ONLY_FILES) {
-    it(`[cli-repair-2] ${file} takes only types from typescript`, () => {
-      expect(textOf(file)).not.toMatch(COMPILER_VALUE_IMPORT);
+  for (const source of REPAIR_EXEMPTION_SOURCES) {
+    it(`[rv-move-1] ${source} no longer exempts the moved release script from no-generic-error`, () => {
+      expect(textOf(source)).not.toContain('tools/scripts/release-version.ts');
     });
   }
 

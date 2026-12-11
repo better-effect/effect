@@ -38,8 +38,8 @@ export function parseDurationMs(text: string): number {
 "
 `;
 
-exports[`generated template text stays the same > [TL-1793-2] [regression] the lambda template generates the same text 1`] = `
-"import { run } from '@better-effect/core';
+exports[`generated template text stays the same > [TL-1793-2] the lambda template generates the text of the snapshot 1`] = `
+"import { causeOf, panic, run } from '@better-effect/core';
 import type { Op, Result, RunContext } from '@better-effect/core';
 
 /** What the platform hands the handler: the time left of the invocation. */
@@ -106,7 +106,7 @@ export function lambdaHandler<Ev, A, F, D, E>(
       if (outcome.kind === 'failure') {
         return { statusCode: FAILURE_STATUS, body: describeFailure(outcome.error) };
       }
-      throw outcome.kind === 'aborted' ? outcome.reason : outcome.defect;
+      return panic(causeOf(outcome));
     } finally {
       for (const timer of timers) clearTimeout(timer);
     }

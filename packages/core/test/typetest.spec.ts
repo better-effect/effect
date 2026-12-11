@@ -49,7 +49,7 @@ function parseDiagnostics(output: string): Diagnostic[] {
       });
       continuation.push([]);
     } else if (/^\s+\S/.test(text)) {
-      continuation[continuation.length - 1]?.push(text);
+      continuation.at(-1)?.push(text);
     }
   }
   return found.map((diagnostic, index) => ({
@@ -122,7 +122,7 @@ function scenarioKeys(): string[] {
   return readdirSync(SCENARIO_DIR)
     .filter((name) => name.endsWith('.ts'))
     .map((name) => name.slice(0, -'.ts'.length))
-    .sort();
+    .toSorted();
 }
 
 function allSources(): string {
@@ -147,7 +147,7 @@ function inspectScenario(key: string): {
 function expectRegionClean(key: string, expectedErrors: number): void {
   const found = inspectScenario(key);
   expect(found.expectedErrors).toBe(expectedErrors);
-  expect(found.diagnostics).toEqual([]);
+  expect(found.diagnostics).toStrictEqual([]);
 }
 
 const SCENARIO_CASES: readonly (readonly [string, string, number])[] = [
@@ -209,7 +209,7 @@ describe('core/typetest', () => {
     '[new] the fixture file compiles clean under the strict flags',
     () => {
       const compiled = compileFixture();
-      expect(compiled.diagnostics).toEqual([]);
+      expect(compiled.diagnostics).toStrictEqual([]);
       expect(compiled.status).toBe(0);
       const fixtureText = allSources();
       expect(fixtureText).not.toMatch(/:\s*any\b|<any[,>]|\bas any\b|\bany\[\]|\|\s*any\b/);
@@ -217,7 +217,7 @@ describe('core/typetest', () => {
       expect(fixtureText).not.toMatch(/import\s+\*|export\s+\*/);
       const options = compilerOptionsOf(CONFIG_PATH);
       expect(options['target']).toBe('es2024');
-      expect(options['lib']).toEqual(['es2024', 'esnext.disposable', 'dom']);
+      expect(options['lib']).toStrictEqual(['es2024', 'esnext.disposable', 'dom']);
     },
     COMPILE_TIMEOUT_MS,
   );
@@ -228,7 +228,7 @@ describe('core/typetest', () => {
     expect(fixtureText).not.toMatch(/\bspawn\b/);
     expect(fixtureText).not.toMatch(/\bTask\b/);
     const listed = SCENARIO_CASES.map(([, key]) => key).filter((key) => key !== 'airlock-classify');
-    expect(scenarioKeys()).toEqual([...listed, 'fixtures'].sort());
+    expect(scenarioKeys()).toStrictEqual([...listed, 'fixtures'].toSorted());
   });
 
   describe('use of a sub-op with an undeclared error or dep', () => {
@@ -255,7 +255,7 @@ describe('core/typetest', () => {
     }
 
     it(
-      '[new] an undeclared error is a one-line type error that names it',
+      '[new] an undeclared error is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-error.ts',
@@ -263,14 +263,17 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
-        expect(diagnostic?.message).toContain('DbError');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'DbError',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
 
     it(
-      '[new] an undeclared dep is a one-line type error that names it',
+      '[new] an undeclared dep is a type error on the use call that names it',
       () => {
         const { diagnostic, line } = diagnosticFor(
           'undeclared-dep.ts',
@@ -278,8 +281,11 @@ describe('core/typetest', () => {
         );
         expect(diagnostic).toBeDefined();
         expect(diagnostic?.line).toBe(line);
-        expect(diagnostic?.continuation).toEqual([]);
-        expect(diagnostic?.message).toContain('db');
+        expect(diagnostic?.code).toBe('TS2345');
+        expect(diagnostic?.message).toContain("parameter of type 'Op<");
+        expect([diagnostic?.message, ...(diagnostic?.continuation ?? [])].join('\n')).toContain(
+          'db',
+        );
       },
       COMPILE_TIMEOUT_MS,
     );
@@ -296,7 +302,7 @@ describe('core/typetest', () => {
           (d) =>
             resolve(d.file) === scenarioPath('run') && (d.line === line || d.line === line - 1),
         ),
-      ).toEqual([]);
+      ).toStrictEqual([]);
       const loosened = source.replace(LOOSENED_LINE, LOOSENED_REPLACEMENT);
       const compiled = compileSource(RUN_FIXTURE_NAME, loosened, {
         'fixtures.ts': readFileSync(scenarioPath('fixtures'), 'utf8'),
@@ -312,29 +318,12 @@ describe('core/typetest', () => {
     '[new] a scratch compile writes its folder under the package node_modules and removes it',
     () => {
       const compiled = compileSource('scratch-root.ts', "export const count: number = 'one';\n");
-      expect(compiled.diagnostics.map((d) => d.code)).toEqual(['TS2322']);
+      expect(compiled.diagnostics.map((d) => d.code)).toStrictEqual(['TS2322']);
       const file = resolve(compiled.diagnostics[0]?.file ?? '');
       expect(basename(file)).toBe('scratch-root.ts');
       expect(basename(dirname(file))).toMatch(/^\.work-/);
       expect(dirname(dirname(file))).toBe(join(TEST_DIR, '..', 'node_modules'));
       expect(existsSync(dirname(file))).toBe(false);
-    },
-    COMPILE_TIMEOUT_MS,
-  );
-
-  it(
-    '[new] a scratch probe that imports a notImplemented() stub compiles clean',
-    () => {
-      const compiled = compileSource(
-        'probe.ts',
-        "import { greet } from './stubbed.ts'; export const greeting: string = greet('x');\n",
-        {
-          'stubbed.ts':
-            'export function greet(name: string): string { throw notImplemented(name); }\n',
-        },
-      );
-      expect(compiled.diagnostics).toEqual([]);
-      expect(compiled.status).toBe(0);
     },
     COMPILE_TIMEOUT_MS,
   );

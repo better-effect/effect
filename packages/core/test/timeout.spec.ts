@@ -6,6 +6,7 @@ import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -43,7 +44,7 @@ function ignoring<Value>(gate: Deferred<undefined>, value: Value): Op<Value> {
 describe('core/timeout', () => {
   it('[B-Effect-coreconc01-51] [B-TestClock-coreconc05-04] an op that finishes first clears the timer and leaves nothing pending', async () => {
     const clock = manualClock();
-    expect(await run(timeout(returning(5), 60_000), {}, { clock })).toEqual({
+    expect(await run(timeout(returning(5), 60_000), {}, { clock })).toStrictEqual({
       kind: 'ok',
       value: 5,
     });
@@ -55,7 +56,7 @@ describe('core/timeout', () => {
 
   it('[B-Effect-coreconc01-51] shield(timeout(noop, 20_000)) settles at once and leaves no timer', async () => {
     const clock = manualClock();
-    expect(await run(shield(timeout(returning(undefined), 20_000)), {}, { clock })).toEqual({
+    expect(await run(shield(timeout(returning(undefined), 20_000)), {}, { clock })).toStrictEqual({
       kind: 'ok',
       value: undefined,
     });
@@ -68,7 +69,7 @@ describe('core/timeout', () => {
       clock,
     });
     await clock.advance(5);
-    expect(await pending).toEqual({ kind: 'failure', error: 'nope' });
+    expect(await pending).toStrictEqual({ kind: 'failure', error: 'nope' });
     expect(clock.pending()).toBe(0);
   });
 
@@ -109,7 +110,7 @@ describe('core/timeout', () => {
         clock,
       });
       await clock.advance(10);
-      expect(await fastFailure.pending).toEqual({
+      expect(await fastFailure.pending).toStrictEqual({
         kind: 'failure',
         error: 'other',
       });
@@ -137,7 +138,7 @@ describe('core/timeout', () => {
       });
       const { pending } = await started(recovered, { clock });
       await clock.advance(20);
-      expect(await pending).toEqual({ kind: 'ok', value: 20 });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 20 });
     },
     SPEC_TIMEOUT_MS,
   );
@@ -205,7 +206,7 @@ describe('core/timeout', () => {
           gate.resolve(undefined);
           expectTimeout(await pending, 10);
         });
-        expect(seen).toEqual([]);
+        expect(seen).toStrictEqual([]);
       });
     },
     SPEC_TIMEOUT_MS,
@@ -255,7 +256,7 @@ describe('core/timeout', () => {
           expect(errors?.[0]).toBeInstanceOf(TimeoutLimitError);
           expect(timeoutMs(errors?.[0])).toBe(10);
         });
-        expect(seen).toEqual([]);
+        expect(seen).toStrictEqual([]);
       });
     },
     SPEC_TIMEOUT_MS,
@@ -272,7 +273,7 @@ describe('core/timeout', () => {
         await clock.advance(10);
         expectTimeout(await pending, 10);
       });
-      expect(seen).toEqual([]);
+      expect(seen).toStrictEqual([]);
     },
     SPEC_TIMEOUT_MS,
   );
@@ -311,13 +312,13 @@ describe('core/timeout', () => {
       timeout(returning('now'), 0, {
         orElse: () => {
           called += 1;
-          return 'fallback';
+          return returns('fallback');
         },
       }),
       {},
       { clock },
     );
-    expect(outcome).toEqual({ kind: 'ok', value: 'now' });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: 'now' });
     expect(called).toBe(0);
   });
 });

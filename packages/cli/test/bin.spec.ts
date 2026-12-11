@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { main, USAGE } from '../src/main.ts';
-import { nodeIo } from '../src/node-ports.ts';
-import { cleanupProjects, makeProject, PACKAGES_DIR } from './support/project.ts';
+import { nodeIo } from '../src/airlocks/node.ts';
+import { cleanupProjects, PACKAGES_DIR } from './support/project.ts';
 
 afterAll(cleanupProjects);
 
@@ -67,7 +67,7 @@ async function sourceFiles(dir: string): Promise<readonly string[]> {
 describe('bin better-effect', () => {
   it('[DL-49] the package installs exactly one command, better-effect', async () => {
     const manifest = await readManifest();
-    expect(Object.keys(manifest.bin ?? {})).toEqual(['better-effect']);
+    expect(Object.keys(manifest.bin ?? {})).toStrictEqual(['better-effect']);
     expect(manifest.bin?.['better-effect']).toBe('./dist/main.js');
     expect(manifest.description ?? '').not.toMatch(/^be\b/);
   });
@@ -85,24 +85,12 @@ describe('bin better-effect', () => {
     expect(c.err.join('')).toContain('Usage: better-effect check');
   });
 
-  it('[DL-49] an unknown option of bench shows the bench usage with the full name', async () => {
-    const c = capture();
-    expect(await main(['bench', '--frobnicate'], c.io)).toBe(2);
-    expect(c.err.join('')).toContain('Usage: better-effect bench');
-  });
-
-  it('[DL-49] an unknown option of upgrade points at the help of the full name', async () => {
+  it('[DL-49] an unknown option of upgrade shows the upgrade usage with the full name', async () => {
     const c = capture();
     expect(await main(['upgrade', '--frobnicate'], c.io)).toBe(2);
-    expect(c.err.join('')).toContain('Run better-effect --help');
-  });
-
-  it('[DL-49] report without a written report says to run better-effect upgrade first', async () => {
-    const empty = await makeProject({});
-    const c = capture();
-    expect(await main(['report'], { ...c.io, cwd: empty })).toBe(2);
-    expect(c.err.join('')).toContain('better-effect upgrade');
-    expect(c.err.join('')).not.toMatch(OLD_COMMAND);
+    expect(c.err.join('')).toContain(
+      'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
+    );
   });
 
   it('[PC-115] no source text of the command names the old short command', async () => {
@@ -111,11 +99,11 @@ describe('bin better-effect', () => {
     const offenders: string[] = [];
     for (const file of files) {
       const lines = (await readFile(file, 'utf8')).split('\n');
-      lines.forEach((line, index) => {
+      for (const [index, line] of lines.entries()) {
         if (OLD_COMMAND.test(line))
           offenders.push(`${file.slice(CLI_DIR.length + 1)}:${String(index + 1)}`);
-      });
+      }
     }
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 });

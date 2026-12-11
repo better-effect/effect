@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { parseJson, readText } from './airlocks/script-io.ts';
 import { ScriptIoError } from './script-io-error.ts';
@@ -15,6 +15,7 @@ import {
   TSCONFIG,
   TSCONFIG_SPEC,
 } from './new-package-templates.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export type PackageKind = 'core' | 'package' | 'plugin' | 'kit';
 
@@ -59,7 +60,7 @@ function entryExports(subpath: string, withSource: boolean): Readonly<Record<str
 }
 
 function kitManifest(options: PackageOptions): string {
-  const peers = [...options.peers].sort();
+  const peers = [...options.peers].toSorted();
   const subpaths = (withSource: boolean): Readonly<Record<string, unknown>> => ({
     ...Object.fromEntries(peers.map((peer) => [`./${peer}`, entryExports(peer, withSource)])),
     './package.json': './package.json',
@@ -88,7 +89,7 @@ function kitManifest(options: PackageOptions): string {
 
 function manifest(options: PackageOptions): string {
   if (options.kind === 'kit') return kitManifest(options);
-  const peers = [...options.peers].sort();
+  const peers = [...options.peers].toSorted();
   const peerEntries = (range: string): Readonly<Record<string, string>> =>
     Object.fromEntries(peers.map((peer) => [`@better-effect/${peer}`, range]));
   return toJson(
@@ -125,11 +126,8 @@ function manifest(options: PackageOptions): string {
 function project(options: PackageOptions): string {
   const plugin = options.kind === 'plugin';
   const kit = options.kind === 'kit';
-  const tags = plugin
-    ? ['scope:tooling', 'type:plugin']
-    : kit
-      ? ['scope:kit', 'type:kit']
-      : ['scope:lib', `type:${options.kind}`];
+  const libraryTags = kit ? ['scope:kit', 'type:kit'] : ['scope:lib', `type:${options.kind}`];
+  const tags = plugin ? ['scope:tooling', 'type:plugin'] : libraryTags;
   const base = {
     build: {
       executor: 'nx:run-commands',
@@ -142,11 +140,7 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: [
-          'oxlint --deny-warnings {projectRoot}',
-          'node --conditions=@better-effect/source tools/scripts/run-rslint.ts --max-warnings 0 {projectRoot}',
-          'eslint --max-warnings 0 {projectRoot}',
-        ],
+        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
         parallel: false,
       },
     },
@@ -214,7 +208,7 @@ function indexSource(options: PackageOptions): string {
 function kitReadme(options: PackageOptions): string {
   const npm = npmName(options);
   const rows = [...options.peers]
-    .sort()
+    .toSorted()
     .map((peer) => `| \`${npm}/${peer}\` | \`@better-effect/${peer}\` |`)
     .join('\n');
   return `# ${npm}
@@ -259,7 +253,7 @@ export function renderPackage(options: PackageOptions): readonly RenderedFile[] 
     ['rstest.config.ts', RSTEST_CONFIG],
   ];
   if (options.kind === 'kit') {
-    for (const peer of [...options.peers].sort()) {
+    for (const peer of [...options.peers].toSorted()) {
       files.push([`src/${peer}.ts`, 'export {};\n']);
     }
   } else {
@@ -374,7 +368,7 @@ export async function addRootReference(
     if (value !== undefined) paths.add(value);
   }
   paths.add(`./packages/${name}`);
-  const references = [...paths].sort().map((entry) => ({ path: entry }));
+  const references = [...paths].toSorted().map((entry) => ({ path: entry }));
   return ok(toJson({ ...root, references }));
 }
 
@@ -430,28 +424,13 @@ const program = (args: readonly string[], cwd: string): Op<number, ScaffoldFailu
   op<{ errors: ScaffoldFailure }>('new-package')(async (ctx) => {
     const result = await execute(args, cwd);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, ScaffoldFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' && outcome.error.name === 'UsageError'
     ? EXIT_USAGE
     : EXIT_FAILED;

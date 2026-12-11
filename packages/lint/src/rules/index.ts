@@ -55,7 +55,8 @@ import { noOrphanPromiseRule } from './no-orphan-promise.ts';
 import { noPipeChainsRule } from './no-pipe-chains.ts';
 import { noPlatformDuplicateRule } from './no-platform-duplicate.ts';
 import { noPromiseAllInOpRule } from './no-promise-all-in-op.ts';
-import { noRawThrowingCallRule } from './no-raw-throwing-call.ts';
+import { noRawLibraryCallRule } from './no-raw-library-call.ts';
+import { noRawThrowRule } from './no-raw-throw.ts';
 import { noRenamedApiRule } from './no-renamed-api.ts';
 import { noResultInFactoryRule } from './no-result-in-factory.ts';
 import { noRetryIfRule } from './no-retry-if.ts';
@@ -77,12 +78,14 @@ import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
+import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
+import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
@@ -143,7 +146,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-pipe-chains': noPipeChainsRule,
   'no-platform-duplicate': noPlatformDuplicateRule,
   'no-promise-all-in-op': noPromiseAllInOpRule,
-  'no-raw-throwing-call': noRawThrowingCallRule,
+  'no-raw-library-call': noRawLibraryCallRule,
+  'no-raw-throw': noRawThrowRule,
   'no-renamed-api': noRenamedApiRule,
   'no-result-in-factory': noResultInFactoryRule,
   'no-retry-if': noRetryIfRule,
@@ -165,12 +169,14 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
+  'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
+  'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
   'unwrap-at-edges': unwrapAtEdgesRule,

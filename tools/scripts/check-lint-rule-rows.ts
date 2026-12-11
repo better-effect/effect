@@ -1,39 +1,36 @@
 import { realpathSync } from 'node:fs';
 import process, { argv } from 'node:process';
+import { err, ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import {
   catalogueRowIds,
   eslintConfigs,
   oxlintPrintedConfig,
   oxlintRuleList,
-  reading,
-  rslintEntries,
 } from './airlocks/lint-rule-rows-io.ts';
-import type { LintRuleRowsError } from './lint-rule-rows-error.ts';
+import { LintRuleRowsError } from './lint-rule-rows-error.ts';
 import {
   checkedRules,
   enabledFromEslint,
   enabledFromOxlint,
-  enabledFromRslint,
   formatMissing,
   missingRows,
 } from './lint-rule-rows.ts';
 import type { LintTool } from './lint-rule-rows.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const EXIT_FINDINGS = 1;
 export const EXIT_ERROR = 2;
 
 export interface ConfigSources {
-  readonly eslint: (cwd: string) => Promise<readonly unknown[]>;
-  readonly rslint: (cwd: string) => Promise<unknown>;
-  readonly oxlintConfig: (cwd: string) => Promise<string>;
-  readonly oxlintRules: (cwd: string) => Promise<string>;
-  readonly rowIds: (cwd: string) => Promise<readonly string[]>;
+  readonly eslint: (cwd: string) => Promise<Result<readonly unknown[], LintRuleRowsError>>;
+  readonly oxlintConfig: (cwd: string) => Promise<Result<string, LintRuleRowsError>>;
+  readonly oxlintRules: (cwd: string) => Promise<Result<string, LintRuleRowsError>>;
+  readonly rowIds: (cwd: string) => Promise<Result<readonly string[], LintRuleRowsError>>;
 }
 
 export const REPOSITORY_SOURCES: ConfigSources = Object.freeze({
   eslint: eslintConfigs,
-  rslint: rslintEntries,
   oxlintConfig: oxlintPrintedConfig,
   oxlintRules: oxlintRuleList,
   rowIds: catalogueRowIds,
@@ -44,15 +41,20 @@ const USAGE = 'usage: check-lint-rule-rows.ts (no arguments)';
 
 type Read = Result<readonly string[], LintRuleRowsError>;
 
-const enabledReaders = (
-  sources: ConfigSources,
-  cwd: string,
-): Readonly<Record<LintTool, () => Promise<readonly string[]>>> => ({
-  eslint: async () => enabledFromEslint(await sources.eslint(cwd)),
-  rslint: async () => enabledFromRslint(await sources.rslint(cwd)),
-  oxlint: async () =>
-    enabledFromOxlint(await sources.oxlintConfig(cwd), await sources.oxlintRules(cwd)),
-});
+async function enabledEslint(sources: ConfigSources, cwd: string): Promise<Read> {
+  const configs = await sources.eslint(cwd);
+  return configs.kind === 'ok' ? ok(enabledFromEslint(configs.value)) : configs;
+}
+
+async function enabledOxlint(sources: ConfigSources, cwd: string): Promise<Read> {
+  const config = await sources.oxlintConfig(cwd);
+  if (config.kind !== 'ok') return config;
+  const rules = await sources.oxlintRules(cwd);
+  if (rules.kind !== 'ok') return rules;
+  const enabled = settleSync(() => enabledFromOxlint(config.value, rules.value));
+  if (enabled.kind === 'ok') return ok(enabled.value);
+  return err(new LintRuleRowsError({ message: `oxlint: ${errorMessage(enabled.defect)}` }));
+}
 
 function stop(message: string): number {
   console.error(`lint-rule-rows: ${message}`);
@@ -80,16 +82,13 @@ function report(
 }
 
 async function judge(sources: ConfigSources, cwd: string): Promise<number> {
-  const readers = enabledReaders(sources, cwd);
-  const eslint = valueOf('eslint', await reading('eslint', readers.eslint));
+  const eslint = valueOf('eslint', await enabledEslint(sources, cwd));
   if (typeof eslint === 'string') return stop(eslint);
-  const rslint = valueOf('rslint', await reading('rslint', readers.rslint));
-  if (typeof rslint === 'string') return stop(rslint);
-  const oxlint = valueOf('oxlint', await reading('oxlint', readers.oxlint));
+  const oxlint = valueOf('oxlint', await enabledOxlint(sources, cwd));
   if (typeof oxlint === 'string') return stop(oxlint);
-  const rows = valueOf('rows', await reading('rows', async () => sources.rowIds(cwd)));
+  const rows = valueOf('rows', await sources.rowIds(cwd));
   if (typeof rows === 'string') return stop(rows);
-  return report({ eslint, rslint, oxlint }, rows);
+  return report({ eslint, oxlint }, rows);
 }
 
 export async function main(

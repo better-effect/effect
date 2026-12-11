@@ -9,31 +9,16 @@ function messageOf(args: readonly string[]): string | undefined {
 
 describe('[T-1245 parseUpgradeArgs]', () => {
   it('a flag followed by another flag has no value', () => {
-    expect(messageOf(['--only', '--gate'])).toBe('Option --only needs a value.');
-    expect(messageOf(['--semantics'])).toBe('Option --semantics needs a value.');
+    expect(messageOf(['--only', '--no-bench'])).toBe('Option --only needs a value.');
+    expect(messageOf(['--report-dir'])).toBe('Option --report-dir needs a value.');
   });
 
   it('a later flag of the same kind wins', () => {
-    const parsed = parseUpgradeArgs([
-      '--report-dir',
-      'a',
-      '--report-dir',
-      'b',
-      '--semantics',
-      'timeout=deadline',
-      '--semantics',
-      'airlockTransient=enable',
-    ]);
+    const parsed = parseUpgradeArgs(['--report-dir', 'a', '--report-dir', 'b']);
     expect(parsed.ok && parsed.options.reportDir).toBe('b');
-    expect(parsed.ok && parsed.options.timeout).toBe('deadline');
-    expect(parsed.ok && parsed.options.airlockTransient).toBe('enable');
   });
 
-  it('a bad value is reported with its flag', () => {
-    expect(messageOf(['--import-style', 'barrel'])).toBe(
-      'Bad value for --import-style: barrel. Use packages or kit.',
-    );
-    expect(messageOf(['--semantics', 'bogus'])).toContain('Bad value for --semantics: bogus.');
+  it('an unknown option is reported with its name', () => {
     expect(messageOf(['--nope'])).toContain('Unknown option: --nope.');
   });
 
@@ -51,7 +36,7 @@ describe('[T-1245 idempotent scanners]', () => {
       '}',
       'idempotent(z);',
     ].join('\n');
-    expect(idempotentCalls(text)).toEqual([
+    expect(idempotentCalls(text)).toStrictEqual([
       { line: 1, op: 'fetch' },
       { line: 3, op: 'named' },
       { line: 5, op: '-' },
@@ -59,8 +44,8 @@ describe('[T-1245 idempotent scanners]', () => {
   });
 
   it('an unparsable text has no calls', () => {
-    expect(idempotentCalls('const = = (')).toEqual([]);
-    expect(retryCalls('const = = (')).toEqual([]);
+    expect(idempotentCalls('const = = (')).toStrictEqual([]);
+    expect(retryCalls('const = = (')).toStrictEqual([]);
   });
 
   it('retry calls need two arguments and tell marked from plain ones', () => {
@@ -71,7 +56,7 @@ describe('[T-1245 idempotent scanners]', () => {
       "x['retry'](d, 1);",
       'y.other(e, 1);',
     ].join('\n');
-    expect(retryCalls(text)).toEqual([
+    expect(retryCalls(text)).toStrictEqual([
       { text: 'retry(idempotent(a), 3)', marked: true },
       { text: 'x.retry(b, 2)', marked: false },
     ]);

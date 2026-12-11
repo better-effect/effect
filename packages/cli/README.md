@@ -1,14 +1,45 @@
 # cli
 
-better-effect: deterministic Effect to better-effect migration CLI.
+Migrate Effect code, then verify the migrated tree.
 
-Status: skeleton — no public API yet.
+## Usage
 
-## Entry points
+```text
+Usage: better-effect <command> [options]
 
-| Import path | Contents |
-| ----------- | -------- |
-| `cli`       | (empty)  |
+Commands:
+  upgrade   migrate Effect code to better-effect
+              [--only <glob>] [--no-bench] [--report-dir <dir>]
+  check     verify a migrated tree
+              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
+
+Options:
+  --help    show this text
+```
+
+The upgrade command migrates Effect code and writes a migration report.
+
+The check command verifies a migrated tree.
+
+## check: which presets run
+
+`better-effect check` and `check --fix` choose the lint presets from the files in scope. If no file in scope imports `effect` or `@effect/*`, the run uses `strict`. If one file in scope imports it, the run uses `migrate-from-effect` and `strict` together. The step 1 fixes and the agent step use the same rule.
+
+Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only. When the CLI runs the agent step, each check runs in a child process that has no file arguments, so its presets come from the whole project.
+
+The presets that ran are named in three places:
+
+- the text report has one `presets: strict` or `presets: migrate-from-effect, strict` line before the progress line;
+- `--format=json` prints one object, `{ "presets": [...], "findings": [...] }`, also when there are no findings;
+- the DOGFOOD line of `--fix --format=agent` ends with `presets=strict` or `presets=migrate-from-effect+strict`.
+
+The `N of M files still use Effect` count is the number of files that import Effect, not the number of files that have a finding.
+
+The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, no `.d.ts`, no `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`). It reads `from 'effect'`, `import('effect')`, `require('effect')` and the `effect/*` and `@effect/*` forms. Limits:
+
+- A complete `import ... from 'effect'` inside a comment counts.
+- A file in a skipped folder is not scanned, although the lint run may still read it.
+- An import that the pattern cannot see, such as a computed `require`, does not count.
 
 ## check --fix: mechanical fixes
 
@@ -17,7 +48,11 @@ Step 1 of `better-effect check --fix` also reads the test files of the project: 
 Each site gets one report line after the `fixed:` lines, in file and line order:
 
 - `check --fix: <file>:<line> <rule>: mechanical (allow-list)` for a site the tool rewrote.
-- `check --fix: <file>:<line> <rule>: left for the agent: <suggestion>` for a site the tool did not rewrite. With `--agent`, these sites reach the agent step as findings.
+- `check --fix: <file>:<line> <rule>: left for the agent: <suggestion>` for a site the tool did not rewrite. With `--format=agent`, these sites reach the agent step as findings.
+
+With file arguments, step 1 does not apply an edit for a file outside them. Each such file gets one line, in file order, after the `fixed:` lines and before the site lines:
+
+- `check --fix: <file> (<producers>): not selected, so this edit was not applied. Add the file to the file arguments to apply it.`
 
 ### Await-free callbacks
 

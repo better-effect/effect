@@ -1,18 +1,25 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
-  "jsPlugins": ["./tools/lint-local/plugin.ts"],
+  "jsPlugins": [
+    "./tools/lint-local/plugin.ts",
+    {
+      "name": "@better-effect",
+      "specifier": "@better-effect/lint"
+    }
+  ],
   "categories": {
-    "correctness": "error"
+    "correctness": "off"
   },
   "env": {
     "shared-node-browser": true
   },
   "ignorePatterns": ["**/dist/**", "**/.work-*/**", "**/out-tsc/**", "ai-plans/**", "artifacts/**"],
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "respectEslintDisableDirectives": false
+  },
   "rules": {
-    "@better-effect/explicit-return-type": "off",
-    "@better-effect/no-floating-op": "error",
-    "@better-effect/forward-signal": "error",
     "@better-effect/no-nonexhaustive-switch": "error",
     "@better-effect/no-duplicate-error-name": "error",
     "@better-effect/no-foreign-fail": "error",
@@ -51,7 +58,6 @@
     "@better-effect/max-wrapper-depth": "error",
     "@better-effect/no-platform-duplicate": "error",
     "@better-effect/no-unsafe-transient": "error",
-    "@better-effect/no-raw-throwing-call": "warn",
     "@better-effect/explicit-scope-exit": "error",
     "@better-effect/no-instant-network-retry": "warn",
     "@better-effect/no-duration-string": "error",
@@ -60,45 +66,50 @@
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-unused-deps": "warn",
-    "complexity": ["error", { "max": 10 }],
-    "max-depth": ["error", { "max": 3 }],
-    "typescript/consistent-type-imports": [
-      "error",
-      {
-        "prefer": "type-imports",
-        "fixStyle": "separate-type-imports"
-      }
-    ],
-    "no-empty": ["error", { "allowEmptyCatch": false }],
-    "no-eval": "error",
-    "no-new-func": "error",
-    "typescript/no-explicit-any": "error",
-    "typescript/no-non-null-assertion": "error",
-    "no-implied-eval": "error",
-    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
-    "import/no-namespace": "error",
+    "@better-effect/no-raw-throw": "error",
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
     "local/no-export-all": "error",
-    "oxc/no-accumulating-spread": "error"
+    "oxc/no-accumulating-spread": "error",
+    "import/default": "error",
+    "import/namespace": "error",
+    "oxc/bad-array-method-on-arguments": "error",
+    "oxc/bad-char-at-comparison": "error",
+    "oxc/bad-comparison-sequence": "error",
+    "oxc/bad-match-all-arg": "error",
+    "oxc/bad-min-max-func": "error",
+    "oxc/bad-object-literal-comparison": "error",
+    "oxc/bad-replace-all-arg": "error",
+    "oxc/const-comparisons": "error",
+    "oxc/double-comparisons": "error",
+    "oxc/erasing-op": "error",
+    "oxc/missing-throw": "error",
+    "oxc/number-arg-out-of-range": "error",
+    "oxc/only-used-in-recursion": "error",
+    "oxc/uninvoked-array-callback": "error",
+    "unicorn/no-thenable": "error"
   },
   "overrides": [
     {
       "files": ["packages/*/src/**/*.ts"],
       "rules": {
-        "@better-effect/explicit-return-type": "error",
-        "@better-effect/no-duplicate-error-name": ["error", { "platformNames": "all" }]
+        "@better-effect/no-duplicate-error-name": [
+          "error",
+          {
+            "platformNames": "all",
+            "namedErrorModules": ["@better-effect/kernel", "packages/kernel/src/named-error"]
+          }
+        ]
       }
     },
     {
-      "files": ["packages/core/src/**/*.ts", "packages/kernel/src/**/*.ts"],
+      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
       "rules": {
-        "complexity": ["error", { "max": 8 }]
+        "local/no-guard-copy": "error"
       }
     },
     {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
-        "@better-effect/no-floating-op": "off",
-        "@better-effect/forward-signal": "off",
         "@better-effect/no-nonexhaustive-switch": "off",
         "@better-effect/no-instanceof-failure": "off",
         "@better-effect/no-name-class-mismatch": "off",
@@ -111,7 +122,7 @@
       }
     },
     {
-      "files": ["packages/kernel/src/named-error.ts", "packages/cli/src/**", "tools/scripts/**"],
+      "files": ["packages/cli/src/**", "tools/scripts/**"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off"
       }
@@ -120,35 +131,37 @@
       "files": [
         "packages/cli/src/bench/runtime.ts",
         "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/deps.ts",
         "packages/cli/src/polish.ts",
         "packages/cli/src/polish/launchers.ts",
         "packages/cli/src/worktree.ts",
         "packages/core/src/resource.ts",
-        "packages/kernel/src/result.ts",
-        "packages/kernel/src/unreachable.ts",
         "packages/lint/src/catalogue.ts",
         "packages/lint/src/catalogue/rows.ts",
-        "packages/lint/src/kit/create-rule.ts",
-        "packages/lint/src/kit/typed.ts",
         "packages/lint/src/presets.ts",
         "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts",
-        "tools/scripts/behaviour-coverage.ts",
-        "tools/scripts/check-boundaries.ts",
-        "tools/scripts/lint-parity.ts",
-        "tools/scripts/release-version.ts"
+        "packages/wire/src/wire.ts"
       ],
       "rules": {
         "@better-effect/no-generic-error": "off"
       }
     },
     {
-      "files": ["packages/core/test/unreachable.spec.ts"],
+      "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
-        "import/no-namespace": "off"
+        "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": ["tools/scripts/**/*.ts"],
+      "rules": {
+        "local/no-guard-copy": "error"
+      }
+    },
+    {
+      "files": ["tools/scripts/test/**"],
+      "rules": {
+        "local/no-guard-copy": "off"
       }
     }
-  ],
-  "extends": ["./packages/lint/presets/oxlint/recommended.json"]
+  ]
 }

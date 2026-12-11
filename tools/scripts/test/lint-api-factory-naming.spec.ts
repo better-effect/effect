@@ -1,11 +1,12 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, checkRepository, formatFinding } from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
 import { factoryNaming } from '../lint-api/factory-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -19,7 +20,7 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [factoryNaming], SOURCES).findings;
+  reportOk(root, [factoryNaming], SOURCES).findings;
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -49,7 +50,7 @@ describe('lint-api/factory-naming', () => {
     '[FN-01] a create prefix is reported with the bare noun as the fix (invalid)',
     () => {
       const findings = findingsOf(demoRoot(fn('createChannel')));
-      expect(brief(findings)).toEqual([expected(1, 'createChannel')]);
+      expect(brief(findings)).toStrictEqual([expected(1, 'createChannel')]);
       expect(only(findings).message).toBe(fixed('channel'));
     },
     CHECK_TIMEOUT_MS,
@@ -59,7 +60,7 @@ describe('lint-api/factory-naming', () => {
     '[FN-02] bare nouns are accepted (valid)',
     () => {
       const root = demoRoot(fn('channel'), fn('semaphore'), fn('airlock'), fn('memo'));
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -68,12 +69,12 @@ describe('lint-api/factory-naming', () => {
     '[FN-03] a bare create, a digit and an initialism are reported with no fix (invalid)',
     () => {
       const findings = findingsOf(demoRoot(fn('create'), fn('create2'), fn('createURL')));
-      expect(brief(findings)).toEqual([
+      expect(brief(findings)).toStrictEqual([
         expected(1, 'create'),
         expected(2, 'create2'),
         expected(3, 'createURL'),
       ]);
-      expect(findings.map(({ message }) => message)).toEqual([
+      expect(findings.map(({ message }) => message)).toStrictEqual([
         DROP_PREFIX,
         DROP_PREFIX,
         DROP_PREFIX,
@@ -88,7 +89,7 @@ describe('lint-api/factory-naming', () => {
       const root = demoRoot(
         ...['fromIterable', 'from', 'createdAt', 'creator', 'created', 'lazy', 'keyed'].map(fn),
       );
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -102,7 +103,7 @@ describe('lint-api/factory-naming', () => {
         'export function createQueue(size: string): string;',
         'export function createQueue(size: number | string): number | string { return size; }',
       );
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(1, 'createPool'),
         expected(2, 'createQueue'),
       ]);
@@ -118,7 +119,7 @@ describe('lint-api/factory-naming', () => {
         'export interface Source { createItem(): number }',
         'export type createOptions = { readonly size: number };',
       );
-      expect(brief(findingsOf(root))).toEqual([]);
+      expect(brief(findingsOf(root))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -127,7 +128,7 @@ describe('lint-api/factory-naming', () => {
     '[FN-07] the mirrors tag does not exempt a function (exceptional)',
     () => {
       const root = demoRoot('/** @mirrors keyv */', fn('createClient'), fn('createSession'));
-      expect(brief(findingsOf(root))).toEqual([
+      expect(brief(findingsOf(root))).toStrictEqual([
         expected(2, 'createClient'),
         expected(3, 'createSession'),
       ]);
@@ -144,8 +145,8 @@ describe('lint-api/factory-naming', () => {
             demoRoot('function createHidden(): number { return 1; }', 'export const answer = 1;'),
           ),
         ),
-      ).toEqual([]);
-      expect(brief(findingsOf(demoRoot('export type Answer = number;')))).toEqual([]);
+      ).toStrictEqual([]);
+      expect(brief(findingsOf(demoRoot('export type Answer = number;')))).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -166,7 +167,7 @@ describe('lint-api/factory-naming', () => {
   it(
     '[FN-10] every public function of the repository passes (valid)',
     () => {
-      expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
+      expect(findingsOf(REPO_ROOT).map(formatFinding)).toStrictEqual([]);
     },
     CHECK_TIMEOUT_MS,
   );

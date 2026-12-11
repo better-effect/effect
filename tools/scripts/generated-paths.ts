@@ -15,8 +15,13 @@ export const JSCPD_CONFIG = '.jscpd.json';
 export const OXLINT_CONFIG = '.oxlintrc.json';
 export const IGNORE_KEY = 'ignorePatterns';
 export const GENERATOR_FORMS =
-  'nx:<target>, script:<path of package.json>:<script>, tool:pnpm, tool:rstest';
-export const GATE_FORMS = 'spec:<path>, ci:<fragment of ci.yml>, check:<target>';
+  'nx:<target>, script:<path of package.json>:<script>, tool:pnpm, tool:rstest, tool:nx';
+export const GATE_FORMS =
+  'spec:<path>, ci:<fragment of ci.yml or its setup action>, check:<target>';
+export const CI_FILES: readonly string[] = [
+  '.github/workflows/ci.yml',
+  '.github/actions/setup/action.yml',
+];
 export const EXIT_CLEAN = 0;
 export const EXIT_FINDINGS = 1;
 export const EXIT_INPUT = 2;
@@ -50,6 +55,7 @@ export const EXTERNAL_TOOLS: Readonly<Record<string, (manifest: JsonRecord) => b
   Object.freeze({
     pnpm: (manifest) => String(manifest['packageManager']).startsWith('pnpm@'),
     rstest: (manifest) => '@rstest/core' in recordOf(manifest['devDependencies']),
+    nx: (manifest) => 'nx' in recordOf(manifest['devDependencies']),
   });
 
 export type Inspection =
@@ -115,12 +121,14 @@ async function targetsOf(root: string): Promise<ReadonlySet<string>> {
 }
 
 async function repositoryOf(root: string): Promise<Repository> {
-  const workflow = await readText(path.join(root, '.github/workflows/ci.yml'), 'ci.yml');
+  const texts = await Promise.all(
+    CI_FILES.map(async (file) => readText(path.join(root, file), file)),
+  );
   return {
     root,
     manifest: await readOptionalJson(root, 'package.json'),
     targets: await targetsOf(root),
-    workflow: workflow.kind === 'ok' ? workflow.value : '',
+    workflow: texts.map((text) => (text.kind === 'ok' ? text.value : '')).join('\n'),
   };
 }
 
@@ -140,7 +148,7 @@ async function generatorResolves(repository: Repository, reference: string): Pro
   if (form === 'nx') return repository.targets.has(rest);
   if (form === 'script') return resolveScript(repository, rest);
   const probe = new Map(Object.entries(EXTERNAL_TOOLS)).get(rest);
-  return form === 'tool' && probe !== undefined && probe(repository.manifest);
+  return form === 'tool' && probe?.(repository.manifest) === true;
 }
 
 function checkScriptWords(manifest: JsonRecord): readonly string[] {

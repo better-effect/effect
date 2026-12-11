@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { err as failed, ok } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { eslintConfigs } from '../airlocks/lint-rule-rows-io.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { main } from '../check-lint-rule-rows.ts';
 import type { ConfigSources } from '../check-lint-rule-rows.ts';
+import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
 import {
   canonicalId,
   enabledFromEslint,
   enabledFromOxlint,
-  enabledFromRslint,
   formatMissing,
   missingRows,
 } from '../lint-rule-rows.ts';
@@ -47,17 +49,23 @@ const printed = (fields: Readonly<Record<string, unknown>>): string =>
 
 const rulesList = (...rules: readonly OxlintRule[]): string => JSON.stringify(rules);
 
-const none: Readonly<Record<LintTool, readonly string[]>> = { eslint: [], rslint: [], oxlint: [] };
+const unusedRslintNames: { readonly rslint: readonly string[] } = { rslint: [] };
+const none = { ...unusedRslintNames, eslint: [], oxlint: [] };
+const unusedRslintSource = { rslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]) };
 
 const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources => ({
-  eslint: async () => Promise.resolve([{ rules: { 'no-eval': [2] } }]),
-  rslint: async () => Promise.resolve([{ rules: { 'no-eval': 'error' } }]),
+  ...unusedRslintSource,
+  eslint: async () => Promise.resolve(ok([{ rules: { 'no-eval': [2] } }])),
   oxlintConfig: async () =>
-    Promise.resolve(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
-  oxlintRules: async () => Promise.resolve(rulesList(oxlintRule('eslint', 'no-debugger'))),
-  rowIds: async () => Promise.resolve(['no-eval', 'no-debugger']),
+    Promise.resolve(
+      ok(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
+    ),
+  oxlintRules: async () => Promise.resolve(ok(rulesList(oxlintRule('eslint', 'no-debugger')))),
+  rowIds: async () => Promise.resolve(ok(['no-eval', 'no-debugger'])),
   ...overrides,
 });
+
+const exploded = () => failed(new LintRuleRowsError({ message: 'eslint: config exploded' }));
 
 let out: string[] = [];
 let err: string[] = [];
@@ -204,16 +212,6 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
     ]);
   });
 
-  it('[LR-07] rslint: the union of the non-off rules of all entries, string and numeric levels read', () => {
-    const entries = [
-      { ignores: ['dist/**'] },
-      { rules: { a: 'error', b: 'off', c: ['warn', { x: 1 }], d: 2, e: 0, f: 'warn' } },
-      { files: ['**/*.ts'], rules: { b: 'error' } },
-      { rules: { a: 'off' } },
-    ];
-    expect(enabledFromRslint(entries)).toEqual(['a', 'b', 'c', 'd', 'f']);
-  });
-
   it('[LR-08] @better-effect rules are skipped and local rules need a row', () => {
     const enabled = { ...none, oxlint: ['@better-effect/no-floating-op', 'local/no-export-all'] };
     expect(missingRows(enabled, [])).toEqual([{ rule: 'local/no-export-all', tools: ['oxlint'] }]);
@@ -222,15 +220,15 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-09] a row for a rule nobody enables is not an error', () => {
     expect(missingRows(none, ['no-eval', 'no-unused-row'])).toEqual([]);
-    expect(missingRows({ ...none, rslint: ['no-eval'] }, ['no-eval', 'no-unused-row'])).toEqual([]);
+    expect(missingRows({ ...none, eslint: ['no-eval'] }, ['no-eval', 'no-unused-row'])).toEqual([]);
   });
 
   it('[LR-10] the message names the rule, the tools and the file to edit', () => {
     expect(formatMissing({ rule: 'no-debugger', tools: ['eslint', 'oxlint'] })).toBe(
       `lint-rule-rows: no-debugger is enabled by eslint and oxlint and has no row; add a row to ${ROWS_FILE}`,
     );
-    expect(formatMissing({ rule: 'no-eval', tools: ['rslint'] })).toBe(
-      `lint-rule-rows: no-eval is enabled by rslint and has no row; add a row to ${ROWS_FILE}`,
+    expect(formatMissing({ rule: 'no-eval', tools: ['eslint'] })).toBe(
+      `lint-rule-rows: no-eval is enabled by eslint and has no row; add a row to ${ROWS_FILE}`,
     );
   });
 
@@ -238,9 +236,11 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
     const upgraded = healthySources({
       oxlintRules: async () =>
         Promise.resolve(
-          rulesList(
-            oxlintRule('eslint', 'no-debugger'),
-            oxlintRule('eslint', 'no-brand-new-check'),
+          ok(
+            rulesList(
+              oxlintRule('eslint', 'no-debugger'),
+              oxlintRule('eslint', 'no-brand-new-check'),
+            ),
           ),
         ),
     });
@@ -252,13 +252,8 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
 
   it('[LR-12] a tool whose configuration cannot be read ends the gate with status 2 and its name', async () => {
     const broken: readonly [LintTool, Partial<ConfigSources>, string][] = [
-      ['oxlint', { oxlintConfig: async () => Promise.resolve('{not json') }, 'oxlint'],
-      [
-        'eslint',
-        { eslint: async () => Promise.reject(new TypeError('config exploded')) },
-        'eslint',
-      ],
-      ['rslint', { rslint: async () => Promise.resolve({}) }, 'rslint'],
+      ['oxlint', { oxlintConfig: async () => Promise.resolve(ok('{not json')) }, 'oxlint'],
+      ['eslint', { eslint: async () => Promise.resolve(exploded()) }, 'eslint'],
     ];
     for (const [tool, overrides, name] of broken) {
       const result = await gate([], healthySources(overrides));
@@ -270,22 +265,27 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
   it('[LR-12] the reason of a failed tool is printed with its name', async () => {
     const result = await gate(
       [],
-      healthySources({ eslint: async () => Promise.reject(new TypeError('config exploded')) }),
+      healthySources({ eslint: async () => Promise.resolve(exploded()) }),
     );
     expect(result.err).toContain('lint-rule-rows: eslint:');
     expect(result.err).toContain('config exploded');
   });
 
+  it('[ACL-59] an ESLint config that cannot be read gives a failure "eslint: <message>", never a throw', async () => {
+    const result = await eslintConfigs(path.join(REPOSITORY, 'no-such-folder-for-eslint'));
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.message : '').toMatch(/^eslint: .+/u);
+  });
+
   it('[LR-13] a tool that reports no rules at all is an error, never success', async () => {
     const empty: readonly [LintTool, Partial<ConfigSources>][] = [
-      ['eslint', { eslint: async () => Promise.resolve([]) }],
-      ['eslint', { eslint: async () => Promise.resolve([{ rules: {} }]) }],
-      ['rslint', { rslint: async () => Promise.resolve([]) }],
+      ['eslint', { eslint: async () => Promise.resolve(ok([{ rules: {} }])) }],
+      ['eslint', { eslint: async () => Promise.resolve(ok([])) }],
       [
         'oxlint',
         {
-          oxlintConfig: async () => Promise.resolve(printed({})),
-          oxlintRules: async () => Promise.resolve('[]'),
+          oxlintConfig: async () => Promise.resolve(ok(printed({}))),
+          oxlintRules: async () => Promise.resolve(ok('[]')),
         },
       ],
     ];
@@ -294,6 +294,19 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
       expect({ tool, code: result.code, out: result.out }).toEqual({ tool, code: 2, out: '' });
       expect(result.err).toContain(tool);
     }
+  });
+
+  it('[LR-30] the gate does not read the removed configuration', async () => {
+    let reads = 0;
+    const removedReader = {
+      rslint: async () => {
+        reads += 1;
+        return Promise.resolve([{ rules: { 'no-eval': 'error' } }]);
+      },
+    };
+    const sources = { ...healthySources(), ...removedReader };
+    expect(await gate([], sources)).toMatchObject({ code: 0 });
+    expect(reads).toBe(0);
   });
 
   it(

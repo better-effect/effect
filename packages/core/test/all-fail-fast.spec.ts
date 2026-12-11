@@ -5,6 +5,7 @@ import { recover } from '../src/recover.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { map, mapError, orElse } from '../src/transform.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
@@ -44,10 +45,10 @@ describe('core/all', () => {
       });
     const started = await start(all([1, 2, 3, 4, 5].map(sleeper)));
     await started.clock.advance(300);
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(started.clock.monotonic()).toBe(300);
-    expect(recorded).toEqual([1, 2, 3]);
-    expect(aborted.toSorted()).toEqual([4, 5]);
+    expect(recorded).toStrictEqual([1, 2, 3]);
+    expect(aborted.toSorted((left, right) => left - right)).toStrictEqual([4, 5]);
   });
 
   it('[B-Effect-coreconc01-24] bounded fail-fast aborts the running children in start order and never starts the rest', async () => {
@@ -66,9 +67,9 @@ describe('core/all', () => {
     const started = await start(all(ops, { concurrency: 3 }));
     await started.clock.advance(100);
     const outcome = await started.pending;
-    expect(log).toEqual(['abort 1', 'clean 1', 'abort 3', 'clean 3']);
+    expect(log).toStrictEqual(['abort 1', 'clean 1', 'abort 3', 'clean 3']);
     expect(log).not.toContain('start 4');
-    expect(outcome).toEqual({ kind: 'failure', error: 'boom' });
+    expect(outcome).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(suppressedOf(outcome)).toBeUndefined();
     expect('errors' in outcome).toBe(false);
   });
@@ -98,17 +99,17 @@ describe('core/all', () => {
     const started = await start(all([sibling, failAfter(10, 'boom')]));
     await started.clock.advance(10);
     expect(started.isDone()).toBe(false);
-    expect(log).toEqual(['abort sibling']);
+    expect(log).toStrictEqual(['abort sibling']);
     await started.clock.advance(30);
-    expect(log).toEqual(['abort sibling', 'clean sibling']);
-    expect(await started.pending).toEqual({ kind: 'failure', error: 'boom' });
+    expect(log).toStrictEqual(['abort sibling', 'clean sibling']);
+    expect(await started.pending).toStrictEqual({ kind: 'failure', error: 'boom' });
   });
 
   it('[B-Cause-coreconc01-02] when only aborts end the run, the outcome is aborted with the first reason', async () => {
     const started = await start(all([abortAware(), abortAware(), abortAware()]));
     started.controller.abort('halt');
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
     expect(suppressedOf(outcome)).toBeUndefined();
 
     const mixed = await start(all([abortAware(), failAfter(10, 'boom')]));
@@ -124,7 +125,7 @@ describe('core/all', () => {
     const outcome = await settledPlain(all([failing('boom'), throwing(x)]));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(x);
-    expect(suppressedOf(outcome)).toEqual(['boom']);
+    expect(suppressedOf(outcome)).toStrictEqual(['boom']);
   });
 
   it('[B-Cause-coreconc01-03] a failure wins over an independent abort and the abort is errors', async () => {
@@ -135,7 +136,7 @@ describe('core/all', () => {
     await started.clock.advance(10);
     started.controller.abort('halt');
     await started.clock.advance(30);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'failure',
       error: 'boom',
       errors: ['halt'],
@@ -180,7 +181,7 @@ describe('core/all', () => {
     expect(defectOf(outcome)).toBe(x);
     const lost = suppressedOf(outcome) ?? [];
     expect(lost).toHaveLength(3);
-    expect(new Set(lost)).toEqual(new Set(['f1', 'f2', 'halt']));
+    expect(new Set(lost)).toStrictEqual(new Set(['f1', 'f2', 'halt']));
     expect(lost.indexOf('f1')).toBeLessThan(lost.indexOf('f2'));
   });
 
@@ -192,7 +193,7 @@ describe('core/all', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect(suppressedOf(outcome)).toEqual(['halt']);
+    expect(suppressedOf(outcome)).toStrictEqual(['halt']);
   });
 
   it('[B-Effect-coreconc01-18] an external abort arriving after a sibling already failed', async () => {
@@ -200,10 +201,10 @@ describe('core/all', () => {
     const started = await start(
       all([lingering('slow', log, [], { cleanupMs: 30 }), failing('boom')]),
     );
-    expect(log).toEqual(['abort slow']);
+    expect(log).toStrictEqual(['abort slow']);
     started.controller.abort('halt');
     await started.clock.advance(30);
-    expect(await started.pending).toEqual({
+    expect(await started.pending).toStrictEqual({
       kind: 'failure',
       error: 'boom',
       errors: ['halt'],
@@ -216,10 +217,10 @@ describe('core/all', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect(suppressedOf(outcome)).toEqual(['boom']);
+    expect(suppressedOf(outcome)).toStrictEqual(['boom']);
   });
 
-  const wrapperRows: ReadonlyArray<string> = [
+  const wrapperRows: readonly string[] = [
     'orElse(all, spy)',
     'recover(all, { Boom: spy }) with a tagged failure',
     'map(orElse(all, onFailure), onSuccess)',
@@ -229,53 +230,56 @@ describe('core/all', () => {
     it(`[B-Effect-coreconc01-88] recovery never hides a defect that came with a typed failure: ${wrapper}`, async () => {
       const x = new Error('defect-x');
       const handler = spy((e: unknown) => `handled ${String(e)}`);
+      const orElseHandler = spy<[unknown], Op<string>>((e) => returns(`handled ${String(e)}`));
       const onSuccess = spy((value: string) => `folded ${value}`);
       const combined = all([failing('boom'), throwing(x)]);
       const taggedCombined = all([failing(new Boom({ n: 1 })), throwing(x)]);
       let target: Op<unknown, unknown>;
       switch (wrapper) {
         case 'orElse(all, spy)':
-          target = orElse(combined, handler.fn);
+          target = orElse(combined, orElseHandler.fn);
           break;
         case 'recover(all, { Boom: spy }) with a tagged failure':
           target = recover(taggedCombined, { Boom: handler.fn });
           break;
         case 'map(orElse(all, onFailure), onSuccess)':
           target = map(
-            orElse(combined, () => 'fallback'),
+            orElse(combined, () => returns('fallback')),
             (value) => onSuccess.fn(String(value)),
           );
           break;
         default:
-          target = orElse(combined, () => undefined);
+          target = orElse(combined, () => returns(undefined));
           break;
       }
       const outcome = await settledPlain(target);
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(x);
-      expect(handler.calls).toEqual([]);
-      expect(onSuccess.calls).toEqual([]);
+      expect(handler.calls).toStrictEqual([]);
+      expect(onSuccess.calls).toStrictEqual([]);
     });
   }
 
   it('[B-Effect-coreconc01-88] a failure together with a sibling abort is still recoverable', async () => {
     const make = () => all([failAfter(10, 'boom'), abortAware()]);
-    const onFailure = spy((e: string) => `f:${e}`);
+    const onFailure = spy<[string], Op<string>>((e) => returns(`f:${e}`));
     const onSuccess = spy((value: unknown) => `folded ${String(value)}`);
-    const plain = spy((e: string) => `recovered ${e}`);
-    const undef = spy((e: string) => (e === '' ? 'x' : undefined));
+    const plain = spy<[string], Op<string>>((e) => returns(`recovered ${e}`));
+    const undef = spy<[string], Op<string | undefined>>((e) =>
+      e === '' ? returns('x') : returns(undefined),
+    );
 
     const a = await start(orElse(make(), plain.fn));
     await a.clock.advance(10);
-    expect(await a.pending).toEqual({ kind: 'ok', value: 'recovered boom' });
+    expect(await a.pending).toStrictEqual({ kind: 'ok', value: 'recovered boom' });
 
     const b = await start(map(orElse(make(), onFailure.fn), onSuccess.fn));
     await b.clock.advance(10);
-    expect(await b.pending).toEqual({ kind: 'ok', value: 'folded f:boom' });
+    expect(await b.pending).toStrictEqual({ kind: 'ok', value: 'folded f:boom' });
 
     const c = await start(orElse(make(), undef.fn));
     await c.clock.advance(10);
-    expect(await c.pending).toEqual({ kind: 'ok', value: undefined });
+    expect(await c.pending).toStrictEqual({ kind: 'ok', value: undefined });
 
     expect(plain.calls).toHaveLength(1);
     expect(onFailure.calls).toHaveLength(1);
@@ -287,7 +291,7 @@ describe('core/all', () => {
     const mapper = spy((e: string) => `mapped:${e}`);
     const x = new Error('defect-x');
     const failed = await settledPlain(mapError(all([failing('boom')]), mapper.fn));
-    expect(failed).toEqual({ kind: 'failure', error: 'mapped:boom' });
+    expect(failed).toStrictEqual({ kind: 'failure', error: 'mapped:boom' });
     const defect = await settledPlain(mapError(all([throwing(x)]), mapper.fn));
     expect(defect.kind).toBe('defect');
     expect(defectOf(defect)).toBe(x);
@@ -295,6 +299,6 @@ describe('core/all', () => {
     started.controller.abort('halt');
     const aborted = await started.pending;
     expect(reasonOf(aborted)).toBe('halt');
-    expect(mapper.calls).toEqual([['boom']]);
+    expect(mapper.calls).toStrictEqual([['boom']]);
   });
 });

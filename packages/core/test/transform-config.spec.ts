@@ -13,6 +13,8 @@ class ConfigProblem extends NamedError('ConfigProblem')<{
   message: string;
 }> {}
 
+const returns = <A>(value: A): Op<A> => op('returns')(async () => Promise.resolve(value));
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 const readKey = (name: string, env: Env): Op<string, ConfigProblem> =>
@@ -53,6 +55,7 @@ describe('core/transform', () => {
       f: (v: string) => string,
       g: (e: string) => string,
       h: (v: string) => string,
+      r: (e: string) => Op<string>,
     ) => unknown;
   }[] = [
     { expression: 'map(source, f)', build: (source, f) => map(source, f) },
@@ -63,11 +66,11 @@ describe('core/transform', () => {
     { expression: 'tap(source, f)', build: (source, f) => tap(source, f) },
     {
       expression: 'orElse(source, f)',
-      build: (source, f) => orElse(source, f),
+      build: (source, _f, _g, _h, r) => orElse(source, r),
     },
     {
       expression: 'map(orElse(mapError(source, g), f), h)',
-      build: (source, f, g, h) => map(orElse(mapError(source, g), f), h),
+      build: (source, _f, g, h, r) => map(orElse(mapError(source, g), r), h),
     },
   ];
   for (const row of lazyRows) {
@@ -91,9 +94,13 @@ describe('core/transform', () => {
           counters.h += 1;
           return v;
         },
+        (e) => {
+          counters.f += 1;
+          return returns(e);
+        },
       );
       expect(typeof built).toBe('function');
-      expect(counters).toEqual({ source: 0, f: 0, g: 0, h: 0 });
+      expect(counters).toStrictEqual({ source: 0, f: 0, g: 0, h: 0 });
     });
   }
 
@@ -107,23 +114,23 @@ describe('core/transform', () => {
       orElse(
         mapError(source, (e) => {
           counters.g += 1;
-          return e + 'g';
+          return `${e}g`;
         }),
         (e) => {
           counters.h += 1;
-          return e + 'h';
+          return returns(`${e}h`);
         },
       ),
       (v) => {
         counters.f += 1;
-        return v + 'f';
+        return `${v}f`;
       },
     );
     const first = await run(wrapped, {});
-    expect(first).toEqual({ kind: 'ok', value: 'xghf' });
-    expect(counters).toEqual({ source: 1, f: 1, g: 1, h: 1 });
+    expect(first).toStrictEqual({ kind: 'ok', value: 'xghf' });
+    expect(counters).toStrictEqual({ source: 1, f: 1, g: 1, h: 1 });
     await run(wrapped, {});
-    expect(counters).toEqual({ source: 2, f: 2, g: 2, h: 2 });
+    expect(counters).toStrictEqual({ source: 2, f: 2, g: 2, h: 2 });
   });
 
   it('[B-Config-coreother01-08] a handler runs for a missing key and for an invalid value', async () => {
@@ -131,16 +138,16 @@ describe('core/transform', () => {
     const recovered = (env: Env): Op<string> =>
       orElse(readKey('PORT', env), (error) => {
         seen.push(error);
-        return 'default for ' + error.message;
+        return returns(`default for ${error.message}`);
       });
     const missing = await run(recovered({}), {});
-    expect(seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     expect(seen[0]).toBeInstanceOf(ConfigProblem);
     expect(seen[0]?.reason).toBe('missing');
     expect(missing.kind).toBe('ok');
     expect(missing.kind === 'ok' ? missing.value : '').toContain('PORT');
     const invalid = await run(recovered({ PORT: 'abc' }), {});
-    expect(seen.length).toBe(2);
+    expect(seen).toHaveLength(2);
     expect(seen[1]?.reason).toBe('invalid');
     expect(invalid.kind === 'ok' ? invalid.value : '').toContain('PORT');
   });
@@ -150,11 +157,11 @@ describe('core/transform', () => {
       readKey('FALLBACK_PORT', { FALLBACK_PORT: '81' }),
     );
     const present = await run(orElse(readKey('PORT', { PORT: '80' }), handler.fn), {});
-    expect(present).toEqual({ kind: 'ok', value: '80' });
-    expect(handler.calls.length).toBe(0);
+    expect(present).toStrictEqual({ kind: 'ok', value: '80' });
+    expect(handler.calls).toHaveLength(0);
     const absent = await run(orElse(readKey('PORT', {}), handler.fn), {});
-    expect(absent).toEqual({ kind: 'ok', value: '81' });
-    expect(handler.calls.length).toBe(1);
+    expect(absent).toStrictEqual({ kind: 'ok', value: '81' });
+    expect(handler.calls).toHaveLength(1);
   });
 
   it('[B-Config-coreother01-08] sequential reads fail with their own path', async () => {
@@ -162,7 +169,7 @@ describe('core/transform', () => {
     const body = op<{ errors: ConfigProblem }>('body')(async ({ use }) => {
       const host = await use(readKey('HOST', env));
       const port = await use(readKey('PORT', env));
-      return host + ':' + port;
+      return `${host}:${port}`;
     });
     const failed = await run(body, {});
     expect(failed.kind).toBe('failure');
@@ -170,9 +177,9 @@ describe('core/transform', () => {
     expect(problem).toBeInstanceOf(ConfigProblem);
     expect(problem?.path).toBe('PORT');
     const recovered = await run(
-      orElse(body, (e) => e.path),
+      orElse(body, (e) => returns(e.path)),
       {},
     );
-    expect(recovered).toEqual({ kind: 'ok', value: 'PORT' });
+    expect(recovered).toStrictEqual({ kind: 'ok', value: 'PORT' });
   });
 });

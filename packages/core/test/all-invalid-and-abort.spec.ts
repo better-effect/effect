@@ -34,7 +34,7 @@ function optionsWith(concurrency: unknown): AllOptions {
 }
 
 describe('core/all', () => {
-  const invalidValues: ReadonlyArray<unknown> = [0, -1, 1.5, Number.NaN, 'x', Infinity];
+  const invalidValues: readonly unknown[] = [0, -1, 1.5, Number.NaN, 'x', Infinity];
   for (const value of invalidValues) {
     it(`[B-Effect-coreconc01-15] an invalid concurrency rejects with RangeError when the op runs: ${String(value)}`, async () => {
       const counter = { n: 0 };
@@ -74,9 +74,9 @@ describe('core/all', () => {
     expect(started.isDone()).toBe(false);
     await started.clock.advance(20);
     const outcome = await started.pending;
-    expect(reasons).toEqual(['halt', 'halt', 'halt']);
+    expect(reasons).toStrictEqual(['halt', 'halt', 'halt']);
     expect(log.filter((entry) => entry.startsWith('clean '))).toHaveLength(3);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'halt' });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'halt' });
   });
 
   it("[B-Effect-coreconc01-16] no abort listener is left on the caller's signal", async () => {
@@ -84,19 +84,19 @@ describe('core/all', () => {
     const success = await settledPlain(all([returning(1), returning(2)]), {
       signal: successSignal.signal,
     });
-    expect(success).toEqual({ kind: 'ok', value: [1, 2] });
+    expect(success).toStrictEqual({ kind: 'ok', value: [1, 2] });
     expect(abortListenerCount(successSignal.signal)).toBe(0);
 
     const failureSignal = abortController();
     const failed = await settledPlain(all([abortAware(), failing('boom')]), {
       signal: failureSignal.signal,
     });
-    expect(failed).toEqual({ kind: 'failure', error: 'boom' });
+    expect(failed).toStrictEqual({ kind: 'failure', error: 'boom' });
     expect(abortListenerCount(failureSignal.signal)).toBe(0);
 
     const abortedRun = await start(all([abortAware(), abortAware()]));
     abortedRun.controller.abort('halt');
-    expect(await abortedRun.pending).toEqual({
+    expect(await abortedRun.pending).toStrictEqual({
       kind: 'aborted',
       reason: 'halt',
     });
@@ -117,7 +117,7 @@ describe('core/all', () => {
       }
       expect(abortListenerCount(longLived.signal)).toBe(0);
       await flushAll();
-      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toEqual([]);
+      expect(warnings.filter((name) => name === 'MaxListenersExceededWarning')).toStrictEqual([]);
     } finally {
       process.off('warning', onWarning);
     }
@@ -134,13 +134,13 @@ describe('core/all', () => {
     const o = all(ops);
     const fromGenerator = all(generator);
     const settledOp = allSettled(ops);
-    expect(counters.map((c) => c.n)).toEqual([0, 0]);
+    expect(counters.map((c) => c.n)).toStrictEqual([0, 0]);
     expect(pulled).toBe(0);
     expect(typeof o).toBe('function');
     expect(typeof fromGenerator).toBe('function');
     expect(typeof settledOp).toBe('function');
-    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
-    expect(await run(o)).toEqual({ kind: 'ok', value: [0, 1] });
-    expect(counters.map((c) => c.n)).toEqual([2, 2]);
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [0, 1] });
+    expect(await run(o)).toStrictEqual({ kind: 'ok', value: [0, 1] });
+    expect(counters.map((c) => c.n)).toStrictEqual([2, 2]);
   });
 });

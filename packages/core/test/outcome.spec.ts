@@ -30,7 +30,7 @@ async function rejecting(reason: unknown): Promise<never> {
   return pending.promise;
 }
 
-function disposer(fn: () => Promise<void>): AsyncDisposable & { touch(): void } {
+function disposer(fn: () => Promise<void>): AsyncDisposable & { touch: () => void } {
   return { [Symbol.asyncDispose]: fn, touch: () => undefined };
 }
 
@@ -146,7 +146,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(cleanupError);
-    expect(suppressedOf(outcome)).toEqual(['e1']);
+    expect(suppressedOf(outcome)).toStrictEqual(['e1']);
     expect(defectOf(outcome) instanceof SuppressedError).toBe(false);
   });
 
@@ -162,7 +162,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(reported);
-    expect(suppressedOf(outcome)).toEqual(['e1']);
+    expect(suppressedOf(outcome)).toStrictEqual(['e1']);
   });
 
   it('[B-Effect-coreconc01-73] several throwing cleanups after a failure keep the first as the defect and the rest as errors in order', async () => {
@@ -178,7 +178,7 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(target);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(c1);
-    expect(suppressedOf(outcome)).toEqual(['e1', c2]);
+    expect(suppressedOf(outcome)).toStrictEqual(['e1', c2]);
   });
 
   it('[B-Effect-coreconc01-73] an abort followed by a throwing cleanup still runs the outer cleanup', async () => {
@@ -199,10 +199,10 @@ describe('core/outcome', () => {
       }
     });
     const outcome = await settleAborted(outer, 'halt');
-    expect(log).toEqual(['outer']);
+    expect(log).toStrictEqual(['outer']);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(c);
-    expect(suppressedOf(outcome)).toEqual(['halt']);
+    expect(suppressedOf(outcome)).toStrictEqual(['halt']);
   });
 
   function abortCleanupThrows(thrown: unknown): Op<never> {
@@ -223,7 +223,7 @@ describe('core/outcome', () => {
     expect(defect).toBeInstanceOf(Error);
     expect(defect instanceof Error ? defect.message : undefined).toBe('boom');
     expect(defect instanceof Error ? defect.cause : undefined).toBe(r1);
-    expect(suppressedOf(outcome)).toEqual([r1]);
+    expect(suppressedOf(outcome)).toStrictEqual([r1]);
   });
 
   const causeRows: [string, unknown, (defect: unknown) => boolean][] = [
@@ -241,7 +241,7 @@ describe('core/outcome', () => {
       const outcome = await settleAborted(abortCleanupThrows(thrown), 'halt');
       expect(outcome.kind).toBe('defect');
       expect(defectOf(outcome)).toBe(thrown);
-      expect(suppressedOf(outcome)).toEqual(['halt']);
+      expect(suppressedOf(outcome)).toStrictEqual(['halt']);
       expect(causeIsRight(defectOf(outcome))).toBe(true);
     });
   }
@@ -261,9 +261,9 @@ describe('core/outcome', () => {
     const outcome = await settledPlain(wrapped);
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(c);
-    expect(suppressedOf(outcome)).toEqual(['e1']);
-    expect(Object.keys(c)).toEqual(keysBefore);
-    expect(Object.getOwnPropertySymbols(c)).toEqual([]);
+    expect(suppressedOf(outcome)).toStrictEqual(['e1']);
+    expect(Object.keys(c)).toStrictEqual(keysBefore);
+    expect(Object.getOwnPropertySymbols(c)).toStrictEqual([]);
     const x = new Error('X');
     const plain = await settledPlain(throwing(x));
     expect(plain.kind).toBe('defect');
@@ -304,7 +304,7 @@ describe('core/outcome', () => {
       return throwNow(ctx.signal.reason);
     });
     const aborted = await settleAborted(rethrowing, reason);
-    expect(aborted).toEqual({ kind: 'aborted', reason });
+    expect(aborted).toStrictEqual({ kind: 'aborted', reason });
     expect(reasonOf(aborted)).toBe(reason);
 
     const gate = deferred<undefined>();
@@ -317,7 +317,7 @@ describe('core/outcome', () => {
       controller.abort(reason);
       gate.resolve(undefined);
     });
-    expect(late).toEqual({ kind: 'ok', value: 'late' });
+    expect(late).toStrictEqual({ kind: 'ok', value: 'late' });
   });
 
   it('[B-Effect-coreconc01-73] precedence: a defect wins over a failure and a failure wins over an abort', async () => {
@@ -330,7 +330,7 @@ describe('core/outcome', () => {
     const first = await settledPlain(withDefect);
     expect(first.kind).toBe('defect');
     expect(defectOf(first)).toBe(c);
-    expect(suppressedOf(first)).toEqual(['e1']);
+    expect(suppressedOf(first)).toStrictEqual(['e1']);
 
     const withFailure = op<{ errors: string }>('withFailure')(async (ctx) => {
       await using guard = disposer(async () => Promise.resolve());
@@ -341,7 +341,7 @@ describe('core/outcome', () => {
     const second = await settleAborted(withFailure, 'halt');
     expect(second.kind).toBe('failure');
     expect(failureOf(second)).toBe('e1');
-    expect(suppressedOf(second)).toEqual(['halt']);
+    expect(suppressedOf(second)).toStrictEqual(['halt']);
   });
 
   it('[B-Effect-coreconc01-73] errors is absent, not empty, when nothing was lost', async () => {
@@ -351,7 +351,7 @@ describe('core/outcome', () => {
       await settledPlain(throwing(new Error('X'))),
       await settleAborted(abortAware(), 'halt'),
     ];
-    expect(outcomes.map((o) => o.kind)).toEqual(['ok', 'failure', 'defect', 'aborted']);
+    expect(outcomes.map((o) => o.kind)).toStrictEqual(['ok', 'failure', 'defect', 'aborted']);
     for (const outcome of outcomes) {
       expect('errors' in outcome).toBe(false);
       expect(keysOf(outcome)).not.toContain('errors');

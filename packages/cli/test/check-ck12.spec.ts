@@ -147,7 +147,7 @@ describe('check removed exports', () => {
     async () => {
       const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
       const found = removed(result.findings);
-      expect(placesOf(found)).toEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
+      expect(placesOf(found)).toStrictEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
       expect(found[0]?.message).toContain('runOrThrow');
       expect(found[0]?.message).toContain('unwrap(await run(');
       expect(found[1]?.message).toContain('deferred');
@@ -183,7 +183,7 @@ describe('check removed exports', () => {
     async () => {
       const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
       const found = removed(result.findings);
-      expect(placesOf(found)).toEqual(['src/space.ts:3']);
+      expect(placesOf(found)).toStrictEqual(['src/space.ts:3']);
       expect(found[0]?.message).toContain('runOrThrow');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -194,7 +194,7 @@ describe('check removed exports', () => {
     async () => {
       const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
       const found = removed(result.findings);
-      expect(placesOf(found)).toEqual(['src/gone.ts:1', 'src/gone.ts:2']);
+      expect(placesOf(found)).toStrictEqual(['src/gone.ts:1', 'src/gone.ts:2']);
       expect(found[0]?.message).toContain('@better-effect/codemod');
       expect(found[1]?.message).toContain('@better-effect/adapter-hono');
     },
@@ -205,7 +205,7 @@ describe('check removed exports', () => {
     '[CN-09] [regression] own names, platform imports and plain text are not findings',
     async () => {
       const result = await checked(OWN_NAMES);
-      expect(removed(result.findings)).toEqual([]);
+      expect(removed(result.findings)).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -218,7 +218,7 @@ describe('check removed exports', () => {
         'src/old.ts':
           "import { deferred } from '@better-effect/core';\nexport const d = deferred;\n",
       });
-      expect(placesOf(removed(result.findings))).toEqual(['src/old.ts:1']);
+      expect(placesOf(removed(result.findings))).toStrictEqual(['src/old.ts:1']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -235,7 +235,6 @@ describe('check removed exports', () => {
           cwd: dir,
           install: false,
           bench: false,
-          gate: false,
           reportDir: REPORT_DIR,
           timeout: 'wait-for-cleanup',
           importStyle: 'packages',

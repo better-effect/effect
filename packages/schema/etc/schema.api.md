@@ -4,7 +4,7 @@
 
 ```ts
 
-import type { NamedErrorConstructor } from '@better-effect/core';
+import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 
 // @public (undocumented)
@@ -51,10 +51,12 @@ export interface Issue {
 export function jsonSchema(schema: StandardJSONSchema, options?: JSONSchemaOptions): JSONSchemaDocument;
 
 // @public (undocumented)
-export type JSONSchemaDocument = {
+export interface JSONSchemaDocument {
+    // (undocumented)
     readonly $schema: string;
+    // (undocumented)
     readonly [keyword: string]: unknown;
-};
+}
 
 // @public (undocumented)
 export interface JSONSchemaOptions {
@@ -67,10 +69,10 @@ export interface JSONSchemaOptions {
 // @public (undocumented)
 export type JSONSchemaTarget = 'draft-2020-12' | 'draft-07';
 
-// Warning: (ae-forgotten-export) The symbol "ParseErrorBase" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "ParseError_base" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export class ParseError extends ParseErrorBase<{
+export class ParseError extends ParseError_base<{
     readonly issues: readonly Issue[];
     readonly message: string;
 }> {

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface RulesPageMessage {
   readonly what: string;
@@ -22,8 +23,8 @@ export type RulesPage =
   | { readonly kind: 'page'; readonly text: string }
   | { readonly kind: 'incomplete'; readonly ids: readonly string[] };
 
-export const RULES_PAGE_FILE: string = 'docs/rules/lint-rules.md';
-export const RULES_CATALOGUE_SOURCE: string = 'packages/lint/src/catalogue.ts';
+export const RULES_PAGE_FILE = 'docs/rules/lint-rules.md';
+export const RULES_CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const WRITE_COMMAND = 'node tools/scripts/render-rules-page.ts --write';
@@ -106,10 +107,6 @@ export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
   const blocks = [introOf(built.length), ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isMessage(value: unknown): boolean {

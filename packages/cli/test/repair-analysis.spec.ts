@@ -99,7 +99,7 @@ describe('repair reads undeclared uses from the analysis', () => {
         scripted(FILE, DECLARED_SOURCE, "load('x')));", message),
       );
       expect(done.text).toBe(DECLARED_SOURCE);
-      expect(done.result.changedFiles).toEqual([]);
+      expect(done.result.changedFiles).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -116,7 +116,7 @@ describe('repair reads undeclared uses from the analysis', () => {
       expect(text).toContain("op<{ errors: never }>('main')");
       expect(result.rounds).toBe(1);
       expect(calls).toHaveLength(2);
-      expect(result.remaining.map((left) => left.message)).toEqual([MESSAGE]);
+      expect(result.remaining.map((left) => left.message)).toStrictEqual([MESSAGE]);
       expect(result.exitCode).toBe(3);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -130,7 +130,7 @@ describe('repair reads undeclared uses from the analysis', () => {
       const ports = scripted(outside, ERROR_SOURCE, "load('x')));");
       const result = await repairLoop(await projectInfo(dir), ports);
       expect(await readFileText(dir, outside)).toBe(ERROR_SOURCE);
-      expect(result.changedFiles).toEqual([]);
+      expect(result.changedFiles).toStrictEqual([]);
       expect(result.exitCode).toBe(3);
     },
     PIPELINE_TEST_TIMEOUT_MS,

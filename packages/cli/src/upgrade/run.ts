@@ -1,5 +1,4 @@
 import { NamedError } from '@better-effect/core';
-import type { NamedErrorConstructor } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -17,11 +16,7 @@ export function exitCodeOf(results: readonly ExitCode[]): ExitCode {
   return EXIT_PRIORITY.find((code) => results.includes(code)) ?? ExitCode.OK;
 }
 
-const StageFailureBase: NamedErrorConstructor<'StageFailure'> = Object.freeze(
-  NamedError('StageFailure'),
-);
-
-export class StageFailure extends StageFailureBase<{ readonly message: string }> {}
+export class StageFailure extends NamedError('StageFailure')<{ readonly message: string }> {}
 
 const STAGE_FAILURE_EXIT: Readonly<Record<StageFailure['name'], ExitCode>> = Object.freeze({
   StageFailure: ExitCode.INTERNAL,
@@ -48,10 +43,6 @@ export interface Run {
   before?: BeforeWorktree;
 }
 
-export function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {
   return {
     options,
@@ -61,7 +52,7 @@ export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeSta
     reportRoot: join(options.cwd, options.reportDir),
     startedAt: ports.clock.nowMs(),
     ran: [],
-    notes: [],
+    notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
     changed: new Set<string>(),
     node: {
@@ -96,6 +87,12 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
   await writeAtomic(
     run.ports,
     join(run.reportRoot, 'upgrade.json'),
-    `${JSON.stringify(portable.scrub(record), null, 2)}\n`,
+    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
+  );
+  if (run.harness === undefined) return;
+  await writeAtomic(
+    run.ports,
+    join(run.reportRoot, 'harness.json'),
+    `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
   );
 }

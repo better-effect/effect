@@ -1,12 +1,13 @@
+import { panic } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { attempt } from '../airlocks/attempt.ts';
-import { refuse } from '../airlocks/refuse.ts';
 import type { Ports } from '../ports.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export type EntryMap = Readonly<Record<string, string>>;
 
@@ -53,10 +54,6 @@ export function brotliSize(bytes: Uint8Array): number {
     .length;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 async function findConfig(side: Worktree, ports: Ports): Promise<string | undefined> {
   for (const name of CONFIG_NAMES) {
     if (await ports.fs.exists(join(side.path, name))) return name;
@@ -66,9 +63,10 @@ async function findConfig(side: Worktree, ports: Ports): Promise<string | undefi
 
 async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
   const imported = await attempt(
-    (): Promise<unknown> => import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
+    async (): Promise<unknown> =>
+      await import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
   );
-  if (!imported.ok) return undefined;
+  if (imported.kind !== 'ok') return undefined;
   const config = isRecord(imported.value) ? imported.value['default'] : undefined;
   const source = isRecord(config) ? config['source'] : undefined;
   const entry = isRecord(source) ? source['entry'] : undefined;
@@ -97,7 +95,8 @@ export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMa
     const manifest = await attempt(async (): Promise<unknown> =>
       JSON.parse(await ports.fs.readText(manifestPath)),
     );
-    const main = manifest.ok && isRecord(manifest.value) ? manifest.value['main'] : undefined;
+    const main =
+      manifest.kind === 'ok' && isRecord(manifest.value) ? manifest.value['main'] : undefined;
     if (typeof main === 'string' && main !== '') {
       const name = basename(main, extname(main));
       return { [name]: `src/${name}.ts` };
@@ -127,7 +126,7 @@ async function build(
       : await ports.exec.run('node', [rslibScript, 'build', ...flags], side.path);
   if (result.code !== 0) {
     const output = `${result.stderr}\n${result.stdout}`.trim();
-    refuse(failure(`the build exited with code ${String(result.code)}: ${output}`));
+    panic(failure(`the build exited with code ${String(result.code)}: ${output}`));
   }
 }
 
@@ -147,7 +146,7 @@ async function readOutputs(
         basename(name, extname(name)) === entry,
     );
     if (file === undefined) {
-      refuse(failure(`the build left no output for entry \`${entry}\` in ${DIST}/`));
+      panic(failure(`the build left no output for entry \`${entry}\` in ${DIST}/`));
     }
     outputs[entry] = new TextEncoder().encode(await ports.fs.readText(join(dist, file)));
   }
@@ -251,6 +250,10 @@ export async function measureBundles(
     }
     return sizesOf(entries, raw, min);
   } finally {
-    for (const path of written) await attempt(() => ports.fs.remove(path));
+    for (const path of written) {
+      await attempt(async () => {
+        await ports.fs.remove(path);
+      });
+    }
   }
 }

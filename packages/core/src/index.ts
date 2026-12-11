@@ -1,4 +1,4 @@
-export { ok, err, unwrap } from '@better-effect/kernel';
+export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
   AIRLOCK_RETRY_BASE,
@@ -16,7 +16,14 @@ export type {
   FailureClass,
   SyncResult,
 } from '@better-effect/kernel';
-export { all, allSettled } from './all.ts';
+export { DEFAULT_CONCURRENCY, all, allSettled } from './all.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_CLOCK,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from '@better-effect/kernel';
 export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
@@ -38,6 +45,7 @@ export { shield } from './shield.ts';
 export { NamedError, TimeoutLimitError } from '@better-effect/kernel';
 export type { NamedErrorConstructor } from '@better-effect/kernel';
 export { timeout } from './timeout.ts';
+export { panic } from '@better-effect/kernel';
 export { unreachable } from '@better-effect/kernel';
 export { yieldNow } from '@better-effect/kernel';
 export { map, mapError, tap, orElse } from './transform.ts';
@@ -55,9 +63,8 @@ export type {
   NameOf,
   Op,
   OpCollection,
-  OpContext,
-  UseArg,
   OpSpec,
+  OpContext,
   Recovered,
   Resource,
   ResourceOptions,

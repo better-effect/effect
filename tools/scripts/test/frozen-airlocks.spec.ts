@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { GitError, git, mergeTree } from '../airlocks/git.ts';
+import { GitError, git, gitBytesSync, gitRunSync, gitSync, mergeTree } from '../airlocks/git.ts';
 import type { MergeCommits } from '../airlocks/git.ts';
 import { valueOf } from './support/api-map-results.ts';
 import { stubEnvironment, useIsolatedGit } from './support/git-environment.ts';
@@ -109,6 +109,15 @@ describe('frozen airlocks git', () => {
     const failure = failureOf(result);
     expect(failure?.name).toBe(GIT_ERROR_NAME);
     expect(failure?.message).toContain(UNKNOWN_OBJECT);
+    expect(failure?.message.startsWith(`git cat-file -t ${UNKNOWN_OBJECT}: `)).toBe(true);
+  });
+
+  it('[ACL-86] gitBytesSync of a failing command without stderr names the command and the status (exceptional)', () => {
+    const dir = folder();
+    writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+    writeFileSync(path.join(dir, 'b.txt'), 'two\n');
+    const failure = failureOf(gitBytesSync(dir, ['diff', '--no-index', '--', 'a.txt', 'b.txt']));
+    expect(failure?.message).toBe('git diff --no-index -- a.txt b.txt: ended with status 1');
   });
 
   it('[FA-03] a working folder that does not exist returns a GitError and does not reject (exceptional)', async () => {
@@ -152,7 +161,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(8, LAST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual([]);
+    expect(merged.conflicted).toStrictEqual([]);
     const file = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(file).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
@@ -164,7 +173,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(0, FIRST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual(['a.txt']);
+    expect(merged.conflicted).toStrictEqual(['a.txt']);
   });
 
   it('[FA-10] only the file that conflicts is listed and the other file in the tree holds the clean merge (valid)', async () => {
@@ -174,7 +183,7 @@ describe('frozen airlocks git', () => {
       theirs: { 'a.txt': withLine(8, LAST_THEIRS), 'b.txt': withLine(0, FIRST_THEIRS) },
     });
     const merged = valueOf(await mergeTree(scene.dir, scene));
-    expect(merged.conflicted).toEqual(['b.txt']);
+    expect(merged.conflicted).toStrictEqual(['b.txt']);
     const clean = valueOf(await git(scene.dir, ['cat-file', '-p', `${merged.tree}:a.txt`]));
     expect(clean).toBe(textOf([FIRST_OURS, ...NINE_LINES.slice(1, 8), LAST_THEIRS]));
   });
@@ -201,8 +210,73 @@ describe('frozen airlocks git', () => {
     stubEnvironment({ TMPDIR: temporary });
     const before = snapshot(scene.dir);
     valueOf(await mergeTree(scene.dir, scene));
-    expect(snapshot(scene.dir)).toEqual(before);
+    expect(snapshot(scene.dir)).toStrictEqual(before);
     expect(before.status).toBe('');
-    expect(readdirSync(temporary)).toEqual([]);
+    expect(readdirSync(temporary)).toStrictEqual([]);
+  });
+
+  it('[ACL-73] git.ts exports no gitBlob, no hashBytes and no realPath, but the sync doors', async () => {
+    const names = Object.keys(await import('../airlocks/git.ts'));
+    expect(names).not.toContain('gitBlob');
+    expect(names).not.toContain('hashBytes');
+    expect(names).not.toContain('realPath');
+    expect(names).toEqual(expect.arrayContaining(['gitSync', 'gitBytesSync', 'gitRunSync']));
+  });
+
+  it("[ACL-74] gitSync of an unknown subcommand is a GitError failure with git's stderr", () => {
+    const result = gitSync(repository(), ['frobnicate']);
+    expect(result.kind === 'failure' && result.error instanceof GitError).toBe(true);
+    expect(failureOf(result)?.message).toContain('frobnicate');
+    expect(failureOf(result)?.name).toBe(GIT_ERROR_NAME);
+  });
+
+  it('[ACL-74] gitSync of a missing working folder and of a missing git is a failure, never a throw', () => {
+    const dir = repository();
+    expect(failureOf(gitSync(path.join(folder(), MISSING_FOLDER), INSIDE_WORK_TREE))?.name).toBe(
+      GIT_ERROR_NAME,
+    );
+    stubEnvironment({ PATH: folder() });
+    expect(failureOf(gitSync(dir, INSIDE_WORK_TREE))?.name).toBe(GIT_ERROR_NAME);
+  });
+
+  it('[ACL-74] gitSync returns the output and feeds the input to git (valid)', () => {
+    expect(valueOf(gitSync(repository(), INSIDE_WORK_TREE))).toBe('true\n');
+    expect(valueOf(gitSync(repository(), HASH_STDIN, { input: HELLO_TEXT })).trim()).toBe(
+      HELLO_BLOB_ID,
+    );
+  });
+
+  it('[ACL-75] gitBytesSync returns the exact bytes of an object, not decoded text (valid)', () => {
+    const dir = repository();
+    const bytes = Buffer.from([255, 254, 0, 65]);
+    const id = valueOf(gitSync(dir, ['hash-object', '-w', '--stdin'], { input: bytes })).trim();
+    expect([...valueOf(gitBytesSync(dir, ['cat-file', 'blob', id]))]).toStrictEqual([...bytes]);
+  });
+
+  it("[ACL-75] gitBytesSync of an unknown object is a failure that holds git's stderr (invalid)", () => {
+    const failure = failureOf(gitBytesSync(repository(), ['cat-file', '-t', UNKNOWN_OBJECT]));
+    expect(failure?.name).toBe(GIT_ERROR_NAME);
+    expect(failure?.message).toContain(UNKNOWN_OBJECT);
+  });
+
+  it('[ACL-84] gitSync hands the given environment to git (valid)', () => {
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Env Name',
+      GIT_AUTHOR_EMAIL: 'env@example.invalid',
+    };
+    expect(valueOf(gitSync(repository(), ['var', 'GIT_AUTHOR_IDENT'], { env }))).toContain(
+      'Env Name <env@example.invalid>',
+    );
+  });
+
+  it('[ACL-85] gitRunSync reports a non-zero status as a value, so a caller can accept it (exceptional)', () => {
+    const dir = folder();
+    writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+    writeFileSync(path.join(dir, 'b.txt'), 'two\n');
+    const ran = valueOf(gitRunSync(dir, ['diff', '--no-index', '--', 'a.txt', 'b.txt']));
+    expect(ran.status).toBe(1);
+    expect(ran.stdout.toString('utf8')).toContain('+two');
+    expect(ran.stderr).toBe('');
   });
 });

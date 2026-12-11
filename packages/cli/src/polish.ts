@@ -1,20 +1,17 @@
+import { causeOf, panic } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
-import { refuse } from './airlocks/refuse.ts';
-import { agentBatch, formatFinding } from './check.ts';
+import { agentBatch } from './check/finding-order.ts';
+import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-const READ_ONLY_MESSAGE = 'MIGRATION_DEFAULTS is read-only';
-
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze(
-  new Proxy<{ readonly polishStallLimit: number }>(Object.freeze({ polishStallLimit: 3 }), {
-    set: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-    deleteProperty: (): never => refuse(new TypeError(READ_ONLY_MESSAGE)),
-  }),
-);
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
+  polishStallLimit: 3,
+});
 
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
@@ -30,8 +27,8 @@ export interface PolishHarness {
   readonly name: HarnessName;
   readonly promptFile: string;
   readonly promptHash: string;
-  version(): Promise<string>;
-  fix(request: PolishRequest): Promise<void>;
+  version: () => Promise<string>;
+  fix: (request: PolishRequest) => Promise<void>;
 }
 
 export interface FileChange {
@@ -41,10 +38,10 @@ export interface FileChange {
 }
 
 export interface PolishGit {
-  head(cwd: string): Promise<string>;
-  changes(cwd: string): Promise<readonly FileChange[]>;
-  commit(cwd: string, message: string): Promise<string>;
-  discard(cwd: string): Promise<void>;
+  head: (cwd: string) => Promise<string>;
+  changes: (cwd: string) => Promise<readonly FileChange[]>;
+  commit: (cwd: string, message: string) => Promise<string>;
+  discard: (cwd: string) => Promise<void>;
 }
 
 export interface PolishBatch {
@@ -55,7 +52,7 @@ export interface PolishBatch {
 export interface PolishDeps {
   readonly harness: PolishHarness;
   readonly git: PolishGit;
-  batch(): Promise<PolishBatch>;
+  batch: () => Promise<PolishBatch>;
   readonly markedTests?: ReadonlySet<string>;
 }
 
@@ -112,10 +109,6 @@ const weakMatchers = (): RegExp =>
   /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
 
 const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function assertionLines(text: string): Map<string, number> {
   const lines = new Map<string, number>();
@@ -210,7 +203,7 @@ async function committedText(ports: Ports, cwd: string, file: string): Promise<s
 
 async function workingText(ports: Ports, cwd: string, file: string): Promise<string | undefined> {
   const read = await attempt(async () => ports.fs.readText(join(cwd, file)));
-  return read.ok ? read.value : undefined;
+  return read.kind === 'ok' ? read.value : undefined;
 }
 
 export function execPolishGit(ports: Ports): PolishGit {
@@ -218,7 +211,7 @@ export function execPolishGit(ports: Ports): PolishGit {
     const result = await ports.exec.run('git', args, cwd);
     return result.code === 0
       ? result.stdout
-      : refuse(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
+      : panic(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
   };
   return {
     head: async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim(),
@@ -294,13 +287,13 @@ async function runRound(round: number, ctx: LoopContext, state: LoopState): Prom
   const { cwd } = ctx.options;
   const { batch } = state;
   const fixed = await attempt(async () => harness.fix({ batch: batch.text, repo: cwd, round }));
-  if (!fixed.ok) {
+  if (fixed.kind !== 'ok') {
     await git.discard(cwd);
     state.stoppedBecause = 'harness-failed';
     return false;
   }
   const changes = await git.changes(cwd);
-  const filesChanged = changes.map((change) => change.file).sort();
+  const filesChanged = changes.map((change) => change.file).toSorted();
   const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
   if (fence.assertionsRemoved) state.assertionsUnchanged = false;
   if (fence.violations.length > 0) {
@@ -348,9 +341,12 @@ export async function runPolish(
   const { harness, git } = deps;
   const gitBeforePolish = await git.head(options.cwd);
   const probed = await attempt(async () => harness.version());
-  if (!probed.ok) {
-    return refuse(
-      new PolishHarnessVersionError({ harness: harness.name, message: messageOf(probed.error) }),
+  if (probed.kind !== 'ok') {
+    return panic(
+      new PolishHarnessVersionError({
+        harness: harness.name,
+        message: errorMessage(causeOf(probed)),
+      }),
     );
   }
   const harnessVersion = probed.value;

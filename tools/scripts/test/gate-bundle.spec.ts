@@ -170,10 +170,10 @@ describe('[gate-bundle] the committed frozen-tests gate bundle', () => {
     expect(built.status).toBe(EXIT_PASS);
     const fresh = importsOf(textOf(out));
     expect(fresh.length).toBeGreaterThan(0);
-    expect(fresh.filter((specifier) => !specifier.startsWith(NODE_SCHEME))).toEqual([]);
+    expect(fresh.filter((specifier) => !specifier.startsWith(NODE_SCHEME))).toStrictEqual([]);
     const committed = importsOf(textOf(BUNDLE_FILE));
     expect(committed.length).toBeGreaterThan(0);
-    expect(committed.filter((specifier) => !specifier.startsWith(NODE_SCHEME))).toEqual([]);
+    expect(committed.filter((specifier) => !specifier.startsWith(NODE_SCHEME))).toStrictEqual([]);
   });
 
   it('[GB-02a] the bundle alone exits 0 in a repository where no frozen path changed', () => {
@@ -229,7 +229,7 @@ describe('[gate-bundle] the committed frozen-tests gate bundle', () => {
     expect(built.stderr).toBe('');
     expect(built.status).toBe(EXIT_PASS);
     const specifiers = importsOf(textOf(out));
-    expect(specifiers.filter((specifier) => specifier.startsWith(OURS_SCOPE))).toEqual([]);
+    expect(specifiers.filter((specifier) => specifier.startsWith(OURS_SCOPE))).toStrictEqual([]);
     const ran = spawnSync(execPath, [out], { cwd: path.dirname(out), encoding: 'utf8' });
     expect(ran.stdout).toBe(KIND_OK);
     expect(ran.status).toBe(EXIT_PASS);

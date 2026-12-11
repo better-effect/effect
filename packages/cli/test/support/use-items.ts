@@ -6,9 +6,8 @@ import {
   isSourceFile,
 } from 'typescript';
 import type { CallExpression, Node, SourceFile } from 'typescript';
-import { NamedError } from '@better-effect/core';
+import { NamedError, panic } from '@better-effect/core';
 import type { UndeclaredUse } from '@better-effect/lint/internal';
-import { refuse } from '../../src/airlocks/refuse.ts';
 
 class UseSiteError extends NamedError('UseSiteError')<{ readonly message: string }> {}
 
@@ -48,6 +47,6 @@ export function useItem(
   const callNode = useCallWith(file, needle);
   const opNode = callNode === undefined ? undefined : owningOp(callNode.parent);
   if (callNode === undefined || opNode === undefined)
-    return refuse(new UseSiteError({ message: `no use call of an op holds ${needle}` }));
+    return panic(new UseSiteError({ message: `no use call of an op holds ${needle}` }));
   return { kind, name, callNode, opNode };
 }

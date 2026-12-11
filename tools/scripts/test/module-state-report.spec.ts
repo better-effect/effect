@@ -9,13 +9,15 @@ const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
 const FIXTURES = path.join(WORKSPACE, 'tools/fixtures/module-state');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const GLOB = 'packages/*/src/**/*.ts';
-const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts', 'rslint.config.ts'];
+const ROOT_CONFIGS = ['.oxlintrc.json', 'eslint.config.ts'];
 const ALPHA = 'packages/alpha/src/state.ts';
 const BETA = 'packages/beta/src/tables.ts';
 const LITERAL_MESSAGE =
   'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 const REGEX_MESSAGE =
   'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const ERROR_BASE_MESSAGE =
+  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 const LET_MESSAGE =
   'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope';
 const HAND_REPAIR =
@@ -41,13 +43,20 @@ interface Run {
 
 const tempDirs: string[] = [];
 
-function runScript(args: readonly string[], cwd: string): Run {
+function runScript(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Run {
+  const childEnv = { ...env };
+  if (childEnv['FORCE_COLOR']) delete childEnv['NO_COLOR'];
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, SCRIPT, ...args],
     {
       cwd,
       encoding: 'utf8',
+      env: childEnv,
     },
   );
   return { status, stdout, stderr };
@@ -106,16 +115,16 @@ describe('module-state-report', () => {
       expect(result.status, result.stderr).toBe(0);
       const lines = linesOf(result.stdout);
       const findings = lines.slice(0, -3);
-      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toEqual(EXPECTED);
+      expect(findings.map((line) => line.split(' ').slice(0, 2).join(' '))).toStrictEqual(EXPECTED);
       for (const finding of findings) expect(finding).toContain('Fix:');
-      expect(lines.slice(-3)).toEqual(['alpha: 3', 'beta: 2', 'total: 5']);
+      expect(lines.slice(-3)).toStrictEqual(['alpha: 3', 'beta: 2', 'total: 5']);
     }
   });
 
   it('[MR-02] a clean tree, with the root taken from the current folder', () => {
     const result = runScript([], path.join(FIXTURES, 'clean'));
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout)).toEqual(['total: 0']);
+    expect(linesOf(result.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-03] a tree where nothing matches is not a clean run (exceptional)', () => {
@@ -144,7 +153,7 @@ describe('module-state-report', () => {
 
   it('[MR-06] [regression] the rule is on report only', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
-    expect(check).toEqual(expect.any(String));
+    expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');
     for (const config of ROOT_CONFIGS)
       expect(read(config), config).not.toContain('no-module-state');
@@ -172,15 +181,19 @@ describe('module-state-report', () => {
       'packages/gamma/src/three.ts': 'export const OTHER = [1];\n',
     };
     const root = temporaryTree(files);
-    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE);
+    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     const lines = linesOf(result.stdout);
-    expect(lines.slice(0, 2)).toEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`]);
+    expect(lines.slice(0, 2)).toStrictEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`]);
     expect(lines.slice(2, -2)).toHaveLength(1);
     expect(lines[2]).toMatch(new RegExp(`^${FIRST}:5:25 statefulRegex .*Fix: `, 'u'));
-    expect(lines.slice(-2)).toEqual(['alpha: 1', 'total: 1']);
-    expect(bytesOf(root, files)).toEqual({
+    expect(lines.slice(-2)).toStrictEqual(['alpha: 1', 'total: 1']);
+    expect(bytesOf(root, files)).toStrictEqual({
       ...files,
       [FIRST]:
         "export const NAMES = Object.freeze(['a', 'b']);\n// eslint-disable-next-line no-console -- reason\nconsole.log(NAMES);\nexport const WORD = Object.freeze(/a+/u);\nexport const STATEFUL = /a+/g;\n",
@@ -197,15 +210,19 @@ describe('module-state-report', () => {
     const root = temporaryTree(files);
     const first = runScript(['--root', root, '--fix'], WORKSPACE);
     expect(first.status, first.stderr).toBe(0);
-    expect(linesOf(first.stdout)).toEqual([`fixed: ${FIRST}`, `fixed: ${SECOND}`, 'total: 0']);
-    expect(bytesOf(root, files)).toEqual({
+    expect(linesOf(first.stdout)).toStrictEqual([
+      `fixed: ${FIRST}`,
+      `fixed: ${SECOND}`,
+      'total: 0',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual({
       [FIRST]: "export const NAMES = Object.freeze(['a', 'b']);\n",
       [SECOND]: 'export const LIMITS = Object.freeze({ max: 3 });\n',
       [SPEC]: files[SPEC],
     });
     const second = runScript(['--root', root, '--fix'], WORKSPACE);
     expect(second.status, second.stderr).toBe(0);
-    expect(linesOf(second.stdout)).toEqual(['total: 0']);
+    expect(linesOf(second.stdout)).toStrictEqual(['total: 0']);
   });
 
   it('[MR-11] --fix with a file the report does not read, or files without --fix, exits 2 and writes nothing (invalid)', () => {
@@ -234,14 +251,14 @@ describe('module-state-report', () => {
         argument.includes('broken') ? 'broken.ts' : argument,
       );
       expect(result.stdout, argument).not.toMatch(/^(fixed:|total:)/mu);
-      expect(bytesOf(root, files), argument).toEqual(files);
+      expect(bytesOf(root, files), argument).toStrictEqual(files);
     }
     const root = temporaryTree(files);
     const withoutFix = runScript(['--root', root, FIRST], WORKSPACE);
     expect(withoutFix.status, withoutFix.stderr).toBe(2);
     expect(withoutFix.stderr).toContain('files are taken only with --fix');
     expect(withoutFix.stdout).not.toMatch(/^(fixed:|total:)/mu);
-    expect(bytesOf(root, files)).toEqual(files);
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 
   it('[MR-11] a file whose name looks like a pattern is taken as the name it spells', () => {
@@ -254,8 +271,8 @@ describe('module-state-report', () => {
     const root = temporaryTree(files);
     const result = runScript(['--root', root, '--fix', bracketed], WORKSPACE);
     expect(result.status, result.stderr).toBe(0);
-    expect(linesOf(result.stdout).slice(0, 1)).toEqual([`fixed: ${bracketed}`]);
-    expect(bytesOf(root, files)).toEqual({
+    expect(linesOf(result.stdout).slice(0, 1)).toStrictEqual([`fixed: ${bracketed}`]);
+    expect(bytesOf(root, files)).toStrictEqual({
       ...files,
       [bracketed]: "export const NAMES = Object.freeze(['a']);\n",
     });
@@ -267,32 +284,85 @@ describe('module-state-report', () => {
         "export const NAMES = ['a', 'b'];\nexport const WORD = /a+/u;\nexport let depth = 0;\n",
     };
     const root = temporaryTree(files);
-    const result = report(root);
+    const result = runScript(['--root', root], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
-    expect(linesOf(result.stdout)).toEqual([
+    expect(linesOf(result.stdout)).toStrictEqual([
       `${FIRST}:1:22 unfrozenLiteral ${LITERAL_MESSAGE}`,
       `${FIRST}:2:21 unfrozenRegex ${REGEX_MESSAGE}`,
       `${FIRST}:3:12 moduleLet ${LET_MESSAGE}`,
       'alpha: 3',
       'total: 3',
     ]);
-    expect(bytesOf(root, files)).toEqual(files);
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 
   it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
     const files = { [FIRST]: "export const NAMES = ['a'];\nNAMES.push('b');\n" };
     const root = temporaryTree(files);
-    for (const result of [report(root), runScript(['--root', root, '--fix'], WORKSPACE)]) {
+    for (const result of [
+      runScript(['--root', root], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+      runScript(['--root', root, '--fix'], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+    ]) {
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toBe('');
-      expect(linesOf(result.stdout)).toEqual([
+      expect(linesOf(result.stdout)).toStrictEqual([
         `${FIRST}:1:22 unfrozenLiteral ${LITERAL_BASE}${HAND_REPAIR}`,
         'alpha: 1',
         'total: 1',
       ]);
       expect(result.stdout).not.toContain('fixed:');
-      expect(bytesOf(root, files)).toEqual(files);
+      expect(bytesOf(root, files)).toStrictEqual(files);
     }
+  });
+
+  it('[MR-14] an unfrozen NamedError base is reported with the command, and --fix writes the freeze', () => {
+    const files = {
+      [FIRST]:
+        "import { NamedError, type NamedErrorConstructor } from '@better-effect/kernel';\nconst ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');\nexport class ParseError extends ParseErrorBase<object> {}\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(linesOf(plain.stdout)).toStrictEqual([
+      `${FIRST}:2:61 unfrozenErrorBase ${ERROR_BASE_MESSAGE}`,
+      'alpha: 1',
+      'total: 1',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual(files);
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout)).toStrictEqual([`fixed: ${FIRST}`, 'total: 0']);
+    const [line] = (bytesOf(root, files)[FIRST] ?? '').split('\n').slice(1, 2);
+    expect(line).toMatch(/Object\.freeze\(NamedError\('ParseError'\)\);$/u);
+  });
+
+  it('[MR-15] [regression] an unresolved NamedError call is reported as opaqueValue, and --fix writes nothing', () => {
+    const files = {
+      [FIRST]: "import { NamedError } from './fake.ts';\nexport const Base = NamedError('Base');\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    const [finding] = linesOf(plain.stdout);
+    expect(finding).toMatch(new RegExp(`^${FIRST}:2:21 opaqueValue `, 'u'));
+    expect(finding).not.toContain('--fix');
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout).at(-1)).toBe('total: 1');
+    expect(fixed.stdout).not.toContain('fixed:');
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 });

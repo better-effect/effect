@@ -10,7 +10,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
-import { changedBlocks, changedSet, promiseAsyncSet, repoRows } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -103,10 +103,12 @@ function expectedFor(group: 'changed' | 'listed', file: string): unknown {
 describe('[changed-lint-baseline][DL-224] the generated set keeps the effective rules', () => {
   for (const file of SAMPLES) {
     it(
-      `[CLB-1] the changed-file rules of ${file} equal the rules of the old set`,
+      `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
-        const set = [...(await setOf(repoRows())), ...promiseAsyncSet()];
-        expect(fingerprint(await effectiveRules(set, file))).toEqual(expectedFor('changed', file));
+        const set = await setOf([]);
+        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(
+          expectedFor('changed', file),
+        );
       },
       CASE_TIMEOUT_MS,
     );
@@ -123,46 +125,46 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
         ['alpha', [2]],
         ['gamma', [0]],
       ]),
-    ).toEqual(base);
+    ).toStrictEqual(base);
     expect(
       fingerprint([
         ['alpha', [1]],
         ['beta', [1, { max: 8, min: 1 }]],
       ]),
-    ).not.toEqual(base);
+    ).not.toStrictEqual(base);
     expect(
       fingerprint([
         ['alpha', [2]],
         ['beta', [1, { max: 9, min: 1 }]],
       ]),
-    ).not.toEqual(base);
+    ).not.toStrictEqual(base);
   });
 
   it(
     '[CLB-3] a file that no block names gets only the rules of the blocks without files',
     async () => {
-      const everywhere = (await changedBlocks(repoRows()))
+      const everywhere = (await changedBlocks([]))
         .filter((block) => block.files === undefined)
         .flatMap((block) => Object.entries(block.rules))
         .filter(([, entry]) => entry !== 'off')
         .map(([name]) => name);
-      const rules = await effectiveRules(await setOf(repoRows()), UNNAMED_FILE);
+      const rules = await effectiveRules(await setOf([]), UNNAMED_FILE);
       expect(everywhere.length).toBeGreaterThan(0);
       expect(
         rules
           .filter(isOn)
           .map(([name]) => name)
           .toSorted(),
-      ).toEqual([...new Set(everywhere)].toSorted());
+      ).toStrictEqual([...new Set(everywhere)].toSorted());
     },
     CASE_TIMEOUT_MS,
   );
 
   it(
-    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the old listed set',
+    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the changed set',
     async () => {
       const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
-      expect(fingerprint(rules)).toEqual(expectedFor('listed', LISTED_SAMPLE));
+      expect(fingerprint(rules)).toStrictEqual(expectedFor('listed', LISTED_SAMPLE));
     },
     CASE_TIMEOUT_MS,
   );
@@ -175,7 +177,10 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
         encoding: 'utf8',
         timeout: PROCESS_TIMEOUT_MS,
       });
-      expect({ status: ran.status, stdout: ran.stdout }).toEqual({ status: 0, stdout: '[]\n' });
+      expect({ status: ran.status, stdout: ran.stdout }).toStrictEqual({
+        status: 0,
+        stdout: '[]\n',
+      });
     },
     PROCESS_TIMEOUT_MS,
   );

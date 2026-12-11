@@ -33,7 +33,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-pipe-chains',
   'no-platform-duplicate',
   'no-promise-all-in-op',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-renamed-api',
   'no-result-in-factory',
   'no-retry-if',
@@ -67,7 +67,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-instant-network-retry',
   'no-manual-release',
   'no-promise-all-in-op',
-  'no-raw-throwing-call',
+  'no-raw-library-call',
   'no-shared-op-state',
   'no-signal-swallow',
   'no-suspicious-duration',
@@ -84,6 +84,7 @@ export const STRICT_EXTRA: readonly string[] = [
   'no-tag-on-data',
   'no-unbounded-capacity',
   'no-unlisted-secret',
+  'no-untyped-failure',
   'suggest-extract',
 ];
 
@@ -113,6 +114,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'no-top-level-await',
   'no-runtime-sniffing',
   'kernel-boundary',
+  'no-raw-throw',
   'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
@@ -125,12 +127,13 @@ export const TYPES_ROWS: readonly string[] = [
   'no-tag-on-data',
   'no-undeclared-use',
   'no-unmapped-failure',
+  'no-untyped-failure',
 ];
 
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
 
 export function sorted(ids: readonly string[]): string[] {
-  return [...ids].sort();
+  return [...ids].toSorted();
 }
 
 export function plainIds(rulesOfPreset: PresetRules): string[] {

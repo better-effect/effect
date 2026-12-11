@@ -15,6 +15,7 @@ import {
 } from './compose/importers.ts';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 export const DEFAULT_MAX_PASSES = 10;
 
@@ -79,10 +80,13 @@ export function hintRuleOptions(
     }
   }
   return new Map(
-    [...options.keys()]
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-      .map((file) => [file, options.get(file) ?? {}]),
+    [...options.keys()].toSorted(byFile).map((file) => [file, options.get(file) ?? {}]),
   );
+}
+
+function byFile(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
 }
 
 function withGenOpImports(
@@ -116,7 +120,7 @@ async function readListedTexts(
   for (const file of files) {
     const absolute = resolve(cwd, file);
     const read = await attempt(async () => ports.fs.readText(absolute));
-    if (read.ok) texts.set(absolute.split(sep).join('/'), read.value);
+    if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
   }
   return texts;
 }
@@ -146,23 +150,15 @@ export interface CodemodWriteError {
   readonly message: string;
 }
 
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 export function isPlugin(value: unknown): value is ESLint.Plugin {
-  return isRecord(value) && isRecord(value['rules']);
+  return isRecordOrArray(value) && isRecordOrArray(value['rules']);
 }
 
 const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u);
 
 export async function usesEffect(path: string, ports: Ports): Promise<boolean> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok && EFFECT_SPECIFIER.test(read.value);
-}
-
-export function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
 }
 
 export function toRelative(cwd: string, absolute: string): string {
@@ -260,7 +256,7 @@ export function buildRules(
 }
 
 function literalGlob(file: string): string {
-  return file.replace(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
+  return file.replaceAll(/[\\*?[\]{}()!+@]/gu, (char) => `\\${char}`);
 }
 
 export function hintEntries(
@@ -274,7 +270,7 @@ export function hintEntries(
       const id = `${PLUGIN_NAMESPACE}/${rule}`;
       if (rules[id] === undefined) continue;
       const base = ruleOptions[rule];
-      fileRules[id] = ['error', isRecord(base) ? { ...base, ...hint } : hint];
+      fileRules[id] = ['error', isRecordOrArray(base) ? { ...base, ...hint } : hint];
     }
     return Object.keys(fileRules).length === 0
       ? []
@@ -321,3 +317,5 @@ export async function readHints(
   }
   return hints;
 }
+
+export { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';

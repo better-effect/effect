@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it, rstest } from '@rstest/core';
 import type { SourceCode } from '@oxlint/plugins';
+import { asRecord, isNode } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { collectEffectBindings } from '../../src/kit/effect-bindings.ts';
 import { failureStatementRange, isFailure } from '../../src/rules/migrate-gen/failure.ts';
@@ -9,6 +11,10 @@ import type { Parsed } from '../support/parse.ts';
 
 type DeclaredNode = Parameters<SourceCode['getDeclaredVariables']>[0];
 
+function isDeclaredNode(value: unknown): value is DeclaredNode {
+  return isNode(value);
+}
+
 const HEAD = "import { Effect } from 'effect';\nfunction* g() {\n";
 
 function parseBody(body: string, head = HEAD): Parsed {
@@ -16,17 +22,18 @@ function parseBody(body: string, head = HEAD): Parsed {
 }
 
 function recordOf(parsed: Parsed, type: string, text: string): NodeRecord {
-  return nodeOf(parsed, type, text) as unknown as NodeRecord;
+  return asRecord(nodeOf(parsed, type, text));
 }
 
-/** Reads the identifiers referring to a declarator's names, the way the rule does. */
 function referencesOfParsed(parsed: Parsed): ReferencesOf {
-  return (declarator) =>
-    parsed.sourceCode
-      .getDeclaredVariables(declarator as unknown as DeclaredNode)
+  return (declarator) => {
+    assert(isDeclaredNode(declarator), 'the declarator is no node');
+    return parsed.sourceCode
+      .getDeclaredVariables(declarator)
       .flatMap((variable) =>
-        variable.references.map((reference) => reference.identifier as unknown as NodeRecord),
+        variable.references.map((reference) => asRecord(reference.identifier)),
       );
+  };
 }
 
 function scopeOf(
@@ -40,7 +47,6 @@ function scopeOf(
   };
 }
 
-/** The source text `failureStatementRange` replaces for the yield whose text is `yieldText`, or undefined. */
 function replaced(body: string, yieldText = 'yield* new Boom()'): string | undefined {
   const parsed = parseBody(body);
   const range = failureStatementRange(
@@ -239,7 +245,7 @@ describe('failureStatementRange: hand-made and unusual nodes', () => {
     const text = parsed.text;
     const start = text.indexOf('yield*');
     const end = text.indexOf(';', start) + 1;
-    const statement: { [key: string]: unknown } = { type: 'ExpressionStatement', start, end };
+    const statement: Record<string, unknown> = { type: 'ExpressionStatement', start, end };
     const y: NodeRecord = {
       type: 'YieldExpression',
       delegate: true,

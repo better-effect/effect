@@ -17,11 +17,11 @@ export function reportExitRewrite(
     context.report(rewrite);
     return;
   }
-  leftover.forEach((use, index) => {
+  for (const [index, use] of leftover.entries()) {
     context.report({
       node: asNode(use),
       messageId: 'fallbackExitUsage',
       ...(index === 0 ? { fix: rewrite.fix } : {}),
     });
-  });
+  }
 }

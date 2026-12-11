@@ -110,7 +110,7 @@ async function expectUsageError(args: readonly string[], text: string): Promise<
   const { outcome, calls } = await runUnchecked(args);
   expect(outcome.exitCode).toBe(2);
   expect(outcome.lines.join('\n')).toContain(text);
-  expect(calls).toEqual([]);
+  expect(calls).toStrictEqual([]);
 }
 
 afterAll(cleanupProjects);
@@ -122,9 +122,9 @@ describe('check agent mode', () => {
   });
 
   it('[DL-49] 137 findings show the first 10 and the number left', () => {
-    const batch = agentBatch(manyFindings(137).reverse(), 10);
+    const batch = agentBatch(manyFindings(137).toReversed(), 10);
     expect(batch.shown).toHaveLength(10);
-    expect(batch.shown.map((f) => f.file)).toEqual(manyFindings(10).map((f) => f.file));
+    expect(batch.shown.map((f) => f.file)).toStrictEqual(manyFindings(10).map((f) => f.file));
     expect(batch.total).toBe(137);
     expect(batch.left).toBe(127);
     expect(batch.summary).toBe(`10 of 137 findings shown, 127 left. ${SUMMARY}`);
@@ -138,7 +138,7 @@ describe('check agent mode', () => {
 
   it('[DL-49] no findings give an empty batch', () => {
     const batch = agentBatch([], 10);
-    expect(batch.shown).toEqual([]);
+    expect(batch.shown).toStrictEqual([]);
     expect(batch.summary).toBe(`0 of 0 findings shown, 0 left. ${SUMMARY}`);
   });
 
@@ -152,7 +152,7 @@ describe('check agent mode', () => {
       ],
       10,
     );
-    expect(batch.shown.map((f) => `${f.file}:${String(f.line ?? '-')}`)).toEqual([
+    expect(batch.shown.map((f) => `${f.file}:${String(f.line ?? '-')}`)).toStrictEqual([
       'a.ts:-',
       'a.ts:3',
       'a.ts:20',
@@ -169,7 +169,7 @@ describe('check agent mode', () => {
       expect(first.exitCode).toBe(1);
       expect(first.lines).toHaveLength(11);
       expect(second.exitCode).toBe(1);
-      expect(second.lines).toEqual(first.lines);
+      expect(second.lines).toStrictEqual(first.lines);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -184,7 +184,7 @@ describe('check agent mode', () => {
         `2 more findings remain; fix this batch, commit, then run \`${AGENT_RERUN}\` again.`,
       );
       const files = outcome.lines.slice(0, 10).map((line) => line.split(':')[0]);
-      expect(files).toEqual(
+      expect(files).toStrictEqual(
         Array.from({ length: 10 }, (_, n) => `src/f${String(n + 1).padStart(2, '0')}.ts`),
       );
       for (const line of outcome.lines.slice(0, 10)) {
@@ -204,7 +204,7 @@ describe('check agent mode', () => {
       });
       const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), ports);
       expect(outcome.exitCode).toBe(0);
-      expect(outcome.lines).toEqual(['No findings remain.']);
+      expect(outcome.lines).toStrictEqual(['No findings remain.']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -245,25 +245,25 @@ describe('check agent mode', () => {
   );
 
   it('[DL-49] the arguments are read', () => {
-    expect(parseCheckArgs(['--format=agent'])).toEqual({
+    expect(parseCheckArgs(['--format=agent'])).toStrictEqual({
       ok: true,
       options: { strict: false, json: false, agent: true },
     });
-    expect(parseCheckArgs(['--format=agent', '--batch-size', '3'])).toEqual({
+    expect(parseCheckArgs(['--format=agent', '--batch-size', '3'])).toStrictEqual({
       ok: true,
       options: { strict: false, json: false, agent: true, batchSize: 3 },
     });
   });
 
   it('[FA-03] --format=text reads as the text output', () => {
-    expect(parseCheckArgs(['--format=text'])).toEqual({
+    expect(parseCheckArgs(['--format=text'])).toStrictEqual({
       ok: true,
       options: { strict: false, json: false },
     });
   });
 
   it('[FA-03] [regression] no arguments read as the text output', () => {
-    expect(parseCheckArgs([])).toEqual({ ok: true, options: { strict: false, json: false } });
+    expect(parseCheckArgs([])).toStrictEqual({ ok: true, options: { strict: false, json: false } });
   });
 
   const invalidSizes: readonly (readonly [string, string | undefined])[] = [
@@ -282,21 +282,21 @@ describe('check agent mode', () => {
   }
 
   it(
-    '[FA-17] the largest batch size and its printed command read back',
+    '[FA-17][regression] the largest batch size and its printed command read back',
     async () => {
       const dir = await makeProject(lateFiles(12));
-      const args = ['--strict', '--format=agent', '--batch-size', '9007199254740991'];
+      const args = ['--format=agent', '--batch-size', '9007199254740991'];
       const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(13);
       const last = outcome.lines[12] ?? '';
       expect(last).toBe(
-        'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --strict --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
+        'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
       );
       const printed = /`better-effect check ([^`]+)`/.exec(last)?.[1] ?? '';
-      const options = { strict: true, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
-      expect(parseCheckArgs(printed.split(' '))).toEqual({ ok: true, options });
-      expect(parseCheckArgs(args)).toEqual({ ok: true, options });
+      const options = { strict: false, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
+      expect(parseCheckArgs(printed.split(' '))).toStrictEqual({ ok: true, options });
+      expect(parseCheckArgs(args)).toStrictEqual({ ok: true, options });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -342,17 +342,17 @@ describe('check agent mode', () => {
     ],
     [
       12,
-      ['--strict', '--format=agent'],
-      '2 more findings remain; fix this batch, commit, then run `better-effect check --strict --format=agent` again.',
+      ['--format=agent'],
+      '2 more findings remain; fix this batch, commit, then run `better-effect check --format=agent` again.',
     ],
     [
       12,
-      ['--batch-size', '3', '--format=agent', '--strict'],
-      '9 more findings remain; fix this batch, commit, then run `better-effect check --strict --format=agent --batch-size 3` again.',
+      ['--batch-size', '3', '--format=agent'],
+      '9 more findings remain; fix this batch, commit, then run `better-effect check --format=agent --batch-size 3` again.',
     ],
   ] as const) {
     it(
-      `[FA-12] the last line with findings left (${args.join(' ')})`,
+      `[FA-12][regression] the last line with findings left (${args.join(' ')})`,
       async () => {
         const dir = await makeProject(lateFiles(count));
         const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
