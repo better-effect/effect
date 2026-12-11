@@ -78,6 +78,7 @@ import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
+import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
@@ -168,6 +169,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
+  'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
