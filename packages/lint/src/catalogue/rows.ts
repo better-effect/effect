@@ -114,6 +114,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
           'Put `await` in front of it',
         ],
+        floatingChain: [
+          'A promise chain on the result of `use` is dropped, and its `.then`, `.catch` or `.finally` handler can swallow a defect',
+          'Await `use(<op>)` on its own and use its value after that; read a typed failure with `settle`, and let a defect reach the caller',
+        ],
         awaitUse: ['This op is built but never run', 'Wrap it as `await use(<expr>)`'],
       },
     }),
