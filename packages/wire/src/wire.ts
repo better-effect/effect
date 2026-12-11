@@ -4,10 +4,15 @@ import { cancellation } from './cancellation.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
+declare class Bivariant<E> {
+  fail(error: E): never;
+  use<A>(sub: Op<A, E>): Promise<A>;
+}
+
 export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
-  readonly fail: { bivariant(error: E): never }['bivariant'];
-  readonly use: { bivariant<A>(sub: Op<A, E>): Promise<A> }['bivariant'];
+  readonly fail: Bivariant<E>['fail'];
+  readonly use: Bivariant<E>['use'];
 }
 
 export type Factories<D, E = never> = {
