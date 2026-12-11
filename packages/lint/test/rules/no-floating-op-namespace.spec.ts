@@ -280,7 +280,7 @@ runRuleCases(
           '  ready && core.settle(sub);',
           '  ready ? core.asResult(sub) : core.run(job, {});',
           '  (core.run(job, {}), core.settle(sub));',
-          '  core.runOrThrow(sub);',
+          '  ready && core.runOrThrow(sub);',
           '  const run = (core: { run: (value: number) => Promise<void> }): void => {',
           '    ready && core.run(8);',
           '  };',
