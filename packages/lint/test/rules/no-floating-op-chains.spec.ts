@@ -183,7 +183,7 @@ describe('no-floating-op chain text', () => {
       'A promise chain on the result of `use` is dropped, and its `.then`, `.catch` or `.finally` handler can swallow a defect. Fix: Await `use(<op>)` on its own and use its value after that; read a typed failure with `settle`, and let a defect reach the caller',
     );
     expect(texts['floatingCall']).toBe(
-      'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run. Fix: Put `await` (or `return`) in front of it',
+      'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost. Fix: Put `await` in front of it',
     );
   });
 });
