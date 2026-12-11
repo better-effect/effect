@@ -210,8 +210,8 @@ runRuleCases(
         errors: [
           reportAt('floatingCall', 13, 12),
           reportAt('floatingCall', 14, 11),
-          reportAt('floatingCall', 18, 12),
           reportAt('floatingChain', 17, 12),
+          reportAt('floatingCall', 18, 12),
           reportAt('floatingCall', 19, 31),
         ],
         output: MIXED_SOURCE_FIXED,
