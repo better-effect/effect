@@ -48,13 +48,15 @@ function runScript(
   cwd: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Run {
+  const childEnv = { ...env };
+  if (childEnv.FORCE_COLOR) delete childEnv.NO_COLOR;
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, SCRIPT, ...args],
     {
       cwd,
       encoding: 'utf8',
-      env,
+      env: childEnv,
     },
   );
   return { status, stdout, stderr };
