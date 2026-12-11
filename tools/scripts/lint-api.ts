@@ -422,7 +422,12 @@ function causeReturnsOf(
 }
 
 function hasEveryCause(returns: readonly CauseReturn[]): boolean {
-  return returns.includes('error') && returns.includes('defect') && returns.includes('reason');
+  return (
+    returns.includes('error') &&
+    returns.includes('defect') &&
+    returns.includes('reason') &&
+    returns.includes('never')
+  );
 }
 
 export const returnsNonOkResultCauseOf = (reader: Reader, signature: ts.Signature): boolean => {
