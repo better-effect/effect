@@ -96,8 +96,11 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
     XDG_CONFIG_HOME: devNull,
     ...variables,
   };
-  if (typeof clean.FORCE_COLOR === 'string' && clean.FORCE_COLOR !== '') {
-    delete clean.NO_COLOR;
+  const forceColorKey = 'FORCE_COLOR';
+  const noColorKey = 'NO_COLOR';
+  if (typeof clean[forceColorKey] === 'string' && clean[forceColorKey] !== '') {
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Remove the overridden color variable.
+    delete clean[noColorKey];
   }
   return clean;
 }
