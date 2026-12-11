@@ -1,7 +1,11 @@
 import path from 'node:path';
+import {
+  API_RULES,
+  checkRepository,
+  formatFinding,
+  mirrorsTag,
+} from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import {
@@ -20,7 +24,6 @@ import {
   places,
   probe,
 } from './support/lint-api-mirrors-tag.ts';
-import { reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -175,7 +178,7 @@ describe('lint:api/mirrors-tag', () => {
           },
         },
       });
-      const report = reportOk(root, [mirrorsTag], SOURCES);
+      const report = checkRepository(root, [mirrorsTag], SOURCES);
       expect(report.signatures.map(({ name }) => name)).toContain('Own.b');
       expect(report.findings).toStrictEqual([]);
       expect(mirrored(root)).toStrictEqual([]);

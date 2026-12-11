@@ -4,12 +4,19 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { CASING_ALLOW_FILE } from '@better-effect/tools-lint-api';
+import type { CasingException } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { CASING_ALLOW_FILE } from '../lint-api-casing-allow.ts';
-import type { CasingException } from '../lint-api-casing-allow.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
 
-const READER_PATH = path.resolve(import.meta.dirname, '../lint-api-casing-allow.ts');
+const READER_PATH = path.resolve(
+  import.meta.dirname,
+  '../../../packages/tools/lint-api/src/lint-api-casing-allow.ts',
+);
+const DOOR_PATH = path.resolve(
+  import.meta.dirname,
+  '../../../packages/tools/lint-api/src/airlocks/casing-allow-io.ts',
+);
 const ERROR_NAME = 'CasingAllowError';
 const UNREADABLE_TEXT = 'cannot be read as JSON';
 const NO_FAILURE_NAME = 'no failure';
@@ -23,6 +30,10 @@ interface ReaderModule {
   readonly readExceptions: (root: string) => Result<readonly CasingException[], FailureView>;
 }
 
+interface DoorModule {
+  readonly readJsonFile: (file: string) => Result<unknown, FailureView>;
+}
+
 function hasFunction(value: unknown, name: string): boolean {
   return (
     typeof value === 'object' && value !== null && typeof Reflect.get(value, name) === 'function'
@@ -33,11 +44,20 @@ function isReaderModule(value: unknown): value is ReaderModule {
   return hasFunction(value, 'readExceptions');
 }
 
+function isDoorModule(value: unknown): value is DoorModule {
+  return hasFunction(value, 'readJsonFile');
+}
+
 async function loadReader(): Promise<ReaderModule> {
   const loaded: unknown = await import(pathToFileURL(READER_PATH).href);
   return isReaderModule(loaded)
     ? loaded
     : unreachable(`${READER_PATH} does not export readExceptions`);
+}
+
+async function loadDoor(): Promise<DoorModule> {
+  const loaded: unknown = await import(pathToFileURL(DOOR_PATH).href);
+  return isDoorModule(loaded) ? loaded : unreachable(`${DOOR_PATH} does not export readJsonFile`);
 }
 
 function nameOf<A>(result: Result<A, FailureView>): string {
@@ -109,21 +129,23 @@ describe('casing allow list airlocks', () => {
     );
   });
 
-  it('[CAI-05] a list that is valid JSON of one entry is read through the script io door (valid)', async () => {
-    const { readExceptions } = await loadReader();
-    const entries = [entry('packages/demo/src/a.ts', 'Other')];
-    expect(valueOf(readExceptions(rootWithList(JSON.stringify(entries))))).toEqual(entries);
+  it('[CAI-05] readJsonFile returns the parsed value of a valid file (valid)', async () => {
+    const { readJsonFile } = await loadDoor();
+    const file = path.join(freshRoot(), 'list.json');
+    writeFileSync(file, '[{"file":"a"}]');
+    expect(valueOf(readJsonFile(file))).toEqual([{ file: 'a' }]);
   });
 
-  it('[CAI-06] a list that is a half object or a folder fails with the unreadable message (exceptional)', async () => {
-    const { readExceptions } = await loadReader();
-    const folderRoot = freshRoot();
-    mkdirSync(path.join(folderRoot, CASING_ALLOW_FILE), { recursive: true });
-    for (const root of [rootWithList('{"file":'), folderRoot]) {
-      const result = readExceptions(root);
+  it('[CAI-06] readJsonFile fails for a half object and for a folder (exceptional)', async () => {
+    const { readJsonFile } = await loadDoor();
+    const root = freshRoot();
+    const broken = path.join(root, 'broken.json');
+    writeFileSync(broken, '{"file":');
+    for (const target of [broken, root]) {
+      const result = readJsonFile(target);
       expect(result.kind).toBe('failure');
       expect(nameOf(result)).toBe(ERROR_NAME);
-      expect(messageOf(result)).toBe(`${CASING_ALLOW_FILE} ${UNREADABLE_TEXT}`);
+      expect(messageOf(result)).toContain(UNREADABLE_TEXT);
     }
   });
 });

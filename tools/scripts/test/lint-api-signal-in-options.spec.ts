@@ -1,14 +1,18 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
+import {
+  API_RULES,
+  checkRepository,
+  formatFinding,
+  publicEntries,
+  publicSignatureSites,
+  readPublicApi,
+  signalInOptions,
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicSignatureSites } from '../lint-api-signals.ts';
-import type { SignatureSite } from '../lint-api-signals.ts';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
-import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -21,10 +25,10 @@ const SUBJECT_LINE =
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  reportOk(root, [signalInOptions], SOURCES).findings;
+  checkRepository(root, [signalInOptions], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(apiOk(root, SOURCES));
+  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));
@@ -318,7 +322,7 @@ describe('lint-api/signal-in-options', () => {
           },
         },
       });
-      const { program } = apiOk(library, SOURCES);
+      const { program } = readPublicApi(library, publicEntries(library), SOURCES);
       expect(
         program.getSourceFiles().some((file) => file.fileName.endsWith('fake-host/index.d.ts')),
       ).toBe(true);

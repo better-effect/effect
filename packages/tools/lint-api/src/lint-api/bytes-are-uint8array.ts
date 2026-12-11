@@ -312,4 +312,4 @@ function check(api: PublicApi): readonly ApiFinding[] {
   }));
 }
 
-export const bytesAreUint8Array: ApiRule = { id: BYTES_ARE_UINT8ARRAY_RULE, check };
+export const bytesAreUint8Array: ApiRule = Object.freeze({ id: BYTES_ARE_UINT8ARRAY_RULE, check });

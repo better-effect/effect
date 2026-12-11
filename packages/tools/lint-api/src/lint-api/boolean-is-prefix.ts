@@ -1,10 +1,12 @@
 import ts from 'typescript';
-import { isHidden, isValueExport, relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
+import { isPrivateIdentifier, nameOfDeclaration } from '../airlocks/ts-nodes.ts';
+import { exportedOf, ownerTypes } from '../lint-api-exports.ts';
+import { isHidden, relativeFile } from '../lint-api-symbols.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
 
 export const BOOLEAN_IS_PREFIX_RULE = 'boolean-is-prefix';
 
-export const IS_PREFIX = /^is[A-Z]/;
+export const IS_PREFIX: RegExp = Object.freeze(/^is[A-Z]/);
 
 export const PROPERTY_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.PropertySignature,
@@ -17,8 +19,8 @@ export const PROPERTY_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
 
 const PREFIX_LENGTH = 'is'.length;
 const DEPENDENCY_SEGMENT = '/node_modules/';
-const CAPITAL_RUN = /^[A-Z]+/;
-const LOWERCASE_LETTER = /^[a-z]/;
+const CAPITAL_RUN = Object.freeze(/^[A-Z]+/);
+const LOWERCASE_LETTER = Object.freeze(/^[a-z]/);
 
 type Binding = Pick<ApiFinding, 'packageName' | 'subpath' | 'exportName'>;
 
@@ -32,44 +34,12 @@ interface Found extends PublicProperty {
   readonly member: string;
 }
 
-interface Exported extends Pick<ApiFinding, 'packageName' | 'subpath'> {
-  readonly name: string;
-  readonly target: ts.Symbol;
-  readonly value: boolean;
-}
-
 interface Walk {
   readonly api: PublicApi;
   readonly checker: ts.TypeChecker;
   readonly binding: Binding;
   readonly owned: ReadonlySet<ts.Symbol>;
   readonly seen: Set<ts.Type>;
-}
-
-function exportsOf(api: PublicApi, entry: ApiEntry): readonly Exported[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
-    packageName: entry.packageName,
-    subpath: entry.subpath,
-    name: exported.name,
-    target:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
-    value: isValueExport(checker, moduleSymbol, exported.name),
-  }));
-}
-
-function ownerTypes(checker: ts.TypeChecker, { target, value }: Exported): readonly ts.Type[] {
-  const { Class, Interface, TypeAlias, Variable } = ts.SymbolFlags;
-  const is = (flags: ts.SymbolFlags): boolean => (target.flags & flags) !== 0;
-  return [
-    ...(is(Class | Interface | TypeAlias) ? [checker.getDeclaredTypeOfSymbol(target)] : []),
-    ...(value && is(Class | Variable)
-      ? [checker.getNonNullableType(checker.getTypeOfSymbol(target))]
-      : []),
-  ];
 }
 
 function partsOf(type: ts.Type): readonly ts.Type[] {
@@ -81,8 +51,8 @@ function propertyDeclaration(program: ts.Program, member: ts.Symbol): ts.Declara
   const declaration = member.declarations?.find((one) => PROPERTY_KINDS.has(one.kind));
   if (declaration === undefined || isHidden(declaration)) return undefined;
   const source = declaration.getSourceFile();
-  const name = ts.getNameOfDeclaration(declaration);
-  const hashed = name !== undefined && ts.isPrivateIdentifier(name);
+  const name = nameOfDeclaration(declaration);
+  const hashed = name !== undefined && isPrivateIdentifier(name);
   const foreign =
     program.isSourceFileDefaultLibrary(source) || source.fileName.includes(DEPENDENCY_SEGMENT);
   return hashed || foreign ? undefined : declaration;
@@ -106,7 +76,7 @@ function nestedOwner(walk: Walk, type: ts.Type): ts.Type | undefined {
 
 function recordOf(walk: Walk, declaration: ts.Declaration, member: string, name: string): Found {
   const source = declaration.getSourceFile();
-  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
   return {
     ...walk.binding,
     name,
@@ -147,7 +117,7 @@ function uniqueOf(found: readonly Found[]): readonly Found[] {
 function foundOf(api: PublicApi): readonly Found[] {
   const checker = api.program.getTypeChecker();
   return api.entries.flatMap((entry) => {
-    const exported = exportsOf(api, entry);
+    const exported = exportedOf(api, entry);
     const owned = new Set(exported.map(({ target }) => target));
     return exported.flatMap((one) => {
       const { packageName, subpath, name } = one;
@@ -196,4 +166,4 @@ function check(api: PublicApi): readonly ApiFinding[] {
     }));
 }
 
-export const booleanIsPrefix: ApiRule = { id: BOOLEAN_IS_PREFIX_RULE, check };
+export const booleanIsPrefix: ApiRule = Object.freeze({ id: BOOLEAN_IS_PREFIX_RULE, check });

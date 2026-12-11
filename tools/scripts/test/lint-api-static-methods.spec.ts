@@ -1,8 +1,8 @@
+import { publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PublicApi } from '../lint-api.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
-import { apiOk } from './support/lint-api-entries.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
 const DEMO_FILE = 'packages/demo/src/index.ts';
@@ -112,7 +112,7 @@ const PLAIN = [
 
 function readApi(source: string, extra: Readonly<Record<string, string>> = {}): PublicApi {
   const root = createFixtureRoot({ demo: { files: { 'src/index.ts': source, ...extra } } });
-  return apiOk(root, SOURCES);
+  return readPublicApi(root, publicEntries(root), SOURCES);
 }
 
 function shapeOf(api: PublicApi, pattern: RegExp) {

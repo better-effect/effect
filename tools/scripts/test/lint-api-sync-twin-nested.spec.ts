@@ -1,9 +1,13 @@
+import {
+  publicCallables,
+  publicEntries,
+  readPublicApi,
+  syncTwinNaming,
+} from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PublicApi } from '../lint-api.ts';
-import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
-import { apiOk } from './support/lint-api-entries.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
 const DEMO_FILE = 'packages/demo/src/index.ts';
@@ -153,7 +157,7 @@ interface Place {
 
 function read(source: string): PublicApi {
   const root = createFixtureRoot({ demo: source });
-  return apiOk(root, SOURCES);
+  return readPublicApi(root, publicEntries(root), SOURCES);
 }
 
 function namesOf(api: PublicApi): readonly string[] {

@@ -1,9 +1,14 @@
+import {
+  formatFinding,
+  mirrorsTag,
+  publicEntries,
+  readPublicApi,
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
-import { mirrorsTag } from '../lint-api/mirrors-tag.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { containing } from './support/lint-api-spec-helpers.ts';
 import {
   CHECK_TIMEOUT_MS,
   EMPTY_TAG,
@@ -21,7 +26,6 @@ import {
   probe,
 } from './support/lint-api-mirrors-tag.ts';
 import type { ProbeEntry } from './support/lint-api-mirrors-tag.ts';
-import { apiOk } from './support/lint-api-entries.ts';
 
 const OTHER_PACKAGE = '@better-effect/other';
 
@@ -179,36 +183,38 @@ describe('lint:api/mirrors-tag', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it.each(ENTRY_ROWS)(
-    '[MT-15] each entry of each package gets its own result (invalid and valid): $title',
-    ({ extra, neighbours, reported, left, entries }) => {
-      const root = createFixtureRoot({
-        demo: {
-          files: {
-            'src/index.ts': lines(
-              TAGGED,
-              'export interface Kv {',
-              '  set(key: string): void;',
-              '}',
-            ),
-            'src/extra.ts': lines(...extra),
+  for (const { title, extra, neighbours, reported, left, entries } of ENTRY_ROWS) {
+    it(
+      `[MT-15] each entry of each package gets its own result (invalid and valid): ${title}`,
+      () => {
+        const root = createFixtureRoot({
+          demo: {
+            files: {
+              'src/index.ts': lines(
+                TAGGED,
+                'export interface Kv {',
+                '  set(key: string): void;',
+                '}',
+              ),
+              'src/extra.ts': lines(...extra),
+            },
+            exports: { '.': './src/index.ts', './extra': './src/extra.ts' },
           },
-          exports: { '.': './src/index.ts', './extra': './src/extra.ts' },
-        },
-        ...neighbours,
-      });
-      const findings = check(root, mirrorsTag, probe(...reported));
-      expect(ofRule(findings, 'mirrors-tag')).toEqual([]);
-      const kept = ofRule(findings, 'probe').map(({ packageName, name, subpath }) => ({
-        packageName,
-        name,
-        subpath,
-      }));
-      expect(kept).toEqual(left);
-      expect(mirrored(root)).toEqual(entries.map(mirroredKv));
-    },
-    CHECK_TIMEOUT_MS,
-  );
+          ...neighbours,
+        });
+        const findings = check(root, mirrorsTag, probe(...reported));
+        expect(ofRule(findings, 'mirrors-tag')).toEqual([]);
+        const kept = ofRule(findings, 'probe').map(({ packageName, name, subpath }) => ({
+          packageName,
+          name,
+          subpath,
+        }));
+        expect(kept).toEqual(left);
+        expect(mirrored(root)).toEqual(entries.map(mirroredKv));
+      },
+      CHECK_TIMEOUT_MS,
+    );
+  }
 
   it(
     '[MT-16] the export name is read from the compiler and never split out of the display name (valid and invalid)',
@@ -223,9 +229,9 @@ describe('lint:api/mirrors-tag', () => {
         '}',
         'export type { Local as "Kv.extra" };',
       );
-      const { signatures } = apiOk(root, SOURCES);
+      const { signatures } = readPublicApi(root, publicEntries(root), SOURCES);
       expect(signatures).toEqual(
-        expect.arrayContaining([
+        containing([
           expect.objectContaining({ name: 'Kv.set', exportName: 'Kv', subpath: '.' }),
           expect.objectContaining({ name: 'Kv.extra.get', exportName: 'Kv.extra', subpath: '.' }),
         ]),

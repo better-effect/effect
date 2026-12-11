@@ -1,9 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ok, settleSync } from '@better-effect/core';
+import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { baseCompilerOptions, programOf } from './typescript-source.ts';
+import {
+  compilerOptionsFromJson,
+  isComputedPropertyName,
+  isMethodDeclaration,
+  isMethodSignature,
+  isPrivateIdentifier,
+  isTypeAliasDeclaration,
+  modifierFlagsOf,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
+import { valueOrThrow } from './airlocks/unwrap-edge.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,
@@ -154,11 +164,7 @@ function codeEntries(
   folder: string,
   scope: EntryScope,
 ): Result<readonly ApiEntry[], ApiCheckError> {
-  const read = settleSync((): unknown =>
-    JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')),
-  );
-  if (read.kind !== 'ok') return read;
-  const manifest = read.value;
+  const manifest: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'));
   if (!isRecord(manifest) || (scope === 'published' && manifest['private'] === true)) return ok([]);
   const entries: ApiEntry[] = [];
   const subpaths = Object.entries(shippedMap(manifest))
@@ -189,23 +195,28 @@ function collectEntries(
   return ok(entries);
 }
 
-export function publicEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
-  return collectEntries(root, 'published');
+export function publicEntries(root: string): readonly ApiEntry[] {
+  return valueOrThrow(collectEntries(root, 'published'));
 }
 
-export function checkedEntries(root: string): Result<readonly ApiEntry[], ApiCheckError> {
-  return collectEntries(root, 'all');
+export function checkedEntries(root: string): readonly ApiEntry[] {
+  return valueOrThrow(collectEntries(root, 'all'));
 }
 
 function compilerOptions(root: string): Result<ts.CompilerOptions, ApiCheckError> {
-  const base = baseCompilerOptions(root);
-  if (base === undefined) {
+  const read = ts.readConfigFile(path.join(root, 'tsconfig.base.json'), (file) =>
+    ts.sys.readFile(file),
+  );
+  const config: unknown = read.config;
+  const raw = read.error === undefined && isRecord(config) ? config['compilerOptions'] : undefined;
+  const converted = isRecord(raw) ? compilerOptionsFromJson(raw, root) : undefined;
+  if (converted === undefined || converted.errors.length > 0) {
     return failed(
       `tsconfig.base.json not found or not valid in ${root}: the API check reads its compilerOptions`,
     );
   }
   return ok({
-    ...base,
+    ...converted.options,
     types: [...AMBIENT_TYPES],
     typeRoots: [AMBIENT_TYPE_ROOT],
     noEmit: true,
@@ -302,16 +313,16 @@ function isOwnMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  if (!ts.isMethodSignature(node) && !ts.isMethodDeclaration(node)) return false;
-  return owners.has(node.parent) && !isHidden(node) && !ts.isPrivateIdentifier(node.name);
+  if (!isMethodSignature(node) && !isMethodDeclaration(node)) return false;
+  return owners.has(node.parent) && !isHidden(node) && !isPrivateIdentifier(node.name);
 }
 
 function isOwnStaticMethod(
   node: ts.Declaration,
   owners: ReadonlySet<ts.Node>,
 ): node is ts.MethodSignature | ts.MethodDeclaration {
-  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
-  return isStatic && isOwnMethod(node, owners) && !ts.isComputedPropertyName(node.name);
+  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
+  return isStatic && isOwnMethod(node, owners) && !isComputedPropertyName(node.name);
 }
 
 function keptMethods(
@@ -323,7 +334,7 @@ function keptMethods(
   return reader.checker.getPropertiesOfType(type).flatMap((member) => {
     const method = member.declarations?.find(keeps);
     if (method === undefined) return [];
-    const name = `${exportName}.${ts.getNameOfDeclaration(method)?.getText() ?? member.name}`;
+    const name = `${exportName}.${nameOfDeclaration(method)?.getText() ?? member.name}`;
     return signaturesOf(reader, { exportName, name }, 'method', member);
   });
 }
@@ -335,7 +346,7 @@ function methodSignatures(
   withStatics: boolean,
 ): readonly PublicSignature[] {
   const owners = new Set<ts.Node>(
-    (symbol.declarations ?? []).map((node) => (ts.isTypeAliasDeclaration(node) ? node.type : node)),
+    (symbol.declarations ?? []).map((node) => (isTypeAliasDeclaration(node) ? node.type : node)),
   );
   const { checker } = reader;
   const declared = checker.getDeclaredTypeOfSymbol(symbol);
@@ -411,7 +422,7 @@ function entrySignatures(
   );
 }
 
-export function readPublicApi(
+function collectApi(
   root: string,
   entries: readonly ApiEntry[],
   reusable?: ReusableSources,
@@ -419,7 +430,7 @@ export function readPublicApi(
   const options = compilerOptions(root);
   if (options.kind !== 'ok') return options;
   const host = reusable === undefined ? undefined : hostReusing(options.value, reusable);
-  const program = programOf(
+  const program = ts.createProgram(
     entries.map((entry) => entry.file),
     options.value,
     host,
@@ -436,16 +447,20 @@ export function readPublicApi(
   return ok({ root, program, entries, signatures });
 }
 
+export function readPublicApi(
+  root: string,
+  entries: readonly ApiEntry[],
+  reusable?: ReusableSources,
+): PublicApi {
+  return valueOrThrow(collectApi(root, entries, reusable));
+}
+
 export function checkRepository(
   root: string,
   rules: readonly ApiRule[] = API_RULES,
   reusable?: ReusableSources,
-): Result<ApiCheckReport, ApiCheckError> {
-  const entries = checkedEntries(root);
-  if (entries.kind !== 'ok') return entries;
-  const read = readPublicApi(root, entries.value, reusable);
-  if (read.kind !== 'ok') return read;
-  const api = read.value;
+): ApiCheckReport {
+  const api = readPublicApi(root, checkedEntries(root), reusable);
   const mirrored = mirroredDeclarations(api);
   const findings = rules
     .flatMap((rule) => rule.check(api))
@@ -453,7 +468,7 @@ export function checkRepository(
     .toSorted((left, right) =>
       thenBy(byPosition(left, right), () => compareText(left.rule, right.rule)),
     );
-  return ok({ entries: api.entries, signatures: api.signatures, findings });
+  return { entries: api.entries, signatures: api.signatures, findings };
 }
 
 export function formatFinding(finding: ApiFinding): string {

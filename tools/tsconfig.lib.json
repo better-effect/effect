@@ -35,6 +35,9 @@
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/lint-api/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/kernel/tsconfig.lib.json"
     },
     {

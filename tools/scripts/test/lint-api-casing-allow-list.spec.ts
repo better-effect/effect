@@ -1,6 +1,11 @@
+import {
+  API_RULES,
+  casing,
+  checkCasing,
+  checkRepository,
+  formatFinding,
+} from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import { casing, checkCasing } from '../lint-api/casing.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -11,10 +16,10 @@ import {
   placesOf,
 } from './support/lint-api-casing.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
-import { reportOk } from './support/lint-api-entries.ts';
+import { containing } from './support/lint-api-spec-helpers.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
-const LIST = 'tools/scripts/lint-api-casing-allow.json';
+const LIST = 'packages/tools/lint-api/lint-api-casing-allow.json';
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 const SAMPLE_WARNING =
   'lint:api/casing warning: packages/demo/src/index.ts AiFailure is excepted until 9999-12-31: fixture reason';
@@ -100,7 +105,7 @@ describe('lint:api/casing allow list', () => {
   );
 
   it(
-    '[CA-15] a list that cannot be read is a finding that names the list and the entry (exceptional)',
+    '[CA-15] a list that cannot be read is an error that names the list and the entry (exceptional)',
     () => {
       silenceWarnings();
       const entry = sample('9999-12-31');
@@ -116,24 +121,9 @@ describe('lint:api/casing allow list', () => {
       ];
       for (const [list, index] of lists) {
         const root = rootWithList(list);
-        const findings = findingsOf(root);
-        expect(findings, list).toHaveLength(1);
-        expect(findings[0]?.message, list).toContain(LIST);
-        expect(findings[0]?.message, list).toMatch(new RegExp(index, 'u'));
+        expect(() => findingsOf(root), list).toThrow(LIST);
+        expect(() => findingsOf(root), list).toThrow(new RegExp(index, 'u'));
       }
-    },
-    CHECK_TIMEOUT_MS,
-  );
-
-  it(
-    '[ACL-55] checkCasing reports an unreadable allow list as one finding on the list, never a throw (invalid)',
-    () => {
-      silenceWarnings();
-      const api = apiOf(rootWithList('{ not json'));
-      const findings = checkCasing(api, '2030-01-01');
-      expect(findings).toHaveLength(1);
-      expect(findings[0]).toMatchObject({ rule: 'casing', file: LIST, line: 1 });
-      expect(findings[0]?.message).toMatch(/^casing allow list cannot be read: .+/u);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -142,12 +132,10 @@ describe('lint:api/casing allow list', () => {
     '[CA-16] the repository passes with its exception list, and not on an empty input (valid)',
     () => {
       silenceWarnings();
-      expect(reportOk(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
+      expect(checkRepository(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
       const names = namesOf(REPO_ROOT);
       expect(names.length).toBeGreaterThanOrEqual(500);
-      expect(names).toEqual(
-        expect.arrayContaining(['run', 'retry', 'wire', 'fakeClock', 'ExitCode.OK']),
-      );
+      expect(names).toEqual(containing(['run', 'retry', 'wire', 'fakeClock', 'ExitCode.OK']));
     },
     CHECK_TIMEOUT_MS,
   );

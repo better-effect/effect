@@ -1,4 +1,13 @@
 import ts from 'typescript';
+import {
+  isConstructorDeclaration,
+  isFunctionDeclaration,
+  isMethodDeclaration,
+  isMethodSignature,
+  isPrivateIdentifier,
+  modifierFlagsOf,
+  nameOfDeclaration,
+} from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 
 export type SiteShape = 'callable' | 'callback';
@@ -78,19 +87,17 @@ export function isOurs(root: string, node: ts.Node): boolean {
 export function isSkipped(node: ts.Node): boolean {
   if (ts.isSetAccessorDeclaration(node) || ts.isClassStaticBlockDeclaration(node)) return true;
   if (!ts.isClassElement(node)) return false;
-  return isHidden(node) || (node.name !== undefined && ts.isPrivateIdentifier(node.name));
+  return isHidden(node) || (node.name !== undefined && isPrivateIdentifier(node.name));
 }
 
 const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== undefined;
 
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isConstructorDeclaration(node);
+    isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
   if (!overloadable) return undefined;
-  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
-  return `${String(node.kind)} ${String(isStatic)} ${ts.getNameOfDeclaration(node)?.getText() ?? ''}`;
+  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
+  return `${String(node.kind)} ${String(isStatic)} ${nameOfDeclaration(node)?.getText() ?? ''}`;
 }
 
 export function withoutImplementations<T extends ts.Node>(nodes: readonly T[]): readonly T[] {
@@ -178,10 +185,10 @@ export function addSite(
 
 export function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
-    ts.isFunctionDeclaration(node) ||
-    ts.isMethodDeclaration(node) ||
-    ts.isMethodSignature(node) ||
-    ts.isConstructorDeclaration(node);
+    isFunctionDeclaration(node) ||
+    isMethodDeclaration(node) ||
+    isMethodSignature(node) ||
+    isConstructorDeclaration(node);
   if (callable) return 'callable';
   const callback =
     ts.isFunctionTypeNode(node) ||

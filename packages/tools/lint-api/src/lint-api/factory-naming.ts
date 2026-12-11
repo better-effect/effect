@@ -2,10 +2,10 @@ import type { ApiFinding, ApiRule, PublicApi, PublicSignature } from '../lint-ap
 
 export const FACTORY_NAMING_RULE = 'factory-naming';
 
-export const CREATE_PREFIX = /^create(?:[A-Z0-9]|$)/;
+export const CREATE_PREFIX: RegExp = Object.freeze(/^create(?:[A-Z0-9]|$)/);
 
 const CREATE = 'create';
-const SPELLABLE_REST = /^[A-Z][a-z]/;
+const SPELLABLE_REST = Object.freeze(/^[A-Z][a-z]/);
 const BREACH =
   'starts with "create": a function that makes a handle is named for the handle, with no prefix:';
 const NO_FIX = 'drop "create" and name the thing it makes';
@@ -42,4 +42,4 @@ function check({ signatures }: PublicApi): readonly ApiFinding[] {
   return prefixed.filter((one) => first.get(bindingKey(one)) === one).map(findingOf);
 }
 
-export const factoryNaming: ApiRule = { id: FACTORY_NAMING_RULE, check };
+export const factoryNaming: ApiRule = Object.freeze({ id: FACTORY_NAMING_RULE, check });
