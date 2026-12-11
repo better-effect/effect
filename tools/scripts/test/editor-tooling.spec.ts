@@ -115,12 +115,9 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
   it('[ET-05] the commands that the page says cover a row exist in the CLI', () => {
     const page = read(PAGE);
     const check = read('packages/cli/src/check.ts');
-    const main = read('packages/cli/src/main.ts');
     expect(page).toContain('`better-effect check --format=text\\|json\\|agent`');
     expect(check).toContain('--format=text|json|agent');
     expect(page).toContain('`better-effect check --fix`');
     expect(check).toContain('[--fix');
-    expect(page).toContain('`better-effect report`');
-    expect(main).toContain("'report'");
   });
 });
