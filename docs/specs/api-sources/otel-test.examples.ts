@@ -5,7 +5,7 @@
 import { NamedError, op, run, settle, timeout } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { traced } from "./otel.js";
-import { runMain } from "./adapter-node.js";
+import { runMain } from "./recipe-node.js";
 import { fakeClock, seeded, fakeDeps, Unimplemented, expectOk, expectFailure } from "./test.js";
 import { decode } from "./schema.js";
 import * as z from 'zod/mini';
@@ -79,7 +79,7 @@ declare const db: Db;
 declare const mail: Mail;
 
 sdk.start();
-await runMain(sendWelcome("u1"), { db, mail }, { onShutdown: () => sdk.shutdown() }); // runMain: @better-effect/adapter-node (consistency pass: the real declaration, not a local stand-in)
+await runMain(sendWelcome("u1"), { db, mail }, { onShutdown: () => sdk.shutdown() }); // runMain: @better-effect/recipe-node (consistency pass: the real declaration, not a local stand-in)
 // #endregion otel3
 
 // #region otel4
