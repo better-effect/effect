@@ -938,7 +938,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         genericError: [
           'A bare `new Error(...)` in app code has no name to recover by and no typed fields',
-          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt",
+          "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt",
+        ],
+        platformErrorSubclass: [
+          '`class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively',
+          "Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`",
         ],
       },
       status: 'built',
