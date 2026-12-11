@@ -268,9 +268,6 @@ export interface ComposeResult {
 export type Confidence = 'high' | 'medium' | 'low';
 
 // @public (undocumented)
-export const DEFAULT_CODEMOD_FORMAT: CodemodFormat;
-
-// @public (undocumented)
 export const DEFAULT_HARNESS_RUNS = 3;
 
 // @public (undocumented)

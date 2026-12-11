@@ -33,8 +33,6 @@ export type { CodemodWriteError, FileHintOptions } from './codemod-rules.ts';
 
 export type CodemodFormat = 'project' | 'none';
 
-export const DEFAULT_CODEMOD_FORMAT: CodemodFormat = 'project';
-
 export interface CodemodOptions {
   readonly cwd: string;
   readonly files: readonly string[];
