@@ -34,7 +34,7 @@ export async function pay() {
 `;
 
 const RAW_LIBRARY_MESSAGE =
-  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
+  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: create `airlocks/<lib>.ts` from the recipe in the agent guide";
 
 const ID = 'no-raw-library-call';
 
