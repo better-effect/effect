@@ -59,7 +59,6 @@ export const EXIT_CODES: readonly (readonly [number, string])[] = [
   [2, 'usage or configuration error'],
   [3, 'type errors remain after the repair loop'],
   [4, 'tests differ before and after, or an assertion changed'],
-  [5, 'a harness gate was exceeded (only with --gate)'],
   [6, 'not reproducible: dirty tree, no lockfile, or Node does not satisfy engines'],
   [7, 'internal error of the tool'],
 ];
