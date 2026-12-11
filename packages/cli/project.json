@@ -22,6 +22,8 @@
       "inputs": [
         "default",
         "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
         "{workspaceRoot}/.jscpd.json",
         "{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*"
       ]
