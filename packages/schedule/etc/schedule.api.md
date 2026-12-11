@@ -8,34 +8,20 @@ import type { AnyOp } from '@better-effect/core';
 import type { Deps } from '@better-effect/core';
 import type { ErrorOf } from '@better-effect/core';
 import type { Idempotent } from '@better-effect/core';
-import type { NameOf } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
+import { Policy } from '@better-effect/kernel';
+import { PolicyInfo } from '@better-effect/kernel';
+import { RetryOnError } from '@better-effect/kernel';
 import type { ValueOf } from '@better-effect/core';
 
-// @public (undocumented)
-export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
+export { Policy }
 
-// @public (undocumented)
-export interface PolicyInfo<E = unknown, A = unknown> {
-    // (undocumented)
-    readonly attempt: number;
-    // (undocumented)
-    readonly elapsed: number;
-    // (undocumented)
-    readonly error?: E;
-    // (undocumented)
-    random: () => number;
-    // (undocumented)
-    readonly startedAt: number;
-    // (undocumented)
-    readonly value?: A;
-}
+export { PolicyInfo }
 
 // @public (undocumented)
 export function retry<O extends AnyOp>(target: O, options: RetryOptions<ValueOf<O>, ErrorOf<O>>, ..._idempotency: RetrySafe<O>): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 
-// @public (undocumented)
-export type RetryOnError<E> = NameOf<E> | readonly NameOf<E>[] | ((error: E) => boolean | Promise<boolean>);
+export { RetryOnError }
 
 // Warning: (ae-forgotten-export) The symbol "RetryBase" needs to be exported by the entry point index.d.ts
 //
