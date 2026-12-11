@@ -42,6 +42,14 @@ function scheduler(line: number, column: number, name: string): ExpectedReport {
   return reportAt('hostScheduler', line, column, { name });
 }
 
+function timeoutGraph(line: number, column: number, name: string): ExpectedReport {
+  return reportAt('cancellationTimeout', line, column, { name });
+}
+
+function yielded(line: number, column: number, name: string): ExpectedReport {
+  return reportAt('hostYield', line, column, { name });
+}
+
 function rejection(line: number, column: number, name: 'catch' | 'then'): ExpectedReport {
   return reportAt('promiseCatch', line, column, { name });
 }
@@ -146,7 +154,7 @@ const invalid: InvalidCase[] = [
     [graph(1, 21, 'new AbortController()'), graph(2, 22, 'new AbortController()')],
   ),
   reported(
-    '[KB-02] reading AbortSignal.any or AbortSignal.timeout builds the cancellation graph',
+    '[KB-02] reading AbortSignal.any builds the cancellation graph and AbortSignal.timeout is bounded by timeout',
     source(
       'export const first = (list: AbortSignal[]) => AbortSignal.any(list);',
       'export const later = () => AbortSignal.timeout(5);',
@@ -154,8 +162,8 @@ const invalid: InvalidCase[] = [
     ),
     [
       graph(1, 47, 'AbortSignal.any'),
-      graph(2, 28, 'AbortSignal.timeout'),
-      graph(3, 26, 'AbortSignal.timeout'),
+      timeoutGraph(2, 28, 'AbortSignal.timeout'),
+      timeoutGraph(3, 26, 'AbortSignal.timeout'),
     ],
   ),
   reported(
@@ -171,10 +179,10 @@ const invalid: InvalidCase[] = [
     [
       scheduler(1, 27, 'setTimeout'),
       scheduler(2, 22, 'setInterval'),
-      scheduler(3, 27, 'setImmediate'),
-      scheduler(4, 1, 'queueMicrotask'),
-      scheduler(5, 27, 'scheduler.yield'),
-      scheduler(6, 27, 'process.nextTick'),
+      yielded(3, 27, 'setImmediate'),
+      yielded(4, 1, 'queueMicrotask'),
+      yielded(5, 27, 'scheduler.yield'),
+      yielded(6, 27, 'process.nextTick'),
     ],
   ),
   reported(
@@ -252,7 +260,33 @@ const invalid: InvalidCase[] = [
       'globalThis.setTimeout ??= fake;',
       'export const real = globalThis.setImmediate;',
     ),
-    [scheduler(2, 1, 'setTimeout'), scheduler(3, 21, 'setImmediate')],
+    [scheduler(2, 1, 'setTimeout'), yielded(3, 21, 'setImmediate')],
+  ),
+  reported(
+    '[KB-23] each location of one file gets the message that fits its fix',
+    source(
+      'export const own = new AbortController();',
+      'export const joined = (list: AbortSignal[]) => AbortSignal.any(list);',
+      'export const bounded = () => AbortSignal.timeout(5);',
+      'export const wait = () => scheduler.wait(5);',
+      'export const give = () => scheduler.yield();',
+    ),
+    [
+      graph(1, 20, 'new AbortController()'),
+      graph(2, 48, 'AbortSignal.any'),
+      timeoutGraph(3, 30, 'AbortSignal.timeout'),
+      scheduler(4, 27, 'scheduler.wait'),
+      yielded(5, 27, 'scheduler.yield'),
+    ],
+  ),
+  reported(
+    '[KB-24] [regression] the other timer modules and their promise forms are reported as a host scheduler',
+    source(
+      "import { setInterval } from 'node:timers';",
+      "import { scheduler } from 'timers/promises';",
+      'export { setInterval, scheduler };',
+    ),
+    [scheduler(1, 1, 'node:timers'), scheduler(2, 1, 'timers/promises')],
   ),
   reported(
     '[KB-19] a rejection handler in a border folder is reported',
