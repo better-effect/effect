@@ -115,7 +115,7 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-1797-02',
     file: 'abusive-disable.ts',
-    title: 'blanket disable is reported by oxlint',
+    title: 'blanket oxlint-disable is reported by oxlint',
     rules: { oxlint: 'unicorn(no-abusive-eslint-disable)' },
   },
   {
