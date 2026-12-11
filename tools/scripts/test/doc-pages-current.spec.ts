@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { readPackages, resolveMainEntry } from '../api-map-workspace.ts';
@@ -7,6 +7,8 @@ import { checkPages, planPages } from '../doc-pages.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const DOCUMENTED: readonly string[] = ['cache', 'schedule', 'schema', 'test', 'wire'];
+
+const EMPTY_FENCE = /```dts\n\s*```/u;
 
 const hasDocs = (folder: string): boolean =>
   existsSync(path.join(REPOSITORY, 'packages', folder, 'docs'));
@@ -20,6 +22,17 @@ describe('tools/doc-pages-current', () => {
     );
     expect(DOCUMENTED.map(hasDocs)).toEqual(before);
     expect(hasDocs('sync')).toBe(false);
+  });
+
+  it('[DP-24] the core package has a page for every export and no page has an empty signature', () => {
+    const docs = path.join(REPOSITORY, 'packages', 'core', 'docs');
+    expect(hasDocs('core')).toBe(true);
+    expect(checkPages(REPOSITORY, ['core'])).toEqual([]);
+    expect(planPages(REPOSITORY, ['core']).map((plan) => plan.problems)).toEqual([[]]);
+    const empty = readdirSync(docs)
+      .filter((name) => name.endsWith('.md'))
+      .filter((name) => EMPTY_FENCE.test(readFileSync(path.join(docs, name), 'utf8')));
+    expect(empty).toEqual([]);
   });
 
   it('[DP-22] only a page directly inside the docs folder of a package counts as generated', () => {
@@ -65,5 +78,17 @@ describe('tools/doc-pages-current', () => {
         },
       },
     });
+  });
+
+  it('[DP-23] the five documented packages have a docs folder with pages and sync has none', () => {
+    expect(DOCUMENTED.map(hasDocs)).toEqual(DOCUMENTED.map(() => true));
+    const pageCounts = DOCUMENTED.map(
+      (folder) =>
+        readdirSync(path.join(REPOSITORY, 'packages', folder, 'docs')).filter((name) =>
+          name.endsWith('.md'),
+        ).length,
+    );
+    expect(pageCounts.map((count) => count > 0)).toEqual(DOCUMENTED.map(() => true));
+    expect(hasDocs('sync')).toBe(false);
   });
 });

@@ -133,10 +133,15 @@ export interface CheckOptions {
     // (undocumented)
     readonly json: boolean;
     // (undocumented)
+    readonly presets?: readonly CheckPreset[];
+    // (undocumented)
     readonly strict: boolean;
     // (undocumented)
     readonly yes?: boolean;
 }
+
+// @public (undocumented)
+export type CheckPreset = 'migrate-from-effect' | 'strict';
 
 // @public (undocumented)
 export interface CheckResult {
@@ -148,6 +153,8 @@ export interface CheckResult {
     readonly findings: readonly CheckFinding[];
     // (undocumented)
     readonly notes?: readonly CheckFinding[];
+    // (undocumented)
+    readonly presets?: readonly CheckPreset[];
     // (undocumented)
     readonly progress: {
         readonly files: number;
@@ -565,7 +572,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {

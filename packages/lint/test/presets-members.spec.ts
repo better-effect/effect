@@ -26,9 +26,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(59);
+    expect(Object.keys(presets.strict)).toHaveLength(60);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -43,7 +43,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
   });
 
-  it('[presets] typed holds exactly the six needs-types rows', () => {
+  it('[presets] typed holds exactly the seven needs-types rows', () => {
     expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
   });
 
@@ -56,6 +56,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
+  it('[NUF-25] no-untyped-failure is in strict at error and in typed, and in neither recommended nor migrate-from-effect', () => {
+    expect(presets.strict[fullId('no-untyped-failure')]).toBe('error');
+    expect(Object.keys(presets.typed)).toContain(fullId('no-untyped-failure'));
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-untyped-failure'));
+    }
+  });
+
   it('[presets] no-unused-deps is registered, built, and in recommended (warn), strict and migrate-from-effect', () => {
     expect(row('no-unused-deps')?.status).toBe('built');
     expect(Object.keys(rules)).toContain('no-unused-deps');
@@ -65,13 +73,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(Object.keys(presets.typed)).not.toContain(fullId('no-unused-deps'));
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presets[name])));
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
     expect(sorted(left)).toStrictEqual(
-      sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
+      sorted(['explicit-return-type', 'no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
     );
   });
 

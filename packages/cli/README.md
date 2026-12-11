@@ -10,6 +10,26 @@ Status: skeleton — no public API yet.
 | ----------- | -------- |
 | `cli`       | (empty)  |
 
+## check: which presets run
+
+`better-effect check` and `check --fix` choose the lint presets from the files in scope. If no file in scope imports `effect` or `@effect/*`, the run uses `strict`. If one file in scope imports it, the run uses `migrate-from-effect` and `strict` together. The step 1 fixes and the agent step use the same rule.
+
+Scope is the whole project, or the `files` arguments of `check --fix`. A plain file in scope gets `strict` even when another file of the project imports Effect. The `upgrade` command runs its check stage with `migrate-from-effect` only. When the CLI runs the agent step, each check runs in a child process that has no file arguments, so its presets come from the whole project.
+
+The presets that ran are named in three places:
+
+- the text report has one `presets: strict` or `presets: migrate-from-effect, strict` line before the progress line;
+- `--format=json` prints one object, `{ "presets": [...], "findings": [...] }`, also when there are no findings;
+- the DOGFOOD line of `--fix --agent` ends with `presets=strict` or `presets=migrate-from-effect+strict`.
+
+The `N of M files still use Effect` count is the number of files that import Effect, not the number of files that have a finding.
+
+The detection reads the files that the lint run covers (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, no `.d.ts`, no `node_modules`, `dist`, `build`, `out`, `coverage` or `be-migration`). It reads `from 'effect'`, `import('effect')`, `require('effect')` and the `effect/*` and `@effect/*` forms. Limits:
+
+- A complete `import ... from 'effect'` inside a comment counts.
+- A file in a skipped folder is not scanned, although the lint run may still read it.
+- An import that the pattern cannot see, such as a computed `require`, does not count.
+
 ## check --fix: mechanical fixes
 
 Step 1 of `better-effect check --fix` also reads the test files of the project: files under a `test`, `tests` or `__tests__` folder, and files named `*.spec.*` or `*.test.*`. Other files are not scanned. A project with no test file starts no extra analysis. The `files` arguments limit the scan.

@@ -42,6 +42,7 @@ const REAL_PATTERNS: readonly string[] = [
   '/tools/tsconfig.lib.json',
   '/packages/*/tsconfig.lib.json',
   'packages/*/docs/*.md',
+  'docs/agent-guide/llms-migration.txt',
 ];
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
@@ -55,6 +56,7 @@ const SAMPLE_PATHS: readonly string[] = [
   'tools/tsconfig.lib.json',
   'packages/core/tsconfig.lib.json',
   'packages/cache/docs/memo.md',
+  'docs/agent-guide/llms-migration.txt',
 ];
 const temporary: string[] = [];
 const captured = useConsoleCapture();
@@ -84,6 +86,10 @@ const BASE: Files = {
   '.github/workflows/ci.yml': lines(
     '      - name: Repository gates (pnpm nx run-many -t generated-paths)',
     '        run: pnpm install --frozen-lockfile',
+  ),
+  '.github/actions/setup/action.yml': lines(
+    '      - name: Nx workspace is in sync (pnpm nx sync:check)',
+    '        run: pnpm nx sync:check',
   ),
   'tools/scripts/test/api-map-check.spec.ts': '',
 };
@@ -209,6 +215,10 @@ describe('generated-paths', () => {
       expect(text, reference).toContain(API_MAP);
       expect(text, reference).toContain(reference);
     }
+    const fromAction = await findings(
+      attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map gate=ci:sync:check`),
+    );
+    expect(fromAction).not.toContain('ci:sync:check');
   });
 
   it('[GP-08] a reference with an unknown form lists the known forms (invalid)', async () => {

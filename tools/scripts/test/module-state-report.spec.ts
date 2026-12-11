@@ -16,6 +16,8 @@ const LITERAL_MESSAGE =
   'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 const REGEX_MESSAGE =
   'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+const ERROR_BASE_MESSAGE =
+  'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
 const LET_MESSAGE =
   'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope';
 const HAND_REPAIR =
@@ -41,13 +43,20 @@ interface Run {
 
 const tempDirs: string[] = [];
 
-function runScript(args: readonly string[], cwd: string): Run {
+function runScript(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Run {
+  const childEnv = { ...env };
+  if (childEnv['FORCE_COLOR']) delete childEnv['NO_COLOR'];
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, SCRIPT, ...args],
     {
       cwd,
       encoding: 'utf8',
+      env: childEnv,
     },
   );
   return { status, stdout, stderr };
@@ -172,7 +181,11 @@ describe('module-state-report', () => {
       'packages/gamma/src/three.ts': 'export const OTHER = [1];\n',
     };
     const root = temporaryTree(files);
-    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE);
+    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     const lines = linesOf(result.stdout);
@@ -271,7 +284,11 @@ describe('module-state-report', () => {
         "export const NAMES = ['a', 'b'];\nexport const WORD = /a+/u;\nexport let depth = 0;\n",
     };
     const root = temporaryTree(files);
-    const result = report(root);
+    const result = runScript(['--root', root], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     expect(linesOf(result.stdout)).toStrictEqual([
@@ -287,7 +304,18 @@ describe('module-state-report', () => {
   it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
     const files = { [FIRST]: "export const NAMES = ['a'];\nNAMES.push('b');\n" };
     const root = temporaryTree(files);
-    for (const result of [report(root), runScript(['--root', root, '--fix'], WORKSPACE)]) {
+    for (const result of [
+      runScript(['--root', root], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+      runScript(['--root', root, '--fix'], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+    ]) {
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toBe('');
       expect(linesOf(result.stdout)).toStrictEqual([
@@ -298,5 +326,43 @@ describe('module-state-report', () => {
       expect(result.stdout).not.toContain('fixed:');
       expect(bytesOf(root, files)).toStrictEqual(files);
     }
+  });
+
+  it('[MR-14] an unfrozen NamedError base is reported with the command, and --fix writes the freeze', () => {
+    const files = {
+      [FIRST]:
+        "import { NamedError, type NamedErrorConstructor } from '@better-effect/kernel';\nconst ParseErrorBase: NamedErrorConstructor<'ParseError'> = NamedError('ParseError');\nexport class ParseError extends ParseErrorBase<object> {}\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    expect(linesOf(plain.stdout)).toStrictEqual([
+      `${FIRST}:2:61 unfrozenErrorBase ${ERROR_BASE_MESSAGE}`,
+      'alpha: 1',
+      'total: 1',
+    ]);
+    expect(bytesOf(root, files)).toStrictEqual(files);
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout)).toStrictEqual([`fixed: ${FIRST}`, 'total: 0']);
+    const [line] = (bytesOf(root, files)[FIRST] ?? '').split('\n').slice(1, 2);
+    expect(line).toMatch(/Object\.freeze\(NamedError\('ParseError'\)\);$/u);
+  });
+
+  it('[MR-15] [regression] an unresolved NamedError call is reported as opaqueValue, and --fix writes nothing', () => {
+    const files = {
+      [FIRST]: "import { NamedError } from './fake.ts';\nexport const Base = NamedError('Base');\n",
+    };
+    const root = temporaryTree(files);
+    const plain = report(root);
+    expect(plain.status, plain.stderr).toBe(0);
+    const [finding] = linesOf(plain.stdout);
+    expect(finding).toMatch(new RegExp(`^${FIRST}:2:21 opaqueValue `, 'u'));
+    expect(finding).not.toContain('--fix');
+    const fixed = runScript(['--root', root, '--fix'], WORKSPACE);
+    expect(fixed.status, fixed.stderr).toBe(0);
+    expect(linesOf(fixed.stdout).at(-1)).toBe('total: 1');
+    expect(fixed.stdout).not.toContain('fixed:');
+    expect(bytesOf(root, files)).toStrictEqual(files);
   });
 });
