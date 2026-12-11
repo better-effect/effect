@@ -284,9 +284,27 @@ describe('lint-api/no-bare-unknown', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it('[NB-17] the return message names the type guard fix and offers no role-named exception (valid)', () => {
+  it('[NB-17] the return message names the type guard fix and the allowed cause shape (valid)', () => {
     expect(bareUnknownReturnMessage).toContain('type guard');
-    expect(bareUnknownReturnMessage).toContain('T | undefined');
-    expect(bareUnknownReturnMessage).not.toContain('role');
+    expect(bareUnknownReturnMessage).toContain('non-ok Result');
+    expect(bareUnknownReturnMessage).toContain('error');
+    expect(bareUnknownReturnMessage).toContain('defect');
+    expect(bareUnknownReturnMessage).toContain('abort reason');
+  });
+
+  it('[NB-18] the reader recognizes the causeOf return shape (valid)', () => {
+    const root = demoRoot(
+      "import type { Ok, Result } from '@better-effect/kernel';",
+      'export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown {',
+      '  switch (result.kind) {',
+      "    case 'failure': return result.error;",
+      "    case 'defect': return result.defect;",
+      "    case 'aborted': return result.reason;",
+      '    default: return result satisfies never;',
+      '  }',
+      '}',
+    );
+    expect(Reflect.get(signatureNamed(root, 'causeOf'), 'returnsNonOkResultCause')).toBe(true);
+    expect(findingsOf(root)).toEqual([]);
   });
 });
