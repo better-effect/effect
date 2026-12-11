@@ -88,7 +88,7 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
       ([name]) => !name.startsWith('GIT_') && !GATE_VARIABLES.includes(name),
     ),
   );
-  return {
+  const clean = {
     ...inherited,
     GIT_CONFIG_GLOBAL: devNull,
     GIT_CONFIG_NOSYSTEM: '1',
@@ -96,6 +96,10 @@ export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
     XDG_CONFIG_HOME: devNull,
     ...variables,
   };
+  if (typeof clean.FORCE_COLOR === 'string' && clean.FORCE_COLOR !== '') {
+    delete clean.NO_COLOR;
+  }
+  return clean;
 }
 
 export function git(cwd: string, args: readonly string[]): string {
