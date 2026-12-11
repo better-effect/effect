@@ -36,8 +36,7 @@ function parentMap(graph: Graph): ReadonlyMap<string, string | undefined> {
     queue.push(id);
   };
   for (const root of graph.roots) reach(root, undefined);
-  for (let index = 0; index < queue.length; index += 1) {
-    const id = queue[index] ?? '';
+  for (const id of queue) {
     for (const dependency of graph.nodes.get(id)?.children ?? []) reach(dependency, id);
   }
   return parent;
