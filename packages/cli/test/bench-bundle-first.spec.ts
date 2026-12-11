@@ -113,12 +113,7 @@ function building(config: string, outputs: readonly string[]) {
 describe('[bench-bundle-first]', () => {
   it('[bench-bundle-first] on each side the bundle is built before the tests run', async () => {
     const r = recording();
-    await runHarness(
-      BEFORE,
-      AFTER,
-      { runs: 1, gate: false, measures: r.measures },
-      fakeWorld().ports,
-    );
+    await runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports);
     expect(r.log).toEqual([
       'before:bundle',
       'before:tests',
@@ -134,7 +129,7 @@ describe('[bench-bundle-first]', () => {
     const result = await runHarness(
       BEFORE,
       AFTER,
-      { runs: 1, gate: false, measures: r.measures },
+      { runs: 1, measures: r.measures },
       fakeWorld().ports,
     );
     expect(result.tests.before.passed).toBe(1);
@@ -147,7 +142,7 @@ describe('[bench-bundle-first]', () => {
     const error = new BenchError('build/failed', 7, 'the build exited with code 1: boom');
     const r = recording(error);
     await expect(
-      runHarness(BEFORE, AFTER, { runs: 1, gate: false, measures: r.measures }, fakeWorld().ports),
+      runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     ).rejects.toBe(error);
     expect(r.log.some((line) => line.endsWith(':tests'))).toBe(false);
   });
