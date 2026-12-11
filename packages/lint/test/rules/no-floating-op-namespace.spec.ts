@@ -250,7 +250,7 @@ runRuleCases(
       {
         name: '[no-floating-op] [FN-17] a changed op context withholds unsafe fixes',
         code: NAMESPACE_CHANGED_CONTEXT,
-        errors: [reportAt('floatingCall', 15, 3), reportAt('floatingCall', 19, 3)],
+        errors: [reportAt('floatingCall', 8, 3), reportAt('floatingCall', 12, 3)],
         output: null,
         followUp: true,
       },
