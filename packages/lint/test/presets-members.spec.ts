@@ -26,9 +26,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(59);
+    expect(Object.keys(presets.strict)).toHaveLength(60);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -43,7 +43,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
   });
 
-  it('[presets] typed holds exactly the six needs-types rows', () => {
+  it('[presets] typed holds exactly the seven needs-types rows', () => {
     expect(plainIds(presets.typed)).toStrictEqual(sorted(TYPES_ROWS));
   });
 
@@ -53,6 +53,14 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(presets['migrate-from-effect'][fullId('race-semantics')]).toBe('error');
     for (const name of ['recommended', 'strict', 'typed'] as const) {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('race-semantics'));
+    }
+  });
+
+  it('[NUF-25] no-untyped-failure is in strict at error and in typed, and in neither recommended nor migrate-from-effect', () => {
+    expect(presets.strict[fullId('no-untyped-failure')]).toBe('error');
+    expect(Object.keys(presets.typed)).toContain(fullId('no-untyped-failure'));
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-untyped-failure'));
     }
   });
 
