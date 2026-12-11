@@ -31,6 +31,9 @@ const GATE_TARGETS =
 const GUARDED_RUN =
   /^affected="\$\(pnpm nx show projects --affected --base=origin\/main --json\)"\nif grep -q '"([\w-]+)"' <<< "\$affected"; then\npnpm nx run \1:([\w-]+) --output-style=static\nfi$/;
 
+const SHARDED_RUN =
+  /^affected="\$\(pnpm nx show projects --affected --base=origin\/main --json\)"\nif grep -q '"(tools)"' <<< "\$affected"; then\npnpm nx run-many -t "\$TARGETS" -p \1 --output-style=static\nfi$/;
+
 const CI_ONLY_FLAGS = /(?: --output-style=[\w-]+)+$/;
 
 const CONDITIONS: readonly string[] = ['if', 'continue-on-error'];
@@ -162,25 +165,28 @@ export function setupStepsOf(text: string): readonly Step[] {
 
 export const setupSteps = (): readonly Step[] => setupStepsOf(setupAction());
 
-function guardedOf(step: Step): RegExpExecArray | null {
+function guardedOf(step: Step): readonly [string, string] | null {
   const script = step.run
     .split('\n')
     .map((line) => line.trim())
     .join('\n')
     .trim();
-  return GUARDED_RUN.exec(script);
+  const single = GUARDED_RUN.exec(script);
+  if (single !== null) return [single[1] ?? '', single[2] ?? ''];
+  const sharded = SHARDED_RUN.exec(script);
+  return sharded === null ? null : [sharded[1] ?? '', 'test'];
 }
 
 export function gateScript(step: Step): string {
   if (!step.enforced) return '';
   const guarded = guardedOf(step);
-  if (guarded !== null) return `pnpm nx run ${guarded[1] ?? ''}:${guarded[2] ?? ''}`;
+  if (guarded !== null) return `pnpm nx run ${guarded[0]}:${guarded[1]}`;
   return step.run.trim().replace(CI_ONLY_FLAGS, '');
 }
 
 export function targetsOfStep(step: Step): readonly string[] {
   const guarded = step.enforced ? guardedOf(step) : null;
-  if (guarded !== null) return [guarded[2] ?? ''];
+  if (guarded !== null) return [guarded[1]];
   const match = GATE_TARGETS.exec(gateScript(step));
   return (match?.[1] ?? match?.[2] ?? '').split(',').filter((target) => target !== '');
 }
