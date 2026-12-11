@@ -79,9 +79,7 @@ function isControllerInit(init: unknown): boolean {
 
 function declaratorOf(variable: Variable): NodeRecord | undefined {
   const definition = variable.defs.at(0);
-  if (variable.defs.length !== 1 || definition === undefined || definition.type !== 'Variable') {
-    return undefined;
-  }
+  if (variable.defs.length !== 1 || definition?.type !== 'Variable') return undefined;
   const declarator: unknown = definition.node;
   return isRecord(declarator) && declarator['type'] === 'VariableDeclarator'
     ? declarator
