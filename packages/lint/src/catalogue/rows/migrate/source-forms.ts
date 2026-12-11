@@ -22,11 +22,11 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoDataClass: [
           'A data class has no counterpart',
-          'Write a plain class with readonly fields set in the constructor; see `#tagged-errors`',
+          'Write a plain `class` with `readonly` fields set in the `constructor`; see `#tagged-errors`',
         ],
         noteEquality: [
           'The old class compared by structure, the plain class compares by reference',
-          'Compare the fields yourself where equality matters; see `#tagged-errors`',
+          'Compare the fields with `===` where equality matters; see `#tagged-errors`',
         ],
         fallbackAnonymous: [
           'An anonymous class has no name to use as the tag',
@@ -34,7 +34,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackDataFields: [
           'The fields of this data class are not an object type literal',
-          'Write the fields as readonly properties and a constructor by hand; see `#tagged-errors`',
+          'Write the fields as `readonly` properties and a `constructor` by hand; see `#tagged-errors`',
         ],
         fallbackSchemaError: [
           'A schema-backed error has no automatic rewrite',
@@ -42,11 +42,11 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoErrorTagRead: [
           'A failure is told apart by `name`, not by the old `_tag` field',
-          "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+          "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
         ],
         noteErrorWire: [
           'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
-          'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+          'Write the encoder by hand so that it reads `name` where the old one read `_tag`; see `#tagged-errors`',
         ],
       },
     ),
@@ -59,15 +59,15 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoSyncFunction: [
         'This generator only runs synchronously and has no async step',
-        'Write a plain function that throws the tagged error; see `#generators`',
+        'Write a plain `function` that throws the tagged error; see `#generators`',
       ],
       autoEffectType: [
         'The Effect type has a counterpart',
-        'Use `Op<A, E, R>`, `ValueOf`, `ErrorOf` or `Deps`; see `#generators`',
+        'Replace the Effect type with `Op<A, E, R>` and read its parts with `ValueOf`, `ErrorOf` and `Deps`; see `#generators`',
       ],
       inlineSpec: [
         'The spec is written with type queries',
-        'Replace the type queries with the resolved types',
+        'Replace each `typeof` type query with the resolved type',
       ],
       fallbackYield: [
         'This `yield` position has no automatic rewrite',
@@ -75,15 +75,15 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       fallbackGenShape: [
         'This generator call has extra arguments or options with no automatic rewrite',
-        'Convert the generator by hand and apply the extra step to the resulting op; see `#generators`',
+        'Convert the generator by hand and apply the extra step to the resulting `op`; see `#generators`',
       ],
       pendingInner: [
         'An inner generator or pipeline is not converted yet',
-        'Keep this call as it is, because the inner one is rewritten first, then run this rule again',
+        'Keep this call as it is, because the inner one is rewritten first, then run `better-effect check --fix` again',
       ],
       pendingCalleeSpec: [
         'The spec of this op depends on a callee that is not an op yet',
-        'Convert the callee first (or add its error type), then run this rule again; see `#generators`',
+        'Convert the callee first, then run `better-effect check --fix` again; see `#generators`',
       ],
       autoOpContext: [
         'The op context destructures a member the body never reads, or a member that hides a name of an enclosing scope',
@@ -119,7 +119,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackRelease: [
           'The release is not a function literal, so its effect cannot be seen',
-          'Write `resource(acquire, (x) => { ... })` with a plain or async body; see `#resources`',
+          'Write `resource(acquire, (x) => { ... })` with an `async` body; see `#resources`',
         ],
         fallbackResourceShape: [
           'This resource call has a shape with no automatic rewrite',
@@ -127,7 +127,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         pendingInner: [
           'An argument still holds an Effect call that another migration rule rewrites first',
-          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+          'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
         ],
       },
       'migrate-resources-logging',
@@ -157,7 +157,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackLogAnnotation: [
           'Log spans and computed annotations have no counterpart',
-          "Use `traced('name', op)` for spans or `deps.log.child(attributes)` by hand; see `#logging`",
+          "Use `traced('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`",
         ],
         fallbackLog: [
           'This log call has a shape with no automatic rewrite',
@@ -165,7 +165,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         pendingInner: [
           'An argument still holds an Effect call that another migration rule rewrites first',
-          'Keep this call as it is, because the inner rule converts it first, then run this rule again',
+          'Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again',
         ],
       },
       'migrate-resources-logging',
@@ -179,31 +179,31 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
       ],
       autoRemoveSpecifier: [
         'The effect import `{{name}}` has no references left',
-        'Remove the specifier',
+        'Remove `{{name}}` from the import',
       ],
       fallbackMember: [
         '`{{api}}` has no automatic migration',
-        'Rewrite it by hand; see the guide section `#{{anchor}}`',
+        'Rewrite `{{api}}` by hand; see `#{{anchor}}`',
       ],
       fallbackManagedRuntime: [
         '`{{api}}` has no automatic migration',
-        'Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see the guide section `#runtime-lazy`',
+        'Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`',
       ],
       fallbackModule: [
         'The effect module `{{module}}` has no automatic path ({{fate}})',
-        'Rewrite it by hand; see `#not-yet-covered`',
+        'Rewrite the use of `{{module}}` by hand; see `#not-yet-covered`',
       ],
       fallbackImportShape: [
         'A default import of effect cannot be migrated automatically',
-        'Rewrite it by hand; see `#imports`',
+        'Replace the default `import` with named imports by hand; see `#imports`',
       ],
       fallbackReExport: [
         'A re-export from effect cannot be migrated automatically',
-        'Write the re-export from the better-effect package by hand; see `#imports`',
+        'Write the `export ... from` re-export from the better-effect package by hand; see `#imports`',
       ],
       retiredName: [
         'The name `{{name}}` is retired and has no better-effect import',
-        'Use `run`, an inline `airlock` or `wire` instead; see `#imports`',
+        'Replace `{{name}}` with the counterpart that the guide lists for it; see `#imports`',
       ],
     }),
   ),
@@ -211,15 +211,15 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
     migrate('migrate-pipe', 'pipe chains become nested data-first calls', 'fix', {
       autoPipe: [
         'A pipe chain has a direct form as nested data-first calls',
-        'Write this pipeline as nested data-first calls; see `#pipe`',
+        'Write this `pipe` chain as nested data-first calls; see `#pipe`',
       ],
       manualPipeArg: [
         'This pipeline argument is not an Effect member and cannot be nested',
-        'Rewrite it by hand; see `#pipe`',
+        'Rewrite this `pipe` argument as a nested data-first call by hand; see `#pipe`',
       ],
       manualPipeShape: [
         'This pipeline shape (spread or optional call) cannot be rewritten',
-        'Rewrite it by hand; see `#pipe`',
+        'Rewrite this `pipe` call as nested data-first calls by hand; see `#pipe`',
       ],
     }),
   ),

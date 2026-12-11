@@ -72,11 +72,11 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(row?.messages['autoErrorTagRead']).toStrictEqual({
       what: 'A failure is told apart by `name`, not by the old `_tag` field',
-      fix: "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+      fix: "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
     });
     expect(row?.messages['noteErrorWire']).toStrictEqual({
       what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
-      fix: 'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+      fix: 'Write the encoder by hand so that it reads `name` where the old one read `_tag`; see `#tagged-errors`',
     });
     expect(row?.fix).toBe('fix');
     expect(row?.needs).toBe('syntax-subset');
@@ -113,11 +113,11 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(row?.messages['autoRetryIdempotent']).toStrictEqual({
       what: 'A retry around a deadline needs the `idempotent` mark',
-      fix: 'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+      fix: 'Add the `idempotent` mark to the call after you check that it is safe to repeat; see `#retry`',
     });
     expect(row?.messages['autoRetry']).toStrictEqual({
       what: "Effect's schedule options map to explicit `retry` options",
-      fix: 'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
+      fix: 'Write `times`, `delay` and `retryOnError` in the retry options; see `#retry`',
     });
     expect(row?.fix).toBe('fix');
   });
@@ -130,7 +130,7 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain("op('chargeCard')");
   });
 
-  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock', () => {
+  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock, and its fix removes the entry', () => {
     const row = rowOf('no-unsafe-transient');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
       'transientNotLiteral',
@@ -138,7 +138,9 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('`transient` flag');
     expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('one SQL statement');
-    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain('whole transaction');
+    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain(
+      'remove the entry from the `transient` list',
+    );
   });
 
   it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
