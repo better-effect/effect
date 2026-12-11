@@ -84,6 +84,7 @@ export const STRICT_EXTRA: readonly string[] = [
   'no-tag-on-data',
   'no-unbounded-capacity',
   'no-unlisted-secret',
+  'no-untyped-failure',
   'suggest-extract',
 ];
 
@@ -126,6 +127,7 @@ export const TYPES_ROWS: readonly string[] = [
   'no-tag-on-data',
   'no-undeclared-use',
   'no-unmapped-failure',
+  'no-untyped-failure',
 ];
 
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
