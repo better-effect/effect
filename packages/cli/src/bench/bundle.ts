@@ -90,14 +90,6 @@ export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMa
     const fromConfig = await entriesOfConfig(join(side.path, config));
     if (fromConfig !== undefined) return fromConfig;
   }
-  return manifestEntries(side, ports);
-}
-
-export async function hasBundlerConfig(side: Worktree, ports: Ports): Promise<boolean> {
-  return (await findConfig(side, ports)) !== undefined;
-}
-
-export async function manifestEntries(side: Worktree, ports: Ports): Promise<EntryMap> {
   const manifestPath = join(side.path, 'package.json');
   if (await ports.fs.exists(manifestPath)) {
     const manifest = await attempt(async (): Promise<unknown> =>
