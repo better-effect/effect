@@ -19,7 +19,7 @@ Open the repository in VS Code and accept the recommended extensions from `.vsco
 | CLI `diagnostics`                    | covered by  | `better-effect check --format=text\|json\|agent`                                                                        |           |
 | CLI `quickfixes`                     | covered by  | `better-effect check --fix`                                                                                             |           |
 | CLI `codegen`                        | open        | `check --fix` generators and `init` templates are not built yet                                                         | #493      |
-| CLI `overview` / `layerinfo`         | open        | `better-effect report` prints the migration report, not the `wire` graph                                                | #2342     |
+| CLI `overview` / `layerinfo`         | open        | the `wire` graph is not a command yet                                                                                   | #2342     |
 | CLI `setup` / `config`               | open        | `better-effect init` is not built yet                                                                                   | #564      |
 | patched TS 7 compiler (`tsc` mode)   | not needed  | TypeScript 7 is the compiler of record and stays stock                                                                  |           |
 | patched `tsrs`                       | not needed  | not in our toolchain                                                                                                    |           |
