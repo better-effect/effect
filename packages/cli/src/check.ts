@@ -219,7 +219,7 @@ export function textReport(
 }
 
 const USAGE_TEXT =
-  'Usage: better-effect check [--strict] [--format=text|json|agent] [--batch-size <n>] [--fix [--yes] [--agent=claude|codex] [files...]]';
+  'Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]';
 
 type CheckFormat = 'text' | 'json' | 'agent';
 
@@ -304,7 +304,6 @@ interface Draft {
 }
 
 const SWITCHES: ReadonlyMap<string, (draft: Draft) => void> = new Map([
-  ['--strict', (draft) => void (draft.strict = true)],
   ['--fix', (draft) => void (draft.fix = true)],
   ['--yes', (draft) => void (draft.yes = true)],
 ]);
@@ -402,9 +401,8 @@ export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs {
 }
 
 function rerunCommand(options: CheckOptions): string {
-  const strict = options.strict ? ' --strict' : '';
   const size = options.batchSize === undefined ? '' : ` --batch-size ${String(options.batchSize)}`;
-  return `better-effect check${strict} --format=agent${size}`;
+  return `better-effect check --format=agent${size}`;
 }
 
 function agentLastLine(batch: AgentBatch, options: CheckOptions): string {

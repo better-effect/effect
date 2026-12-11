@@ -238,11 +238,12 @@ describe('render-migration-guide', () => {
     expect(llms).toContain('better-effect check');
   });
 
-  it('[RMG-11] llms section lists the exit codes 0 to 7', () => {
+  it('[RMG-11] llms section lists the exit codes 0 to 7 except 5', () => {
     const { llms } = valueOf(renderGuide(INPUT));
-    for (const code of [0, 1, 2, 3, 4, 5, 6, 7]) {
+    for (const code of [0, 1, 2, 3, 4, 6, 7]) {
       expect(llms).toMatch(new RegExp(`^\\W*${String(code)}\\b`, 'm'));
     }
+    expect(llms).not.toMatch(/^\W*5\b/mu);
   });
 
   it('[RMG-12] llms section lists the migrate-from-effect rules', () => {
