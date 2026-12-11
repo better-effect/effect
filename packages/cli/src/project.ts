@@ -14,7 +14,7 @@ import {
 } from 'typescript';
 import type { Node } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
-import { readEntries } from './bench/bundle.ts';
+import { manifestEntries, readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
 import type { ImportStyle, ProjectInfo } from './types.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -42,9 +42,24 @@ export async function readPackageJson(
   return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : {};
 }
 
-export async function bundlerEntriesOf(cwd: string, ports: Ports): Promise<readonly string[]> {
-  const entries = await attempt(async () => readEntries({ path: cwd, gitSha: '' }, ports));
+async function entryPaths(
+  read: typeof readEntries,
+  cwd: string,
+  ports: Ports,
+): Promise<readonly string[]> {
+  const entries = await attempt(async () => read({ path: cwd, gitSha: '' }, ports));
   return entries.kind === 'ok' ? Object.values(entries.value) : [];
+}
+
+export async function bundlerEntriesOf(cwd: string, ports: Ports): Promise<readonly string[]> {
+  return entryPaths(readEntries, cwd, ports);
+}
+
+export async function manifestBundlerEntriesOf(
+  cwd: string,
+  ports: Ports,
+): Promise<readonly string[]> {
+  return entryPaths(manifestEntries, cwd, ports);
 }
 
 export async function loadProject(

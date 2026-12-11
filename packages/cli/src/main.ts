@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
 import { causeOf, NamedError, op, runMain } from '@better-effect/core';
+import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
@@ -12,9 +13,9 @@ import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import type { DetectEnv } from './polish/launchers.ts';
 import { REPORT_DIR } from './report.ts';
+import { runPlan } from './upgrade/plan.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
-import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
@@ -63,6 +64,12 @@ async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
       ? undefined
       : await choosePolish(polishHarness, io, io.env ?? NO_ENV);
   if (chosen !== undefined) io.err(`${chosen.line}\n`);
+  const plan = options.plan;
+  if (plan !== undefined) {
+    const planned = await runPlan({ ...options, cwd: io.cwd }, io, plan);
+    io.out(planned.text);
+    return planned.exitCode;
+  }
   const code = await upgrade({ ...options, cwd: io.cwd, ...chosen?.options }, io);
   io.out(await summaryOf(code, options.reportDir, io));
   return code;
