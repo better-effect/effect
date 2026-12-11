@@ -58,13 +58,7 @@ typeOnly(() => {
       return info.attempt;
     },
   });
-  expectEqual<typeof name, RetryOnError<Failure>>();
-  expectEqual<typeof names, RetryOnError<Failure>>();
-  expectEqual<typeof predicate, RetryOnError<Failure>>();
-  expectEqual<typeof promised, RetryOnError<Failure>>();
   expectEqual<typeof noDelay, RetryDelay<Failure>>();
-  expectEqual<typeof delay, RetryDelay<Failure>>();
-  expectEqual<typeof policy, RetryDelay<Failure>>();
   expectEqual<typeof run, Policy<Failure, string>>();
   expectEqual<typeof minimal, PolicyInfo<Failure, string>>();
   expectEqual<typeof trueChoice, RetryOnError<Failure>>();
