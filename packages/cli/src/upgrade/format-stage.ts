@@ -36,5 +36,7 @@ export async function formatReports(run: Run): Promise<void> {
 }
 
 export async function formatRecord(run: Run): Promise<void> {
-  await formatFiles(run.cwd, [join(run.reportRoot, 'upgrade.json')], run.ports);
+  const files = [join(run.reportRoot, 'upgrade.json')];
+  if (run.harness !== undefined) files.push(join(run.reportRoot, 'harness.json'));
+  await formatFiles(run.cwd, files, run.ports);
 }
