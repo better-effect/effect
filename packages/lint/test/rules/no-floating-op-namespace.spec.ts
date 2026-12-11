@@ -8,12 +8,12 @@ const source = (...lines: readonly string[]): string =>
     'declare const ready: boolean;',
     'declare const job: Parameters<typeof core.run>[0];',
     'declare const replacement: { use: (n: number) => Promise<void> };',
-    'export const sub = core.core.op()(async () => 1);',
+    'export const sub = op()(async () => 1);',
     ...lines,
   ].join('\n');
 
 const NAMESPACE_COMPOUND = source(
-  'export const main = core.core.op()(async ({ use }) => {',
+  'export const main = op()(async ({ use }) => {',
   '  ready && core.run(job, {});',
   '  ready && core.settle(sub);',
   '  ready ? core.asResult(sub) : core.run(job, {});',
@@ -22,7 +22,7 @@ const NAMESPACE_COMPOUND = source(
 );
 
 const NAMESPACE_COMPOUND_FIXED = source(
-  'export const main = core.core.op()(async ({ use }) => {',
+  'export const main = op()(async ({ use }) => {',
   '  ready && await core.run(job, {});',
   '  ready && await use(core.settle(sub));',
   '  ready ? await use(core.asResult(sub)) : await core.run(job, {});',
@@ -30,63 +30,75 @@ const NAMESPACE_COMPOUND_FIXED = source(
   '});',
 );
 
-const NAMESPACE_PLAIN = source(
-  'export async function entry(): Promise<void> {',
-  '  core.run(job, {});',
-  '  void core.run(job, {});',
-  '}',
-  'export const main = core.op()(async ({ use }) => {',
+const RUN = source('export async function entry(): Promise<void> {', '  core.run(job, {});', '}');
+const SETTLE = source(
+  'export const main = op()(async ({ use }) => {',
   '  core.settle(sub);',
   '});',
-  'export const result = core.op()(async (ctx) => {',
+);
+const AS_RESULT = source(
+  'export const result = op()(async (ctx) => {',
   '  core.asResult(sub);',
   '});',
 );
+const VOID_RUN = source(
+  'export async function entry(): Promise<void> {',
+  '  void core.run(job, {});',
+  '}',
+);
 
-const NAMESPACE_PLAIN_FIXED = source(
+const RUN_FIXED = source(
   'export async function entry(): Promise<void> {',
   '  await core.run(job, {});',
-  '  await core.run(job, {});',
   '}',
-  'export const main = core.op()(async ({ use }) => {',
+);
+const SETTLE_FIXED = source(
+  'export const main = op()(async ({ use }) => {',
   '  await use(core.settle(sub));',
   '});',
-  'export const result = core.op()(async (ctx) => {',
+);
+const AS_RESULT_FIXED = source(
+  'export const result = op()(async (ctx) => {',
   '  await ctx.use(core.asResult(sub));',
   '});',
 );
+const VOID_RUN_FIXED = source(
+  'export async function entry(): Promise<void> {',
+  '  await core.run(job, {});',
+  '}',
+);
 
 const NAMESPACE_UNSAFE_CONTEXT = source(
-  'export const main = core.op()(async ({ use }) => {',
+  'export const main = op()(async ({ use }) => {',
   '  const callback = async (use: (value: unknown) => Promise<void>): Promise<void> => {',
   '    core.settle(sub);',
   '    core.run(job, {});',
   '  };',
   '  await callback(use);',
   '});',
-  'export const reassigned = core.op()(async (ctx) => {',
+  'export const reassigned = op()(async (ctx) => {',
   '  ctx = replacement as typeof ctx;',
   '  core.asResult(sub);',
   '});',
-  'export const changedUse = core.op()(async (ctx) => {',
+  'export const changedUse = op()(async (ctx) => {',
   '  ctx.use = replacement.use;',
   '  core.asResult(sub);',
   '});',
 );
 
 const NAMESPACE_UNSAFE_CONTEXT_FIXED = source(
-  'export const main = core.op()(async ({ use }) => {',
+  'export const main = op()(async ({ use }) => {',
   '  const callback = async (use: (value: unknown) => Promise<void>): Promise<void> => {',
   '    core.settle(sub);',
   '    await core.run(job, {});',
   '  };',
   '  await callback(use);',
   '});',
-  'export const reassigned = core.op()(async (ctx) => {',
+  'export const reassigned = op()(async (ctx) => {',
   '  ctx = replacement as typeof ctx;',
   '  core.asResult(sub);',
   '});',
-  'export const changedUse = core.op()(async (ctx) => {',
+  'export const changedUse = op()(async (ctx) => {',
   '  ctx.use = replacement.use;',
   '  core.asResult(sub);',
   '});',
@@ -188,39 +200,27 @@ runRuleCases(
       },
       {
         name: '[no-floating-op] [FN-01] a dropped namespace run call gets an await fix',
-        code: NAMESPACE_PLAIN,
+        code: RUN,
         errors: [reportAt('floatingCall', 14, 3)],
-        output: NAMESPACE_PLAIN.replace('  void core.run(job, {});', '  void core.run(job, {});')
-          .replace('  core.settle(sub);', '  core.settle(sub);')
-          .replace('  core.asResult(sub);', '  core.asResult(sub);')
-          .replace('  core.run(job, {});', '  await core.run(job, {});'),
+        output: RUN_FIXED,
       },
       {
         name: '[no-floating-op] [FN-02] a dropped namespace settle call uses the op context',
-        code: NAMESPACE_PLAIN,
-        errors: [reportAt('floatingCall', 18, 3)],
-        output: NAMESPACE_PLAIN_FIXED.replace('  core.run(job, {});', '  core.run(job, {});')
-          .replace('  void core.run(job, {});', '  void core.run(job, {});')
-          .replace('  core.asResult(sub);', '  core.asResult(sub);')
-          .replace('  core.settle(sub);', '  await use(core.settle(sub));'),
+        code: SETTLE,
+        errors: [reportAt('floatingCall', 8, 3)],
+        output: SETTLE_FIXED,
       },
       {
         name: '[no-floating-op] [FN-03] a dropped namespace result call uses the context method',
-        code: NAMESPACE_PLAIN,
-        errors: [reportAt('floatingCall', 21, 3)],
-        output: NAMESPACE_PLAIN_FIXED.replace('  core.run(job, {});', '  core.run(job, {});')
-          .replace('  void core.run(job, {});', '  void core.run(job, {});')
-          .replace('  core.settle(sub);', '  core.settle(sub);')
-          .replace('  core.asResult(sub);', '  await ctx.use(core.asResult(sub));'),
+        code: AS_RESULT,
+        errors: [reportAt('floatingCall', 8, 3)],
+        output: AS_RESULT_FIXED,
       },
       {
         name: '[no-floating-op] [FN-04] void does not consume a dropped namespace run call',
-        code: NAMESPACE_PLAIN,
-        errors: [reportAt('floatingCall', 15, 8)],
-        output: NAMESPACE_PLAIN_FIXED.replace('  core.run(job, {});', '  core.run(job, {});')
-          .replace('  void core.run(job, {});', '  await core.run(job, {});')
-          .replace('  core.settle(sub);', '  core.settle(sub);')
-          .replace('  core.asResult(sub);', '  core.asResult(sub);'),
+        code: VOID_RUN,
+        errors: [reportAt('floatingCall', 8, 8)],
+        output: VOID_RUN_FIXED,
       },
       {
         name: '[no-floating-op] [FN-05] non-async functions and static blocks have no await fix',
