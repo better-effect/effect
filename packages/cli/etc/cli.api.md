@@ -174,11 +174,16 @@ export interface Clock {
 }
 
 // @public (undocumented)
+export type CodemodFormat = 'project' | 'none';
+
+// @public (undocumented)
 export interface CodemodOptions {
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
     readonly files: readonly string[];
+    // (undocumented)
+    readonly format?: CodemodFormat;
     // (undocumented)
     readonly maxPasses?: number;
     // (undocumented)
@@ -1555,6 +1560,8 @@ export interface UpgradeOptions {
     readonly nodeVersion?: string;
     // (undocumented)
     readonly only?: string;
+    // (undocumented)
+    readonly plan?: 'text' | 'json';
     // Warning: (ae-forgotten-export) The symbol "UpgradePolish" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)

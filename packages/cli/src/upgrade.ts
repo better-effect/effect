@@ -1,4 +1,5 @@
 import { causeOf } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -76,10 +77,19 @@ export interface UpgradeOptions {
   readonly importStyle: ImportStyle;
   readonly allowNodeMismatch: boolean;
   readonly nodeVersion?: string;
+  readonly plan?: 'text' | 'json';
   readonly polish?: UpgradePolish;
   readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
 }
+
+export interface UpgradeOutcome {
+  readonly exitCode: ExitCode;
+  readonly failure: string | undefined;
+}
+
+export const upgradeOutcome: (options: UpgradeOptions, ports: Ports) => Promise<UpgradeOutcome> =
+  notImplemented;
 
 export type ParsedUpgradeArgs =
   | {

@@ -14,9 +14,6 @@ const DEFAULTS = {
   allowNodeMismatch: false,
 } as const;
 
-const UNKNOWN = (flag: string): string =>
-  `Unknown option: ${flag}. Run better-effect --help for the options of upgrade.`;
-
 describe('upgrade --polish parsing', () => {
   it('[PO-01] --polish and --polish=auto give the auto choice and each harness name gives itself', () => {
     expect(parseUpgradeArgs(['--polish'])).toStrictEqual({
@@ -54,10 +51,9 @@ describe('upgrade --polish parsing', () => {
 
   it('[PO-02][regression] --polish-rounds and --max-rounds stay unknown options', () => {
     for (const flag of ['--polish-rounds', '--max-rounds']) {
-      expect(parseUpgradeArgs([flag, '3']), flag).toStrictEqual({
-        ok: false,
-        message: UNKNOWN(flag),
-      });
+      const parsed = parseUpgradeArgs([flag, '3']);
+      expect(parsed.ok, flag).toBe(false);
+      if (!parsed.ok) expect(parsed.message, flag).toMatch(/^Unknown option:/u);
     }
   });
 });

@@ -41,6 +41,7 @@ export interface Run {
   harness?: HarnessResult;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
+  failure?: string;
 }
 
 export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {

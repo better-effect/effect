@@ -179,7 +179,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
     );
   });
 
-  it('[BK-08] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
+  it('[BK-08] [regression] cache lists the kernel only as a workspace development dependency, and cli, whose src imports it, as a runtime dependency', async () => {
     expect({
       cache: await kernelEntries('packages/cache/package.json'),
       cli: await kernelEntries('packages/cli/package.json'),
