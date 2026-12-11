@@ -53,6 +53,7 @@ export interface PublicSignature {
   readonly parameters: readonly PublicParameter[];
   readonly returnTypeText: string;
   readonly guardedParameter: string | undefined;
+  readonly returnsNonOkResultCause: boolean;
 }
 
 export interface PublicApi {

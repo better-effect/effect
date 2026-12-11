@@ -16,7 +16,7 @@ export const bareUnknownParameterMessage = (parameter: string): string =>
   `parameter "${parameter}" is typed unknown: name it for its role (thrown, reason, defect, failure or value), or make the function a type guard (value is T)`;
 
 export const bareUnknownReturnMessage =
-  'returns unknown: return the type the caller can use or never, or take the unchecked input in a parameter named for its role (thrown, reason, defect, failure or value)';
+  'returns unknown: return the type the caller can use, or make the function a type guard (value is T), or return the error, the defect, or the abort reason of a non-ok Result';
 
 const isBare = (parameter: PublicParameter): boolean =>
   BARE_UNKNOWN_TYPES.includes(parameter.typeText);
@@ -43,7 +43,7 @@ function findingsOf(signature: PublicSignature): readonly ApiFinding[] {
   const unnamed = bare.filter(
     (parameter) => !hasRole(parameter) && parameter.name !== signature.guardedParameter,
   );
-  const unchecked = signature.returnTypeText === 'unknown' && !bare.some(hasRole);
+  const unchecked = signature.returnTypeText === 'unknown' && !signature.returnsNonOkResultCause;
   const messages = unnamed.map((parameter) => bareUnknownParameterMessage(parameter.name));
   return (unchecked ? [...messages, bareUnknownReturnMessage] : messages).map((message) =>
     findingOf(signature, message),
