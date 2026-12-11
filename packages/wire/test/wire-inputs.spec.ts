@@ -20,6 +20,7 @@ const UNIONS_NAME = 'unions.ts';
 const INFERRED_NAME = 'inferred.ts';
 const INDEXED_NAME = 'indexed.ts';
 const ERRORS_NAME = 'errors.ts';
+const MIXED_NAME = 'mixed.ts';
 const SENTENCE =
   "wire: these factories read a missing dep, a dep of the wrong type, or the reserved key 'background'";
 
@@ -163,6 +164,24 @@ const wiring = wire(eitherFailing);
 expectMutual<ErrorOf<typeof wiring>, 'unavailable'>();
 `;
 
+const MIXED_SOURCE = `import type { ErrorOf, Op } from '@better-effect/core';
+import { wire } from '../../src/index.ts';
+import type { FactoryContext, FactoryRecord } from '../../src/index.ts';
+import { expectMutual } from '../../test/support/types.ts';
+
+declare const failing: Op<number, 'unavailable'>;
+export const record: FactoryRecord = {
+  first: (_deps: never, context: FactoryContext<'first'>) => context.fail('first'),
+  second: (_deps: never, context: FactoryContext<'second'>) => context.fail('second'),
+  third: (_deps: never, context: FactoryContext<'unavailable'>) => context.use(failing),
+};
+const wiring = wire({
+  first: (_deps: object, { fail }: FactoryContext<'first'>) => fail('first'),
+  second: (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
+});
+expectMutual<ErrorOf<typeof wiring>, 'first' | 'unavailable'>();
+`;
+
 interface Diagnostic {
   readonly file: string;
   readonly line: number;
@@ -261,6 +280,7 @@ const unions = (): Compiled => compileOnce(UNIONS_NAME, UNIONS_SOURCE);
 const inferred = (): Compiled => compileOnce(INFERRED_NAME, INFERRED_SOURCE);
 const indexed = (): Compiled => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
 const errors = (): Compiled => compileOnce(ERRORS_NAME, ERRORS_SOURCE);
+const mixed = (): Compiled => compileOnce(MIXED_NAME, MIXED_SOURCE);
 
 function expectClean(compiled: Compiled): void {
   expect(compiled.diagnostics).toEqual([]);
@@ -507,6 +527,14 @@ describe('wire/wire-inputs', () => {
         remote: async (_deps: object, { use }: FactoryContext<'unavailable'>) => use(failing),
       });
       expect(failureOf(await run(wiring))).toBe('unavailable');
+    },
+    COMPILE_TIMEOUT_MS,
+  );
+
+  it(
+    '[wire-inputs:21] [regression] a record typed FactoryRecord and a map hold factories whose contexts declare different errors',
+    () => {
+      expectClean(mixed());
     },
     COMPILE_TIMEOUT_MS,
   );
