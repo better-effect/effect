@@ -89,4 +89,10 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
     join(run.reportRoot, 'upgrade.json'),
     `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
   );
+  if (run.harness === undefined) return;
+  await writeAtomic(
+    run.ports,
+    join(run.reportRoot, 'harness.json'),
+    `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
+  );
 }
