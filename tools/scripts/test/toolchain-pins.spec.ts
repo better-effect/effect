@@ -34,7 +34,7 @@ function textAt(value: unknown, ...keys: readonly string[]): string | undefined 
 }
 
 function stripped(text: string | undefined, prefix: string): string | undefined {
-  return text?.startsWith(prefix) ? text.slice(prefix.length) : text;
+  return text?.startsWith(prefix) === true ? text.slice(prefix.length) : text;
 }
 
 const fromCatalog =

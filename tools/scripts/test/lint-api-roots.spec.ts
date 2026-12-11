@@ -75,10 +75,10 @@ describe('lint-api roots and routes', () => {
       const shared = { packageName: '@better-effect/demo', file: INDEX_FILE };
       const inherited = { ...shared, name: 'Derived.constructor', kind: 'constructor', line: 1 };
       const message = { name: 'message', typeText: 'string', optional: true, rest: false };
-      const sorted = report.signatures.toSorted(
-        (left, right) =>
-          left.name.localeCompare(right.name) || left.parameters.length - right.parameters.length,
-      );
+      const sorted = report.signatures.toSorted((left, right) => {
+        const nameOrder = left.name.localeCompare(right.name);
+        return nameOrder !== 0 ? nameOrder : left.parameters.length - right.parameters.length;
+      });
       expect(sorted.map(brief)).toStrictEqual([
         { ...inherited, parameters: [message] },
         {
