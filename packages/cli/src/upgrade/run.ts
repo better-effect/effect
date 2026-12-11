@@ -35,13 +35,13 @@ export interface Run {
   readonly startedAt: number;
   readonly ran: string[];
   readonly notes: string[];
+  failure?: string;
   readonly results: ExitCode[];
   readonly changed: Set<string>;
   node: UpgradeRecord['node'];
   harness?: HarnessResult;
   polished?: PolishOutcome;
   before?: BeforeWorktree;
-  failure?: string;
 }
 
 export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {

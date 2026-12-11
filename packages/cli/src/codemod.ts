@@ -33,8 +33,6 @@ export type { CodemodWriteError, FileHintOptions } from './codemod-rules.ts';
 
 export type CodemodFormat = 'project' | 'none';
 
-export const DEFAULT_CODEMOD_FORMAT: CodemodFormat = 'project';
-
 export interface CodemodOptions {
   readonly cwd: string;
   readonly files: readonly string[];
@@ -86,7 +84,7 @@ async function tidyChanged(
   files: readonly string[],
   ports: Ports,
   fail: (file: string, cause: unknown) => void,
-): Promise<readonly string[]> {
+): Promise<FormatOutcome> {
   const tidied: string[] = [];
   for (const file of files) {
     const merge = await attempt(async () => {
@@ -97,16 +95,7 @@ async function tidyChanged(
     if (merge.kind === 'ok') tidied.push(file);
     else fail(file, causeOf(merge));
   }
-  return tidied;
-}
-
-async function formatTidied(
-  options: CodemodOptions,
-  files: readonly string[],
-  ports: Ports,
-): Promise<FormatOutcome> {
-  if ((options.format ?? DEFAULT_CODEMOD_FORMAT) === 'none') return { formatter: 'none' };
-  return formatFiles(options.cwd, files, ports);
+  return formatFiles(cwd, tidied, ports);
 }
 
 async function textOrEmpty(path: string, ports: Ports): Promise<string> {
@@ -373,10 +362,14 @@ export async function runCodemod(options: CodemodOptions, ports: Ports): Promise
     options.maxPasses ?? DEFAULT_MAX_PASSES,
   );
 
-  const tidied = await tidyChanged(cwd, [...run.changed], ports, (file, cause) => {
-    failFile(run, file, cause);
-  });
-  const { formatter, formatError } = await formatTidied(options, tidied, ports);
+  const { formatter, formatError } = await tidyChanged(
+    cwd,
+    [...run.changed],
+    ports,
+    (file, cause) => {
+      failFile(run, file, cause);
+    },
+  );
   const idempotentMarks = await readMarks(cwd, before, run.changed, ports);
 
   return {
