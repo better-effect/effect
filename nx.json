@@ -58,7 +58,7 @@
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": ["default", "^production", { "env": "FORCE_COLOR" }, { "env": "NO_COLOR" }]
     },
     "lint": {
       "cache": true,
