@@ -7,7 +7,7 @@ import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { presets, renderOxlintPreset } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
 import { rules } from '../../src/rules/index.ts';
-import { noGenericErrorRule } from '../../src/rules/no-generic-error.ts';
+import { PLATFORM_ERROR_CLASSES, noGenericErrorRule } from '../../src/rules/no-generic-error.ts';
 import { noThrowInOpRule } from '../../src/rules/no-throw-in-op.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
@@ -45,15 +45,73 @@ function accepted(scenario: string, code: string, filename: string = SAMPLE_FILE
   return { name: `[no-generic-error] ${scenario}`, code, filename };
 }
 
-function reported(scenario: string, code: string, line: number, column: number): InvalidCase {
+function reported(
+  scenario: string,
+  code: string,
+  line: number,
+  column: number,
+  filename: string = SAMPLE_FILE,
+): InvalidCase {
   return {
     name: `[no-generic-error] ${scenario}`,
     code,
-    filename: SAMPLE_FILE,
+    filename,
     errors: [reportAt('genericError', line, column)],
     output: null,
   };
 }
+
+interface ClassReport {
+  readonly line: number;
+  readonly column: number;
+  readonly name: string;
+  readonly base: string;
+}
+
+function reportedClasses(
+  scenario: string,
+  code: string,
+  found: readonly ClassReport[],
+  filename: string = SAMPLE_FILE,
+): InvalidCase {
+  return {
+    name: `[no-generic-error] ${scenario}`,
+    code,
+    filename,
+    errors: found.map(({ line, column, name, base }) =>
+      reportAt('platformErrorSubclass', line, column, { name, base }),
+    ),
+    output: null,
+  };
+}
+
+function reportedClass(
+  scenario: string,
+  code: string,
+  line: number,
+  column: number,
+  name: string,
+  base: string,
+  filename: string = SAMPLE_FILE,
+): InvalidCase {
+  return reportedClasses(scenario, code, [{ line, column, name, base }], filename);
+}
+
+const PLATFORM_BASES = [
+  'TypeError',
+  'RangeError',
+  'EvalError',
+  'ReferenceError',
+  'SyntaxError',
+  'URIError',
+  'AggregateError',
+  'DOMException',
+  'SuppressedError',
+] as const;
+
+const FAILED_CLASS = (base: string): string => `export class Failed extends ${base} {}`;
+
+const KERNEL_SCOPE_FILE = 'packages/kernel/src/scope.ts';
 
 const invalid: readonly InvalidCase[] = [
   reported(
@@ -127,9 +185,184 @@ const invalid: readonly InvalidCase[] = [
     2,
     24,
   ),
+  reportedClass(
+    'a class that extends Error is reported at the class keyword',
+    FAILED_CLASS('Error'),
+    1,
+    8,
+    'Failed',
+    'Error',
+  ),
+  ...PLATFORM_BASES.map((base) =>
+    reportedClass(
+      `a class that extends ${base} is reported`,
+      FAILED_CLASS(base),
+      1,
+      8,
+      'Failed',
+      base,
+    ),
+  ),
+  reportedClass(
+    'a class that extends globalThis.Error is reported with the base as written',
+    FAILED_CLASS('globalThis.Error'),
+    1,
+    8,
+    'Failed',
+    'globalThis.Error',
+  ),
+  reportedClass(
+    'a class that extends self.TypeError is reported with the base as written',
+    FAILED_CLASS('self.TypeError'),
+    1,
+    8,
+    'Failed',
+    'self.TypeError',
+  ),
+  reportedClass(
+    'a class expression held in a constant takes the constant name',
+    'export const Failure = class extends Error {};',
+    1,
+    24,
+    'Failure',
+    'Error',
+  ),
+  reportedClass(
+    'an unnamed default export class gets the name UnnamedError',
+    'export default class extends Error {}',
+    1,
+    16,
+    'UnnamedError',
+    'Error',
+  ),
+  reportedClass(
+    'a named default export class keeps its own name',
+    'export default class Failed extends Error {}',
+    1,
+    16,
+    'Failed',
+    'Error',
+  ),
+  reportedClass(
+    'a class expression passed as an argument gets the name UnnamedError',
+    'register(class extends RangeError {});',
+    1,
+    10,
+    'UnnamedError',
+    'RangeError',
+  ),
+  reportedClass(
+    'a class declared inside a function is reported',
+    lines('export function make() {', '  class Local extends Error {}', '  return Local;', '}'),
+    2,
+    3,
+    'Local',
+    'Error',
+  ),
+  reportedClasses(
+    'two classes in one file give two reports in source order',
+    lines('class A extends Error {}', 'class B extends TypeError {}'),
+    [
+      { line: 1, column: 1, name: 'A', base: 'Error' },
+      { line: 2, column: 1, name: 'B', base: 'TypeError' },
+    ],
+  ),
+  reportedClass(
+    'a type alias named Error does not hide the global base of a class',
+    lines('type Error = { code: string };', FAILED_CLASS('Error')),
+    2,
+    8,
+    'Failed',
+    'Error',
+  ),
+  reportedClass(
+    'a folder that only starts with packages/kernel is not exempt',
+    FAILED_CLASS('Error'),
+    1,
+    8,
+    'Failed',
+    'Error',
+    'packages/kernel-tools/src/x.ts',
+  ),
+  reported(
+    '[regression] the kernel exemption does not cover `new Error`',
+    "export const failure = new Error('x');",
+    1,
+    24,
+    KERNEL_SCOPE_FILE,
+  ),
 ];
 
 const valid: readonly ValidCase[] = [
+  accepted(
+    '[regression] valid, a NamedError base with typed fields is not a platform error class',
+    lines(
+      "import { NamedError } from '@better-effect/core';",
+      "export class NotFound extends NamedError('NotFound')<{ id: string }> {}",
+    ),
+  ),
+  accepted(
+    '[regression] valid, a class named Error declared in the file is a local base',
+    lines('class Error {}', FAILED_CLASS('Error')),
+  ),
+  accepted(
+    '[regression] valid, an imported Error is a local base',
+    lines("import { Error } from './errors.ts';", FAILED_CLASS('Error')),
+  ),
+  accepted(
+    '[regression] valid, a parameter named Error is a local base',
+    lines('export function make(Error) {', '  return class extends Error {};', '}'),
+  ),
+  accepted(
+    '[regression] valid, a local globalThis hides the platform holder',
+    lines('const globalThis = { Error: class {} };', FAILED_CLASS('globalThis.Error')),
+  ),
+  accepted(
+    '[regression] valid, a base built by a call is out of scope',
+    lines(
+      'declare const mixin: (base: typeof Error) => typeof Error;',
+      'export class Failed extends mixin(Error) {}',
+    ),
+  ),
+  accepted(
+    '[regression] valid, a base outside the platform error set',
+    lines(
+      'export class Cache extends Map {}',
+      'class Base {}',
+      'export class Failed extends Base {}',
+    ),
+  ),
+  accepted(
+    '[regression] valid, a computed member base is out of scope',
+    "export class Failed extends globalThis['Error'] {}",
+  ),
+  accepted(
+    '[regression] valid, an interface that extends Error builds no class',
+    'export interface Failed extends Error { code: string }',
+  ),
+  ...['src/user.spec.ts', 'src/user.test.ts', 'test/helpers.ts', 'src/__tests__/user.ts'].map(
+    (filename) =>
+      accepted(
+        `[regression] valid, a class that extends Error is exempt in a test file (${filename})`,
+        FAILED_CLASS('Error'),
+        filename,
+      ),
+  ),
+  accepted(
+    '[regression] valid, a class that extends Error is exempt in the kernel',
+    FAILED_CLASS('Error'),
+    KERNEL_SCOPE_FILE,
+  ),
+  accepted(
+    '[regression] valid, a class that extends TypeError is exempt in the kernel',
+    FAILED_CLASS('TypeError'),
+    KERNEL_SCOPE_FILE,
+  ),
+  accepted(
+    '[regression] valid, a class that extends Error is exempt in a nested kernel folder',
+    FAILED_CLASS('Error'),
+    'packages/kernel/src/deep/nested.ts',
+  ),
   accepted(
     'valid, the `unreachable` form of that throw',
     lines(
@@ -231,11 +464,8 @@ const valid: readonly ValidCase[] = [
       '  if (value instanceof Error) failure = value;',
       '  return failure;',
       '}',
-      'export class Bad extends Error {',
-      '  constructor() {',
-      "    super('x');",
-      '    Error.captureStackTrace(this);',
-      '  }',
+      'export function capture(target) {',
+      '  Error.captureStackTrace(target);',
       '}',
     ),
   ),
@@ -249,6 +479,64 @@ runRuleCases(
 );
 
 describe('no-generic-error beyond the case table', () => {
+  it('[no-generic-error] the message for a reported class carries the class name and the base', () => {
+    const messages = eslintMessages(
+      { 'no-generic-error': noGenericErrorRule },
+      FAILED_CLASS('TypeError'),
+      SAMPLE_FILE,
+    );
+    expect(messages.map((message) => message.message)).toStrictEqual([
+      "`class Failed extends TypeError` has no literal `name` and no typed fields, so callers cannot match it exhaustively. Fix: Replace `extends TypeError` with `extends NamedError('Failed')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`",
+    ]);
+  });
+
+  it('[no-generic-error] the rule has the ids genericError and platformErrorSubclass and no others', () => {
+    expect(Object.keys(noGenericErrorRule.meta?.messages ?? {}).toSorted()).toStrictEqual([
+      'genericError',
+      'platformErrorSubclass',
+    ]);
+  });
+
+  it('[no-generic-error] the class report has no autofix and no suggestion', () => {
+    const messages = eslintMessages(
+      { 'no-generic-error': noGenericErrorRule },
+      FAILED_CLASS('Error'),
+      SAMPLE_FILE,
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages.map((message) => message.fix)).toStrictEqual([undefined]);
+    expect(messages.map((message) => message.suggestions)).toStrictEqual([undefined]);
+    expect(noGenericErrorRule.meta?.fixable).toBeUndefined();
+    expect(noGenericErrorRule.meta?.hasSuggestions).toBeUndefined();
+  });
+
+  it('[no-generic-error] PLATFORM_ERROR_CLASSES holds exactly the ten platform error names', () => {
+    expect([...PLATFORM_ERROR_CLASSES].toSorted()).toStrictEqual([
+      'AggregateError',
+      'DOMException',
+      'Error',
+      'EvalError',
+      'RangeError',
+      'ReferenceError',
+      'SuppressedError',
+      'SyntaxError',
+      'TypeError',
+      'URIError',
+    ]);
+  });
+
+  it('[no-generic-error] [regression] `new` of a platform error class other than Error stays allowed', () => {
+    expect(
+      eslintMessages(
+        { 'no-generic-error': noGenericErrorRule },
+        lines(
+          "export const kinds = [new TypeError('x'), new AggregateError([], 'x'), new DOMException('x')];",
+        ),
+        SAMPLE_FILE,
+      ),
+    ).toStrictEqual([]);
+  });
+
   it('[no-generic-error] with `no-throw-in-op` on, the same throw gets one report from each rule', () => {
     const messages = eslintMessages(
       { 'no-generic-error': noGenericErrorRule, 'no-throw-in-op': noThrowInOpRule },
