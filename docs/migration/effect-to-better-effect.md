@@ -1264,7 +1264,7 @@ Op bodies are plain async functions (QG-11). Severity: error. Fix: Rewrite it as
 
 ### rule-no-generic-error
 
-A created error carries a name to recover by (G1, DL-122). Severity: error. Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt.
+A created error carries a name to recover by (G1, DL-122). Severity: error. Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt.
 
 ### rule-no-handle-in-op-body
 
