@@ -21,7 +21,6 @@ const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
 const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
-const EVERY_TS: readonly string[] = ['**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -32,6 +31,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
+const EVERY_TS: readonly string[] = ['**/*.ts'];
 const OUTCOME_LOSS_RULES: readonly string[] = [
   'no-unsafe-finally',
   'no-promise-executor-return',
@@ -146,7 +146,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
-  it('[BR-6] method-signature-style is off for exactly the three files of DL-384, each with its removal issue', () => {
+  it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
     const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
     expect(found).toMatchObject([
       { gate: 'root', level: 'error', options: ['property'] },
@@ -156,15 +156,10 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
         reason: 'temporary until #2286 (DL-384)',
       },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/wire/src/wire.ts'],
-        reason: 'temporary until #2400 (DL-384)',
-      },
     ]);
-    expect(found).toHaveLength(3);
+    expect(found).toHaveLength(2);
   });
+
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
     for (const id of OUTCOME_LOSS_RULES) {
       const found = rowOf(id);
