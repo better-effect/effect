@@ -23,13 +23,13 @@ describe('the cli bin entry starts through runMain', () => {
       const dir = mkdtempSync(join(tmpdir(), 'run-main-bin-'));
       try {
         mkdirSync(join(dir, REPORT_DIR, 'report.md'), { recursive: true });
-        const child = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, 'report'], {
+        const child = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, 'check'], {
           encoding: 'utf8',
           cwd: dir,
         });
         expect(child.status).toBe(ExitCode.INTERNAL);
-        expect(child.stderr).toMatch(/^better-effect: internal error:/u);
-        expect(child.stderr.match(/better-effect: internal error:/gu)).toHaveLength(1);
+        expect(child.stderr).toMatch(/^better-effect check: internal error:/u);
+        expect(child.stderr.match(/better-effect check: internal error:/gu)).toHaveLength(1);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
