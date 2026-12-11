@@ -331,6 +331,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   }
   const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
+  const buildSignal = options?.signal;
   const lingering: Promise<void>[] = [];
   let current: Build | undefined;
   let disposed = false;
@@ -360,7 +361,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   };
 
   const begin = (starter: RunContext | undefined, held: boolean): Build => {
-    const started = startBuild(factories, options?.signal, starter);
+    const started = startBuild(factories, buildSignal, starter);
     const fresh: Build = { ...started, eager: held, waiters: held ? 1 : 0 };
     current = fresh;
     lingering.push(
