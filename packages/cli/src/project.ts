@@ -31,7 +31,6 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
 const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
-const MARKDOWN_FILE = Object.freeze(/\.md$/);
 
 export async function readPackageJson(
   cwd: string,
@@ -121,7 +120,7 @@ export async function listLintableFiles(cwd: string, ports: Ports): Promise<read
 
 export async function listMarkdownFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
   const found: string[] = [];
-  await walk(cwd, '', ports, (name) => MARKDOWN_FILE.test(name), found);
+  await walk(cwd, '', ports, (name) => name.endsWith('.md'), found);
   return found;
 }
 
