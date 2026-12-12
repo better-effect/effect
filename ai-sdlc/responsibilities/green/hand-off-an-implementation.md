@@ -4,7 +4,7 @@
 
 - The change is pushed. Or an adopted PR already does what the plan says.
 - All spec cases pass. No stub is left. The preflight passes.
-- No frozen path differs from the frozen commit. The PR is within the size limit. Every finding has an answer.
+- No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Every finding has an answer.
 
 </when>
 

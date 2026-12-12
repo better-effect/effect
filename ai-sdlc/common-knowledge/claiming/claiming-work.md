@@ -4,9 +4,9 @@
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
-- The lease is 30 minutes. It starts again at each beat.
+- The lease: <fact>limits:lease</fact>
 - A beat edits the one "claim" comment with <action>tracker:edit-comment</action>. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment.
-- Beat after each step of your work, and at least every 5 minutes.
+- Beat after each step of your work, and as <fact>limits:beat</fact> says.
 - Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.
 - A <fact>tracker.markers:released</fact> marker that is newer than the <fact>tracker.markers:claim</fact> marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.

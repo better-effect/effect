@@ -19,7 +19,7 @@
 <do-not>
 
 - Do not post a new comment for a beat.
-- Do not let one process hold you longer than a beat interval.
+- Do not let one process hold you longer than <fact>limits:beat</fact>.
 - Do not delete the claim of the agent that took over.
 
 </do-not>

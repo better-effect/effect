@@ -4,4 +4,4 @@ When a written rule decides the case, post `SETTLED by <rule id>: <step>`, apply
 
 Person questions follow the same priority order as work, and their options are ranked by AI legibility first, each with an `AI:` line (`ai-sdlc/common-knowledge/questions/`).
 
-`wait:owner` is the only "someone else must act" label: a person answers, decides or merges, and a person desk posts the `ANSWER` and removes it (a removed step, a removed step). On every pass, first look for issues you worked on that are free again.
+`wait:owner` (<fact>tracker.labels:waiting-on-a-person</fact>) is the only "someone else must act" label: a person answers, decides or merges, and a person desk posts the `ANSWER` and removes it (a removed step, a removed step). On every pass, first look for issues you worked on that are free again.
