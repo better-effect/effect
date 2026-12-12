@@ -53,11 +53,14 @@ import { OpCollection } from '@better-effect/kernel';
 import { OpContext } from '@better-effect/kernel';
 import { OpSpec } from '@better-effect/kernel';
 import { panic } from '@better-effect/kernel';
+import { Policy } from '@better-effect/kernel';
+import { PolicyInfo } from '@better-effect/kernel';
 import { Recovered } from '@better-effect/kernel';
 import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
 import { Result } from '@better-effect/kernel';
 import { ResultsOf } from '@better-effect/kernel';
+import { RetryOnError } from '@better-effect/kernel';
 import { ReturnedDeps } from '@better-effect/kernel';
 import { ReturnedError } from '@better-effect/kernel';
 import { ReturnedValue } from '@better-effect/kernel';
@@ -226,6 +229,10 @@ export function orElse<A, E, R, X extends AnyOp>(op: Op<A, E, R>, handler: (erro
 
 export { panic }
 
+export { Policy }
+
+export { PolicyInfo }
+
 // @public (undocumented)
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
 
@@ -250,6 +257,8 @@ export { ResourceOptions }
 export { Result }
 
 export { ResultsOf }
+
+export { RetryOnError }
 
 export { ReturnedDeps }
 
