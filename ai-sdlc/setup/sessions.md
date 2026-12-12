@@ -14,11 +14,16 @@ The slots:
 - `worker-3`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
 - `worker-4`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
 - `worker-5`: model `grok-4.6`, vendor xAI, provider Grok, every 5 minutes.
+- `worker-6`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
+- `worker-7`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
+- `worker-8`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
+- `worker-9`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
+- `worker-10`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
 - `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
 - `polish`: model `claude-opus-5-5`, vendor Anthropic, provider Claude, every 15 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
 - `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, daily at 06:00. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
 
-- The provider OpenCode cannot bind a scheduled task to its thread. So the team has no DeepSeek slot yet.
+- To start an OpenCode slot: create its scheduled task unbound, run it once, stop that first run, and set the model of the new thread to the OpenCode model. Later runs use that thread and model.
 
 <actions>
 
