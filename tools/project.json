@@ -349,6 +349,7 @@
         "{projectRoot}/scripts/render-rules-page.ts",
         "{projectRoot}/scripts/module-state-report.ts",
         "{projectRoot}/scripts/test/no-module-state*",
+        "{projectRoot}/scripts/test/no-file-wide-disable*",
         "{projectRoot}/scripts/test/module-state-io*",
         "{projectRoot}/scripts/test/lint-host-run*",
         "{projectRoot}/scripts/test/deviations-audit*",
@@ -359,7 +360,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
         "cwd": "tools"
       }
     },
