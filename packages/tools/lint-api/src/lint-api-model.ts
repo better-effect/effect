@@ -97,7 +97,6 @@ export const API_RULES: readonly ApiRule[] = Object.freeze([
   booleanIsPrefix,
   noNegativeOption,
   noBareUnknown,
-  noBareUnknown,
   noEnum,
 ]);
 
