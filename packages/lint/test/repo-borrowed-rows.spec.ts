@@ -17,7 +17,6 @@ const FILE_WIDE = 'local/no-file-wide-disable';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
-const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
 const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
@@ -75,12 +74,12 @@ const rowOf = (id: string): RuleRow | undefined =>
   [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
 
 describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand', () => {
-  it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources and off for the kernel', () => {
+  it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates', () => {
     const found = rowOf(MODULE_STATE);
     expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
       { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
-      { gate: 'changed', level: 'off', files: KERNEL },
     ]);
     expect(found?.internal).toHaveLength(2);
   });
