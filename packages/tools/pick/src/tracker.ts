@@ -21,9 +21,9 @@ export const DONE_STATUS = 'completed';
 type Step<A> = SyncResult<A, PickError>;
 type Row = Readonly<Record<string, unknown>>;
 
-function rows(text: string): Step<readonly Row[]> {
+function rows(output: string): Step<readonly Row[]> {
   const out: Row[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of output.split('\n')) {
     if (line.trim() === '') continue;
     const parsed = parseJson(line);
     if (parsed.kind !== 'ok')

@@ -30,20 +30,19 @@ export const DEFAULT_LIMIT = 5;
 export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.freeze([
-  ['gpt-', 'OpenAI'],
-  ['claude-', 'Anthropic'],
-  ['grok-', 'xAI'],
-  ['deepseek', 'DeepSeek'],
-  ['opencode-go/deepseek', 'DeepSeek'],
+  Object.freeze(['gpt-', 'OpenAI'] as const),
+  Object.freeze(['claude-', 'Anthropic'] as const),
+  Object.freeze(['grok-', 'xAI'] as const),
+  Object.freeze(['deepseek', 'DeepSeek'] as const),
+  Object.freeze(['opencode-go/deepseek', 'DeepSeek'] as const),
 ]);
 
-const DEPENDS_PATTERN = /depends on:?\**:?([^\n·]*)/giu;
-const ISSUE_NUMBER_PATTERN = /#(\d+)/gu;
-const CLOSES_PATTERN = /^(?:closes|fixes|resolves) #(\d+)\b/imu;
-const BRANCH_PATTERN = /^issue-(\d+)$/u;
-const FIELD_PATTERN = /(\w[\w-]*)=(\S+)/gu;
-const ROUND_PATTERN = /^ROUND: (\d+)/mu;
-const WORD_PATTERN = /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u;
+const CLOSES_PATTERN: Readonly<RegExp> = Object.freeze(/^(?:closes|fixes|resolves) #(\d+)\b/imu);
+const BRANCH_PATTERN: Readonly<RegExp> = Object.freeze(/^issue-(\d+)$/u);
+const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
+const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u,
+);
 const VERDICT_PREFIX = 'VERDICT:';
 
 export interface Issue {
@@ -121,8 +120,8 @@ export function claimRef(state: string, issue: number): string {
 
 export function dependsOn(body: string): readonly number[] {
   const numbers = new Set<number>();
-  for (const line of body.matchAll(DEPENDS_PATTERN)) {
-    for (const found of (line[1] ?? '').matchAll(ISSUE_NUMBER_PATTERN)) {
+  for (const line of body.matchAll(/depends on:?\**:?([^\n·]*)/giu)) {
+    for (const found of (line[1] ?? '').matchAll(/#(\d+)/gu)) {
       numbers.add(Number(found[1]));
     }
   }
@@ -213,7 +212,7 @@ function markerOf(comment: Comment): Marker {
     ? 'VERDICT'
     : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
   const fields = new Map<string, string>();
-  for (const found of firstLine.matchAll(FIELD_PATTERN)) {
+  for (const found of firstLine.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
     fields.set(found[1] ?? '', found[2] ?? '');
   }
   const round = ROUND_PATTERN.exec(comment.body)?.[1];

@@ -31,10 +31,10 @@ export interface Outcome {
   readonly lines: readonly string[];
 }
 
-export const TRACKER: Sources = {
-  board: (repository) => loadBoard(repository, Date.now()),
+export const TRACKER: Sources = Object.freeze({
+  board: (repository: string) => loadBoard(repository, Date.now()),
   details: trackerDetails,
-};
+});
 
 function pairs(args: readonly string[]): ReadonlyMap<string, string> | undefined {
   const values = new Map<string, string>();
