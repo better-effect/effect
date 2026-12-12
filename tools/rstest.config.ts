@@ -26,6 +26,7 @@ export default defineConfig({
       '@better-effect/cache': source('cache'),
       '@better-effect/wire': source('wire'),
       '@better-effect/test': source('test'),
+      '@better-effect/tools-lint-api': source('tools/lint-api'),
     },
   },
 });

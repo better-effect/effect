@@ -1,9 +1,12 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { API_RULES } from '../lint-api-model.ts';
-import { formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
-import { booleanIsPrefix, booleanProperties } from '../lint-api/boolean-is-prefix.ts';
+import {
+  API_RULES,
+  booleanIsPrefix,
+  booleanProperties,
+  formatFinding,
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';

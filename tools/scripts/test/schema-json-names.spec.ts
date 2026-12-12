@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
-import { readExceptions } from '../lint-api-casing-allow.ts';
+import { readExceptions } from '@better-effect/tools-lint-api';
 import { valueOf } from './support/api-map-results.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
