@@ -1,0 +1,57 @@
+{
+  "aliases": { "otel": "opentelemetry" },
+  "recipePattern": "[Rr]ecipe|airlocks/|R-\\d\\d",
+  "families": {
+    "StackCapture": "core",
+    "Record": "core",
+    "HttpCompression": "recipes",
+    "HttpMiddleware": "recipes",
+    "VariantSchema": "schema"
+  },
+  "packages": {
+    "core": {
+      "default": 537,
+      "topics": [
+        {
+          "owner": 543,
+          "pattern": "#(scope|resource|shield|provide)\\b|scope /|s\\.spawn|dispos|Scope#|Fiber|Resource|AsyncLocalStorage"
+        },
+        {
+          "owner": 542,
+          "pattern": "#(all|allSettled|race|any|timeout|settle|timed)\\b|race,|concurren|Deferred|Latch|Semaphore"
+        },
+        {
+          "owner": 544,
+          "pattern": "Tagged|result|wire|interop|toWire|Exit|Cause|Redacted|Formatter"
+        }
+      ]
+    },
+    "recipes": {
+      "default": 578,
+      "topics": [
+        { "owner": 575, "pattern": "R-0[1-5]\\b|SQL|toDbFailure|transaction|Kysely" },
+        {
+          "owner": 576,
+          "pattern": "R-06\\b|R-1[2-4]\\b|oRPC|HTTP|fetch|compress|decompress|cookie|proxy|problem|opRoute|opHandler|clientOps|Multipart|OpenApi|Headers|UrlParams"
+        },
+        {
+          "owner": 577,
+          "pattern": "R-0[78]\\b|R-1[89]\\b|\\bAI\\b|MCP|Mcp|LanguageModel|Tool|Embedding|Prompt"
+        },
+        {
+          "owner": 580,
+          "pattern": "R-09|R-15|file-system|FileSystem|process-main|listenUrl|Workers|worker pool|tinypool"
+        }
+      ]
+    },
+    "schedule": { "default": 547 },
+    "cache": { "default": 538 },
+    "wire": { "default": 548 },
+    "test": { "default": 549 },
+    "sync": { "default": 552 },
+    "stream": { "default": 553 },
+    "opentelemetry": { "default": 554 },
+    "config": { "default": 555 },
+    "schema": { "default": 550 }
+  }
+}
