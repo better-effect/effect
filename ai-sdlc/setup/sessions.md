@@ -2,9 +2,10 @@
 
 - The session tool is T3 Code.
 - A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
-- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread and starts a fresh session each time. Their ids live only in the session tool, never in the repository.
+- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread. A Claude or Grok slot starts a fresh session each time. A Codex slot keeps its session, because a Codex turn often ends after a few minutes: each run continues where the last one stopped. Their ids live only in the session tool, never in the repository.
 - The main clone is not updated by itself. So each prompt starts with `git fetch origin && git checkout --detach origin/main`.
 - The brief of a worker: "First run: git fetch origin && git checkout --detach origin/main. Then: you are worker <agent id>, model <model id>. Read AGENTS.md again from the disk. Work unattended."
+- The brief of a Codex worker: "You are worker <agent id>, model <model id>. Continue your work from the step where you stopped. Do not start over and do not repeat steps that are done. When you hold no item and your last item ended with a trace note, start the next one: git fetch origin && git checkout --detach origin/main, read AGENTS.md again from the disk, and work unattended."
 
 The slots:
 

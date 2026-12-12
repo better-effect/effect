@@ -2,7 +2,7 @@
 
 <when>
 
-- Your work on the item ended, or you are blocked, or you stop.
+- Your work on the item ended, or you are blocked.
 
 </when>
 
@@ -18,6 +18,7 @@
 <do-not>
 
 - Do not delete the work branch.
+- Do not release a claim only because your run ends. Keep the claim. The next run of your slot continues the item.
 
 </do-not>
 
