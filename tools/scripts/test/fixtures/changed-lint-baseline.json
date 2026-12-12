@@ -5,8 +5,8 @@
       "digest": "9e00fb501522d0111e49c7170058d3e6423daf43a6e9c78b14f9cbdd939effb6"
     },
     "packages/kernel/src/airlock.ts": {
-      "count": 105,
-      "digest": "76b4d9d7feb11976d97087fb2148084deb568cd43a2c39ce5213e489ed80a6d7"
+      "count": 106,
+      "digest": "965d7222d284e340ed188a31de03f9938443986614cd32112db401eb4cb2d0b8"
     },
     "packages/cli/src/index.ts": {
       "count": 105,
@@ -45,8 +45,8 @@
       "digest": "99c40ac17cf53181a867895cf6ada514133a96d89834a55d724ded99ba3fffde"
     },
     "packages/kernel/src/fake-clock.ts": {
-      "count": 105,
-      "digest": "76b4d9d7feb11976d97087fb2148084deb568cd43a2c39ce5213e489ed80a6d7"
+      "count": 106,
+      "digest": "965d7222d284e340ed188a31de03f9938443986614cd32112db401eb4cb2d0b8"
     }
   },
   "listed": {
