@@ -5,4 +5,5 @@
 - When a verdict on the item already holds that number, use the highest round on the item plus one. A round number is never used twice.
 - For RED review, count only the verdicts after the newest <fact>tracker.markers:plan-ready</fact> marker.
 - The round of a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker is the count of the earlier markers of the same kind on the item, plus one. A plan gap does not start this count again.
+- Count the markers, not the round numbers in them. Earlier markers can hold wrong numbers. When a marker of the same kind already holds your number, use the highest round of that kind plus one.
 - The round in a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker does not change this count.
