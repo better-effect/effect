@@ -10,7 +10,7 @@
 
 - Post one "polish" marker on the polish issue. When no polish issue is open, file one.
 - Give the time of the newest trace that you read, the counts of each mark, and each finding with its mark.
-- Release your claim.
+- Release your claim, and remove your worktree.
 
 </do>
 
@@ -32,5 +32,6 @@
 - `ai-sdlc/common-knowledge/tracing/polish.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/worktree.md`
 
 </knowledge>
