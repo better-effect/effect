@@ -17,6 +17,7 @@
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
 - `changed-lint`: `pnpm nx run tools:changed-lint`
 - `format-check`: `pnpm nx run tools:format-check`
+- `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
 - When checking files allowed by an approved `red-files` block, also set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` from that pull request.
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
@@ -26,6 +27,7 @@
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
+- When a pre-push hook fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Do not skip the hook.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
 - `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static` It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
 - `view-package`: `npm view <package>`
