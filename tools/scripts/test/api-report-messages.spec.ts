@@ -22,14 +22,14 @@ useApiReportSandbox();
 describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
   it('[AR-06] a forgotten export is written into the report and does not fail (valid)', async () => {
     const root = await reported(
-      'interface Hidden { readonly id: string }\nexport declare function load(): Hidden;\nexport {};\n',
+      'interface Hidden { readonly id: string }\n/** Load. */\nexport declare function load(): Hidden;\nexport {};\n',
     );
     expect((await reportOf(root, 'demo', 'check')).status).toBe('unchanged');
     expect(read(root, REPORT).split('\n')).toContain(FORGOTTEN);
   });
 
   it('[AR-06] a declaration API Extractor stops on fails (invalid)', async () => {
-    const root = fixture('export declare const broken: Missing;\n');
+    const root = fixture('/** Broken. */\nexport declare const broken: Missing;\n');
     expect((await reportOf(root, 'demo', 'check')).status).toBe('failed');
     const run = command(root);
     const stopped = run.output
@@ -55,7 +55,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it('[AR-07] another package is an external import read from its published declarations (valid)', async () => {
     const root = fixture(
-      "import type { Base } from '@better-effect/base';\nexport declare function base(): Base;\n",
+      "import type { Base } from '@better-effect/base';\n/** Base. */\nexport declare function base(): Base;\n",
       {
         'packages/base/package.json': JSON.stringify({
           name: '@better-effect/base',
@@ -81,7 +81,7 @@ describe('api-report: messages', { timeout: CHECK_TIMEOUT_MS }, () => {
 
   it("[AR-08] a dependency's non-declaration type file does not fail the check (valid)", async () => {
     const root = fixture(
-      "import type { Host } from 'fake-host';\nexport declare function host(): Host;\n",
+      "import type { Host } from 'fake-host';\n/** Host. */\nexport declare function host(): Host;\n",
       {
         'packages/demo/node_modules/fake-host/package.json': JSON.stringify({
           name: 'fake-host',

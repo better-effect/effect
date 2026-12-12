@@ -1,8 +1,9 @@
-import { airlock, run } from '@better-effect/core';
+import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { Extractor } from '@microsoft/api-extractor';
 import type { ExtractorConfig, ExtractorMessage, ExtractorResult } from '@microsoft/api-extractor';
 import { ApiReportUsageError } from '../api-report-error.ts';
+import { readText } from './script-io.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 const NEWLINE = /\r?\n/;
@@ -32,4 +33,20 @@ export async function invokeExtractor(
       }),
     ),
   );
+}
+
+export async function readDeclarations(
+  files: readonly string[],
+): Promise<Result<ReadonlyMap<string, string>, ApiReportUsageError>> {
+  const reads = await Promise.all(
+    [...new Set(files)].map(async (file) => ({ file, read: await readText(file, file) })),
+  );
+  const texts = new Map<string, string>();
+  for (const { file, read } of reads) {
+    if (read.kind === 'failure')
+      return err(new ApiReportUsageError({ message: read.error.message }));
+    if (read.kind !== 'ok') return read;
+    texts.set(file, read.value);
+  }
+  return ok(texts);
 }
