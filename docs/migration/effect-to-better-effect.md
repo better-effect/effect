@@ -433,7 +433,6 @@ The built rules of the preset migrate-from-effect.
 | `no-suspicious-duration` | A number under 50 is passed as milliseconds, which is almost always seconds<br>The number reads as seconds<br>The number is meant in milliseconds | Write the value in ms, for example `30_000`<br>Replace it with the value in milliseconds, for example `30_000`<br>Add the unit comment `/* ms */` right after the number | warn | recommended, strict, migrate-from-effect |
 | `no-throw-in-op` | A `throw` inside an op body turns an expected failure into a defect, so `recover` and `retryOnError` never see it<br>The failure is thrown, not returned<br>The failure is thrown, not returned, and its class is not among the errors the op declares<br>A thrown `Error` marks a branch that cannot happen | Return it with `return fail(new X(...))` for an expected failure; for a branch that cannot happen call `unreachable()`<br>Return the failure with `return fail(...)`<br>Return it with `return fail(new X(...))` and add the class to the `errors` of the op spec<br>Call `return unreachable(...)` to end it as a defect on purpose | error | recommended, strict, migrate-from-effect |
 | `no-throwing-parse` | `v.parse` throws, so bad input becomes a defect<br>A typed `ParseError` replaces the thrown library error | Use `await use(decode(schema)(input))` to get a typed `ParseError`<br>Use `await use(decode(schema)(input))` | warn | recommended, strict, migrate-from-effect |
-| `no-traced-single-op` | `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice | remove `withSpan`; the op name already gives you a span | warn | recommended, strict, migrate-from-effect |
 | `no-unannotated-factory` | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain<br>The map has no type that anchors inference of its factories | Add `satisfies Factories<AppDeps>` to the map<br>Add `satisfies Factories<AppDeps>` after the map | error | recommended, strict, migrate-from-effect |
 | `no-unbounded-repeat` | `repeat` has no `times` and no `until`, so only the signal can end it | Add `times` to the repeat options | warn | recommended, strict, migrate-from-effect |
 | `no-undeclared-use` | use: error not declared: {{name}}<br>use: dep not declared: {{name}} | declare it in the `errors` of the op's spec<br>declare it in the `deps` of the op's spec | error | recommended, strict, migrate-from-effect, typed |
@@ -1365,10 +1364,6 @@ A throw in an op body is returned with `fail`, or ended with `unreachable()` (G1
 ### rule-no-throwing-parse
 
 Bad input is a typed failure (G1). Severity: warn. Fix: Use `await use(decode(schema)(input))` to get a typed `ParseError`.
-
-### rule-no-traced-single-op
-
-A named op is traced once, by its own span (DL-68, DL-232). Severity: warn (error in strict and migrate-from-effect). When the span name is computed by a call, the rule reports without a fix. Fix: remove `withSpan`; the op name already gives you a span.
 
 ### rule-no-unannotated-factory
 

@@ -54,7 +54,6 @@
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
-    "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
     "no-empty": [
       "error",

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 109 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 108 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -949,13 +949,6 @@ Severity: error. Autofix: none. Presets: none.
 
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
-
-## no-traced-single-op
-
-Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
-  - Fix: remove `withSpan`; the op name already gives you a span
 
 ## no-unannotated-factory
 

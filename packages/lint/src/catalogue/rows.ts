@@ -1621,24 +1621,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-traced-single-op',
-      goal: 'A named op is traced once, by its own span (DL-68, DL-232)',
-      severity: 'warn',
-      needs: 'syntax',
-      fix: 'fix',
-      letter: 'R',
-      docRow: 'lint-and-tooling-plan §3.2d #61',
-      messages: {
-        tracedSingleOp: [
-          '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
-          'remove `withSpan`; the op name already gives you a span',
-        ],
-      },
-      status: 'built',
-    }),
-  ),
-  Object.freeze(
-    plan({
       id: 'no-unused-deps',
       goal: 'An op declares only the deps its body reads (G2, G8 EA-07)',
       severity: 'warn',

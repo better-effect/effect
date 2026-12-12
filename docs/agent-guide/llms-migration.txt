@@ -78,7 +78,6 @@ Rules of the migrate-from-effect preset:
 - no-suspicious-duration
 - no-throw-in-op
 - no-throwing-parse
-- no-traced-single-op
 - no-unannotated-factory
 - no-unbounded-repeat
 - no-undeclared-use

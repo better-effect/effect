@@ -70,7 +70,6 @@ import { noTagOnDataRule } from './no-tag-on-data.ts';
 import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
-import { noTracedSingleOpRule } from './no-traced-single-op.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
 import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
@@ -162,7 +161,6 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
-  'no-traced-single-op': noTracedSingleOpRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,
   'no-unbounded-capacity': noUnboundedCapacityRule,
   'no-unbounded-repeat': noUnboundedRepeatRule,
