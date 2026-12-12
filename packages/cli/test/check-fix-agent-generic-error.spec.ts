@@ -34,10 +34,11 @@ async function gitProject(files: Readonly<Record<string, string>>): Promise<stri
     ...files,
   });
   git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'add', '--', '.');
-  const identity = ['user.name=Fixture', 'user.email=fixture@example.invalid'];
-  const config = [...identity, 'commit.gpgsign=false'].flatMap((entry) => ['-c', entry]);
-  git(dir, ...config, 'commit', '-q', '-m', 'base');
+  git(dir, 'config', 'user.name', 'fixture');
+  git(dir, 'config', 'user.email', 'fixture@example.com');
+  git(dir, 'config', 'commit.gpgsign', 'false');
+  git(dir, 'add', '--all');
+  git(dir, 'commit', '-q', '-m', 'base');
   return dir;
 }
 
