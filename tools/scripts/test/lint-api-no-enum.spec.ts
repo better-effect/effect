@@ -3,7 +3,7 @@ import { ok } from 'node:assert/strict';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding } from '../lint-api.ts';
-import { noEnum } from '../lint-api/no-enum.ts';
+import { noEnum } from '../lint-api-no-enum.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';

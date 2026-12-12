@@ -1,5 +1,5 @@
 import { notImplemented } from '@better-effect/kernel';
-import type { ApiRule } from '../lint-api.ts';
+import type { ApiRule } from './lint-api.ts';
 
 export const NO_ENUM_RULE = 'no-enum';
 
