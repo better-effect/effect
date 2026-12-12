@@ -88,11 +88,13 @@ describe('pick', () => {
     ]);
   });
 
-  it('[PK-02] skips an issue that waits on a person or is in a state the worker does not take', () => {
+  it('[PK-02] skips an issue that waits on a person, is a polish, tracking or epic issue, or is in a state the worker does not take', () => {
     const issues = [
       issue(1, ['stage:plan', 'wait:owner']),
       issue(2, ['stage:green']),
       issue(3, ['stage:plan']),
+      issue(4, ['stage:plan', 'kind:process-polish']),
+      issue(5, ['stage:plan', 'epic']),
     ];
     const planner: Worker = { ...LUNA, states: ['plan'] };
     expect(numbers(choose(board(issues), planner, details()))).toStrictEqual([3]);

@@ -18,6 +18,11 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
 export const PICKED_BY_PREFIX = 'picked-by:';
+export const SKIPPED_KINDS: readonly string[] = Object.freeze([
+  'kind:process-polish',
+  'kind:tracking',
+  'epic',
+]);
 export const PRIORITY_ORDER: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
@@ -187,6 +192,7 @@ function takes(issue: Issue, state: string | undefined, worker: Worker): state i
     state !== undefined &&
     worker.states.includes(state) &&
     !issue.labels.includes(WAIT_LABEL) &&
+    !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
     !issue.labels.includes(`${PICKED_BY_PREFIX}${worker.vendor}`)
   );
 }

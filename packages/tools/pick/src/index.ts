@@ -14,6 +14,7 @@ export {
   STALE_HINT,
   PRIORITY_ORDER,
   REVIEW_STATES,
+  SKIPPED_KINDS,
   vendorOf,
   WORK_STATES,
 } from './model.ts';
