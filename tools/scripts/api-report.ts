@@ -6,7 +6,9 @@ import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
-import { invokeExtractor } from './airlocks/api-report-io.ts';
+import { invokeExtractor, readDeclarations } from './airlocks/api-report-io.ts';
+import { UNDOCUMENTED_MESSAGE_ID, docOutcome, undocumentedExports } from './api-report-docs.ts';
+import type { UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   API_REPORT_FOLDER,
@@ -25,7 +27,7 @@ import {
 } from './api-report-settings.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag', 'ae-undocumented'];
+export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag'];
 
 export const REPORTED_MESSAGES: readonly string[] = ['ae-forgotten-export'];
 
@@ -215,16 +217,40 @@ function describeMessage(root: string, message: ExtractorMessage): string {
   return `${where}${message.messageId} ${message.text}`;
 }
 
+function undocumentedOf(message: ExtractorMessage): UndocumentedMessage | undefined {
+  const { sourceFilePath: file, sourceFileLine: line, sourceFileColumn: column } = message;
+  if (file === undefined || line === undefined || column === undefined) return undefined;
+  return { file, line, column, text: message.text };
+}
+
+async function docFailures(
+  subject: Subject,
+  messages: readonly UndocumentedMessage[],
+): Promise<readonly string[]> {
+  const declarations = await readDeclarations(messages.map((message) => message.file));
+  if (declarations.kind === 'failure') return [declarations.error.message];
+  if (declarations.kind !== 'ok') return panic(causeOf(declarations));
+  return docOutcome(
+    subject.project,
+    undocumentedExports(messages, declarations.value, subject.root),
+  );
+}
+
 async function analyse(subject: Subject): Promise<Analysis> {
   const projectRoot = projectRootOf(subject.root, subject.project);
   const tempFolder = path.join(projectRoot, API_REPORT_TEMP_FOLDER);
   const tempReport = path.join(tempFolder, path.basename(subject.reportPath));
   rmSync(tempReport, { force: true });
   const failures: string[] = [];
+  const undocumented: UndocumentedMessage[] = [];
   const invoked = await invokeExtractor(
     () => extractorConfig(subject, tempReport),
     (message) => {
-      if (failsCheck(message)) {
+      const gap =
+        message.messageId === UNDOCUMENTED_MESSAGE_ID ? undocumentedOf(message) : undefined;
+      if (gap !== undefined) {
+        undocumented.push(gap);
+      } else if (failsCheck(message)) {
         failures.push(describeMessage(subject.root, message));
       }
     },
@@ -234,6 +260,7 @@ async function analyse(subject: Subject): Promise<Analysis> {
   } else if (invoked.kind !== 'ok') {
     return panic(causeOf(invoked));
   }
+  failures.push(...(await docFailures(subject, undocumented)));
   return { tempReport, failures };
 }
 
