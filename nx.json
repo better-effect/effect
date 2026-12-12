@@ -94,6 +94,7 @@
         "{workspaceRoot}/packages/kernel/package.json",
         "{workspaceRoot}/packages/kernel/src/**/*",
         "{workspaceRoot}/tools/scripts/api-report.ts",
+        "{workspaceRoot}/tools/scripts/api-report-docs.ts",
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
