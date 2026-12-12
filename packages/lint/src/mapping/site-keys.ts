@@ -5,7 +5,7 @@ import type { RuleId } from '../mapping.ts';
  * annotation or a clock layer, not on `Module.member`). Keyed by `<rule>/<messageId>`; a rule message whose site key
  * can be read from the source text needs no entry here. Every value is the key of a MAPPING row.
  */
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
+export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
   'migrate-gen/autoOpContext': 'Effect.gen',
@@ -56,7 +56,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = {
   'migrate-schema/autoFilterCheckThrows': 'Checks.canThrow',
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
   // end of the T-1505 block
-};
+});
 
 /**
  * Message ids whose key is read from MESSAGE_KEYS even where the report sits on `Module.member` text that names another
