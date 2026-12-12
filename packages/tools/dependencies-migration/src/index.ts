@@ -1,4 +1,4 @@
-export { COLOR_VARIABLES, gh, GH_OUTPUT_LIMIT, MigrationError, pause } from './airlocks/gh.ts';
+export { pause } from './airlocks/gh.ts';
 export {
   DEFAULT_REPOSITORY,
   EXIT_FAILURE,

@@ -2,7 +2,8 @@ import { causeOf, err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { gh, MigrationError, pause } from './airlocks/gh.ts';
+import { gh, PickError } from '@better-effect/tools-pick';
+import { pause } from './airlocks/gh.ts';
 import type { Link, OpenIssue } from './migration.ts';
 
 export const PAGE = 'per_page=100';
@@ -14,7 +15,7 @@ export const RATE_LIMIT_WAIT = 60;
 export const POST_WAIT = 1;
 export const POST_TRIES = 3;
 
-type Step<A> = SyncResult<A, MigrationError>;
+type Step<A> = SyncResult<A, PickError>;
 
 function lines(output: string): readonly string[] {
   return output.split('\n').filter((line) => line.trim() !== '');
@@ -33,7 +34,7 @@ export function openIssues(repository: string): Step<readonly OpenIssue[]> {
   for (const line of lines(out.value)) {
     const parsed = parseJson(line);
     if (parsed.kind !== 'ok')
-      return err(new MigrationError({ message: `unreadable gh output: ${line}` }));
+      return err(new PickError({ message: `unreadable gh output: ${line}` }));
     const row = parsed.value;
     if (!isRecord(row)) continue;
     const number = row['number'];
@@ -61,7 +62,7 @@ export function issueId(repository: string, issue: number): Step<string> {
 }
 
 export function addLink(repository: string, link: Link, id: string): Step<string> {
-  let last: Step<string> = err(new MigrationError({ message: 'not tried' }));
+  let last: Step<string> = err(new PickError({ message: 'not tried' }));
   for (let attempt = 0; attempt < POST_TRIES; attempt += 1) {
     last = gh([
       'api',

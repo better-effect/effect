@@ -84,10 +84,3 @@ export function run(args: readonly string[]): Outcome {
   const failed = result.length > 1;
   return { code: failed ? EXIT_FAILURE : EXIT_PASS, lines: [...head, ...result] };
 }
-
-export function main(args: readonly string[]): number {
-  const outcome = run(args);
-  const print = outcome.code === EXIT_PASS ? console.log : console.error;
-  print(outcome.lines.join('\n'));
-  return outcome.code;
-}

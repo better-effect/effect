@@ -555,6 +555,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
 
   packages/tools/global-changes:
     dependencies:
