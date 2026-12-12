@@ -13,7 +13,11 @@ import {
   returning,
   spy,
   throwNow,
+  untilAborted,
 } from '../../kernel/test/support/ops.ts';
+import { ResourceOutsideOp } from '../../kernel/src/resource-outside-op.ts';
+import { landing, rejectionOf, resolutionOf } from '../../kernel/test/support/landing.ts';
+import type { Landing } from '../../kernel/test/support/landing.ts';
 import { resource } from '../src/resource.ts';
 import { shield } from '../src/shield.ts';
 import {
@@ -25,7 +29,7 @@ import {
   usingBlock,
   withGates,
 } from './support/resource.ts';
-import type { Handle } from './support/resource.ts';
+import type { Ctx, Handle } from './support/resource.ts';
 
 describe('core/resource', () => {
   it(
@@ -245,4 +249,105 @@ describe('core/resource', () => {
     },
     SPEC_TIMEOUT_MS,
   );
+
+  it(
+    '[DL-260] an acquisition in flight when its op ends is released at once and its use rejects with ResourceOutsideOp',
+    async () => {
+      await withGates(['open'], async (gates) => {
+        const log: string[] = [];
+        const acquired = handleOf('late');
+        const acquiring = op('acquiring')(async () => {
+          await gates['open']?.promise;
+          return acquired;
+        });
+        const release = spy((value: Handle): undefined => {
+          log.push(`release:${value.id}`);
+          return undefined;
+        });
+        const landings: Promise<Landing>[] = [];
+        const block = op('block')(async (ctx) => {
+          landings.push(
+            landing(ctx.use(resource(acquiring, release.fn)), () => log.push('settled')),
+          );
+          return await Promise.resolve('done');
+        });
+        expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+        expect(release.calls).toHaveLength(0);
+        gates['open']?.resolve(undefined);
+        const seen = await landings[0];
+        expect(release.calls).toStrictEqual([[acquired]]);
+        expect(rejectionOf(seen)).toBeInstanceOf(ResourceOutsideOp);
+        expect(resolutionOf(seen)).toBeUndefined();
+        expect(log).toStrictEqual(['release:late', 'settled']);
+      });
+    },
+    SPEC_TIMEOUT_MS,
+  );
+
+  it(
+    '[DL-260] the same with a release that throws X: the pending use rejects with X',
+    async () => {
+      await withGates(['open'], async (gates) => {
+        const thrown = new Error('release-x');
+        const acquiring = op('acquiring')(async () => {
+          await gates['open']?.promise;
+          return handleOf('late');
+        });
+        const landings: Promise<Landing>[] = [];
+        const block = op('block')(async (ctx) => {
+          landings.push(landing(ctx.use(resource(acquiring, () => throwNow(thrown)))));
+          return await Promise.resolve('done');
+        });
+        expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+        gates['open']?.resolve(undefined);
+        expect(rejectionOf(await landings[0])).toBe(thrown);
+      });
+    },
+    SPEC_TIMEOUT_MS,
+  );
+
+  it(
+    '[DL-260] [regression] an op aborted while the acquisition waits: the late value is released and the pending use rejects with the abort reason',
+    async () => {
+      await withGates(['open'], async (gates) => {
+        const controller = abortController();
+        const acquired = handleOf('late');
+        const acquiring = op('acquiring')(async () => {
+          await gates['open']?.promise;
+          return acquired;
+        });
+        const release = recordingRelease();
+        const landings: Promise<Landing>[] = [];
+        const block = op('block')(async (ctx) => {
+          landings.push(landing(ctx.use(resource(acquiring, release.fn))));
+          return await untilAborted(ctx.signal);
+        });
+        const { pending } = await started(block, { signal: controller.signal });
+        controller.abort('halt');
+        const outcome = await pending;
+        expect(outcome.kind).toBe('aborted');
+        gates['open']?.resolve(undefined);
+        const seen = await landings[0];
+        expect(release.calls).toStrictEqual([[acquired]]);
+        expect(rejectionOf(seen)).toBe('halt');
+      });
+    },
+    SPEC_TIMEOUT_MS,
+  );
+
+  it('[DL-260] a use kept after its op settled rejects with ResourceOutsideOp and never opens', async () => {
+    const acquire = spy(() => handleOf('db'));
+    const acquiring = op('acquiring')(async () => await Promise.resolve(acquire.fn()));
+    const kept: { ctx?: Ctx } = {};
+    const block = op('block')(async (ctx) => {
+      kept.ctx = ctx;
+      return await Promise.resolve('done');
+    });
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+    const late = kept.ctx?.use(resource(acquiring, () => undefined));
+    expect(rejectionOf(await landing(late ?? Promise.resolve('missing')))).toBeInstanceOf(
+      ResourceOutsideOp,
+    );
+    expect(acquire.calls).toHaveLength(0);
+  });
 });

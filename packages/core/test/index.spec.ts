@@ -36,7 +36,7 @@ const SCRATCH_PROJECT: ScratchProject = {
   baseConfigPath: join(REPOSITORY_DIR, 'tsconfig.base.json'),
   tscPath: join(REPOSITORY_DIR, 'node_modules', 'typescript', 'lib', 'tsc.js'),
 };
-const ENTRY_NAME_COUNT = 49;
+const ENTRY_NAME_COUNT = 51;
 
 const CONSTANT_TYPES: ReadonlyMap<string, string> = new Map([
   ['AIRLOCK_RETRY_BASE', 'number'],
@@ -119,6 +119,8 @@ const WAVE_A_NAMES = [
   'DEFAULT_SIGNAL',
   'DEFAULT_SIGNALS',
   'NamedError',
+  'ResourceOutsideOp',
+  'ThenableResource',
   'TimeoutLimitError',
   'airlock',
   'airlockSync',
@@ -158,7 +160,7 @@ function moduleUrl(path: string): string {
 }
 
 describe('core/index', () => {
-  it('[new] the entry exports exactly the 49 runtime names', async () => {
+  it('[new] [regression] the entry exports exactly the 51 runtime names', async () => {
     const keys = Object.keys(await entryNamespace()).toSorted();
     expect(keys).toStrictEqual([...WAVE_A_NAMES].toSorted());
     expect(keys).toHaveLength(ENTRY_NAME_COUNT);
@@ -259,7 +261,6 @@ describe('core/index', () => {
       'Clock',
       'RunContext',
       'OpContext',
-      'Resource',
       'Airlock',
       'SleepOptions',
       'ScopeOptions',
@@ -292,7 +293,7 @@ describe('core/index', () => {
     for (const name of WAVE_A_NAMES) expect(text).toContain(name);
   });
 
-  it('[new] importing the entry has no side effects', () => {
+  it('[new] [regression] importing the entry has no side effects', () => {
     const child = runNode(['--input-type=module', '-e', `await import(${moduleUrl(ENTRY_PATH)});`]);
     expect(child.stdout).toBe('');
     expect(child.stderr).toBe('');

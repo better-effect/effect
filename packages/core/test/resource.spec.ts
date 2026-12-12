@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import type { Result } from '../../kernel/src/result.ts';
+import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import {
   defectOf,
@@ -13,6 +14,9 @@ import {
   throwing,
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
+import { RESOURCE_OUTSIDE_OP_MESSAGE } from '../../kernel/src/internal/index.ts';
+import { ResourceOutsideOp } from '../../kernel/src/resource-outside-op.ts';
+import { all } from '../src/all.ts';
 import { resource } from '../src/resource.ts';
 import {
   SPEC_TIMEOUT_MS,
@@ -20,6 +24,7 @@ import {
   recordingRelease,
   started,
   usingBlock,
+  withGates,
 } from './support/resource.ts';
 import type { Ctx, Handle } from './support/resource.ts';
 
@@ -133,18 +138,109 @@ describe('core/resource', () => {
     );
   }
 
-  it('[B-Effect-coreconc01-77] the resource exposes .value and is an async disposable', async () => {
+  it('[DL-140] use gives back the acquired value itself, with no value member and no dispose member', async () => {
     const acquired = handleOf('db');
-    const seen: { value?: Handle; dispose?: string } = {};
+    const release = recordingRelease();
+    const seen: { held?: Handle; releasedAtUse?: number } = {};
     const block = op('block')(async (ctx) => {
-      const held = await ctx.use(resource(returning(acquired), () => undefined));
-      seen.value = held.value;
-      seen.dispose = typeof held[Symbol.asyncDispose];
-      await held[Symbol.asyncDispose]();
+      const held = await ctx.use(resource(returning(acquired), release.fn));
+      seen.held = held;
+      seen.releasedAtUse = release.calls.length;
     });
     expect((await run(block)).kind).toBe('ok');
-    expect(seen.value).toBe(acquired);
-    expect(seen.dispose).toBe('function');
+    expect(seen.held).toBe(acquired);
+    expect(Object.keys(seen.held ?? {})).toStrictEqual(['id']);
+    expect(seen.releasedAtUse).toBe(0);
+  });
+
+  it(
+    '[DL-140] the release waits for the end of the op body and the op settles only after it',
+    async () => {
+      await withGates(['body'], async (gates) => {
+        const release = recordingRelease();
+        const acquired = handleOf('db');
+        const block = op('block')(async (ctx) => {
+          await ctx.use(resource(returning(acquired), release.fn));
+          await gates['body']?.promise;
+          return 'done';
+        });
+        const { pending, probe } = await started(block);
+        expect(release.calls).toHaveLength(0);
+        gates['body']?.resolve(undefined);
+        const outcome = await pending;
+        expect(probe.isDone()).toBe(true);
+        expect(release.calls).toStrictEqual([[acquired]]);
+        expect(outcome).toStrictEqual({ kind: 'ok', value: 'done' });
+      });
+    },
+    SPEC_TIMEOUT_MS,
+  );
+
+  it('[DL-140] a resource taken inside a child op is released when the child ends, before the parent goes on', async () => {
+    const log: string[] = [];
+    const child = op('child')(async (ctx) => {
+      await ctx.use(
+        resource(returning(handleOf('c')), () => {
+          log.push('child:release');
+        }),
+      );
+    });
+    const parent = op('parent')(async (ctx) => {
+      await ctx.use(child);
+      log.push('parent:after');
+    });
+    expect((await run(parent)).kind).toBe('ok');
+    expect(log).toStrictEqual(['child:release', 'parent:after']);
+  });
+
+  it('[DL-140] resources taken through all are released with the op, last acquired first', async () => {
+    const log: string[] = [];
+    const make = (label: string): Op<Handle, unknown> =>
+      resource(returning(handleOf(label)), () => {
+        log.push(`${label}:release`);
+      });
+    const block = op<{ errors: unknown }>('block')(async (ctx) => {
+      const held = await ctx.use(all([make('a'), make('b')], { concurrency: 1 }));
+      log.push('body:end');
+      return held.map((entry) => entry.id);
+    });
+    expect(await run(block)).toStrictEqual({ kind: 'ok', value: ['a', 'b'] });
+    expect(log).toStrictEqual(['body:end', 'b:release', 'a:release']);
+  });
+
+  const outsideRows: readonly {
+    readonly how: string;
+    readonly target: (res: Op<Handle, unknown>) => Op<unknown, unknown>;
+  }[] = [
+    { how: 'run(resource)', target: (res) => res },
+    { how: 'run(all([resource]))', target: (res) => all([res]) },
+  ];
+  for (const row of outsideRows) {
+    it(`[DL-260] no live op: ${row.how} ends with the defect ResourceOutsideOp and never opens or releases`, async () => {
+      const acquire = spy(() => handleOf('db'));
+      const release = recordingRelease();
+      const acquiring = op('acquiring')(async () => await Promise.resolve(acquire.fn()));
+      const outcome = await run(row.target(resource(acquiring, release.fn)));
+      expect(outcome.kind).toBe('defect');
+      const defect = defectOf(outcome);
+      expect(defect).toBeInstanceOf(ResourceOutsideOp);
+      expect(defect instanceof ResourceOutsideOp ? defect.name : undefined).toBe(
+        'ResourceOutsideOp',
+      );
+      expect(defect instanceof ResourceOutsideOp ? defect.message : undefined).toBe(
+        RESOURCE_OUTSIDE_OP_MESSAGE,
+      );
+      expect(acquire.calls).toHaveLength(0);
+      expect(release.calls).toHaveLength(0);
+    });
+  }
+
+  it('[DL-260] the resource op called directly rejects with ResourceOutsideOp and never opens', async () => {
+    const acquire = spy(() => handleOf('db'));
+    const acquiring = op('acquiring')(async () => await Promise.resolve(acquire.fn()));
+    const target = resource(acquiring, () => undefined);
+    await expect(target({}, undefined)).rejects.toBeInstanceOf(ResourceOutsideOp);
+    expect(acquire.calls).toHaveLength(0);
   });
 
   it('[B-Effect-coreconc01-77] acquire fails: the op fails with that error, using code and release never run', async () => {

@@ -294,15 +294,18 @@ export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<
 }>, Deps<O>>;
 
 // @public (undocumented)
-export interface Resource<T> extends AsyncDisposable {
-    // (undocumented)
-    readonly value: T;
-}
-
-// @public (undocumented)
 export interface ResourceOptions {
     // (undocumented)
     readonly releaseDeadline?: number;
+}
+
+// Warning: (ae-forgotten-export) The symbol "ResourceOutsideOp_base" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export class ResourceOutsideOp extends ResourceOutsideOp_base<{
+    readonly message: string;
+}> {
+    constructor();
 }
 
 // @public (undocumented)

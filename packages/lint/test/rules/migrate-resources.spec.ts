@@ -13,13 +13,13 @@ const valid: ValidCase[] = [
   {
     name: '[migrate-resources] the converted call release is left alone by a second run',
     code: withHeader(
-      'op()(async ({ use }) => { await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); })); return dir.value; });',
+      'op()(async ({ use }) => { const dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); })); return dir; });',
     ),
   },
   {
     name: '[migrate-resources] already migrated',
     code: withHeader(
-      'const f = op()(async ({ use }) => { await using r = await use(resource(open, close)); return r.value; });',
+      'const f = op()(async ({ use }) => { const r = await use(resource(open, close)); return r; });',
     ),
   },
   {
@@ -45,8 +45,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
-        '  return await use(write(dir.value));',
+        '  const dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
+        '  return await use(write(dir));',
         '});',
       ),
     ),
@@ -64,12 +64,12 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
-        '  return await use(write(dir.value));',
+        '  const dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
+        '  return await use(write(dir));',
         '});',
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('sample_L3')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
-        '  return await use(write(dir.value));',
+        '  const dir = await use(resource(makeTemp, async (dir2) => { void await use(settle(shield(removeDir(dir2)))); }));',
+        '  return await use(write(dir));',
         '});',
       ),
     ),
@@ -84,8 +84,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
-        "  const file = join(dir.value, 'secret.txt');",
+        '  const dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
+        "  const file = join(dir, 'secret.txt');",
         '  return await use(write(file));',
         '});',
       ),
@@ -101,8 +101,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const secrets = { write: (id) => op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof put>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof put>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
-        '  return await use(put(id, dir.value));',
+        '  const dir = await use(resource(makeTemp, (dir2) => { rm(dir2); }));',
+        '  return await use(put(id, dir));',
         '}) };',
       ),
     ),
@@ -169,8 +169,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, async (f2) => { f2.close(); }));',
-        '  return await use(read(f.value));',
+        '  const f = await use(resource(open, async (f2) => { f2.close(); }));',
+        '  return await use(read(f));',
         '});',
       ),
     ),
@@ -185,8 +185,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof consume>>; deps: Deps<typeof open> & Deps<ReturnType<typeof consume>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
-        '  return await use(consume(f.value));',
+        '  const f = await use(resource(open, (f2) => { f2.close(); }));',
+        '  return await use(consume(f));',
         '});',
       ),
     ),
@@ -199,8 +199,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof use>>; deps: Deps<typeof open> & Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
-        '  await using f = await useOp(resource(open, (f2) => { f2.close(); }));',
-        '  return await useOp(use(f.value));',
+        '  const f = await useOp(resource(open, (f2) => { f2.close(); }));',
+        '  return await useOp(use(f));',
         '});',
       ),
     ),
@@ -215,8 +215,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> }>('sample_L2')(async ({ use }) => {",
-        '  await using dir = await use(resource(makeTemp, (dir2) => { try { rm(dir2); } catch {} }));',
-        '  return await use(write(dir.value));',
+        '  const dir = await use(resource(makeTemp, (dir2) => { try { rm(dir2); } catch {} }));',
+        '  return await use(write(dir));',
         '});',
       ),
     ),
@@ -231,8 +231,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
-        '  return await use(read(f.value));',
+        '  const f = await use(resource(open, (f2) => { f2.close(); }));',
+        '  return await use(read(f));',
         '});',
       ),
     ),
@@ -247,8 +247,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof connect> | ErrorOf<ReturnType<typeof query>>; deps: Deps<typeof connect> & Deps<ReturnType<typeof query>> }>('sample_L2')(async ({ use }) => {",
-        '  await using c = await use(resource(connect, async (c2) => { await c2.end(); }));',
-        '  return await use(query(c.value));',
+        '  const c = await use(resource(connect, async (c2) => { await c2.end(); }));',
+        '  return await use(query(c));',
         '});',
       ),
     ),
@@ -267,8 +267,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
-        '  await using conn = await use(resource(open, (c) => { c.end(); }));',
-        '  return conn.value.id;',
+        '  const conn = await use(resource(open, (c) => { c.end(); }));',
+        '  return conn.id;',
         '});',
       ),
     ),
@@ -283,8 +283,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<ReturnType<typeof use>>; deps: Deps<ReturnType<typeof use>> }>('sample_L2')(async ({ use: useOp }) => {",
-        "  await using h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h2) => { h2.events.push('close'); }));",
-        '  return await useOp(use(h.value));',
+        "  const h = await useOp(resource(op()(async () => { events.push('open'); return { events }; }), async (h2) => { h2.events.push('close'); }));",
+        '  return await useOp(use(h));',
         '});',
       ),
     ),
@@ -299,8 +299,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<ReturnType<typeof read>>; deps: Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        "  await using f = await use(resource(op('open_L1')(async () => makeFile()), async (f2) => { f2.close(); }));",
-        '  return await use(read(f.value));',
+        "  const f = await use(resource(op('open_L1')(async () => makeFile()), async (f2) => { f2.close(); }));",
+        '  return await use(read(f));',
         '});',
       ),
     ),
@@ -327,8 +327,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {",
-        '  await using f = await use(resource(open, async (f2) => { this.log(f2); }));',
-        '  return await use(read(f.value));',
+        '  const f = await use(resource(open, async (f2) => { this.log(f2); }));',
+        '  return await use(read(f));',
         '});',
       ),
     ),

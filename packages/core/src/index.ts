@@ -31,7 +31,8 @@ export type { Idempotent } from './idempotent.ts';
 export { settle, settleSync, asResult } from '@better-effect/kernel';
 export { provide } from './provide.ts';
 export { recover } from './recover.ts';
-export { DEFAULT_RELEASE_DEADLINE_MS, resource } from './resource.ts';
+export { DEFAULT_RELEASE_DEADLINE_MS, ThenableResource, resource } from './resource.ts';
+export { ResourceOutsideOp } from '@better-effect/kernel';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, run, runMain } from '@better-effect/kernel';
 export type { MainArgs, MainOptions, MainSignal } from '@better-effect/kernel';
 export {
@@ -66,7 +67,6 @@ export type {
   OpSpec,
   OpContext,
   Recovered,
-  Resource,
   ResourceOptions,
   ResultsOf,
   ReturnedDeps,
