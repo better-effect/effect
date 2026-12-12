@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -74,9 +75,11 @@ function declaredOnlyCopy(folder: string, omit?: string): string {
 
 function entryOf(root: string): string {
   const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const entry = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
-  assert(typeof entry === 'string', `${root}: the root export has no "${SOURCE_CONDITION}" file`);
-  return path.join(root, entry);
+  const source = record(record(record(parsed)['exports'])['.'])[SOURCE_CONDITION];
+  if (typeof source === 'string') return path.join(root, source);
+  const fallback = path.join(root, 'src', 'index.ts');
+  assert(existsSync(fallback), `${root}: no "${SOURCE_CONDITION}" entry and no src/index.ts`);
+  return fallback;
 }
 
 const textOf = (output: unknown): string => (typeof output === 'string' ? output : '');
@@ -149,4 +152,30 @@ describe('each published package loads with only its declared dependencies', () 
     expect(sectionOf('lint', 'devDependencies')).toMatchObject({ typescript: CATALOG });
     expect(dependenciesOf('lint')).not.toHaveProperty('typescript');
   });
+
+  it(
+    '[DD-06] [regression] an entry without the root source condition falls back to src/index.ts and a copy without both fails',
+    () => {
+      const copy = declaredOnlyCopy('wire');
+      const manifestPath = path.join(copy, 'package.json');
+      const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      writeFileSync(
+        manifestPath,
+        JSON.stringify({ ...record(manifest), exports: { './package.json': './package.json' } }),
+      );
+      expect(loadCopy(copy)).toBe(LOADS);
+
+      const bare = mkdtempSync(path.join(tmpdir(), 'declared-entry-'));
+      tempDirs.push(bare);
+      writeFileSync(
+        path.join(bare, 'package.json'),
+        JSON.stringify({
+          name: '@better-effect/bare',
+          exports: { './package.json': './package.json' },
+        }),
+      );
+      expect(() => entryOf(bare)).toThrow('src/index.ts');
+    },
+    LOAD_TIMEOUT_MS,
+  );
 });
