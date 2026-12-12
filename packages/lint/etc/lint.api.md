@@ -21,9 +21,7 @@ export interface BetterEffectLintPlugin {
         readonly version: string;
     };
     // (undocumented)
-    readonly rules: {
-        readonly [K in RuleName]: RuleModule;
-    };
+    readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
 // @public (undocumented)
@@ -129,7 +127,7 @@ export interface CheckDefaults {
 // @public (undocumented)
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
 
-// @public
+// @public (undocumented)
 export type Confidence = 'high' | 'medium' | 'low';
 
 // @public (undocumented)
@@ -141,7 +139,7 @@ export type CoreCallee = (callee: unknown) => string | undefined;
 // @public (undocumented)
 export const FIX_MESSAGE_MISSING = "better-effect/fix-message-missing";
 
-// @public
+// @public (undocumented)
 export type FixKind = 'auto' | 'suggest' | 'manual';
 
 // @public (undocumented)
@@ -180,62 +178,88 @@ export interface FlatConfigEntry {
     readonly rules: Readonly<Record<string, RuleEntry>>;
 }
 
-// @public
+// @public (undocumented)
 export const GENERATED_NAMES: readonly GeneratedName[];
 
-// @public
+// @public (undocumented)
 export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
 
-// @public
+// @public (undocumented)
 export interface GeneratedName {
+    // (undocumented)
     readonly module: GeneratedModuleId;
+    // (undocumented)
     readonly name: string;
+    // (undocumented)
     readonly typeOnly: boolean;
 }
 
-// @public
+// @public (undocumented)
 export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 
-// @public
+// @public (undocumented)
 export type GuideAnchor = 'workflow' | 'hosts' | 'imports' | 'tagged-errors' | 'generators' | 'combinators' | 'flip' | 'pipe' | 'recover' | 'promise-interop' | 'error-handling' | 'compensation-settle' | 'time' | 'concurrency' | 'timeout' | 'retry' | 'retry-on-value' | 'cache-memo' | 'services-wire' | 'runtime-lazy' | 'running' | 'resources' | 'logging' | 'pr55-worked-example' | 'offline-install' | 'not-yet-covered' | `rule-${string}`;
 
-// @public
+// @public (undocumented)
 export const KNOWN_NAMES: readonly KnownName[];
 
-// @public
+// @public (undocumented)
 export interface KnownName {
+    // (undocumented)
     readonly from: Exclude<TargetPackage, 'platform'>;
+    // (undocumented)
     readonly name: string;
+    // (undocumented)
     readonly typeOnly: boolean;
 }
 
-// @public
+// @public (undocumented)
 export const MAPPING: readonly MappingEntry[];
 
-// @public
+// @public (undocumented)
 export const MAPPING_HASH: string;
 
-// @public
+// @public (undocumented)
 export interface MappingEntry {
+    // (undocumented)
     readonly anchor: GuideAnchor;
+    // (undocumented)
     readonly confidence: Confidence;
+    // (undocumented)
     readonly decisions: readonly string[];
+    // (undocumented)
     readonly deviations: readonly string[];
+    // (undocumented)
     readonly dual: boolean;
+    // (undocumented)
     readonly fix: FixKind;
+    // (undocumented)
     readonly group: GroupId;
+    // (undocumented)
     readonly introduces: readonly string[];
+    // (undocumented)
     readonly key: string;
+    // (undocumented)
     readonly kind: 'value' | 'type';
+    // (undocumented)
     readonly member: string;
+    // (undocumented)
     readonly module: string;
+    // (undocumented)
     readonly outcome: SiteOutcome;
+    // (undocumented)
     readonly ownsCallbackReturns: boolean;
+    // (undocumented)
     readonly replacement: string;
+    // (undocumented)
     readonly rule: RuleId;
+    // (undocumented)
     readonly semantics: readonly string[];
+    // (undocumented)
     readonly source: string;
+    // (undocumented)
     readonly target: TargetPackage;
+    // (undocumented)
     readonly testOnlyIntroduces: readonly string[];
 }
 
@@ -246,9 +270,7 @@ export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
 
 // @public (undocumented)
-export type NodeRecord = {
-    readonly [key: string]: unknown;
-};
+export type NodeRecord = Readonly<Record<string, unknown>>;
 
 // @public (undocumented)
 export const OXLINT_PRESET_FILES: readonly PresetName[];
@@ -288,7 +310,7 @@ export interface RuleHints {
     readonly providedDepsExports: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
 
 // @public (undocumented)
@@ -317,9 +339,7 @@ export interface RuleMeta {
 // @public (undocumented)
 export interface RuleModule {
     // (undocumented)
-    readonly create: (context: unknown) => {
-        readonly [selector: string]: (node: never) => void;
-    };
+    readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
     // (undocumented)
     readonly meta: {
         readonly type: 'problem' | 'suggestion';
@@ -330,14 +350,12 @@ export interface RuleModule {
         readonly fixable?: 'code';
         readonly hasSuggestions?: boolean;
         readonly schema: readonly object[];
-        readonly messages: {
-            readonly [messageId: string]: string;
-        };
+        readonly messages: Readonly<Record<string, string>>;
     };
 }
 
 // @public (undocumented)
-export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-throwing-call' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges';
+export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-untyped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges';
 
 // @public (undocumented)
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
@@ -346,7 +364,7 @@ export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 export interface RuleOptions {
     // (undocumented)
     'airlock-at-edges': {
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
@@ -362,6 +380,7 @@ export interface RuleOptions {
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';
+        readonly namedErrorModules?: readonly string[];
     };
     // (undocumented)
     'no-handle-in-op-body': {
@@ -396,7 +415,7 @@ export interface RuleOptions {
     'unwrap-at-edges': {
         readonly edgeDirs?: readonly string[];
         readonly anywhere?: boolean;
-        readonly borderDirs?: readonly string[];
+        readonly airlockDirs?: readonly string[];
         readonly allowDirs?: readonly string[];
         readonly unwrapModules?: readonly string[];
     };
@@ -405,10 +424,10 @@ export interface RuleOptions {
 // @public (undocumented)
 export type Severity = RuleLevel;
 
-// @public
+// @public (undocumented)
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
-// @public
+// @public (undocumented)
 export type TargetPackage = '@better-effect/core' | '@better-effect/schedule' | '@better-effect/cache' | '@better-effect/wire' | '@better-effect/test' | '@better-effect/schema' | 'platform';
 
 // @public (undocumented)
@@ -433,7 +452,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:100:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:91:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

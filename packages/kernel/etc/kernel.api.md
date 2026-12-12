@@ -51,6 +51,9 @@ export type AirlockOptions<E> = AirlockBaseOptions<E> & {
 } & AirlockSpacing<NoInfer<E>>;
 
 // @public (undocumented)
+export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
+
+// @public (undocumented)
 export interface AllOptions {
     // (undocumented)
     readonly concurrency?: number | 'unbounded';
@@ -61,6 +64,9 @@ export type AnyOp = Op<unknown, unknown, never>;
 
 // @public (undocumented)
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
+
+// @public (undocumented)
+export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>): unknown;
 
 // @public (undocumented)
 export interface Clock {
@@ -76,6 +82,15 @@ export interface Clock {
 export const DEFAULT_ABANDON_AFTER: number;
 
 // @public (undocumented)
+export const DEFAULT_ATTEMPT = 1;
+
+// @public (undocumented)
+export const DEFAULT_CLOCK: Clock;
+
+// @public (undocumented)
+export const DEFAULT_DETACH_GRACE = 30000;
+
+// @public (undocumented)
 export const DEFAULT_EXIT_TIMEOUT = 10000;
 
 // @public (undocumented)
@@ -83,6 +98,12 @@ export const DEFAULT_FAKE_CLOCK_START = 0;
 
 // @public (undocumented)
 export const DEFAULT_ON_EXIT = "abort";
+
+// @public (undocumented)
+export const DEFAULT_RANDOM: () => number;
+
+// @public (undocumented)
+export const DEFAULT_SIGNAL: AbortSignal;
 
 // @public (undocumented)
 export const DEFAULT_SIGNALS: readonly MainSignal[];
@@ -94,11 +115,14 @@ export type Deps<O> = O extends Op<unknown, unknown, infer R> ? R : never;
 export type DepsOfAll<T> = Intersect<Deps<MemberOf<T>>>;
 
 // @public (undocumented)
-export type Err<E> = {
-    readonly kind: 'failure';
+export interface Err<E> {
+    // (undocumented)
     readonly error: E;
+    // (undocumented)
     readonly errors?: readonly unknown[];
-};
+    // (undocumented)
+    readonly kind: 'failure';
+}
 
 // @public (undocumented)
 export function err<E>(error: E): Err<E>;
@@ -134,7 +158,7 @@ export interface FakeClockOptions {
 
 // @public (undocumented)
 export type HandlerReturn<H> = {
-    [K in keyof H]: H[K] extends (error: never) => infer X ? X : never;
+    [K in keyof H]: H[K] extends (error: never) => infer X ? Awaited<X> : never;
 }[keyof H];
 
 // @public (undocumented)
@@ -184,24 +208,21 @@ export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 
 // @public (undocumented)
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 // @public (undocumented)
-export interface NamedError<Tag extends string> extends Error {
+export interface NamedError<Name extends string> extends Error {
     // (undocumented)
-    readonly name: Tag;
+    readonly name: Name;
     // (undocumented)
     toJSON(): {
-        readonly name: Tag;
+        readonly name: Name;
         readonly [field: string]: unknown;
     };
 }
 
 // @public (undocumented)
-export interface NamedErrorConstructor<Tag extends string> {
-    // (undocumented)
-    new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]) => NamedError<Name> & Readonly<Fields>;
 
 // @public (undocumented)
 export type NameOf<E> = E extends {
@@ -212,27 +233,24 @@ export type NameOf<E> = E extends {
 export function notImplemented(): never;
 
 // @public (undocumented)
-export type Ok<A> = {
+export interface Ok<A> {
+    // (undocumented)
     readonly kind: 'ok';
+    // (undocumented)
     readonly value: A;
-};
+}
 
 // @public (undocumented)
 export function ok<A>(value: A): Ok<A>;
 
 // @public (undocumented)
-export interface Op<A, E = never, R = {}> {
-    // (undocumented)
-    (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
-}
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 // @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
 
 // @public (undocumented)
-export type OpCollection = readonly AnyOp[] | {
-    readonly [key: string | symbol]: AnyOp;
-};
+export type OpCollection = readonly AnyOp[] | Readonly<Record<string | symbol, AnyOp>>;
 
 // @public (undocumented)
 export interface OpContext<E, R> {
@@ -251,7 +269,7 @@ export interface OpContext<E, R> {
     // (undocumented)
     sleep(ms: number, options?: SleepOptions): Promise<void>;
     // (undocumented)
-    use<A, E2, R2>(sub: UseArg<A, E2, R2, E, R>): Promise<A>;
+    use<A>(sub: Op<A, E, R>): Promise<A>;
     // (undocumented)
     waitUntil(sub: Op<unknown, unknown, R>): void;
 }
@@ -268,9 +286,12 @@ export interface OpSpec {
 }
 
 // @public (undocumented)
-export type Recovered<O, H> = Op<ValueOf<O> | ReturnedValue<HandlerReturn<H>>, Exclude<ErrorOf<O>, {
+export function panic(thrown: unknown): never;
+
+// @public (undocumented)
+export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
-}> | ReturnedError<HandlerReturn<H>>, Deps<O> & ReturnedDeps<HandlerReturn<H>>>;
+}>, Deps<O>>;
 
 // @public (undocumented)
 export interface Resource<T> extends AsyncDisposable {
@@ -332,12 +353,17 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
+    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly waitUntil?: (work: Promise<Result<unknown, unknown>>) => void;
+    readonly waitUntil?: (work: Work) => void;
 }
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
+
+// @public (undocumented)
+export type RunnableOp = Op<unknown, unknown, unknown>;
 
 // @public (undocumented)
 export interface Scope<E, R> {
@@ -366,6 +392,12 @@ export interface ScopeOptions {
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>>;
 
 // @public (undocumented)
+export function settleSync<A>(call: () => A): Ok<A> | {
+    readonly kind: 'defect';
+    readonly defect: unknown;
+};
+
+// @public (undocumented)
 export interface SleepOptions {
     // (undocumented)
     readonly signal?: AbortSignal | null | undefined;
@@ -390,6 +422,11 @@ export type SpecErrors<S> = S extends {
 } ? E : never;
 
 // @public (undocumented)
+export type SyncResult<A, E> = Exclude<Result<A, E>, {
+    readonly kind: 'aborted';
+}>;
+
+// @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
     abort(reason?: unknown): void;
@@ -406,7 +443,7 @@ export class TimeoutLimitError extends TimeoutBase<{
 }
 
 // @public (undocumented)
-export interface TimeoutOptions<X> {
+export interface TimeoutOptions<X extends AnyOp> {
     // (undocumented)
     readonly orElse: () => X;
 }
@@ -421,7 +458,9 @@ export function unreachable(message?: string): never;
 export function unwrap<A, E>(result: Result<A, E>): A;
 
 // @public (undocumented)
-export type UseArg<A, E2, R2, E, R> = [Exclude<E2, E>] extends [never] ? [R] extends [R2] ? Op<A, E2, R2> : `use: dep not declared: ${Exclude<keyof R2, keyof R> & string}` : `use: error not declared: ${NameOf<Exclude<E2, E>>}`;
+export type ValueHandlers<H> = {
+    readonly [K in keyof H]: H[K] extends (error: never) => infer X ? [Extract<Awaited<X>, AnyOp>] extends [never] ? H[K] : 'recover handler returns an op; use orElse for an op or mapError for a new failure' : H[K];
+};
 
 // @public (undocumented)
 export type ValueOf<O> = O extends Op<infer A, unknown, never> ? A : never;

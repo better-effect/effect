@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import type { Result } from '@better-effect/core';
+import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
 import {
   checkEdges,
   checkRuntimeDependencies,
@@ -9,7 +10,10 @@ import {
   main,
   parseGraph,
   parseRules,
-} from '../check-boundaries.ts';
+} from '../../../packages/tools/check-boundaries/src/index.ts';
+import { parseJson, readText } from '../airlocks/script-io.ts';
+import { NO_FAILURE_TEXT, messageOf, valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 
 interface Output {
   readonly code: number;
@@ -43,11 +47,6 @@ const CORE: Proj = { name: 'core', root: 'packages/core', tags: ['scope:lib', 't
 const WIRE: Proj = { name: 'wire', root: 'packages/wire', tags: ['scope:lib', 'type:package'] };
 const CACHE: Proj = { name: 'cache', root: 'packages/cache', tags: ['scope:lib', 'type:package'] };
 const TEST: Proj = { name: 'test', root: 'packages/test', tags: ['scope:lib', 'type:package'] };
-const CAPTURED_METHODS = ['log', 'error', 'warn'] as const;
-const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
-const SHIPPED_RULES: unknown = JSON.parse(
-  readFileSync(path.join(import.meta.dirname, '..', 'boundaries.json'), 'utf8'),
-);
 const TOOLS: Proj = { name: 'tools', root: 'tools', tags: ['scope:tooling'] };
 const PLUGIN: Proj = {
   name: '@better-effect/lint',
@@ -55,8 +54,19 @@ const PLUGIN: Proj = {
   tags: ['scope:tooling', 'type:plugin'],
 };
 
+const KIT: Proj = { name: 'kit', root: 'packages/kit', tags: ['scope:kit', 'type:kit'] };
+const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
+const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
+
+const realRules: unknown[] = [];
+
+beforeAll(async () => {
+  const text = valueOf(await readText(REAL_RULES_FILE, 'boundaries.json'));
+  realRules.push(valueOf(await parseJson(text, 'boundaries.json')));
+});
+
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const capture = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -119,27 +129,28 @@ function makeWorkspace(
   return { tmp, graph: path.join(tmp, 'graph.json'), rules: path.join(tmp, 'rules.json') };
 }
 
-function makeShippedWorkspace(projects: readonly Proj[], edges: readonly Edge[]): Workspace {
-  const workspace = makeWorkspace(projects, edges);
-  write(workspace.tmp, 'rules.json', JSON.stringify(SHIPPED_RULES));
-  return workspace;
-}
-
 async function run(workspace: Workspace): Promise<Output> {
-  logged = [];
+  capture.lines.splice(0);
   const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
-  return { code, text: logged.join('\n') };
+  return { code, text: capture.lines.join('\n') };
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  for (const method of CAPTURED_METHODS) rs.spyOn(console, method).mockImplementation(capture);
-});
+function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
+  return checkEdges(
+    valueOf(parseGraph(nxGraph(projects, edges))),
+    valueOf(parseRules(realRules[0])),
+  );
+}
+
+function failureNameOf<A>(result: Result<A, { readonly name: string }>): string {
+  return result.kind === 'failure' ? result.error.name : NO_FAILURE_TEXT;
+}
+
+function mentions(violations: readonly string[], edge: string): boolean {
+  return violations.some((line) => line.includes(edge));
+}
 
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -166,8 +177,8 @@ describe('check-boundaries', () => {
     expect(result.text).toContain('core -> wire');
     expect(result.text).toContain('type:core');
     const violations = checkEdges(
-      parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']])),
-      parseRules(RULES),
+      valueOf(parseGraph(nxGraph([CORE, WIRE], [['core', 'wire']]))),
+      valueOf(parseRules(RULES)),
     );
     expect(violations.some((line) => line.includes('core -> wire'))).toBe(true);
   });
@@ -191,18 +202,6 @@ describe('check-boundaries', () => {
     expect(result.code).toBe(1);
   });
 
-  it('[BD-11] a library project must not depend on an app', async () => {
-    const result = await run(makeShippedWorkspace([CORE, APP], [['core', 'website']]));
-    expect(result.code).toBe(1);
-    expect(result.text).toContain('core -> website');
-    expect(result.text).toContain('violates rule scope:lib');
-  });
-
-  it('[BD-12][regression] an app may depend on a library project', async () => {
-    const result = await run(makeShippedWorkspace([CORE, APP], [['website', 'core']]));
-    expect(result.code).toBe(0);
-  });
-
   it('[BD-06] external npm dependencies and self edges are ignored by tag rules', async () => {
     const edges: readonly Edge[] = [
       ['core', 'npm:typescript'],
@@ -210,7 +209,7 @@ describe('check-boundaries', () => {
     ];
     const result = await run(makeWorkspace([CORE], edges));
     expect(result.code).toBe(0);
-    expect(parseGraph(nxGraph([CORE], edges)).edges).toEqual([]);
+    expect(valueOf(parseGraph(nxGraph([CORE], edges))).edges).toStrictEqual([]);
   });
 
   it('[BD-07] tags are mandatory', async () => {
@@ -227,7 +226,7 @@ describe('check-boundaries', () => {
     const second = await run(makeWorkspace([CORE, twoTypes], []));
     expect(second.code).toBe(1);
     expect(second.text).toContain('tags');
-    expect(checkTags(parseGraph(nxGraph([twoTypes], []))).length).toBeGreaterThan(0);
+    expect(checkTags(valueOf(parseGraph(nxGraph([twoTypes], [])))).length).toBeGreaterThan(0);
   });
 
   it('[BD-08] library packages have no foreign runtime dependencies', async () => {
@@ -247,7 +246,7 @@ describe('check-boundaries', () => {
     );
     expect(good.code).toBe(0);
 
-    const graph = parseGraph(nxGraph([CORE], []));
+    const graph = valueOf(parseGraph(nxGraph([CORE], [])));
     const problems = checkRuntimeDependencies(graph, () => ({
       dependencies: { 'left-pad': '1.0.0' },
     }));
@@ -261,13 +260,156 @@ describe('check-boundaries', () => {
 
     write(workspace.tmp, 'graph.json', JSON.stringify({ unexpected: true }));
     expect((await run(workspace)).code).toBe(2);
-    expect(() => parseGraph({ unexpected: true })).toThrow();
+    expect(messageOf(parseGraph({ unexpected: true }))).toBe(
+      'unexpected graph shape: need graph.nodes and graph.dependencies',
+    );
   });
 
   it('[BD-10] malformed rules are an environment error', async () => {
     const workspace = makeWorkspace([CORE], []);
     write(workspace.tmp, 'rules.json', JSON.stringify({ rules: [{ allowTags: [] }] }));
     expect((await run(workspace)).code).toBe(2);
-    expect(() => parseRules({ rules: [{ allowTags: [] }] })).toThrow();
+    expect(messageOf(parseRules({ rules: [{ allowTags: [] }] }))).toBe(
+      'invalid rules: rule 0 needs a string "sourceTag"',
+    );
+  });
+
+  it('[BD-11] [regression] with the shipped rules a kit may import core, a package and the test project', () => {
+    const edges: readonly Edge[] = [
+      ['kit', 'core'],
+      ['kit', 'wire'],
+      ['kit', 'test'],
+    ];
+    expect(violationsOf([KIT, CORE, WIRE, TEST], edges)).toStrictEqual([]);
+  });
+
+  it('[BD-12] with the shipped rules a kit may not import a plugin or a tooling project', () => {
+    const edges: readonly Edge[] = [
+      ['kit', '@better-effect/lint'],
+      ['kit', 'tools'],
+    ];
+    const violations = violationsOf([KIT, PLUGIN, TOOLS], edges);
+    expect(mentions(violations, 'kit -> @better-effect/lint')).toBe(true);
+    expect(mentions(violations, 'kit -> tools')).toBe(true);
+  });
+
+  it('[BD-13] [regression] with the shipped rules a package or core may not import the kit', () => {
+    const violations = violationsOf(
+      [KIT, CORE, WIRE],
+      [
+        ['wire', 'kit'],
+        ['core', 'kit'],
+      ],
+    );
+    expect(mentions(violations, 'wire -> kit')).toBe(true);
+    expect(mentions(violations, 'core -> kit')).toBe(true);
+  });
+
+  it('[BD-14] with the shipped rules a tooling project and the plugin may not import the kit', () => {
+    const violations = violationsOf(
+      [KIT, TOOLS, PLUGIN],
+      [
+        ['tools', 'kit'],
+        ['@better-effect/lint', 'kit'],
+      ],
+    );
+    expect(mentions(violations, 'tools -> kit')).toBe(true);
+    expect(mentions(violations, '@better-effect/lint -> kit')).toBe(true);
+  });
+
+  it('[BD-15] [regression] a violation prints its line, then the count', async () => {
+    const result = await run(makeWorkspace([CORE, WIRE], [['core', 'wire']]));
+    expect(result).toEqual({
+      code: 1,
+      text: 'core -> wire violates rule type:core\nboundaries: 1 violations',
+    });
+  });
+
+  it('[BD-16] a manifest that is not JSON is an environment error', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    write(workspace.tmp, 'packages/core/package.json', '{"name":');
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('JSON');
+  });
+
+  it('[BD-17] a library without a manifest is an environment error', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    rmSync(path.join(workspace.tmp, 'packages/core/package.json'));
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('ENOENT');
+  });
+
+  it('[BD-18] [regression] an unknown or incomplete argument is named', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    for (const argument of ['--bogus', '--graph']) {
+      capture.lines.splice(0);
+      expect(await main([argument], workspace.tmp)).toBe(2);
+      expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
+    }
+  });
+
+  it('[BD-19] the first broken manifest in graph order is the one reported', async () => {
+    const workspace = makeWorkspace([WIRE, CORE], []);
+    rmSync(path.join(workspace.tmp, 'packages/core/package.json'));
+    rmSync(path.join(workspace.tmp, 'packages/wire/package.json'));
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('packages/wire');
+    expect(result.text).not.toContain('packages/core');
+  });
+
+  it('[BD-20] a graph file that is not JSON is an environment error', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    write(workspace.tmp, 'graph.json', '{"graph":');
+    const result = await run(workspace);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('JSON');
+  });
+
+  it('[BD-21] each bad graph shape is a named failure with its own message', () => {
+    const nodes = { core: { data: { root: 'packages/core', tags: [] } } };
+    const results = [
+      parseGraph({ graph: { nodes: { loose: {} }, dependencies: {} } }),
+      parseGraph({ graph: { nodes, dependencies: { core: [{}] } } }),
+      parseGraph({ graph: { nodes, dependencies: { core: 'wire' } } }),
+      parseGraph({ graph: {} }),
+    ];
+    expect(results.map((result) => messageOf(result))).toEqual([
+      'unexpected graph node shape: loose',
+      'unexpected dependency edge in core',
+      'unexpected dependency list: core',
+      'unexpected graph shape: need graph.nodes and graph.dependencies',
+    ]);
+    expect(results.map((result) => failureNameOf(result))).toEqual(
+      results.map(() => 'BoundaryCheckError'),
+    );
+  });
+
+  it('[BD-22] each bad rule shape is a named failure with its own message', () => {
+    const results = [
+      parseRules({}),
+      parseRules({ rules: [{}] }),
+      parseRules({ rules: [{ sourceTag: 'type:core', allowTags: 'type:core' }] }),
+    ];
+    expect(results.map((result) => messageOf(result))).toEqual([
+      'invalid rules: expected a "rules" array',
+      'invalid rules: rule 0 needs a string "sourceTag"',
+      'invalid rules: rule 0 "allowTags" must be a string array',
+    ]);
+    expect(results.map((result) => failureNameOf(result))).toEqual(
+      results.map(() => 'BoundaryCheckError'),
+    );
+  });
+
+  it('[BD-23] with the shipped rules a library project may not import an app', () => {
+    const violations = violationsOf([CORE, APP], [['core', 'website']]);
+    expect(mentions(violations, 'core -> website')).toBe(true);
+    expect(mentions(violations, 'scope:lib')).toBe(true);
+  });
+
+  it('[BD-24] [regression] with the shipped rules an app may import a library project', () => {
+    expect(violationsOf([CORE, APP], [['website', 'core']])).toStrictEqual([]);
   });
 });

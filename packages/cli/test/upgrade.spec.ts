@@ -2,7 +2,6 @@ import { unreachable } from '@better-effect/core';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { series } from '../src/bench/stats.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import { runCodemod } from '../src/codemod.ts';
@@ -14,6 +13,7 @@ import { exitCodeOf, parseUpgradeArgs, upgrade } from '../src/upgrade.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckResult, GeneratedModuleId, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { harnessResult } from './support/harness-result.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import {
   cleanupProjects,
@@ -45,7 +45,6 @@ const BASE: UpgradeOptions = {
   cwd: CWD,
   install: true,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
@@ -69,59 +68,9 @@ const CODEMOD_OK: CodemodResult = {
   errors: [],
 };
 
-function harnessResult(exitCode: 0 | 4 | 5): HarnessResult {
-  const run = {
-    runner: 'rstest' as const,
-    runs: 1,
-    cases: [],
-    flaky: [],
-    total: 0,
-    passed: 0,
-    failed: 0,
-  };
-  const typecheck = {
-    checkTime: series([1], 'ms'),
-    totalTime: series([1], 'ms'),
-    memoryKb: 1,
-    types: 1,
-    instantiations: 1,
-    files: 1,
-    typeErrors: false,
-  };
-  return {
-    machine: {
-      node: 'v24.0.0',
-      v8: '1',
-      platform: 'linux',
-      arch: 'x64',
-      cpuModel: 'fake',
-      cpuCount: 1,
-      totalMemoryBytes: 1,
-      gitBefore: 'abc1234',
-      gitAfter: 'abc1234',
-    },
-    tests: {
-      before: run,
-      after: run,
-      comparison: {
-        equal: exitCode !== 4,
-        differences: [],
-        flaky: [],
-        exitCode: exitCode === 4 ? 4 : 0,
-      },
-    },
-    entries: {},
-    bundle: { before: {}, after: {} },
-    typecheck: { before: typecheck, after: typecheck },
-    runtime: { before: [], after: [] },
-    gateMisses: [],
-    exitCode,
-  };
-}
-
 interface Fakes {
   readonly log: string[];
-  readonly harnessCalls: { before: Worktree; after: Worktree; gate: boolean }[];
+  readonly harnessCalls: { before: Worktree; after: Worktree }[];
   readonly codemodCalls: { only: string | undefined }[];
   readonly planCalls: { source: string; install: boolean | undefined; importStyle: string }[];
   readonly stages: Partial<UpgradeStages>;
@@ -208,9 +157,9 @@ function fakes(choices: FakeChoices = {}): Fakes {
       step('check');
       return Promise.resolve(choices.check ?? CLEAN_CHECK);
     },
-    harness: async (before, after, options) => {
+    harness: async (before, after) => {
       step('harness');
-      harnessCalls.push({ before, after, gate: options.gate });
+      harnessCalls.push({ before, after });
       return choices.harnessError === undefined
         ? Promise.resolve(choices.harness ?? harnessResult(0))
         : Promise.reject(choices.harnessError);
@@ -304,9 +253,9 @@ describe('[upgrade]', () => {
     w.git.clean = false;
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
-    expect(f.log).toEqual([]);
-    expect(w.writes).toEqual([]);
-    expect(w.execCalls).toEqual([]);
+    expect(f.log).toStrictEqual([]);
+    expect(w.writes).toStrictEqual([]);
+    expect(w.execCalls).toStrictEqual([]);
   });
 
   it('[upgrade] a missing lockfile stops the run with exit 6', async () => {
@@ -314,14 +263,14 @@ describe('[upgrade]', () => {
     w.files.delete(`${CWD}/pnpm-lock.yaml`);
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
-    expect(f.log).toEqual([]);
+    expect(f.log).toStrictEqual([]);
   });
 
   it('[upgrade] every stage succeeds', async () => {
     const w = world();
     const f = fakes();
     expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(0);
-    expect(f.log).toEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
+    expect(f.log).toStrictEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/be-migration/${name}`)).toBe(true);
     }
@@ -353,7 +302,7 @@ describe('[upgrade]', () => {
     const w = world();
     const f = fakes();
     await upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports);
-    expect(f.harnessCalls).toEqual([]);
+    expect(f.harnessCalls).toStrictEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
     const reportJson = worldJson(w, 'be-migration/report.json');
     expect(reportJson).not.toHaveProperty('harness');
@@ -380,20 +329,13 @@ describe('[upgrade]', () => {
     expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)).toBe(4);
   });
 
-  it('[upgrade] a gate miss exits 5 only with --gate', async () => {
-    const gated = fakes({ harness: harnessResult(5) });
-    expect(
-      await upgrade({ ...BASE, bench: true, gate: true, stages: gated.stages }, world().ports),
-    ).toBe(5);
-    expect(gated.harnessCalls[0]?.gate).toBe(true);
-    const free = fakes();
-    expect(
-      await upgrade({ ...BASE, bench: true, gate: false, stages: free.stages }, world().ports),
-    ).toBe(0);
-    expect(free.harnessCalls[0]?.gate).toBe(false);
+  it('[upgrade][regression] a benchmark that ends with exit code 0 leaves the exit code 0', async () => {
+    const f = fakes({ harness: harnessResult(0) });
+    expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)).toBe(0);
+    expect(f.harnessCalls).toHaveLength(1);
   });
 
-  it('[upgrade] several outcomes follow the priority 7, 2, 6, 3, 1, 4, 5, 0', async () => {
+  it('[upgrade][regression] several outcomes follow the priority 7, 2, 6, 3, 1, 4, 0', async () => {
     const all = fakes({ remaining: 1, check: FINDING_CHECK, harness: harnessResult(4) });
     expect(await upgrade({ ...BASE, bench: true, stages: all.stages }, world().ports)).toBe(3);
     const some = fakes({ check: FINDING_CHECK, harness: harnessResult(4) });
@@ -444,7 +386,7 @@ describe('[upgrade]', () => {
     };
     const w = fakeWorld({ files: strictFiles });
     expect(await upgrade({ ...old, stages: none.stages }, w.ports)).toBe(6);
-    expect(none.log).toEqual([]);
+    expect(none.log).toStrictEqual([]);
     const allowed = fakeWorld({ files: strictFiles });
     const f = fakes();
     expect(
@@ -467,8 +409,8 @@ describe('[upgrade]', () => {
       stages: f.stages,
     };
     expect(await upgrade(options, w.ports)).toBe(0);
-    expect(f.codemodCalls).toEqual([{ only: 'src/**/*.ts' }]);
-    expect(f.planCalls).toEqual([
+    expect(f.codemodCalls).toStrictEqual([{ only: 'src/**/*.ts' }]);
+    expect(f.planCalls).toStrictEqual([
       { source: '/artifacts/tarballs', install: false, importStyle: 'kit' },
     ]);
     expect(w.execCalls.some((c) => c.args.includes('install'))).toBe(false);
@@ -657,7 +599,7 @@ describe('[upgrade real mapping]', () => {
       expect(known.length).toBeGreaterThan(0);
       for (const site of known) {
         const row = table.get(site.row.id);
-        expect([site.group, site.outcome, site.confidence]).toEqual([
+        expect([site.group, site.outcome, site.confidence]).toStrictEqual([
           row?.group,
           row?.outcome,
           row?.confidence,
@@ -721,7 +663,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     const w = world();
     await upgrade({ ...BASE, stages: f.stages }, w.ports);
     const report = reportOf(w);
-    expect(report.summary.byGroup).toEqual({ 'MG-01': 2, unmapped: 1 });
+    expect(report.summary.byGroup).toStrictEqual({ 'MG-01': 2, unmapped: 1 });
     expect(report.summary.byTarget['better-effect']).toBe(1);
     expect(report.summary.byTarget['native']).toBe(1);
     const sites = report.files.flatMap((file) => file.sites);
@@ -782,8 +724,8 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     const w = world();
     await upgrade({ ...BASE, stages: f.stages }, w.ports);
     const report = reportOf(w);
-    expect(report.problems).toEqual([]);
-    expect(report.summary.byGroup).toEqual({ unmapped: 1 });
+    expect(report.problems).toStrictEqual([]);
+    expect(report.summary.byGroup).toStrictEqual({ unmapped: 1 });
   });
 
   it(
@@ -831,7 +773,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       const sites = report.files.flatMap((file) => file.sites);
       expect(sites.length).toBeGreaterThan(0);
       expect(report.summary.byGroup['unmapped']).toBeUndefined();
-      expect(sites.filter((site) => !table.has(site.row.id))).toEqual([]);
+      expect(sites.filter((site) => !table.has(site.row.id))).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -839,12 +781,11 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
 
 describe('[upgrade args]', () => {
   it('[upgrade args] no flags give the defaults', () => {
-    expect(parseUpgradeArgs([])).toEqual({
+    expect(parseUpgradeArgs([])).toStrictEqual({
       ok: true,
       options: {
         install: true,
         bench: true,
-        gate: false,
         reportDir: 'be-migration',
         timeout: 'wait-for-cleanup',
         airlockTransient: 'preserve',
@@ -854,41 +795,42 @@ describe('[upgrade args]', () => {
     });
   });
 
-  it('[upgrade args] all flags are read', () => {
-    const parsed = parseUpgradeArgs([
-      '--only',
-      'src/**',
-      '--deps-from',
-      '/tarballs',
-      '--no-install',
-      '--no-bench',
-      '--gate',
-      '--report-dir',
-      'out',
-      '--semantics',
-      'timeout=deadline',
-      '--semantics',
-      'airlockTransient=enable',
-      '--import-style',
-      'kit',
-      '--allow-node-mismatch',
-    ]);
-    expect(parsed).toEqual({
+  it('[upgrade args] only the three public flags are read', () => {
+    const parsed = parseUpgradeArgs(['--only', 'src/**', '--no-bench', '--report-dir', 'out']);
+    expect(parsed).toStrictEqual({
       ok: true,
       options: {
         only: 'src/**',
-        depsFrom: '/tarballs',
-        install: false,
+        install: true,
         bench: false,
-        gate: true,
         reportDir: 'out',
-        timeout: 'deadline',
-        airlockTransient: 'enable',
-        importStyle: 'kit',
-        allowNodeMismatch: true,
+        timeout: 'wait-for-cleanup',
+        airlockTransient: 'preserve',
+        importStyle: 'packages',
+        allowNodeMismatch: false,
       },
     });
   });
+
+  const REMOVED_FLAGS: readonly (readonly [readonly string[], string])[] = [
+    [['--deps-from', '/tarballs'], '--deps-from'],
+    [['--import-style', 'kit'], '--import-style'],
+    [['--semantics', 'timeout=deadline'], '--semantics'],
+    [['--no-install'], '--no-install'],
+    [['--gate'], '--gate'],
+    [['--allow-node-mismatch'], '--allow-node-mismatch'],
+    [['--explain'], '--explain'],
+    [['--write-config'], '--write-config'],
+  ];
+
+  for (const [args, flag] of REMOVED_FLAGS) {
+    it(`[AC3] the removed flags ${JSON.stringify(args)} are an unknown option that lists the valid ones`, () => {
+      expect(parseUpgradeArgs(args)).toStrictEqual({
+        ok: false,
+        message: `Unknown option: ${flag}. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]`,
+      });
+    });
+  }
 
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
     const parsed = parseUpgradeArgs(['--frobnicate']);
@@ -901,18 +843,6 @@ describe('[upgrade args]', () => {
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.message).toContain('--only');
   });
-
-  it('[upgrade args] a bad enum value is a usage error', () => {
-    for (const args of [
-      ['--semantics', 'timeout=never'],
-      ['--semantics', 'airlockTransient=always'],
-      ['--semantics', 'airlockTransient='],
-      ['--semantics', 'retry=wait-for-cleanup'],
-      ['--import-style', 'barrel'],
-    ]) {
-      expect(parseUpgradeArgs(args).ok).toBe(false);
-    }
-  });
 });
 
 describe('[upgrade exit codes]', () => {
@@ -920,15 +850,14 @@ describe('[upgrade exit codes]', () => {
     expect(exitCodeOf([])).toBe(0);
   });
 
-  it('[exitCodeOf] the first of 7, 2, 6, 3, 1, 4, 5, 0 present wins', () => {
+  it('[exitCodeOf][regression] the first of 7, 2, 6, 3, 1, 4, 0 present wins', () => {
     const cases: readonly [readonly ExitCode[], ExitCode][] = [
-      [[5, 4, 1, 3, 6, 2, 7], 7],
-      [[5, 4, 1, 3, 6, 2], 2],
-      [[5, 4, 1, 3, 6], 6],
-      [[5, 4, 1, 3], 3],
-      [[5, 4, 1], 1],
-      [[5, 4], 4],
-      [[5, 0], 5],
+      [[4, 1, 3, 6, 2, 7], 7],
+      [[4, 1, 3, 6, 2], 2],
+      [[4, 1, 3, 6], 6],
+      [[4, 1, 3], 3],
+      [[4, 1], 1],
+      [[4, 0], 4],
       [[0, 0], 0],
     ];
     for (const [input, expected] of cases) expect(exitCodeOf(input)).toBe(expected);

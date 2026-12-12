@@ -7,10 +7,8 @@ const LISTED_FILE = path.join(ROOT, 'tools/scripts/changed-lint-listed.json');
 const BASELINE: readonly string[] = Object.freeze([
   'packages/cache/src/index.ts',
   'packages/cache/src/memo.ts',
-  'packages/cli/src/bench-command.ts',
   'packages/cli/src/bench/bundle.ts',
   'packages/cli/src/bench/driver.ts',
-  'packages/cli/src/bench/entry.ts',
   'packages/cli/src/bench/fakes-http.ts',
   'packages/cli/src/bench/runtime.ts',
   'packages/cli/src/bench/stats.ts',
@@ -46,12 +44,11 @@ const BASELINE: readonly string[] = Object.freeze([
   'packages/schema/src/index.ts',
   'packages/schema/src/internal.ts',
   'packages/schema/src/types.ts',
-  'packages/test/src/airlocks/expect.ts',
   'packages/test/src/expect.ts',
   'packages/wire/src/index.ts',
   'packages/wire/src/wire.ts',
 ]);
-const BASELINE_SIZE = 45;
+const BASELINE_SIZE = 42;
 
 function isStringList(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
@@ -64,11 +61,11 @@ function listedPaths(): readonly string[] {
 }
 
 describe('[changed-lint-listed] the list of files the gate always lints', () => {
-  it('[DFL-01] [regression] the baseline constant holds 45 unique sorted repository paths', () => {
+  it('[DFL-01] [regression] the baseline constant holds 42 unique sorted repository paths', () => {
     expect(BASELINE).toHaveLength(BASELINE_SIZE);
     expect(new Set(BASELINE).size).toBe(BASELINE_SIZE);
-    expect(BASELINE).toEqual(BASELINE.toSorted());
-    expect(BASELINE.filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    expect(BASELINE).toStrictEqual(BASELINE.toSorted());
+    expect(BASELINE.filter((file) => !existsSync(path.join(ROOT, file)))).toStrictEqual([]);
   });
 
   it('[DFL-01] the list file is a JSON array of strings', () => {
@@ -79,7 +76,7 @@ describe('[changed-lint-listed] the list of files the gate always lints', () => 
     const listed = listedPaths();
 
     expect(new Set(listed).size).toBe(listed.length);
-    expect(listed).toEqual(listed.toSorted());
+    expect(listed).toStrictEqual(listed.toSorted());
   });
 
   it('[DFL-01] every path is relative to the repository root', () => {
@@ -87,16 +84,16 @@ describe('[changed-lint-listed] the list of files the gate always lints', () => 
       (file) => path.isAbsolute(file) || file.startsWith('.') || file.includes('\\'),
     );
 
-    expect(outside).toEqual([]);
+    expect(outside).toStrictEqual([]);
   });
 
   it('[DFL-01] the list keeps every baseline path', () => {
     const listed = new Set(listedPaths());
 
-    expect(BASELINE.filter((file) => !listed.has(file))).toEqual([]);
+    expect(BASELINE.filter((file) => !listed.has(file))).toStrictEqual([]);
   });
 
   it('[DFL-01] every listed path exists in the repository', () => {
-    expect(listedPaths().filter((file) => !existsSync(path.join(ROOT, file)))).toEqual([]);
+    expect(listedPaths().filter((file) => !existsSync(path.join(ROOT, file)))).toStrictEqual([]);
   });
 });

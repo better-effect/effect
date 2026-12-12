@@ -1,4 +1,10 @@
 import type { Context, CreateOnceRule, ESTree } from '@oxlint/plugins';
+import {
+  declaresErrorFactory,
+  ERROR_FACTORY,
+  importsErrorFactory,
+  isErrorBaseCall,
+} from './module-state-error-base.ts';
 import { freezing, mayWrap, mayWrapDefault } from './module-state-fix.ts';
 import {
   builtInCallee,
@@ -27,6 +33,9 @@ export const ANNOTATABLE_COLLECTION_NAMES: readonly string[] = Object.freeze(['M
 
 export const FIX_COMMAND =
   '. For a mechanical fix, run pnpm nx run tools:module-state -- --fix <file>';
+
+export const HAND_REPAIR =
+  '. No mechanical fix applies here. If nothing changes the value, wrap it by hand. If this module changes it, create it inside the function, op or scope that changes it';
 
 export const PLATFORM_OBJECT = 'Object';
 
@@ -67,6 +76,7 @@ export type ModuleStateMessageId =
   | 'mutableCollection'
   | 'statefulRegex'
   | 'unfrozenRegex'
+  | 'unfrozenErrorBase'
   | 'opaqueValue';
 
 type Reporter = (
@@ -79,6 +89,7 @@ interface Walk {
   readonly context: Context;
   readonly fixable: boolean;
   readonly bound: ReadonlySet<string>;
+  readonly errorFactory: boolean;
   readonly report: Reporter;
   readonly emit: Reporter;
 }
@@ -177,6 +188,10 @@ function judgeFrozen(argument: ESTree.Node, walk: Walk, annotated: boolean): voi
 function judgeCall(node: ESTree.CallExpression, walk: Walk, annotated: boolean): void {
   const callee = builtInCallee(node.callee, walk.bound) ?? '';
   if (SYMBOL_CALLEES.includes(callee)) return;
+  if (walk.fixable && walk.errorFactory && isErrorBaseCall(node)) {
+    walk.report(node, 'unfrozenErrorBase', [node]);
+    return;
+  }
   const [argument, ...rest] = node.arguments;
   const freezes = callee === FREEZE_CALLEE && rest.length === 0;
   if (freezes && argument !== undefined && argument.type !== 'SpreadElement') {
@@ -319,6 +334,14 @@ function judgeConstants(declaration: ESTree.VariableDeclaration, walk: Walk): vo
   }
 }
 
+function approvesErrorFactory(program: ESTree.Program, context: Context): boolean {
+  const binding = program.body.find((statement) => boundNamesOf(statement).includes(ERROR_FACTORY));
+  return (
+    binding !== undefined &&
+    (importsErrorFactory(binding) || declaresErrorFactory(declarationOf(binding), context.filename))
+  );
+}
+
 const VALUELESS_DEFAULTS: readonly string[] = Object.freeze([
   'FunctionDeclaration',
   'TSDeclareFunction',
@@ -341,12 +364,16 @@ function judgeStatement(statement: ESTree.Node, walk: Walk): void {
 const MESSAGES: Readonly<Record<ModuleStateMessageId, string>> = Object.freeze({
   moduleLet:
     'A module-level `let` or `var` holds state that every caller of this module shares. Fix: use `const` with an immutable value, or move the state into a function, an op or a scope',
-  unfrozenLiteral: `Any caller can change this module-level object or array. Fix: wrap it in \`Object.freeze\`, and each nested literal too${FIX_COMMAND}`,
+  unfrozenLiteral:
+    'Any caller can change this module-level object or array. Fix: wrap it in `Object.freeze`, and each nested literal too{{ next }}',
   mutableCollection:
     'Any caller can change this module-level collection, and `Object.freeze` does not stop that. Fix: type a `Map` or `Set` as `ReadonlyMap` or `ReadonlySet` on a `const` or a `static readonly` field, or move the collection into a function, an op or a scope',
   statefulRegex:
     'A regular expression with the `g` or `y` flag keeps `lastIndex` between calls, and a frozen one throws. Fix: create it inside the function that uses it',
-  unfrozenRegex: `Any caller can change this module-level regular expression. Fix: wrap it in \`Object.freeze\`${FIX_COMMAND}`,
+  unfrozenRegex:
+    'Any caller can change this module-level regular expression. Fix: wrap it in `Object.freeze`{{ next }}',
+  unfrozenErrorBase:
+    'A module-level error base class can change. Fix: wrap the call in `Object.freeze`, keep the `NamedErrorConstructor` type on the const, and extend the const{{ next }}',
   opaqueValue:
     'Nothing shows that this module-level value is immutable. Fix: freeze the result with the built-in `Object.freeze`, keep the platform names unshadowed, or create the value inside a function, an op or a scope',
 });
@@ -363,13 +390,15 @@ export const noModuleState: CreateOnceRule = {
     return {
       Program(program): void {
         const emit: Reporter = (node, messageId, wraps) => {
-          if (wraps === undefined) context.report({ node, messageId });
-          else context.report({ node, messageId, fix: (fixer) => freezing(fixer, wraps) });
+          const data = { next: wraps === undefined ? HAND_REPAIR : FIX_COMMAND };
+          if (wraps === undefined) context.report({ node, messageId, data });
+          else context.report({ node, messageId, data, fix: (fixer) => freezing(fixer, wraps) });
         };
         const walk: Walk = {
           context,
           fixable: false,
           bound: reportRebindable(program, context),
+          errorFactory: approvesErrorFactory(program, context),
           report: emit,
           emit,
         };

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { evaluate, prIdentity } from '../pr-size.ts';
 import type { PrSizeEnvironment } from '../pr-size.ts';
+import { containsAll } from './support/matchers.ts';
 import { SIZE_EXCEPTIONS } from '../size-exceptions.ts';
 import type { SizeException } from '../size-exceptions.ts';
 import {
@@ -148,27 +149,30 @@ describe('[pr-size] exceptions', () => {
     expect(problemsOf([SAMPLE_EXCEPTION])).toEqual([]);
     expect(broken.map((list) => problemsOf(list).length)).toEqual(broken.map(() => 1));
     expect(problemsOf(SIZE_EXCEPTIONS)).toEqual([]);
-    expect(SIZE_EXCEPTIONS).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ repository: REPOSITORY, pr: 938, issue: 740 }),
-        expect.objectContaining({ repository: REPOSITORY, pr: 866, issue: 743 }),
-      ]),
+    containsAll(
+      SIZE_EXCEPTIONS.map(({ repository, pr, issue }) => ({ repository, pr, issue })),
+      [
+        { repository: REPOSITORY, pr: 938, issue: 740 },
+        { repository: REPOSITORY, pr: 866, issue: 743 },
+      ],
     );
   });
 
-  it.each([
+  for (const [name, count, prefix, text] of [
     ['a warning', 1001, '::warning::', WARNING],
     ['a failure', 2001, '::error::', FAILURE],
-  ])('[PS-10] in GitHub Actions %s is also an annotation', (_name, count, prefix, text) => {
-    const repo = added(count);
-    const annotated = (outcome: Outcome): readonly string[] =>
-      outcome.stdout.split('\n').filter((line) => line.startsWith(prefix) && line.includes(text));
+  ] as const) {
+    it(`[PS-10] in GitHub Actions ${name} is also an annotation`, () => {
+      const repo = added(count);
+      const annotated = (outcome: Outcome): readonly string[] =>
+        outcome.stdout.split('\n').filter((line) => line.startsWith(prefix) && line.includes(text));
 
-    expect(annotated(run(repo, { GITHUB_ACTIONS: 'true' }))).toHaveLength(1);
-    const local = run(repo);
-    expect(local.stdout).toContain(text);
-    expect(local.stdout).not.toContain('::');
-  });
+      expect(annotated(run(repo, { GITHUB_ACTIONS: 'true' }))).toHaveLength(1);
+      const local = run(repo);
+      expect(local.stdout).toContain(text);
+      expect(local.stdout).not.toContain('::');
+    });
+  }
 });
 
 describe('[pr-size] pull request identity', () => {
@@ -216,26 +220,25 @@ describe('[pr-size] wiring', () => {
 
     expect(target).toContain('"cache": false');
     expect(target).toContain('"executor": "nx:run-commands"');
-    expect(target).toContain('"command": "node tools/scripts/pr-size.ts"');
+    expect(target).toContain(
+      '"command": "node --conditions=@better-effect/source tools/scripts/pr-size.ts"',
+    );
     expect(targets?.groups?.['list']?.split(',')).toContain('pr-size');
     expect(stepOf(readRepoFile('.github/workflows/ci.yml'), 'Repository gates').env).toContain(
       'PR_NUMBER: ${{ github.event.pull_request.number }}',
     );
   });
 
-  it('[PS-21] the merge queue passes its base and queue ref to the full gate', () => {
-    const step = stepOf(
-      readRepoFile('.github/workflows/merge-queue.yml'),
-      'Full gate (pnpm check)',
-    );
+  it('[PS-21] the merge queue passes its base and queue ref to the repository gates', () => {
+    const step = stepOf(readRepoFile('.github/workflows/merge-queue.yml'), 'Repository gates');
 
-    expect(step.run).toBe('pnpm check');
-    expect(step.env).toEqual(
-      expect.arrayContaining([
-        'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
-        'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
-      ]),
-    );
+    expect(step.run).toContain('-t format-check,');
+    expect(step.run).toContain(',pr-size,');
+    expect(step.run).toContain('-p tools');
+    containsAll(step.env, [
+      'PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}',
+      'PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    ]);
   });
 
   it('[PS-12] [PS-21] [regression] a variable that sits in another value or in another step is not an env entry of the step', () => {

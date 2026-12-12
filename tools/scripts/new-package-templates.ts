@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+
 const MAX_WIDTH = 100;
 const ITEM = String.raw`(?:"[^"\n]*"|\{ "path": "[^"\n]*" \})`;
 const ARRAY_PATTERN = new RegExp(
@@ -11,9 +13,9 @@ export function toJson(value: unknown, compact = true): string {
     return `${raw}\n`;
   }
   const text = raw
-    .replace(/\{\n\s+("path": "[^"\n]*")\n\s+\}/g, '{ $1 }')
+    .replaceAll(/\{\n\s+("path": "[^"\n]*")\n\s+\}/g, '{ $1 }')
     .replace(ARRAY_PATTERN, (match, prefix: string, items: string, comma: string) => {
-      const line = `${prefix}[${items.replace(/,\n\s+/g, ', ')}]${comma}`;
+      const line = `${prefix}[${items.replaceAll(/,\n\s+/g, ', ')}]${comma}`;
       return line.length <= MAX_WIDTH ? line : match;
     });
   return `${text}\n`;
@@ -62,3 +64,48 @@ export default defineConfig({
   resolve: { conditionNames: ['@better-effect/source', 'import', 'default'] },
 });
 `;
+
+export function kitRslibConfig(peers: readonly string[]): string {
+  const entries = [...peers]
+    .toSorted()
+    .map((peer) => `      ${peer}: ['./src/${peer}.ts'],`)
+    .join('\n');
+  return `import { defineConfig } from '@rslib/core';
+import loweredUsing from '../../tools/rslib/lowered-using.json' with { type: 'json' };
+
+export default defineConfig({
+  lib: [{ format: 'esm', bundle: false, syntax: 'es2022', dts: { bundle: false } }],
+  source: {
+    entry: {
+${entries}
+    },
+    tsconfigPath: './tsconfig.lib.json',
+    define: loweredUsing,
+  },
+  output: { target: 'node', distPath: { root: './dist' }, cleanDistPath: true },
+});
+`;
+}
+
+export const SCHEMA_PEER = 'schema';
+const SCHEMA_MANIFEST = '../../packages/schema/package.json';
+const OPTIONAL_PEER = 'zod';
+const PEER_SECTIONS: readonly string[] = Object.freeze([
+  'peerDependencies',
+  'peerDependenciesMeta',
+]);
+
+export function schemaOptionalPeer(): Readonly<Record<string, unknown>> {
+  const manifest: unknown = createRequire(import.meta.url)(SCHEMA_MANIFEST);
+  const sections = new Map(
+    typeof manifest === 'object' && manifest !== null ? Object.entries(manifest) : [],
+  );
+  return Object.fromEntries(
+    PEER_SECTIONS.map((section) => {
+      const table: unknown = sections.get(section);
+      const entry: unknown =
+        typeof table === 'object' && table !== null ? Reflect.get(table, OPTIONAL_PEER) : undefined;
+      return [section, { [OPTIONAL_PEER]: entry }];
+    }),
+  );
+}

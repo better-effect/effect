@@ -1,0 +1,42 @@
+name: Setup
+description: Node, pnpm, dependencies, the clean-room reference, the Nx sync check, the lint plugin build and the Nx cache. Every job of .github/workflows/ci.yml and .github/workflows/merge-queue.yml runs it after checkout.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+
+    - name: Install pnpm (npm install --global pnpm from packageManager)
+      shell: bash
+      run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+    # The newest cache of the repository seeds the job; a job saves its own at the end.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .nx/cache
+        key: nx-${{ runner.os }}-${{ github.sha }}
+        restore-keys: |
+          nx-${{ runner.os }}-
+
+    - name: Install dependencies (pnpm install --frozen-lockfile)
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # The clean-room check passes without its reference, so an unusable URL or pin must stop the
+    # job here. The commit is the one pinned in docs/process.md.
+    - name: Fetch the clean-room reference (git clone <reference> && git checkout <pin>)
+      shell: bash
+      run: >-
+        git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src &&
+        git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
+
+    - name: Nx workspace is in sync (pnpm nx sync:check)
+      shell: bash
+      run: pnpm nx sync:check
+
+    # The lint hosts load the built plugin.
+    - name: Build the lint plugin (pnpm nx run-many -t build -p lint)
+      shell: bash
+      run: pnpm nx run-many -t build -p lint

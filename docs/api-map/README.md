@@ -7,39 +7,40 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 
 - built: the same name is in the TypeScript export list of main (not a grep). A kind difference (spec type, main const) is noted in Notes.
 - missing: in the spec, not on main (all exports of a spec without a package or entry).
+- draft: a recipe spec with no package; its exports are not counted as missing.
 - extra: on main, not in the spec: needs a decision or a spec update.
 - part of: the spec lists some names of an entry that another spec covers. Its page lists no extras and the total leaves its row out, because the other spec counts those names.
 
-| Spec | Package entry | State | Built | Missing | Extra |
-| --- | --- | --- | --- | --- | --- |
-| [adapter-ai](adapter-ai.md) |  | no package yet (recipe draft, DL-05) | 0 | 40 | 0 |
-| [adapter-ai.mcp](adapter-ai.mcp.md) |  | no package yet (recipe draft, DL-05) | 0 | 14 | 0 |
-| [adapter-drizzle](adapter-drizzle.md) |  | no package yet (recipe draft, DL-05) | 0 | 21 | 0 |
-| [adapter-fastify](adapter-fastify.md) |  | no package yet (recipe draft, DL-05) | 0 | 10 | 0 |
-| [adapter-hono](adapter-hono.md) |  | no package yet (recipe draft, DL-05) | 0 | 9 | 0 |
-| [adapter-kysely](adapter-kysely.md) |  | no package yet (recipe draft, DL-05) | 0 | 18 | 0 |
-| [adapter-lambda](adapter-lambda.md) |  | no package yet (recipe draft, DL-05) | 0 | 6 | 0 |
-| [adapter-node](adapter-node.md) |  | no package yet (recipe draft, DL-05) | 0 | 7 | 0 |
-| [adapter-orpc](adapter-orpc.md) |  | no package yet (recipe draft, DL-05) | 0 | 21 | 0 |
-| [adapter-sql-common](adapter-sql-common.md) |  | no package yet (recipe draft, DL-05) | 0 | 15 | 0 |
-| [adapter-workers](adapter-workers.md) |  | no package yet (recipe draft, DL-05) | 0 | 10 | 0 |
-| [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 4 |
-| [codemod](codemod.md) |  | no package yet | 0 | 35 | 0 |
-| [config](config.md) |  | no package yet | 0 | 19 | 0 |
-| [core](core.md) | `@better-effect/core` `.` | compared | 72 | 10 | 15 |
-| [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 |
-| [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 23 | 3 | 0 |
-| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 45 |
-| [otel](otel.md) |  | no package yet | 0 | 7 | 0 |
-| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 |
-| [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 6 |
-| [stream](stream.md) |  | no package yet | 0 | 37 | 0 |
-| [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 |
-| [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 1 |
-| [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 1 |
-| **total** | | | 128 | 366 | 72 |
+| Spec | Package entry | State | Built | Missing | Draft | Extra |
+| --- | --- | --- | --- | --- | --- | --- |
+| [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 0 | 4 |
+| [codemod](codemod.md) |  | no package yet | 0 | 35 | 0 | 0 |
+| [config](config.md) |  | no package yet | 0 | 19 | 0 | 0 |
+| [core](core.md) | `@better-effect/core` `.` | compared | 72 | 11 | 0 | 25 |
+| [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 | 0 |
+| [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 23 | 4 | 0 | 0 |
+| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 0 | 45 |
+| [otel](otel.md) |  | no package yet | 0 | 7 | 0 | 0 |
+| [recipe-ai](recipe-ai.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 40 | 0 |
+| [recipe-ai.mcp](recipe-ai.mcp.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 14 | 0 |
+| [recipe-drizzle](recipe-drizzle.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 21 | 0 |
+| [recipe-fastify](recipe-fastify.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 10 | 0 |
+| [recipe-hono](recipe-hono.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 9 | 0 |
+| [recipe-kysely](recipe-kysely.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 18 | 0 |
+| [recipe-lambda](recipe-lambda.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 6 | 0 |
+| [recipe-node](recipe-node.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 7 | 0 |
+| [recipe-orpc](recipe-orpc.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 21 | 0 |
+| [recipe-sql-common](recipe-sql-common.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 15 | 0 |
+| [recipe-workers](recipe-workers.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 10 | 0 |
+| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 | 0 |
+| [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 0 | 6 |
+| [stream](stream.md) |  | no package yet | 0 | 37 | 0 | 0 |
+| [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 | 0 |
+| [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 0 | 1 |
+| [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 0 | 1 |
+| **total** | | | 128 | 196 | 171 | 82 |
 
-Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`.
+Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
 ## Migration paths
 
@@ -50,4 +51,14 @@ Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kern
 
 ## tracking entries without an export
 
-none
+- adapter-ai: no such spec key
+- adapter-ai.mcp: no such spec key
+- adapter-drizzle: no such spec key
+- adapter-fastify: no such spec key
+- adapter-hono: no such spec key
+- adapter-kysely: no such spec key
+- adapter-lambda: no such spec key
+- adapter-node: no such spec key
+- adapter-orpc: no such spec key
+- adapter-sql-common: no such spec key
+- adapter-workers: no such spec key

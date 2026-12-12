@@ -211,7 +211,6 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -242,9 +241,9 @@ describe('rule 1: a site is reported as generated only when its module was gener
     '[T-1599] tryPromise sites with an inline classifier are not reported as generated',
     async () => {
       const out = await run(await project(INLINE));
-      expect(sitesOf(out).map((s) => s.to.kind)).toEqual(['better-effect', 'better-effect']);
+      expect(sitesOf(out).map((s) => s.to.kind)).toStrictEqual(['better-effect', 'better-effect']);
       expect(out.report.summary.byTarget['generated']).toBe(0);
-      expect(out.report.generated.airlocks).toEqual([]);
+      expect(out.report.generated.airlocks).toStrictEqual([]);
       expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(false);
       expect(out.markdown).toContain('generated 0');
       expect(out.markdown).toContain('Airlocks: -');
@@ -255,8 +254,8 @@ describe('rule 1: a site is reported as generated only when its module was gener
   it('[T-1599] a module a migrated file imports is generated, listed and counted', async () => {
     const out = await run(await project(IMPORTING));
     expect(exists(out.dir, 'airlocks/unknown.ts')).toBe(true);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
-    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toEqual([
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
+    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toStrictEqual([
       ['generated', 'airlocks/unknown.ts'],
       ['generated', 'airlocks/unknown.ts'],
     ]);
@@ -280,7 +279,7 @@ describe('rule 1: a site is reported as generated only when its module was gener
     const dir = await project(IMPORTING, { 'airlocks/unknown.ts': PRESENT });
     const out = await run(dir);
     expect(await readFile(join(dir, 'airlocks/unknown.ts'), 'utf8')).toBe(PRESENT);
-    expect(out.report.generated.airlocks).toEqual(['airlocks/unknown.ts']);
+    expect(out.report.generated.airlocks).toStrictEqual(['airlocks/unknown.ts']);
     expect(sitesOf(out).every((s) => s.to.kind === 'generated')).toBe(true);
   });
 
@@ -288,7 +287,7 @@ describe('rule 1: a site is reported as generated only when its module was gener
     const out = await run(await project(INLINE), {
       codemod: codemodOf(draft(2, 'Effect.runPromise', 'migrate-run')),
     });
-    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toEqual([
+    expect(sitesOf(out).map((s) => [s.to.kind, s.to.module])).toStrictEqual([
       ['better-effect', '@better-effect/core'],
     ]);
   });
@@ -321,12 +320,12 @@ describe('rule 2: when repair runs no round, the run says why', () => {
 
   it('[T-1599] repair did its work: no note', async () => {
     const out = await run(await project(INLINE), { repair: repairOf(2, 0), findings: 0 });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
   });
 
   it('[T-1599] nothing to repair and nothing to check: no note', async () => {
     const out = await run(await project(INLINE), { repair: repairOf(0, 0), findings: 0 });
-    expect(repairNotes(out)).toEqual([]);
+    expect(repairNotes(out)).toStrictEqual([]);
     expect(out.code).toBe(0);
   });
 });

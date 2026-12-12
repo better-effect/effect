@@ -47,7 +47,6 @@ function typecheck(): TypecheckSeries {
   };
 }
 
-/** Fake measures that log `<side>:<measure>` and fail a side's test while that side has no bundle. */
 function recording(bundleError?: BenchError): {
   readonly log: string[];
   readonly measures: Partial<HarnessMeasures>;
@@ -57,27 +56,26 @@ function recording(bundleError?: BenchError): {
   return {
     log,
     measures: {
-      readEntries: () => Promise.resolve({ lambda: 'src/lambda.ts' }),
-      measureBundles: (side) => {
+      readEntries: async () => Promise.resolve({ lambda: 'src/lambda.ts' }),
+      measureBundles: async (side) => {
         log.push(`${sideName(side)}:bundle`);
         if (bundleError !== undefined) return Promise.reject(bundleError);
         built.add(sideName(side));
         return Promise.resolve({ lambda: size() });
       },
-      runTests: (side) => {
+      runTests: async (side) => {
         log.push(`${sideName(side)}:tests`);
         return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
       },
-      measureTypecheck: (side) => {
+      measureTypecheck: async (side) => {
         log.push(`${sideName(side)}:typecheck`);
         return Promise.resolve(typecheck());
       },
-      measureRuntime: (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+      measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
     },
   };
 }
 
-/** Ports whose `rslib build` writes the next queued output to `/w/dist/lambda.mjs`. */
 function building(config: string, outputs: readonly string[]) {
   const queue = [...outputs];
   const files = new Map<string, string>([['/w/rslib.config.ts', config]]);
@@ -91,17 +89,17 @@ function building(config: string, outputs: readonly string[]) {
     ...w.ports,
     fs: {
       ...w.ports.fs,
-      readText: (path: string) => {
+      readText: async (path: string) => {
         const text = files.get(path);
         return text === undefined ? w.ports.fs.readText(path) : Promise.resolve(text);
       },
-      exists: (path: string) =>
+      exists: async (path: string) =>
         Promise.resolve(
           files.has(path) ||
             [...files.keys()].some((key) => key.startsWith(`${path}/`)) ||
             w.files.has(path),
         ),
-      list: (dir: string) =>
+      list: async (dir: string) =>
         Promise.resolve(
           [...files.keys()]
             .filter((key) => key.startsWith(`${dir}/`))
@@ -115,12 +113,7 @@ function building(config: string, outputs: readonly string[]) {
 describe('[bench-bundle-first]', () => {
   it('[bench-bundle-first] on each side the bundle is built before the tests run', async () => {
     const r = recording();
-    await runHarness(
-      BEFORE,
-      AFTER,
-      { runs: 1, gate: false, measures: r.measures },
-      fakeWorld().ports,
-    );
+    await runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports);
     expect(r.log).toEqual([
       'before:bundle',
       'before:tests',
@@ -136,7 +129,7 @@ describe('[bench-bundle-first]', () => {
     const result = await runHarness(
       BEFORE,
       AFTER,
-      { runs: 1, gate: false, measures: r.measures },
+      { runs: 1, measures: r.measures },
       fakeWorld().ports,
     );
     expect(result.tests.before.passed).toBe(1);
@@ -149,7 +142,7 @@ describe('[bench-bundle-first]', () => {
     const error = new BenchError('build/failed', 7, 'the build exited with code 1: boom');
     const r = recording(error);
     await expect(
-      runHarness(BEFORE, AFTER, { runs: 1, gate: false, measures: r.measures }, fakeWorld().ports),
+      runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     ).rejects.toBe(error);
     expect(r.log.some((line) => line.endsWith(':tests'))).toBe(false);
   });

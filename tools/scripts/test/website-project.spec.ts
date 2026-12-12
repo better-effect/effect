@@ -17,21 +17,8 @@ const TARGET_COMMANDS: Readonly<Record<string, string>> = {
   typecheck: 'astro check',
   test: 'rstest run',
 };
-const LINT_ORDER: readonly string[] = ['oxlint', 'run-rslint.ts', 'eslint'];
+const LINT_ORDER: readonly string[] = ['oxlint', 'eslint'];
 const BARE_PROJECT_ROOT = /(?:^|\s)\{projectRoot\}\/?(?:\s|$)/;
-const CURRENT_PROJECTS: readonly string[] = [
-  'cache',
-  'cli',
-  'core',
-  'kernel',
-  'lint',
-  'schedule',
-  'schema',
-  'sync',
-  'test',
-  'tools',
-  'wire',
-];
 const NOT_MOVED: readonly string[] = [
   '.github',
   'AGENTS.md',
@@ -60,6 +47,17 @@ const commandOf = (entry: unknown): string =>
 
 const targetOf = (name: string): unknown =>
   property(property(jsonOf(`${APP}/project.json`), 'targets'), name);
+
+const otherProjectNames = (): readonly string[] =>
+  [
+    ...new Set(
+      execFileSync('git', ['ls-files', '--', '*project.json'], { cwd: ROOT, encoding: 'utf8' })
+        .split('\n')
+        .filter((file) => path.basename(file) === 'project.json' && !file.startsWith('apps/')),
+    ),
+  ]
+    .map((file) => property(jsonOf(file), 'name'))
+    .filter((name): name is string => typeof name === 'string');
 
 const lintCommands = (): readonly string[] => {
   const options = property(targetOf('lint'), 'options');
@@ -103,7 +101,7 @@ describe('website project', () => {
     }
   });
 
-  it('[WP-04] the lint target runs the three hosts in order and never points one at the project root', () => {
+  it('[WP-04] the lint target runs oxlint, then eslint, and never points eslint at the project root', () => {
     const commands = lintCommands();
     const order = LINT_ORDER.map((tool) => commands.findIndex((command) => command.includes(tool)));
     expect(order.every((index) => index >= 0)).toBe(true);
@@ -136,7 +134,7 @@ describe('website project', () => {
   });
 
   it(
-    '[WP-08] the workspace lists the eleven current projects and the website',
+    '[WP-08] the workspace lists the website and every project that has a project file outside apps',
     () => {
       const parsed: unknown = JSON.parse(
         execFileSync('pnpm', ['nx', 'show', 'projects', '--json'], {
@@ -144,10 +142,9 @@ describe('website project', () => {
           encoding: 'utf8',
         }),
       );
-      const listed = Array.isArray(parsed)
-        ? parsed.filter((name): name is string => typeof name === 'string')
-        : [];
-      expect(listed.toSorted()).toEqual([...CURRENT_PROJECTS, 'website'].toSorted());
+      const listed = stringsOf(parsed);
+      expect(listed.length).toBeGreaterThan(1);
+      expect(listed.toSorted()).toEqual([...otherProjectNames(), 'website'].toSorted());
     },
     NX_TIMEOUT_MS,
   );

@@ -43,7 +43,7 @@ const introOf = (text: string): string => text.split(SECTION_START)[0] ?? '';
 const fencedBlocksOf = (text: string): readonly string[] =>
   [...text.matchAll(FENCE)].map((match) => match[1] ?? '');
 
-const withoutBlocksOf = (text: string): string => text.replace(FENCE, '');
+const withoutBlocksOf = (text: string): string => text.replaceAll(FENCE, '');
 
 const sectionsOf = (text: string): readonly (readonly string[])[] =>
   text
@@ -154,7 +154,7 @@ describe('render-rules-page text', () => {
   it('[RP-03] sections are sorted by id in code unit order whatever the row order', () => {
     const rows = ['ab-rule', 'a-z', 'Zed', 'a-b'].map((id) => row(id));
     const first = textOf(renderRulesPage(rows));
-    const second = textOf(renderRulesPage([...rows].reverse()));
+    const second = textOf(renderRulesPage([...rows].toReversed()));
     expect(idsOf(first)).toEqual(['Zed', 'a-b', 'a-z', 'ab-rule']);
     expect(second).toBe(first);
   });
@@ -179,7 +179,7 @@ describe('render-rules-page text', () => {
       row('later-rule', { status: 'backlog', messages: {} }),
     ]);
     expect(page.kind).toBe('incomplete');
-    expect(page.kind === 'incomplete' ? [...page.ids].sort() : []).toEqual([
+    expect(page.kind === 'incomplete' ? [...page.ids].toSorted() : []).toEqual([
       'blank-fix-rule',
       'empty-fix-rule',
       'silent-rule',

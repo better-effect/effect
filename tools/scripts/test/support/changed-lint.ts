@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
 
+export const SOURCE_CONDITION = '--conditions=@better-effect/source';
+
 export const BASE_REF = 'refs/remotes/origin/main';
 
 export const NO_CONFIG = '';
@@ -39,18 +41,15 @@ export const BORROWED =
 export const ASSERTED = "export const parsed = JSON.parse('1') as number;\n";
 
 export const ASSERTION_TEXT = [
-  "export const parsed = JSON.parse('1') as number;",
-  'export const fixed = [1, 2] as const;',
-  'export const shaped = { size: 1 } satisfies { size: number };',
-  "export const loose = <number>JSON.parse('1');",
+  "export function parsed(): number {\n  return JSON.parse('1') as number;\n}",
+  'export function fixed(): readonly [1, 2] {\n  return [1, 2] as const;\n}',
+  'export function shaped(): { size: number } {\n  return { size: 1 } satisfies { size: number };\n}',
+  "export function loose(): number {\n  return <number>JSON.parse('1');\n}",
   '',
 ].join('\n');
 
-export const DOUBLE_ASSERTED = "export const twice = JSON.parse('1') as unknown as string;\n";
-
-export const ASSERTION_RULE = '@typescript-eslint/consistent-type-assertions';
-
-export const HINT = /type guard/;
+export const DOUBLE_ASSERTED =
+  "export function twice(): string {\n  return JSON.parse('1') as unknown as string;\n}\n";
 
 export const DID_NOT_LOAD =
   /^changed-lint: .*eslint\.config\.ts did not load; nothing was linted$/m;
@@ -74,26 +73,23 @@ export const OTHER = 'packages/kernel/src/internal/other.ts';
 export const ENTRY_TEXT = "export { answer } from './internal/answer.ts';\n";
 
 export const DOC_BLOCK =
-  '/** Gives the fixed answer. @internal @see https://github.com/better-effect/effect/issues/1054 */\n';
+  '/** Gives the fixed answer. @internal @see https://better-effect.dev/api/kernel/answer */\n';
 
 export const NOT_PUBLIC =
   /^packages\/kernel\/src\/internal\/other\.ts:1:1 @better-effect\/no-comments /;
 
 export const FOREIGN_DOC = /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-comments /;
 
-export const PROMISED =
-  'export function load(): Promise<number> {\n  return Promise.resolve(1);\n}\n';
+export const DEAD_LINK =
+  /^packages\/kernel\/src\/internal\/answer\.ts:1:1 @better-effect\/see-link-resolves /;
 
-export const AWAITED =
-  'export async function load(): Promise<number> {\n  const value = await Promise.resolve(1);\n  return value;\n}\n\nexport function size(): number {\n  return 1;\n}\n';
+export const CONFIG_MARKER = 'config boom';
 
-export const PROMISE_ASYNC = ' @typescript-eslint/promise-function-async ';
+export const THROWING_CONFIG = `throw new Error('${CONFIG_MARKER}');\n`;
 
-export const SYNC_CONTRACT = 'packages/kernel/src/fake-clock.ts';
+export const STARTUP_WARNING = '--import=data:text/javascript,process.emitWarning(%22startup%22)';
 
-export const CHECKED_NEIGHBOUR = 'packages/kernel/src/other-clock.ts';
-
-export const THROWING_CONFIG = "throw new Error('config boom');\n";
+export const WARNING_LINE = /Warning: startup/;
 
 export const CONFIG = `import tseslint from 'typescript-eslint';
 
@@ -144,11 +140,11 @@ export function expectFindings(result: Run, files: number): readonly string[] {
   const lines = linesOf(result.stdout);
   const findings = lines.slice(0, -1);
   const summary = SUMMARY.exec(lines.at(-1) ?? '');
-  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toEqual([
+  expect(summary?.slice(1), `${result.stdout}\n${result.stderr}`).toStrictEqual([
     String(files),
     String(findings.length),
   ]);
-  expect(findings.filter((line) => !FINDING_LINE.test(line))).toEqual([]);
+  expect(findings.filter((line) => !FINDING_LINE.test(line))).toStrictEqual([]);
   expect(result.status, result.stderr).toBe(1);
   return findings;
 }
@@ -163,13 +159,14 @@ export function pathsOf(findings: readonly string[]): readonly string[] {
 }
 
 export function expectPass(result: Run, line: string): void {
-  expect(linesOf(result.stdout), result.stderr).toEqual([line]);
+  expect(linesOf(result.stdout), result.stderr).toStrictEqual([line]);
   expect(result.status, result.stderr).toBe(0);
 }
 
 export function expectNotEnforced(result: Run): void {
   expectPass(result, NOT_ENFORCED);
-  expect(result.stderr).toBe('');
+  expect(result.stderr).not.toMatch(DID_NOT_LOAD);
+  expect(result.stderr).not.toContain(CONFIG_MARKER);
 }
 
 export function expectRefusal(result: Run, message: RegExp): void {
@@ -223,7 +220,7 @@ export function createFixtures(): FixtureSet {
   }
 
   function run({ root, environment }: Fixture, ...args: readonly string[]): Run {
-    const result = spawnSync(execPath, [COMMAND, ...args], {
+    const result = spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
       cwd: root,
       env: environment,
       encoding: 'utf8',

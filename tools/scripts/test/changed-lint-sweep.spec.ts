@@ -12,6 +12,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -115,7 +116,7 @@ function run(
   args: readonly string[] = [],
   extra: GitEnvironment = {},
 ): Run {
-  return spawnSync(execPath, [COMMAND, ...args], {
+  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
     cwd: root,
     env: { ...environment, ...extra },
     encoding: 'utf8',
@@ -221,7 +222,7 @@ describe('[changed-lint] mechanical sweep commits', () => {
       const lines = linesOf(result.stdout);
       expect(lines).toContain(skipLine(DOT, MEMO));
       expect(lines.at(-1)).toMatch(/^changed-lint: 1 files, [1-9]\d* findings$/);
-      expect(lines.filter((line) => line.startsWith(`${OTHER}:`))).not.toEqual([]);
+      expect(lines.filter((line) => line.startsWith(`${OTHER}:`))).not.toHaveLength(0);
       expect(result.stdout).not.toContain(`${MEMO}:`);
       expect(result.status, result.stderr).toBe(1);
     },

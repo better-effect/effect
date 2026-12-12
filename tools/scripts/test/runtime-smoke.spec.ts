@@ -43,7 +43,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: bun: .*passed 3 of 3/);
     const lines = readLog();
-    const labels = [...new Set(lines.map((line) => line.label))].sort();
+    const labels = [...new Set(lines.map((line) => line.label))].toSorted();
     expect(labels).toEqual(['a', 'a-util', 'core']);
     for (const line of lines) {
       expect(line.file.startsWith(path.join(stageRoot, STAGE_PREFIX))).toBe(true);
@@ -152,7 +152,7 @@ describe('tools/runtime-smoke', () => {
     const entries = smokeEntries(root)
       .filter((entry) => entry.name === '@fixture/multi')
       .map((entry) => `${entry.subpath} ${path.basename(entry.file)}`)
-      .sort();
+      .toSorted();
     expect(entries).toEqual(['. dev.js', '. index.js']);
     expect(smokeEntries(root).map((entry) => entry.name)).not.toContain('@fixture/hidden');
   });
@@ -283,7 +283,7 @@ describe('tools/runtime-smoke', () => {
     expect(report.lines).toContain('runtime-smoke: deno: skipped (best effort, not blocking)');
     expect(outputOf(report)).toMatch(/2 of 3/);
     expect(lineNaming(report, '@fixture/bad').join('\n')).toContain('boom from bad');
-    expect(report.lines.filter((line) => /passed/.test(line))).toEqual([]);
+    expect(report.lines.filter((line) => line.includes('passed'))).toEqual([]);
     expect(report.lines.filter((line) => line.startsWith('::warning')).length).toBeGreaterThan(0);
   });
 
@@ -291,7 +291,7 @@ describe('tools/runtime-smoke', () => {
     const report = smoke(makeRoot([coreWith(), goodPackage('good')]), NODE_TOLERATED, {}, 'deno');
     expect(report.exitCode).toBe(0);
     expect(outputOf(report)).toMatch(/runtime-smoke: deno: .*passed 2 of 2/);
-    expect(report.lines.filter((line) => /skipped/.test(line))).toEqual([]);
+    expect(report.lines.filter((line) => line.includes('skipped'))).toEqual([]);
   });
 
   it(

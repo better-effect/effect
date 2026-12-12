@@ -73,7 +73,12 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
-  return out;
+  return Object.freeze({
+    recommended: Object.freeze(out.recommended),
+    strict: Object.freeze(out.strict),
+    'migrate-from-effect': Object.freeze(out['migrate-from-effect']),
+    typed: Object.freeze(out.typed),
+  });
 }
 
 export const presets: Presets = Object.freeze(buildPresets(CATALOGUE));
@@ -85,6 +90,11 @@ const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
 ]);
 
 const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
+
+const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
+  considerDefaultExhaustiveForUnions: false,
+  requireDefaultForNonUnion: false,
+});
 
 const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
@@ -121,6 +131,18 @@ export const borrowed: Borrowed = Object.freeze({
       note: 'A throw in an `async` promise executor is not a rejection and the promise stays pending: remove `async` from the executor.',
     }),
     Object.freeze({
+      id: 'no-promise-executor-return',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A value returned from the executor is lost: call resolve(value) in a block body and return nothing.',
+    }),
+    Object.freeze({
+      id: 'preserve-caught-error',
+      level: 'warn',
+      options: Object.freeze([]),
+      note: 'A throw in catch drops the caught error: pass it as { cause: error }. A NamedError carries its cause in its own way, so this rule only warns.',
+    }),
+    Object.freeze({
       id: '@typescript-eslint/no-namespace',
       level: 'warn',
       options: Object.freeze([]),
@@ -147,6 +169,48 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/await-thenable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'An op is a function, so `await op` waits for nothing: inside an op write `await use(op)`, at the edge `await run(op, deps)`; await only promises.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/return-await',
+      level: 'error',
+      options: Object.freeze(['error-handling-correctness-only']),
+      note: 'Inside `try`, `return await p` so the `catch` sees the rejection; everywhere else return the promise without `await`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/only-throw-error',
+      level: 'error',
+      options: Object.freeze([]),
+      note: '`recover` matches a thrown value by `name`, so a string or plain object cannot be handled: throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/prefer-promise-reject-errors',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'Reject with an `Error` so `recover` can match it by `name`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/use-unknown-in-catch-callback-variable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `.catch` callback parameter is `any` by default: write `(error: unknown)` and narrow by `name` before use.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/switch-exhaustiveness-check',
+      level: 'error',
+      options: Object.freeze([SWITCH_EXHAUSTIVENESS_OPTIONS]),
+      note: 'A `switch` over a union misses a case, so a new failure falls through, and a `default` does not hide it: add the case, or end with `default: return x satisfies never;`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-implied-eval',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
     }),
   ]),
 });
@@ -184,18 +248,21 @@ export const plugin: YagniPlugin = Object.freeze({
 
 function switchedOn(
   name: PresetName,
-  rules: readonly BorrowedRule[],
+  candidates: readonly BorrowedRule[],
 ): Readonly<Record<string, RuleEntry>> {
   const out: Record<string, RuleEntry> = {};
-  for (const rule of rules) {
+  for (const rule of candidates) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
     if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
       continue;
     }
-    out[rule.id] = rule.options.length === 0 ? rule.level : [rule.level, ...rule.options];
+    out[rule.id] =
+      rule.options.length === 0
+        ? rule.level
+        : Object.freeze<[RuleLevel, ...unknown[]]>([rule.level, ...rule.options]);
   }
-  return out;
+  return Object.freeze(out);
 }
 
 function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
@@ -210,26 +277,35 @@ function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, Rule
   return switchedOn(name, chosen);
 }
 
+const TYPE_CHECKED_PRESETS: readonly PresetName[] = Object.freeze<PresetName[]>(['typed']);
+
+function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  return TYPE_CHECKED_PRESETS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
+}
+
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
-  const typescriptRules = typescriptBorrowedRules(name);
+  const typescriptRules = {
+    ...typescriptBorrowedRules(name),
+    ...typedBorrowedRules(name),
+  };
   if (Object.keys(typescriptRules).length === 0) return [];
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}/typescript`,
       files: BORROWED_TYPESCRIPT_FILES,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: typescriptRules,
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze(typescriptRules),
+    }),
   ];
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
   return [
-    {
+    Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
-      plugins: { [PLUGIN_PREFIX]: plugin },
-      rules: { ...presets[name], ...coreBorrowedRules(name) },
-    },
+      plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
+      rules: Object.freeze({ ...presets[name], ...coreBorrowedRules(name) }),
+    }),
     ...typescriptEntries(name),
   ];
 }

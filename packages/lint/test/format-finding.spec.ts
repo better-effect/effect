@@ -37,7 +37,7 @@ describe('formatFinding', () => {
         .filter(([, message]) => oldCommand.test(message.what) || oldCommand.test(message.fix))
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1289] onExit appears only inside a code span that contains scope(', () => {
@@ -54,12 +54,12 @@ describe('formatFinding', () => {
         })
         .map(([where]) => where),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1289] the explicit-scope-exit fixes show the whole scope call', () => {
     expect(fixOf('explicit-scope-exit', 'missingOnExit')).toBe(
-      "Pass `scope(fn, { onExit: 'abort' })` (aborts children still running, then waits, like Effect) or `scope(fn, { onExit: 'join' })` (waits for them)",
+      "Pass `scope(fn, { onExit: 'abort' })`, which aborts the children still running, then waits for them",
     );
     expect(fixOf('explicit-scope-exit', 'addOnExitAbort')).toBe(
       "State `scope(fn, { onExit: 'abort' })`",
@@ -100,7 +100,7 @@ describe('formatFinding', () => {
       'An op is async and cannot be run synchronously',
     );
     expect(fixOf('migrate-run', 'fallbackRunSync')).toBe(
-      'Make the caller async and write `unwrap(await run(op, {}))`, or, when the operand is a plain function, call it directly; see `#running`',
+      'Make the caller async and write `unwrap(await run(op, {}))`; see `#running`',
     );
   });
 
@@ -116,7 +116,7 @@ describe('formatFinding', () => {
       'Switch on `kind` (`ok`, `failure`, `defect`, `aborted`) instead; see `#error-handling`',
     );
     expect(fixOf('migrate-error-handling', 'fallbackCause')).toBe(
-      'Switch on `kind` of the result and read `error`, `defect`, `reason` or `errors` yourself; see `#compensation-settle`',
+      'Switch on `kind` of the result and read the member that `kind` names yourself; see `#compensation-settle`',
     );
   });
 
@@ -125,7 +125,7 @@ describe('formatFinding', () => {
       'A `Layer.Layer<X, E>` return type has no factory map counterpart, because the error comes from the factory',
     );
     expect(fixOf('migrate-services', 'autoLayerReturnType')).toBe(
-      'Drop the annotation and let the type be inferred; see `#services-wire`',
+      'Drop the `Layer.Layer<X, E>` annotation and let the type be inferred; see `#services-wire`',
     );
   });
 
@@ -155,7 +155,7 @@ describe('formatFinding', () => {
         )
         .map(([id]) => `${row.id}.${id}`),
     );
-    expect(offenders).toEqual([]);
+    expect(offenders).toStrictEqual([]);
   });
 
   it('[T-1167] the Outcome check catches the word in a text (exceptional)', () => {
@@ -193,7 +193,7 @@ describe('formatFinding', () => {
 
   it('[catalogue] rejects a severity outside the union at compile time', () => {
     const outsideUnion: readonly Extract<'info', Finding['severity']>[] = [];
-    expect(outsideUnion).toEqual([]);
+    expect(outsideUnion).toStrictEqual([]);
     expect(formatFinding({ ...base, severity: 'warn' }).startsWith('warn ')).toBe(true);
   });
 });

@@ -37,9 +37,11 @@ describe('core/unwrap', () => {
     ['a plain object', { code: 'bad' }],
   ];
   for (const [label, value] of plain) {
-    it(`[DL-62] a failure that is not an Error is thrown as an Error whose cause is that value: ${label}`, async () => {
+    it(`[regression] [DL-62] a failure that is not an Error is thrown as an UnwrapError with its cause and message: ${label}`, async () => {
       const thrown = await thrownBy(() => unwrap(err(value)));
       expect(thrown).toBeInstanceOf(Error);
+      expect(thrown instanceof Error ? thrown.name : undefined).toBe('UnwrapError');
+      expect(thrown instanceof Error ? thrown.message : undefined).toBe('unwrap: typed failure');
       expect(thrown instanceof Error && Object.is(thrown.cause, value)).toBe(true);
     });
   }

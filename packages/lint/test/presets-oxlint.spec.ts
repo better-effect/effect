@@ -97,15 +97,15 @@ describe('[presets] generated presets', () => {
         sorted([...(await oxlintBuiltinIds(env))]);
       const agent = await idsIn({ ...person, AI_AGENT: '1' });
       expect(agent).toContain('no-empty');
-      expect(await idsIn(person)).toEqual(agent);
-      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toEqual(agent);
+      expect(await idsIn(person)).toStrictEqual(agent);
+      expect(await idsIn({ ...person, GITHUB_ACTIONS: 'true' })).toStrictEqual(agent);
     },
     OXLINT_LIST_TIMEOUT_MS,
   );
 
   it('[presets] exceptional: a rule-list command that could not start, was stopped or exited non-zero is never trusted', async () => {
     const missing = spawnSync('be-no-such-command-712', [], { encoding: 'utf8' });
-    expect(await oxlintRuleIds(missing)).toEqual({
+    expect(await oxlintRuleIds(missing)).toStrictEqual({
       kind: 'failed',
       message:
         'oxlint --rules --format=json could not start: spawnSync be-no-such-command-712 ENOENT',
@@ -174,15 +174,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
             .map((id) => id.slice(`${PLUGIN_PREFIX}/`.length)),
         ),
         name,
-      ).toEqual(expected);
-      expect(json['no-empty'], name).toEqual(['error', { allowEmptyCatch: false }]);
+      ).toStrictEqual(expected);
+      expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(54);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(68);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(55);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(69);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
-      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toEqual([
+      expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
         { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
       ]);
@@ -199,6 +199,15 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+    }
+  });
+
+  it('[SL-20][regression] see-link-resolves is in no generated preset and in neither oxlint JSON preset', () => {
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('see-link-resolves'));
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('see-link-resolves'));
     }
   });
 });

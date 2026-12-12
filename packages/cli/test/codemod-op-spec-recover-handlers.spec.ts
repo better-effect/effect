@@ -51,6 +51,8 @@ const SOURCE = [
   "    return yield* lookup('fallback');",
   '  });',
   '',
+  'export const valueOnMissing = (_: Missing) => [0];',
+  '',
   'export const route = Effect.fn(function* (e: string) {',
   '  const routed = yield* fanOut(e).pipe(Effect.catchTags({ Boom: onBoom, Missing: onMissing }));',
   '  return routed;',
@@ -63,7 +65,7 @@ const SOURCE = [
   '',
   'export const rescued = (e: string) =>',
   '  Effect.gen(function* () {',
-  '    return yield* recover(fanOut(e), { Missing: onMissing });',
+  '    return yield* recover(fanOut(e), { Missing: valueOnMissing });',
   '  });',
   '',
 ];
@@ -83,8 +85,8 @@ const CHECK = [
   'export const routeDeps: Same<Deps<R>, Fan & Store> = true;',
   'export const singleErrors: Same<ErrorOf<S>, Missing | Late | Other> = true;',
   'export const singleDeps: Same<Deps<S>, Fan> = true;',
-  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late | Gone> = true;',
-  'export const rescuedDeps: Same<Deps<C>, Fan & Store> = true;',
+  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late> = true;',
+  'export const rescuedDeps: Same<Deps<C>, Fan> = true;',
   '',
 ];
 
@@ -134,25 +136,25 @@ async function migrated(): Promise<Migrated> {
 
 describe('codemod over generators recovering an op through named handlers', () => {
   it(
-    '[T-1383] the multi-pass codemod writes the handler entries and the file type-checks',
+    '[T-1383] [regression] the multi-pass codemod writes the handler entries and the file type-checks',
     async () => {
       const { first, errors, tsc } = await migrated();
-      expect(errors).toEqual([]);
+      expect(errors).toStrictEqual([]);
       expect(first).not.toContain('typeof recover');
       expect(tsc).toBe('');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[T-1383] a second codemod run changes nothing', async () => {
+  it('[T-1383] [regression] a second codemod run changes nothing', async () => {
     const { first, second } = await migrated();
     expect(second).toBe(first);
   });
 
-  it('[T-1383] the repair stage has nothing left to add', async () => {
+  it('[T-1383] [regression] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 });

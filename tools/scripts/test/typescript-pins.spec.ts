@@ -155,10 +155,12 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
 
   it('[TP-06] the toolchain section of AGENTS.md names both pins and no other TypeScript', () => {
     const line = /^## 10\..*\n\n(.+)$/m.exec(read('AGENTS.md'))?.[1] ?? '';
-    const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) => version);
+    const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) =>
+      String(version),
+    );
     const pins = catalog();
     expect(named.toSorted()).toEqual(
-      [pins.get(API_PACKAGE), pins.get(GATE_PACKAGE)?.split('@').at(-1)].toSorted(),
+      [String(pins.get(API_PACKAGE)), String(pins.get(GATE_PACKAGE)?.split('@').at(-1))].toSorted(),
     );
   });
 });

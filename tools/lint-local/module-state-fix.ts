@@ -255,6 +255,9 @@ function bindingWrite(site: Site): boolean | undefined {
 }
 
 function isRead({ node, parent }: Site): boolean {
+  if (parent.type === 'ClassDeclaration' || parent.type === 'ClassExpression') {
+    return parent.superClass === node;
+  }
   if (parent.type === 'Property') return parent.value !== node;
   return READING_PARENTS.includes(parent.type) || parent.type.startsWith('TS');
 }

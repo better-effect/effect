@@ -6,7 +6,7 @@ export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
 export const MIRRORS_TAG = 'mirrors';
 
-export const MIRRORS_TARGET: RegExp =
+export const MIRRORS_TARGET =
   /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/;
 
 const MESSAGE =
@@ -156,19 +156,20 @@ function mirroredExport(root: string, type: ExportedType): readonly MirroredDecl
   }));
 }
 
-export const mirroredDeclarations: (api: PublicApi) => readonly MirroredDeclaration[] = (api) =>
-  exportedTypes(api).flatMap((type) => mirroredExport(api.root, type));
+export function mirroredDeclarations(api: PublicApi): readonly MirroredDeclaration[] {
+  return exportedTypes(api).flatMap((type) => mirroredExport(api.root, type));
+}
 
-export const isExempt: (
-  finding: ApiFinding,
-  mirrored: readonly MirroredDeclaration[],
-) => boolean = (finding, mirrored) =>
-  finding.rule !== MIRRORS_TAG_RULE &&
-  mirrored.some(
-    (exported) =>
-      exported.packageName === finding.packageName &&
-      exported.subpath === finding.subpath &&
-      exported.name === finding.exportName,
+export function isExempt(finding: ApiFinding, mirrored: readonly MirroredDeclaration[]): boolean {
+  return (
+    finding.rule !== MIRRORS_TAG_RULE &&
+    mirrored.some(
+      (exported) =>
+        exported.packageName === finding.packageName &&
+        exported.subpath === finding.subpath &&
+        exported.name === finding.exportName,
+    )
   );
+}
 
 export const mirrorsTag: ApiRule = { id: MIRRORS_TAG_RULE, check: findingsOf };

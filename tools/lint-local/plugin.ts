@@ -1,5 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { CreateOnceRule } from '@oxlint/plugins';
+import { noFileWideDisable } from './no-file-wide-disable.ts';
+import { noGuardCopy } from './no-guard-copy.ts';
 import { noModuleState } from './no-module-state.ts';
 
 const noExportAll: CreateOnceRule = {
@@ -22,5 +24,10 @@ const noExportAll: CreateOnceRule = {
 
 export default eslintCompatPlugin({
   meta: { name: 'local' },
-  rules: { 'no-export-all': noExportAll, 'no-module-state': noModuleState },
+  rules: {
+    'no-export-all': noExportAll,
+    'no-file-wide-disable': noFileWideDisable,
+    'no-guard-copy': noGuardCopy,
+    'no-module-state': noModuleState,
+  },
 });

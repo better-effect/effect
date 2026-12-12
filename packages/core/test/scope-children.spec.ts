@@ -37,16 +37,16 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
-    expect(sizes).toEqual([2, 1, 0]);
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(sizes).toStrictEqual([2, 1, 0]);
   });
 
-  const endings: ReadonlyArray<{
+  const endings: readonly {
     readonly name: string;
     readonly child: () => Op<unknown, unknown>;
     readonly abort: boolean;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     {
       name: "returning 'v'",
       child: () => returning('v'),
@@ -86,7 +86,7 @@ describe('core/scope', () => {
         return 1;
       });
       await settledPlain(target);
-      expect(outcome).toEqual(row.expected);
+      expect(outcome).toStrictEqual(row.expected);
       expect(size).toBe(0);
     });
   }
@@ -110,7 +110,7 @@ describe('core/scope', () => {
       { onExit: 'join' },
     );
     await settledPlain(first);
-    expect(waiters).toEqual([
+    expect(waiters).toStrictEqual([
       { kind: 'ok', value: 42 },
       { kind: 'ok', value: 42 },
     ]);
@@ -120,7 +120,7 @@ describe('core/scope', () => {
       return 1;
     });
     await settledPlain(second);
-    expect(failed).toEqual({ kind: 'failure', error: 'bad' });
+    expect(failed).toStrictEqual({ kind: 'failure', error: 'bad' });
   });
 
   it('[DL-28] spawn runs the child body synchronously up to its first await', async () => {
@@ -134,7 +134,7 @@ describe('core/scope', () => {
     });
     let task: Task<number, never> | undefined;
     const target = scope(
-      (s) => {
+      async (s) => {
         task = s.spawn(child);
         log.push('after spawn');
         return Promise.resolve(1);
@@ -142,29 +142,29 @@ describe('core/scope', () => {
       { onExit: 'join' },
     );
     const { pending } = await started(target);
-    expect(log).toEqual(['first', 'after spawn']);
+    expect(log).toStrictEqual(['first', 'after spawn']);
     gate.resolve(undefined);
     await pending;
-    expect(log).toEqual(['first', 'after spawn', 'second']);
-    expect(await task?.done).toEqual({ kind: 'ok', value: 7 });
+    expect(log).toStrictEqual(['first', 'after spawn', 'second']);
+    expect(await task?.done).toStrictEqual({ kind: 'ok', value: 7 });
   });
 
   it('[DL-28] spawning into a closed scope runs nothing and done resolves aborted', async () => {
     const log: string[] = [];
     let leaked: Scope<never, NoDeps> | undefined;
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       leaked = s;
       return Promise.resolve(1);
     });
     await settledPlain(target);
     const task = leaked?.spawn(
-      op('ran')(() => {
+      op('ran')(async () => {
         log.push('ran');
         return Promise.resolve(1);
       }),
     );
     const outcome = await task?.done;
-    expect(log).toEqual([]);
+    expect(log).toStrictEqual([]);
     expect(outcome?.kind).toBe('aborted');
     const reason = outcome?.kind === 'aborted' ? outcome.reason : undefined;
     expect(reason).toBeInstanceOf(DOMException);
@@ -178,7 +178,7 @@ describe('core/scope', () => {
     let outcome: Result<number, never> | undefined;
     const target = scope(async (s) => {
       outcome = await s.spawn(
-        op('never-runs')(() => {
+        op('never-runs')(async () => {
           log.push('ran');
           return Promise.resolve(1);
         }),
@@ -186,9 +186,9 @@ describe('core/scope', () => {
       ).done;
       return 1;
     });
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
-    expect(log).toEqual([]);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'pre' });
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual([]);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'pre' });
   });
 
   it('[DL-28] a child that aborts the caller while it starts is still owned and waited for', async () => {
@@ -202,7 +202,7 @@ describe('core/scope', () => {
       log.push('child cleanup');
       return throwNow(thrown);
     });
-    const target = scope((s) => {
+    const target = scope(async (s) => {
       s.spawn(starter);
       return Promise.resolve(1);
     });
@@ -211,15 +211,15 @@ describe('core/scope', () => {
     });
     expect(state.isDone()).toBe(false);
     gate.resolve(undefined);
-    expect(await pending).toEqual({ kind: 'aborted', reason: 'halt' });
-    expect(log).toEqual(['child cleanup']);
+    expect(await pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+    expect(log).toStrictEqual(['child cleanup']);
   });
 
   it('[DL-28] spawning with a key held by a running child aborts that child first', async () => {
     const gate = deferred<undefined>();
     let first: AbortSignal | undefined;
     let firstAbortedWhenSecondStarts: boolean | undefined;
-    const holder = op('holder')<never>((ctx) => {
+    const holder = op('holder')<never>(async (ctx) => {
       first = ctx.signal;
       return untilAborted(ctx.signal);
     });
@@ -241,7 +241,7 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
     expect(firstAbortedWhenSecondStarts).toBe(true);
     expect(afterFirst?.kind).toBe('aborted');
     expect(size).toBe(1);
@@ -265,8 +265,8 @@ describe('core/scope', () => {
       },
       { onExit: 'join' },
     );
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'mine' });
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'mine' });
     expect(scopeAborted).toBe(false);
   });
 
@@ -287,11 +287,11 @@ describe('core/scope', () => {
       },
       { onExit: 'abort' },
     );
-    expect(await settledPlain(target)).toEqual({ kind: 'ok', value: 1 });
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'only-a' });
+    expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'only-a' });
     expect(sizeAfter).toBe(1);
     expect(scopeAborted).toBe(false);
-    expect(log).toEqual(['a:aborted', 'b:aborted']);
+    expect(log).toStrictEqual(['a:aborted', 'b:aborted']);
   });
 
   it('[DL-28] aborting a child with asynchronous cleanup: cleanup runs once and ends before the parent resumes', async () => {
@@ -313,7 +313,7 @@ describe('core/scope', () => {
       return 1;
     });
     await settledPlain(target);
-    expect(log).toEqual(['acquired', 'cleanup start', 'cleanup end', 'parent resumed']);
-    expect(outcome).toEqual({ kind: 'aborted', reason: 'x' });
+    expect(log).toStrictEqual(['acquired', 'cleanup start', 'cleanup end', 'parent resumed']);
+    expect(outcome).toStrictEqual({ kind: 'aborted', reason: 'x' });
   });
 });

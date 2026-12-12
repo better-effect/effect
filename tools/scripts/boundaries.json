@@ -9,6 +9,12 @@
     },
     { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
     { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
+    {
+      "sourceTag": "type:kit",
+      "allowTags": ["type:core", "type:kernel", "type:package"],
+      "allowProjects": ["test"]
+    },
+    { "sourceTag": "scope:tooling", "denyTags": ["type:kit"] },
     { "sourceTag": "scope:lib", "denyTags": ["scope:tooling", "scope:app"] }
   ]
 }

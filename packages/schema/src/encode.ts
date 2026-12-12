@@ -1,9 +1,9 @@
-import { op } from '@better-effect/core';
+import { op, panic, settleSync } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { guarded } from './airlocks/guard.ts';
-import { refuseNoEncode } from './airlocks/refuse.ts';
 import { encodedByZod } from './airlocks/zod.ts';
 import { assertStandard, parseError } from './internal.ts';
+import { NO_ENCODE_MESSAGE } from './messages.ts';
 import type { ParseError } from './parse-error.ts';
 import type { InferInput, InferOutput, StandardSchema } from './types.ts';
 
@@ -13,16 +13,28 @@ type EncodeFn = (value: unknown) => unknown;
 
 const ENCODER_KEY = Symbol.for('@better-effect/schema/encoder');
 
-function isEncodeFn(candidate: unknown): candidate is EncodeFn {
-  return typeof candidate === 'function';
+interface EncoderSlot {
+  readonly owner: unknown;
+  readonly encodeWith: EncodeFn;
+}
+
+function isEncoderSlot(candidate: unknown): candidate is EncoderSlot {
+  return (
+    typeof candidate === 'object' &&
+    candidate !== null &&
+    'owner' in candidate &&
+    'encodeWith' in candidate &&
+    typeof candidate.encodeWith === 'function'
+  );
 }
 
 function encoderOf(schema: StandardSchema): EncodeFn | undefined {
-  if (!Object.hasOwn(schema, ENCODER_KEY)) {
-    return undefined;
-  }
-  const stored: unknown = Reflect.get(schema, ENCODER_KEY);
-  return isEncodeFn(stored) ? stored : undefined;
+  const held = settleSync(
+    (): unknown => Reflect.getOwnPropertyDescriptor(schema, ENCODER_KEY)?.value,
+  );
+  return held.kind === 'ok' && isEncoderSlot(held.value) && held.value.owner === schema
+    ? held.value.encodeWith
+    : undefined;
 }
 
 export function codec<S extends StandardSchema>(
@@ -33,7 +45,9 @@ export function codec<S extends StandardSchema>(
   const paired: StandardSchema<InferInput<S>, InferOutput<S>> = {
     '~standard': schema['~standard'],
   };
-  return Object.defineProperty(paired, ENCODER_KEY, { value: encodeWith });
+  return Object.defineProperty(paired, ENCODER_KEY, {
+    value: Object.freeze({ owner: paired, encodeWith }),
+  });
 }
 
 export function encode<S extends StandardSchema>(
@@ -43,7 +57,7 @@ export function encode<S extends StandardSchema>(
   const own = encoderOf(schema);
   const viaZod = own === undefined && schema['~standard'].vendor === 'zod';
   if (own === undefined && !viaZod) {
-    return refuseNoEncode();
+    return panic(new TypeError(NO_ENCODE_MESSAGE));
   }
   return (value) =>
     op<{ errors: ParseError }>('encode')(async (ctx) => {

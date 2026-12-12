@@ -7,14 +7,13 @@ import { specMemberEdits, typeArgsOf } from '../../kit/op-spec.ts';
 import { declarationOf } from './factory-deps.ts';
 import { enclosingFunction } from './run-sync.ts';
 import type { WrapperSpec } from './wrapper-spec.ts';
+import { childOf } from '../../kit/node-guards.ts';
 
-/** One text replacement of a fix. */
 export interface Rewrite {
   readonly range: readonly [number, number];
   readonly text: string;
 }
 
-/** The `op(...)` call (with or without a spec) whose body is `fn`, or undefined. */
 function opCallOf(fn: NodeRecord): NodeRecord | undefined {
   const call = parentOf(fn);
   const args = call?.['arguments'];
@@ -29,7 +28,6 @@ function opCallOf(fn: NodeRecord): NodeRecord | undefined {
     : undefined;
 }
 
-/** True when every root is declared outside `fn` (or not in this file), so the spec of the op around `fn` can name it. */
 function visibleOutside(roots: readonly NodeRecord[], fn: NodeRecord, code: SourceCode): boolean {
   const [from, to] = rangeOf(fn);
   return roots.every((root) => {
@@ -40,7 +38,6 @@ function visibleOutside(roots: readonly NodeRecord[], fn: NodeRecord, code: Sour
   });
 }
 
-/** True when `record` is the operand of a call of `use`, the local name that the body `fn` around it binds it to. */
 function isUseOperand(record: NodeRecord, fn: NodeRecord | undefined): boolean {
   const parent = parentOf(record);
   const args = parent?.['arguments'];
@@ -52,7 +49,6 @@ function isUseOperand(record: NodeRecord, fn: NodeRecord | undefined): boolean {
   );
 }
 
-/** The op around a `use(record)` and the spec roots, when its spec may name them; undefined otherwise. */
 function enclosingOp(
   record: NodeRecord,
   spec: WrapperSpec,
@@ -65,11 +61,6 @@ function enclosingOp(
   return visibleOutside(spec.roots, fn, code) ? builder : undefined;
 }
 
-/**
- * Edits that make the op whose body uses the wrapper declare the wrapper's errors (after its own, with `|`) and its deps
- * (after its own, with `&`): an `op('name')` without a spec gets one. Nothing when the wrapper is not used directly in
- * an op body, when its spec is a named type, or when a type it names is declared inside that body (T-1372).
- */
 export function enclosingSpecEdits(
   record: NodeRecord,
   spec: WrapperSpec,
@@ -79,7 +70,9 @@ export function enclosingSpecEdits(
   if (builder === undefined) return [];
   const [literal, ...rest] = typeArgsOf(builder);
   if (literal === undefined) {
-    const at = rangeOf(builder['callee'] as NodeRecord)[1];
+    const callee = childOf(builder, 'callee');
+    if (callee === undefined) return [];
+    const at = rangeOf(callee)[1];
     return [
       { range: [at, at], text: `<{ errors: ${spec.errors.join(' | ')}; deps: ${spec.deps} }>` },
     ];

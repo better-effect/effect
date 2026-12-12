@@ -79,8 +79,7 @@ const NOT_CLAIMED = source(
   '  const picked = ready ? use(sub) : use(sub);',
   '  use(sub) && ready;',
   '  ready && holder.use(1);',
-  '  ready && use(sub).then(done);',
-  '  ready && core.run(job, {});',
+  '  ready && run(job, {}).then(done);',
   '  const tally = (run: (n: number) => Promise<void>): void => {',
   '    ready && run(7);',
   '  };',
@@ -137,7 +136,7 @@ const MIXED_SOURCE_FIXED = source(
   '  (save(2), total);',
   '  ready && save(3);',
   '  ready && use(sub).then(done);',
-  '  ready && core.run(sub, {});',
+  '  ready && await core.run(sub, {});',
   '  [1].forEach(() => { ready ? use(sub) : save(4); });',
   '  const later = (use: (n: number) => Promise<void>): void => { ready && use(6); };',
   '  const tally = (run: (n: number) => Promise<void>): void => { ready && run(7); };',
@@ -159,6 +158,10 @@ runRuleCases(
       {
         name: '[no-floating-op] [regression] values that are awaited, bound, returned, tested, chained or foreign are not claimed: a `use` from react',
         code: FOREIGN_USE,
+      },
+      {
+        name: '[no-floating-op] the statement form of the shadowed builder is claimed nowhere',
+        code: SHADOWED_BUILDER_STATEMENT,
       },
     ],
     invalid: [
@@ -202,17 +205,13 @@ runRuleCases(
         output: null,
       },
       {
-        name: '[no-floating-op] [regression] the statement form of the shadowed builder keeps only its plain report',
-        code: SHADOWED_BUILDER_STATEMENT,
-        errors: [reportAt('floatingOp', 14, 5)],
-        output: null,
-      },
-      {
         name: '[no-floating-op] no-floating-op claims exactly the values that no-orphan-promise leaves out',
         code: MIXED_SOURCE,
         errors: [
           reportAt('floatingCall', 13, 12),
           reportAt('floatingCall', 14, 11),
+          reportAt('floatingChain', 17, 12),
+          reportAt('floatingCall', 18, 12),
           reportAt('floatingCall', 19, 31),
         ],
         output: MIXED_SOURCE_FIXED,
@@ -236,8 +235,6 @@ runRuleCases(
           reportAt('orphanPromise', 14, 22),
           reportAt('orphanPromise', 15, 4),
           reportAt('orphanPromise', 16, 12),
-          reportAt('orphanPromise', 17, 12),
-          reportAt('orphanPromise', 18, 12),
           reportAt('orphanPromise', 19, 42),
           reportAt('orphanPromise', 20, 73),
           reportAt('orphanPromise', 21, 73),

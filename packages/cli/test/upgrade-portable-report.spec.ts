@@ -121,7 +121,6 @@ function optionsFor(cwd: string, more: Partial<UpgradeOptions> = {}): UpgradeOpt
     cwd,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -143,11 +142,12 @@ async function readReportDir(project: string, dir = 'be-migration'): Promise<Wri
 }
 
 function pathOf(value: unknown, ...keys: readonly string[]): unknown {
-  return keys.reduce<unknown>(
-    (current, key) =>
-      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined,
-    value,
-  );
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
 }
 
 function rootOf(written: Written): string | undefined {
@@ -266,6 +266,31 @@ describe('what the written files may quote', () => {
     expect(record).not.toContain(where.project);
     expect(record).not.toContain(MARKER);
   });
+
+  it('[portable-report] [regression] report.md quotes no machine path in the default and in a custom report directory', async () => {
+    for (const reportDir of ['be-migration', 'out/rep']) {
+      const where = await place('root');
+      const reason = `see ${where.project}/scripts/x.sh`;
+      const base = stubs();
+      const stages: Partial<UpgradeStages> = {
+        ...base,
+        applyDependencies: async (_project, plan) =>
+          Promise.resolve({
+            changes: plan.changes,
+            installCode: undefined,
+            installOutput: '',
+            exitCode: 0,
+            tooling: [
+              { kind: 'script-left', file: 'package.json', name: 'build', before: 'tsc', reason },
+            ],
+          }),
+      };
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      const written = await readReportDir(where.project, reportDir);
+      expectNoLeak(written, where);
+      expect(written['report.md']).toContain('see scripts/x.sh');
+    }
+  });
 });
 
 describe('--deps-from and the config hash', () => {
@@ -287,7 +312,7 @@ describe('the same text on every machine and on every run', () => {
     const message = (where: Place): string => `at ${where.project}/src/a.ts and ${where.base}/s.ts`;
     const first = await runIn(one, {}, { findings: [message(one)] });
     const second = await runIn(two, {}, { findings: [message(two)] });
-    expect(first).toEqual(second);
+    expect(first).toStrictEqual(second);
   });
 
   it('[portable-report] a second run writes the same text', async () => {
@@ -295,7 +320,7 @@ describe('the same text on every machine and on every run', () => {
     const choices: StubChoices = { findings: [`bad ${where.project}/src/index.ts`] };
     const first = await runIn(where, {}, choices);
     const second = await runIn(where, {}, choices);
-    expect(second).toEqual(first);
+    expect(second).toStrictEqual(first);
     expectNoLeak(first, where);
   });
 });
@@ -388,7 +413,7 @@ describe('what the stages and the harness see', () => {
     const w = fakeProject();
     const cwds: string[] = [];
     await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports);
-    expect(cwds).toEqual([FAKE_DIR]);
+    expect(cwds).toStrictEqual([FAKE_DIR]);
   });
 
   it('[portable-report] the site rows and the mapping hash do not change', async () => {

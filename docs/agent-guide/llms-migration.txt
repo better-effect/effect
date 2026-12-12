@@ -10,7 +10,6 @@ Exit codes:
 2 usage or configuration error
 3 type errors remain after the repair loop
 4 tests differ before and after, or an assertion changed
-5 a harness gate was exceeded (only with --gate)
 6 not reproducible: dirty tree, no lockfile, or Node does not satisfy engines
 7 internal error of the tool
 
@@ -52,6 +51,7 @@ Rules of the migrate-from-effect preset:
 - no-floating-op
 - no-floating-promises
 - no-floating-spawn
+- no-foreign-fail
 - no-generator-ops
 - no-generic-error
 - no-handle-in-op-body
@@ -69,7 +69,7 @@ Rules of the migrate-from-effect preset:
 - no-pipe-chains
 - no-platform-duplicate
 - no-promise-all-in-op
-- no-raw-throwing-call
+- no-raw-library-call
 - no-renamed-api
 - no-result-in-factory
 - no-retry-if

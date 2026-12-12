@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { parseCheckArgs, runCheckCommand } from '../src/check.ts';
 import type { CheckFixHooks, FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
-import { nodeFs } from '../src/node-ports.ts';
+import { nodeFs } from '../src/airlocks/node.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   FIXTURE_TSCONFIG,
@@ -97,31 +97,43 @@ const changedLine = (file: string): string =>
   `check --fix: ${file} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`;
 
 describe('check --fix [Q35] [Q37] [DL-49]', () => {
-  it.each([
+  const ACCEPTED: readonly (readonly [readonly string[], object])[] = [
     [['--fix'], { fix: true, strict: false }],
-    [['--fix', '--yes', '--strict'], { fix: true, yes: true, strict: true }],
+    [['--fix', '--yes'], { fix: true, yes: true, strict: false }],
     [['--fix', '--format=text'], { fix: true, json: false }],
-  ])('[CF-01] the arguments %j are accepted', (args, options) => {
-    const parsed = parseCheckArgs(args);
+  ];
 
-    expect(parsed).toMatchObject({ ok: true, options });
-    expect(parsed).not.toHaveProperty('options.agent');
-    expect(Object.keys(parsed.ok ? parsed.options : {}).includes('yes')).toBe(
-      args.includes('--yes'),
-    );
-  });
+  for (const [args, options] of ACCEPTED) {
+    it(`[CF-01] the arguments ${JSON.stringify(args)} are accepted`, () => {
+      const parsed = parseCheckArgs(args);
 
-  it.each([
+      expect(parsed).toMatchObject({ ok: true, options });
+      expect(parsed).not.toHaveProperty('options.agent');
+      expect(Object.keys(parsed.ok ? parsed.options : {}).includes('yes')).toBe(
+        args.includes('--yes'),
+      );
+    });
+  }
+
+  const USAGE_ERRORS: readonly (readonly [readonly string[], string])[] = [
     [['--yes'], '--yes needs --fix'],
     [['--fix', '--format=json'], '--fix cannot be combined with --format=json'],
     [['--fix', '--format=agent'], '--fix cannot be combined with --format=agent'],
     [['--fix', '--json'], '--json is now --format=json'],
-  ])('[CF-01] the arguments %j are a usage error', (args, message) => {
-    const parsed = parseCheckArgs(args);
+    [
+      ['--fix', '--yes', '--strict'],
+      'Unknown option: --strict. Usage: better-effect check [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]',
+    ],
+  ];
 
-    expect(parsed.ok).toBe(false);
-    expect(parsed.ok ? '' : parsed.message).toContain(message);
-  });
+  for (const [args, message] of USAGE_ERRORS) {
+    it(`[CF-01] the arguments ${JSON.stringify(args)} are a usage error`, () => {
+      const parsed = parseCheckArgs(args);
+
+      expect(parsed.ok).toBe(false);
+      expect(parsed.ok ? '' : parsed.message).toContain(message);
+    });
+  }
 
   it(
     '[CF-02] check alone only reports, and --fix without a terminal applies the lint fixes',
@@ -137,7 +149,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       await expect(source(dir)).resolves.toBe(FIXED);
       const after = await run(dir, []);
-      expect(fixed.lines).toEqual(['fixed: src/a.ts (lint)', ...after.lines]);
+      expect(fixed.lines).toStrictEqual(['fixed: src/a.ts (lint)', ...after.lines]);
       expect(after.lines.join('\n')).not.toContain(DURATION_RULE);
       expect(fixed.exitCode).toBe(after.exitCode);
     },
@@ -154,7 +166,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       await expect(source(dir)).resolves.toBe(`${FIXED}// stamped\n`);
       expect(outcome.lines[0]).toBe('fixed: src/a.ts (lint, stamp)');
-      expect(questions).toEqual([]);
+      expect(questions).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -203,8 +215,8 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       const outcome = await run(dir, ['--fix'], { generators: [silent] });
 
-      await expect(state()).resolves.toEqual(before);
-      expect(outcome.lines).toEqual(['check --fix: no mechanical fixes', ...readOnly.lines]);
+      await expect(state()).resolves.toStrictEqual(before);
+      expect(outcome.lines).toStrictEqual(['check --fix: no mechanical fixes', ...readOnly.lines]);
       expect(outcome.exitCode).toBe(readOnly.exitCode);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -232,7 +244,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       const outcome = await run(dir, ['--fix', '--yes'], { generators: [boom] });
 
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         exitCode: 7,
         lines: [`${INTERNAL}fix generator stamp failed: boom`],
       });
@@ -254,7 +266,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       const outcome = await run(join(root, 'app'), ['--fix', '--yes'], { generators: [escape] });
 
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         exitCode: 7,
         lines: [`${INTERNAL}fix escape targets ../outside.ts, which is outside the project`],
       });
@@ -297,7 +309,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
     const outcome = await run(dir, ['--fix', '--yes'], { generators: [silent] }, ports);
 
-    expect(outcome).toEqual({
+    expect(outcome).toStrictEqual({
       exitCode: 7,
       lines: [`${INTERNAL}check --fix needs a file system port with realpath and createText`],
     });
@@ -316,7 +328,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
       expect(outcome.lines.join('\n')).toContain('src/a.ts');
       await expect(source(dir)).resolves.toBe(DURATION_SOURCE);
       await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
-      await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
+      await expect(listDir(dir, 'src')).resolves.toStrictEqual(['a.ts', 'a.ts.be-tmp']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -330,7 +342,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       await expect(source(dir)).resolves.toBe(FIXED);
       await expect(readFileText(dir, 'src/a.ts.be-tmp')).resolves.toBe('unrelated\n');
-      await expect(listDir(dir, 'src')).resolves.toEqual(['a.ts', 'a.ts.be-tmp']);
+      await expect(listDir(dir, 'src')).resolves.toStrictEqual(['a.ts', 'a.ts.be-tmp']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -345,7 +357,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       await expect(source(dir)).resolves.toBe(`${DURATION_SOURCE}${USER_EDIT}`);
       const readOnly = await run(dir, []);
-      expect(outcome.lines).toEqual([changedLine('src/a.ts'), ...readOnly.lines]);
+      expect(outcome.lines).toStrictEqual([changedLine('src/a.ts'), ...readOnly.lines]);
       expect(readOnly.lines.join('\n')).toContain(DURATION_RULE);
       expect(outcome.exitCode).toBe(1);
     },
@@ -387,7 +399,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
         await expect(source(dir)).resolves.toBe(a);
         await expect(readFileText(dir, 'src/b.ts')).resolves.toBe(b);
         const readOnly = await run(dir, []);
-        expect(outcome.lines).toEqual([changedLine(file), ...readOnly.lines]);
+        expect(outcome.lines).toStrictEqual([changedLine(file), ...readOnly.lines]);
         expect(outcome.exitCode).toBe(1);
       },
       PIPELINE_TEST_TIMEOUT_MS,
@@ -404,7 +416,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
 
       const outcome = await run(dir, ['--fix', '--yes'], { generators: [blind] });
 
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         exitCode: 7,
         lines: [`${INTERNAL}fix blind edits src/a.ts without reading it through context.read`],
       });
@@ -430,7 +442,7 @@ describe('check --fix [Q35] [Q37] [DL-49]', () => {
       const outcome = await run(dir, ['--fix', '--yes'], { generators: [twin] });
 
       const real = await realpath(join(dir, 'src', 'b.ts'));
-      expect(outcome).toEqual({
+      expect(outcome).toStrictEqual({
         exitCode: 7,
         lines: [
           `${INTERNAL}fixes for src/alias.ts and src/b.ts resolve to the same file ${real}; edit it through one path only`,

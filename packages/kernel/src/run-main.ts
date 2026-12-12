@@ -1,5 +1,7 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
-import { REAL_CLOCK, checkMs } from './internal/context.ts';
+import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
+import { panic } from './panic.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
+import { checkMs } from './internal/context.ts';
 import { TimeoutLimitError } from './named-error.ts';
 import type { Result } from './result.ts';
 import { run } from './run.ts';
@@ -16,6 +18,7 @@ export interface MainOptions<A, E, R> {
   readonly signals?: readonly MainSignal[];
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type MainArgs<A, E, R> = {} extends R
   ? [options?: MainOptions<A, E, R>]
   : [options: MainOptions<A, E, R> & { readonly deps: R }];
@@ -44,9 +47,9 @@ const EXIT_CODE_MESSAGE = 'runMain: exitCode must return a whole number from 0 t
 
 interface HostProcess {
   exitCode?: number | string | null | undefined;
-  on(event: string, listener: () => void): unknown;
-  off(event: string, listener: () => void): unknown;
-  exit(code?: number): unknown;
+  on: (event: string, listener: () => void) => unknown;
+  off: (event: string, listener: () => void) => unknown;
+  exit: (code?: number) => unknown;
 }
 
 type Attempt<T> =
@@ -64,18 +67,16 @@ interface Listening {
 
 function isHostProcess(value: unknown): value is HostProcess {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof Reflect.get(value, 'on') === 'function' &&
-    typeof Reflect.get(value, 'off') === 'function' &&
-    typeof Reflect.get(value, 'exit') === 'function'
+    propertyOf(value, 'on', isFunction) !== undefined &&
+    propertyOf(value, 'off', isFunction) !== undefined &&
+    propertyOf(value, 'exit', isFunction) !== undefined
   );
 }
 
 function currentHost(): HostProcess {
   const candidate: unknown = Reflect.get(globalThis, 'process');
   if (!isHostProcess(candidate)) {
-    throw new TypeError(NO_PROCESS_MESSAGE);
+    return panic(new TypeError(NO_PROCESS_MESSAGE));
   }
   return candidate;
 }
@@ -92,15 +93,15 @@ function textOf(value: unknown): string {
 }
 
 function print(value: unknown): void {
-  // rslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
+  // eslint-disable-next-line no-console -- runMain prints a failure, a defect or a misuse once (DL-240)
   console.error(textOf(value));
 }
 
 function guardedCode<T>(call: () => T): Attempt<T> {
   try {
     return { done: true, value: call() };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -108,8 +109,8 @@ async function afterStep(step: () => unknown): Promise<Attempt<void>> {
   try {
     await step();
     return { done: true, value: undefined };
-  } catch (thrown) {
-    return { done: false, thrown };
+  } catch (error) {
+    return { done: false, thrown: error };
   }
 }
 
@@ -151,7 +152,7 @@ async function finished<T>(work: Promise<T>): Promise<Bounded<T>> {
 }
 
 async function elapsed(ms: number, signal: AbortSignal): Promise<Bounded<never>> {
-  await afterStep(async () => REAL_CLOCK.sleep(ms, { signal }));
+  await afterStep(async () => DEFAULT_CLOCK.sleep(ms, { signal }));
   return { late: true };
 }
 
@@ -184,9 +185,9 @@ function listen(host: HostProcess, names: readonly MainSignal[]): Listening {
       host.on(name, listener);
       installed.push([name, listener]);
     }
-  } catch (thrown) {
+  } catch (error) {
     release();
-    throw thrown;
+    return panic(error);
   }
   return { signal: controller.signal, received, arrival: arrival.promise, release };
 }
@@ -201,7 +202,7 @@ function mappedCode<E>(error: E, exitCode: ((failure: E) => number) | undefined)
     return FAILURE_EXIT_CODE;
   }
   const code = mapped.value;
-  if (Number.isInteger(code) && code >= 0 && code <= LARGEST_EXIT_CODE) {
+  if (isNonNegativeInteger(code) && code <= LARGEST_EXIT_CODE) {
     return code;
   }
   print(new RangeError(`${EXIT_CODE_MESSAGE}, got ${String(code)}`));
@@ -302,7 +303,8 @@ export function runMain(
   const exitTimeout = options.exitTimeout ?? DEFAULT_EXIT_TIMEOUT;
   checkMs(exitTimeout, EXIT_TIMEOUT_MESSAGE);
   const host = currentHost();
-  supervise(host, main, options, exitTimeout).catch((thrown: unknown) => {
-    crashed(host, thrown);
+  // eslint-disable-next-line promise/prefer-await-to-then -- the process edge ends the chain, nothing can await it
+  supervise(host, main, options, exitTimeout).catch((error: unknown) => {
+    crashed(host, error);
   });
 }

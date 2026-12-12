@@ -42,7 +42,7 @@ describe('hintRuleOptions', () => {
         [APP]:
           "import { makeStoreLayer } from './store.ts';\nexport const r = provide(program, makeStoreLayer(f));\n",
       });
-      expect(result.get(STORE)).toEqual({
+      expect(result.get(STORE)).toStrictEqual({
         'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       });
       expect(result.has(APP)).toBe(false);
@@ -53,11 +53,11 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a memo read gives the reading file a migrate-cache option with its local name', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache } from './lookup.ts';\n" +
-        gen('  const cache = yield* makeItemCache;'),
+      [USE]: `import { makeItemCache } from './lookup.ts';\n${gen(
+        '  const cache = yield* makeItemCache;',
+      )}`,
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['makeItemCache'] },
       'migrate-gen': { memoExports: ['makeItemCache'] },
     });
@@ -68,11 +68,11 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a renamed import gives the local name, not the exported one', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache as items } from './lookup.ts';\n" +
-        gen('  const cache = yield* items;'),
+      [USE]: `import { makeItemCache as items } from './lookup.ts';\n${gen(
+        '  const cache = yield* items;',
+      )}`,
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['items'] },
       'migrate-gen': { memoExports: ['items'] },
     });
@@ -85,7 +85,7 @@ describe('hintRuleOptions', () => {
       [USE]:
         "import { makeItemCache } from './lookup.ts';\nexport const program = op()(async ({ use }) => { const cache = await use(makeItemCache); return cache; });\n",
     });
-    expect(result.get(USE)).toEqual({
+    expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['makeItemCache'] },
       'migrate-gen': { memoExports: ['makeItemCache'] },
     });
@@ -94,8 +94,7 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a read through a namespace member gives no migrate-cache option', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import * as ns from './lookup.ts';\n" + gen('  const cache = yield* ns.makeItemCache;'),
+      [USE]: `import * as ns from './lookup.ts';\n${gen('  const cache = yield* ns.makeItemCache;')}`,
     });
     expect(result.has(USE)).toBe(false);
     expect(result.size).toBe(0);
@@ -104,9 +103,9 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a cache that is imported but not read, or a read of a non-cache, gives no option', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache, plain } from './lookup.ts';\nexport const passed = keep(makeItemCache);\n" +
-        gen('  const n = yield* plain;'),
+      [USE]: `import { makeItemCache, plain } from './lookup.ts';\nexport const passed = keep(makeItemCache);\n${gen(
+        '  const n = yield* plain;',
+      )}`,
     });
     expect(result.size).toBe(0);
   });
@@ -114,15 +113,13 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] one file can get both options, and lists are sorted without duplicates', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [STORE]:
-        "import { otherCache, makeItemCache } from './lookup.ts';\nexport const makeStoreLayer = (f: () => void) => ({ store: () => f });\n" +
-        gen(
-          '  const b = yield* otherCache;\n  const a = yield* makeItemCache;\n  const c = yield* otherCache;',
-        ),
+      [STORE]: `import { otherCache, makeItemCache } from './lookup.ts';\nexport const makeStoreLayer = (f: () => void) => ({ store: () => f });\n${gen(
+        '  const b = yield* otherCache;\n  const a = yield* makeItemCache;\n  const c = yield* otherCache;',
+      )}`,
       [APP]:
         "import { makeStoreLayer } from './store.ts';\nexport const r = run(program, makeStoreLayer(f));\n",
     });
-    expect(result.get(STORE)).toEqual({
+    expect(result.get(STORE)).toStrictEqual({
       'migrate-services': { providedDepsExports: ['makeStoreLayer'] },
       'migrate-cache': { memoExports: ['makeItemCache', 'otherCache'] },
       'migrate-gen': { memoExports: ['makeItemCache', 'otherCache'] },
@@ -148,8 +145,9 @@ describe('hintRuleOptions', () => {
         [STORE, STORE_SRC],
         [
           USE,
-          "import { makeItemCache } from './lookup.ts';\n" +
-            gen('  const cache = yield* makeItemCache;'),
+          `import { makeItemCache } from './lookup.ts';\n${gen(
+            '  const cache = yield* makeItemCache;',
+          )}`,
         ],
         [
           APP,
@@ -157,9 +155,9 @@ describe('hintRuleOptions', () => {
         ],
       ];
       const forward = hintRuleOptions(new Map(entries));
-      const backward = hintRuleOptions(new Map([...entries].reverse()));
-      expect([...forward.entries()]).toEqual([...backward.entries()]);
-      expect([...forward.keys()]).toEqual([STORE, USE]);
+      const backward = hintRuleOptions(new Map([...entries].toReversed()));
+      expect([...forward.entries()]).toStrictEqual([...backward.entries()]);
+      expect([...forward.keys()]).toStrictEqual([STORE, USE]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -211,7 +209,7 @@ describe('codemod with cross-file hints', () => {
       const store = await readFileText(dir, 'src/store.ts');
       expect(store).toContain(PLAIN_SIGNATURE);
       expect(store).not.toContain('store: () =>');
-      expect(result.errors).toEqual([]);
+      expect(result.errors).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -227,7 +225,7 @@ describe('codemod with cross-file hints', () => {
       );
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);
       expect(await readFileText(dir, 'src/app.ts')).toBe(REAL_APP);
-      expect(result.changedFiles).toEqual(['src/store.ts']);
+      expect(result.changedFiles).toStrictEqual(['src/store.ts']);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -252,7 +250,7 @@ describe('codemod with cross-file hints', () => {
         { cwd: dir, files: ['src/store.ts', 'src/app.ts', 'src/gone.ts'], plugin },
         realPorts,
       );
-      expect(result.errors.map((error) => error.file)).toEqual(['src/gone.ts']);
+      expect(result.errors.map((error) => error.file)).toStrictEqual(['src/gone.ts']);
       expect(await readFileText(dir, 'src/store.ts')).toContain(PLAIN_SIGNATURE);
     },
     PIPELINE_TEST_TIMEOUT_MS,
