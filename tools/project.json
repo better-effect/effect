@@ -577,6 +577,13 @@
         "command": "nx run tools-process-docs:run"
       }
     },
+    "process-trace": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-process-docs:trace --logs={args.logs}"
+      }
+    },
     "no-stubs": {
       "cache": false,
       "executor": "nx:run-commands",

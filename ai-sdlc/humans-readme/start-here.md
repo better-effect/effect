@@ -10,7 +10,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 2. Start the team (owner)
 
-Two T3 scheduled tasks run the team. Both run in the effect project (T3 project `26f6178d-a4cd-4459-a95e-404d0769f544`, environment `6008f646-9c6b-4347-96b9-10e40242f6bc`). Both use `claude-opus-5-5`, runtime mode `full-access`, and a fresh session each run. Their prompts only point at a runbook. Every standing instruction lives in the runbooks and `docs/process.md` (owner decision DL-219), so a new rule never needs a prompt change.
+Two T3 scheduled tasks run the team. Both run in the effect project (T3 project `26f6178d-a4cd-4459-a95e-404d0769f544`, environment `6008f646-9c6b-4347-96b9-10e40242f6bc`). Both use `claude-opus-5-5`, runtime mode `full-access`, and a fresh session each run. Their prompts only point at a runbook. Every standing instruction lives in the runbooks and `docs/process.md`, so a new rule never needs a prompt change.
 
 - **supervisor (every 5 min)**
   - Scheduled task id: `scheduled-task:e1809fe4-9517-443a-887e-1ee1047da0d8`
@@ -47,7 +47,7 @@ T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347
 End with the WATCHDOG line the runbook defines.
 ```
 
-The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review (five `gpt-6-luna` sessions, `plan-review-1` … `plan-review-5`), RED (2), RED review and Code review (five `gpt-6-luna` sessions, `code-review-2` … `code-review-6`, DL-255, #2113). It does not start the GREEN sessions.
+The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review (five `gpt-6-luna` sessions, `plan-review-1` … `plan-review-5`), RED (2), RED review and Code review (five `gpt-6-luna` sessions, `code-review-2` … `code-review-6`, #2113). It does not start the GREEN sessions.
 
 Q110 cutover (once). The docs name labels that exist only after the migration, so do these steps in order:
 
@@ -75,7 +75,7 @@ Use a different `<slot>` for every session on the same machine, because worker i
 ## 4. Your part while it runs
 
 - **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the view in #730 (owner merges at the top). Decide with your Claude chat. It records decisions on Drive. An owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
-- **Merge the owner-merge exceptions** (DL-211: only those named in `docs/process.md`, "Checks and merge-ready"). These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Add each to the merge queue (row P07, `gh pr merge <pr> --squash --auto`). There is no merge lock (DL-255).
+- **Merge the owner-merge exceptions** (only those named in `docs/process.md`, "Checks and merge-ready"). These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Add each to the merge queue (row P07, `gh pr merge <pr> --squash --auto`). There is no merge lock.
 - **Read the supervisor log** #731 for open PRs, stage counts, freed claims and recommendations.
 - **Edit Drive, not the mirror.** Spec changes go to Drive. The sync activity brings them in.
 

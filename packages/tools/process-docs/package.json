@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-process-docs",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The process-docs check: finds broken links, dead files, cycles and wrong forms in AGENTS.md and the files under ai-sdlc.",
+  "description": "The process-docs check finds broken links, dead files, cycles and wrong forms in AGENTS.md and the files under ai-sdlc. The process-trace report compares the files that sessions read with the flows.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

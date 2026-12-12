@@ -6,7 +6,7 @@
 2. a `VERDICT: APPROVED` for this head and `review/verdict` success on it.
 3. the PR is ready and not `DIRTY`.
 4. zero unresolved review threads, from anyone, bots included. Count every page: `tracker.unresolved-threads`. The check passes only when this command exits `0` and prints nothing. A non-zero exit (a failed page, a GraphQL error) fails the check and never counts as zero.
-5. no unanswered PR comment or review body: each one that asks a question or requests a change has a later reply that answers it. And no formal "Request changes" review stands: `tracker.review-decision` exits `0` and does not print `CHANGES_REQUESTED` (DL-400).
+5. no unanswered PR comment or review body: each one that asks a question or requests a change has a later reply that answers it. And no formal "Request changes" review stands: `tracker.review-decision` exits `0` and does not print `CHANGES_REQUESTED`.
 
 <setup>
 

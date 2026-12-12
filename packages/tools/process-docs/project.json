@@ -15,6 +15,15 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "trace": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/tools/process-docs/src/trace-main.ts {args.logs}",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {

@@ -7,8 +7,9 @@
 3. `ai-sdlc/responsibilities/work/keep-your-claim-alive.md`
 4. `ai-sdlc/routes/by-state.md`
 5. `ai-sdlc/routes/when-you-need-a-decision.md`
-6. `ai-sdlc/responsibilities/work/release-a-claim.md`
-7. `ai-sdlc/responsibilities/work/report-usage.md`
-8. Step 3 holds for the whole of step 4.
+6. `ai-sdlc/responsibilities/work/write-the-trace-note.md`
+7. `ai-sdlc/responsibilities/work/release-a-claim.md`
+8. `ai-sdlc/responsibilities/work/report-usage.md`
+9. Step 3 holds for the whole of step 4.
 
 </steps>

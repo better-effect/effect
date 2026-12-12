@@ -4,7 +4,7 @@
 
 1. a correctness bug in behaviour the change adds or touches.
 2. security: secrets, permissions, untrusted input, supply chain.
-3. failing CI or tests, or a weakened gate. A new comment that `ai-sdlc/common-knowledge/code/` does not allow, or a new feature file, weakens the DL-216 gate, until its lint rule lands.
+3. failing CI or tests, or a weakened gate. A new comment that `ai-sdlc/common-knowledge/code/` does not allow, or a new feature file, weakens the gate against comments and feature files, until its lint rule lands.
 4. an acceptance criterion not met. A new public export without its doc page and runnable sample (in the same PR or a linked issue), or a broken sample, is one.
 5. a `[decision]` finding (list below, "file a decision question" or "escalate to a person").
 

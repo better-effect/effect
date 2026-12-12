@@ -10,12 +10,12 @@
 
 Gate inputs under `ai-plans/`:
 
-- `ai-plans/rows` (behaviour ledger rows, read by `tools/scripts/behaviour-coverage.ts`) is **tracked in git**. The rows map ids to tests. RED writes no feature file (DL-216). The old ones under `ai-plans/bdd` stay frozen until the DL-216 cleanup (#1089) deletes them.
+- `ai-plans/rows` (behaviour ledger rows, read by `tools/scripts/behaviour-coverage.ts`) is **tracked in version control**. The rows map ids to tests. RED writes no feature file. The old ones under `ai-plans/bdd` stay frozen until the cleanup (#1089) deletes them.
 - `ai-plans/upstream/effect-src` (the clean-room reference, read by `tools/scripts/clean-room-check.ts`) is upstream code and is **never committed**. Every machine and CI fetch it at the pinned commit:
 
   - `vcs.fetch-clean-room-reference`
 
-- Everything else in `ai-plans/` stays git-ignored. `ai-plans/.frozen` (old hash manifests) is no longer needed. The old task files, plans and handoffs are archived on Drive (`ai-plans-2026-12-01-final.tgz`, job-state folder). Each issue names the task ids it replaces.
+- Everything else in `ai-plans/` stays ignored by version control. `ai-plans/.frozen` (old hash manifests) is no longer needed. The old task files, plans and handoffs are archived on Drive (`ai-plans-2026-12-01-final.tgz`, job-state folder). Each issue names the task ids it replaces.
 
 <setup>
 

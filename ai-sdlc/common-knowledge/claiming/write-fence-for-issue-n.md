@@ -1,3 +1,7 @@
-# Write fence for issue-<n>
+# Write fence for a work branch
 
-Pushes are never forced, so GitHub accepts a push only on top of the branch head the agent built on. "free an expired claim" on a first RED claim runs only after the sweep has stopped the original agent and confirmed it has no running turn, so no push of that agent is still on its way. "free an expired claim" then writes the fetched head into its comment (`head=<sha>`), and a RED retake starts from it. Any RED agent whose push is rejected as not a fast-forward, or a retake that finds `origin/issue-<n>` past the recorded `head=<sha>` with a commit it did not make, stops, pushes nothing and asks ("ask a question"). This second guard catches a agent that was not stopped as it should have been.
+- A push is never forced. So a push lands only on top of the head that the agent built on.
+- The "claim" marker carries the last pushed commit of its holder.
+- An agent that takes the item over starts from that commit.
+- When a push is refused as not a fast-forward: stop and push nothing.
+- When the branch holds a commit that you did not make: stop and push nothing.

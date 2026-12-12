@@ -14,9 +14,9 @@
 - Dispute: `DISPUTE`. Accepted: `DISPUTE ACCEPTED`. Rejected: `DISPUTE REJECTED`.
 - Tests carried: `RED CARRIED sha=<sha> model=<model of the test author>`.
 - Plan gap: `PLAN GAP: <files> — <why the change needs them>`.
-- Lint plan gap: `PLAN GAP (DL-276): <files>`.
-- Plan files added: `PLAN FILES ADDED (DL-276): <files>`.
-- Plan amendment: `PLAN AMENDMENT (<DL>)`.
+- Lint plan gap: `PLAN GAP (lint): <files>`.
+- Plan files added: `PLAN FILES ADDED: <files>`.
+- Plan amendment: `PLAN AMENDMENT`.
 - Failed check: `CI RED <check>`.
 - Conflict: `MERGE CONFLICT`.
 - Not ready: `NOT READY: <threads and comments>`.
@@ -42,6 +42,7 @@
 - Naming key, the first line of the issue body: `NAMING-KEY: <meaning>:<package/owner/name,...>`.
 - Naming follow-up, a line in the issue body: `Naming-follow-up: <key>`.
 - Naming handled: `NAMING-HANDLED follow-up=#<n>` or `NAMING-HANDLED follow-up=none`.
+- Trace: `TRACE worker=<agent id> model=<model id> off-path=<n>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
 - Idle: `IDLE since <UTC time>`.
 - Sweep note end: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - Watch note: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.

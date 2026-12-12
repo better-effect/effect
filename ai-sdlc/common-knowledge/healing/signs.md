@@ -17,6 +17,12 @@ A deadlock:
 - A claim is extended for two hours, with no new commit and no new comment.
 - An item waits on a person, and no question is open on it.
 
+A path that the files do not give:
+
+- Two sessions read the same file off the path.
+- Two trace notes name a guess, a search or a stop in the same file.
+- A live file that no session read for a week.
+
 An unknown state:
 
 - An open issue has no state, or two states.

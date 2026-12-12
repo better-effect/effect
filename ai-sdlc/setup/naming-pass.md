@@ -81,7 +81,7 @@ Start with "run the team".
 
    The comparison ignores the file and the line, so a moved declaration is not a candidate. To get `path:line`, read columns 6 and 7 of `names <revision>`. The command leaves out every name that the vocabulary check already reports or tolerates.
 
-5. Judge the listed declarations in context. Use the naming rules DL-157, Q73a, DL-168 and DL-144. Put the declarations that compete into one group.
+5. Judge the listed declarations in context. Use the naming rules and the error vocabulary. Put the declarations that compete into one group.
    - The naming key is the chosen meaning, then the sorted declaration identities (`package/owner/name`).
    - Look for an issue with the key before you file one, also after an unclear response. An open or closed issue with the key means that the group is filed. If an open one has no `QUESTION` comment, post the comment.
    - File at most ten new questions in one pass ("file a naming question"). The first line of the issue body is `NAMING-KEY: <meaning>:<package/owner/name,...>`, so that step 2 finds it.
@@ -90,7 +90,7 @@ Start with "run the team".
    ```
    QUESTION
    Blocks: nothing. Two names compete in the public surface of <package>
-   Options (ranked by AI legibility first, DL-235):
+   Options (ranked by AI legibility first):
      A Keep `<proposed name>` for <meaning> and rename `<other name>` (<path>:<line>)
        AI: an agent that reads only the type and the error name picks the right call, because the name states the situation.
      B Keep both names and record the difference in the vocabulary

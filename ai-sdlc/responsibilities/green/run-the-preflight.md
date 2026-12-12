@@ -34,6 +34,6 @@
 - `ai-sdlc/common-knowledge/gates/gates.md`
 - `ai-sdlc/common-knowledge/gates/before-every-push.md`
 - `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`
-- `ai-sdlc/common-knowledge/commands/forbidden-git.md`
+- `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
 
 </knowledge>

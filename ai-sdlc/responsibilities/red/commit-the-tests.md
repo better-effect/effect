@@ -30,6 +30,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
-- `ai-sdlc/common-knowledge/commands/forbidden-git.md`
+- `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
 
 </knowledge>

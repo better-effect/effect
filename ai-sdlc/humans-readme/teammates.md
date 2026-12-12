@@ -50,9 +50,9 @@ A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The te
 
 Leave supervisor, watchdog, sync and owner desk to the owner's machine.
 
-**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN. Codex reviews them, with `gpt-6-luna` at reasoning effort `high` as the only GPT model ([#1843](https://github.com/better-effect/effect/issues/1843)), and every review stage is Codex only, except a plan an OpenAI model wrote: a Claude plan reviewer takes it ([#2113](https://github.com/better-effect/effect/issues/2113)). The team uses no Gemini. A code reviewer adds an approved, merge-ready PR to the merge queue. There is no merge lock (DL-255). If Codex is down, do not review with Claude. Leave the review stage alone.
+**Vendor rule.** A reviewer is never the same vendor as the author (`AGENTS.md`, section 7). Claude writes plans, RED and GREEN. Codex reviews them, with `gpt-6-luna` at reasoning effort `high` as the only GPT model ([#1843](https://github.com/better-effect/effect/issues/1843)), and every review stage is Codex only, except a plan an OpenAI model wrote: a Claude plan reviewer takes it ([#2113](https://github.com/better-effect/effect/issues/2113)). The team uses no Gemini. A code reviewer adds an approved, merge-ready PR to the merge queue. There is no merge lock. If Codex is down, do not review with Claude. Leave the review stage alone.
 
-**Work order** (DL-254): every session takes open PRs first, then `priority:P0` → `P1` → `P2` → `P3`. The runbooks say how.
+**Work order**: every session takes open PRs first, then `priority:P0` → `P1` → `P2` → `P3`. The runbooks say how.
 
 ## 5. Start prompts
 

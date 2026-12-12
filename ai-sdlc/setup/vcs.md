@@ -6,6 +6,7 @@
 
 - `vcs.fetch`: `git fetch origin`
 - `vcs.stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `vcs.merge-base`: `git merge-base origin/main HEAD`
 - `vcs.merge-main`: `git merge origin/main`
 - `vcs.add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `vcs.remove-worktree`: `git worktree remove <path>`

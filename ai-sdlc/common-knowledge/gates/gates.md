@@ -12,11 +12,11 @@
 
 Local preflight, in the worktree: the affected projects and the repository gates, as PR CI runs them. The preflight must finish in under 5 minutes. Never add `--skip-nx-cache` to any command, in a doc or in a run.
 
-All worktrees of one clone share one Nx cache, `<main repo>/.nx/cache`. Nx keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first `build.run-target` command:
+All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first `build.run-target` command:
 
 - `build.set-cache-directory`
 
-A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (DL-322, epic #2592 and its per-tool issues) is the planned fix for the slowest tasks.
+A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (epic #2592 and its per-tool issues) is the planned fix for the slowest tasks.
 
 - `build.build-lint-plugin`
 - `build.affected`

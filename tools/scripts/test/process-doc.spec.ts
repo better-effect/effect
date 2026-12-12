@@ -160,6 +160,12 @@ describe('[process-doc] the process documents', () => {
     });
   });
 
+  it('[PD-14] a decision id outside the inbox is reported', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The limit is 400 lines (DL-275).\n` }),
+    ).toStrictEqual({ 'decision-ids': [`${FACT} holds a decision id`] });
+  });
+
   it('[PD-13] an action that no setup file defines, and a missing setup link, are reported', () => {
     expect(
       failuresWith({ [FACT]: '# Fact\n\n- Merge: `vcs.merge-main`. Queue: `tracker.queue-pr`.\n' }),

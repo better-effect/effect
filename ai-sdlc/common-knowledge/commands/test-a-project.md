@@ -2,7 +2,7 @@
 
 - `build.test-project`.
 - The other targets: `typecheck`, `lint`, `format-check`.
-- Commands go through Nx: `build.run-target`. Never `npx`.
+- Commands go through the build tool: `build.run-target`. Never `npx`.
 
 <setup>
 

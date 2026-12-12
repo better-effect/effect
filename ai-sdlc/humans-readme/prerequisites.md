@@ -14,7 +14,7 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
   - Item: Gate inputs `ai-plans/bdd` and `ai-plans/rows` tracked in git
   - State: merged in #533
 - **S-3**
-  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check` ([owner decision DL-255](https://github.com/better-effect/effect/issues/1432)). The merge lock `claim/merge-0` is retired
+  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`. The merge lock `claim/merge-0` is retired
   - State: enabled 4 Dec 2026
 
 Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
@@ -30,9 +30,9 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
    git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `713030e`, 3 Dec 2026, DL-205) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
+   This pin (Effect `713030e`, 3 Dec 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
-   A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. DL-205 pins it to Effect 4.2.0, commit `713030e` (`main` of 3 Dec 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
+   A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. The pin is Effect 4.2.0, commit `713030e` (`main` of 3 Dec 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 
    ```sh
    git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-4.2.0

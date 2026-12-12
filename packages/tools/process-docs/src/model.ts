@@ -24,8 +24,9 @@ const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
 const STEP_LINE = Object.freeze(/^\d+\. /u);
 const HEADING = Object.freeze(/^#{2,} /u);
 const SETUP_WORD = Object.freeze(
-  /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI)\b|gpt-/u,
+  /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI|GitHub|Nx|pnpm|[Gg]it)\b|gpt-/u,
 );
+const DECISION_ID = Object.freeze(/\bDL-\d+\b/u);
 const COMMAND = Object.freeze(
   /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu,
 );
@@ -282,6 +283,14 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .filter((file) => !file.startsWith(`${SETUP}/`))
         .filter((file) => SETUP_WORD.test(textOf(docs, file)))
         .map((file) => `${file} names a product or a model`),
+    ),
+    check(
+      'decision-ids',
+      'no process file outside the inbox holds a decision id',
+      [...docs.keys()]
+        .filter((file) => !file.startsWith(`${INBOX}/`))
+        .filter((file) => DECISION_ID.test(textOf(docs, file)))
+        .map((file) => `${file} holds a decision id`),
     ),
     check(
       'commands',

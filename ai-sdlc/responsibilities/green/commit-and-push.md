@@ -16,7 +16,7 @@
 
 <do-not>
 
-- Do not use a forbidden git command.
+- Do not use a forbidden action of version control.
 - Do not make a new commit when an adopted PR already does what the plan says.
 
 </do-not>
@@ -30,6 +30,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
-- `ai-sdlc/common-knowledge/commands/forbidden-git.md`
+- `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
 
 </knowledge>

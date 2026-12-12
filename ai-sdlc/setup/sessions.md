@@ -15,6 +15,7 @@
 - `sessions.start-inside`: `delegate_task` with `isolation: "worktree"` for tests and implementation.
 - `sessions.start-outside`: `t3_thread_launch` Read its schema first. Use `runtimeMode: full-access`.
 - `sessions.list-models`: `orchestrator_capabilities`
+- `sessions.export-logs`: `cp ~/.claude/projects/<project>/<session>.jsonl <folder>/` This is for a session of Claude Code. No export of a T3 Code thread to a file is known yet.
 - `sessions.switch-scheduled-task`: `schedule_task` with `enabled: true` or `enabled: false`.
 
 </actions>

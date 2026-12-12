@@ -1,6 +1,6 @@
 # Pick and claim: settle competing names
 
-Take no claim ref. A local lock keeps two passes apart. Git ignores `ai-plans/naming/`.
+Take no claim ref. A local lock keeps two passes apart. Version control ignores `ai-plans/naming/`.
 
 ```sh
 mkdir -p ai-plans/naming && (set -C; : > ai-plans/naming/lock)

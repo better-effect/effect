@@ -18,6 +18,7 @@
 
 - Do not give an item to an agent. Each agent picks its own work.
 - Do not do the work of an item yourself.
+- Do not keep a note of your own between passes. Each pass starts from the tracker and the list of sessions.
 
 </do-not>
 
