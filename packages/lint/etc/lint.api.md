@@ -263,10 +263,10 @@ export interface MappingEntry {
     readonly testOnlyIntroduces: readonly string[];
 }
 
-// @public
+// @public (undocumented)
 export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 
-// @public
+// @public (undocumented)
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
 
 // @public (undocumented)
