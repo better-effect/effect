@@ -301,20 +301,11 @@ export function floatingOwnedCall(
   return bound !== undefined && isContextCallee(callee, bound.access, 'use') ? 'use' : undefined;
 }
 
-function resultExportOf(exported: string | undefined): string | undefined {
-  return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported) ? exported : undefined;
-}
-
-export function namespaceResultExport(sourceCode: SourceCode, callee: unknown): string | undefined {
-  if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
-  return resultExportOf(coreCalleeOf(sourceCode)(callee));
-}
-
 function importedResultExport(
   sourceCode: SourceCode,
   callee: NodeRecord,
   names: CoreNames,
 ): string | undefined {
-  if (callee['type'] !== 'Identifier') return namespaceResultExport(sourceCode, callee);
-  return resultExportOf(importedExport(sourceCode, callee, names));
+  const exported = importedExport(sourceCode, callee, names);
+  return exported !== undefined && FLOATING_RESULT_EXPORTS.has(exported) ? exported : undefined;
 }
