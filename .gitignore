@@ -13,3 +13,4 @@ coverage/
 /ai-plans/voice-bundles/
 out-tsc/
 .rslib/
+.worktrees/

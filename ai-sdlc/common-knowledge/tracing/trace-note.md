@@ -1,0 +1,15 @@
+# The trace note
+
+- A trace note is one "trace" marker on the item. Post it with `tracker.post-comment`.
+- Its first line holds the agent id, the model and the number of places off the path.
+- Then one line `read:` with the paths in reading order, without the folder of the process files.
+- Then one line for each place off the path: the kind, the file that you were in, and what was missing.
+- The kinds are `guess`, `search` and `stop`.
+- A guess: no file said what to do, and you chose. A search: you looked for a file that no file named. A stop: you could not go on.
+- A note with no place off the path still lists the paths.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

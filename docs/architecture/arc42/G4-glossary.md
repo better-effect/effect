@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # G4. Glossary (arc42 12)
 
@@ -18,6 +18,7 @@ Merged 30 Nov 2026 (evening): the base glossary of 28 Nov and every entry of "G4
 | binding | The only driver-specific part of a recipe: the one or two lines that read the error code from the library's error (for example `error.code`) (DL-74) | — | voice decisions DL-65 to DL-80 |
 | Bridge (migration) | Temporary generated file in the user's repo that lets migrated ops and remaining Effect code call each other during an incremental migration (QG-03.4) | — | review part 2 |
 | circuit breaker | A guard around calls to an unreliable dependency: **closed** (calls run and outcomes are counted), **open** (calls are rejected at once with a typed error), **half-open** (one trial call decides whether to close again). Ours lives in `@better-effect/schedule`, with a pluggable store (memory by default) and named default constants (DL-73). Effect's equivalent: `CircuitBreaker` (experimental) | — | voice decisions DL-65 to DL-80 |
+| airlockSync | Function. The synchronous door: `airlockSync(fn, toFailure)` wraps one throwing synchronous call (JSON parse, config read, a lint hook's file read) and returns a result of kind `ok`, `failure` or `defect`, never `aborted`. Called only inside `airlocks/`, like `airlock`. There is no synchronous op and no `runSync` | `Effect.try` + `Effect.runSync` | DL-278 |
 | classify | The function inside an outbound airlock, `classify(thrown) → error`, that maps whatever a library throws to one of the airlock's named errors. Verb-named because it is an action; it is a property of the airlock, not an export | a catch mapper written at each call | DL-16 |
 | Defect | Unexpected thrown error with a native stack | `Die` | G4 28 Nov |
 | deps | Plain object of required ports | `Context` / `R` | G4 28 Nov |
@@ -42,7 +43,7 @@ Merged 30 Nov 2026 (evening): the base glossary of 28 Nov and every entry of "G4
 | `jsonSchema` | `jsonSchema(schema, { target })` in `@better-effect/schema`: a thin read of the Standard JSON Schema interface, no own converter; unexpressible checks are left out unless `strict: true`; dialects 2020-12 and draft-07 (D-33, DL-133) | `JSONSchema` module | DL-133 |
 | late rejection | A rejection from a promise abandoned at abort or at a deadline. Swallowed by default (like `Promise.race`); a late error that is not the abort becomes a span event and a development-mode warning (DL-76) | — | voice decisions DL-65 to DL-80 |
 | lazy | Modifier, neither noun nor verb: `lazy(build)` returns a getter that builds once per warm container and retries if building failed | `ManagedRuntime` | G4 28 Nov |
-| lease / `lease.adopt` | A holder that ties releases to a block, `DisposableStack.adopt`-style: `await using lease = scope(); const conn = await use(lease.adopt(pool.acquire()))` returns the resource itself; no `.value`; a guard-only lease has no value | acquire/release (the value directly) | DL-110 |
+| lease / `lease.adopt` (retired) | **Retired (DL-148, 2 Dec):** resources come back as the value itself, released when the op ends; shared keyed resources use `resourceMap` / `acquire(key)` (DL-241). Old meaning: a holder that ties releases to a block, `DisposableStack.adopt`-style: `await using lease = scope(); const conn = await use(lease.adopt(pool.acquire()))` returns the resource itself; no `.value`; a guard-only lease has no value | acquire/release (the value directly) | DL-110 |
 | Limited tier | A runtime where core runs but some features do not, for example no timeouts on Akamai (DL-44) | — | review part 3, pass 4 |
 | liveOps | `liveOps()`: development-only list of the live scopes and children with names and durations; exported through the `development` export condition and absent from production builds (size check). A localhost dev MCP that exposes it to agents is a later item | a fiber dump | DL-19, DL-20 |
 | memo | Verb (memoize): `memo(op, …)` wraps an op so its results are cached, with a result-dependent TTL and shared in-flight calls; the thing it returns is a cached op | `Cache` | G4 28 Nov |
@@ -86,7 +87,7 @@ Merged 30 Nov 2026 (evening): the base glossary of 28 Nov and every entry of "G4
 | use | Await a sub-op inside a body; its failures short-circuit | `yield*` | G4 28 Nov |
 | waitUntil | `waitUntil(op)` on the op context: hands detached work to the app's long-lived scope; errors go to spans; shutdown gives it a deadline; Workers and Lambda recipes pass it to the platform's `waitUntil`. Replaces `background.spawn` | detached fork | DL-102 |
 | WinterTC MCWA | Ecma TC55 Minimum Common Web API: the web APIs core may use (C-03, DL-36) | — | review part 2 |
-| wire | Composition root that builds deps and their disposal **Changed:** Unchanged meaning; the inbound airlock recipes use `lazy(() => wire(…))` for warm-container deps | `Layer` | G4 28 Nov; DL-05 |
+| wire | Composition root that builds deps and their disposal **Changed:** Unchanged meaning; `wire(map)` returns the wiring as an op, built on first use and `AsyncDisposable`, with a boolean `built` property (never `isBuilt`, DL-307) (`await using app = wire(map); await run(app)`; DL-32, DL-221, DL-307); a module-level `wire(map)` is the warm-container idiom, no `lazy` around it | `Layer` | G4 28 Nov; DL-05 |
 | yieldNow | Verb. `await yieldNow()` gives the event loop a turn inside a long CPU loop so an abort and other work can get through; the lint rule `check-signal-in-loops` points to it. Not preemption (G3 BP-08) | the runtime's automatic yielding | DL-19 |
 | `zod/mini` | The default validator (Zod 4, mini form): functions instead of method chains (`z.string().check(z.minLength(1))`); full `zod` only if a project already uses it | the schema module | DL-104 |
 
@@ -101,7 +102,7 @@ Each word keeps the meaning it has in the platform or in the language it comes f
 | Word | Meaning | Example | Never |
 |---|---|---|---|
 | `name` | Which error class it is (`Error.name`). Errors are told apart by `name`. | `'NotFound'`, `'DnsError'` | a category or a code |
-| `code` | A raw identifier from an outside system, kept exactly as received. | `'ENOENT'`, JSON-RPC `-32602`, an HTTP provider's code | a category we invent |
+| `code` | A raw identifier from an outside system, kept exactly as received. Optional: absent when the source gave none, never a placeholder like 'UNKNOWN' (Q79). Platform-specific (Node `err.code`, Deno's error name) and meant for logs; portable code branches on `kind` (Q80). | `'ENOENT'`, JSON-RPC `-32602`, an HTTP provider's code | a category we invent |
 | `kind` | A portable category we define, and map raw codes into (like Rust `io::ErrorKind`). Also the tag of a data union. | `kind: IoErrorKind` | a raw value from outside |
 | `reason` | Why something was aborted or rejected, as in `AbortSignal.reason`, a promise rejection reason, or a WebSocket close reason. | `controller.abort(reason)` | a category field |
 | `cause` | The underlying error (`Error.cause`). | `new Error('read failed', { cause: err })` | a category or a message |
@@ -127,7 +128,7 @@ In progress: audit #674 is open; its README "Owner decisions" table is the sourc
 
 | Effect name | Ours | Decision |
 |---|---|---|
-| `XError` classes in recipes and integrations | keep `XError`; never reuse a platform name (`TimeoutError` → `TimeoutLimitError`, `McpTimeoutError`) | Q51 |
+| `XError` classes in recipes and integrations | keep `XError`; never reuse a platform name (`TimeoutError` → `TimeoutLimitError`, `MCPTimeoutError`) | Q51 |
 | `Result.getOrThrow` | `unwrap` | Q52 |
 | `withSpan` (`withSpanScoped`, `withLogSpan` merged in) | `withSpan` (was `traced`) | Q53 |
 | `cached*`, keyed `Cache` | `memo` | Q54 |
@@ -143,11 +144,14 @@ In progress: audit #674 is open; its README "Owner decisions" table is the sourc
 | `setTime` on the test clock | `clock.setTime` (was `clock.set`) | Q65 |
 | `FiberMap.awaitEmpty` | `whenEmpty()` on `TaskMap` / `TaskSlot` | Q66 |
 | `FiberMap.remove` | `TaskMap.delete(key, reason?)` | Q67 |
-| `RcMap`, `ScopedCache`, `LayerMap` | `leaseMap(...)` with `lease(key)` | Q68 |
+| `RcMap`, `ScopedCache`, `LayerMap` | `resourceMap(open, { idle })` with `acquire(key)`; banned: `keyed`, `leaseMap`, `lease(key)` | DL-241 (supersedes Q68 item 16) |
+| `Layer` build state | `app.built` on the `wire()` handle; banned: `isBuilt` (PC-062) | DL-307 |
 | `KeyValueStore` | `KeyValueStore` (was `Kv`) | Q69 |
+| memo persistent store option | `persist: { store, namespace, value, failure? }`, type `MemoPersistOptions`, as Keyv names its backend `store`; banned: `kv` field, memo option `store`, `MemoStore` | DL-373 |
 | `generateText`, `generateObject`, `streamText` | the same names | Q70 |
-| MCP `UnsupportedError`, `LimitError`, `ValidationError` | `McpUnsupportedError`, `McpLimitError`, `McpValidationError` | Q71 |
-| op-to-tool converters | `toTool`, `toMcpTool` (were `opTool`, `mcpTool`) | Q72 |
+| MCP `UnsupportedError`, `LimitError`, `ValidationError` | `MCPUnsupportedError`, `MCPLimitError`, `MCPValidationError` (were `Mcp*`, DL-308) | Q71, DL-308 |
+| op-to-tool converters | `toTool`, `toMCPTool` (were `opTool`, `mcpTool`, `toMcpTool`) | Q72, DL-308 |
+| initialism casing | all caps after the first word, lowercase at the start: `AIRateLimitError`, `HTTPUnavailable`, `RPCUnavailable`, `toJSON`, `jsonSchema`; list: JSON, URL, HTTP, SQL, AI, MCP, RPC, SDK, ID; banned: `Ai*`, `Mcp*`, `Http*`, `Rpc*`, `Json*` word-style forms | DL-308 (PC-063) |
 | `IoErrorKind` | `kind: IoErrorKind` plus the raw `code` (was `IoKind`) | Q73b |
 | datagram socket error union | `DatagramSocketFailure` (was `UdpFailure`) | Q73c |
 | geolocation errors | `GeolocationFailure`, `toGeolocationFailure` (were `GeoFailure`, `toGeoFailure`) | Q73d |
