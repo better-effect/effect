@@ -10,6 +10,7 @@
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint`
 - `test-project`: `pnpm nx test <project>`
 - `test-one-file`: `pnpm nx test core -- test/op.spec.ts`
+- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate.
 - `affected`: `pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main`
 - `repository-gates`: `pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools` The clean-room target must print "0 shared lines".
 - `full-check`: `STUBS=error pnpm check`
