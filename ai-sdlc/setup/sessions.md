@@ -4,6 +4,9 @@
 - Code review sessions: `code-review-2` to `code-review-6`. Plan review sessions: `plan-review-1` to `plan-review-5`. The slot `code-review-7` is retired.
 - The code review sessions have the activities code review and red review. The plan review sessions have the activity plan review.
 
+- A slot is one line: the agent id, the model, the vendor, the schedule, the session and the scheduled task.
+- The list of slots is empty until a person sets it.
+
 <actions>
 
 - `sessions.list`: `t3_thread_list`

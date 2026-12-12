@@ -2,13 +2,14 @@
 
 <when>
 
-- A written rule decides your case.
+- A decision in the decision log, an agreed model decision or a written rule decides your case.
 
 </when>
 
 <do>
 
 - Post the "settled" marker. Name the rule and the step that you take.
+- For an agreed model decision: add your item to its list of users.
 - Apply the rule. Continue your work.
 
 </do>
@@ -32,5 +33,6 @@
 - `ai-sdlc/common-knowledge/questions/self-settle-first.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
+- `ai-sdlc/common-knowledge/decisions/model-decisions.md`
 
 </knowledge>

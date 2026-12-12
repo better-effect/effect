@@ -3,24 +3,22 @@
 <when>
 
 - You cannot go on without a decision.
-- Or the spec is unclear or wrong.
+- The question is on the list of what models never decide.
 
 </when>
 
 <do>
 
-- First search the decision log for the topic of your question.
-- Then check whether a written rule decides the case.
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
 - Otherwise post the question in the question format, with ranked options.
 - Mark the issue as waiting on a person.
-- Push your work in progress. Release the claim. Take another issue.
+- Push your work in progress.
 
 </do>
 
 <do-not>
 
-- Do not wait.
+- Do not wait. Take another item.
 - Do not decide it yourself.
 - Do not work around it.
 
@@ -28,19 +26,18 @@
 
 <then>
 
-- A written rule decides: `ai-sdlc/responsibilities/any-stage/settle-with-a-written-rule.md`.
-- Otherwise next state: the same state, waiting on a person.
+- Go back to your task.
 
 </then>
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/questions/self-settle-first.md`
+- `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
+- `ai-sdlc/common-knowledge/questions/question-format.md`
 - `ai-sdlc/common-knowledge/questions/a-gate-failure.md`
 - `ai-sdlc/common-knowledge/questions/ai-first.md`
 - `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>

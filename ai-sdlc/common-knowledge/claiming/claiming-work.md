@@ -1,14 +1,18 @@
 # Claiming work
 
-Every agent on this team may share one GitHub account, so the assignee field and comments are not locks. The lock is a Git ref, because GitHub refuses to create a ref that already exists.
-
-- `tracker.create-claim` (claim (HTTP 422 "Reference already exists" means another worker has it: pick another issue))
-- `tracker.delete-claim` (release)
-
-- The claim ref is `claim/<stage>-<n>` (for example `claim/green-123`). The one exception is the first RED run: creating the work branch `issue-<n>` is its claim.
-- After a successful claim, post the claim comment on the issue and assign the issue to the account:
-  `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time, now + 60 min>`
-- Edit that comment to extend `lease-until` at least every 30 minutes while you work.
+- All agents can share one account of the tracker. So an assignee and a comment are not locks.
+- The lock is the claim. `tracker.create-claim` refuses a claim that exists. Then another agent has the item: pick another one.
+- The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
+- After a successful claim: post the "claim" marker with `tracker.post-comment`, and assign the issue with `tracker.assign-issue`.
+- The lease is 30 minutes. It starts again at each beat.
+- A beat edits the one "claim" comment with `tracker.edit-comment`. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment.
+- Beat after each step of your work, and at least every 5 minutes.
+- Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
+- A claim is live while the end of its lease is in the future.
+- A claim with a lease in the past is free for any agent. There is no waiting time.
+- To take over such a claim: read the newest "claim" marker again. When its lease is still in the past, post the "released" marker with the reason `lease-expired`, delete the claim with `tracker.delete-claim`, and create your own claim.
+- Before each beat and before each push, read the newest "claim" marker of the item. When it is not yours, another agent took the item over: stop and push nothing.
+- To release: delete the claim, and post the "released" marker with the reason `handoff`, `blocked` or `stopped`.
 
 <setup>
 

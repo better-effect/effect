@@ -7,6 +7,8 @@ A repeated pattern:
 - The same gate fails on three PRs for the same cause.
 - An agent does the same action on one item three times, and the item does not change.
 - Agents skip the same item in three sweeps.
+- The claim on one item expires three times.
+- A person rejects two model decisions on the same topic.
 
 A deadlock:
 

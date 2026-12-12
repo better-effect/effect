@@ -10,8 +10,6 @@
 
 - Create the claim for the item and its state.
 - Post the "claim" marker. Assign the issue.
-- Extend the lease while you work.
-- When the claim fails, another agent has the item. End this pass of the list.
 
 </do>
 
@@ -26,14 +24,15 @@
 <then>
 
 - The claim is yours: go back to your task.
-- The claim failed: go back to your task. Start its list again.
+- The claim failed, and the lease of the other claim is in the past: `ai-sdlc/responsibilities/work/take-over-an-expired-claim.md`.
+- The claim failed, and the other claim is live: go back to your task. Start its list again.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
-- `ai-sdlc/common-knowledge/commands/branches.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`
 

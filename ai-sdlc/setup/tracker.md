@@ -12,6 +12,9 @@
 - `tracker.read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments`
 - `tracker.read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `tracker.compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
+- `tracker.file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
+- `tracker.edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
+- `tracker.list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
 - `tracker.post-comment`: `gh issue comment <n> -R $R --body-file <file>`
 - `tracker.edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>`
 - `tracker.assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`

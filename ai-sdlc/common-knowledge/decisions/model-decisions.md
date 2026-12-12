@@ -1,0 +1,22 @@
+# Model decisions
+
+- A model decision is one issue of the tracker. File it with `tracker.file-issue`.
+- Its body holds four parts: the question, the ranked options, the line `Asker-vendor: <vendor>`, and the list `Used by:` with the items that wait for it.
+- Its labels: the kind "decision", "decided by models" and the state "decide".
+- Two agents pick. Each one runs on another vendor than the asker, and the two run on different vendors.
+- A pick is one "pick" marker. The agent posts it before it reads the comments of the issue. Then it adds the label of its vendor.
+- Two equal picks are an agreed decision. The second agent posts the "decided by models" marker and moves the issue to the state "approval".
+- On each waiting item, the second agent replaces the "Depends on" entry with the line `Decided-by: #<decision issue>`. Edit the body with `tracker.edit-issue-body`.
+- Two different picks go to a person. So does a question that models never decide.
+- An agreed decision holds at once. The work goes on before a person approves it.
+- A person approves or rejects each agreed decision at the question desk. The issue stays open until then.
+- Cite an agreed decision by the number of its issue. After the approval it has an id in the decision log. Then cite that id.
+- An agent that uses an agreed decision for another item adds that item to the list `Used by:`.
+- To find a decision, search both places: the decision log and the model decisions. Use `tracker.list-model-decisions`.
+- After a rejection: the pick stays in the record with the reason and the decision of the person. A new issue carries the change. Each open item on the list `Used by:` goes back to plan.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

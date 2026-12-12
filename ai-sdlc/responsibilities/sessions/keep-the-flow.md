@@ -9,14 +9,14 @@
 <do>
 
 - Count the open issues for each priority and each state.
-- Check that every review session is alive or idle.
-- When a state has pickable work of the two top priorities and no running agent: wake one.
+- When a state has pickable work of the two top priorities and no live claim: name the state in the watch note.
 
 </do>
 
 <do-not>
 
 - Do not write code, review or merge.
+- Do not start, wake or restart a session.
 
 </do-not>
 

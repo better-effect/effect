@@ -18,7 +18,8 @@
 14. `ai-sdlc/responsibilities/waiting-on-a-person/log-an-answer.md`
 15. `ai-sdlc/responsibilities/waiting-on-a-person/record-a-naming-decision.md`
 16. `ai-sdlc/responsibilities/waiting-on-a-person/tell-the-team-what-is-free.md`
-17. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
-18. Start again at 2 for the next question. End when no question is left.
+17. `ai-sdlc/responsibilities/waiting-on-a-person/present-a-model-decision.md`
+18. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+19. Start again at 2 for the next question. End when no question is left.
 
 </steps>

@@ -9,14 +9,15 @@
 
 <do>
 
-- List your candidates in every state.
+- List your candidates in every state that you may work.
 - Take the first item in the pick order.
 
 </do>
 
 <do-not>
 
-- Do not take an item that another agent holds.
+- Do not take an item that you may not work.
+- Do not take an item with a live claim.
 - Do not take an issue that waits on a person.
 - Do not wait for someone to assign an item.
 
@@ -32,6 +33,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/claiming/list-candidates.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/claiming/pickable.md`
 - `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/claiming/finish-before-start.md`

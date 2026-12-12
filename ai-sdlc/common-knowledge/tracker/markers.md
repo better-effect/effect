@@ -1,9 +1,8 @@
 # Markers
 
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
-- Claim: `CLAIM stage=<stage> worker=<login>/<machine>/<slot> model=<model id> lease-until=<UTC ISO time>`.
-- Released: `RELEASED stage=<stage> worker=<id> lease-until=<time, or none> reason=<reason>`. For the first tests branch, add `head=<sha>`.
-- Unclaimed branch: `UNCLAIMED BRANCH issue-<n> <UTC>`.
+- Claim: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
+- Released: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
 - Plan ready: `PLAN READY round=<r> planner=<id> model=<model>`.
 - Tests ready: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - Implementation ready: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
@@ -26,6 +25,11 @@
 - Queue ejected: `QUEUE EJECTED <job>`.
 - Merge check failed: `MERGE CHECK FAILED <target>`.
 - Merge withdrawn: `MERGE WITHDRAWN: <reason>`.
+- Pick: `PICK option=<letter> vendor=<vendor> model=<model id>: <reason>`.
+- Decided by models: `DECIDED BY MODELS option=<letter>`.
+- Models disagree: `MODELS DISAGREE: <option and reason> | <option and reason>`.
+- Approved by a person: `APPROVED BY A PERSON <decision id>`.
+- Rejected by a person: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
 - Question: `QUESTION`.
 - Needs a person: `NEEDS-HUMAN`.
 - Answer: `ANSWER (owner, <date>): <decision>`.
@@ -39,8 +43,7 @@
 - Naming follow-up, a line in the issue body: `Naming-follow-up: <key>`.
 - Naming handled: `NAMING-HANDLED follow-up=#<n>` or `NAMING-HANDLED follow-up=none`.
 - Idle: `IDLE since <UTC time>`.
-- Duplicate retired: `DUPLICATE ID <id> retired <thread>`.
-- Sweep note end: `PASS <UTC> open-prs=<n> woke=<n> restarted=<n> flexed=<n> freed=<n> intake=<n> wait-owner=<n> new-questions=<n>`.
+- Sweep note end: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - Watch note: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
 - Team idle: `TEAM IDLE <UTC>: <n> questions waiting`.
 - Morning report: `MORNING REPORT`.
