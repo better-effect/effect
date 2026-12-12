@@ -11,7 +11,7 @@
 <do>
 
 - Post the <fact>tracker.markers:tests-ready</fact> marker. Its round is the count of the earlier tests ready markers on the item, plus one. A red review round between them does not change this count.
-- Move the issue to red review.
+- Move the issue to red review. A system-change issue moves to green instead: its tests are only in your clone, and the implementer carries them and pushes them before red review.
 - Release the claim. Keep the work branch.
 
 </do>
@@ -24,7 +24,7 @@
 
 <then>
 
-- Next state: red review.
+- Next state: red review. For a system-change issue: green.
 - Go back to your task.
 
 </then>

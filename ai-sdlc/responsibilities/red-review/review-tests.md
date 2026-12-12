@@ -11,6 +11,7 @@
 
 - Check out the branch in a worktree.
 - Review the commit that the <fact>tracker.markers:tests-ready</fact> marker names.
+- When that commit is not on the work branch and the issue has the <fact>tracker.labels:system-change</fact> label, the implementer has not carried it yet. Move the issue to green, release the claim with the reason `handoff`, and review nothing.
 - Do these checks in order: the coverage, the failure, the form, the rules.
 - Write each finding with the file and line, the criterion or rule, and a 5W1H fix.
 
