@@ -131,10 +131,24 @@ function subpathsOf(exported: unknown): readonly (readonly [string, unknown])[] 
   return [[ROOT_SUBPATH, exported]];
 }
 
+function binFiles(value: unknown): readonly string[] {
+  if (typeof value === 'string') return JAVASCRIPT_FILE.test(value) ? [value] : [];
+  if (!isRecord(value)) return [];
+  return Object.values(value).flatMap((item) =>
+    typeof item === 'string' && JAVASCRIPT_FILE.test(item) ? [item] : [],
+  );
+}
+
 function entriesOf({ dir, name }: PackageDir, manifest: Fields): readonly Entry[] {
-  return subpathsOf(manifest['exports']).flatMap(([subpath, target]) =>
+  const exported = subpathsOf(manifest['exports']).flatMap(([subpath, target]) =>
     [...new Set(targetsOf(target))].map((file) => ({ name, subpath, file: path.join(dir, file) })),
   );
+  if (exported.length > 0) return exported;
+  return [...new Set(binFiles(manifest['bin']))].map((file) => ({
+    name,
+    subpath: file,
+    file: path.join(dir, file),
+  }));
 }
 
 function publishedPackages(root: string): readonly Published[] {

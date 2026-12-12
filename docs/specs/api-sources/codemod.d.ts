@@ -1,5 +1,5 @@
 // @better-effect/cli: type surface of the engine (was @better-effect/codemod; folded into the CLI by DL-31, 29 Nov 2026 evening).
-// Commands: init, upgrade, eject, and the pre-flight `check` (DL-49, pass 4). The Effect -> better-effect migration is `upgrade`. Node >= 24 (DL-36). MIT (DL-38).
+// Commands: `upgrade` and `check` (DL-326). The Effect -> better-effect migration is `upgrade`. Node >= 24 (DL-36). MIT (DL-38).
 // Pass 4, 30 Nov 2026: `check` + its report; `init` detects the repo layout (DL-43), writes the shared policies module (DL-42),
 // the platform shim import (DL-62) and the React edge (DL-45).
 // Erasable syntax only. Self-contained (no import of ts-morph types): the project handle is opaque.
@@ -126,8 +126,8 @@ export interface MigrateReport {
   readonly clean: boolean;
 }
 
-/** The three commands of `@better-effect/cli` (DL-31). */
-export type CliCommand = "init" | "upgrade" | "eject" | "check";
+/** The commands of `@better-effect/cli` (DL-326). */
+export type CliCommand = "upgrade" | "check";
 
 /**
  * How the repository is laid out (DL-43). `monorepo`: a workspace (Nx, pnpm workspaces, Turborepo, npm or yarn
@@ -189,14 +189,20 @@ export interface InitReport {
   readonly react: ReactEdge | undefined;
 }
 
-/** Options of `check`, the pre-flight command `better-effect check` (DL-49). */
+/** Options of `check`, the pre-flight command `better-effect check` (DL-326). */
 export interface CheckOptions {
   /** Project root. Default: the current directory. */
   readonly cwd?: string;
   /** Agent mode: report one batch of findings and the number left. Default false. */
   readonly agent?: boolean;
-  /** Batch size of agent mode. Default `CHECK_DEFAULTS.agentBatchSize` of `@better-effect/lint` (10). */
+  /** `--batch-size`. Default `CHECK_DEFAULTS.agentBatchSize` of `@better-effect/lint` (10). */
   readonly batchSize?: number;
+  /** `--fix`. Apply the reported fixes. Default false. */
+  readonly fix?: boolean;
+  /** `--yes`. Accept fixes without a prompt. Needs `fix`. Default false. */
+  readonly yes?: boolean;
+  /** `--format=text|json|agent`. Default `text`. */
+  readonly format?: "text" | "json" | "agent";
   /** Lint preset. Default `recommended`, or `migrate-from-effect` while `be-migration/progress.json` shows an open migration. */
   readonly preset?: "recommended" | "all" | "strict" | "migrate-from-effect";
 }
@@ -241,8 +247,12 @@ export type UpgradeStage = "plan" | "migrate" | "check" | "bench" | "report";
 export interface UpgradeOptions extends Omit<MigrateOptions, "only" | "guided" | "dryRun" | "from"> {
   /** What to upgrade from: the old library's major, or a better-effect version for our own version codemods (QG-06). Default "effect@4". */
   readonly from?: "effect@3" | "effect@4" | (string & {});
-  /** Incremental run: only files matching the glob are migrated; the bridge is generated or updated. */
+  /** `--only`. Incremental run: only files matching the glob are migrated. The bridge is generated or updated. */
   readonly only?: string;
+  /** `--no-bench`. Skip the bench stage. Default false. */
+  readonly skipBench?: boolean;
+  /** `--report-dir`. Default "be-migration". */
+  readonly reportDir?: string;
   readonly stage?: UpgradeStage;
   /** With `stage: "check"`: pass while un-migrated files remain, as long as the bridge is the only module importing both worlds. */
   readonly incremental?: boolean;
@@ -280,25 +290,8 @@ export interface EjectReport {
   readonly clean: boolean;
 }
 
-/** `be init`: project set-up (kit, lint preset, agent files, airlocks for detected libraries). */
-export declare function init(options?: InitOptions): Promise<InitReport>;
-
-/** `better-effect check`: the pre-flight command (DL-49). Never throws for a finding; it reports it. */
+/** `better-effect check` with `--fix`, `--yes`, `--format=text|json|agent` and `--batch-size`. */
 export declare function check(options?: CheckOptions): Promise<CheckReport>;
 
-/** `be upgrade`: deterministic engine first, optional harness polish loop, then the before/after harness and the report. Never asks. */
+/** `better-effect upgrade` with `--only`, `--no-bench` and `--report-dir`. */
 export declare function upgrade(options: UpgradeOptions): Promise<UpgradeReport>;
-
-/** `be eject`: better-effect back to plain async functions and `Result`. */
-export declare function eject(options: EjectOptions): Promise<EjectReport>;
-
-/** Run the deterministic engine pass over a project. Never throws for a site it cannot handle; it reports it. */
-export declare function migrate(options: MigrateOptions): Promise<MigrateReport>;
-
-/** The mapping table shipped with this version. */
-export declare const mappings: readonly Mapping[];
-
-/** Counts by package and class, as printed in codemod.md section 5. */
-export declare function summarise(
-  table: readonly Mapping[],
-): { readonly [pkg: string]: { readonly rows: number; readonly mechanical: number; readonly guided: number; readonly manual: number } };
