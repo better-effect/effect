@@ -3,15 +3,15 @@
 <when>
 
 - You picked an item.
-- Another agent has a claim on it, and the lease of that claim is in the past.
+- Another agent has a claim on it, and the lease of that claim is in the past, or a newer "released" marker ended it.
 
 </when>
 
 <do>
 
-- Read the newest "claim" marker again.
-- When its lease is in the future now: stop. The claim is live.
-- Post the "released" marker with the reason "lease expired".
+- Read the newest "claim" and "released" markers again.
+- When the claim is live now: stop.
+- When no newer "released" marker exists: post the "released" marker with the reason "lease expired".
 - Delete the old claim. Create your own claim.
 - Post your "claim" marker. Assign the issue.
 
@@ -20,7 +20,7 @@
 <do-not>
 
 - Do not wait after the end of the lease. There is no waiting time.
-- Do not touch a claim whose lease is in the future.
+- Do not touch a live claim.
 
 </do-not>
 
