@@ -9,32 +9,41 @@ const KERNEL_SPECIFIER = '@better-effect/kernel';
 const INTERNAL_SPECIFIER = '@better-effect/kernel/internal';
 
 const PLUMBING_RUNTIME: readonly string[] = [
+  'CLEANUPS',
   'ENDING_SINK',
   'FailSignal',
   'HOST_TIMER_LIMIT',
   'JOIN_LIST',
   'MAX_SYNC_DEPTH',
   'NO_ENDINGS_MESSAGE',
+  'RESOURCE_OUTSIDE_OP_MESSAGE',
   'checkMs',
+  'cleanupsOf',
   'combineEndings',
   'detachedSignalOf',
   'endWith',
   'invoke',
   'isAborted',
   'isFailSignal',
+  'isOutlived',
   'joinable',
   'linkAbort',
   'monotonicNow',
+  'openCleanups',
   'reportEnding',
   'resolveContext',
   'restOfWait',
   'retryAfterOf',
   'rethrowDefect',
   'sinkOf',
+  'tracked',
   'withSink',
 ];
 
 const PLUMBING_TYPES: readonly string[] = [
+  'CleanupContext',
+  'CleanupEntry',
+  'CleanupList',
   'CombinedEnding',
   'EndingContext',
   'EndingKind',
@@ -42,6 +51,7 @@ const PLUMBING_TYPES: readonly string[] = [
   'EndingSink',
   'ObservedEnding',
   'ResolvedContext',
+  'TrackedList',
   'Work',
 ];
 
@@ -67,6 +77,7 @@ const ROOT_RUNTIME_KEPT: readonly string[] = [
   'INVALID_ABANDON_AFTER_MESSAGE',
   'INVALID_ON_EXIT_MESSAGE',
   'NamedError',
+  'ResourceOutsideOp',
   'TimeoutLimitError',
   'airlock',
   'asResult',
@@ -111,7 +122,6 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'OpResult',
   'OpSpec',
   'Recovered',
-  'Resource',
   'ResourceOptions',
   'Result',
   'ResultsOf',
@@ -262,14 +272,14 @@ describe('kernel/entry-points', () => {
     expect(fromInternal).toEqual([]);
   });
 
-  it('[new] the internal entry exports exactly the 23 runtime and 8 type names', async () => {
+  it('[new] the internal entry exports exactly the 29 runtime and 12 type names', async () => {
     const internal = readSource(new URL('src/internal/index.ts', KERNEL_FOLDER));
     expect(sorted(Object.keys(await import('../src/internal/index.ts')))).toEqual(
       sorted(PLUMBING_RUNTIME),
     );
     expect(exportedNames(internal, true)).toEqual(sorted(PLUMBING_TYPES));
-    expect(PLUMBING_RUNTIME).toHaveLength(23);
-    expect(PLUMBING_TYPES).toHaveLength(8);
+    expect(PLUMBING_RUNTIME).toHaveLength(29);
+    expect(PLUMBING_TYPES).toHaveLength(12);
   });
 
   it('[DF-09] the root entry exports the five kernel defaults', async () => {

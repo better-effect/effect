@@ -111,9 +111,6 @@ export interface TimeoutOptions<X extends AnyOp> {
   readonly orElse: () => X;
 }
 
-export interface Resource<T> extends AsyncDisposable {
-  readonly value: T;
-}
 export interface ResourceOptions {
   readonly releaseDeadline?: number;
 }

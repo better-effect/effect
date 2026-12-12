@@ -10,3 +10,4 @@ export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { retryAfterOf } from './retry-after.ts';
+export { RESOURCE_OUTSIDE_OP_MESSAGE } from '../resource-outside-op.ts';

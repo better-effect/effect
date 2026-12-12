@@ -54,8 +54,8 @@ import { OpContext } from '@better-effect/kernel';
 import { OpSpec } from '@better-effect/kernel';
 import { panic } from '@better-effect/kernel';
 import { Recovered } from '@better-effect/kernel';
-import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
+import { ResourceOutsideOp } from '@better-effect/kernel';
 import { Result } from '@better-effect/kernel';
 import { ResultsOf } from '@better-effect/kernel';
 import { ReturnedDeps } from '@better-effect/kernel';
@@ -240,12 +240,16 @@ export function recover<A, E, R, H extends Handlers<E>>(op: Op<A, E, R>, handler
 
 export { Recovered }
 
-export { Resource }
-
+// Warning: (ae-forgotten-export) The symbol "ThenableRefusal" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-export function resource<T, E, R>(acquire: Op<T, E, R>, release: (value: T) => void | PromiseLike<void>, options?: ResourceOptions): Op<Resource<T>, E, R>;
+export function resource<T, E, R>(acquire: [T] extends [never] ? Op<T, E, R> : 0 extends 1 & T ? Op<T, E, R> : T extends {
+    readonly then: unknown;
+} ? ThenableRefusal : Op<T, E, R>, release: (value: T) => void | PromiseLike<void>, options?: ResourceOptions): Op<T, E, R>;
 
 export { ResourceOptions }
+
+export { ResourceOutsideOp }
 
 export { Result }
 
@@ -292,6 +296,15 @@ export { SyncResult }
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>>;
 
 export { Task }
+
+// Warning: (ae-forgotten-export) The symbol "ThenableResource_base" needs to be exported by the entry point index.d.ts
+//
+// @public
+export class ThenableResource extends ThenableResource_base<{
+    readonly message: string;
+}> {
+    constructor();
+}
 
 // @public (undocumented)
 export function timeout<A, E, R>(op: Op<A, E, R> & Idempotent, ms: number): NoInfer<Op<A, E | TimeoutLimitError, R> & Idempotent>;

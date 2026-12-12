@@ -7,7 +7,6 @@ import type {
   Clock,
   Op,
   OpContext,
-  Resource,
   ResourceOptions,
   Result,
   RunContext,
@@ -16,7 +15,7 @@ import type {
   SpawnOptions,
   Task,
 } from '../src/index.ts';
-import { expectAssignable, expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
+import { expectEqual, typeOnly } from '../../kernel/test/support/expect-type.ts';
 
 declare module '../../kernel/src/types.ts' {
   interface RunContext {
@@ -154,16 +153,10 @@ describe('core/types', () => {
     expect(true).toBe(true);
   });
 
-  it('[types:Resource] a resource is async-disposable', () => {
+  it('[types:ResourceOptions] [regression] releaseDeadline is optional', () => {
     typeOnly(() => {
-      expectEqual<Resource<number>['value'], number>();
-      expectAssignable<AsyncDisposable, Resource<number>>();
       expectEqual<{} extends Pick<ResourceOptions, 'releaseDeadline'> ? true : false, true>();
       expectEqual<NonNullable<ResourceOptions['releaseDeadline']>, number>();
-      typeOnly((r: Resource<number>) => {
-        // @ts-expect-error -- value is readonly
-        r.value = 2;
-      });
     });
     expect(true).toBe(true);
   });

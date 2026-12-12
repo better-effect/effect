@@ -163,7 +163,7 @@ describe('core/src characterization (T-1241)', () => {
       return throwNow(thrown);
     });
     const pending = run(
-      resource(acquire, () => undefined),
+      op('held')(async (ctx) => await ctx.use(resource(acquire, () => undefined))),
       {},
       { signal: controller.signal },
     );
@@ -185,7 +185,7 @@ describe('core/src characterization (T-1241)', () => {
       return 1;
     });
     const pending = run(
-      resource(acquire, () => throwNow(thrown)),
+      op('held')(async (ctx) => await ctx.use(resource(acquire, () => throwNow(thrown)))),
       {},
       { signal: controller.signal },
     );

@@ -20,7 +20,6 @@ import type {
   Clock,
   Op,
   OpResult,
-  Resource,
   ResourceOptions,
   Result,
   RunContext,
@@ -30,6 +29,25 @@ import type {
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
   'resource needs a releaseDeadline of 0 or more milliseconds (not NaN)';
+
+export const THENABLE_RESOURCE_MESSAGE =
+  'the resource value has a then member and would be adopted as a promise: wrap it in a plain object, for example { query }';
+
+/**
+ * The defect a resource ends with when its value has a then member, which a promise would adopt.
+ *
+ * @see https://better-effect.dev/api/core/ThenableResource
+ */
+export class ThenableResource extends NamedError('ThenableResource')<{
+  readonly message: string;
+}> {
+  constructor() {
+    super({ message: THENABLE_RESOURCE_MESSAGE });
+  }
+}
+
+type ThenableRefusal =
+  'resource: the value has a then member and would be adopted as a promise: wrap it in a plain object, for example { query }';
 
 class ResourceReleaseTimeoutError extends NamedError('ResourceReleaseTimeoutError')<{
   readonly ms: number;
@@ -149,10 +167,16 @@ async function runResource(
 }
 
 export function resource<T, E, R>(
-  acquire: Op<T, E, R>,
+  acquire: [T] extends [never]
+    ? Op<T, E, R>
+    : 0 extends 1 & T
+      ? Op<T, E, R>
+      : T extends { readonly then: unknown }
+        ? ThenableRefusal
+        : Op<T, E, R>,
   release: (value: T) => void | PromiseLike<void>,
   options?: ResourceOptions,
-): Op<Resource<T>, E, R>;
+): Op<T, E, R>;
 export function resource(
   acquire: RunnableOp,
   release: Release,
