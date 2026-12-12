@@ -8,10 +8,10 @@
 
 <do>
 
-- Read the "trace" notes newer than the newest "polish" marker.
+- Read the "trace" notes newer than the newest <fact>tracker.markers:polish</fact> marker.
 - For each guess, search or stop, fix the named file so the next agent needs no guess. At most five fixes.
 - Run the process check. Push to the open process PR, or open one.
-- Post one "polish" marker: the time of the newest trace read, and each fix with its trace link.
+- Post one <fact>tracker.markers:polish</fact> marker: the time of the newest trace read, and each fix with its trace link.
 
 </do>
 

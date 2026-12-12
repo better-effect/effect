@@ -8,7 +8,7 @@
 
 <do>
 
-- Read the files of the "plan gap" marker and why the change needs them.
+- Read the files of the <fact>tracker.markers:plan-gap</fact> marker and why the change needs them.
 - Add each file to the plan, with its 5W1H block.
 - Change a criterion or a test file only when the gap needs it.
 

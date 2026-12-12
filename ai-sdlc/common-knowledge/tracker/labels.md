@@ -15,7 +15,7 @@
 - Kind: `epic`, `kind:decision`, `kind:tracking`, `kind:process-polish`.
 - Decided by models: `decided-by:models`. The vendor of a pick: `picked-by:<vendor>`.
 - Other: `system-change`, `scope:*`.
-- To change the state, swap the stage label in one command: `tracker.swap-state-label`.
+- To change the state, swap the stage label in one command: <action>tracker:swap-state-label</action>.
 
 <setup>
 

@@ -1,6 +1,6 @@
 # Merge main into your branch
 
-- `vcs.merge-main`.
+- <action>vcs:merge-main</action>.
 - Never rebase. Never force push.
 
 <setup>

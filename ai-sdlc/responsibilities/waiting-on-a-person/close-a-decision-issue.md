@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "answer" marker on the decision issue.
+- Post the <fact>tracker.markers:answer</fact> marker on the decision issue.
 - Remove the wait on a person. Close the issue.
 - Post a link to the answer on each issue that depends on it.
 

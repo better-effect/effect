@@ -9,7 +9,7 @@
 <do>
 
 - Add each named file to the plan as a conversion file, with its 5W1H block.
-- Post the "plan files added" marker.
+- Post the <fact>tracker.markers:plan-files-added</fact> marker.
 - When the conversion takes the PR over the size limit: file it as its own issue that merges first. Add it as a dependency.
 
 </do>

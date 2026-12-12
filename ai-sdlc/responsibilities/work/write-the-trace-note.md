@@ -8,7 +8,7 @@
 
 <do>
 
-- Post one "trace" marker on the item. Its first line holds the tokens and the cost of the item.
+- Post one <fact>tracker.markers:trace</fact> marker on the item. Its first line holds the tokens and the cost of the item.
 - List the process files that you read, in the order in which you read them.
 - Name each place where you guessed, where you searched for a file that no file named, and where you stopped. Give the file that you were in and what was missing.
 

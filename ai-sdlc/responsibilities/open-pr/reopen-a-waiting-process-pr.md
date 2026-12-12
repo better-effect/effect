@@ -13,7 +13,7 @@
 - Remove the dependency that was added to its issue.
 - Reopen the PR.
 - Move its issue to green.
-- Post the "process PR reopened" marker.
+- Post the <fact>tracker.markers:process-pr-reopened</fact> marker.
 
 </do>
 

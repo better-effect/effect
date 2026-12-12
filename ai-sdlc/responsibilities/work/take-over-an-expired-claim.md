@@ -3,17 +3,17 @@
 <when>
 
 - You picked an item.
-- Another agent has a claim on it, and the lease of that claim is in the past, or a newer "released" marker ended it.
+- Another agent has a claim on it, and the lease of that claim is in the past, or a newer <fact>tracker.markers:released</fact> marker ended it.
 
 </when>
 
 <do>
 
-- Read the newest "claim" and "released" markers again.
+- Read the newest "claim" and <fact>tracker.markers:released</fact> markers again.
 - When the claim is live now: stop.
-- When no newer "released" marker exists: post the "released" marker with the reason "lease expired".
+- When no newer <fact>tracker.markers:released</fact> marker exists: post the <fact>tracker.markers:released</fact> marker with the reason "lease expired".
 - Delete the old claim. Create your own claim.
-- Post your "claim" marker. Assign the issue.
+- Post your <fact>tracker.markers:claim</fact> marker. Assign the issue.
 
 </do>
 

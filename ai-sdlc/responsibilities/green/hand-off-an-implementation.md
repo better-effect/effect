@@ -10,7 +10,7 @@
 
 <do>
 
-- Post the "implementation ready" marker.
+- Post the <fact>tracker.markers:implementation-ready</fact> marker.
 - Move the issue to code review.
 - Release the claim. Remove the worktree.
 

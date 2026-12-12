@@ -12,9 +12,9 @@
 - Give the time, the open PRs with their movers, and the counts for each state.
 - Give each hanging session and what you changed.
 - Give the issues taken in, the new questions and your recommendations.
-- Link each "settled" marker posted since the last note.
+- Link each <fact>tracker.markers:settled</fact> marker posted since the last note.
 - Add a notice that a person asked for, once.
-- End the note with the "sweep note end" marker.
+- End the note with the <fact>tracker.markers:sweep-note-end</fact> marker.
 
 </do>
 

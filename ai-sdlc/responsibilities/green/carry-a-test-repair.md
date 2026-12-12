@@ -10,7 +10,7 @@
 <do>
 
 - Carry the test commits on your branch without a change.
-- Post the "tests carried" marker.
+- Post the <fact>tracker.markers:tests-carried</fact> marker.
 - Move the issue to red review. Release the claim.
 
 </do>

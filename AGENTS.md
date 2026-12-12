@@ -2,7 +2,7 @@
 
 Take the first line that is true. Read only the file that it names.
 
-A name such as `tracker.list-claims` is an action, not a tool of your session. Its shell command is in the setup file of the tool: the part before the dot names the file in the folder ai-sdlc/setup. Run that command.
+Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says.
 
 <switch>
 
