@@ -9,7 +9,7 @@
 <do>
 
 - Group the places by the file that they name and by what was missing. One group is one finding.
-- Open the named file on the main branch. Drop a finding that the main branch already fixed.
+- Open the named file on the main branch. Mark a finding "dropped" when the main branch already fixed it.
 - Mark a finding "fix" when it qualifies. Mark it "watch" when it does not qualify yet.
 - Mark a finding "not process" when the cause is in the code or the tools. File an issue for it, when no open issue covers it.
 

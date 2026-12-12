@@ -8,10 +8,11 @@
 - A beat edits the one "claim" comment with `tracker.edit-comment`. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment.
 - Beat after each step of your work, and at least every 5 minutes.
 - Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
-- A claim is live while the end of its lease is in the future.
+- A claim is live while the end of its lease is in the future, and no newer "released" marker ended it.
+- A "released" marker that is newer than the "claim" marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
 - To take over such a claim: read the newest "claim" marker again. When its lease is still in the past, post the "released" marker with the reason `lease-expired`, delete the claim with `tracker.delete-claim`, and create your own claim.
-- Before each beat and before each push, read the newest "claim" marker of the item. When it is not yours, another agent took the item over: stop and push nothing.
+- Before each beat and before each push, read the newest "claim" or "released" marker of the item. When it is not your own claim, your claim ended: stop and push nothing.
 - To release: delete the claim, and post the "released" marker with the reason `handoff`, `blocked` or `stopped`.
 
 <setup>
