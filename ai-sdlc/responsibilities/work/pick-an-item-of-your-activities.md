@@ -9,8 +9,8 @@
 
 <do>
 
-- List your candidates in the states of your activities.
-- Take the first item in the pick order.
+- List your candidates in the states of your activities: planning is `plan`, plan review is `plan-review`, red review is `red-review`, code review is `code-review` and `merge`.
+- Take the first line that you can claim.
 
 </do>
 
@@ -33,9 +33,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/claiming/list-candidates.md`
-- `ai-sdlc/common-knowledge/claiming/pickable.md`
-- `ai-sdlc/common-knowledge/claiming/pick-groups.md`
-- `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 
 </knowledge>

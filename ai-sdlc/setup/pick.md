@@ -1,0 +1,10 @@
+# Setup: the pick tool
+
+- The pick tool is the package `packages/tools/pick`. It reads the labels, the claims and the markers in the tracker.
+- It applies the rules of what you may work, what is pickable and the pick order. You do not apply them again.
+
+<actions>
+
+- `next`: `pnpm nx run tools-pick:run --output-style=static --args="--worker <agent id> --model <model id>"` It prints at most 5 lines, best first: `#<n> <state> <priority> <pr> <title>`. One line says when no item is free. To take only some states, add `--states <state>,<state>`. The states are `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review` and `merge`.
+
+</actions>
