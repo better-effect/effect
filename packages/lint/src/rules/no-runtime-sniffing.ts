@@ -73,28 +73,30 @@ function readsFrom(root: GlobalRoot): readonly SniffedAccess[] {
 }
 
 /** Reports source that reads the name or version of the runtime instead of testing for a feature (PC-011). */
-export const noRuntimeSniffingRule: YagniRule = defineYagniRule({
-  name: 'no-runtime-sniffing',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: {
-      description: 'Report reads of the runtime name or version; test for the feature instead.',
+export const noRuntimeSniffingRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-runtime-sniffing',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: {
+        description: 'Report reads of the runtime name or version; test for the feature instead.',
+      },
+      messages: messagesOf('no-runtime-sniffing'),
     },
-    messages: messagesOf('no-runtime-sniffing'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => ({
-    Program(): void {
-      const { globalScope } = context.sourceCode.scopeManager;
-      if (globalScope === null) return;
-      for (const access of globalRoots(globalScope, SNIFFED_NAMES).flatMap(readsFrom)) {
-        context.report({
-          node: asNode(access.member),
-          messageId: 'runtimeSniffing',
-          data: { name: access.name },
-        });
-      }
-    },
+    defaultOptions: [],
+    createOnce: (context) => ({
+      Program(): void {
+        const { globalScope } = context.sourceCode.scopeManager;
+        if (globalScope === null) return;
+        for (const access of globalRoots(globalScope, SNIFFED_NAMES).flatMap(readsFrom)) {
+          context.report({
+            node: asNode(access.member),
+            messageId: 'runtimeSniffing',
+            data: { name: access.name },
+          });
+        }
+      },
+    }),
   }),
-});
+);
