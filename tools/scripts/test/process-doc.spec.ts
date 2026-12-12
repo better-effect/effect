@@ -25,9 +25,8 @@ const SAMPLE: Readonly<Record<string, string>> = {
   [AGENTS]: `# AGENTS.md\n\n${SWITCH}`,
   [TASK]: `# Task: run\n\n<steps>\n\n1. \`${WORK}\`\n\n</steps>\n`,
   [WORK]: `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`,
-  [FACT]: `# Fact\n\n- Queue the PR: \`tracker.queue-pr\`.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
-  [TRACKER]:
-    '# Setup: the tracker\n\n<actions>\n\n- `tracker.queue-pr`: `gh pr merge`\n\n</actions>\n',
+  [FACT]: `# Fact\n\n- \`queue\`: Queue the PR: <action>tracker:queue-pr</action>.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
+  [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
 
 function problemsOf(checks: readonly Check[]): Readonly<Record<string, readonly string[]>> {
@@ -168,14 +167,35 @@ describe('[process-doc] the process documents', () => {
 
   it('[PD-13] an action that no setup file defines, and a missing setup link, are reported', () => {
     expect(
-      failuresWith({ [FACT]: '# Fact\n\n- Merge: `vcs.merge-main`. Queue: `tracker.queue-pr`.\n' }),
+      failuresWith({
+        [FACT]:
+          '# Fact\n\n- Merge: <action>vcs:merge-main</action>. Queue: <action>tracker:queue-pr</action>.\n',
+      }),
     ).toStrictEqual({
       'dead-files': [`${TRACKER} is dead`],
-      actions: [`${FACT} names vcs.merge-main`],
+      actions: [`${FACT} names vcs:merge-main`],
       'setup-links': [
         `${FACT} does not list the setup file of vcs`,
         `${FACT} does not list the setup file of tracker`,
       ],
     });
+  });
+
+  it('[PD-15] a fact that no knowledge entry holds, and an untagged action, are reported', () => {
+    expect(
+      failuresWith({
+        [WORK]: `${SAMPLE[WORK] ?? ''}\n- Post the <fact>fact:queue</fact> and <fact>fact:missing</fact> markers.\n`,
+        [FACT]: `${SAMPLE[FACT] ?? ''}\n- Merge with \`tracker.queue-pr\`.\n`,
+      }),
+    ).toStrictEqual({
+      facts: [`${WORK} names fact:missing`],
+      'untagged-actions': [`${FACT} names an action without the tag`],
+    });
+  });
+
+  it('[PD-16] a key that a file holds twice is reported', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- \`queue\`: Queue it again.\n` }),
+    ).toStrictEqual({ keys: [`${FACT} has the key queue twice`] });
   });
 });

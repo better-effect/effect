@@ -13,7 +13,7 @@ export const BUNDLE_C10_FATES: readonly ModuleFate[] = Object.freeze([
     module: 'ManagedRuntime',
     disposition: 'package',
     target:
-      '`@better-effect/wire` `wire({…}, { retryFailedBuild: false })` at module level, built on first run and kept (DL-32, SP-14, DV-34)',
+      "`@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` at module level, built on first run and kept (DL-32, SP-14, DV-34)",
     anchor: 'runtime-lazy',
     source: 'C10:76',
   }),

@@ -10,7 +10,7 @@
 
 <do>
 
-- Post the "tests ready" marker.
+- Post the <fact>tracker.markers:tests-ready</fact> marker.
 - Move the issue to red review.
 - Release the claim. Keep the work branch.
 

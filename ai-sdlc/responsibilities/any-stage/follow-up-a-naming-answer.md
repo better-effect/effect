@@ -3,7 +3,7 @@
 <when>
 
 - A naming pass runs.
-- A closed naming decision has no "naming handled" marker.
+- A closed naming decision has no <fact>tracker.markers:naming-handled</fact> or <fact>tracker.markers:naming-handled-none</fact> marker.
 
 </when>
 
@@ -11,7 +11,7 @@
 
 - Read the answer. When it has none, report the issue and leave it.
 - When the answer changes the vocabulary and no issue has the follow-up line for this key: file one work issue with that line.
-- Post the "naming handled" marker.
+- Post the <fact>tracker.markers:naming-handled</fact> or <fact>tracker.markers:naming-handled-none</fact> marker.
 
 </do>
 

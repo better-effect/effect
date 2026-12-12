@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "not ready" marker. List the threads and the comments.
+- Post the <fact>tracker.markers:not-ready</fact> marker. List the threads and the comments.
 - Move the issue back to green.
 - Release the claim.
 

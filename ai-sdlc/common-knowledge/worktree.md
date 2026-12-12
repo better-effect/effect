@@ -1,9 +1,9 @@
 # Worktree
 
 - Never work in the main checkout.
-- Make your worktree inside the main clone: `vcs.add-worktree`.
+- Make your worktree inside the main clone: <action>vcs:add-worktree</action>.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
-- Remove your worktree with `vcs.remove-worktree` when you finish.
+- Remove your worktree with <action>vcs:remove-worktree</action> when you finish.
 - The worktree uses the pinned versions of the toolchain setup file.
 - A read-only task (a question, a report) needs no worktree.
 

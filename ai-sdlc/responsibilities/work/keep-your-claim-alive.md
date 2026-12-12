@@ -11,7 +11,7 @@
 - Beat after each step of your work, and at least once in each beat interval.
 - A beat updates your one "claim" comment: the new end of the lease, the step that you are in, and your last pushed commit.
 - Start a long process in the background. Beat while it runs.
-- Before each beat and before each push, read the newest "claim" or "released" marker of the item.
+- Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item.
 - When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.
 
 </do>
@@ -19,7 +19,7 @@
 <do-not>
 
 - Do not post a new comment for a beat.
-- Do not let one process hold you longer than a beat interval.
+- Do not let one process hold you longer than <fact>limits:beat</fact>.
 - Do not delete the claim of the agent that took over.
 
 </do-not>

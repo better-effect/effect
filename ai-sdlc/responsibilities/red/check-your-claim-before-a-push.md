@@ -9,7 +9,7 @@
 <do>
 
 - Read the issue again.
-- When the newest "claim" marker is not yours: stop. Push nothing.
+- When the newest <fact>tracker.markers:claim</fact> marker is not yours: stop. Push nothing.
 - When the push is refused, or the branch has a commit that you did not make: stop. Push nothing.
 
 </do>

@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "dispute" marker. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
+- Post the <fact>tracker.markers:dispute</fact> marker. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
 - Push your work in progress.
 - Move the issue back to red. Release the claim.
 

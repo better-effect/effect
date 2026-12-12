@@ -7,7 +7,7 @@ import { reportedDiagnostics } from './support/options.ts';
 const RETIRED_IDIOM = 'lazy(() => wire';
 
 const TARGET =
-  '`@better-effect/wire` `wire({…}, { retryFailedBuild: false })` at module level, built on first run and kept (DL-32, SP-14, DV-34)';
+  "`@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` at module level, built on first run and kept (DL-32, SP-14, DV-34)";
 
 const UNMAPPED_RUNTIME_MEMBER = [
   "import { ManagedRuntime } from 'effect';",

@@ -73,16 +73,14 @@ describe('tools/check-no-stubs wiring', () => {
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('no-stubs');
     expect(check).not.toContain('STUBS');
     const gates = gatesSection();
-    const preflight = gates.find((line) => line.startsWith('- `build.affected`'));
+    const preflight = gates.find((line) => line.startsWith('- `affected`'));
     expect(preflight).toBeDefined();
     expect(preflight).not.toContain('STUBS');
-    expect(gates.find((line) => line.startsWith('- `build.no-stubs-check`'))).toContain(
-      'tools:no-stubs',
-    );
-    expect(gates.find((line) => line.startsWith('- `build.full-check`'))).toContain(
+    expect(gates.find((line) => line.startsWith('- `no-stubs-check`'))).toContain('tools:no-stubs');
+    expect(gates.find((line) => line.startsWith('- `full-check`'))).toContain(
       'STUBS=error pnpm check',
     );
-    expect(lineStarting(GATES_FILE, '- `build.no-stubs-check`')).toContain('STUBS=error');
+    expect(lineStarting(GATES_FILE, '- `no-stubs-check`')).toContain('STUBS=error');
     expect(readRepo('.github/workflows/ci.yml')).not.toContain('STUBS');
     expect(
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),

@@ -73,7 +73,7 @@ Log levels were standardised a while ago; the numbers even sort by themselves.
 
 Upstream purpose: A long-lived runtime built once from a layer: it builds the services lazily on first use, runs any number of effects against them (as promise, sync, exit or fiber) and disposes the layer's resources on request.
 
-Module disposition: package → `@better-effect/wire` `wire({…}, { retryFailedBuild: false })` plus `run(op, unwrap(await run(app)))` (B-05, RT-04)
+Module disposition: package → `@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` plus `run(op, unwrap(await run(app)))` (B-05, RT-04)
 
 Package fate: see package summary
 
@@ -83,8 +83,8 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `isManagedRuntime` | const | `not-needed` | `typeof app === 'function'`; in practice nothing, because you created it one line above | No runtime type-id brands |
 | `ManagedRuntime` | namespace | `platform` | `type AppDeps = Awaited<ReturnType<typeof app>>` | Upstream's helpers extract the services and error types; plain utility types do it here |
-| `ManagedRuntime` | interface | `package` | `const app = wire({ … }, { retryFailedBuild: false })` then `run(op, unwrap(await run(app)), { signal })` | The "runtime" is a function returning deps; `run` is the one way to execute (DL-04) |
-| `make` | const | `package` | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { retryFailedBuild: false })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ retryFailedBuild: false }` (RT-04) |
+| `ManagedRuntime` | interface | `package` | `const app = wire({ … }, { onBuildFailure: 'keep' })` then `run(op, unwrap(await run(app)), { signal })` | The "runtime" is a function returning deps; `run` is the one way to execute (DL-04) |
+| `make` | const | `package` | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
 
 ## You already have this
 
@@ -100,7 +100,7 @@ A runtime you have to manage, for a language that already has one.
 
 ## Notes and gaps
 
-- This is the R3 mapping row verbatim: `const app = wire({ … }, { retryFailedBuild: false })` at module level, and the handler does `unwrap(await run(routeWebhook(event), unwrap(await run(app))))`. The deps object is built on the first call, shared while the container is warm, and a failed build is retried on the next call (B-05).
+- This is the R3 mapping row verbatim: `const app = wire({ … }, { onBuildFailure: 'keep' })` at module level, and the handler does `unwrap(await run(routeWebhook(event), unwrap(await run(app))))`. The deps object is built on the first call, shared while the container is warm, and a failed build is retried on the next call (B-05).
 - Upstream's runtime object carries eight run methods (promise, promise-exit, sync, sync-exit, fork, callback and two more). better-effect has `run`; both take the deps as an argument, so there is nothing to "manage".
 - Disposal: the deps object from `wire` is `AsyncDisposable`. A process entry point uses `await using app = wire({…})` or the `runMain` proposal from the page batches (the process-main recipe (`airlocks/main.ts`)); a warm container never disposes. With the N-C09-05 handle, `getDeps.invalidate()` disposes and rebuilds.
 - Typed build errors (`ER` on the upstream type) depend on Q-C09-04 (can a `wire` factory fail with typed errors); nothing new is asked here.
