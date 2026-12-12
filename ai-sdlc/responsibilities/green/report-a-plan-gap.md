@@ -10,7 +10,7 @@
 
 <do>
 
-- Post the "plan gap" marker: the files, and why the change needs them.
+- Post the <fact>tracker.markers:plan-gap</fact> marker: the files, and why the change needs them.
 - Keep the branch and the PR. Convert the PR to draft.
 - Move the issue back to plan. Release the claim.
 

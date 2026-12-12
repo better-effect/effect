@@ -2,6 +2,8 @@
 
 Take the first line that is true. Read only the file that it names.
 
+Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says.
+
 <switch>
 
 - When the prompt asks you to start a number of agents: read `ai-sdlc/tasks/start-agents.md`.

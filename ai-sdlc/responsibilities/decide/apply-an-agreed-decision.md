@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "decided by models" marker with the option.
+- Post the <fact>tracker.markers:decided-by-models</fact> marker with the option.
 - On each item that waits for the decision: replace the dependency with the "decided by" line. The item is free again.
 - Put the decision issue in the state "approval". It waits for a person, and no work waits for it.
 
