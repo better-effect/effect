@@ -445,6 +445,7 @@ The built rules of the preset migrate-from-effect.
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit | error | recommended, strict, migrate-from-effect |
+| `transient-flag` | `{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated | Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false` | error | recommended, strict, migrate-from-effect |
 | `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border<br>`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>move the call into a file under `{{borders}}` and export that function from there<br>make `{{config}}` valid JSON; comments are allowed in it<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
 <!-- /generated:rules -->
 
@@ -1104,6 +1105,12 @@ One heading per built rule of the preset migrate-from-effect, so the link in a f
 ### rule-no-unsafe-transient
 
 Transient lists contain only repeat-safe errors (G7). Severity: error. Fix: remove the entry from the `transient` list.
+
+### rule-transient-flag
+
+Every failure class that an airlock `classify` can return declares `transient` itself or inherits it. Severity: error. Fix: Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`.
+
+An airlock repeats a call by default when the failure is transient, and a class without the field silently means "not transient". The rule makes the author decide for each class. A `NamedError` class that declares the field must not also receive `transient` among its constructor fields: those fields are defined read-only, so the class field would throw.
 
 ### rule-consistent-type-imports
 
