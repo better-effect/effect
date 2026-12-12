@@ -10,7 +10,7 @@ Draft. Not in use yet.
 - A responsibility does the work. It names its knowledge files.
 - A task can name another task as a step.
 - An agent never searches for a document. Each file names the next one.
-- A request that no line of `AGENTS.md` matches goes to the task for an unknown request. That task changes nothing.
+- A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
 - No flow has a cycle. A spec checks the links and the cycles: `tools/scripts/test/process-doc.spec.ts`.
 

@@ -16,6 +16,6 @@ Take the first line that is true. Read only the file that it names.
 - When the prompt asks you to validate the process: read `ai-sdlc/tasks/validate-the-process.md`.
 - When the prompt asks for a change to this file or to a file under `ai-sdlc/`: read `ai-sdlc/tasks/maintain-the-process-docs.md`.
 - When the prompt names an issue or a PR: read `ai-sdlc/tasks/work-a-named-item.md`.
-- Otherwise: read `ai-sdlc/tasks/answer-an-unknown-request.md`.
+- Otherwise: read `ai-sdlc/tasks/plan-a-task-for-an-unknown-request.md`.
 
 </switch>
