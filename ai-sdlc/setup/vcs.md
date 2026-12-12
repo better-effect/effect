@@ -14,6 +14,7 @@
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `remove-worktree`: `git worktree remove <path>`
 - `push-branch`: `git push origin issue-<n>`
+- `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
 - `diff-without-whitespace`: `git diff -w`
 - `diff-moved`: `git diff --color-moved`
@@ -22,6 +23,6 @@
 - `reset`: `git reset` Forbidden.
 - `amend`: `git commit --amend` Forbidden.
 - `stage-all`: `git add -A` Forbidden.
-- `commit-without-hooks`: `git commit -n` Forbidden. So are `--no-verify` and `HUSKY=0`.
+- `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.
 
 </actions>

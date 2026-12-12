@@ -5,7 +5,7 @@
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
-- `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.

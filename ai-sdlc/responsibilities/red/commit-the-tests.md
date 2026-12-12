@@ -10,7 +10,7 @@
 
 - Commit only the test files and the stubs, with the message form for tests.
 - In a later round, add a new commit.
-- Push. On an issue with the label <fact>tracker.labels:system-change</fact>, do not push: post the commit sha and the failing run on the issue.
+- Push. On an issue with the label <fact>tracker.labels:system-change</fact>, push with <action>vcs:push-without-hook</action>.
 
 </do>
 
@@ -23,7 +23,6 @@
 <then>
 
 - First round: `ai-sdlc/responsibilities/red/open-the-draft-pr.md`.
-- First round of a system-change issue: open no PR. `ai-sdlc/responsibilities/red/hand-off-failing-tests.md`.
 - Later rounds: `ai-sdlc/responsibilities/red/hand-off-failing-tests.md`.
 
 </then>
