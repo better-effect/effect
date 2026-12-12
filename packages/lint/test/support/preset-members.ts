@@ -55,6 +55,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'require-using',
   'no-duplicate-error-name',
   'unwrap-at-edges',
+  'transient-flag',
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [

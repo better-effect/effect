@@ -145,6 +145,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'suggest-extract': true,
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
+  'transient-flag': true,
 };
 
 describe('lint public entry', () => {

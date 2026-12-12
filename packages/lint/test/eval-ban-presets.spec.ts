@@ -13,7 +13,7 @@ import type { HostName } from './support/effective-rules.ts';
 const EVAL_RULES = ['no-eval', 'no-new-func'] as const;
 const PRESET_KEYS = ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 69;
+const MIGRATE_OXLINT_ENTRIES = 70;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',
