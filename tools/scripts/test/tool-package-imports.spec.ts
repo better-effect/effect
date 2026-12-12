@@ -134,7 +134,10 @@ describe('tool-package-imports', () => {
 
   it('[TPI-05] the boundaries target runs the graph check and then the import check, one after the other', () => {
     const { commands, parallel } = commandsOf(manifestOf('tools/project.json'));
-    expect(commands).toStrictEqual(['node tools/scripts/check-boundaries.ts', `node ${SCRIPT}`]);
+    expect(commands).toStrictEqual([
+      'nx run tools-check-boundaries:run --excludeTaskDependencies --output-style=static',
+      `node ${SCRIPT}`,
+    ]);
     expect(parallel).toBe(false);
   });
 
