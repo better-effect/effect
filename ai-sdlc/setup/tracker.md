@@ -16,6 +16,7 @@
 - `tracker.file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `tracker.edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
 - `tracker.list-new-traces`: `gh api --paginate "repos/$R/issues/comments?since=<UTC time>&per_page=100" --jq '.[] | select(.created_at > "<UTC time>" and (.body | startswith("TRACE"))) | "\(.html_url)\n\(.body)"'` It covers the comments of issues and of PRs. `since` filters on the time of the last edit, so the `created_at` filter is necessary.
+- `tracker.list-recent-markers`: `gh api "repos/$R/issues/comments?since=<UTC time>&per_page=100" --paginate --jq '.[] | select(.body|startswith("<MARKER WORD>")) | {issue: .issue_url, url: .html_url, created_at, body}'`
 - `tracker.list-polish-issues`: `gh issue list -R $R --state all --label kind:process-polish --limit 5 --json number,state,updatedAt`
 - `tracker.list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
 - `tracker.post-comment`: `gh issue comment <n> -R $R --body-file <file>`

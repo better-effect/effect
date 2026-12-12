@@ -42,8 +42,8 @@
 - Naming key, the first line of the issue body: `NAMING-KEY: <meaning>:<package/owner/name,...>`.
 - Naming follow-up, a line in the issue body: `Naming-follow-up: <key>`.
 - Naming handled: `NAMING-HANDLED follow-up=#<n>` or `NAMING-HANDLED follow-up=none`.
-- Trace: `TRACE worker=<agent id> model=<model id> off-path=<n>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
-- Polish: `POLISH until=<UTC time of the newest trace read> fix=<n> watch=<n> not-process=<n> ask=<n> dropped=<n>`, then one line for each finding: `<mark> <file>: <what was missing> (<links of trace notes>)`.
+- Trace: `TRACE worker=<agent id> model=<model id> off-path=<n> tokens=<n or unknown> cost=<USD or unknown>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
+- Polish: `POLISH until=<UTC time of the newest trace read>`, then one line for each fix: `<file>: <what was missing> (<link of the trace note>)`.
 - Idle: `IDLE since <UTC time>`.
 - Sweep note end: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - Watch note: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.

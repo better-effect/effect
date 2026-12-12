@@ -8,8 +8,8 @@
 
 <do>
 
-- Report in the chat how much the item consumed.
-- Compact your context before the next item.
+- Check that your trace note holds the tokens and the cost of the item.
+- End the run. Do not take a second item. The next scheduled run starts a fresh session.
 
 </do>
 
