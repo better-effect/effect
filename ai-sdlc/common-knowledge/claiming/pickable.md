@@ -1,7 +1,7 @@
 # Pickable
 
 - An issue is pickable for an agent when all of these hold.
-- It is open and in a state that the agent works. The stage label is the state. When a marker or a verdict on the PR seems to say another state, the label wins. Code review covers the states code-review and merge.
+- It is open and in a state that the agent works. The stage label is the state. An issue with no stage label is not pickable, also when an open PR closes it. A process PR (`docs(process)`) is not an item. When a marker or a verdict on the PR seems to say another state, the label wins. Code review covers the states code-review and merge.
 - It does not wait on a person.
 - No agent holds a live claim for that state.
 - Every issue on its "Depends on" line is closed. The author states (plan, red, green) ignore an open decision issue that a review added. Review states never ignore it.
