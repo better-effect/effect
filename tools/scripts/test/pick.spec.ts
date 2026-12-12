@@ -6,6 +6,7 @@ import {
   EXIT_PASS,
   EXIT_USAGE,
   NOTHING,
+  OWN_HINT,
   run,
   USAGE,
   vendorOf,
@@ -75,7 +76,7 @@ const numbers = (picked: readonly { number: number }[]): readonly number[] =>
   picked.map((item) => item.number);
 
 describe('pick', () => {
-  it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', () => {
+  it('[PK-01] lists by priority first, then an issue with an open PR before one without, then the oldest', () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P2'], '', '2026-11-01'),
       issue(2, ['stage:plan', 'priority:P0'], '', '2026-12-05'),
@@ -83,15 +84,17 @@ describe('pick', () => {
       issue(4, ['stage:plan', 'priority:P0'], '', '2026-12-01'),
     ];
     expect(numbers(choose(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
-      3, 4, 2, 1,
+      4, 2, 1, 3,
     ]);
   });
 
-  it('[PK-02] skips an issue that waits on a person or is in a state the worker does not take', () => {
+  it('[PK-02] skips an issue that waits on a person, is a polish, tracking or epic issue, or is in a state the worker does not take', () => {
     const issues = [
       issue(1, ['stage:plan', 'wait:owner']),
       issue(2, ['stage:green']),
       issue(3, ['stage:plan']),
+      issue(4, ['stage:plan', 'kind:process-polish']),
+      issue(5, ['stage:plan', 'epic']),
     ];
     const planner: Worker = { ...LUNA, states: ['plan'] };
     expect(numbers(choose(board(issues), planner, details()))).toStrictEqual([3]);
@@ -219,5 +222,45 @@ describe('pick', () => {
       lines: [USAGE],
     });
     expect(vendorOf('claude-opus-5-5')).toBe('Anthropic');
+  });
+  it('[PK-09] reads every issue on a bold Depends on line up to the next bold label, and ignores the words in prose', () => {
+    const body = [
+      'This issue now **depends on #1771** for its conversion.',
+      '**Depends on:** #2835 (cache inputs) · #2934 (cli tests) · #1771 · **Blocks:** #945, #941',
+    ].join('\n');
+    expect(dependsOn(body)).toStrictEqual([2835, 2934, 1771]);
+    const issues = [issue(1, ['stage:plan'], body), issue(2934, ['stage:red', 'wait:owner'])];
+    expect(numbers(choose(board(issues), { ...LUNA, states: ['plan'] }, details()))).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[PK-10] lists the live claim of the worker first, with a hint to continue it', () => {
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P0']),
+      issue(2, ['stage:plan', 'priority:P3']),
+    ];
+    const comments = new Map([
+      [
+        2,
+        [
+          said(
+            '2026-12-12T19:50',
+            `CLAIM stage=plan worker=org/machine/worker-1 model=gpt-6-luna lease-until=${FUTURE}`,
+          ),
+        ],
+      ],
+    ]);
+    const picked = choose(board(issues, [], ['claim/plan-2']), LUNA, details(comments));
+    expect(numbers(picked)).toStrictEqual([2, 1]);
+    expect(picked[0]?.hint).toBe(OWN_HINT);
+  });
+  it('[PK-11] puts a hotfix issue before a P0 PR, and a PR before an issue of the same priority', () => {
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P0'], '', '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P0'], '', '2026-12-01'),
+      issue(3, ['stage:plan', 'priority:hotfix'], '', '2026-12-10'),
+    ];
+    expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([3, 2, 1]);
   });
 });
