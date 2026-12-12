@@ -1,6 +1,6 @@
 name: frozen-tests
 
-# Frozen paths (AGENTS.md section 3) may not differ from the RED commit that RED review recorded as
+# Frozen paths (ai-sdlc/common-knowledge/scope/) may not differ from the RED commit that RED review recorded as
 # `RED-SHA:` in the pull request body. The gate logic and the base commit it compares with come from
 # the tip of the base branch in the checkout, never from the pull request under test and never from the
 # base commit of the event, which can be older. Pull request data reaches the script only through `env`.

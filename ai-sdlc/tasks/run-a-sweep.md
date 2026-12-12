@@ -1,0 +1,29 @@
+# Task: run a sweep
+
+<steps>
+
+1. `ai-sdlc/responsibilities/work/update-your-copy.md`
+2. `ai-sdlc/responsibilities/sessions/collect-the-state.md`
+3. `ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md`
+4. `ai-sdlc/responsibilities/merge/withdraw-a-merge-after-a-new-commit.md`
+5. `ai-sdlc/responsibilities/merge/withdraw-a-merge-that-is-not-ready.md`
+6. `ai-sdlc/responsibilities/open-pr/close-a-second-process-pr.md`
+7. `ai-sdlc/responsibilities/open-pr/reopen-a-waiting-process-pr.md`
+8. `ai-sdlc/responsibilities/open-pr/name-the-mover-of-a-pr.md`
+9. `ai-sdlc/responsibilities/open-pr/update-a-branch-that-is-behind.md`
+10. `ai-sdlc/responsibilities/any-stage/return-a-broken-pr-before-code-review.md`
+11. `ai-sdlc/responsibilities/sessions/report-a-hanging-session.md`
+12. `ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md`
+13. `ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md`
+14. `ai-sdlc/responsibilities/any-stage/close-a-finished-epic.md`
+15. `ai-sdlc/responsibilities/backlog/close-a-verified-issue.md`
+16. `ai-sdlc/responsibilities/backlog/close-a-not-needed-issue.md`
+17. `ai-sdlc/responsibilities/any-stage/file-a-promised-follow-up.md`
+18. `ai-sdlc/responsibilities/any-stage/catch-a-missed-escalation.md`
+19. `ai-sdlc/responsibilities/work/handle-a-refused-write.md`
+20. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
+21. `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
+22. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
+23. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+
+</steps>

@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # Recipes plan: what becomes of the phase 2 integration specs (29 Nov 2026)
 
@@ -102,7 +102,7 @@ Each row: the recipe it becomes, direction, what happens to every runtime export
 
 | Item | Plan |
 |---|---|
-| Recipes | **Inbound:** "AWS Lambda handler" → `airlocks/lambda.ts` (was `lambdaHandler`): warm-container deps through `lazy(() => wire(…))` (G2 RT-04), a signal derived from the remaining time minus a margin, typed failure handling, per-invocation flush, background work awaited before return; a hard-deadline edge (DL-17, G2 RT-06). Needed by the first migration sample (R3 router, DL-24) |
+| Recipes | **Inbound:** "AWS Lambda handler" → `airlocks/lambda.ts` (was `lambdaHandler`): warm-container deps through a module-level `wire(map)` built on first use (DL-32, DL-221; G2 RT-04), a signal derived from the remaining time minus a margin, typed failure handling, per-invocation flush, background work awaited before return; a hard-deadline edge (DL-17, G2 RT-06). Needed by the first migration sample (R3 router, DL-24) |
 | Runtime exports | `lambdaHandler` → recipe function; `LAMBDA_DEFAULTS` → recipe constant; types `LambdaContext`, `LambdaInvocation`, `LambdaOptions`, `LambdaHandler` → recipe types |
 | Spec rules → recipe tests | 9 S-lambda |
 | Behaviour statements → recipe tests | 1 (`beTarget`); the spec cites 3 |
@@ -203,7 +203,6 @@ The policies module, as `cli init` generates it (shape only; the names follow th
 ```ts
 // policies.ts: user-owned. HOW to retry. Airlocks say WHICH errors are transient and import an entry from here.
 import { AIRLOCK_RETRY_BASE_MS, AIRLOCK_RETRY_MAX_DELAY_MS, AIRLOCK_RETRY_TIMES, type AirlockRetry } from '@better-effect/core';
-
 export const network = { times: AIRLOCK_RETRY_TIMES, base: AIRLOCK_RETRY_BASE_MS, maxDelay: AIRLOCK_RETRY_MAX_DELAY_MS } satisfies AirlockRetry;
 // Example values. The team owns them; they are named here once and nowhere else.
 export const database = { times: 2, base: 50, maxDelay: 1_000 } satisfies AirlockRetry;

@@ -21,14 +21,11 @@ const SHIM_EXIT = 128;
 
 const EXECUTABLE = 0o755;
 
-const ONE_SPACE = "export declare const phrase: 'two spaces';\n";
+const ONE_SPACE = "/** Phrase. */\nexport declare const phrase: 'two spaces';\n";
 
-const TWO_SPACES = "export declare const phrase: 'two  spaces';\n";
+const TWO_SPACES = "/** Phrase. */\nexport declare const phrase: 'two  spaces';\n";
 
-const ADDED_LINES: readonly string[] = [
-  '+// @public (undocumented)',
-  '+export const added: string;',
-];
+const ADDED_LINES: readonly string[] = ['+// @public', '+export const added: string;'];
 
 const PHRASE_LINES: readonly string[] = [
   "-export const phrase: 'two spaces';",

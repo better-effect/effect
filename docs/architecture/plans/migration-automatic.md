@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # Migration from Effect, fully automatic by default (phase 3)
 
@@ -77,7 +77,7 @@ Script: `node phase3/scripts-prop/lint-migration-g8/recount-migration.mjs --chec
 | Rows whose target wrote `lazy(() => wire(…))` | 21 (8 mapped, 13 others) | `wire(…)` itself (SP-14) | DL-32 |
 | Open rows (343, 45 decisions) | 343 follow a recommended answer | 25 rows follow a decision now closed by the user (D-13, D-14); 10 rows follow an answer re-based by a decision (D-08, D-12, D-26, D-40, D-52); 21 rows have their form decided and their behaviour still recommended (D-25, D-54 to D-58); 287 rows in 32 decisions still follow a recommendation only | DL-05, DL-30, DL-32, DL-33, DL-36 |
 
-What the recount does not change: the confidence tiers are still per group, not per site (R-05). The ledger text itself is re-spelled by another area of this pass; the counts above are of the h5 ledger, and the script can be run again on the edited ledger with `--root /home/claude/be-job-s4`. One caution for that run: the ledger area re-labels the disposition `adapter` (689 lines) as `out-of-scope` plus "recipe: <name>" (Q-P3-18), which moves those rows between the buckets of the first table without changing the total of 13 139; the groups MG-20 to MG-31 keep their rows and ids, and the script's group map has to follow the new label before its tier numbers for that ledger mean anything.
+What the recount does not change: the confidence tiers are still per group, not per site (R-05). The ledger text itself is re-spelled by another area of this pass; the counts above are of the h5 ledger, and the script can be run again on the edited ledger with `--root /home/claude/be-job`. One caution for that run: the ledger area re-labels the disposition `adapter` (689 lines) as `out-of-scope` plus "recipe: <name>" (Q-P3-18), which moves those rows between the buckets of the first table without changing the total of 13 139; the groups MG-20 to MG-31 keep their rows and ids, and the script's group map has to follow the new label before its tier numbers for that ledger mean anything.
 
 ### 0.2 Recount on the h6 ledger with the new labels (pass 4, 30 Nov)
 
@@ -484,7 +484,6 @@ Tools `@better-effect/cli` itself uses for `upgrade` (dev side, never added to t
 
 ```ts
 // Types shipped by @better-effect/cli for `upgrade` (DL-31; the phase 2 codemod spec becomes the engine spec, §9 P-01).
-
 /** Areas a user can override. One area = one kind of third-party capability. */
 export type Area =
   | "sql" | "sql.migrations" | "http.server" | "http.client" | "rpc" | "graphql-client"
@@ -493,7 +492,6 @@ export type Area =
   | "jwt" | "csv" | "msgpack" | "decimal" | "rational" | "semver" | "graph" | "cron"
   | "glob" | "ignore-file" | "text-diff" | "trie" | "fs" | "logger" | "config"
   | "test-runner" | "docs";
-
 export interface PackageChoice {
   /** npm name, e.g. "drizzle-orm". */
   readonly name: string;
@@ -502,7 +500,6 @@ export interface PackageChoice {
   /** Add to devDependencies instead of dependencies. Default false. */
   readonly dev?: boolean;
 }
-
 export interface AreaOverride<C = unknown> {
   /** Packages to add for this area instead of the defaults. */
   readonly packages: readonly PackageChoice[];
@@ -515,7 +512,6 @@ export interface AreaOverride<C = unknown> {
   /** The user's airlock for this package. Default: a generated `airlocks/<name>.ts`. */
   readonly airlock?: string;
 }
-
 /** Console-compatible logger placed in deps as `log` (D-41 a). */
 export interface MigratedLogger {
   debug(message: string, fields?: object): void;
@@ -524,7 +520,6 @@ export interface MigratedLogger {
   error(message: string, fields?: object): void;
   child(attributes: Readonly<Record<string, unknown>>): MigratedLogger;
 }
-
 /** Contracts that BYO modules implement (the defaults implement the same contracts). */
 export interface AreaContracts {
   readonly sql: {
@@ -552,7 +547,6 @@ export interface AreaContracts {
     readonly route: (method: string, path: string, handle: (request: Request, signal: AbortSignal) => Promise<Response>) => void;
   };
 }
-
 export interface Semantics {
   /** SP-01. Default "preserve": write `concurrency: 1` where the old code ran sequentially. */
   readonly collectionConcurrency?: "preserve" | "better-effect-default";
@@ -569,7 +563,6 @@ export interface Semantics {
   /** SP-14. Default "preserve": every migrated `wire` gets `retryFailedBuild: false` (DL-61, DV-34). */
   readonly failedBuild?: "preserve" | "better-effect-default";
 }
-
 export interface HarnessOptions {
   /** Git ref of the "before" tree. Default: HEAD at start. */
   readonly before?: string;
@@ -582,7 +575,6 @@ export interface HarnessOptions {
   /** Entry points to bundle; default: package.json exports/bin/main and bundler config entries. */
   readonly entries?: { readonly [name: string]: string };
 }
-
 export interface MigrationConfig {
   readonly mode: "default" | "byo";
   readonly areas?: { readonly [A in Area]?: AreaOverride<A extends keyof AreaContracts ? AreaContracts[A] : unknown> };
@@ -606,23 +598,19 @@ export interface MigrationConfig {
   /** §8.5. Harness polish loop. */
   readonly polish?: PolishOptions;
 }
-
 /** §8.4. The temporary bridge between migrated files and the files that still use the old library. */
 export interface BridgeOptions {
   /** Generated bridge module, relative to the project root. Default "src/migrated/effect-bridge.ts". */
   readonly file?: string;
 }
-
 /** §8.5. AI harnesses the CLI can launch headless (DL-31). */
 export type HarnessName = "claude-code" | "codex" | "cursor" | "gemini";
-
 export interface PolishOptions {
   /** Default "off": the loop runs only when asked for. "auto" uses the detected harness. */
   readonly harness?: "off" | "auto" | HarnessName;
   /** Rounds of "harness edits, then lint and check". Default MIGRATION_DEFAULTS.polishMaxRounds (5). */
   readonly maxRounds?: number;
 }
-
 /** Identity function that gives the config its type. */
 export declare function defineMigration(config: MigrationConfig): MigrationConfig;
 ```
@@ -631,7 +619,6 @@ Example (BYO for SQL only):
 
 ```ts
 import { defineMigration } from "@better-effect/cli";
-
 export default defineMigration({
   mode: "byo",
   areas: {
@@ -662,7 +649,6 @@ export type TargetKind =
   | "airlock"         // generated airlocks/<lib>.ts
   | "generated"       // generated helper in src/migrated/
   | "deleted";        // import removed, nothing replaces it
-
 export interface SiteRecord {
   /** Stable id: "<file>:<line>:<column>". */
   readonly id: string;
@@ -684,7 +670,6 @@ export interface SiteRecord {
   readonly deviations: readonly string[];
   readonly fallback?: { readonly kind: "F1" | "F2" | "F3"; readonly reason: string };
 }
-
 export interface FileRecord {
   readonly file: string;
   readonly changed: boolean;
@@ -692,7 +677,6 @@ export interface FileRecord {
   readonly sha256After: string;
   readonly sites: readonly SiteRecord[];
 }
-
 export interface DependencyChange {
   readonly name: string;
   readonly version: string;
@@ -704,7 +688,6 @@ export interface DependencyChange {
   readonly verifiedAt: string;       // ISO time of the registry check
   readonly effectFree: true;         // no effect / @effect/* in dependencies or peers
 }
-
 export interface MigrationReport {
   readonly schemaVersion: 1;
   readonly tool: { readonly name: "@better-effect/cli"; readonly command: "upgrade"; readonly version: string; readonly mappingsHash: string };
@@ -739,7 +722,6 @@ export interface MigrationReport {
   readonly polish?: PolishResult;        // §8.5, when the polish loop ran
   readonly exitCode: number;
 }
-
 export interface CheckFinding {
   readonly rule: string;                 // e.g. "@better-effect/no-effect-import", "CK-02"
   readonly file: string;
@@ -747,7 +729,6 @@ export interface CheckFinding {
   readonly message: string;              // what is wrong and how to fix it, for agents
 }
 export interface CheckResult { readonly findings: readonly CheckFinding[]; readonly warnings: readonly CheckFinding[]; readonly clean: boolean }
-
 /** §8.4. State of one source file during an incremental migration. */
 export type FileState = "effect" | "mixed" | "migrated";
 export interface ProgressRecord {
@@ -756,7 +737,6 @@ export interface ProgressRecord {
   /** True when no file is in state "effect" or "mixed" and the bridge is deleted. */
   readonly done: boolean;
 }
-
 /** §8.5. One round of the polish loop. */
 export interface PolishRound { readonly round: number; readonly findingsBefore: number; readonly findingsAfter: number; readonly filesChanged: readonly string[] }
 export interface PolishResult {
@@ -779,7 +759,6 @@ export interface PolishResult {
 ```text
 # better-effect upgrade report (be upgrade)
 Mode default · tool 0.x · mappings 3f2a… · 2026-11-29T14:02Z · git 5e583e2 → (working tree)
-
 ## Summary
 Files 23 (changed 17) · sites 182
 Outcome   exact 125 · inferred 49 · defaulted 8 · fallback 0
@@ -789,13 +768,11 @@ Semantic rules applied  SP-04 ×1, SP-05 ×1, SP-06 ×6
 Deviation rows touched  DV-01 ×3, DV-05 ×2
 Polish loop  not run
 Check     clean (0 findings) · repair rounds 1
-
 ## Dependencies
 Added: none
 Removed: effect 4.1.4
 Added: @better-effect/kit (subpaths used: core, wire, cache, schedule)
 Generated: airlocks/lambda.ts (inbound recipe R-17)
-
 ## Files
 ### src/delivery.ts (14 sites)
 | Line | From | To | Row | Outcome | Conf | Rules |
@@ -1061,12 +1038,10 @@ Rules (all from QG-03.4; the names are working names, Q-MIG-15):
 
 1. **The bridge is user code.** It is generated at `src/migrated/effect-bridge.ts` (configurable, §4 `bridge.file`). It imports the project's own copy of the old library. No `@better-effect/*` package imports or depends on that library, now or during a migration (C-05); a test over every package manifest of ours checks it (MR-17).
 2. **Two functions, one per direction.**
-
    | Working name | Direction | Used where | What crosses unchanged |
    |---|---|---|---|
    | `effectFromOp(op, deps)` | a migrated op, called from code that still uses the old library | a remaining file that yields or pipes the result | the value; a typed failure as the same error object; a defect as a defect with the original error; an interruption of the caller aborts the op's signal, and the caller waits for the op to finish |
    | `opFromEffect(effect, { errors })` | an effect of the old library, called from a migrated op with `await use(…)` | a migrated file | the value; a typed failure as the same error object, listed in the op's `errors`; a defect as a defect; an abort of the op's signal interrupts the effect, and the op waits until the interruption is complete |
-
    The second function is an inline airlock around "run this effect as a promise, with the signal passed through". It is the same pattern as SP-12, so the migrated side sees an ordinary op.
 3. **Dependencies.** A migrated op gets its `deps` object from `wire`, built once. A remaining effect still gets its services from the project's existing layer set-up: the bridge takes the already-built runtime of the old library as an argument and builds nothing itself. During the transition a service can exist twice, once per world; the report lists every such service so the team can migrate providers before consumers.
 4. **Order.** The plan (`--plan`) proposes leaf modules first: files that nothing un-migrated imports need no bridge call at all.
@@ -1160,7 +1135,7 @@ Rules of the loop:
 7. **Never asks.** A missing harness, a harness that fails to start and a loop that runs out of rounds all end the same way as before DL-31: a report and an exit code.
 8. **Two diffs.** The deterministic result is recorded before the first round, so a reviewer can read "what the codemod did" and "what the harness did" separately. Only the first is reproducible; the report says which harness and version produced the second.
 9. **Scope of the loop.** It may edit only files with a finding or a type error, plus files those files import from the project. Whether it may also touch fallback sites and low-confidence sites that have no finding is open (Q-MIG-16); today it may not.
-10. **Batches (decided 30 Nov, DL-49).** A round does not get every finding. The CLI runs `better-effect check --agent --preset migrate-from-effect`, which prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named default) in a stable order and the number left. The harness fixes that batch; the CLI checks, commits the batch as one commit, and takes the next. Each commit is small enough to review and to revert alone, and a fence failure throws away one batch, not the whole loop.
+10. **Batches (decided 30 Nov, DL-49).** A round does not get every finding. The CLI runs `better-effect check --format=agent --preset migrate-from-effect`, which prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named default) in a stable order and the number left. The harness fixes that batch; the CLI checks, commits the batch as one commit, and takes the next. Each commit is small enough to review and to revert alone, and a fence failure throws away one batch, not the whole loop.
 11. **Tests tied to the old library's internals (decided 30 Nov, DL-56).** The loop may rewrite them, under the test policy of §7.2, and each is listed in the report. It never weakens or deletes a test.
 
 ## 9. New primitives and defaults the API specs need (for later propagation)

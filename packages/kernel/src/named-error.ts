@@ -1,55 +1,51 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no fields" default of the constructor type; `{} extends Fields` detects it */
-import { panic } from './panic.ts';
-
-export interface NamedError<Tag extends string> extends Error {
-  readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+  readonly name: Name;
   // eslint-disable-next-line @typescript-eslint/method-signature-style -- a property here makes a subclass toJSON() method fail with TS2425 (DL-384)
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
-export type NamedErrorConstructor<Tag extends string> = new <Fields extends object = {}>(
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(
   ...args: 'name' extends keyof Fields
     ? [fieldsCannotDeclareName: never]
-    : {} extends Fields
+    : // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
+      {} extends Fields
       ? [fields?: Fields]
       : [fields: Fields]
-) => NamedError<Tag> & Readonly<Fields>;
-
-type FieldRecord = Readonly<Record<PropertyKey, unknown>>;
+) => NamedError<Name> & Readonly<Fields>;
 
 interface MessagePreset {
   readonly owner: () => unknown;
-  readonly build: (fields: FieldRecord) => string;
-}
-
-function isNamedErrorConstructor<Tag extends string>(
-  value: unknown,
-): value is NamedErrorConstructor<Tag> {
-  return typeof value === 'function';
+  readonly build: (fields: object) => string;
 }
 
 function defaultMessage(
-  tag: string,
+  name: string,
   preset: MessagePreset | undefined,
   target: unknown,
-  fields: FieldRecord,
+  fields: object,
 ): string {
-  return preset !== undefined && target === preset.owner() ? preset.build(fields) : tag;
+  return preset !== undefined && target === preset.owner() ? preset.build(fields) : name;
 }
 
-function namedBase<Tag extends string>(
-  tag: Tag,
+function namedBase<Name extends string>(
+  name: Name,
   preset: MessagePreset | undefined,
-): NamedErrorConstructor<Tag> {
-  // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- the class takes its name from the tag at runtime, so the binding name cannot match it
+): NamedErrorConstructor<Name>;
+function namedBase(
+  name: string,
+  preset: MessagePreset | undefined,
+): new (fields?: object) => Error {
+  // oxlint-disable-next-line @better-effect/no-name-class-mismatch -- the class takes its name from the argument at runtime, so the binding name cannot match it
   class NamedBase extends Error {
-    constructor(fields: FieldRecord = {}) {
-      const own = Reflect.get(fields, 'message');
-      super(typeof own === 'string' ? own : defaultMessage(tag, preset, new.target, fields));
+    constructor(fields: object = {}) {
+      const own: unknown = Reflect.get(fields, 'message');
+      super(typeof own === 'string' ? own : defaultMessage(name, preset, new.target, fields));
       for (const key of Reflect.ownKeys(fields)) {
         if (!Object.prototype.propertyIsEnumerable.call(fields, key)) continue;
         if (key === 'name') continue;
+        const value: unknown = Reflect.get(fields, key);
         Object.defineProperty(this, key, {
-          value: Reflect.get(fields, key),
+          value,
           enumerable: true,
           writable: false,
           configurable: false,
@@ -57,26 +53,24 @@ function namedBase<Tag extends string>(
       }
     }
 
-    toJSON(): { readonly name: Tag; readonly [field: string]: unknown } {
-      const wire: { name: Tag; [field: string]: unknown } = { name: tag };
+    toJSON(): { readonly name: string; readonly [field: string]: unknown } {
+      const wire: { name: string; [field: string]: unknown } = { name };
       for (const key of Object.keys(this)) wire[key] = Reflect.get(this, key);
       return wire;
     }
   }
   Object.defineProperty(NamedBase.prototype, 'name', {
-    value: tag,
+    value: name,
     enumerable: false,
     writable: false,
     configurable: true,
   });
-  const base: unknown = NamedBase;
-  return isNamedErrorConstructor<Tag>(base)
-    ? base
-    : panic(new TypeError('NamedBase is not a class'));
+  return NamedBase;
 }
 
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag> {
-  return namedBase(tag, undefined);
+export function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
+export function NamedError(name: string): new (fields?: object) => Error {
+  return namedBase(name, undefined);
 }
 
 const TimeoutBase: NamedErrorConstructor<'TimeoutLimitError'> = Object.freeze(

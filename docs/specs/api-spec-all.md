@@ -6743,7 +6743,7 @@ They are not exports: the body receives them (`async ({ use, fail, deps, signal,
 | `ValueOf<O>`, `ErrorOf<O>`, `Deps<O>` | Parts of an op type (N-C08-03) | 18: eventlog/Event (4), Effect (3), http-api/HttpApiEndpoint (3), … |
 | `RunContext`, `Clock`, `RunArgs<R>` | Second argument of an op call; time source; argument list of `run` | 0 |
 | `OpSpec`, `SpecErrors<S>`, `SpecDeps<S>`, `OpContext<E, R>`, `SleepOptions` | Spec and body-context types | 0 |
-| `NamedError<Tag>`, `NamedErrorConstructor<Tag>` | Instance and constructor shapes of `NamedError` | 0 |
+| `NamedError<Name>`, `NamedErrorConstructor<Name>` | Instance and constructor shapes of `NamedError` | 0 |
 | `Scope<E, R>`, `Task<A, E>`, `SpawnOptions`, `ScopeOptions` | Scope handle, child handle, spawn options, scope options (`onExit`, `abandonAfter`) ⚑ D-38 | 0 |
 | `Airlock<E>`, `AirlockOptions<C>`, `TransientAirlockOptions<C, T>`, `NoRetryAirlockOptions<C, T>`, `AirlockRetry`, `FailureClass`, `TransientClass` | The wrapper `airlock` returns, its options, the retry policy object and the class shapes it accepts (DL-16, DL-54) | 0 |
 | `AllOptions`, `TimeoutOptions<X>`, `Resource<T>`, `ResourceOptions` | Option and result shapes | 0 |
@@ -7244,27 +7244,27 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
  * failures are told apart by the platform field `name`; there is no second discriminant field).
  * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
-export interface NamedError<Tag extends string> extends Error {
-  readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+  readonly name: Name;
   /**
    * Wire form: `{ name, ...fields }`. No `stack` and no `cause` unless `cause` is a declared field;
    * the W3C trace id travels instead (a dev-mode opt-in may add the stack locally, never in
    * production). Migrated apps keep `_tag` on the wire through a `@deprecated` mapping.
    * D-24 decided 1 Dec (DL-115, Q-MIG-21 / DL-96).
    */
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
 
 /**
- * Constructor returned by `NamedError(tag)`. The type argument is the fields object. It cannot
+ * Constructor returned by `NamedError(name)`. The type argument is the fields object. It cannot
  * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
  */
-export interface NamedErrorConstructor<Tag extends string> {
+export interface NamedErrorConstructor<Name extends string> {
   new <Fields extends object = {}>(
     ...args: "name" extends keyof Fields
       ? [fieldsCannotDeclareName: never]
       : {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ): NamedError<Tag> & Readonly<Fields>;
+  ): NamedError<Name> & Readonly<Fields>;
 }
 
 /**
@@ -7279,7 +7279,7 @@ export interface NamedErrorConstructor<Tag extends string> {
  * - For failures only: data unions use `kind`; matching is `switch` + `satisfies never` (D-29, DL-118). No metadata such as
  *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
-export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export declare function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 /**
  * The failure `timeout(op, ms)` adds when no `orElse` is given. `ms` is the configured

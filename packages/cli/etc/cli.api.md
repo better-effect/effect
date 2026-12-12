@@ -55,16 +55,6 @@ export class BenchError extends BenchError_base<{
 }
 
 // @public (undocumented)
-export interface BenchOptions {
-    // (undocumented)
-    readonly entry?: string;
-    // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
-    readonly runs: number;
-}
-
-// @public (undocumented)
 export const BROTLI_QUALITY = 11;
 
 // @public (undocumented)
@@ -224,7 +214,7 @@ export interface CodemodWriteError {
 }
 
 // @public (undocumented)
-export function coldStart(entry: RuntimeEntry, event: unknown, runs: number, ports: Ports): Promise<Series>;
+export function coldStart(entry: RuntimeEntry, value: unknown, runs: number, ports: Ports): Promise<Series>;
 
 // @public (undocumented)
 export const COMMANDS: readonly string[];
@@ -430,7 +420,6 @@ export const ExitCode: {
     readonly USAGE: 2;
     readonly TYPE_ERRORS: 3;
     readonly TESTS_DIFFER: 4;
-    readonly GATE: 5;
     readonly NOT_REPRODUCIBLE: 6;
     readonly INTERNAL: 7;
 };
@@ -635,8 +624,6 @@ export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 // @public (undocumented)
 export interface HarnessOptions {
     // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
     readonly measures?: Partial<HarnessMeasures>;
     // (undocumented)
     readonly runs: number;
@@ -654,7 +641,7 @@ export interface HarnessResult {
     // (undocumented)
     readonly entries: EntryMap;
     // (undocumented)
-    readonly exitCode: 0 | 4 | 5;
+    readonly exitCode: 0 | 4;
     // (undocumented)
     readonly gateMisses: readonly GateMiss[];
     // (undocumented)
@@ -888,19 +875,7 @@ export function nodeIo(cwd: string): Io;
 export const NOISE_CV = 0.05;
 
 // @public (undocumented)
-export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs;
-
-// @public (undocumented)
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
-
-// @public (undocumented)
-export type ParsedBenchArgs = {
-    readonly ok: true;
-    readonly options: BenchOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
 
 // @public (undocumented)
 export type ParsedCheckArgs = {
@@ -1199,9 +1174,6 @@ export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Port
 // @public (undocumented)
 export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTable, generated: readonly GeneratedNameRow[]): ResolvedSite;
 
-// @public (undocumented)
-export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
-
 // Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -1214,7 +1186,7 @@ export function runCodemod(options: CodemodOptions, ports: Ports): Promise<Codem
 export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
@@ -1546,8 +1518,6 @@ export interface UpgradeOptions {
     // (undocumented)
     readonly depsFrom?: string;
     // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
     readonly install: boolean;
@@ -1628,7 +1598,7 @@ export interface UpgradeStages {
 export const UPSTREAM_LATENCY_MS = 5;
 
 // @public (undocumented)
-export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n  check     verify a migrated tree\n  bench     run the benchmark harness\n  report    print the migration report\n\nOptions:\n  --help    show this text\n";
+export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n              [--only <glob>] [--no-bench] [--report-dir <dir>]\n  check     verify a migrated tree\n              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]\n\nOptions:\n  --help    show this text\n";
 
 // @public (undocumented)
 export interface UsedImport {

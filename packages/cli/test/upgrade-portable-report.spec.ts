@@ -121,7 +121,6 @@ function optionsFor(cwd: string, more: Partial<UpgradeOptions> = {}): UpgradeOpt
     cwd,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

@@ -72,10 +72,10 @@ function resultOf({ findings, presets }: ChildReport): CheckResult {
   };
 }
 
-export const childCheck: typeof check = async (project, options, ports) => {
+export const childCheck: typeof check = async (project, _options, ports) => {
   const entry = entryPath();
   if (entry === undefined) return failed(0, UNKNOWN_ENTRY_DETAIL);
-  const args = [entry, 'check', '--format=json', ...(options.strict ? ['--strict'] : [])];
+  const args = [entry, 'check', '--format=json'];
   const output = await ports.exec.run(process.execPath, args, project.cwd, {
     maxBuffer: CHILD_CHECK_OUTPUT_LIMIT,
   });

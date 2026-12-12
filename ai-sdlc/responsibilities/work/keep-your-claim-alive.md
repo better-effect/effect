@@ -1,0 +1,41 @@
+# Keep your claim alive
+
+<when>
+
+- You hold a claim.
+
+</when>
+
+<do>
+
+- Beat after each step of your work, and at least once in each beat interval.
+- A beat updates your one "claim" comment: the new end of the lease, the step that you are in, and your last pushed commit.
+- Start a long process in the background. Beat while it runs.
+- Before each beat and before each push, read the newest "claim" or "released" marker of the item.
+- When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.
+
+</do>
+
+<do-not>
+
+- Do not post a new comment for a beat.
+- Do not let one process hold you longer than a beat interval.
+- Do not delete the claim of the agent that took over.
+
+</do-not>
+
+<then>
+
+- The claim is still yours: go back to your task.
+- The tracker refuses your write: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
+- Your claim ended: go back to your task. Start its list again.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/limits.md`
+
+</knowledge>

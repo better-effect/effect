@@ -469,27 +469,27 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
  * failures are told apart by the platform field `name`; there is no second discriminant field).
  * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
-export interface NamedError<Tag extends string> extends Error {
-  readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+  readonly name: Name;
   /**
    * Wire form: `{ name, ...fields }`. No `stack` and no `cause` unless `cause` is a declared field;
    * the W3C trace id travels instead (a dev-mode opt-in may add the stack locally, never in
    * production). Migrated apps keep `_tag` on the wire through a `@deprecated` mapping.
    * D-24 decided 1 Dec (DL-115, Q-MIG-21 / DL-96).
    */
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
 
 /**
- * Constructor returned by `NamedError(tag)`. The type argument is the fields object. It cannot
+ * Constructor returned by `NamedError(name)`. The type argument is the fields object. It cannot
  * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
  */
-export interface NamedErrorConstructor<Tag extends string> {
+export interface NamedErrorConstructor<Name extends string> {
   new <Fields extends object = {}>(
     ...args: "name" extends keyof Fields
       ? [fieldsCannotDeclareName: never]
       : {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ): NamedError<Tag> & Readonly<Fields>;
+  ): NamedError<Name> & Readonly<Fields>;
 }
 
 /**
@@ -504,7 +504,7 @@ export interface NamedErrorConstructor<Tag extends string> {
  * - For failures only: data unions use `kind`; matching is `switch` + `satisfies never` (D-29, DL-118). No metadata such as
  *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
-export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export declare function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 /**
  * The failure `timeout(op, ms)` adds when no `orElse` is given. `ms` is the configured
