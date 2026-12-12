@@ -1,6 +1,5 @@
 import { NamedError } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -12,7 +11,9 @@ import { portableOf } from './portable.ts';
 import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
-export const wallNow: (context: RunContext | undefined) => number = notImplemented;
+export function wallNow(context: RunContext | undefined): number {
+  return context?.clock?.now() ?? Date.now();
+}
 
 export const CLI_VERSION = '0.1.0-alpha.0';
 

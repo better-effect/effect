@@ -1,7 +1,8 @@
 import type { RunContext } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 
-const reading: (context: RunContext | undefined) => number = notImplemented;
+function reading(context: RunContext | undefined): number {
+  return context?.clock?.monotonic?.() ?? context?.clock?.now() ?? performance.now();
+}
 
 export type Invoke = (event: unknown) => Promise<unknown>;
 
