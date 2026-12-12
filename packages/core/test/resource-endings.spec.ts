@@ -16,7 +16,7 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { recordingAny, thenableGetter, thenableWith } from './support/resource.ts';
+import { recordingAny, settlingThen, thenableGetter, thenableWith } from './support/resource.ts';
 import { start } from './support/started.ts';
 
 const LOST = 'lost-failure';
@@ -118,7 +118,7 @@ describe('resource/endings', () => {
     expect(defect instanceof Error ? Reflect.get(defect, 'ms') : undefined).toBe(50);
   });
 
-  it('[B-Effect-coreconc01-77] [regression] acquire sees the attempt of the caller', async () => {
+  it('[B-Effect-coreconc01-77] [DL-140] acquire sees the attempt of the caller', async () => {
     const reading = op('reading')(async (ctx) => Promise.resolve(ctx.attempt));
     const result = await run(holding(resource(reading, nothing)), {}, { attempt: 3 });
     expect(result.kind === 'ok' ? result.value : undefined).toBe(3);
@@ -165,7 +165,7 @@ describe('resource/endings', () => {
     const release = recordingAny();
     const value = thenableGetter(() => {
       reads.push('then');
-      return () => undefined;
+      return settlingThen();
     });
     const outcome = await run(holding(resource(returning<unknown>(value), release.fn)));
     expect(outcome.kind).toBe('defect');
@@ -181,10 +181,7 @@ describe('resource/endings', () => {
 
   it('[DL-357] a function value with a callable then is also refused', async () => {
     const release = recordingAny();
-    const value = thenableWith(
-      () => 1,
-      () => undefined,
-    );
+    const value = thenableWith(() => 1, settlingThen());
     const outcome = await run(holding(resource(returning<unknown>(value), release.fn)));
     expect(defectOf(outcome)).toBeInstanceOf(ThenableResource);
     expect(release.calls).toHaveLength(1);
@@ -192,7 +189,7 @@ describe('resource/endings', () => {
 
   it('[DL-357] a thenable value whose release throws X ends as ThenableResource and lists X', async () => {
     const thrown = new Error('release-x');
-    const value = thenableWith({}, () => undefined);
+    const value = thenableWith({}, settlingThen());
     const outcome = await run(holding(resource(returning<unknown>(value), () => throwNow(thrown))));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBeInstanceOf(ThenableResource);

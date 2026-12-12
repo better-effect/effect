@@ -99,3 +99,9 @@ export function thenableWith<T extends object>(target: T, then: unknown): T {
 export function thenableGetter(read: () => unknown): object {
   return Object.defineProperty({}, THEN, { get: read, enumerable: true });
 }
+
+export function settlingThen(): (resolve: (value: unknown) => void) => void {
+  return (resolve) => {
+    resolve(undefined);
+  };
+}
