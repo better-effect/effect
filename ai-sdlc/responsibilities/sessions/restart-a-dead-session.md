@@ -10,7 +10,7 @@
 <do>
 
 - Free its claims. Post the "released" marker with the reason "agent dead".
-- Restart it with fresh context and its brief.
+- Restart it with fresh context and its brief, and nothing else.
 
 </do>
 
@@ -31,5 +31,6 @@
 
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/team-tools/brief.md`
 
 </knowledge>

@@ -9,7 +9,7 @@
 <do>
 
 - Start that number of subagents.
-- Give each one only this brief: "Read AGENTS.md. Run the team. Work alone."
+- Give each one only its brief.
 
 </do>
 
@@ -28,5 +28,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/team-tools/brief.md`
 
 </knowledge>

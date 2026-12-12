@@ -6,6 +6,15 @@
 
 <actions>
 
+- `tracker.list-open-prs`: `gh pr list -R $R --state open --limit 100 --json number,title,headRefName,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,updatedAt,labels`
+- `tracker.list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
+- `tracker.list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
+- `tracker.read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments`
+- `tracker.read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
+- `tracker.compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
+- `tracker.post-comment`: `gh issue comment <n> -R $R --body-file <file>`
+- `tracker.edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>`
+- `tracker.assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `tracker.create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `tracker.delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
 - `tracker.list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`

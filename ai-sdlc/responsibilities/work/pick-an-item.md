@@ -3,13 +3,14 @@
 <when>
 
 - You hold no claim.
+- The prompt names no activity.
 
 </when>
 
 <do>
 
-- Take the first issue or PR in the pick order that no agent holds.
-- First look at open PRs that need work. Then look at new issues.
+- List your candidates in every state.
+- Take the first item in the pick order.
 
 </do>
 
@@ -17,6 +18,7 @@
 
 - Do not take an item that another agent holds.
 - Do not take an issue that waits on a person.
+- Do not wait for someone to assign an item.
 
 </do-not>
 
@@ -29,8 +31,9 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/claiming/pick-order.md`
+- `ai-sdlc/common-knowledge/claiming/list-candidates.md`
 - `ai-sdlc/common-knowledge/claiming/pickable.md`
+- `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/claiming/finish-before-start.md`
 
 </knowledge>

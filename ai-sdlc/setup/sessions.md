@@ -2,6 +2,7 @@
 
 - The session tool is T3 Code.
 - Code review sessions: `code-review-2` to `code-review-6`. Plan review sessions: `plan-review-1` to `plan-review-5`. The slot `code-review-7` is retired.
+- The code review sessions have the activities code review and red review. The plan review sessions have the activity plan review.
 
 <actions>
 

@@ -10,6 +10,8 @@ Draft. Not in use yet.
 - A responsibility does the work. It names its knowledge files.
 - A task can name another task as a step.
 - An agent never searches for a document. Each file names the next one.
+- Each worker is an independent unit. It lists its candidates, picks by the pick order, claims, works and releases. No one assigns items.
+- The sweep only collects the state and keeps it in order: branches, claims, states, sessions and notes.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
 - The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
