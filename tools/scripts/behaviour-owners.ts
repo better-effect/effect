@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { panic, settleSync } from '@better-effect/kernel';
 import { isPositiveSafeInteger, isRecord } from '@better-effect/kernel/guards';
-import { DEFAULT_LEDGER } from '../../packages/tools/behaviour-coverage/src/index.ts';
 import { parseJsonSync, readText } from './airlocks/script-io.ts';
 
 export interface LedgerEntry {
@@ -34,6 +33,8 @@ export type OwnerResult =
   | { readonly ok: false; readonly problems: readonly string[] };
 
 export const OWNERS_FILE = 'tools/scripts/behaviour-owners.json';
+
+const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
 
 const USAGE =
   'usage: node tools/scripts/behaviour-owners.ts [--ledger <file>] [--rules <file>] [--json]';
