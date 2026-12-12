@@ -8,7 +8,7 @@ const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
 const CATALOG_LINE = /^ {2}(?:'([^']+)'|([^\s:']+)): +(?:'([^']+)'|(\S+))\s*$/u;
-const TOOLCHAIN_FILE = 'ai-sdlc/common-knowledge/toolchain.md';
+const TOOLCHAIN_FILE = 'ai-sdlc/setup/toolchain.md';
 const MISSING_SECTION = 'toolchain.md has no toolchain heading';
 const UNVERSIONED: ReadonlySet<string> = new Set(['@oxlint/plugins']);
 

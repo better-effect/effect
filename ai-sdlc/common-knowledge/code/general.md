@@ -6,5 +6,11 @@
 - Every default is a named exported constant (CC-15).
 - Never say "adapter" for our own things (DL-51, DL-72); say airlock, recipe or recipe package.
 - Tests use rstest: one `it('[B-id] …')` per behaviour with a plain-words title, no BDD text. Cover valid, invalid and exceptional paths.
-- Commands go through Nx: `pnpm nx <target> <project>`. Never `npx`; use `pnpm dlx` when needed.
+- Commands go through Nx: `build.run-target`. Never `npx`; use `build.run-package-binary` when needed.
 - No secrets in code, issues, comments or logs.
+
+<setup>
+
+- `ai-sdlc/setup/build.md`
+
+</setup>

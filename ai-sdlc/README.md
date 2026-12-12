@@ -27,9 +27,8 @@ Draft. Not in use yet.
 - `ai-sdlc/tasks/`
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
-- `ai-sdlc/common-knowledge/`: rules in general words.
-- `ai-sdlc/setup/`: what belongs to one concrete tool or vendor. Only these files name a product or a model.
-- `ai-sdlc/decisions/`: the decisions by topic. An agent reads the index, then one topic file, before it asks a question.
+- `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as `tracker.queue-pr`. It holds no command.
+- `ai-sdlc/setup/`: one file for each tool. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.
 

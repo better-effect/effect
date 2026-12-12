@@ -1,4 +1,10 @@
 # Merge main into your branch
 
-- `git merge origin/main`.
+- `vcs.merge-main`.
 - Never rebase. Never force push.
+
+<setup>
+
+- `ai-sdlc/setup/vcs.md`
+
+</setup>

@@ -1,4 +1,10 @@
 # The test-scope check
 
-- `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`.
+- `build.red-scope-check`.
 - It lists each file that is out of scope. It must list none.
+
+<setup>
+
+- `ai-sdlc/setup/build.md`
+
+</setup>

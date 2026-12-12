@@ -25,7 +25,7 @@ runs:
       run: pnpm install --frozen-lockfile
 
     # The clean-room check passes without its reference, so an unusable URL or pin must stop the
-    # job here. The commit is the one pinned in ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md.
+    # job here. The commit is the one pinned in ai-sdlc/setup/vcs.md.
     - name: Fetch the clean-room reference (git clone <reference> && git checkout <pin>)
       shell: bash
       run: >-

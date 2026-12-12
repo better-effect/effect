@@ -25,6 +25,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
-- `ai-sdlc/common-knowledge/naming/naming-pass-commands.md`
+- `ai-sdlc/common-knowledge/naming/naming-pass.md`
 
 </knowledge>

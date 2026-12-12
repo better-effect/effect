@@ -1,5 +1,11 @@
 # Test a project
 
-- `pnpm nx test <project>`.
+- `build.test-project`.
 - The other targets: `typecheck`, `lint`, `format-check`.
-- Commands go through Nx: `pnpm nx <target> <project>`. Never `npx`.
+- Commands go through Nx: `build.run-target`. Never `npx`.
+
+<setup>
+
+- `ai-sdlc/setup/build.md`
+
+</setup>

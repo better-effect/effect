@@ -10,8 +10,6 @@ const ROUTES = `${PROCESS_FOLDER}/routes`;
 const RESPONSIBILITIES = `${PROCESS_FOLDER}/responsibilities`;
 const KNOWLEDGE = `${PROCESS_FOLDER}/common-knowledge`;
 const SETUP = `${PROCESS_FOLDER}/setup`;
-const DECISIONS = `${PROCESS_FOLDER}/decisions`;
-const DECISION_INDEX = `${DECISIONS}/index.md`;
 const INBOX = `${PROCESS_FOLDER}/inbox`;
 const MAX_LINES = 400;
 const LINK = /`(ai-sdlc\/[^`\s]*\.md)`/gu;
@@ -23,7 +21,9 @@ const SECTION_ORDER: readonly string[] = ['when', 'do', 'do-not', 'then', 'knowl
 const REQUIRED_SECTIONS: readonly string[] = ['when', 'do', 'then'];
 const README = 'README.md';
 const SETUP_WORD = /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI)\b|gpt-/u;
-const DECISION_ID = /\bDL-\d+/u;
+const COMMAND = /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu;
+const ACTION = /`((?:tracker|vcs|build|sessions)\.[a-z-]+)`/gu;
+const ACTION_DEFINITION = /^- `((?:tracker|vcs|build|sessions)\.[a-z-]+)`: `/gmu;
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
 
@@ -128,7 +128,6 @@ const liveFiles = (): readonly string[] => [
   ...flowFiles(),
   ...filesUnder(KNOWLEDGE),
   ...filesUnder(SETUP),
-  ...filesUnder(DECISIONS),
 ];
 
 const allLinks = (): ReadonlyMap<string, readonly string[]> =>
@@ -234,7 +233,7 @@ describe('[process-doc] the process documents', () => {
     expect(cyclesOf(allLinks())).toStrictEqual([]);
   });
 
-  it('[PD-11] no file is dead: links from AGENTS.md reach every task, route, responsibility, knowledge, setup and decision file', () => {
+  it('[PD-11] no file is dead: links from AGENTS.md reach every task, route, responsibility, knowledge and setup file', () => {
     const reached = reachedFrom(AGENTS, allLinks());
 
     expect(liveFiles().filter((file) => !reached.has(file))).toStrictEqual([]);
@@ -248,24 +247,40 @@ describe('[process-doc] the process documents', () => {
     expect(named).toStrictEqual([]);
   });
 
-  it('[PD-13] the decision index is one switch, and every decision file is on it', () => {
-    const text = textOf(DECISION_INDEX);
-    const onIndex = linksIn(text);
+  it('[PD-13] no knowledge file holds a command of a tool', () => {
+    const withCommand = filesUnder(KNOWLEDGE)
+      .filter((file) => !file.startsWith(`${KNOWLEDGE}/schemas/`))
+      .filter((file) => COMMAND.test(textOf(file)));
 
-    expect(switchProblems(DECISION_INDEX, text)).toStrictEqual([]);
-    expect(
-      filesUnder(DECISIONS).filter((file) => file !== DECISION_INDEX && !onIndex.includes(file)),
-    ).toStrictEqual([]);
+    expect(withCommand).toStrictEqual([]);
   });
 
-  it('[PD-14] every line of a decision file starts with a decision id', () => {
-    const problems = filesUnder(DECISIONS)
-      .filter((file) => file !== DECISION_INDEX)
-      .flatMap((file) =>
-        itemsOf(textOf(file))
-          .filter((line) => line.startsWith('- ') && !DECISION_ID.test(line.slice(0, 12)))
-          .map((line) => `${file}: no decision id: ${line}`),
-      );
+  it('[PD-14] every action that a file names is defined in a setup file', () => {
+    const defined = new Set(
+      filesUnder(SETUP).flatMap((file) =>
+        [...(section(textOf(file), 'actions') ?? '').matchAll(ACTION_DEFINITION)].map(
+          ([, action = '']) => action,
+        ),
+      ),
+    );
+    const unknown = liveFiles().flatMap((file) =>
+      [...textOf(file).matchAll(ACTION)]
+        .map(([, action = '']) => action)
+        .filter((action) => !defined.has(action))
+        .map((action) => `${file} names ${action}`),
+    );
+
+    expect(unknown).toStrictEqual([]);
+  });
+
+  it('[PD-15] a knowledge file that names an action lists the setup file of its tool', () => {
+    const problems = filesUnder(KNOWLEDGE).flatMap((file) => {
+      const text = textOf(file);
+      const listed = linksIn(section(text, 'setup') ?? '');
+      return [...new Set([...text.matchAll(ACTION)].map(([, action = '']) => action.split('.')[0]))]
+        .filter((tool) => !listed.includes(`${SETUP}/${String(tool)}.md`))
+        .map((tool) => `${file} does not list the setup file of ${String(tool)}`);
+    });
 
     expect(problems).toStrictEqual([]);
   });

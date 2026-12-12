@@ -1,5 +1,11 @@
 # Tracker queries
 
-- Issues that wait on a person: `gh issue list -R $R --state open --label wait:owner --limit 500`.
-- Close as not needed: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link> (DL-468)"`.
+- Issues that wait on a person: `tracker.list-waiting-on-a-person`.
+- Close as not needed: `tracker.close-as-not-needed`.
 - `R=better-effect/effect`.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

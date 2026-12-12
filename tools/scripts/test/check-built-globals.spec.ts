@@ -328,9 +328,9 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const gates = readText('.github/workflows/ci.yml')
       .split('\n')
       .find((line) => line.trim().startsWith('run: pnpm nx run-many -t format-check'));
-    const oldPreflight = readText('ai-sdlc/common-knowledge/gates/gates.md')
+    const oldPreflight = readText('ai-sdlc/setup/build.md')
       .split('\n')
-      .filter((line) => line.startsWith('pnpm nx run-many -t typecheck'));
+      .filter((line) => line.includes('pnpm nx run-many -t typecheck'));
 
     expect(target).toMatchObject({
       cache: false,

@@ -12,4 +12,10 @@
 - Priority: `priority:hotfix`, then `priority:P0` to `priority:P3`. A new issue gets `priority:P2`.
 - Kind: `epic`, `kind:decision`, `kind:tracking`.
 - Other: `system-change`, `scope:*`.
-- To change the state, swap the stage label in one command: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`.
+- To change the state, swap the stage label in one command: `tracker.swap-state-label`.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

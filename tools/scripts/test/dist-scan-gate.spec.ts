@@ -13,7 +13,7 @@ const TARGET = 'dist-scan';
 const GATE_COMMAND = 'node packages/cli/scripts/dist-scan-gate.ts';
 const PUBLISHED_PACKAGES_AT_LEAST = 9;
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
-const PREFLIGHT_TARGETS = /^pnpm nx affected -t ([\w,:-]+) --base=origin\/main/m;
+const PREFLIGHT_TARGETS = /pnpm nx affected -t ([\w,:-]+) --base=origin\/main/m;
 const BUILD_TARGET = 'es2022';
 const SIZE_CHECK = 'tools/scripts/size-check.ts';
 const SIZE_CHECK_IO = 'tools/scripts/airlocks/size-check-io.ts';
@@ -131,9 +131,7 @@ describe('dist scan gate wiring', () => {
   it('[DG-13] pnpm check and the local preflight run the target (valid)', () => {
     const scripts = recordOf(jsonOf('package.json')['scripts'], 'scripts');
     expect(targetList(CHECK_TARGETS, String(scripts['check']), ',')).toContain(TARGET);
-    expect(
-      targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/common-knowledge/gates/gates.md'), ','),
-    ).toContain(TARGET);
+    expect(targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/setup/build.md'), ',')).toContain(TARGET);
   });
 
   it(

@@ -1,5 +1,8 @@
 # The decision log
 
+- The decision log belongs to the architecture documents, not to the process documents.
+- Its copy in the repository is `docs/architecture/arc42/D1.md`. Search it for the topic or the id. Do not read it whole.
+- The copy is a mirror. Never edit it in a PR. A newer decision can be in the master only.
 - The decision log is in parts. New entries go into the newest part. The index names it.
 - A part is a table. Insert a row, then fill its cells from the last cell back.
 - Start a new part when the newest part passes 30 kB of text.

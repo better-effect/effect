@@ -30,6 +30,5 @@
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
 - `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`
-- `ai-sdlc/common-knowledge/toolchain.md`
 
 </knowledge>

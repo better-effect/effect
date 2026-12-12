@@ -151,8 +151,7 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
   );
 
   it('[TP-06] the toolchain file names both pins and no other TypeScript', () => {
-    const line =
-      /^# Toolchain.*\n\n(.+)$/m.exec(read('ai-sdlc/common-knowledge/toolchain.md'))?.[1] ?? '';
+    const line = /^# Toolchain.*\n\n(.+)$/m.exec(read('ai-sdlc/setup/toolchain.md'))?.[1] ?? '';
     const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) =>
       String(version),
     );

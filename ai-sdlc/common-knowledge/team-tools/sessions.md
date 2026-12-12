@@ -1,16 +1,15 @@
 # Session actions
 
-- List the sessions. Read one session.
-- Wake a session with fresh context.
-- Start a session. A session for tests or implementation gets its own worktree.
+- List the sessions: `sessions.list`. Read one: `sessions.read`.
+- Wake a session with fresh context: `sessions.wake-fresh`.
+- Start a session: `sessions.start-inside` or `sessions.start-outside`. A session for tests or implementation gets its own worktree.
 - Start sessions with full access.
-- Check which models answer.
-- Turn a scheduled task on or off. Never change its prompt.
+- Check which models answer: `sessions.list-models`.
+- Turn a scheduled task on or off: `sessions.switch-scheduled-task`. Never change its prompt.
 - Before a fresh wake, check that the session runs no turn and no background task.
-- The setup file gives the command for each action.
 
 <setup>
 
-- `ai-sdlc/setup/session-tool.md`
+- `ai-sdlc/setup/sessions.md`
 
 </setup>

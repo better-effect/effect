@@ -32,7 +32,6 @@
 - `ai-sdlc/common-knowledge/schemas/route.md`
 - `ai-sdlc/common-knowledge/schemas/flows.md`
 - `ai-sdlc/common-knowledge/schemas/setup-file.md`
-- `ai-sdlc/common-knowledge/schemas/decision-file.md`
 - `ai-sdlc/common-knowledge/schemas/folders.md`
 
 </knowledge>

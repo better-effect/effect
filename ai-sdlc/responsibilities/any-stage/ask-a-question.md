@@ -9,7 +9,7 @@
 
 <do>
 
-- First look in the decision log: read the index, then the one file for the topic of your question.
+- First search the decision log for the topic of your question.
 - Then check whether a written rule decides the case.
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
 - Otherwise post the question in the question format, with ranked options.
@@ -41,6 +41,6 @@
 - `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/decisions/index.md`
+- `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>

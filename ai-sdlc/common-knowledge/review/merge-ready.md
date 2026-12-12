@@ -5,5 +5,11 @@
 1. every expected check passed and no check failed ("A check failed" above, the same rule as "return a pr with a failed check"). For an person merge only, a failed check also counts as passed when a person commented `OWNER ACCEPTS <check> sha=<head>` for that check on that head.
 2. a `VERDICT: APPROVED` for this head and `review/verdict` success on it.
 3. the PR is ready and not `DIRTY`.
-4. zero unresolved review threads, from anyone, bots included. Count every page: `gh api graphql --paginate -f query='query($endCursor:String){repository(owner:"better-effect",name:"<repo>"){pullRequest(number:<pr>){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}' --jq '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|.id'`. The check passes only when this command exits `0` and prints nothing. A non-zero exit (a failed page, a GraphQL error) fails the check and never counts as zero.
-5. no unanswered PR comment or review body: each one that asks a question or requests a change has a later reply that answers it. And no formal "Request changes" review stands: `gh pr view <pr> --json reviewDecision --jq.reviewDecision` exits `0` and does not print `CHANGES_REQUESTED` (DL-400).
+4. zero unresolved review threads, from anyone, bots included. Count every page: `tracker.unresolved-threads`. The check passes only when this command exits `0` and prints nothing. A non-zero exit (a failed page, a GraphQL error) fails the check and never counts as zero.
+5. no unanswered PR comment or review body: each one that asks a question or requests a change has a later reply that answers it. And no formal "Request changes" review stands: `tracker.review-decision` exits `0` and does not print `CHANGES_REQUESTED` (DL-400).
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>
