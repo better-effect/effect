@@ -37,9 +37,9 @@ export const DECLARATIONS = 'packages/demo/dist/index.d.ts';
 
 export const REPORT = 'packages/demo/etc/demo.api.md';
 
-export const ONE = 'export declare function one(): number;\n';
+export const ONE = '/** Returns one. */\nexport declare function one(): number;\n';
 
-export const ADDED = 'export declare const added: string;\n';
+export const ADDED = '/** A value added to the report. */\nexport declare const added: string;\n';
 
 export const DEMO_MANIFEST = JSON.stringify({
   name: '@better-effect/demo',
