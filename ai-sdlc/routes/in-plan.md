@@ -3,6 +3,7 @@
 <switch>
 
 - When it is "lint plan gap": read `ai-sdlc/responsibilities/plan/add-files-for-a-plan-gap.md`.
+- When it is "plan gap": read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - Otherwise: read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 
