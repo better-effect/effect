@@ -13,6 +13,14 @@
         "cwd": "{projectRoot}"
       }
     },
+    "sync": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/.astro"],
+      "options": {
+        "command": "astro sync",
+        "cwd": "{projectRoot}"
+      }
+    },
     "typecheck": {
       "executor": "nx:run-commands",
       "options": {

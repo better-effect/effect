@@ -668,6 +668,7 @@
       }
     },
     "changed-lint": {
+      "dependsOn": [{ "projects": ["website"], "target": "sync" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
