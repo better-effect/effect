@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
+import { formatFinding, publicEntries, signalInOptions } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import {
   CHECK_TIMEOUT_MS,
   INDEX_FILE,

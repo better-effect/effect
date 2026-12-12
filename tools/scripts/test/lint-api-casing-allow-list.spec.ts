@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import { casing, checkCasing } from '../lint-api/casing.ts';
+import { API_RULES, casing, checkCasing, formatFinding } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -14,7 +13,7 @@ import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
-const LIST = 'tools/scripts/lint-api-casing-allow.json';
+const LIST = 'packages/tools/lint-api/lint-api-casing-allow.json';
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 const SAMPLE_WARNING =
   'lint:api/casing warning: packages/demo/src/index.ts AiFailure is excepted until 9999-12-31: fixture reason';

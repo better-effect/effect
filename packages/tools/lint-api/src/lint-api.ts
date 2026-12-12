@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { baseCompilerOptions, programOf } from './typescript-source.ts';
+import { baseCompilerOptions, programOf } from './airlocks/lint-api-typescript.ts';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,
@@ -270,11 +270,11 @@ interface CauseArm {
   readonly property: string;
 }
 
-const CAUSE_ARMS: readonly CauseArm[] = [
-  { kind: 'failure', property: 'error' },
-  { kind: 'defect', property: 'defect' },
-  { kind: 'aborted', property: 'reason' },
-];
+const CAUSE_ARMS: readonly CauseArm[] = Object.freeze([
+  Object.freeze({ kind: 'failure', property: 'error' }),
+  Object.freeze({ kind: 'defect', property: 'defect' }),
+  Object.freeze({ kind: 'aborted', property: 'reason' }),
+]);
 
 type CauseReturn = 'error' | 'defect' | 'reason' | 'never';
 
@@ -363,11 +363,11 @@ function neverCause(
   return (typed.flags & ts.TypeFlags.Never) === 0 ? undefined : 'never';
 }
 
-const CAUSE_BRANCH: Readonly<Record<string, CauseReturn>> = {
+const CAUSE_BRANCH: Readonly<Record<string, CauseReturn>> = Object.freeze({
   failure: 'error',
   defect: 'defect',
   aborted: 'reason',
-};
+});
 
 function kindSwitchOf(body: ts.Block, parameterName: string): ts.SwitchStatement | undefined {
   const [only, extra] = body.statements;

@@ -89,7 +89,7 @@ export function checkCasing(api: PublicApi, today: string): readonly ApiFinding[
   return [...findings, ...idle.map(unused)];
 }
 
-export const casing: ApiRule = {
+export const casing: ApiRule = Object.freeze({
   id: CASING_RULE,
-  check: (api) => checkCasing(api, new Date().toISOString().slice(0, DAY_LENGTH)),
-};
+  check: (api: PublicApi) => checkCasing(api, new Date().toISOString().slice(0, DAY_LENGTH)),
+});

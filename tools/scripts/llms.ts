@@ -4,9 +4,8 @@ import { argv } from 'node:process';
 import { NamedError, panic, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import ts from 'typescript';
-import { publicEntries, readPublicApi } from './lint-api.ts';
-import type { ApiEntry } from './lint-api.ts';
-import { isTypeOnly } from './lint-api-symbols.ts';
+import { isTypeOnly, publicEntries, readPublicApi } from '@better-effect/tools-lint-api';
+import type { ApiEntry } from '@better-effect/tools-lint-api';
 import { errorMessage, isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MANIFEST_FORMAT = 1;

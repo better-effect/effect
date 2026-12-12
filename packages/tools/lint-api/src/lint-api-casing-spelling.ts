@@ -12,15 +12,14 @@ export const INITIALISMS: ReadonlySet<string> = new Set([
 
 export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['id', 'rpc', 'sdk', 'url']);
 
-export const PASCAL_CASE = /^[A-Z][A-Za-z0-9]*$/;
+export const PASCAL_CASE = Object.freeze(/^[A-Z][A-Za-z0-9]*$/);
 
-export const CAMEL_CASE = /^[a-z][A-Za-z0-9]*$/;
+export const CAMEL_CASE = Object.freeze(/^[a-z][A-Za-z0-9]*$/);
 
-export const UPPER_SNAKE_CASE = /^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+export const UPPER_SNAKE_CASE = Object.freeze(/^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/);
 
-const WORDS = /[A-Z]{2,}s(?![a-z])|[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+/g;
-
-const STARTS_CAPITAL = /^\$?[A-Z]/;
+const WORD_PATTERN = '[A-Z]{2,}s(?![a-z])|[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+';
+const STARTS_CAPITAL = Object.freeze(/^\$?[A-Z]/);
 const SIGIL = '$';
 const PLURAL = 's';
 
@@ -64,7 +63,7 @@ export function spell(name: string, style: Style): string {
     styled: (style === 'pascal' ? PASCAL_CASE : CAMEL_CASE).test(body),
     shouting: body === body.toUpperCase(),
   };
-  const words = body.match(WORDS) ?? [];
+  const words = body.match(new RegExp(WORD_PATTERN, 'g')) ?? [];
   return `${sigil}${words.map((word, index) => spellWord(word, index, spelling)).join('')}`;
 }
 

@@ -1,16 +1,25 @@
-import type { ApiFinding, ApiRule, PublicParameter, PublicSignature } from './lint-api.ts';
+import type {
+  ApiFinding,
+  ApiRule,
+  PublicApi,
+  PublicParameter,
+  PublicSignature,
+} from './lint-api.ts';
 
 export const NO_BARE_UNKNOWN_RULE = 'no-bare-unknown';
 
-export const UNKNOWN_ROLE_NAMES: readonly string[] = [
+export const UNKNOWN_ROLE_NAMES: readonly string[] = Object.freeze([
   'thrown',
   'reason',
   'defect',
   'failure',
   'value',
-];
+]);
 
-export const BARE_UNKNOWN_TYPES: readonly string[] = ['unknown', 'unknown | undefined'];
+export const BARE_UNKNOWN_TYPES: readonly string[] = Object.freeze([
+  'unknown',
+  'unknown | undefined',
+]);
 
 export const bareUnknownParameterMessage = (parameter: string): string =>
   `parameter "${parameter}" is typed unknown: name it for its role (thrown, reason, defect, failure or value), or make the function a type guard (value is T)`;
@@ -50,7 +59,7 @@ function findingsOf(signature: PublicSignature): readonly ApiFinding[] {
   );
 }
 
-export const noBareUnknown: ApiRule = {
+export const noBareUnknown: ApiRule = Object.freeze({
   id: NO_BARE_UNKNOWN_RULE,
-  check: (api) => api.signatures.flatMap(findingsOf),
-};
+  check: (api: PublicApi) => api.signatures.flatMap(findingsOf),
+});

@@ -13,7 +13,7 @@ export interface PublicName extends Binding {
   readonly line: number;
 }
 
-const IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
+const IDENTIFIER = Object.freeze(/^[$A-Z_a-z][$\w]*$/);
 
 const SOURCE_PREFIX = 'packages/';
 const DEPENDENCY_SEGMENT = '/node_modules/';

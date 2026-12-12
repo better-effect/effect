@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { ApiFinding } from '../lint-api.ts';
-import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+import { publicCallables, syncTwinNaming } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { VOCABULARY_FILE, parseVocabulary } from '../vocabulary-check.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';

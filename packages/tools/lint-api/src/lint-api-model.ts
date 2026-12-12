@@ -18,14 +18,14 @@ export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
-export const METADATA_EXPORT = /\.json$/;
+export const METADATA_EXPORT: RegExp = Object.freeze(/\.json$/);
 
 export const RULE_PREFIX = 'lint:api/';
 
-export const AMBIENT_TYPES: readonly string[] = ['node'];
+export const AMBIENT_TYPES: readonly string[] = Object.freeze(['node']);
 
-export const AMBIENT_TYPE_ROOT: string = path.dirname(
-  path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json')),
+export const AMBIENT_TYPE_ROOT: string = Object.freeze(
+  path.dirname(path.dirname(createRequire(import.meta.url).resolve('@types/node/package.json'))),
 );
 
 export interface ApiEntry {
@@ -86,7 +86,7 @@ export interface ApiCheckReport {
   readonly findings: readonly ApiFinding[];
 }
 
-export const API_RULES: readonly ApiRule[] = [
+export const API_RULES: readonly ApiRule[] = Object.freeze([
   casing,
   mirrorsTag,
   signalInOptions,
@@ -98,7 +98,7 @@ export const API_RULES: readonly ApiRule[] = [
   noNegativeOption,
   noBareUnknown,
   noEnum,
-];
+]);
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}
 

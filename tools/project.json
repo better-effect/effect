@@ -70,9 +70,6 @@
         "{projectRoot}/scripts/api-report*.ts",
         "{projectRoot}/scripts/api-changeset.ts",
         "{projectRoot}/scripts/api-parameter-names.ts",
-        "{projectRoot}/scripts/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/test/api-report*",
         "{projectRoot}/scripts/test/api-changeset*",
         "{projectRoot}/scripts/test/api-parameter-names*",
@@ -96,7 +93,6 @@
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
-        "{projectRoot}/scripts/lint-api-casing-allow*",
         "{projectRoot}/scripts/test/export-drift*",
         "{projectRoot}/scripts/test/clean-room-pin*",
         "{projectRoot}/scripts/test/kit-reexports*",
@@ -119,9 +115,6 @@
         "toolsBase",
         "toolsShared",
         "toolsRepo",
-        "{projectRoot}/scripts/lint-api*.ts",
-        "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/vocabulary*",
         "{projectRoot}/scripts/test/lint-api*",
@@ -272,6 +265,7 @@
         "{projectRoot}/scripts/test/clean-room-package*",
         "{projectRoot}/scripts/test/lint-parity*",
         "{projectRoot}/scripts/test/check-boundaries*",
+        "{projectRoot}/scripts/test/tool-package-imports*",
         "{projectRoot}/scripts/test/check-built-globals*",
         "{projectRoot}/scripts/test/global-changes*",
         "{projectRoot}/scripts/test/conformance/**/*",
@@ -282,7 +276,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/banned-words scripts/test/clean-room-airlocks scripts/test/clean-room-check scripts/test/clean-room-package scripts/test/lint-parity scripts/test/check-boundaries scripts/test/check-built-globals scripts/test/global-changes scripts/test/conformance/ scripts/test/behaviour-",
+        "command": "rstest run scripts/test/banned-words scripts/test/clean-room-airlocks scripts/test/clean-room-check scripts/test/clean-room-package scripts/test/lint-parity scripts/test/check-boundaries scripts/test/tool-package-imports scripts/test/check-built-globals scripts/test/global-changes scripts/test/conformance/ scripts/test/behaviour-",
         "cwd": "tools"
       }
     },
@@ -475,8 +469,11 @@
       "executor": "nx:run-commands",
       "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
       "options": {
-        "command": "nx run tools-check-boundaries:run",
-        "args": "--excludeTaskDependencies --output-style=static"
+        "commands": [
+          "nx run tools-check-boundaries:run --excludeTaskDependencies --output-style=static",
+          "node tools/scripts/tool-package-imports.ts"
+        ],
+        "parallel": false
       }
     },
     "pack": {
