@@ -16,6 +16,7 @@
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
 - `changed-lint`: `pnpm nx run tools:changed-lint`
+- `format-check`: `pnpm nx run tools:format-check`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
 - `clean-room-check`: `pnpm nx run tools:clean-room`
