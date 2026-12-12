@@ -9,18 +9,28 @@ export const SETUP = `${PROCESS_FOLDER}/setup`;
 export const INBOX = `${PROCESS_FOLDER}/inbox`;
 export const README = 'README.md';
 export const MAX_LINES = 400;
-export const SECTION_ORDER: readonly string[] = ['when', 'do', 'do-not', 'then', 'knowledge'];
-export const REQUIRED_SECTIONS: readonly string[] = ['when', 'do', 'then'];
+export const SECTION_ORDER: readonly string[] = Object.freeze([
+  'when',
+  'do',
+  'do-not',
+  'then',
+  'knowledge',
+]);
+export const REQUIRED_SECTIONS: readonly string[] = Object.freeze(['when', 'do', 'then']);
 
-const LINK = /`(ai-sdlc\/[^`\s]*\.md)`/gu;
-const SWITCH_LINE = /^- (?:When|Otherwise)\b/u;
-const SWITCH_END = /(?:`\.|go back to your task\.)$/u;
-const STEP_LINE = /^\d+\. /u;
-const HEADING = /^#{2,} /u;
-const SETUP_WORD = /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI)\b|gpt-/u;
-const COMMAND = /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu;
-const ACTION = /`((?:tracker|vcs|build|sessions)\.[a-z-]+)`/gu;
-const ACTION_DEFINITION = /^- `((?:tracker|vcs|build|sessions)\.[a-z-]+)`: `/gmu;
+const linkPattern = (): RegExp => /`(ai-sdlc\/[^`\s]*\.md)`/gu;
+const SWITCH_LINE = Object.freeze(/^- (?:When|Otherwise)\b/u);
+const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
+const STEP_LINE = Object.freeze(/^\d+\. /u);
+const HEADING = Object.freeze(/^#{2,} /u);
+const SETUP_WORD = Object.freeze(
+  /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI)\b|gpt-/u,
+);
+const COMMAND = Object.freeze(
+  /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu,
+);
+const actionPattern = (): RegExp => /`((?:tracker|vcs|build|sessions)\.[a-z-]+)`/gu;
+const definitionPattern = (): RegExp => /^- `((?:tracker|vcs|build|sessions)\.[a-z-]+)`: `/gmu;
 
 export type ProcessDocs = ReadonlyMap<string, string>;
 
@@ -31,7 +41,7 @@ export interface Check {
 }
 
 export const linksIn = (text: string): readonly string[] =>
-  [...text.matchAll(LINK)].map(([, named = '']) => named);
+  [...text.matchAll(linkPattern())].map(([, named = '']) => named);
 
 export function section(text: string, tag: string): string | undefined {
   const start = text.indexOf(`<${tag}>`);
@@ -187,7 +197,7 @@ function looseFiles(docs: ProcessDocs): readonly string[] {
 function definedActions(docs: ProcessDocs): ReadonlySet<string> {
   return new Set(
     under(docs, SETUP).flatMap((file) =>
-      [...(section(textOf(docs, file), 'actions') ?? '').matchAll(ACTION_DEFINITION)].map(
+      [...(section(textOf(docs, file), 'actions') ?? '').matchAll(definitionPattern())].map(
         ([, action = '']) => action,
       ),
     ),
@@ -195,7 +205,7 @@ function definedActions(docs: ProcessDocs): ReadonlySet<string> {
 }
 
 const actionsIn = (text: string): readonly string[] =>
-  [...text.matchAll(ACTION)].map(([, action = '']) => action);
+  [...text.matchAll(actionPattern())].map(([, action = '']) => action);
 
 function unknownActions(docs: ProcessDocs): readonly string[] {
   const defined = definedActions(docs);

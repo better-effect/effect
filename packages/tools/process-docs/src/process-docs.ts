@@ -33,3 +33,10 @@ export function run(args: readonly string[], root: string): Outcome {
     ],
   };
 }
+
+export function main(args: readonly string[], root: string): number {
+  const outcome = run(args, root);
+  const print = outcome.code === EXIT_PASS ? console.log : console.error;
+  print(outcome.lines.join('\n'));
+  return outcome.code;
+}
