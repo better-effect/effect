@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; a body that throws synchronously rejects with the thrown value as-is by design */
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
@@ -77,6 +76,7 @@ function boundaryDefect(
   return defect;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
 ): <A>(
@@ -154,6 +154,7 @@ export function op<Spec extends OpSpec = {}>(
       try {
         pending = body(bodyCtx);
       } catch (error) {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
         pending = Promise.reject(error);
       }
       const failure = (error: E): OpResult<A, E> => {

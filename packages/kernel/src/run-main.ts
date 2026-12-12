@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type, as in types.ts: `{} extends R` detects optional deps */
 import { isFunction, isNonNegativeInteger, propertyOf } from './guards.ts';
 import { panic } from './panic.ts';
 import { DEFAULT_CLOCK } from './clock.ts';
@@ -19,6 +18,7 @@ export interface MainOptions<A, E, R> {
   readonly signals?: readonly MainSignal[];
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type MainArgs<A, E, R> = {} extends R
   ? [options?: MainOptions<A, E, R>]
   : [options: MainOptions<A, E, R> & { readonly deps: R }];
