@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) on 2026-12-12 (D1 up to DL-469); the R5 decision list is of H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12 (D1 up to DL-469, R5 decisions up to D-184); do not edit here — edit on Drive.
 
 # better-effect architecture docs (mirror of Google Drive)
 
@@ -8,7 +8,7 @@ Google Drive folder "Better-effect" (`1mVZMbXs9ysj9YtgQJUI6BVf723kv61T5`) is the
 |---|---|
 | `arc42/` | G0 (Drive index), G1, G2, G3, G4 glossary, G6, G8, R1, R4, D1 decision log (DL-01..469), CHANGES, VOICE-DECISIONS, effect-deviations (+ part 2, DV-47..50), runtime-compat-matrix |
 | `plans/` | lint and tooling plan, migration (fully automatic) + supplement SP-34..41, recipes plan |
-| `decisions/` | R5 decision list (md + json) |
+| `decisions/` | R5 decision list, D-01..D-184 |
 
 The specs (DL-270) and the conversion bundles (DL-267) are not mirrored here: their master is `docs/specs/` and `docs/conversion/`.
 
