@@ -14,7 +14,7 @@
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `remove-worktree`: `git worktree remove <path>`
-- `push-branch`: `git push origin issue-<n>`
+- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree.
 - `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
 - `diff-without-whitespace`: `git diff -w`
