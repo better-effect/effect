@@ -18,6 +18,11 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
 export const PICKED_BY_PREFIX = 'picked-by:';
+export const SKIPPED_KINDS: readonly string[] = Object.freeze([
+  'kind:process-polish',
+  'kind:tracking',
+  'epic',
+]);
 export const PRIORITY_ORDER: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
@@ -29,6 +34,7 @@ export const DEFAULT_PRIORITY = 'priority:P2';
 export const DEFAULT_LIMIT = 5;
 export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
+export const OWN_HINT = 'your claim: continue at its step';
 export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['gpt-', 'OpenAI'] as const),
   Object.freeze(['claude-', 'Anthropic'] as const),
@@ -44,6 +50,10 @@ const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
   /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
+const DEPENDS_LABEL: Readonly<RegExp> = Object.freeze(
+  /^[\s>*-]*(?:\*\*depends on:\*\*|depends on:)/iu,
+);
+const NEXT_LABEL: Readonly<RegExp> = Object.freeze(/\*\*[^*\n]+:\*\*/u);
 
 export interface Issue {
   readonly number: number;
@@ -118,10 +128,18 @@ export function claimRef(state: string, issue: number): string {
   return `claim/${state}-${String(issue)}`;
 }
 
+function dependsPart(line: string): string | undefined {
+  const start = DEPENDS_LABEL.exec(line);
+  if (start === null) return undefined;
+  const rest = line.slice(start.index + start[0].length);
+  const next = NEXT_LABEL.exec(rest);
+  return next === null ? rest : rest.slice(0, next.index);
+}
+
 export function dependsOn(body: string): readonly number[] {
   const numbers = new Set<number>();
-  for (const line of body.matchAll(/depends on:?\**:?([^\n·]*)/giu)) {
-    for (const found of (line[1] ?? '').matchAll(/#(\d+)/gu)) {
+  for (const line of body.split('\n')) {
+    for (const found of (dependsPart(line) ?? '').matchAll(/#(\d+)/gu)) {
       numbers.add(Number(found[1]));
     }
   }
@@ -174,6 +192,7 @@ function takes(issue: Issue, state: string | undefined, worker: Worker): state i
     state !== undefined &&
     worker.states.includes(state) &&
     !issue.labels.includes(WAIT_LABEL) &&
+    !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
     !issue.labels.includes(`${PICKED_BY_PREFIX}${worker.vendor}`)
   );
 }
@@ -198,10 +217,10 @@ export function candidates(board: Board, worker: Worker): readonly Candidate[] {
 }
 
 export function byPickOrder(left: Candidate, right: Candidate): number {
-  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
-  if (withPull !== 0) return withPull;
   const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
   if (priority !== 0) return priority;
+  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
+  if (withPull !== 0) return withPull;
   if (left.dependents !== right.dependents) return right.dependents - left.dependents;
   return left.issue.createdAt.localeCompare(right.issue.createdAt);
 }
@@ -245,7 +264,12 @@ const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['merge', ['GREEN READY', 'worker']],
 ]);
 
-function claimState(candidate: Candidate, markers: readonly Marker[], board: Board): string {
+function claimState(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  board: Board,
+  worker: Worker,
+): string {
   const ref = claimRef(candidate.state, candidate.issue.number);
   if (!board.claimRefs.has(ref)) return 'free';
   const claim = newest(markers, 'CLAIM', candidate.state);
@@ -255,7 +279,8 @@ function claimState(candidate: Candidate, markers: readonly Marker[], board: Boa
     claim !== undefined &&
     (released === undefined || claim.createdAt > released.createdAt) &&
     lease > board.now;
-  return live ? 'live' : 'stale';
+  if (!live) return 'stale';
+  return sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
 }
 
 function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
@@ -306,18 +331,23 @@ function pickOf(
     .comments(candidate.issue.number, candidate.pull?.number)
     .map(markerOf)
     .filter((marker) => marker.word !== '');
-  const claim = claimState(candidate, markers, board);
+  const claim = claimState(candidate, markers, board, worker);
   if (claim === 'live') return undefined;
+  if (claim === 'mine') return pickFrom(candidate, OWN_HINT);
   if (reviewRefused(candidate, markers, worker) || testsRefused(candidate, markers, worker))
     return undefined;
   if (!pullReady(candidate, details)) return undefined;
+  return pickFrom(candidate, claim === 'stale' ? STALE_HINT : '');
+}
+
+function pickFrom(candidate: Candidate, hint: string): Pick {
   return {
     number: candidate.issue.number,
     state: candidate.state,
     priority: candidate.priority,
     pull: candidate.pull?.number,
     title: candidate.issue.title,
-    hint: claim === 'stale' ? STALE_HINT : '',
+    hint,
   };
 }
 
@@ -327,11 +357,20 @@ export function choose(
   details: Details,
   limit: number = DEFAULT_LIMIT,
 ): readonly Pick[] {
-  const picks: Pick[] = [];
-  for (const candidate of candidates(board, worker)) {
+  const listed = candidates(board, worker);
+  const claimed = listed.filter((candidate) =>
+    board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
+  );
+  const own = claimed
+    .map((candidate) => pickOf(candidate, board, worker, details))
+    .filter((pick) => pick?.hint === OWN_HINT);
+  const picks: Pick[] = own.filter((pick) => pick !== undefined);
+  const taken = new Set(picks.map((pick) => pick.number));
+  for (const candidate of listed) {
     if (picks.length >= limit) break;
+    if (taken.has(candidate.issue.number)) continue;
     const pick = pickOf(candidate, board, worker, details);
-    if (pick !== undefined) picks.push(pick);
+    if (pick !== undefined && pick.hint !== OWN_HINT) picks.push(pick);
   }
-  return picks;
+  return picks.slice(0, limit);
 }
