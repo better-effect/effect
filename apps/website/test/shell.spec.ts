@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TMP = path.join(ROOT, '.tmp');
-const ASTRO: string = 'astro';
+const ASTRO = 'astro';
 const BUILD_TIMEOUT_MS = 120_000;
 const EXPECTED_TITLE = 'better-effect';
 const EXPECTED_TAGLINE =
@@ -84,7 +84,7 @@ function page(name: string): string {
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
 }
 
-const textOf = (html: string): string => html.replace(TAG, '').trim();
+const textOf = (html: string): string => html.replaceAll(TAG, '').trim();
 
 const hrefsOf = (html: string): readonly string[] =>
   [...html.matchAll(HREF)].map(([, href]) => href ?? '');

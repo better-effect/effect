@@ -12,8 +12,8 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TMP = path.join(ROOT, '.tmp');
-const ASTRO: string = 'astro';
-const CONFIG: string = '../astro.config.ts';
+const ASTRO = 'astro';
+const CONFIG = '../astro.config.ts';
 const SITE = 'https://better-effect.website';
 const STARLIGHT = '@astrojs/starlight';
 const PROJECT_ENTRIES: readonly string[] = [
