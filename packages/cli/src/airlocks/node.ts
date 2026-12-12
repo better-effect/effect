@@ -31,13 +31,17 @@ export class NodeFsError extends NamedError('NodeFsError')<{
   readonly path: string;
   readonly code: string | undefined;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 export class NodeProcessError extends NamedError('NodeProcessError')<{
   readonly message: string;
   readonly command: string;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 type NodeFailure = NodeFsError | NodeProcessError;
 
