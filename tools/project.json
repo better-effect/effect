@@ -29,6 +29,7 @@
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
+      "{workspaceRoot}/ai-sdlc/**/*",
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",

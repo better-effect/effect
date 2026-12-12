@@ -1,0 +1,93 @@
+# Migrating from Effect
+
+Commands:
+- `better-effect upgrade`: rewrites a project from Effect to better-effect.
+- `better-effect check`: lists what is still left; `better-effect check --fix` applies the fixes it can.
+
+Exit codes:
+0 success: migrated, check clean, tests equal
+1 check findings: Effect is still present
+2 usage or configuration error
+3 type errors remain after the repair loop
+4 tests differ before and after, or an assertion changed
+6 not reproducible: dirty tree, no lockfile, or Node does not satisfy engines
+7 internal error of the tool
+
+Rules of the migrate-from-effect preset:
+- consistent-type-imports
+- explicit-return-type
+- explicit-scope-exit
+- forward-signal
+- loop-checks-signal
+- max-wrapper-depth
+- migrate-cache
+- migrate-combinators
+- migrate-concurrency
+- migrate-error-handling
+- migrate-gen
+- migrate-imports
+- migrate-logging
+- migrate-pipe
+- migrate-promise-interop
+- migrate-resources
+- migrate-run
+- migrate-schedule
+- migrate-schema
+- migrate-services
+- migrate-tagged-error
+- migrate-time
+- name-your-ops
+- no-ambient-clock
+- no-ambient-deps
+- no-catch-all-in-op
+- no-detached-work
+- no-duplicate-error-name
+- no-duration-string
+- no-effect-data-shape
+- no-effect-import
+- no-empty
+- no-escaping-lease-value
+- no-fail-without-return
+- no-floating-op
+- no-floating-promises
+- no-floating-spawn
+- no-foreign-fail
+- no-generator-ops
+- no-generic-error
+- no-handle-in-op-body
+- no-ignored-outcome
+- no-instanceof-failure
+- no-instant-network-retry
+- no-leaked-secret
+- no-manual-release
+- no-misused-promises
+- no-name-class-mismatch
+- no-namespace
+- no-nested-run
+- no-nonexhaustive-switch
+- no-orphan-promise
+- no-pipe-chains
+- no-platform-duplicate
+- no-promise-all-in-op
+- no-raw-library-call
+- no-renamed-api
+- no-result-in-factory
+- no-retry-if
+- no-shared-op-state
+- no-signal-swallow
+- no-suspicious-duration
+- no-throw-in-op
+- no-throwing-parse
+- no-unannotated-factory
+- no-unbounded-repeat
+- no-undeclared-use
+- no-underscore-tag
+- no-unfiltered-retry
+- no-unmapped-failure
+- no-unsafe-transient
+- no-unused-deps
+- no-use-in-stream-callback
+- race-semantics
+- require-abandon-after
+- require-using
+- unwrap-at-edges

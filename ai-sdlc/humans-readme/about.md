@@ -34,4 +34,3 @@ Short record of the research of 1 Dec 2026 (full report in the owner's Claude pr
 - **A merge queue only works when CI listens to `merge_group`**, and a required check that never reports blocks the queue (S-3).
 - **Cost grows fast with the number of agents.** Anthropic measured about 15 times the tokens of a chat for multi-agent runs. Hence two RED, two GREEN, five code reviewers and five plan reviewers on `gpt-6-luna` (DL-255, #2113), one of everything else, and scaling by stage counts.
 - **Durable state lives outside the models.** The systems that last keep the queue in a tracker and separate operational roles. Hence GitHub issues as the only queue and roles instead of personas.
-

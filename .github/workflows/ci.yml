@@ -1,6 +1,6 @@
 name: CI
 
-# The pull request gate of docs/process.md "Gates", split into parallel jobs that each run on their
+# The pull request gate of ai-sdlc/common-knowledge/gates/gates.md, split into parallel jobs that each run on their
 # own runner. The job `ci` at the end is the one check that branch protection requires; it passes
 # only when every other job passed. The gate list has one home, scripts.check in package.json;
 # tools/scripts/test/ci-workflow.spec.ts fails when this file drifts from it. The setup every job

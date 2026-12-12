@@ -150,8 +150,9 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     PROCESS_TIMEOUT_MS,
   );
 
-  it('[TP-06] the toolchain section of AGENTS.md names both pins and no other TypeScript', () => {
-    const line = /^## 10\..*\n\n(.+)$/m.exec(read('AGENTS.md'))?.[1] ?? '';
+  it('[TP-06] the toolchain file names both pins and no other TypeScript', () => {
+    const line =
+      /^# Toolchain.*\n\n(.+)$/m.exec(read('ai-sdlc/common-knowledge/toolchain.md'))?.[1] ?? '';
     const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) =>
       String(version),
     );

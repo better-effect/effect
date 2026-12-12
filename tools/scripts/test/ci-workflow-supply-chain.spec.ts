@@ -18,7 +18,7 @@ import {
 } from './support/ci-workflow-test-support.ts';
 import type { Step } from './support/ci-workflow-test-support.ts';
 
-const PROCESS_FILE = 'docs/process.md';
+const PROCESS_FILE = 'ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md';
 
 const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
 
