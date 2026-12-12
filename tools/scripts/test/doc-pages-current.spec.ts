@@ -35,6 +35,20 @@ describe('tools/doc-pages-current', () => {
     expect(empty).toEqual([]);
   });
 
+  it('[DP-25] the lint package has a page for every export and no page has an empty signature', () => {
+    const docs = path.join(REPOSITORY, 'packages', 'lint', 'docs');
+    expect(hasDocs('lint')).toBe(true);
+    expect(checkPages(REPOSITORY, ['lint'])).toEqual([]);
+    const plans = planPages(REPOSITORY, ['lint']);
+    expect(plans.map((plan) => plan.problems)).toEqual([[]]);
+    expect(plans.map((plan) => plan.writes)).toEqual([[]]);
+    expect(plans.map((plan) => plan.deletes)).toEqual([[]]);
+    const empty = readdirSync(docs)
+      .filter((name) => name.endsWith('.md'))
+      .filter((name) => EMPTY_FENCE.test(readFileSync(path.join(docs, name), 'utf8')));
+    expect(empty).toEqual([]);
+  });
+
   it('[DP-22] only a page directly inside the docs folder of a package counts as generated', () => {
     const paths = [
       'packages/cache/docs/memo.md',
