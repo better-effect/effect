@@ -1,13 +1,19 @@
 # Label the release type
 
-## When
+<when>
 
 - A merged change is not in a release yet.
 
-## Do
+</when>
+
+<do>
 
 - Label the release type.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/release/decide-the-release-risk.md`.
+
+</then>

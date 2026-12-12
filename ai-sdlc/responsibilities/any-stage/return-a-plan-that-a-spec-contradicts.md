@@ -1,24 +1,34 @@
 # Return a plan that a spec contradicts
 
-## When
+<when>
 
 - A synced spec contradicts a plan that is past the plan state.
 
-## Do
+</when>
+
+<do>
 
 - Post the "spec changed" marker: the doc, the heading, and why it contradicts.
 - Move the issue back to plan.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not touch an issue in the merge state.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: plan.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
+
+</knowledge>

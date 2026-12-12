@@ -1,19 +1,27 @@
 # Close a verified issue
 
-## When
+<when>
 
 - A sweep runs.
 - An issue has an approved verdict on a "verified" marker, and no stage label.
 
-## Do
+</when>
+
+<do>
 
 - Close the issue as completed.
 
-## Then
+</do>
+
+<then>
 
 - Next state: closed.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+
+</knowledge>

@@ -1,22 +1,32 @@
 # Start agents
 
-## When
+<when>
 
 - The prompt asks you to start a number of agents.
 
-## Do
+</when>
+
+<do>
 
 - Start that number of subagents.
 - Give each one only this brief: "Read AGENTS.md. Run the team. Work alone."
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not keep an item for yourself.
 
-## Then
+</do-not>
+
+<then>
 
 - End. The subagents work.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
+
+</knowledge>

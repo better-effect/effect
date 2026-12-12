@@ -1,29 +1,39 @@
 # Sync the spec mirror
 
-## When
+<when>
 
 - A new handoff exists, a spec on Drive changed, or a person asks.
 - You hold the sync claim.
 
-## Do
+</when>
+
+<do>
 
 - Compare the newest handoff with the first line of the mirror. When nothing is newer, release the claim: there is no work.
 - Make the sync branch in a worktree.
 - Regenerate the mirror from the Drive sources, one file for each doc.
 - Update the first line and the state paragraph of the mirror.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not edit Drive.
 - Do not change the content of a doc.
 - Do not edit a synced file by hand.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/improve/open-the-sync-pr.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/sync/files.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
 - `ai-sdlc/common-knowledge/sources.md`
+
+</knowledge>

@@ -1,14 +1,20 @@
 # Decide the release risk
 
-## When
+<when>
 
 - A release has a type and no risk level.
 
-## Do
+</when>
+
+<do>
 
 - Decide the release risk.
 - Write the rollback plan for a high-risk release.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/release/deploy.md`.
+
+</then>

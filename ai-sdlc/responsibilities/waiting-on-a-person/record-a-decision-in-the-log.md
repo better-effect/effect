@@ -1,22 +1,32 @@
 # Record a decision in the log
 
-## When
+<when>
 
 - The person answered a question.
 
-## Do
+</when>
+
+<do>
 
 - Add one entry to the newest part of the decision log. Use the next free id.
 - Write only what the person decided, in his words.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not add anything to the words of the person.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/waiting-on-a-person/file-a-decision-record.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/sources.md`
+
+</knowledge>

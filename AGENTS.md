@@ -2,15 +2,20 @@
 
 Take the first line that is true. Read only the file that it names.
 
+<switch>
+
 - When the prompt asks you to start a number of agents: read `ai-sdlc/tasks/start-agents.md`.
+- When the prompt names one activity (planning, plan review, red, red review, green or code review): read `ai-sdlc/tasks/work-in-one-activity.md`.
 - When the prompt asks you to run the team or to work unattended: read `ai-sdlc/tasks/run-the-team.md`.
-- When the prompt asks for a sweep: read `ai-sdlc/tasks/run-a-sweep.md`.
-- When the prompt asks you to watch the team: read `ai-sdlc/tasks/watch-the-team.md`.
+- When the prompt asks for a sweep, or calls you the supervisor: read `ai-sdlc/tasks/run-a-sweep.md`.
+- When the prompt asks you to watch the team, or calls you the watchdog: read `ai-sdlc/tasks/watch-the-team.md`.
 - When the prompt asks which questions are open: read `ai-sdlc/tasks/run-the-question-desk.md`.
 - When the prompt asks why a PR is blocked: read `ai-sdlc/tasks/explain-a-blocked-pr.md`.
 - When the prompt asks for a naming pass: read `ai-sdlc/tasks/run-a-naming-pass.md`.
 - When the prompt asks for a sync of the specs: read `ai-sdlc/tasks/sync-the-specs.md`.
 - When the prompt asks you to validate the process: read `ai-sdlc/tasks/validate-the-process.md`.
 - When the prompt asks for a change to this file or to a file under `ai-sdlc/`: read `ai-sdlc/tasks/maintain-the-process-docs.md`.
-- When the prompt names an issue or a PR: read `ai-sdlc/tasks/work-one-item.md`.
-- Otherwise: read nothing more. Say "no task matches" and stop.
+- When the prompt names an issue or a PR: read `ai-sdlc/tasks/work-a-named-item.md`.
+- Otherwise: read `ai-sdlc/tasks/answer-an-unknown-request.md`.
+
+</switch>

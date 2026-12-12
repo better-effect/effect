@@ -1,14 +1,20 @@
 # Collect weekly lessons
 
-## When
+<when>
 
 - Once a week.
 
-## Do
+</when>
+
+<do>
 
 - Collect what worked and what did not.
 - File one issue for each improvement.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/backlog/record-a-request.md`, once for each improvement.
+
+</then>

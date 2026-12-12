@@ -2,6 +2,7 @@
 
 - A route only routes. It is a file in `ai-sdlc/routes/`.
 - The title is "Route:", then the one thing that it switches on.
+- The lines are inside the tags `<switch>` and `</switch>`.
 - Each line has the form "When <condition>: read <one path>."
 - A line can end with "go back to your task" in place of a path.
 - The first line that is true wins.

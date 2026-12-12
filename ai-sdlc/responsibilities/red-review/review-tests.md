@@ -1,29 +1,39 @@
 # Review tests
 
-## When
+<when>
 
 - You hold the claim on an issue in red review.
 - Each issue that it depends on is closed.
 
-## Do
+</when>
+
+<do>
 
 - Check out the branch in a worktree.
 - Review the commit that the "tests ready" marker names.
 - Do these checks in order: the coverage, the failure, the form, the rules.
 - Write each finding with the file and line, the criterion or rule, and a 5W1H fix.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not review tests from a model of your own vendor, except under the reviewer fallback.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red-review/check-the-coverage.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/review/reviews.md`
 - `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
 - `ai-sdlc/common-knowledge/review/findings.md`
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
+
+</knowledge>

@@ -1,25 +1,35 @@
 # Restart a dead session
 
-## When
+<when>
 
 - A sweep runs.
 - A session failed, was interrupted, or ended without the "idle" marker.
 
-## Do
+</when>
+
+<do>
 
 - Free its claims. Post the "released" marker with the reason "agent dead".
 - Restart it with fresh context and its brief.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not restart a session that was retired as a duplicate.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: running.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+
+</knowledge>

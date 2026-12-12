@@ -1,10 +1,12 @@
 # Check every route
 
-## When
+<when>
 
 - You validate the process documents.
 
-## Do
+</when>
+
+<do>
 
 - Open each file in `ai-sdlc/routes/`.
 - Check that the title starts with "Route:".
@@ -13,15 +15,23 @@
 - Check that the last line starts with "Otherwise".
 - Check that only the last line starts with "Otherwise".
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not fix a file. Only report.
 
-## Then
+</do-not>
+
+<then>
 
 - Write each failure as one line: the file, then the rule that it breaks.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/route.md`
+
+</knowledge>

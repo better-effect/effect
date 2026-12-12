@@ -1,19 +1,27 @@
 # Check a changed API report
 
-## When
+<when>
 
 - The tests changed a public declaration.
 
-## Do
+</when>
+
+<do>
 
 - Run the API report generator again. Check that the committed report equals its output.
 - Check that a changeset exists.
 - Report a hand edit in the report as a critical finding.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/generators.md`
+
+</knowledge>

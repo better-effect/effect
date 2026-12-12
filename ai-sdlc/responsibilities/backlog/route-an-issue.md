@@ -1,19 +1,27 @@
 # Route an issue
 
-## When
+<when>
 
 - An issue has a priority and no next step.
 
-## Do
+</when>
+
+<do>
 
 - Name the responsibility that takes the issue next.
 
-## Then
+</do>
+
+<then>
 
 - Next: the responsibility that you named.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/states/backlog.md`
 - `ai-sdlc/common-knowledge/states/priority.md`
+
+</knowledge>

@@ -1,19 +1,27 @@
 # Record a naming decision
 
-## When
+<when>
 
 - The answer decides a name.
 
-## Do
+</when>
+
+<do>
 
 - Update the "Vocabulary" section of the glossary on Drive.
 - Add the entry to the vocabulary list, usually as a comment on its issue.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/waiting-on-a-person/tell-the-team-what-is-free.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/naming/vocabulary-list.md`
 - `ai-sdlc/common-knowledge/places/drive.md`
+
+</knowledge>

@@ -1,21 +1,29 @@
 # Check the links
 
-## When
+<when>
 
 - A file was added, moved, renamed or deleted.
 
-## Do
+</when>
+
+<do>
 
 - Find every path that a file names.
 - Check that each path exists.
 - Check that no knowledge file names a responsibility or a task.
 - Fix each broken path.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/process-docs/report-what-is-still-rough.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/folders.md`
 - `ai-sdlc/common-knowledge/schemas/knowledge-file.md`
+
+</knowledge>

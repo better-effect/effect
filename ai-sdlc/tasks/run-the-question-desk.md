@@ -1,5 +1,7 @@
 # Task: run the question desk
 
+<steps>
+
 1. `ai-sdlc/responsibilities/waiting-on-a-person/collect-open-questions.md`
 2. `ai-sdlc/responsibilities/waiting-on-a-person/check-that-a-question-is-still-open.md`
 3. `ai-sdlc/responsibilities/waiting-on-a-person/check-for-a-decision-that-settles-it.md`
@@ -18,3 +20,5 @@
 16. `ai-sdlc/responsibilities/waiting-on-a-person/tell-the-team-what-is-free.md`
 17. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
 18. Start again at 2 for the next question. End when no question is left.
+
+</steps>

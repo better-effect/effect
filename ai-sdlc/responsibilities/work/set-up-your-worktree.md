@@ -1,24 +1,34 @@
 # Set up your worktree
 
-## When
+<when>
 
 - You hold a claim and have no worktree for the item.
 
-## Do
+</when>
+
+<do>
 
 - Make a worktree for the work branch, inside the main clone.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not work in the main checkout.
 - Do not make a second clone.
 
-## Then
+</do-not>
+
+<then>
 
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
 - `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`
+
+</knowledge>

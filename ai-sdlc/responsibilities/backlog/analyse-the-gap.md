@@ -1,20 +1,28 @@
 # Analyse the gap
 
-## When
+<when>
 
 - A request needs a product decision before it can be planned.
 
-## Do
+</when>
+
+<do>
 
 - State what exists today.
 - State what is missing.
 - Estimate the effort and the risk.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/backlog/write-product-questions.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/states/backlog.md`
 - `ai-sdlc/common-knowledge/states/priority.md`
+
+</knowledge>

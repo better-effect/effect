@@ -1,19 +1,27 @@
 # Replace the stubs
 
-## When
+<when>
 
 - The tests left stubs in the files of the plan.
 
-## Do
+</when>
+
+<do>
 
 - Replace every stub with the implementation.
 - Run the stub check. It must find none.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/green/run-the-preflight.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/stubs.md`
 - `ai-sdlc/common-knowledge/commands/preflight.md`
+
+</knowledge>

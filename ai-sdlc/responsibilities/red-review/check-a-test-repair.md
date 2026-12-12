@@ -1,20 +1,28 @@
 # Check a test repair
 
-## When
+<when>
 
 - The plan is a test repair.
 
-## Do
+</when>
+
+<do>
 
 - Check that the new case of the first commit fails for the right reason.
 - Check that every case passes at the last commit.
 - Check that the fix is the planned one.
 - Or check that the one commit has the evidence that the plan names.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/test-repair.md`
+
+</knowledge>

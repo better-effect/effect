@@ -1,15 +1,21 @@
 # Remove a deprecated version
 
-## When
+<when>
 
 - The removal date of a deprecated version arrives.
 
-## Do
+</when>
+
+<do>
 
 - Remove the version.
 - Update the docs and the changelog.
 
-## Then
+</do>
+
+<then>
 
 - Next state: removed.
 - Go back to your task.
+
+</then>

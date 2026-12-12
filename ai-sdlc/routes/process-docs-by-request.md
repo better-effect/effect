@@ -1,5 +1,7 @@
 # Route: process docs, by the request
 
+<switch>
+
 - When something must get done and no responsibility covers it: read `ai-sdlc/responsibilities/process-docs/add-a-responsibility.md`.
 - When a new thing can be asked for: read `ai-sdlc/responsibilities/process-docs/add-a-task.md`.
 - When a fact is missing: read `ai-sdlc/responsibilities/process-docs/add-a-knowledge-file.md`.
@@ -10,3 +12,5 @@
 - When a person answered an inbox question: read `ai-sdlc/responsibilities/process-docs/place-an-inbox-item.md`.
 - When a file must go: read `ai-sdlc/responsibilities/process-docs/remove-a-file.md`.
 - Otherwise: read `ai-sdlc/responsibilities/process-docs/put-an-item-in-the-inbox.md`.
+
+</switch>

@@ -1,5 +1,7 @@
 # Task: run a sweep
 
+<steps>
+
 1. `ai-sdlc/responsibilities/work/update-your-copy.md`
 2. `ai-sdlc/responsibilities/sessions/retire-a-duplicate-session.md`
 3. `ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md`
@@ -28,3 +30,5 @@
 26. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
 27. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
 28. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+
+</steps>

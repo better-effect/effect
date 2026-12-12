@@ -1,15 +1,21 @@
 # Track versions in use
 
-## When
+<when>
 
 - A version is released, or a user upgrades.
 
-## Do
+</when>
+
+<do>
 
 - Track the versions in use.
 - Track who has upgraded.
 
-## Then
+</do>
+
+<then>
 
 - Next state: the same.
 - Go back to your task.
+
+</then>

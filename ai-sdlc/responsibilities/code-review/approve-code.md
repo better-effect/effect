@@ -1,19 +1,27 @@
 # Approve code
 
-## When
+<when>
 
 - The verdict is approved and its status is success.
 - Every merge-ready check passes.
 
-## Do
+</when>
+
+<do>
 
 - Move the issue to the merge state.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/merge/queue-a-merge.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/review/merge-ready.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
+
+</knowledge>

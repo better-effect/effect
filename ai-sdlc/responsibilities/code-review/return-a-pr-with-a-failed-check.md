@@ -1,22 +1,30 @@
 # Return a PR with a failed check
 
-## When
+<when>
 
 - A check on the PR failed. The PR has no conflict.
 
-## Do
+</when>
+
+<do>
 
 - Post the "failed check" marker with the name of the check.
 - Move the issue back to green.
 - Release the claim.
 
-## Then
+</do>
+
+<then>
 
 - Next state: green.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/review/merge-ready.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
+
+</knowledge>

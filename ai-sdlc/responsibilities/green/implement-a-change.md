@@ -1,18 +1,22 @@
 # Implement a change
 
-## When
+<when>
 
 - You hold the claim on an issue in the green state.
 - The issue has an approved plan.
 
-## Do
+</when>
+
+<do>
 
 - Set up your worktree on the work branch of the issue.
 - Read the plan, the frozen commit of the tests, and the spec.
 - Change only the files that the plan lists. Follow the 5W1H block of each file.
 - Bring each file that you touch up to the standards. File a new issue for a larger clean-up.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not edit a frozen path.
 - Do not edit a file that the plan does not list.
@@ -21,11 +25,15 @@
 - Do not weaken a gate, a budget, an allow list or a lint rule.
 - Do not put an airlock call outside the airlocks folder or the kernel.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/green/replace-the-stubs.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/scope/green-scope.md`
 - `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`
@@ -48,3 +56,5 @@
 - `ai-sdlc/common-knowledge/migration/border-folder.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
+
+</knowledge>

@@ -1,18 +1,26 @@
 # Mark the PR ready
 
-## When
+<when>
 
 - The implementation is pushed. The PR is a draft.
 
-## Do
+</when>
+
+<do>
 
 - Mark the draft PR ready.
 - Put the new preflight results in the PR body.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/green/hand-off-an-implementation.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
+
+</knowledge>

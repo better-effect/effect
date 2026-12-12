@@ -1,19 +1,27 @@
 # Record a request
 
-## When
+<when>
 
 - A request or a bug arrives.
 
-## Do
+</when>
+
+<do>
 
 - Record the request or the bug as an issue.
 - Missing details never block the record.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/backlog/set-severity-and-priority.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/states/backlog.md`
 - `ai-sdlc/common-knowledge/states/priority.md`
+
+</knowledge>

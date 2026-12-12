@@ -1,20 +1,28 @@
 # Wait for work
 
-## When
+<when>
 
 - You found no item to pick.
 
-## Do
+</when>
+
+<do>
 
 - Hold no claim.
-- Wait for the wait time. Then pick again.
+- Wait for the wait time.
 - After the idle limit without work: post the "idle" marker and end.
 
-## Then
+</do>
 
-- After the wait: `ai-sdlc/responsibilities/work/pick-an-item.md`.
+<then>
 
-## Knowledge
+- Go back to your task. Start its list again.
+
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+
+</knowledge>

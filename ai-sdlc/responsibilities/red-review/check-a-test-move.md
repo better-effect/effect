@@ -1,18 +1,26 @@
 # Check a test move
 
-## When
+<when>
 
 - The change only moves tests.
 
-## Do
+</when>
+
+<do>
 
 - Check that the case ids and the titles match before and after.
 - Check that the bodies did not change, apart from indentation.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/test-move.md`
+
+</knowledge>

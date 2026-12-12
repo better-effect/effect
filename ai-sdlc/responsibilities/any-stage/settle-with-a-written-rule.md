@@ -1,25 +1,35 @@
 # Settle with a written rule
 
-## When
+<when>
 
 - A written rule decides your case.
 
-## Do
+</when>
+
+<do>
 
 - Post the "settled" marker. Name the rule and the step that you take.
 - Apply the rule. Continue your work.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not settle a case that no written rule covers.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: continue the responsibility that you held.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/questions/settle-before-you-ask.md`
 - `ai-sdlc/common-knowledge/questions/self-settle-first.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+
+</knowledge>

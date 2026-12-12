@@ -1,14 +1,20 @@
 # Verify a release live
 
-## When
+<when>
 
 - A release is deployed.
 
-## Do
+</when>
+
+<do>
 
 - Verify the release live.
 - Roll back by the plan when it is unhealthy.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/release/publish-release-notes.md`.
+
+</then>

@@ -1,19 +1,27 @@
 # Report usage
 
-## When
+<when>
 
 - Your work on one item ended.
 
-## Do
+</when>
+
+<do>
 
 - Report in the chat how much the item consumed.
 - Compact your context before the next item.
 
-## Then
+</do>
+
+<then>
 
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/usage.md`
 - `ai-sdlc/common-knowledge/context.md`
+
+</knowledge>

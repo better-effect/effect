@@ -1,14 +1,20 @@
 # Publish release notes
 
-## When
+<when>
 
 - A release is live and healthy.
 
-## Do
+</when>
+
+<do>
 
 - Publish the release notes.
 
-## Then
+</do>
+
+<then>
 
 - Next state: released.
 - Go back to your task.
+
+</then>

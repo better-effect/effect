@@ -1,18 +1,26 @@
 # Check the spec match
 
-## When
+<when>
 
 - You review a plan.
 
-## Do
+</when>
+
+<do>
 
 - Read each architecture section and each decision that the plan cites.
 - Check that each statement in "What", "Why" and the criteria agrees with them.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/plan-review/check-the-criteria.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/sources.md`
+
+</knowledge>

@@ -1,17 +1,25 @@
 # Update your copy
 
-## When
+<when>
 
 - A task starts, or starts again.
 
-## Do
+</when>
+
+<do>
 
 - Fetch the main branch. Stand on its newest commit.
 
-## Then
+</do>
+
+<then>
 
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/branches.md`
+
+</knowledge>

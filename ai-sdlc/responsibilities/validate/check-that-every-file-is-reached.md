@@ -1,24 +1,34 @@
 # Check that every file is reached
 
-## When
+<when>
 
 - You validate the process documents.
 
-## Do
+</when>
+
+<do>
 
 - Start a list with `AGENTS.md`.
 - Add each file that a file on the list names. Repeat until the list does not grow.
 - Check that each file in `ai-sdlc/tasks/`, `ai-sdlc/routes/`, `ai-sdlc/responsibilities/` and `ai-sdlc/common-knowledge/` is on the list.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not fix a file. Only report.
 
-## Then
+</do-not>
+
+<then>
 
 - Write each failure as one line: the file, then the rule that it breaks.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/folders.md`
+
+</knowledge>

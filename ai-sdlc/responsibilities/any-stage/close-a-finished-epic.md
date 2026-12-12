@@ -1,19 +1,27 @@
 # Close a finished epic
 
-## When
+<when>
 
 - A sweep runs.
 - Every sub-issue or checklist item of an epic is closed.
 
-## Do
+</when>
+
+<do>
 
 - Close the epic.
 
-## Then
+</do>
+
+<then>
 
 - Next state: closed.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/states/kind.md`
+
+</knowledge>

@@ -1,10 +1,12 @@
 # Check the file list
 
-## When
+<when>
 
 - You review a plan.
 
-## Do
+</when>
+
+<do>
 
 - Check that the list is complete for the criteria.
 - Check that each file has a full 5W1H block.
@@ -15,14 +17,20 @@
 - A cleanup repair: check that it plans one commit and names its evidence.
 - A plan without test files: check that the change has no behaviour that a test can check.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/plan-review/check-the-standards.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
 - `ai-sdlc/common-knowledge/pipeline/red-scope.md`
 - `ai-sdlc/common-knowledge/pipeline/test-repair.md`
 - `ai-sdlc/common-knowledge/pipeline/cleanup-repair.md`
 - `ai-sdlc/common-knowledge/planning/files-a-plan-must-list.md`
+
+</knowledge>

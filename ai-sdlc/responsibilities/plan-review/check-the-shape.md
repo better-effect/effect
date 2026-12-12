@@ -1,21 +1,29 @@
 # Check the shape of a plan
 
-## When
+<when>
 
 - You review a plan.
 
-## Do
+</when>
+
+<do>
 
 - Check that the plan has one concern.
 - Check that the size is within the limit.
 - Check that the dependencies are named and not circular.
 - Check that the migration rules for a plan hold.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/plan-review/write-the-plan-verdict.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/planning/migration-in-a-plan.md`
+
+</knowledge>

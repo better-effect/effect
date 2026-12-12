@@ -1,21 +1,29 @@
 # Write the watch note
 
-## When
+<when>
 
 - Every other part of the watch is done.
 
-## Do
+</when>
+
+<do>
 
 - Log one "watch note" line in the sweep log.
 - When every issue of the goal epics is closed: post the "goal done" marker on the epics and on the question queue. Disable the watch task.
 
-## Then
+</do>
+
+<then>
 
 - The watch ends.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
+
+</knowledge>

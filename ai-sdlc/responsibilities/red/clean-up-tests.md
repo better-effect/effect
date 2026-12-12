@@ -1,18 +1,26 @@
 # Clean up tests
 
-## When
+<when>
 
 - The plan is a cleanup repair. The behaviour does not change.
 
-## Do
+</when>
+
+<do>
 
 - Make one commit. Add no new case.
 - Put the evidence in the PR body: what the commit removes, and the same spec names and passing count before and after.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red/hand-off-failing-tests.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/cleanup-repair.md`
+
+</knowledge>

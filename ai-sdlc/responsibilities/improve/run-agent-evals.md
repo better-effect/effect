@@ -1,16 +1,22 @@
 # Run agent evals
 
-## When
+<when>
 
 - `AGENTS.md` or a file under `ai-sdlc/` changes.
 
-## Do
+</when>
+
+<do>
 
 - Run the task suite when a file under `ai-sdlc/` or `AGENTS.md` changes.
 - Report the pass rate against the last run.
 - Add a task for each incident that reached users.
 
-## Then
+</do>
+
+<then>
 
 - Next state: the same.
 - Go back to your task.
+
+</then>

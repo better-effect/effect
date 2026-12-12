@@ -1,18 +1,26 @@
 # Check generator output
 
-## When
+<when>
 
 - The PR body names a generator.
 
-## Do
+</when>
+
+<do>
 
 - Run that generator on the head of the PR.
 - Check that it changes nothing.
 
-## Then
+</do>
+
+<then>
 
 - Next: continue with `ai-sdlc/responsibilities/code-review/check-the-mechanics.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/generators.md`
+
+</knowledge>

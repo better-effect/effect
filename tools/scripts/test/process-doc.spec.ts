@@ -10,11 +10,13 @@ const ROUTES = `${PROCESS_FOLDER}/routes`;
 const RESPONSIBILITIES = `${PROCESS_FOLDER}/responsibilities`;
 const INBOX = `${PROCESS_FOLDER}/inbox`;
 const MAX_LINES = 400;
-const NAMED_PATH = /`(ai-sdlc\/[^`\s]*\.md)`/gu;
+const LINK = /`((?:ai-sdlc\/[^`\s]*|AGENTS)\.md)`/gu;
 const SWITCH_LINE = /^- (?:When|Otherwise)\b/u;
-const SWITCH_END = /(?:`\.|go back to your task\.|stop\.)$/u;
+const SWITCH_END = /(?:`\.|go back to your task\.)$/u;
 const STEP_LINE = /^\d+\. /u;
-const REQUIRED_SECTIONS: readonly string[] = ['## When', '## Do', '## Then'];
+const HEADING = /^#{2,} /u;
+const SECTION_ORDER: readonly string[] = ['when', 'do', 'do-not', 'then', 'knowledge'];
+const REQUIRED_SECTIONS: readonly string[] = ['when', 'do', 'then'];
 const README = 'README.md';
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
@@ -27,13 +29,25 @@ function filesUnder(folder: string): readonly string[] {
   });
 }
 
-const bullets = (file: string): readonly string[] =>
-  textOf(file)
-    .split('\n')
-    .filter((line) => line.startsWith('- '));
+const linksIn = (text: string): readonly string[] =>
+  [...text.matchAll(LINK)].map(([, named = '']) => named);
 
-function switchProblems(file: string): readonly string[] {
-  const lines = bullets(file);
+function section(text: string, tag: string): string | undefined {
+  const start = text.indexOf(`<${tag}>`);
+  const end = text.indexOf(`</${tag}>`);
+  return start === -1 || end < start ? undefined : text.slice(start + tag.length + 2, end);
+}
+
+const itemsOf = (text: string): readonly string[] =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
+function switchProblems(file: string, text: string): readonly string[] {
+  const body = section(text, 'switch');
+  if (body === undefined) return [`${file}: no switch tags`];
+  const lines = itemsOf(body);
   const defaults = lines.filter((line) => line.startsWith('- Otherwise'));
   return [
     ...lines.filter((line) => !SWITCH_LINE.test(line)).map((line) => `${file}: no switch: ${line}`),
@@ -44,15 +58,74 @@ function switchProblems(file: string): readonly string[] {
   ];
 }
 
+function taskProblems(file: string, text: string): readonly string[] {
+  const body = section(text, 'steps');
+  if (body === undefined) return [`${file}: no steps tags`];
+  return [
+    ...(text.startsWith('# Task: ') ? [] : [`${file}: no task title`]),
+    ...itemsOf(body)
+      .filter((line) => !STEP_LINE.test(line))
+      .map((line) => `${file}: no step: ${line}`),
+  ];
+}
+
+function responsibilityProblems(file: string, text: string): readonly string[] {
+  const found = SECTION_ORDER.filter((tag) => section(text, tag) !== undefined);
+  const places = found.map((tag) => text.indexOf(`<${tag}>`));
+  return [
+    ...REQUIRED_SECTIONS.filter((tag) => !found.includes(tag)).map(
+      (tag) => `${file}: no ${tag} tags`,
+    ),
+    ...(places.every((place, index) => index === 0 || place > (places[index - 1] ?? 0))
+      ? []
+      : [`${file}: the tags are out of order`]),
+    ...text
+      .split('\n')
+      .filter((line) => HEADING.test(line))
+      .map((line) => `${file}: heading in place of tags: ${line}`),
+  ];
+}
+
+function flowLinks(file: string, text: string): readonly string[] {
+  if (file === AGENTS || file.startsWith(ROUTES)) return linksIn(section(text, 'switch') ?? '');
+  if (file.startsWith(TASKS)) return linksIn(section(text, 'steps') ?? '');
+  return linksIn(section(text, 'then') ?? '');
+}
+
+function cyclesOf(edges: ReadonlyMap<string, readonly string[]>): readonly string[] {
+  const done = new Set<string>();
+  const cycles: string[] = [];
+  const visit = (file: string, way: readonly string[]): void => {
+    if (way.includes(file)) {
+      cycles.push([...way.slice(way.indexOf(file)), file].join(' -> '));
+      return;
+    }
+    if (done.has(file)) return;
+    for (const next of edges.get(file) ?? []) visit(next, [...way, file]);
+    done.add(file);
+  };
+  for (const file of edges.keys()) visit(file, []);
+  return cycles;
+}
+
+const responsibilityFiles = (): readonly string[] =>
+  filesUnder(RESPONSIBILITIES).filter((file) => path.basename(file) !== README);
+
+const flowFiles = (): readonly string[] => [
+  AGENTS,
+  ...filesUnder(TASKS),
+  ...filesUnder(ROUTES),
+  ...responsibilityFiles(),
+];
+
 const processFiles = (): readonly string[] => [AGENTS, ...filesUnder(PROCESS_FOLDER)];
 
 describe('[process-doc] the process documents', () => {
-  it('[PD-01] every path that a process document names exists', () => {
+  it('[PD-01] every link in a process document names a file that exists', () => {
     const missing = processFiles()
       .filter((file) => !file.startsWith(INBOX))
       .flatMap((file) =>
-        [...textOf(file).matchAll(NAMED_PATH)]
-          .map(([, named = '']) => named)
+        linksIn(textOf(file))
           .filter((named) => !existsSync(path.join(REPOSITORY, named)))
           .map((named) => `${file} names ${named}`),
       );
@@ -60,43 +133,29 @@ describe('[process-doc] the process documents', () => {
     expect(missing).toStrictEqual([]);
   });
 
-  it('[PD-02] AGENTS.md is one switch on the prompt that ends with the default', () => {
-    expect(switchProblems(AGENTS)).toStrictEqual([]);
+  it('[PD-02] AGENTS.md is one switch on the prompt, and every line names a task', () => {
+    const text = textOf(AGENTS);
+
+    expect(switchProblems(AGENTS, text)).toStrictEqual([]);
     expect(
-      bullets(AGENTS)
-        .slice(0, -1)
-        .filter((line) => !line.includes(`\`${TASKS}/`)),
+      itemsOf(section(text, 'switch') ?? '').filter((line) => !line.includes(`\`${TASKS}/`)),
     ).toStrictEqual([]);
   });
 
   it('[PD-03] every route is one switch that ends with the default', () => {
-    expect(filesUnder(ROUTES).flatMap(switchProblems)).toStrictEqual([]);
+    expect(filesUnder(ROUTES).flatMap((file) => switchProblems(file, textOf(file)))).toStrictEqual(
+      [],
+    );
   });
 
-  it('[PD-04] every task is one numbered list', () => {
-    const problems = filesUnder(TASKS).flatMap((file) => {
-      const [title = '', ...rest] = textOf(file).split('\n');
-      const steps = rest.filter((line) => line.trim() !== '');
-      return [
-        ...(title.startsWith('# Task: ') ? [] : [`${file}: no task title`]),
-        ...steps.filter((line) => !STEP_LINE.test(line)).map((line) => `${file}: no step: ${line}`),
-      ];
-    });
-
-    expect(problems).toStrictEqual([]);
+  it('[PD-04] every task is one numbered list inside the steps tags', () => {
+    expect(filesUnder(TASKS).flatMap((file) => taskProblems(file, textOf(file)))).toStrictEqual([]);
   });
 
-  it('[PD-05] every responsibility has the sections When, Do and Then', () => {
-    const problems = filesUnder(RESPONSIBILITIES)
-      .filter((file) => path.basename(file) !== README)
-      .flatMap((file) => {
-        const lines = textOf(file).split('\n');
-        return REQUIRED_SECTIONS.filter((section) => !lines.includes(section)).map(
-          (section) => `${file} has no ${section}`,
-        );
-      });
-
-    expect(problems).toStrictEqual([]);
+  it('[PD-05] every responsibility has the tags when, do and then, in order, and no heading', () => {
+    expect(
+      responsibilityFiles().flatMap((file) => responsibilityProblems(file, textOf(file))),
+    ).toStrictEqual([]);
   });
 
   it('[PD-06] no process document is longer than the line limit', () => {
@@ -105,12 +164,39 @@ describe('[process-doc] the process documents', () => {
     expect(long).toStrictEqual([]);
   });
 
-  it('[PD-07] the root holds no process document apart from AGENTS.md, and ai-sdlc holds one README and folders', () => {
+  it('[PD-07] ai-sdlc holds one README and folders, and docs/process.md is gone', () => {
     const loose = readdirSync(path.join(REPOSITORY, PROCESS_FOLDER), { withFileTypes: true })
       .filter((entry) => !entry.isDirectory())
       .map((entry) => entry.name);
 
     expect(loose).toStrictEqual([README]);
     expect(existsSync(path.join(REPOSITORY, 'docs/process.md'))).toBe(false);
+  });
+
+  it('[PD-08] no flow has a cycle', () => {
+    const edges = new Map(flowFiles().map((file) => [file, flowLinks(file, textOf(file))]));
+
+    expect(cyclesOf(edges)).toStrictEqual([]);
+  });
+
+  it('[PD-09] a cycle of two files and a file that names itself are both reported', () => {
+    expect(
+      cyclesOf(
+        new Map([
+          ['a.md', ['b.md']],
+          ['b.md', ['a.md']],
+        ]),
+      ),
+    ).toStrictEqual(['a.md -> b.md -> a.md']);
+    expect(cyclesOf(new Map([['a.md', ['a.md']]]))).toStrictEqual(['a.md -> a.md']);
+    expect(
+      cyclesOf(
+        new Map([
+          ['a.md', ['b.md', 'c.md']],
+          ['b.md', ['c.md']],
+          ['c.md', []],
+        ]),
+      ),
+    ).toStrictEqual([]);
   });
 });

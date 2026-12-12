@@ -1,10 +1,12 @@
 # Check the migration in the code
 
-## When
+<when>
 
 - You review code that touches a file that was not converted.
 
-## Do
+</when>
+
+<do>
 
 - Before #980 and #877 merge: an unconverted touched file stays unconverted. It is not a finding.
 - After they merge: check that the full lint of the changed files passes.
@@ -13,11 +15,15 @@
 - A dogfood child that converts a source file: check that the file is in the changed-lint list, and that the gate output shows no findings.
 - Check that no airlock call is outside the airlocks folder and the kernel.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/code-review/check-the-clean-room.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/migration/border-folder.md`
 - `ai-sdlc/common-knowledge/migration/code-migration-rules.md`
@@ -30,3 +36,5 @@
 - `ai-sdlc/common-knowledge/commands/changed-lint.md`
 - `ai-sdlc/common-knowledge/commands/dogfood-tool-steps.md`
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
+
+</knowledge>

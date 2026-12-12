@@ -1,18 +1,26 @@
 # Tell the team what is free
 
-## When
+<when>
 
 - Every post for an answer is made and read back.
 
-## Do
+</when>
+
+<do>
 
 - Tell the team which issues are free again.
 - Then show the next question, alone.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/waiting-on-a-person/present-a-question.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/questions/when-a-post-is-refused.md`
+
+</knowledge>

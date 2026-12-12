@@ -1,18 +1,26 @@
 # Write product questions
 
-## When
+<when>
 
 - The gap analysis leaves a product question open.
 
-## Do
+</when>
+
+<do>
 
 - Write each open product question for the person who decides product requirements.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/decide/decide-product-requirements.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/states/backlog.md`
 - `ai-sdlc/common-knowledge/states/priority.md`
+
+</knowledge>

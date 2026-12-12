@@ -1,24 +1,34 @@
 # Report what is still rough
 
-## When
+<when>
 
 - A change to the process docs is done.
 
-## Do
+</when>
+
+<do>
 
 - Say what you changed.
 - Say what you did not finish, and what you did not check.
 - Ask the one question that decides the next step.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not report a thing as done when it is not checked.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: the person decides.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/writing.md`
+
+</knowledge>

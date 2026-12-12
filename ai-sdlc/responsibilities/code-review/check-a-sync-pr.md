@@ -1,23 +1,33 @@
 # Check a sync PR
 
-## When
+<when>
 
 - The PR is a sync PR.
 
-## Do
+</when>
+
+<do>
 
 - Check that it changes only the spec mirror and the API map.
 - Check that each changed doc matches its export from Drive.
 - Check that the PR lists the changed headings.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not look for a plan. A sync PR has none.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/code-review/write-findings-on-the-pr.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/review/sync-pr.md`
+
+</knowledge>

@@ -1,11 +1,13 @@
 # Write failing tests
 
-## When
+<when>
 
 - You hold the claim on an issue in the red state.
 - The issue has an approved plan.
 
-## Do
+</when>
+
+<do>
 
 - Set up your worktree on the work branch of the issue.
 - Read the plan. Change only the test files that it lists.
@@ -14,18 +16,24 @@
 - Cover the valid, the invalid and the exceptional paths.
 - Put the reference to the source behaviour in the title or in the ledger row.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not write the implementation.
 - Do not copy an upstream test. Read it for behaviour only.
 - Do not write a header comment or a feature file.
 - Do not edit the changed-lint list.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red/add-the-stubs.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/spec-files.md`
 - `ai-sdlc/common-knowledge/scope/red-scope.md`
@@ -33,3 +41,5 @@
 - `ai-sdlc/common-knowledge/code/no-comments-in-code-tests-or-tools.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
+
+</knowledge>

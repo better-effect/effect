@@ -1,18 +1,26 @@
 # Check carried tests
 
-## When
+<when>
 
 - The newest marker is "tests carried".
 
-## Do
+</when>
+
+<do>
 
 - Check that the frozen paths equal the test commits that the marker names.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/green-carries-red-commits.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+
+</knowledge>

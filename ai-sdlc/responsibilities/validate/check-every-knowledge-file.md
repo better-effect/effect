@@ -1,24 +1,34 @@
 # Check every knowledge file
 
-## When
+<when>
 
 - You validate the process documents.
 
-## Do
+</when>
+
+<do>
 
 - Open each file in `ai-sdlc/common-knowledge/`.
-- Check that it has no section "When", "Do" or "Then".
+- Check that it has no tag pair "when", "do" or "then".
 - Check that it names no file in `ai-sdlc/responsibilities/`, `ai-sdlc/tasks/` or `ai-sdlc/routes/`.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not fix a file. Only report.
 
-## Then
+</do-not>
+
+<then>
 
 - Write each failure as one line: the file, then the rule that it breaks.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/knowledge-file.md`
+
+</knowledge>

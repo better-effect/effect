@@ -1,23 +1,33 @@
 # Update a branch that is behind
 
-## When
+<when>
 
 - A sweep runs.
 - A pushed PR is behind the main branch and has no conflict.
 
-## Do
+</when>
+
+<do>
 
 - Update the branch of the PR.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not update a branch that has a conflict. A conflict stays with the author.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: the same.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/pr-state.md`
+
+</knowledge>

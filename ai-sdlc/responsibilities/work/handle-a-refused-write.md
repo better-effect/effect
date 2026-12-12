@@ -1,24 +1,34 @@
 # Handle a refused write
 
-## When
+<when>
 
 - The tracker refuses a write.
 
-## Do
+</when>
+
+<do>
 
 - Push your work in progress.
 - Wait the time that the tracker names. Then post again.
 - Extend your lease when the tracker allows it.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not retry in a loop.
 
-## Then
+</do-not>
+
+<then>
 
 - Continue the responsibility that you held.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/questions/when-a-post-is-refused.md`
+
+</knowledge>

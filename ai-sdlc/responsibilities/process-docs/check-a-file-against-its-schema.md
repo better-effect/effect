@@ -1,20 +1,26 @@
 # Check a file against its schema
 
-## When
+<when>
 
 - A file is new or changed.
 
-## Do
+</when>
+
+<do>
 
 - Find the schema of its kind.
 - Check each line of the schema against the file.
 - Fix each difference.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/process-docs/check-the-links.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/every-file.md`
 - `ai-sdlc/common-knowledge/schemas/task.md`
@@ -22,3 +28,5 @@
 - `ai-sdlc/common-knowledge/schemas/knowledge-file.md`
 - `ai-sdlc/common-knowledge/schemas/page-for-people.md`
 - `ai-sdlc/common-knowledge/schemas/inbox-item.md`
+
+</knowledge>

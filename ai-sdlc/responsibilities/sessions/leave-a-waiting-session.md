@@ -1,20 +1,28 @@
 # Leave a waiting session
 
-## When
+<when>
 
 - A sweep runs.
 - A session waits on a tool, an approval or a question. Or it was active inside the silence limit.
 
-## Do
+</when>
+
+<do>
 
 - Do nothing to the session.
 - Put a wait longer than the silence limit into the sweep note.
 
-## Then
+</do>
+
+<then>
 
 - Next state: the same.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
+
+</knowledge>

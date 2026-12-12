@@ -1,6 +1,6 @@
 # Limits
 
-- PR size: aim for at most 1000 added lines. The hard limit is 2000 added lines.
+- PR size: aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
 - A module: at most 400 lines.
 - A claim lease: 60 minutes. Extend it at least every 30 minutes.
 - No work: wait 180 seconds. End after 30 minutes without work.

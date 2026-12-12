@@ -1,26 +1,36 @@
 # Check that the sweep runs
 
-## When
+<when>
 
 - The watch runs.
 
-## Do
+</when>
+
+<do>
 
 - Check that the sweep log has a note younger than the limit.
 - When the sweep task is disabled: enable it again, unless the log says that a person disabled it.
 - Log what you did.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not change the prompt of the sweep task.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: the same.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
+
+</knowledge>

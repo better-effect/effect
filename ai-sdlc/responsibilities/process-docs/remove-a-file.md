@@ -1,23 +1,33 @@
 # Remove a file
 
-## When
+<when>
 
 - A file is not needed any more, and a person agreed.
 
-## Do
+</when>
+
+<do>
 
 - Find every file that names it.
 - Point each one to its replacement, or remove the line.
 - Delete the file.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not delete a file that another file still names.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/process-docs/check-the-links.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/folders.md`
+
+</knowledge>

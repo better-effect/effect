@@ -2,10 +2,11 @@
 
 The task "validate the process" reports these failures. Nobody fixed them yet.
 
-## A responsibility that no task, route or responsibility names (42)
+## A task, route or responsibility that is on no flow from AGENTS.md (45)
 
 - `ai-sdlc/responsibilities/any-stage/amend-a-plan-after-a-decision.md`
 - `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
+- `ai-sdlc/responsibilities/any-stage/report-a-lint-plan-gap.md`
 - `ai-sdlc/responsibilities/any-stage/research-a-question.md`
 - `ai-sdlc/responsibilities/any-stage/search-before-you-file-an-issue.md`
 - `ai-sdlc/responsibilities/backlog/analyse-the-gap.md`
@@ -18,10 +19,12 @@ The task "validate the process" reports these failures. Nobody fixed them yet.
 - `ai-sdlc/responsibilities/code-review/report-an-oversized-pr.md`
 - `ai-sdlc/responsibilities/decide/decide-product-requirements.md`
 - `ai-sdlc/responsibilities/decide/settle-a-model-disagreement.md`
+- `ai-sdlc/responsibilities/green/carry-a-test-repair.md`
 - `ai-sdlc/responsibilities/green/commit-generator-output.md`
 - `ai-sdlc/responsibilities/green/convert-a-touched-file.md`
 - `ai-sdlc/responsibilities/green/document-a-new-export.md`
 - `ai-sdlc/responsibilities/green/list-a-converted-source-file.md`
+- `ai-sdlc/responsibilities/green/report-a-plan-gap.md`
 - `ai-sdlc/responsibilities/green/split-a-module-over-the-limit.md`
 - `ai-sdlc/responsibilities/green/work-a-dogfood-child.md`
 - `ai-sdlc/responsibilities/improve/collect-weekly-lessons.md`

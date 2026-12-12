@@ -1,19 +1,27 @@
 # File promised work
 
-## When
+<when>
 
 - An answer promises work that no issue covers.
 
-## Do
+</when>
+
+<do>
 
 - File one issue for each piece of promised work.
 - Link it from the place that promised it.
 
-## Then
+</do>
+
+<then>
 
 - Next state: backlog.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/questions/follow-up-work.md`
+
+</knowledge>

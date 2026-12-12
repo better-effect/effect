@@ -1,10 +1,12 @@
 # Check the standards of the code
 
-## When
+<when>
 
 - You review code.
 
-## Do
+</when>
+
+<do>
 
 - Review each changed file as a whole against the standards and the rows of the issue.
 - Check each acceptance criterion against the code, not against the PR description.
@@ -15,15 +17,21 @@
 - Report a recipe that rebuilds what the platform provides.
 - Report a lint exception at the configuration level. An exception is an inline disable with a reason.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not report a break of existing callers. It is allowed.
 
-## Then
+</do-not>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/code-review/check-the-migration.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
@@ -42,3 +50,5 @@
 - `ai-sdlc/common-knowledge/code/third-party-packages.md`
 - `ai-sdlc/common-knowledge/code/where-code-and-prose-live.md`
 - `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
+
+</knowledge>

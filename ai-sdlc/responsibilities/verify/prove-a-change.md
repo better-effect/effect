@@ -1,10 +1,12 @@
 # Prove a change
 
-## When
+<when>
 
 - A PR is ready and has no proof of testing.
 
-## Do
+</when>
+
+<do>
 
 - Start the app or the package.
 - Exercise the changed behaviour and the two nearest flows.
@@ -12,7 +14,11 @@
 - Attach the proof to the PR: what was tested, where, and the results.
 - Fix nothing.
 
-## Then
+</do>
+
+<then>
 
 - Next state: code-review.
 - Go back to your task.
+
+</then>

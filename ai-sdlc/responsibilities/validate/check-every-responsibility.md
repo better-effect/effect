@@ -1,25 +1,36 @@
 # Check every responsibility
 
-## When
+<when>
 
 - You validate the process documents.
 
-## Do
+</when>
+
+<do>
 
 - Open each file in `ai-sdlc/responsibilities/`, apart from `README.md`.
-- Check that it has the sections "When", "Do" and "Then".
-- Check that the sections are in this order: When, Do, Do not, Then, Knowledge.
+- Check that it has the tag pairs "when", "do" and "then".
+- Check that the tag pairs are in this order: when, do, do-not, then, knowledge.
+- Check that it has no Markdown heading below the title.
 - Check that "Do" has at least one step.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not fix a file. Only report.
 
-## Then
+</do-not>
+
+<then>
 
 - Write each failure as one line: the file, then the rule that it breaks.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/responsibility.md`
+
+</knowledge>

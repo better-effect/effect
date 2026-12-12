@@ -1,18 +1,26 @@
 # Place an inbox item
 
-## When
+<when>
 
 - A person answered the question of an inbox item.
 
-## Do
+</when>
+
+<do>
 
 - Place the content by the answer, or drop it.
 - Delete the inbox item.
 
-## Then
+</do>
+
+<then>
 
 - Next: `ai-sdlc/responsibilities/process-docs/check-the-links.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/schemas/inbox-item.md`
+
+</knowledge>

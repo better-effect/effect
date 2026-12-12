@@ -1,23 +1,33 @@
 # Close a "not needed" issue
 
-## When
+<when>
 
 - A sweep runs.
 - The newest plan review verdict approves a "not needed" plan.
 
-## Do
+</when>
+
+<do>
 
 - Close the issue as not planned. Link the verdict.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not open a PR.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: closed, not planned.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/tracker-queries.md`
+
+</knowledge>

@@ -1,29 +1,39 @@
 # Hand off failing tests
 
-## When
+<when>
 
 - The spec compiles and fails for the right reason.
 - Every acceptance criterion has a case.
 - The commits hold only the test files and the stubs of the plan. The draft PR is open.
 
-## Do
+</when>
+
+<do>
 
 - Post the "tests ready" marker.
 - Move the issue to red review.
 - Release the claim. Keep the work branch.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not write the implementation of an issue for which you wrote the tests.
 
-## Then
+</do-not>
+
+<then>
 
 - Next state: red review.
 - Go back to your task.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
+
+</knowledge>

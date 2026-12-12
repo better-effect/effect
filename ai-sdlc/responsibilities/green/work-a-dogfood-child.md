@@ -1,10 +1,12 @@
 # Work a dogfood child
 
-## When
+<when>
 
 - The issue is a child of the dogfood epic.
 
-## Do
+</when>
+
+<do>
 
 - Run the first tool step on the target files. Commit.
 - Run the agent tool step on the target files. Commit.
@@ -12,17 +14,25 @@
 - File an issue for each gap that you find in the tool.
 - Put the dogfood line in the PR body, with a link to the first hand-edit commit.
 
-## Do not
+</do>
+
+<do-not>
 
 - Do not edit by hand before both tool steps ran.
 
-## Then
+</do-not>
+
+<then>
 
 - The child converts a source file: `ai-sdlc/responsibilities/green/list-a-converted-source-file.md`.
 
-## Knowledge
+</then>
+
+<knowledge>
 
 - `ai-sdlc/common-knowledge/commands/dogfood-tool-steps.md`
 - `ai-sdlc/common-knowledge/migration/convert-with-our-own-tools.md`
 - `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
+
+</knowledge>
