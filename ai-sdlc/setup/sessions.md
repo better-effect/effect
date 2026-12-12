@@ -1,11 +1,20 @@
 # Setup: the session tool
 
 - The session tool is T3 Code.
-- Code review sessions: `code-review-2` to `code-review-6`. Plan review sessions: `plan-review-1` to `plan-review-5`. The slot `code-review-7` is retired.
-- The code review sessions have the activities code review and red review. The plan review sessions have the activity plan review.
+- A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
+- Each slot has one thread and one scheduled task. A person creates both at the cutover and adds their references to the line.
+- The brief of a slot: "You are worker <agent id>, model <model id>. Read AGENTS.md. Work unattended."
 
-- A slot is one line: the agent id, the model, the vendor, the schedule, the session and the scheduled task.
-- The list of slots is empty until a person sets it.
+The slots:
+
+- `worker-1`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
+- `worker-2`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
+- `worker-3`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
+- `worker-4`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
+- `worker-5`: model `grok-4.6`, vendor xAI, provider Grok, every 5 minutes.
+- `worker-6`: model `opencode-go/deepseek-v4.1-flash`, vendor DeepSeek, provider OpenCode, every 5 minutes.
+- `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: "Read AGENTS.md. Run a sweep."
+- `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, once a day. Its prompt: "Read AGENTS.md. Heal the process."
 
 <actions>
 

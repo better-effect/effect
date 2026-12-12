@@ -7,3 +7,4 @@
 - A plan that an OpenAI model wrote goes to a Claude plan reviewer.
 - The team uses no Gemini.
 - The model of a scheduled pass: `gpt-6-luna`, high reasoning.
+- The vendor of each model: `gpt-6-luna` is OpenAI. Sonnet and Opus are Anthropic. Grok is xAI. DeepSeek is DeepSeek.

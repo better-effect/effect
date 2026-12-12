@@ -9,7 +9,7 @@ Still in the inbox:
 
 Not done yet:
 
-- The list of slots in `ai-sdlc/setup/sessions.md` is empty. A person names the workers: the agent id, the model, the vendor and the schedule of each.
+- The slots in `ai-sdlc/setup/sessions.md` have no thread and no scheduled task yet. Both are made at the cutover.
 - The labels of the decide flow do not exist in the tracker yet: the state "decide", the state "approval", "decided by models", and one label for the vendor of a pick.
 - No one ran the new tracker actions: `tracker.file-issue`, `tracker.edit-issue-body` and `tracker.list-model-decisions`.
 - `sessions.export-logs` covers one session tool only. The trace report has no input from the other one.
