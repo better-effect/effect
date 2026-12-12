@@ -10,7 +10,7 @@
 
 - Check that the plan states the reason and the decision that it rests on.
 - Read that decision.
-- When you agree: post an approved verdict. Remove the stage label. The issue is closed as not planned. No PR opens.
+- When you agree: post an approved verdict. Remove the stage label. Close the issue as not planned, with a link to your verdict. No PR opens. A sweep closes the issue only when the reviewer did not.
 - When you disagree: request changes.
 
 </do>

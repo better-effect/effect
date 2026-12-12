@@ -9,6 +9,8 @@
 <do>
 
 - Delete the claim.
+- Post the <fact>tracker.markers:released</fact> marker with its reason.
+- Blocked by another issue: add that issue to the "Depends on" line of the item, so that the item leaves the pick.
 - Remove your worktree.
 
 </do>

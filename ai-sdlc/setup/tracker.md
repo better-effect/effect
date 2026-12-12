@@ -1,7 +1,7 @@
 # Setup: the tracker
 
 - The tracker is GitHub. The implementation is the `gh` CLI.
-- `R` is `better-effect/effect`.
+- `R` is `better-effect/effect`. No action sets it. Run `export R=better-effect/effect` in your shell before the first action.
 - Could be used in its place: the tracker tools of the session tool (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`).
 
 <actions>
@@ -11,6 +11,7 @@
 - `list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
 - `list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
 - `read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments`
+- `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
@@ -19,8 +20,9 @@
 - `list-recent-markers`: `gh api "repos/$R/issues/comments?since=<UTC time>&per_page=100" --paginate --jq '.[] | select(.body|startswith("<MARKER WORD>")) | {issue: .issue_url, url: .html_url, created_at, body}'`
 - `list-polish-issues`: `gh issue list -R $R --state all --label kind:process-polish --limit 5 --json number,state,updatedAt`
 - `list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
-- `post-comment`: `gh issue comment <n> -R $R --body-file <file>`
-- `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>`
+- `list-comment-authors`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | "\(.html_url) \(.author_association) \(.body | split("\n")[0])"'`
+- `post-comment`: `gh issue comment <n> -R $R --body-file <file>` Write the body to a file on disk first. `/dev/stdin` or a pipe can give an empty body, and GitHub refuses it.
+- `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`).
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
