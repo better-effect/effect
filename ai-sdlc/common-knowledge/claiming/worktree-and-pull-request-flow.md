@@ -10,8 +10,8 @@
 
 Gate inputs under `ai-plans/`:
 
-- `ai-plans/rows` (behaviour ledger rows, read by `tools/scripts/behaviour-coverage.ts`) is **tracked in version control**. The rows map ids to tests. RED writes no feature file. The old ones under `ai-plans/bdd` stay frozen until the cleanup (#1089) deletes them.
-- `ai-plans/upstream/effect-src` (the clean-room reference, read by `tools/scripts/clean-room-check.ts`) is upstream code and is **never committed**. Every machine and CI fetch it at the pinned commit:
+- `ai-plans/rows` (behaviour ledger rows, read by the behaviour-coverage tool) is **tracked in version control**. The rows map ids to tests. RED writes no feature file. The old ones under `ai-plans/bdd` stay frozen until the cleanup (#1089) deletes them.
+- `ai-plans/upstream/effect-src` (the clean-room reference, read by the clean-room tool) is upstream code and is **never committed**. Every machine and CI fetch it at the pinned commit:
 
   - `vcs.fetch-clean-room-reference`
 

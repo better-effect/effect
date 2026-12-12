@@ -17,7 +17,7 @@
 - `build.changed-lint`: `pnpm nx run tools:changed-lint`
 - `build.red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
 - `build.frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
-- `build.clean-room-check`: `node tools/scripts/clean-room-check.ts`
+- `build.clean-room-check`: `pnpm nx run tools:clean-room`
 - `build.api-map`: `pnpm nx run tools:api-map`
 - `build.render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `build.set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
