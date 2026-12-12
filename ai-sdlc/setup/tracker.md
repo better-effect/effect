@@ -6,6 +6,7 @@
 
 <actions>
 
+- `tracker.filter-file`: `jq <filter> <file>` Examples: `jq length <file>` counts. `jq -c '.[] | {number, title}' <file>` prints one short line for each item.
 - `tracker.list-open-prs`: `gh pr list -R $R --state open --limit 100 --json number,title,headRefName,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,updatedAt,labels`
 - `tracker.list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
 - `tracker.list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
