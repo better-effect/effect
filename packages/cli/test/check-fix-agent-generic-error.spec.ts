@@ -88,7 +88,7 @@ describe('check --fix hands a bare Error to the agent', { timeout: AGENT_TEST_TI
 
   it('[GE-02] [regression] a bare Error that the agent replaces is committed as one batch', async () => {
     const { dir, outcome } = await runWith({ [SOURCE_FILE]: BARE_ERROR });
-    expect(outcome.exitCode).toBe(0);
+    expect(outcome.exitCode, outcome.lines.join('\n')).toBe(0);
     expect(git(dir, 'log', '-1', '--format=%s').trim()).toBe(
       'check --fix agent batch 1: 1 to 0 findings',
     );
