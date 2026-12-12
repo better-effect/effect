@@ -10,6 +10,7 @@
 - Beat after each step of your work, and as <fact>limits:beat</fact> says.
 - Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.
+- A live claim marker still reserves the issue if its claim ref is missing. Do not claim it until its lease expires or a newer released marker ends it.
 - A <fact>tracker.markers:released</fact> marker that is newer than the <fact>tracker.markers:claim</fact> marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
 - A live claim with your own agent id is from an earlier run of your slot. Continue that item at the step that the claim marker names. Beat, and keep the claim. When a process of yours still runs in its worktree, another run of you is alive: end this run.

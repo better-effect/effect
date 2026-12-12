@@ -19,6 +19,7 @@
 
 - Do not delete the work branch.
 - Do not release a claim only because your run ends. Keep the claim. The next run of your slot continues the item.
+- When the newest marker is another worker's live claim, delete only your own claim ref and post no released marker; see `ai-sdlc/common-knowledge/claiming/claiming-work.md`.
 
 </do-not>
 
