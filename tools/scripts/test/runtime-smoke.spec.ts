@@ -236,6 +236,20 @@ describe('tools/runtime-smoke', () => {
     }
   });
 
+  it('[RS-13] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
+    const binOnly = packageOf('binonly', logged('binonly'), {
+      exports: { './package.json': './package.json' },
+      bin: { 'better-effect': './dist/main.js' },
+    });
+    const report = smoke(makeRoot([coreWith(), binOnly]));
+    expect(report.exitCode).toBe(0);
+    expect(
+      readLog()
+        .map((line) => line.label)
+        .filter((label) => label === 'binonly'),
+    ).toHaveLength(1);
+  });
+
   it('[RS-07] a blocking runtime that is not installed ends with exit code 2', () => {
     const root = makeRoot([coreWith()]);
     const missing: Runtime = { command: 'runtime-smoke-no-such-command', args: [], blocking: true };

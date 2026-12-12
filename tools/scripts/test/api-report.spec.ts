@@ -33,6 +33,29 @@ const UNTYPED_MANIFEST = JSON.stringify({
   publishConfig: { exports: { '.': {} } },
 });
 
+const CLI_ROOTLESS_MANIFEST = JSON.stringify({
+  name: '@better-effect/cli',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
+  bin: { 'better-effect': './dist/main.js' },
+});
+
+const CLI_MANIFEST = 'packages/cli/package.json';
+
+const CLI_BIN = 'packages/cli/dist/main.js';
+
+const CLI_REPORT = 'packages/cli/etc/cli.api.md';
+
+const CLI_STALE_REPORT = '## API Report File for "@better-effect/cli"\n';
+
+const rootlessCli = (): string => {
+  const root = fixture(ONE, {
+    [CLI_MANIFEST]: CLI_ROOTLESS_MANIFEST,
+    [CLI_BIN]: 'export {};\n',
+  });
+  return root;
+};
+
 useApiReportSandbox();
 const capture = useConsoleCapture();
 
@@ -116,6 +139,27 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error.name : '').toBe('ApiReportUsageError');
     expect(messageOf(result)).toContain('packages/nope/package.json');
+  });
+
+  it('[AR-20] check passes for a manifest with a bin and only ./package.json exported (valid)', async () => {
+    const root = rootlessCli();
+    expect((await reportOf(root, 'cli', 'check')).status).toBe('unchanged');
+    expect(command(root, ['cli']).status).toBe(0);
+    expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
+  });
+
+  it('[AR-21] write mode deletes a stale report of a manifest without a root export (valid)', () => {
+    const root = rootlessCli();
+    write(root, { [CLI_REPORT]: CLI_STALE_REPORT });
+    expect(command(root, ['cli', '--write']).status).toBe(0);
+    expect(existsSync(path.join(root, CLI_REPORT))).toBe(false);
+  });
+
+  it('[AR-22] check fails on a stale report of a manifest without a root export (invalid)', () => {
+    const root = rootlessCli();
+    write(root, { [CLI_REPORT]: CLI_STALE_REPORT });
+    expect(command(root, ['cli']).status).toBe(1);
+    expect(existsSync(path.join(root, CLI_REPORT))).toBe(true);
   });
 
   const unusable: readonly (readonly [
