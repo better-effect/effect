@@ -2,7 +2,7 @@
 
 - First look for a live claim of your own: <action>tracker:list-claims</action>, then the newest claim marker of each. When you hold one, continue that item and pick nothing.
 - Run <action>pick:next</action> with your agent id and your model. When the prompt names activities, add their states.
-- Take the first line. Read the "Depends on" line of its issue first: <action>tracker:read-issue</action>. The tool reads only the first issue on that line. When the line names an open issue, take the next line.
+- Take the first line. Read the "Depends on" line of its issue first: <action>tracker:read-issue</action>. The tool reads only the first issue on that line. Read every other issue named on the line too; when any is open, take the next line.
 - Claim the issue in the state that the line names.
 - When the claim is refused, take the next line.
 - A line that ends with `(free claim ref: delete it, then claim)` has an old claim ref. Delete the ref, then claim.
