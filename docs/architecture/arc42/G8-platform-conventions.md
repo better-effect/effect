@@ -1,6 +1,8 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # G8 Platform conventions (QG-14)
+
+Index doc. The full text is split into 3 parts so each fits the voice reader (DL-64). Read the part that holds the section you need; ids below. Source: `phase3/G8-platform-conventions.md`.
 
 Status: draft for review, 29 Nov 2026. Owner of decisions: the user (rows marked CHOICE-FOR-USER). Everything else is adopted per the QG-14 voice decision ("every adopted TAG rule gets an ID and a check; only real choices go to the user").
 
@@ -63,7 +65,7 @@ Section numbers (§) are those of the TAG document. "Analog" means the TAG rule 
 | PC-028 | 6.11 | Asynchronous results are Promises; callbacks only for synchronous hooks; no reliance on microtask order. | Ops run to Promises; `on*` callbacks are synchronous notifications; documented behaviour never depends on how many microtasks pass. | adopted | compiler (return types); api-review | ok |
 | PC-029 | 6.12 | Cancel with `AbortSignal`, passed in the options object; abort is a request. | Every call that can wait accepts `signal` in its options (our rule PC-102). Our guarantee is stronger than the platform's: a scope returns only after children stopped (QG-10.3). | adopted | lint:api/signal-in-options (new); lint:forward-signal (user code); test:abort reaches children within one event-loop turn | violation: positional `signal` in 12 members (V-01 to V-08); `migrate` takes no signal (V-09); 4 callback types with the signal not last (V-10, V-11) |
 | PC-030 | 6.13 | Use strings for enumerated values; a dictionary, not bit flags, for combinations. | String literal unions (`"wait" \| "drop" \| "slide"`); no TS `enum` (erasable syntax only); no numeric flags. | adopted | compiler (erasable-syntax-only); lint:api/no-enum (new) | ok |
-| PC-031 | 6.14 | Asynchronous is the default; a synchronous twin is the exception and is marked in its name. | Our non-waiting twins use a `try` prefix (`trySend`, `tryReceive`, `tryAcquire`) and return at once with `false` / `undefined`; there is no blocking twin, so no `Sync` suffix. | adopted-with-deviation (`try` prefix instead of `Sync` suffix, because the twin does not block) | lint:api/sync-twin-naming (new) | ok |
+| PC-031 | 6.14 | Asynchronous is the default; a synchronous twin is the exception and is marked in its name. | Our non-waiting twins use a `try` prefix (`trySend`, `tryReceive`, `tryAcquire`) and return at once with `false` / `undefined`; there is no blocking twin, so no `Sync` suffix. A public callable may end in `Sync` only when it is the synchronous twin of a callable the same entry exports under the base name (`settle` / `settleSync`, `airlock` / `airlockSync`), as in Node's `readFile` / `readFileSync`. A lone `fooSync` is a finding (DL-381). | adopted-with-deviation (`try` prefix for non-waiting twins; `Sync` suffix only on a twin of an exported base name, DL-381) | lint:api/sync-twin-naming (skips a twin, #2385) | ok |
 | PC-032 | 6.15 | Bytes go out as `Uint8Array`. | Any binary output is `Uint8Array`, never `ArrayBuffer` or Node `Buffer`. | adopted | lint:api/bytes-are-uint8array (new) | n/a (no binary outputs in current specs) |
 | PC-033 | 6.16 | A function that only causes an effect returns `undefined`. | Effects return `void`, except that a call whose effect may not happen returns `boolean` ("did it take effect") when the caller needs that to decide (`close`, `send`, `resolve`); never `this` for chaining. | adopted-with-deviation (boolean "took effect" results allowed) | api-review | ok |
 | PC-034 | 6.17 | Reuse existing scheduling mechanisms. | Analog: yielding uses platform scheduling (`scheduler.yield()`, timers, `queueMicrotask`); no private scheduler or task queue. `yieldNow()` needs an exception-list reason (platform availability differs). | adopted-with-deviation (analog of HTML task sources) | lint:no-platform-duplicate | ok (`yieldNow` is not yet in the specs) |
@@ -94,17 +96,21 @@ Section numbers (§) are those of the TAG document. "Analog" means the TAG rule 
 | PC-059 | 12.3 | Ask around; prefer web-platform words; inclusive language. | Prefer the platform's word over another community's (`signal`, not "interruption"); allowlist / blocklist wording; "they" for personas in docs. | adopted | lint:api/banned-word (QG-12 list); `alex` on docs | ok |
 | PC-060 | 12.4 | Name by purpose; no code names, branding or implementation detail. | A name says what the thing does for the user. Metaphors are allowed only when the agent guide defines them once (`airlock`, user decision 29 Nov). | adopted | api-review | ok (see caveat on `airlock`) |
 | PC-061 | 12.5 | Related names agree in part of speech and negation; one word, one meaning. | Same word, same meaning, same shape across packages (CC-08 rule 1). | adopted | lint:api/one-meaning (new: same identifier exported with different signatures); api-review | violation: `drain` (V-28), `settle` (V-29), `Clock` / `TimeSource` and `clock` / `time` (V-30), `open` (V-19) |
-| PC-062 | 12.5 | Boolean properties and options have no `is` prefix; side-effect-free functions that answer a question do. | `closed`, `aborted`-style properties; `isRedacted(x)`, `isTransient(x)` functions; `has(key)` methods. | adopted | `@typescript-eslint/naming-convention` (boolean-typed properties may not start with `is`) | violation: `Deferred.isDone`, `Gate.isOpen` (V-20, V-21) |
+| PC-062 | 12.5 | Boolean properties and options have no `is` prefix; side-effect-free functions that answer a question do. | `closed`, `aborted`-style properties; `isRedacted(x)`, `isTransient(x)` functions; `has(key)` methods. | adopted | rslint (owning tool, on every source file) and lint:api/boolean-is-prefix on the public .d.ts (DL-305; #628) | violation: `Deferred.isDone`, `Gate.isOpen` (V-20, V-21) |
 | PC-063 | 12.5 | Casing as in the platform: camelCase functions and members, PascalCase types, initialisms all caps except at the start of a camelCase name, lowercase string values. | `toJSONSchema`, `AIFailure`, `MCPFailure`, `RPCUnavailable`; but `jsonSource`, `mcpTool` (initialism first). | adopted | `@typescript-eslint/naming-convention` with an initialism list (JSON, URL, HTTP, SQL, AI, MCP, RPC, SDK, ID) | violation: `Json*`, `Ai*`, `Mcp*`, `Rpc*`, `Sdk*` names (V-24) |
 | PC-064 | 12.5 | Factory functions start with `create` (new empty thing) or `from` (built from existing data). | How we name functions that make handles (`channel`, `semaphore`, `lazy`, `keyed`, `memo`). | CHOICE-FOR-USER (C1) | lint:api/factory-naming (new, after the choice) | deviates today: handle factories are bare nouns. The one export that followed `from`, `fromPromise`, was removed on 29 Nov evening (DL-29) |
 | PC-065 | 12.6 | Mark dangerous features, where possible with an `unsafe` prefix. | `unsafe` is reserved for anything that breaks a type guarantee (for example a future unchecked cast). Options that weaken a runtime guarantee carry a word that names the risk (`abandonAfter`, `reveal`) and a lint rule. | adopted-with-deviation (warning word instead of `unsafe` prefix for runtime guarantees) | lint:bound-hard-deadlines (edges only); lint:no-leaked-secret; api-review | ok |
+
+## Best practices and caveats (to discuss)
+
+- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
 
 ## 3. Our own conventions (voice session 29 Nov 2026, G3 CC-08, QS-34)
 
 | ID | Rule (from) | What it means for better-effect | Status | Check | Current compliance of API specs |
 |---|---|---|---|---|---|
 | PC-101 | Options last (voice QG-14; `fetch(url, options)` style) | A function or method has at most one options object and it is its last parameter (rest parameters that exist only for type errors, such as Drizzle `...admission`, do not count). | adopted | lint:api/options-last (new) | violation: `scope(body)` has no options parameter although `scope(fn, { onExit, abandonAfter })` is decided (V-12) |
-| PC-102 | `signal` inside the options object (voice QG-14; TAG §6.12) | (a) Functions and methods users call take `signal` only as `options.signal`. Exception: when the signal is the subject of the call and named by it (`takeUntil(source, signal)`, per CONVENTIONS). (b) Callbacks we call get the signal as their **last** parameter, or as a member of the one context object they receive (op body, wire factory) (airlock precedent: `pg((signal) => …)`). | adopted | lint:api/signal-in-options (new); lint:api/callback-signal-last (new) | violation: V-01 to V-11 |
+| PC-102 | `signal` inside the options object (voice QG-14; TAG §6.12) | (a) Functions and methods users call take `signal` only as `options.signal`. Exception: when the signal is the subject of the call and named by it (`takeUntil(source, signal)`, per CONVENTIONS). (b) Callbacks we call get the signal as a member of the one object they receive (op body ctx.signal, wire factory, airlock call: airlock(({ signal }) => fetch(url, { signal }))), never as a positional parameter, as the platform does (WritableStreamDefaultController.signal, node:test t.signal). No public function type takes a positional AbortSignal except under the subject exception of (a) (DL-348, Q262, 6 Dec 2026; replaces the earlier last-parameter rule). | adopted | lint:api/signal-in-options (new; one rule for calls and callbacks, DL-348) | violation: V-01 to V-11 |
 | PC-103 | Nouns for things, verbs for actions; one word never both (voice QG-14; CC-08 rule 1) | A function that makes a handle is a noun (its name is the thing it returns); a function that does something, or wraps an op to change what it does, is a verb or a participle (`run`, `retry`, `settle`, `traced`). | adopted | lint:api/factory-naming (new, word-class list); api-review | violation: `lazy`, `keyed`, `exponential`, `seeded` are adjectives (V-35); `open` is both verb and option (V-19) |
 | PC-104 | No abbreviations except `ms` (voice QG-14; QS-34) | Applies to every public identifier, including parameter names in declarations (they show in hover and in the agent guide). Initialisms that are platform or protocol names (JSON, URL, HTTP, SQL, AI, MCP, RPC, SDK, ID) are names, not abbreviations. Names taken from a host API we mirror (`env`, Workers `ctx`, Hono `c`) are exempt (PC-107). Generic type parameters are exempt. Further exceptions: C2. | adopted | lint:api/no-abbreviation (new, cspell dictionary plus our exception list) | violation: V-25 (list depends on C2) |
 | PC-105 | Plain names from JS/TS/React; QG-12 banned list with the exception-list rule (voice QG-12; CC-08 rules 2–4; QS-28) | Banned FP/Scala words fail the API check unless an exception entry says the word means exactly what the platform means, with a one-line reason. | adopted | lint:api/banned-word | violation: `Tag` family (`NamedError`, `TagOf`, `_tag`, lint rules `no-duplicate-error-name`, `no-tag-*`) — banned word with no platform meaning (C4); exception entries missing for `cause` and `Exit` (V-36) |
@@ -125,7 +131,7 @@ These rows are decided (their DL is named). What is not decided is said in the r
 | PC-113 | Publishing (DL-37, C-06) | ESM only. One build that targets ES2022: `using` is downleveled to `try`/`finally`, with a `Symbol.asyncDispose` shim. No top-level await anywhere, so `require()` of our ESM keeps working on Node 22.12 and later. Export conditions only where the code differs (`development` for `liveOps`). A per-platform build only if the runtime matrix forces one. | adopted | lint:no-top-level-await (our repository only; lint plan row 55) and the dist scan of `be check` (matrix CK-05); publint `--strict`; `@arethetypeswrong/cli`; test:`require()` smoke test of every package | not yet checked: no package is built yet |
 | PC-114 | Package names (DL-30, DL-31; scope D-17) | Scope `@better-effect/*`. One package per capability, plus the umbrella `@better-effect/kit` with one subpath export per package (`@better-effect/kit/schedule`) and no barrel file. The command-line tool is `@better-effect/cli`. The scope and `kit` are working names that follow the open product name. No package name contains a retired word: "adapter" (DL-05) or "codemod" (DL-31). | adopted (working names) | lint:api/package-name (new: scan of our manifests for scope, allowed names and retired words); size-limit per subpath of `kit` | ok for the decided set. Not yet re-labelled: the phase 2 spec files named `adapter-*.d.ts` and `codemod.d.ts` (the API area of this pass re-labels them) |
 | PC-115 | CLI command and flag names (DL-31; PC-023, PC-103, PC-104) | Commands are verbs, and there are three: `init`, `upgrade`, `eject`. Flags are whole words in kebab case (`--only`, `--report-dir`). A boolean flag is off by default; a `--no-…` flag exists only where the default is on for a stated reason. The bin name `be` is a working name. | adopted for the three commands; the flags are a proposal | api-review (CLI checklist); test:snapshot of `--help` | deviates today: `--no-install` (a negated flag, PC-023), bin `be` (an abbreviation, C2). The stage flags of `upgrade` are a proposal (`phase3/migration-automatic.md` Q-MIG-14). Whether QG-14 covers a CLI at all, or only the library API: Q-PC-04 |
-| PC-116 | Recipes follow the conventions (DL-05; D1 DL-25 note) | Recipe code that we publish in the docs and the agent guide is held to every PC row, although it belongs to the user once copied: options last, `signal` last in callbacks, duration names, initialism casing, no abbreviations. | adopted | docs CI (CC-16 Recipe conformance) runs the `lint:api/*` rules over the recipe sources | violations carried over from the phase 2 integration specs, to fix when each recipe is written: V-10, V-17, V-27, V-32 and the integration parts of V-24, V-25, V-26, V-36 (§4.8) |
+| PC-116 | Recipes follow the conventions (DL-05; D1 DL-25 note) | Recipe code that we publish in the docs and the agent guide is held to every PC row, although it belongs to the user once copied: options last, `signal` in an object in callbacks (DL-348), duration names, initialism casing, no abbreviations. | adopted | docs CI (CC-16 Recipe conformance) runs the `lint:api/*` rules over the recipe sources | violations carried over from the phase 2 integration specs, to fix when each recipe is written: V-10, V-17, V-27, V-32 and the integration parts of V-24, V-25, V-26, V-36 (§4.8) |
 
 ### 3b. Engineering approaches imported from Zephyr R6 (decided 30 Nov 2026, DL-57, Q-P3-25)
 
@@ -134,10 +140,12 @@ The user decided that the code-level principles apply to a library, each with a 
 **Source.** Zephyr R6 "Engineering approaches" (Drive `1V6ehEf0thQnZJ0_oiZvjQMnr2b_IqMbojR3nhiKGQBU`), decisions 1–11 of 28 Nov.
 
 **Adaptations for a library:**
+
 - A Zephyr "domain" reads as **one of our packages** (`@better-effect/<pkg>`).
 - A Zephyr "contract" reads as **a package's public `.d.ts`**.
 
 **Statuses are R6's:**
+
 - main approach;
 - rule (blocks a merge);
 - guideline (never blocks alone);
@@ -145,6 +153,7 @@ The user decided that the code-level principles apply to a library, each with a 
 - drop.
 
 **Precedence (R6 decision 1, adopted):**
+
 1. constraints, never traded: correctness (QG-10), the C-xx constraints, package boundaries;
 2. KISS;
 3. YAGNI;
@@ -178,7 +187,12 @@ The user decided that the code-level principles apply to a library, each with a 
 | PC-118 | Naming choices C1–C4 | DL-58: bare-noun factories (C1); abbreviations limited to `ms`, `op`, `deps`, `db`, and initialisms do not count (C2); timestamps are epoch-millisecond numbers (C3); errors told apart by the platform `name` field, not `_tag` (C4) | Banned-word and abbreviation check; lint `no-underscore-tag`; types (`NamedError` sets a literal `name`) |
 | PC-119 | One name, one meaning (rename) | DL-55: the process-main recipe's callback is `onShutdown`; `onExit` means only the scope exit mode | Banned-word check: `onExit` allowed only on `scope` options |
 | PC-120 | **Doc size rule** for every Google Doc in the Better-effect Drive tree: target 30 kB, hard limit 40 kB of exported text; important content first; long lists in appendix docs; split docs keep an index doc under the original title; non-doc files carry a folder summary doc | DL-64 (30 Nov). The voice reader returns only about the first 40–50 kB of a doc | `phase3/scripts-split/check-doc-size.mjs` in `check-all` (fails above 40 kB, warns above 30 kB); planned `better-effect check --docs` |
-| PC-121 | **Meaningful names:** every argument and parameter has a meaningful name; no single letters (for example `scope(async (group) => …)`). The reviewed short-name list stays as in PC-118 | DL-138 (1 Dec, late). Examples that used single letters (`group.spawn` and others) are rewritten | ESLint core `id-length` (min 2) plus the reviewed short-name list: error in our repository (`internal` preset); for users only in the polish loop (Q-LT-36), never in `recommended` |
+| PC-121 | **Meaningful names:** every argument and parameter has a meaningful name; no single letters (for example `scope(async (group) => …)`). The reviewed short-name list stays as in PC-118 | DL-138 (1 Dec, late). Examples that used single letters (`s.spawn` and others) are rewritten | ESLint core `id-length` (min 2) plus the reviewed short-name list: error in our repository (`internal` preset); for users only in the polish loop (Q-LT-36), never in `recommended` |
+| PC-122 | **String-union options are checked at the call.** An option typed as a union of string literals rejects any other value when the function is called: a `TypeError` defect, as Web APIs do for an unknown enum value. The message names the option, the allowed values and what came in: a string or number shows its value, anything else only its type, and the code never calls `String()` on it. `undefined` means the default. Numbers stay under PC-042 (`RangeError`) | DL-388 (Q302, 7 Dec), #252 | one `[B-id]` case per string option for an unknown value; #252, #1565 and #2410 add the checks |
+
+## Best practices and caveats (to discuss)
+
+- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
 
 ## 4. Violations in current API specs
 
@@ -292,7 +306,6 @@ TAG §12.5 asks for `create…` (new empty thing) or `from…` (from existing da
 ```ts
 import { channel } from "@better-effect/sync";
 import { airlock } from "@better-effect/core";
-
 const jobs = channel<Job>({ capacity: 100 });          // (a) noun makes a thing
 const http = airlock({ classify: toHttpFailure });     // (a) noun again: the thing calls go through
 const load = http((signal) => fetch(url, { signal })); // an op; no `from…` conversion is needed (DL-29)
@@ -313,7 +326,6 @@ The rule "no abbreviations except `ms`" (QS-34) collides with names used in ever
 ```ts
 import { op } from "@better-effect/core";
 import type { KeyValueStore } from "@better-effect/cache";
-
 const saveUser = op<{ errors: UniqueViolation; deps: { db: Kysely<DB>; store: KeyValueStore } }>()(
   async ({ deps, use }) => {
     await use(pg((signal) => deps.db.insertInto("users").values(user).execute()));
@@ -337,7 +349,6 @@ TAG §8.4 says use a proper timestamp type and avoid the mutable `Date`. `CONVEN
 
 ```ts
 import { fakeClock } from "@better-effect/test";
-
 const clock = fakeClock({ now: Date.parse("2026-01-01T00:00:00Z") });
 await clock.advance(30_000);
 const startedAt: number = clock.now();
@@ -357,9 +368,7 @@ const startedAt: number = clock.now();
 
 ```ts
 import { Failure, op, recover } from "@better-effect/core";
-
 class NotFound extends Failure("NotFound")<{ id: string }> {}
-
 const getUser = op<{ errors: NotFound }>()(async ({ fail }) => fail(new NotFound({ id: "42" })));
 const safe = recover(getUser, { NotFound: (error) => ({ id: error.id, guest: true }) });
 // error.name === "NotFound", as DOMException uses name === "AbortError"
@@ -429,6 +438,10 @@ Nothing is skipped silently. Section headings without rules of their own (§1, �
 - Violations: 36 entries (V-01 to V-36). Status after the evening review (§4.8): 2 moot, 4 carried to recipe code, 4 partly moot, 4 changed or re-homed, 22 unchanged.
 - Pending: Zephyr R6 import (DL-40, §3b): 0 rows imported.
 
+## Best practices and caveats (to discuss)
+
+- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
+
 ## 6. Best practices and caveats (to discuss)
 
 1. **The TAG text was read through a summarising fetch tool**, in five overlapping parts, not as raw text. Section titles and rules are complete, but fine detail inside long sections (examples, notes) may be missing. Before freezing G8, read the raw HTML once more and check rows PC-019, PC-022 and PC-063. Source type: process note.
@@ -443,7 +456,6 @@ Nothing is skipped silently. Section headings without rules of their own (§1, �
 10. **Parameter names count** (QS-34). Renaming `src`, `f` and `ctx` does not break callers, but it changes every hover and generated doc. Do it in one pass at reconciliation, not piecemeal. Source type: arc42 G6 QS-34 plus own analysis.
 11. **Q-PC-01 (API review, not the user):** which `mapOp` contract stays (V-33). It is recorded here so it is not silently deferred. Source type: own analysis.
 12. **Clean-room reminder:** several old names (`_tag`, `NamedError`, `Deferred`, `mapError`, `orElse`) came into our API through conversion batches (`Deferred` has since been removed, DL-34). Each is our own definition, but C4 and PC-105 are the place to check that none is kept only because Effect uses it (PC-005). Source type: project rule (G8 ST-46, clean room).
-
 13. **The Minimum Common Web API is a moving list.** WinterTC keeps adding to it, and runtimes implement it at different speeds. Pin the edition the allow-list of `core-mcwa-only` was generated from, and regenerate on purpose, never as a side effect. Source type: standard (Ecma TC55 / WinterTC; edition to be pinned and verified before G8 is frozen) plus own analysis of DL-36.
 14. **"Native first" needs a written reason per export, or it decays.** Each of our own exports should carry the one reason that justifies it (signal, `using`, typed errors, Effect parity), and the API review should fail an export with none. Without the reason, the next platform release turns a justified helper into a silent duplicate (as happened to `deferred`, removed by DL-34). Source type: Zephyr PT-31 (adopted by DL-34) plus own analysis.
 15. **Moot is not gone.** Six violation rows lost their package but not their finding: the same names will be typed again when the recipes are written. PC-116 and docs CI are where they are caught; a recipe that copies the phase 2 spec text copies its violations. Source type: own analysis (D1 DL-25 note; `phase3/recipes-plan.md` §5).
