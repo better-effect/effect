@@ -1,6 +1,7 @@
 # Markers
 
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
+- A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
