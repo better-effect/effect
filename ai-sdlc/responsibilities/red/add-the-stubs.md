@@ -10,6 +10,7 @@
 
 - Add only type declarations and stubs, in the source files that the plan lists.
 - When a declaration changes a public API: commit the generated API report and a changeset.
+- When the test-scope check refuses a file that the plan lists: report a plan gap, and ask for the file in the red-files block of the plan.
 
 </do>
 
@@ -31,5 +32,7 @@
 - `ai-sdlc/common-knowledge/commands/stubs.md`
 - `ai-sdlc/common-knowledge/pipeline/red-scope.md`
 - `ai-sdlc/common-knowledge/commands/generators.md`
+- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
+- `ai-sdlc/responsibilities/green/report-a-plan-gap.md`
 
 </knowledge>
