@@ -7,14 +7,12 @@ import { coreExportOf, coreNames, isOpBuild } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** The text of a string literal node, or `undefined` for any other node. */
 function stringValue(node: unknown): string | undefined {
   if (!isRecord(node) || node['type'] !== 'Literal') return undefined;
   const value = node['value'];
   return typeof value === 'string' ? value : undefined;
 }
 
-/** Reports an op whose factory call has no literal, non-blank name argument. */
 export const nameYourOpsRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'name-your-ops',
@@ -29,7 +27,6 @@ export const nameYourOpsRule: YagniRule = Object.freeze(
     createOnce: (context) => {
       let names: CoreNames = new Map();
 
-      /** `const <name> = <build>`: the binding name, when the build is the initialiser of a const. */
       const constBindingOf = (build: NodeRecord): string | undefined => {
         const declarator = build['parent'];
         if (!isRecord(declarator) || declarator['type'] !== 'VariableDeclarator') return undefined;
@@ -41,14 +38,12 @@ export const nameYourOpsRule: YagniRule = Object.freeze(
         return String(id['name']);
       };
 
-      /** Name of a named function expression used as the body. */
       const bodyNameOf = (body: unknown): string | undefined => {
         if (!isRecord(body) || body['type'] !== 'FunctionExpression') return undefined;
         const id = body['id'];
         return isRecord(id) && id['type'] === 'Identifier' ? String(id['name']) : undefined;
       };
 
-      /** Suggestion that puts the name into the factory argument, or none when there is no name or the author wrote one. */
       const suggestionFor = (build: NodeRecord, factory: NodeRecord, body: unknown) => {
         const name = bodyNameOf(body) ?? constBindingOf(build);
         if (name === undefined) return [];

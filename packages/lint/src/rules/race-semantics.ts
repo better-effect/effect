@@ -5,7 +5,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Asks the author to confirm every core `race` call: it means first to settle, not first success. */
 export const raceSemanticsRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'race-semantics',

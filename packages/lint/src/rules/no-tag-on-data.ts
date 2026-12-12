@@ -6,7 +6,6 @@ import { getTypedServices } from '../kit/typed.ts';
 import { isTaggedDataUnion } from './no-tag-on-data/union.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Reports a type alias that is a union of plain data objects discriminated by the failure tag (typed). */
 export const noTagOnDataRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-tag-on-data',

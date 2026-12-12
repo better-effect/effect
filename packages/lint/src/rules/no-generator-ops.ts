@@ -8,10 +8,8 @@ import { effectBindingsOf, resolveEffectMember } from '../kit/effect-bindings.ts
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Members of the Effect module that build an effect from a generator function. */
 export const EFFECT_GENERATOR_MEMBERS: ReadonlySet<string> = new Set(['gen', 'fn', 'fnUntraced']);
 
-/** Reports generator op bodies and leftover Effect generator constructors. */
 export const noGeneratorOpsRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-generator-ops',
@@ -26,7 +24,6 @@ export const noGeneratorOpsRule: YagniRule = Object.freeze(
       const core = createCoreImports(context);
       let bindings: ReadonlyMap<string, EffectBinding> = new Map();
 
-      /** True for the factory call `op(...)` / `op<Spec>()` of the core `op`. */
       const isOpFactory = (factory: unknown): boolean =>
         isRecord(factory) &&
         factory['type'] === 'CallExpression' &&
@@ -34,11 +31,7 @@ export const noGeneratorOpsRule: YagniRule = Object.freeze(
 
       const effectConstructor = (callee: NodeRecord): boolean => {
         const resolved = resolveEffectMember(asNode(callee), bindings);
-        return (
-          resolved !== undefined &&
-          resolved.module === 'Effect' &&
-          EFFECT_GENERATOR_MEMBERS.has(resolved.member)
-        );
+        return resolved?.module === 'Effect' && EFFECT_GENERATOR_MEMBERS.has(resolved.member);
       };
 
       return {

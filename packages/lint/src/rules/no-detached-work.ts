@@ -6,7 +6,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Globals whose callback runs later, outside any scope. */
 export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'queueMicrotask',
   'setTimeout',
@@ -14,7 +13,6 @@ export const DEFERRING_CALLS: ReadonlySet<string> = new Set([
   'setImmediate',
 ]);
 
-/** Reports work started outside a structured scope: `void run(...)` and timer callbacks that start ops. */
 export const noDetachedWorkRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-detached-work',
@@ -41,7 +39,6 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         );
       };
 
-      /** True when the function is the first argument of a deferring global such as `setTimeout`. */
       const isDeferredCallback = (fn: NodeRecord): boolean => {
         const owner = parentOf(fn);
         const callee = owner?.['callee'];
@@ -56,7 +53,6 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
         );
       };
 
-      /** True when an ancestor function is the callback argument of a deferring global. */
       const inDeferredCallback = (call: NodeRecord): boolean => {
         let current = parentOf(call);
         while (current !== undefined) {
@@ -69,7 +65,6 @@ export const noDetachedWorkRule: YagniRule = Object.freeze(
       const isRunOrContextUse = (call: NodeRecord): boolean =>
         core.isImported(call['callee'], 'run') || isContextUse(call);
 
-      /** The call starts an op that nobody waits for: voided or deferred, or an op build in a deferred callback. */
       const isDetached = (call: NodeRecord): boolean => {
         const parent = parentOf(call);
         if (isRunOrContextUse(call)) {

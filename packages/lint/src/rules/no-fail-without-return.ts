@@ -13,7 +13,6 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** Requires the op context `fail(...)` call to be returned. */
 export const noFailWithoutReturnRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-fail-without-return',

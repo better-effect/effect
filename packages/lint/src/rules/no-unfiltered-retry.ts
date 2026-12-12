@@ -8,7 +8,6 @@ import { messagesOf } from '../catalogue.ts';
 
 export const RETRY_FILTER_KEY = 'retryOnError';
 
-/** Reports a `retry` call that sets no `retryOnError` filter . */
 export const noUnfilteredRetryRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-unfiltered-retry',

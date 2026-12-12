@@ -12,7 +12,6 @@ const SCOPE_BOUNDARIES: ReadonlySet<string> = new Set([
   'StaticBlock',
 ]);
 
-/** True when no function-like or class static block sits between the node and the program. */
 function atModuleLevel(node: NodeRecord): boolean {
   let current = parentOf(node);
   while (current !== undefined) {
@@ -22,7 +21,6 @@ function atModuleLevel(node: NodeRecord): boolean {
   return true;
 }
 
-/** Reports `await`, `for await` and `await using` that run at module top level. */
 export const noTopLevelAwaitRule: YagniRule = Object.freeze(
   defineYagniRule({
     name: 'no-top-level-await',
