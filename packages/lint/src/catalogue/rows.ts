@@ -112,7 +112,11 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         floatingOp: [
           'The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost',
-          'Put `await` in front of it',
+          'Put `await` in front of it; in a callback that returns `void`, run each op with `await use(<op>)` in a `for...of` loop',
+        ],
+        returnedOp: [
+          'This op is returned, not run, so the outer op ends ok with an op that nobody runs',
+          'Write `return await use(<op>)`; an op body that hands out an op on purpose disables this rule with a reason',
         ],
         floatingChain: [
           'A promise chain on the result of `use` is dropped, and its `.then`, `.catch` or `.finally` handler can swallow a defect',

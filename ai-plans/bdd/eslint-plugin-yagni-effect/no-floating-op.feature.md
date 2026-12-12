@@ -6,13 +6,14 @@ An op is a lazy value: building it runs nothing, and `use`, `settle` and `run` g
 
 Message ids and text (catalogue, one text for both ids): "The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost. Fix: put `await` (or `return`) in front of it."
 - `floatingCall`: an expression statement (or `void <call>` statement) whose expression is a call of `use` / `ctx.use` of an op body, or of `run`, `settle`, `asResult` imported from `@better-effect/core`. Reported on the statement expression (the call, or the `void` expression). Fix `fix`: insert `await ` before the call, or replace `void ` by `await `.
-- `floatingOp`: an op is built and never run: an expression statement that is an `op()(...)` or `airlock(...)(...)` call, or a non-exported constant initialised with such a call that has no other reference in the file (reported on the constant name). No fix (running it needs a deliberate choice of `use` or `run`). In typed mode it also covers an expression statement whose type is `Op<...>` (for example a dropped call of an op factory), also when the op type is wrapped by `NoInfer`, is a member of an intersection, or is the constraint of a type parameter (behind one of these three forms only the `Op` of `@better-effect/core` counts); there the editor suggestion `awaitUse` wraps it as `await use(<expr>)` when `use` is in scope.
+- `floatingOp`: an op is built and never run: an expression statement that is an `op()(...)` or `airlock(...)(...)` call, or a non-exported constant initialised with such a call that has no other reference in the file (reported on the constant name). No fix (running it needs a deliberate choice of `use` or `run`). In typed mode it also covers an expression statement whose type is `Op<...>` (for example a dropped call of an op factory), also when the op type is wrapped by `NoInfer`, is a member of an intersection, or is the constraint of a type parameter (behind one of these three forms only the `Op` of `@better-effect/core` counts); there the editor suggestion `awaitUse` wraps it as `await use(<expr>)` when `use` is in scope. It also covers an op returned by a callback whose type returns `void` (with types), and an op built in place in a `.forEach` callback (without types).
+- `returnedOp`: an op returned from an op body: a `return <op>` statement, an expression body, or a branch of a conditional. The outer op ends ok with an op that nobody runs. Suggestion `awaitUse` wraps the returned expression as `return await use(<op>)` where `use` is bound; no autofix (running an op is a deliberate choice). An op body that hands out an op on purpose disables the rule with a reason.
 
 Rule contract:
 - Recognised names: `use` is the property named `use` of the first parameter of the body function of an `op()(...)` call imported from `@better-effect/core` (destructured binding or `ctx.use`); `run`, `settle`, `asResult` count only when imported from `@better-effect/core` (alias aware). A `use` from `react` or any local function of the same name is not judged.
 - `fail(...)` as a statement is owned by `no-fail-without-return` (one owner per construct, no double report); this rule does not report it although the catalogue text names `fail`.
 - Fix safety: `await` is inserted only when the nearest enclosing function is `async`, or the statement is at module top level. In a non-async function the report stays without fix. `settle(x);` and `asResult(x);` inside an op body with `use` in scope are fixed to `await use(settle(x));` (they return an op, which only `use` or `run` can run); outside an op body they are reported without fix.
-- `void <call>` is NOT an accepted discard: it is reported and fixed. Accepted (no report): awaited, returned, yielded to a caller by an arrow expression body, assigned to a binding, passed as an argument (including elements of an array literal given to `Promise.all`), chained (`run(...).then(...)` is the business of the borrowed `no-floating-promises`).
+- `void <call>` is NOT an accepted discard: it is reported and fixed. Accepted (no report): awaited, yielded to a caller by an arrow expression body, assigned to a binding, passed as an argument (including elements of an array literal given to `Promise.all`), chained (`run(...).then(...)` is the business of the borrowed `no-floating-promises`). An op returned from an op body or from a void callback is reported, see `returnedOp`; a plain value or a run result (`use(...)`) stays accepted.
 - Typed mode (`@typed`): only the typed `floatingOp` branch needs `parserServices.program` and a `TypeChecker` (D-YE-01, D-YE-11: no runtime `typescript` import). Without it the rule reports the syntactic ids only, never the typed one, and never crashes. oxlint has no type information, so there only the syntactic part runs.
 - Idempotent: after the fix, a second run reports nothing for the fixed statement. Same output in oxlint, ESLint 10 and rslint for the syntactic part.
 
@@ -516,3 +517,134 @@ Scenario: idempotent second pass
   Then the rule runs again on the output
   And it reports nothing and applies nothing
 ```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278
+Scenario: an op built in place and returned from an op body is reported with the suggestion `awaitUse`
+  Given the source below
+  When the rule runs
+  Then it reports `returnedOp` at 3:10
+  And it offers the suggestion `awaitUse`, whose output is the second block
+  And it applies no autofix
+```
+```ts
+import { op } from '@better-effect/core';
+export const main = op()(async ({ use }) => {
+  return op()(async () => 1);
+});
+```
+```ts
+import { op } from '@better-effect/core';
+export const main = op()(async ({ use }) => {
+  return await use(op()(async () => 1));
+});
+```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278
+Scenario: an op that is the expression body of an op body is reported, without a suggestion when `use` is not bound
+  Given the source below
+  When the rule runs
+  Then it reports `returnedOp` at 2:38
+  And it offers no suggestion and no autofix
+  And with type information an op value in the same place is reported the same way, as the typed unit cases say
+```
+```ts
+import { op } from '@better-effect/core';
+export const main = op()(async () => op()(async () => 1));
+```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278
+Scenario: each branch of a conditional that returns an op is reported
+  Given the source below
+  When the rule runs
+  Then it reports `returnedOp` at 4:15 and `returnedOp` at 4:37
+  And it offers no suggestion and no autofix
+  And with type information a branch that returns a typed op value is reported the same way, as the typed unit cases say
+```
+```ts
+import { op } from '@better-effect/core';
+declare const ok: boolean;
+export const main = op()(async () => {
+  return ok ? op()(async () => 1) : op()(async () => 2);
+});
+```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278 @typed @D-YE-01 @D-YE-11
+Scenario: typed: an op value that a return hands on is reported whatever built it, with the suggestion `awaitUse` where `use` is bound
+  Given type information is available (ESLint with `projectService`) and the source below
+  When the rule runs
+  Then it reports `returnedOp` at 8:10
+  And it offers the suggestion `awaitUse`, whose output is the second block
+  And a combinator result, an op behind `NoInfer`, a member of an intersection and the constraint of a type parameter count the same way, as the typed unit cases say
+```
+```ts
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+export declare const load: Op<number, never, {}>;
+declare function save(id: string): Op<void, never, {}>;
+declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;
+declare const ids: readonly string[];
+export const main = op()(async ({ use }) => {
+  return load;
+});
+```
+```ts
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+export declare const load: Op<number, never, {}>;
+declare function save(id: string): Op<void, never, {}>;
+declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;
+declare const ids: readonly string[];
+export const main = op()(async ({ use }) => {
+  return await use(load);
+});
+```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278 @typed @D-YE-01 @D-YE-11
+Scenario: typed: an op handed on by a callback whose type returns `void` is reported as `floatingOp`
+  Given type information is available (ESLint with `projectService`) and the source below
+  When the rule runs
+  Then it reports `floatingOp` at 8:23, `floatingOp` at 9:36 and `floatingOp` at 12:12
+  And it offers no suggestion and no autofix
+  And without types a `.forEach` callback that builds an op in place is reported the same way (`floatingOp` at the returned expressions), as the plain unit cases say
+```
+```ts
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+export declare const load: Op<number, never, {}>;
+declare function save(id: string): Op<void, never, {}>;
+declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;
+declare const ids: readonly string[];
+export function main(): void {
+  ids.forEach((id) => save(id));
+  const onDone: () => void = () => load;
+  function later(callback: () => void): void { callback(); }
+  later(() => {
+    return softened(load, 10);
+  });
+}
+```
+
+```gherkin
+@rule:no-floating-op @catalogue:1 @QG-10 @DL-15 @Q278
+Scenario: accepted: a helper function inside an op body, a run result and a plain value
+  Given the source below
+  When the rule runs
+  Then it reports nothing, because the helper is not an op body, the ops are used, the third op body returns a plain value, and a `.map` callback, an op that is only named, an op of another package and a callback whose type does not return `void` stay accepted, as the valid unit cases say
+```
+```ts
+import { op } from '@better-effect/core';
+export const main = op()(async ({ use }) => {
+  const make = () => op()(async () => 1);
+  const later = function later() {
+    return op()(async () => 2);
+  };
+  return (await use(make())) + (await use(later()));
+});
+export const third = op()(async () => 3);
+```
+
