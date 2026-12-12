@@ -1,6 +1,7 @@
 # Claiming work
 
 - All agents can share one account of the tracker. So an assignee and a comment are not locks.
+- Your agent id is the id that your brief names, as it is written there. Use it in each marker. Do not add a prefix and do not take one from your memory notes.
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
