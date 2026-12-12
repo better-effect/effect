@@ -1,4 +1,7 @@
-import type { Clock } from '../ports.ts';
+import type { RunContext } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
+
+const reading: (context: RunContext | undefined) => number = notImplemented;
 
 export type Invoke = (event: unknown) => Promise<unknown>;
 
@@ -12,8 +15,8 @@ export interface DriveResult {
   readonly completed: number;
   readonly failures: number;
   readonly maxInFlight: number;
-  readonly latenciesMs: readonly number[];
-  readonly elapsedMs: number;
+  readonly latencies: readonly number[];
+  readonly elapsed: number;
 }
 
 async function pool(
@@ -36,7 +39,7 @@ export async function runInvocations(
   invoke: Invoke,
   value: unknown,
   plan: DrivePlan,
-  clock: Clock,
+  context?: RunContext,
 ): Promise<DriveResult> {
   let inFlight = 0;
   let maxInFlight = 0;
@@ -51,19 +54,19 @@ export async function runInvocations(
   await pool(plan.warmup, plan.concurrency, async () => {
     await call();
   });
-  const latenciesMs: number[] = [];
+  const latencies: number[] = [];
   let failures = 0;
-  const started = clock.nowMs();
+  const started = reading(context);
   await pool(plan.total, plan.concurrency, async () => {
-    const begin = clock.nowMs();
-    if (await call()) latenciesMs.push(clock.nowMs() - begin);
+    const begin = reading(context);
+    if (await call()) latencies.push(reading(context) - begin);
     else failures += 1;
   });
   return {
-    completed: latenciesMs.length,
+    completed: latencies.length,
     failures,
     maxInFlight,
-    latenciesMs,
-    elapsedMs: clock.nowMs() - started,
+    latencies,
+    elapsed: reading(context) - started,
   };
 }

@@ -1,4 +1,6 @@
 import { NamedError } from '@better-effect/core';
+import type { RunContext } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -9,6 +11,8 @@ import type { BeforeWorktree } from '../worktree.ts';
 import { portableOf } from './portable.ts';
 import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
+
+export const wallNow: (context: RunContext | undefined) => number = notImplemented;
 
 export const CLI_VERSION = '0.1.0-alpha.0';
 
@@ -29,6 +33,7 @@ export function stageFailureExit(failure: StageFailure): ExitCode {
 export interface Run {
   readonly options: UpgradeOptions;
   readonly ports: Ports;
+  readonly context?: RunContext | undefined;
   readonly stages: UpgradeStages;
   readonly cwd: string;
   readonly reportRoot: string;
@@ -43,14 +48,20 @@ export interface Run {
   before?: BeforeWorktree;
 }
 
-export function newRun(options: UpgradeOptions, ports: Ports, stages: UpgradeStages): Run {
+export function newRun(
+  options: UpgradeOptions,
+  ports: Ports,
+  stages: UpgradeStages,
+  context?: RunContext,
+): Run {
   return {
     options,
     ports,
+    context,
     stages,
     cwd: options.cwd,
     reportRoot: join(options.cwd, options.reportDir),
-    startedAt: ports.clock.nowMs(),
+    startedAt: wallNow(context),
     ran: [],
     notes: options.polishUnavailable === undefined ? [] : [options.polishUnavailable],
     results: [],
