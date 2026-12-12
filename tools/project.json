@@ -465,6 +465,12 @@
         "args": "--excludeTaskDependencies --output-style=static"
       }
     },
+    "behaviour-owners": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/behaviour-owners.ts"
+      }
+    },
     "boundaries": {
       "executor": "nx:run-commands",
       "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
