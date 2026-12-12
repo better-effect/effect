@@ -6,6 +6,7 @@
 - No agent holds a live claim for that state.
 - Every issue on its "Depends on" line is closed. The author states (plan, red, green) ignore an open decision issue that a review added. Review states never ignore it.
 - For code review: the PR is ready and its checks have finished.
+- Only these conditions count. A <fact>tracker.markers:released</fact> marker with the reason `blocked`, or a <fact>tracker.markers:settled</fact> marker that names another issue, does not make an issue unpickable. The blocker must be on the "Depends on" line.
 
 The order is the same for every agent:
 
