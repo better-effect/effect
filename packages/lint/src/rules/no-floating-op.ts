@@ -1,14 +1,14 @@
 import type { Fixer, Node } from '@oxlint/plugins';
-import type { Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
-import {
-  asNode,
-  asRecord,
-  droppedValues,
-  isRecord,
-  nodesOf,
-  parentOf,
-  rangeOf,
-} from '../kit/ast.ts';
+import { eslintCompatPlugin } from '@oxlint/plugins';
+import type {
+  Expression,
+  Node as TsNode,
+  SubstitutionType,
+  Symbol as TsSymbol,
+  Type,
+  TypeChecker,
+} from 'typescript';
+import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { droppedCallOf } from '../kit/call-shapes.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
@@ -16,14 +16,25 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
-import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
 import { messagesOf } from '../catalogue.ts';
-import { coreNames, isFunctionNode, isOpBuild } from '../kit/core-ops.ts';
+import {
+  contextAccessOf,
+  coreNames,
+  enclosingFunction,
+  isFunctionNode,
+  isOpBody,
+  isOpBuild,
+} from '../kit/core-ops.ts';
 import type { CoreNames, OpContextAccess } from '../kit/core-ops.ts';
 import { isImportedOpBuild, stableOpContext } from '../kit/core-callee.ts';
 import { floatingOwnedValue } from '../kit/owned-chain.ts';
 
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
+
+const FLAG_TYPE_PARAMETER = 262144;
+const FLAG_SUBSTITUTION = 33554432;
+const FLAG_ALIAS = 2097152;
+const FLAG_VOID = 16384;
 
 const MAX_OP_UNWRAP_DEPTH = 4;
 
@@ -32,11 +43,27 @@ const OP_TYPE = 'Op';
 
 type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
 
+const isSubstitutionType = (type: Type): type is SubstitutionType =>
+  (type.flags & FLAG_SUBSTITUTION) !== 0;
+
+const isExpressionNode = (node: TsNode): node is Expression =>
+  'body' in node && 'parameters' in node;
+
+function returnsVoid(checker: TypeChecker, fn: TsNode): boolean {
+  if (!isExpressionNode(fn)) return false;
+  const contextual = checker.getContextualType(fn);
+  if (contextual === undefined) return false;
+  const signatures = checker.getNonNullableType(contextual).getCallSignatures();
+  return (
+    signatures.length > 0 &&
+    signatures.every((signature) => (signature.getReturnType().flags & FLAG_VOID) !== 0)
+  );
+}
+
 function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
-  const base = substitutionBaseOf(type);
-  if (base !== undefined) return [base];
+  if (isSubstitutionType(type)) return [type.baseType];
   if (type.isIntersection()) return type.types;
-  if (!isTypeParameterType(type)) return undefined;
+  if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
   const constraint = checker.getBaseConstraintOfType(type);
   return constraint === undefined || constraint === type ? [] : [constraint];
 }
@@ -67,8 +94,8 @@ function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[
   if (core === undefined) return [];
   const exported = checker.getExportsOfModule(core).find((symbol) => symbol.getName() === OP_TYPE);
   if (exported === undefined) return [];
-  const target = aliasTargetOf(checker, exported);
-  return target === undefined ? [exported] : [exported, target];
+  const aliased = (exported.flags & FLAG_ALIAS) !== 0;
+  return aliased ? [exported, checker.getAliasedSymbol(exported)] : [exported];
 }
 
 function findCoreOps({ program, checker }: TypedServices): ReadonlySet<TsSymbol> {
@@ -93,7 +120,7 @@ function coreOpsOf(cache: CoreOpCache, services: TypedServices): ReadonlySet<TsS
   return found;
 }
 
-export const noFloatingOpRule: YagniRule = Object.freeze(
+const createNoFloatingOpRule = (): YagniRule =>
   defineYagniRule({
     name: 'no-floating-op',
     meta: {
@@ -191,16 +218,20 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
         });
       };
 
+      const isTypedOp = (node: NodeRecord): boolean => {
+        const services = getTypedServices(context);
+        if (services === undefined) return false;
+        const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(node)));
+        return isOpType(services.checker, type, 0, coreOpsOf(coreOps, services));
+      };
+
       const reportTypedOp = (
         statement: NodeRecord,
         expression: NodeRecord,
         call: NodeRecord,
         access: OpContextAccess | undefined,
       ): void => {
-        const services = getTypedServices(context);
-        if (services === undefined) return;
-        const type = services.checker.getTypeAtLocation(services.toTsNode(asNode(call)));
-        if (!isOpType(services.checker, type, 0, coreOpsOf(coreOps, services))) return;
+        if (!isTypedOp(call)) return;
         const [start, end] = rangeOf(expression);
         const suggestible = access !== undefined && canAwait(statement);
         context.report({
@@ -223,8 +254,10 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
       const checkDeclaration = (node: Node): void => {
         const declaration = asRecord(node);
         const parent = parentOf(declaration);
-        if (parent?.['type'] !== 'Program' || !Array.isArray(declaration['declarations'])) return;
-        for (const declarator of nodesOf(declaration['declarations'])) {
+        const declarators = declaration['declarations'];
+        if (parent?.['type'] !== 'Program' || !Array.isArray(declarators)) return;
+        for (const declarator of declarators) {
+          if (!isRecord(declarator)) continue;
           const id = declarator['id'];
           if (
             !isRecord(id) ||
@@ -234,10 +267,74 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
             continue;
           }
           const used = declaredVariablesAt(context.sourceCode, declarator).some((variable) =>
-            variable.references.some((reference) => differentValue(reference.identifier, id)),
+            variable.references.some((reference) => reference.identifier !== asNode(id)),
           );
           if (!used) context.report({ node: asNode(id), messageId: 'floatingOp' });
         }
+      };
+
+      const isForEachCallback = (fn: NodeRecord): boolean => {
+        const call = parentOf(fn);
+        const args = call?.['arguments'];
+        if (call?.['type'] !== 'CallExpression' || !Array.isArray(args) || args[0] !== fn) {
+          return false;
+        }
+        const callee = call['callee'];
+        if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return false;
+        const property = callee['property'];
+        return callee['computed'] !== true && isRecord(property) && property['name'] === 'forEach';
+      };
+
+      const handOnKindOf = (fn: NodeRecord): 'returnedOp' | 'floatingOp' | undefined => {
+        if (isOpBody(fn, names)) return 'returnedOp';
+        if (isForEachCallback(fn)) return 'floatingOp';
+        if (fn['type'] === 'FunctionDeclaration') return undefined;
+        const services = getTypedServices(context);
+        if (services === undefined) return undefined;
+        return returnsVoid(services.checker, services.toTsNode(asNode(fn)))
+          ? 'floatingOp'
+          : undefined;
+      };
+
+      const checkHandedOn = (fn: NodeRecord, value: unknown): void => {
+        if (!isRecord(value)) return;
+        for (const leaf of droppedValues(value)) {
+          if (!isOpBuild(leaf, names) && !isTypedOp(leaf)) continue;
+          const kind = handOnKindOf(fn);
+          if (kind === undefined) return;
+          const access = kind === 'returnedOp' ? contextAccessOf(fn) : undefined;
+          const [start, end] = rangeOf(leaf);
+          context.report({
+            node: asNode(leaf),
+            messageId: kind,
+            ...(access === undefined
+              ? {}
+              : {
+                  suggest: [
+                    {
+                      messageId: 'awaitUse',
+                      fix: (fixer: Fixer) =>
+                        fixer.replaceTextRange(
+                          [start, end],
+                          `await ${access.text}(${textOf(leaf)})`,
+                        ),
+                    },
+                  ],
+                }),
+          });
+        }
+      };
+
+      const checkReturn = (node: Node): void => {
+        const statement = asRecord(node);
+        const fn = enclosingFunction(statement);
+        if (fn !== undefined) checkHandedOn(fn, statement['argument']);
+      };
+
+      const checkArrowBody = (node: Node): void => {
+        const fn = asRecord(node);
+        const body = fn['body'];
+        if (isRecord(body) && body['type'] !== 'BlockStatement') checkHandedOn(fn, body);
       };
 
       return {
@@ -246,11 +343,17 @@ export const noFloatingOpRule: YagniRule = Object.freeze(
         },
         ExpressionStatement: checkStatement,
         VariableDeclaration: checkDeclaration,
+        ReturnStatement: checkReturn,
+        ArrowFunctionExpression: checkArrowBody,
       };
     },
-  }),
-);
+  });
 
-function differentValue(left: unknown, right: unknown): boolean {
-  return left !== right;
-}
+const withEslintCreate = (rule: YagniRule): YagniRule => {
+  eslintCompatPlugin({ rules: { 'no-floating-op': rule } });
+  return rule;
+};
+
+export const noFloatingOpRule: YagniRule = Object.freeze(
+  withEslintCreate(createNoFloatingOpRule()),
+);
