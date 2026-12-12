@@ -12,7 +12,7 @@ const HEADER = lines(
 );
 const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const entries = (query: string): string => `<{ errors: ErrorOf<${query}>; deps: Deps<${query}> }>`;
-const mapped = (query: string): string => entries(`Op<unknown, ErrorOf<${query}>, Deps<${query}>>`);
+const mapped = (query: string): string => entries(query);
 const operandOnly = `<{ deps: Deps<${q('fanOut')}> }>`;
 
 type BodyLine = readonly [source: string, migrated: string];
