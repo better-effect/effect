@@ -11,6 +11,7 @@
 - Remove your worktree with <action>vcs:remove-worktree</action> when you finish.
 - The worktree uses the pinned versions of the toolchain setup file.
 - A read-only task (a question, a report) needs no worktree.
+- A plan review that runs only read-only commands needs no worktree; review from the main checkout on `origin/main`.
 - A plan round that edits only the issue body and the comments needs no worktree. A plan round that runs a command on the code needs one.
 - A plan round that runs a command only to measure code uses a detached scratch worktree on `origin/main`; it does not change or push the issue branch.
 
