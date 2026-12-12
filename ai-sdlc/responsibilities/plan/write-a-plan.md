@@ -11,7 +11,7 @@
 - Read the issue and its epic.
 - Read each architecture section that the issue names.
 - Read the code that the change touches.
-- Fill every section of the plan in the issue body.
+- Fill every section of the plan in the issue body. When the body is still the empty issue template, write the plan into the headings of that template. Keep each table of sources that the body already has.
 - For each new public name, say in one line why an agent reads it correctly.
 - Plan a break of existing callers as a break. Add no shim.
 
