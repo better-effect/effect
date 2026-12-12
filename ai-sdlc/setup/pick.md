@@ -5,6 +5,6 @@
 
 <actions>
 
-- `next`: `pnpm nx run tools-pick:run --output-style=static --args="--worker <agent id> --model <model id>"` It prints at most 5 lines, best first: `#<n> <state> <priority> <pr> <title>`. One line says when no item is free. To take only some states, add `--states <state>,<state>`. The states are `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review` and `merge`.
+- `next`: `env -u FORCE_COLOR -u GH_FORCE_TTY pnpm nx run tools-pick:run --output-style=static --args="--worker <agent id> --model <model id>"` It prints at most 5 lines, best first: `#<n> <state> <priority> <pr> <title>`. One line says when no item is free. The `env -u` part keeps the output of `gh` on one line for each item. To take only some states, add `--states <state>,<state>`. The states are `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review` and `merge`.
 
 </actions>
