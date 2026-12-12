@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H13, 2026-12-04; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # Effect deviations table (QG-15 Effect parity by default)
 
@@ -15,6 +15,7 @@ Version 30 Nov 2026 (pass 4). Created from the arc42 review part 2 (`phase3/VOIC
 - Effect behaviour is described in our own words from the reference clone and the behaviour spec (phase 2, 2,152 statements). No Effect text is copied (C-05, ST-46).
 
 Column meanings:
+
 - **Kind:**
   - **syntax**: same behaviour, different spelling;
   - **behaviour**: the observable result differs;
@@ -135,12 +136,14 @@ Closed 1 Dec (DL-86): our error shape differs, so DV-41 is added below.
 DV-47 to DV-50 (the late decisions of 1 Dec, DL-132, DL-134, DL-135) are in "Effect deviations table part 2 (DV-47 to DV-50)" (Drive id in G0 Index); this doc stays under the 30 kB target (DL-64).
 
 Not a deviation row, checked on purpose:
+
 - **Circuit breaker (DL-73):** Effect's keyed breaker has no default trip policy or open duration (the caller states both); it rejects with a typed error by default, counts every failure including defects, ignores interruption and emits no spans. Whether our named default constants differ from that is open (Q-CB-02); a row is added only if they do. The migration writes Effect's options out either way (SP-20).
 - **Late rejection of abandoned work (DL-76):** Effect ignores a settlement that arrives after interruption; so do we (swallowed by default, like `Promise.race`). Our extra span event and development warning are diagnostics, not a behaviour change.
 
 ## 2. Matched by design (no deviation)
 
 These are listed so that an audit sees parity was checked, not assumed:
+
 - the flat result list (DV-02, Effect v4);
 - scope exit abort (DV-05, apart from the explicit-statement rule);
 - retry counts and no default wait (DV-15);
@@ -163,6 +166,7 @@ The table counts the lines that still carry the old meaning. The counts are line
 | DL-28 abort default (word "join"; includes unrelated uses) | `join` | 217 | 84 | 276 | 60 | 161 | 51 |
 
 Other artefacts to update in the propagation pass:
+
 - **Behaviour spec:** the 14 statements re-based to join in the final pass (reason "Q-API-core-04 join") go back to abort. The statements about defects propagating as thrown errors are re-based to the `defect` kind (DL-27).
 - **API specs:**
   - `core.md` / `core.d.ts`: remove `runOrThrow` and `fromPromise`; `scope` options `{ onExit: 'abort' | 'join' }`; `run` never rejects.
@@ -192,12 +196,10 @@ Three earlier defaults now conflict with QG-15. Each is a real choice between pa
    - Option (a): keep the platform meaning and live with a same-name surprise.
    - Option (b): make `race` mean first success, like Effect, which then differs from `Promise.race`.
    - Option (c): drop the name `race` and keep only `any` (first success) and `firstSettled` (first to settle).
-
    Recommendation: **(c)**, because a name that means two things in the two worlds the user comes from fails both QG-12 and QG-15.
 3. **DV-14 airlock transient retry on by default:**
    - Option (a): keep it, with the transient list always written visibly.
    - Option (b): off by default, like Effect.
-
    Recommendation: **(a)**. The retry happens only for errors the airlock author listed by name, so it is not a hidden default, and the CLI-generated airlocks from migration start with an empty list (Effect behaviour kept).
 
 ## Best practices and caveats (to discuss)

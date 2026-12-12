@@ -1,0 +1,37 @@
+# Reject a model decision
+
+<when>
+
+- The person rejected a model decision.
+
+</when>
+
+<do>
+
+- Post the "rejected by a person" marker on the decision issue, with the reason and the decision of the person.
+- File a new issue for the change that the rejection needs.
+- Move each open item that used the decision back to plan. Name the new issue on it.
+- Close the decision issue as rejected. Keep the picks in it.
+
+</do>
+
+<do-not>
+
+- Do not delete the rejected pick.
+- Do not undo merged work yourself. The new issue carries that work.
+
+</do-not>
+
+<then>
+
+- Next: `ai-sdlc/responsibilities/waiting-on-a-person/record-a-decision-in-the-log.md`.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/decisions/model-decisions.md`
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/tracker/labels.md`
+
+</knowledge>

@@ -19,7 +19,7 @@ export const STATE_SUCCESS = 'success';
 export const STATE_NONE = 'none';
 export const LINE_PREFIX = 'queue-verdict:';
 export const REVIEWER_FIX =
-  'Fix: the code reviewer sets review/verdict success after VERDICT: APPROVED (docs/process.md row P04); queue the pull request after that.';
+  'Fix: the code reviewer sets review/verdict success after VERDICT: APPROVED (ai-sdlc/responsibilities/code-review/set-the-verdict-status.md); queue the pull request after that.';
 
 export interface QueueEnvironment {
   readonly repository: string;

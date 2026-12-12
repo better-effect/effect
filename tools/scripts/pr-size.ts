@@ -122,7 +122,7 @@ export const evaluate = ({ added, repository, pr, exceptions }: VerdictInput): V
       code: EXIT_VIOLATION,
       lines: [
         ...notice,
-        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (docs/process.md row I07) or ask the owner for an entry in tools/scripts/size-exceptions.ts`,
+        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md) or ask the owner for an entry in tools/scripts/size-exceptions.ts`,
       ],
     };
   }
