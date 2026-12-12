@@ -2,8 +2,9 @@
 
 - The session tool is T3 Code.
 - A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
-- Each slot has one thread and one scheduled task. A person creates both at the cutover and adds their references to the line.
-- The brief of a slot: "You are worker <agent id>, model <model id>. Read AGENTS.md. Work unattended."
+- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread and starts a fresh session each time. Their ids live only in the session tool, never in the repository.
+- The main clone is not updated by itself. So each prompt starts with `git fetch origin && git checkout --detach origin/main`.
+- The brief of a worker: "First run: git fetch origin && git checkout --detach origin/main. Then: you are worker <agent id>, model <model id>. Read AGENTS.md again from the disk. Work unattended."
 
 The slots:
 
@@ -12,9 +13,10 @@ The slots:
 - `worker-3`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
 - `worker-4`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
 - `worker-5`: model `grok-4.6`, vendor xAI, provider Grok, every 5 minutes.
-- `worker-6`: model `opencode-go/deepseek-v4.1-flash`, vendor DeepSeek, provider OpenCode, every 5 minutes.
-- `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: "Read AGENTS.md. Run a sweep."
-- `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, once a day. Its prompt: "Read AGENTS.md. Heal the process."
+- `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
+- `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, daily at 06:00. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
+
+- The provider OpenCode cannot bind a scheduled task to its thread. So the team has no DeepSeek slot yet.
 
 <actions>
 
