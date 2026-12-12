@@ -201,7 +201,7 @@ describe('lint:api/no-enum', () => {
     () => {
       const findings = check(
         demoRoot(
-          "export declare enum EMode { E = 'e' }",
+          "declare enum EMode { E = 'e' }",
           '/** @mirrors keyv */',
           'export interface Tagged { mode: EMode }',
           'export interface Untagged { mode: EMode }',
