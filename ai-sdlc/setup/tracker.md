@@ -27,6 +27,7 @@
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
+- `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
