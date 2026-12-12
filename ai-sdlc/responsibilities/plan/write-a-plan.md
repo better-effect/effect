@@ -1,0 +1,42 @@
+# Write a plan
+
+<when>
+
+- You hold the claim on an issue in the plan state.
+
+</when>
+
+<do>
+
+- Read the issue and its epic.
+- Read each architecture section that the issue names.
+- Read the code that the change touches.
+- Fill every section of the plan in the issue body.
+- For each new public name, say in one line why an agent reads it correctly.
+- Plan a break of existing callers as a break. Add no shim.
+
+</do>
+
+<do-not>
+
+- Do not edit the spec mirror.
+- Do not decide a missing decision yourself. Ask a question.
+- Do not leave a template placeholder.
+
+</do-not>
+
+<then>
+
+- Next: `ai-sdlc/responsibilities/plan/list-the-files.md`.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/planning/plan-sections.md`
+- `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
+- `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
+- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/common-knowledge/tracker/templates.md`
+
+</knowledge>

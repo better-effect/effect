@@ -20,6 +20,8 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'lint-api-casing-names.ts',
   'lint-api-casing-spelling.ts',
   'lint-api-model.ts',
+  'lint-api-no-bare-unknown.ts',
+  'lint-api-no-enum.ts',
   'lint-api-signals.ts',
   'lint-api-signals-sites.ts',
   'lint-api-symbols.ts',
@@ -35,8 +37,6 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'lint-api/no-negative-option.ts',
   'lint-api/signal-in-options.ts',
   'lint-api/sync-twin-naming.ts',
-  'airlocks/casing-allow-io.ts',
-  'airlocks/lint-api-typescript.ts',
 ]);
 const PUBLIC_VALUES: readonly string[] = Object.freeze([
   'API_RULES',

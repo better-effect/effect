@@ -3,6 +3,7 @@
   "compileOnSave": false,
   "files": [],
   "references": [
+    { "path": "./apps/website" },
     { "path": "./packages/cache" },
     { "path": "./packages/cli" },
     { "path": "./packages/core" },
@@ -21,6 +22,7 @@
     { "path": "./packages/tools/global-changes" },
     { "path": "./packages/tools/lint-api" },
     { "path": "./packages/tools/lint-parity" },
+    { "path": "./packages/tools/process-docs" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },
     { "path": "./tools" }

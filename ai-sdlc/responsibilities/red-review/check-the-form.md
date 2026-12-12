@@ -1,0 +1,38 @@
+# Check the form of the tests
+
+<when>
+
+- You review tests.
+
+</when>
+
+<do>
+
+- Check that each behaviour has one case with a title in plain words.
+- Report a header comment, a feature file, or a comment that the code rules do not allow. It is a critical finding.
+- Check that each stub has the planned signature and no logic.
+- Check that only files from the test list of the plan changed. Run the test-scope check.
+- A one-line addition that the check passes still needs its convention named in the hand-off.
+
+</do>
+
+<do-not>
+
+- Do not report a declaration or a stub in a listed source file. Report real logic.
+
+</do-not>
+
+<then>
+
+- Next: `ai-sdlc/responsibilities/red-review/check-the-rules.md`.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
+- `ai-sdlc/common-knowledge/pipeline/red-scope.md`
+- `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
+
+</knowledge>

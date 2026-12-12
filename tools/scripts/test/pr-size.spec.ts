@@ -50,7 +50,7 @@ describe('[pr-size] added lines', () => {
     const outcome = run(added(2001));
 
     expect(outcome.output).toContain(
-      'pr-size: 2001 added lines is above the limit of 2000; split the PR (docs/process.md row I07) or ask the owner for an entry in tools/scripts/size-exceptions.ts',
+      'pr-size: 2001 added lines is above the limit of 2000; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md) or ask the owner for an entry in tools/scripts/size-exceptions.ts',
     );
     expect(outcome.status, outcome.output).toBe(1);
   });
