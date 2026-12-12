@@ -192,4 +192,10 @@ describe('[process-doc] the process documents', () => {
       'untagged-actions': [`${FACT} names an action without the tag`],
     });
   });
+
+  it('[PD-16] a key that a file holds twice is reported', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- \`queue\`: Queue it again.\n` }),
+    ).toStrictEqual({ keys: [`${FACT} has the key queue twice`] });
+  });
 });

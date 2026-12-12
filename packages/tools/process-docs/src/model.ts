@@ -243,6 +243,17 @@ function unknownFacts(docs: ProcessDocs): readonly string[] {
   );
 }
 
+function duplicateKeys(docs: ProcessDocs): readonly string[] {
+  return liveFiles(docs).flatMap((file) => {
+    const keys = [...textOf(docs, file).matchAll(/^- `([a-z0-9-]+)`: /gmu)].map(
+      ([, key = '']) => key,
+    );
+    return [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))].map(
+      (key) => `${file} has the key ${key} twice`,
+    );
+  });
+}
+
 export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
   const links = allLinks(docs);
   const reached = reachedFrom(AGENTS, links);
@@ -315,6 +326,7 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .map((file) => `${file} holds a command`),
     ),
     check('actions', 'every named action is defined in a setup file', unknownActions(docs)),
+    check('keys', 'a key is unique in its file', duplicateKeys(docs)),
     check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs)),
     check(
       'untagged-actions',
