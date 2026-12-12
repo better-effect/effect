@@ -15,5 +15,8 @@ const siteOf = (diagnostic: TsDiagnostic): string =>
 
 export const remainingSites = (result: RepairResult): readonly string[] =>
   result.remaining
-    .toSorted((left, right) => left.file.localeCompare(right.file) || left.line - right.line)
+    .toSorted((left, right) => {
+      const fileOrder = left.file.localeCompare(right.file);
+      return fileOrder !== 0 ? fileOrder : left.line - right.line;
+    })
     .map(siteOf);

@@ -109,6 +109,24 @@ const ROWS: readonly HostRow[] = [
     },
   },
   {
+    id: 'LH-19',
+    file: 'strict-boolean-string.ts',
+    title: 'a string used as a condition is reported by eslint',
+    rules: { eslint: '@typescript-eslint/strict-boolean-expressions' },
+  },
+  {
+    id: 'LH-20',
+    file: 'strict-boolean-nullable.ts',
+    title: 'a nullable boolean used as a condition is reported by eslint',
+    rules: { eslint: '@typescript-eslint/strict-boolean-expressions' },
+  },
+  {
+    id: 'LH-21',
+    file: 'strict-boolean-number.ts',
+    title: 'a number used as a condition is reported by eslint',
+    rules: { eslint: '@typescript-eslint/strict-boolean-expressions' },
+  },
+  {
     id: 'LH-1802-01',
     file: 'index-of-check.ts',
     title: 'indexOf used to check for a value is reported by eslint',

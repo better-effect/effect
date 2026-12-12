@@ -132,7 +132,11 @@ async function printed(
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
   return (result.notes ?? [])
     .filter((note) => note.rule === rule)
-    .toSorted((a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0));
+    .toSorted((a, b) => {
+      const nameResult = a.file.localeCompare(b.file);
+      const lineDelta = (a.line ?? 0) - (b.line ?? 0);
+      return nameResult !== 0 ? nameResult : lineDelta;
+    });
 }
 
 function placesOf(notes: readonly CheckFinding[]): readonly string[] {
