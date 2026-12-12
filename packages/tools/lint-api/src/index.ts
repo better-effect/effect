@@ -45,28 +45,40 @@ import type {
   syncTwinNaming as SyncTwinNaming,
 } from '../../../../tools/scripts/lint-api/sync-twin-naming.ts';
 
-export const API_RULES: typeof ApiRules = [];
+export const API_RULES: typeof ApiRules = Object.freeze([]);
 export const CASING_ALLOW_FILE = '';
 export const SOURCE_CONDITION = '';
-export const UNKNOWN_ROLE_NAMES: typeof UnknownRoleNames = [];
+export const UNKNOWN_ROLE_NAMES: typeof UnknownRoleNames = Object.freeze([]);
 export const bareUnknownParameterMessage: typeof BareUnknownParameterMessage = notImplemented;
 export const bareUnknownReturnMessage = '';
-export const booleanIsPrefix: typeof BooleanIsPrefix = { id: '', check: notImplemented };
+export const booleanIsPrefix: typeof BooleanIsPrefix = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
 export const booleanProperties: typeof BooleanProperties = notImplemented;
-export const bytesAreUint8Array: typeof BytesAreUint8Array = { id: '', check: notImplemented };
-export const callbackSignalLast: typeof CallbackSignalLast = { id: '', check: notImplemented };
-export const casing: typeof Casing = { id: '', check: notImplemented };
+export const bytesAreUint8Array: typeof BytesAreUint8Array = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
+export const callbackSignalLast: typeof CallbackSignalLast = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
+export const casing: typeof Casing = Object.freeze({ id: '', check: notImplemented });
 export const checkCasing: typeof CheckCasing = notImplemented;
 export const checkRepository: typeof CheckRepository = notImplemented;
 export const createReusableSources: typeof CreateReusableSources = notImplemented;
-export const factoryNaming: typeof FactoryNaming = { id: '', check: notImplemented };
+export const factoryNaming: typeof FactoryNaming = Object.freeze({ id: '', check: notImplemented });
 export const formatFinding: typeof FormatFinding = notImplemented;
 export const isTypeOnly: typeof IsTypeOnly = notImplemented;
 export const mirroredDeclarations: typeof MirroredDeclarations = notImplemented;
-export const mirrorsTag: typeof MirrorsTag = { id: '', check: notImplemented };
-export const noBareUnknown: typeof NoBareUnknown = { id: '', check: notImplemented };
-export const noEnum: typeof NoEnum = { id: '', check: notImplemented };
-export const noNegativeOption: typeof NoNegativeOption = { id: '', check: notImplemented };
+export const mirrorsTag: typeof MirrorsTag = Object.freeze({ id: '', check: notImplemented });
+export const noBareUnknown: typeof NoBareUnknown = Object.freeze({ id: '', check: notImplemented });
+export const noEnum: typeof NoEnum = Object.freeze({ id: '', check: notImplemented });
+export const noNegativeOption: typeof NoNegativeOption = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
 export const optionMembers: typeof OptionMembers = notImplemented;
 export const outputRoots: typeof OutputRoots = notImplemented;
 export const publicCallables: typeof PublicCallables = notImplemented;
@@ -75,8 +87,14 @@ export const publicNames: typeof PublicNames = notImplemented;
 export const publicSignatureSites: typeof PublicSignatureSites = notImplemented;
 export const readExceptions: typeof ReadExceptions = notImplemented;
 export const readPublicApi: typeof ReadPublicApi = notImplemented;
-export const signalInOptions: typeof SignalInOptions = { id: '', check: notImplemented };
-export const syncTwinNaming: typeof SyncTwinNaming = { id: '', check: notImplemented };
+export const signalInOptions: typeof SignalInOptions = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
+export const syncTwinNaming: typeof SyncTwinNaming = Object.freeze({
+  id: '',
+  check: notImplemented,
+});
 
 export type { CasingException } from '../../../../tools/scripts/lint-api-casing-allow.ts';
 export type {
