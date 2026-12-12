@@ -9,6 +9,7 @@
 <do>
 
 - Answer each finding in a comment: done, or a 5W1H counter-proposal.
+- When a separate prerequisite change blocks the plan, file a prerequisite issue, add it to this issue's `Depends on` line, and give the prerequisite its own plan and PLAN READY marker.
 - Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker.
 - Measure each line anchor of the plan again on the newest main branch. Main can move between rounds. Fix each anchor that moved.
 - For a code measurement, use a detached scratch worktree on `origin/main`, install and build there, run the needed gates, then remove the worktree without pushing it.

@@ -13,6 +13,8 @@
 - `read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments`
 - `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
+- `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
+- `link-pr`: use the session tool's `link_pull_request` action with the PR URL after opening or taking over the PR.
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
