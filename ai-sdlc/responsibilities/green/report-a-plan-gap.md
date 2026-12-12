@@ -25,7 +25,7 @@
 <then>
 
 - Next state: plan. The plan is amended and reviewed again. The tests are frozen again. The work finishes on the same PR.
-- Go back to your task.
+- Skip the rest of the list that sent you.
 
 </then>
 

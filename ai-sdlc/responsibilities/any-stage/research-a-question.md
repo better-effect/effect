@@ -16,7 +16,7 @@
 
 <then>
 
-- Next: the agent that asked continues.
+- Give the answer to the agent that asked.
 - Go back to your task.
 
 </then>
@@ -26,6 +26,6 @@
 - `ai-sdlc/common-knowledge/states/in-any-state.md`
 - `ai-sdlc/common-knowledge/questions/self-settle-first.md`
 - `ai-sdlc/common-knowledge/questions/follow-up-work.md`
-- `ai-sdlc/common-knowledge/claiming/claiming.md`
+- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 
 </knowledge>

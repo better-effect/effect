@@ -29,7 +29,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/green/replace-the-stubs.md`.
+- Next: `ai-sdlc/tasks/check-a-change-in-green.md`.
 
 </then>
 

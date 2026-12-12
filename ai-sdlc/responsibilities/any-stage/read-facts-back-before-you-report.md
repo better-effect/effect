@@ -21,7 +21,6 @@
 
 <then>
 
-- Next: report.
 - Go back to your task.
 
 </then>

@@ -27,6 +27,7 @@
 <then>
 
 - The claim is still yours: go back to your task.
+- The tracker refuses your write: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
 - Another agent took the item over: go back to your task. Start its list again.
 
 </then>

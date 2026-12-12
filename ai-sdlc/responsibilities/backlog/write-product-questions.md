@@ -14,7 +14,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/decide/decide-product-requirements.md`.
+- Next: `ai-sdlc/responsibilities/any-stage/ask-a-question.md`.
 
 </then>
 

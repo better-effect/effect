@@ -20,8 +20,10 @@
 16. `ai-sdlc/responsibilities/backlog/close-a-not-needed-issue.md`
 17. `ai-sdlc/responsibilities/any-stage/file-a-promised-follow-up.md`
 18. `ai-sdlc/responsibilities/any-stage/catch-a-missed-escalation.md`
-19. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
-20. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
-21. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+19. `ai-sdlc/responsibilities/work/handle-a-refused-write.md`
+20. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
+21. `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
+22. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
+23. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
 
 </steps>

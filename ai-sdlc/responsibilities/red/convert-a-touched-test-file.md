@@ -2,12 +2,13 @@
 
 <when>
 
-- The plan marks a test file that you touch for conversion.
+- You wrote the failing tests.
 
 </when>
 
 <do>
 
+- This file is for a test file that you touch and that the plan marks for conversion. When there is none: do nothing here.
 - Convert the whole file in the test commit.
 - In a dogfood child: run our own tools first.
 
@@ -15,7 +16,7 @@
 
 <then>
 
-- Next: continue with `ai-sdlc/responsibilities/red/write-failing-tests.md`.
+- Next: `ai-sdlc/responsibilities/red/add-the-stubs.md`.
 
 </then>
 

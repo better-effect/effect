@@ -19,7 +19,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/code-review/check-the-test-integrity.md`.
+- Next: `ai-sdlc/tasks/check-the-special-parts-of-a-pr.md`.
 
 </then>
 

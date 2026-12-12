@@ -22,7 +22,6 @@
 
 <then>
 
-- Continue the responsibility that you held.
 - Go back to your task.
 
 </then>

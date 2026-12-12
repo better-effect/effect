@@ -29,7 +29,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/red/add-the-stubs.md`.
+- Next: `ai-sdlc/responsibilities/red/convert-a-touched-test-file.md`.
 
 </then>
 

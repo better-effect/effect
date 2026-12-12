@@ -18,7 +18,7 @@
 <then>
 
 - Next state: plan. This wins over the normal plan gap.
-- Go back to your task.
+- Skip the rest of the list that sent you.
 
 </then>
 

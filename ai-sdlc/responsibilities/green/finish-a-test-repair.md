@@ -15,7 +15,8 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/green/hand-off-an-implementation.md`.
+- The repair cannot be pushed only because of conflicts in implementation files, or the issue is a system change: `ai-sdlc/responsibilities/green/carry-a-test-repair.md`.
+- Otherwise: `ai-sdlc/responsibilities/green/hand-off-an-implementation.md`.
 
 </then>
 

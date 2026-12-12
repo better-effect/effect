@@ -15,7 +15,7 @@
 
 <then>
 
-- Next: continue with `ai-sdlc/responsibilities/code-review/check-the-mechanics.md`.
+- Go back to your task.
 
 </then>
 

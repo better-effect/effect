@@ -16,6 +16,8 @@ Take the first line that is true. Read only the file that it names.
 - When the prompt asks you to heal the process, or to look for patterns, deadlocks or items in an unknown state: read `ai-sdlc/tasks/heal-the-process.md`.
 - When the prompt asks you to validate the process: read `ai-sdlc/tasks/validate-the-process.md`.
 - When the prompt asks for a change to this file or to a file under `ai-sdlc/`: read `ai-sdlc/tasks/maintain-the-process-docs.md`.
+- When the prompt reports a bug or asks for a change to the product: read `ai-sdlc/tasks/record-a-request.md`.
+- When the prompt asks one question about the code or the docs: read `ai-sdlc/tasks/research-a-question.md`.
 - When the prompt names an issue or a PR: read `ai-sdlc/tasks/work-a-named-item.md`.
 - Otherwise: read `ai-sdlc/tasks/plan-a-task-for-an-unknown-request.md`.
 

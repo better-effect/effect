@@ -16,7 +16,7 @@
 
 <then>
 
-- Next: continue with `ai-sdlc/responsibilities/green/implement-a-change.md`.
+- Go back to your task.
 
 </then>
 

@@ -14,8 +14,8 @@
 
 <then>
 
-- Next: the responsibility that you named.
-- Go back to your task.
+- The request needs a product decision before it can be planned: `ai-sdlc/responsibilities/backlog/analyse-the-gap.md`.
+- Otherwise: go back to your task.
 
 </then>
 

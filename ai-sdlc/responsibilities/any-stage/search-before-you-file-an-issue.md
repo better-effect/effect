@@ -15,7 +15,6 @@
 
 <then>
 
-- Next: file the issue, or continue.
 - Go back to your task.
 
 </then>
