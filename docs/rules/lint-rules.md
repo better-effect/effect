@@ -630,7 +630,9 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost
   - Fix: Put `await` in front of it
 - The result of `use`, `fail`, `settle` or `run` is dropped, or an op is built and never run, so its failure is lost
-  - Fix: Put `await` in front of it
+  - Fix: Put `await` in front of it; in a callback that returns `void`, run each op with `await use(<op>)` in a `for...of` loop
+- This op is returned, not run, so the outer op ends ok with an op that nobody runs
+  - Fix: Write `return await use(<op>)`; an op body that hands out an op on purpose disables this rule with a reason
 - A promise chain on the result of `use` is dropped, and its `.then`, `.catch` or `.finally` handler can swallow a defect
   - Fix: Await `use(<op>)` on its own and use its value after that; read a typed failure with `settle`, and let a defect reach the caller
 - This op is built but never run
