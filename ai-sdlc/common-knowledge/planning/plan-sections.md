@@ -9,4 +9,5 @@
 - Code review: the riskiest part of this issue.
 - Dependencies: `Depends on` and `Blocks` with issue numbers, and the spec and decision ids.
 - A system change: the gate that its tests break.
+- Name a process rule by its file under `ai-sdlc/`. Old ids, such as a row of the process PR, a section of `AGENTS.md` or `docs/process.md`, no longer lead anywhere.
 - A finished plan has no template placeholder left.
