@@ -1,13 +1,6 @@
 import type { Fixer, Node } from '@oxlint/plugins';
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import type {
-  Expression,
-  Node as TsNode,
-  SubstitutionType,
-  Symbol as TsSymbol,
-  Type,
-  TypeChecker,
-} from 'typescript';
+import type { Expression, Node as TsNode, Symbol as TsSymbol, Type, TypeChecker } from 'typescript';
 import { asNode, asRecord, droppedValues, isRecord, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { droppedCallOf } from '../kit/call-shapes.ts';
@@ -16,6 +9,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
+import { aliasTargetOf, isTypeParameterType, substitutionBaseOf } from '../kit/type-flags.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   contextAccessOf,
@@ -31,20 +25,12 @@ import { floatingOwnedValue } from '../kit/owned-chain.ts';
 
 const OP_RETURNING: ReadonlySet<string> = new Set(['settle', 'asResult']);
 
-const FLAG_TYPE_PARAMETER = 262144;
-const FLAG_SUBSTITUTION = 33554432;
-const FLAG_ALIAS = 2097152;
-const FLAG_VOID = 16384;
-
 const MAX_OP_UNWRAP_DEPTH = 4;
 
 const CORE_MODULE = '@better-effect/core';
 const OP_TYPE = 'Op';
 
 type CoreOpCache = WeakMap<object, ReadonlySet<TsSymbol>>;
-
-const isSubstitutionType = (type: Type): type is SubstitutionType =>
-  (type.flags & FLAG_SUBSTITUTION) !== 0;
 
 const isExpressionNode = (node: TsNode): node is Expression =>
   'body' in node && 'parameters' in node;
@@ -56,14 +42,15 @@ function returnsVoid(checker: TypeChecker, fn: TsNode): boolean {
   const signatures = checker.getNonNullableType(contextual).getCallSignatures();
   return (
     signatures.length > 0 &&
-    signatures.every((signature) => (signature.getReturnType().flags & FLAG_VOID) !== 0)
+    signatures.every((signature) => checker.typeToString(signature.getReturnType()) === 'void')
   );
 }
 
 function wrappedTypes(checker: TypeChecker, type: Type): readonly Type[] | undefined {
-  if (isSubstitutionType(type)) return [type.baseType];
+  const base = substitutionBaseOf(type);
+  if (base !== undefined) return [base];
   if (type.isIntersection()) return type.types;
-  if ((type.flags & FLAG_TYPE_PARAMETER) === 0) return undefined;
+  if (!isTypeParameterType(type)) return undefined;
   const constraint = checker.getBaseConstraintOfType(type);
   return constraint === undefined || constraint === type ? [] : [constraint];
 }
@@ -94,8 +81,8 @@ function opExportOf(checker: TypeChecker, specifier: TsNode): readonly TsSymbol[
   if (core === undefined) return [];
   const exported = checker.getExportsOfModule(core).find((symbol) => symbol.getName() === OP_TYPE);
   if (exported === undefined) return [];
-  const aliased = (exported.flags & FLAG_ALIAS) !== 0;
-  return aliased ? [exported, checker.getAliasedSymbol(exported)] : [exported];
+  const target = aliasTargetOf(checker, exported);
+  return target === undefined ? [exported] : [exported, target];
 }
 
 function findCoreOps({ program, checker }: TypedServices): ReadonlySet<TsSymbol> {
