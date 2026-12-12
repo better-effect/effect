@@ -4,7 +4,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { noTracedSingleOpRule } from '../../src/rules/no-traced-single-op.ts';
 
-const NAME = 'no-traced-single-op';
 const SAMPLE_FILE = 'src/checkout.ts';
 const HELPER = "import { withSpan } from '@better-effect/opentelemetry';";
 const CORE = "import { all, op, scope, timeout } from '@better-effect/core';";
@@ -274,4 +273,9 @@ const invalid: InvalidCase[] = [
   ),
 ];
 
-runRuleCases(NAME, noTracedSingleOpRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'no-traced-single-op',
+  noTracedSingleOpRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
