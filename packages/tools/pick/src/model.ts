@@ -211,10 +211,10 @@ export function candidates(board: Board, worker: Worker): readonly Candidate[] {
 }
 
 export function byPickOrder(left: Candidate, right: Candidate): number {
-  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
-  if (withPull !== 0) return withPull;
   const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
   if (priority !== 0) return priority;
+  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
+  if (withPull !== 0) return withPull;
   if (left.dependents !== right.dependents) return right.dependents - left.dependents;
   return left.issue.createdAt.localeCompare(right.issue.createdAt);
 }

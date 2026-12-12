@@ -76,7 +76,7 @@ const numbers = (picked: readonly { number: number }[]): readonly number[] =>
   picked.map((item) => item.number);
 
 describe('pick', () => {
-  it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', () => {
+  it('[PK-01] lists by priority first, then an issue with an open PR before one without, then the oldest', () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P2'], '', '2026-11-01'),
       issue(2, ['stage:plan', 'priority:P0'], '', '2026-12-05'),
@@ -84,7 +84,7 @@ describe('pick', () => {
       issue(4, ['stage:plan', 'priority:P0'], '', '2026-12-01'),
     ];
     expect(numbers(choose(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
-      3, 4, 2, 1,
+      4, 2, 1, 3,
     ]);
   });
 
@@ -252,5 +252,13 @@ describe('pick', () => {
     const picked = choose(board(issues, [], ['claim/plan-2']), LUNA, details(comments));
     expect(numbers(picked)).toStrictEqual([2, 1]);
     expect(picked[0]?.hint).toBe(OWN_HINT);
+  });
+  it('[PK-11] puts a hotfix issue before a P0 PR, and a PR before an issue of the same priority', () => {
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P0'], '', '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P0'], '', '2026-12-01'),
+      issue(3, ['stage:plan', 'priority:hotfix'], '', '2026-12-10'),
+    ];
+    expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([3, 2, 1]);
   });
 });
