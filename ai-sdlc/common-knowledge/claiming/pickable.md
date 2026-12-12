@@ -10,7 +10,7 @@
 
 The order is the same for every agent:
 
-- First the issues with an open PR. Then the issues without one.
-- Inside each group: by priority, from hotfix through P0, P1 and P2 to P3. No priority counts as P2.
-- Inside one priority: the "Depends on" order, then the oldest.
+- First by priority, from hotfix through P0, P1 and P2 to P3. No priority counts as P2.
+- Inside one priority: first the issues with an open PR, then the issues without one.
+- Then the "Depends on" order, then the oldest.
 - Nothing else sorts: not the state, and not who worked on the issue before.
