@@ -8,10 +8,12 @@ import {
   KERNEL,
   LIB,
   SPEC_FILES,
+  SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
   TOOL_SCRIPTS,
+  TOOLS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
@@ -39,6 +41,7 @@ export interface BorrowedRow {
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
+const FILE_WIDE_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOLS]);
 const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowString: false,
   allowNumber: false,
@@ -327,6 +330,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
+    plain('unicorn/no-abusive-eslint-disable', OXLINT),
+    { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {
