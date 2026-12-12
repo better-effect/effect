@@ -230,6 +230,7 @@
         "{projectRoot}/scripts/test/jscpd-gate*",
         "{projectRoot}/scripts/test/process-doc*",
         "{projectRoot}/scripts/test/process-trace*",
+        "{projectRoot}/scripts/test/pick*",
         "{projectRoot}/scripts/test/preflight-model*",
         "{projectRoot}/scripts/test/tools-test-groups*",
         "{projectRoot}/scripts/test/tools-test-shards*",
@@ -240,7 +241,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },

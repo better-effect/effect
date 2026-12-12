@@ -5,7 +5,7 @@
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
-- `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.
@@ -51,7 +51,6 @@
 - `naming-handled-none`: `NAMING-HANDLED follow-up=none`.
 - `trace`: `TRACE worker=<agent id> model=<model id> off-path=<n> tokens=<n or unknown> cost=<USD or unknown>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
 - `polish`: `POLISH until=<UTC time of the newest trace read>`, then one line for each fix: `<file>: <what was missing> (<link of the trace note>)`.
-- `idle`: `IDLE since <UTC time>`.
 - `sweep-note-end`: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
 - `team-idle`: `TEAM IDLE <UTC>: <n> questions waiting`.

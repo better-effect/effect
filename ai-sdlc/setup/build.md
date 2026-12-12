@@ -10,6 +10,7 @@
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint`
 - `test-project`: `pnpm nx test <project>`
 - `test-one-file`: `pnpm nx test core -- test/op.spec.ts`
+- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate.
 - `affected`: `pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main`
 - `repository-gates`: `pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools` The clean-room target must print "0 shared lines".
 - `full-check`: `STUBS=error pnpm check`
@@ -21,6 +22,7 @@
 - `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0.
 - `api-map`: `pnpm nx run tools:api-map`
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
+- `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
 - `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static` It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.

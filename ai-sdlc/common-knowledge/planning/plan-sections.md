@@ -8,4 +8,5 @@
 - A deviation states its reason and its end condition.
 - Code review: the riskiest part of this issue.
 - Dependencies: `Depends on` and `Blocks` with issue numbers, and the spec and decision ids.
+- A system change: the gate that its tests break.
 - A finished plan has no template placeholder left.

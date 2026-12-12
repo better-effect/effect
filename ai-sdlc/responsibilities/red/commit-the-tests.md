@@ -10,7 +10,7 @@
 
 - Commit only the test files and the stubs, with the message form for tests.
 - In a later round, add a new commit.
-- Push.
+- Push. On an issue with the label <fact>tracker.labels:system-change</fact>, push with <action>vcs:push-without-hook</action>.
 
 </do>
 
@@ -31,5 +31,6 @@
 
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
 - `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
+- `ai-sdlc/common-knowledge/pipeline/system-change.md`
 
 </knowledge>

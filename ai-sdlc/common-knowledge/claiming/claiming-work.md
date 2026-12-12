@@ -1,6 +1,7 @@
 # Claiming work
 
 - All agents can share one account of the tracker. So an assignee and a comment are not locks.
+- Your agent id is the id that your brief names, as it is written there. Use it in each marker. Do not add a prefix and do not take one from your memory notes.
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
@@ -11,6 +12,7 @@
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.
 - A <fact>tracker.markers:released</fact> marker that is newer than the <fact>tracker.markers:claim</fact> marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
+- A live claim with your own agent id is from an earlier run of your session, when no process of yours runs in its worktree. Take it over like a claim with a lease in the past, with the reason `stopped`. When a process of yours runs there, another run of you is alive: pick another item.
 - To take over such a claim: read the newest <fact>tracker.markers:claim</fact> marker again. When its lease is still in the past, post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`, delete the claim with <action>tracker:delete-claim</action>, and create your own claim.
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item. When it is not your own claim, your claim ended: stop and push nothing.
 - To release: delete the claim, and post the <fact>tracker.markers:released</fact> marker with the reason `handoff`, `blocked` or `stopped`.
