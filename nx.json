@@ -128,6 +128,9 @@
     "behaviour-coverage": {
       "cache": false
     },
+    "behaviour-owners": {
+      "cache": false
+    },
     "frozen-tests": {
       "cache": false
     },
