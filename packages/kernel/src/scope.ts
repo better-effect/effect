@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- {} is the empty deps default */
 import { panic } from './panic.ts';
 import { endWith } from './internal/combine.ts';
 import type { ObservedEnding } from './internal/combine.ts';
@@ -194,6 +193,7 @@ function isAbandonAfter(value: unknown): value is number {
   return typeof value === 'number' && value > 0;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function scope<A, E = never, R = {}>(
   body: (s: Scope<E, R>) => Promise<A>,
   options?: ScopeOptions,
