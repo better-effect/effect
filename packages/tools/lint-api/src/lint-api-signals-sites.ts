@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isPrivateIdentifier } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 
 export type SiteShape = 'callable' | 'callback';
@@ -79,7 +78,7 @@ export function isOurs(root: string, node: ts.Node): boolean {
 export function isSkipped(node: ts.Node): boolean {
   if (ts.isSetAccessorDeclaration(node) || ts.isClassStaticBlockDeclaration(node)) return true;
   if (!ts.isClassElement(node)) return false;
-  return isHidden(node) || (node.name !== undefined && isPrivateIdentifier(node.name));
+  return isHidden(node) || (node.name !== undefined && ts.isPrivateIdentifier(node.name));
 }
 
 const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== undefined;

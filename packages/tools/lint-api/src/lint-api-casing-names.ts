@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { nameOfDeclaration } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, PublicApi } from './lint-api.ts';
 import type { Casing } from './lint-api-casing-spelling.ts';
@@ -49,7 +48,7 @@ function listedAt(
   named: Omit<PublicName, 'file' | 'line'>,
 ): Listed {
   const source = declaration.getSourceFile();
-  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
   const owner = identity.getSourceFile();
   return {
     key: `${owner.fileName}:${String(identity.getStart(owner))}:${named.name}`,

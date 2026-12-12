@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isPrivateIdentifier, nameOfDeclaration } from '../airlocks/ts-nodes.ts';
 import { exportedOf, ownerTypes } from '../lint-api-exports.ts';
 import { isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
@@ -51,8 +50,8 @@ function propertyDeclaration(program: ts.Program, member: ts.Symbol): ts.Declara
   const declaration = member.declarations?.find((one) => PROPERTY_KINDS.has(one.kind));
   if (declaration === undefined || isHidden(declaration)) return undefined;
   const source = declaration.getSourceFile();
-  const name = nameOfDeclaration(declaration);
-  const hashed = name !== undefined && isPrivateIdentifier(name);
+  const name = ts.getNameOfDeclaration(declaration);
+  const hashed = name !== undefined && ts.isPrivateIdentifier(name);
   const foreign =
     program.isSourceFileDefaultLibrary(source) || source.fileName.includes(DEPENDENCY_SEGMENT);
   return hashed || foreign ? undefined : declaration;
@@ -76,7 +75,7 @@ function nestedOwner(walk: Walk, type: ts.Type): ts.Type | undefined {
 
 function recordOf(walk: Walk, declaration: ts.Declaration, member: string, name: string): Found {
   const source = declaration.getSourceFile();
-  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
   return {
     ...walk.binding,
     name,

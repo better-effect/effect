@@ -36,7 +36,7 @@ const MOVED_FILES: readonly string[] = Object.freeze([
   'lint-api/signal-in-options.ts',
   'lint-api/sync-twin-naming.ts',
   'airlocks/casing-allow-io.ts',
-  'airlocks/ts-nodes.ts',
+  'airlocks/lint-api-typescript.ts',
 ]);
 const PUBLIC_VALUES: readonly string[] = Object.freeze([
   'API_RULES',

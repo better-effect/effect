@@ -1,5 +1,4 @@
 import ts from 'typescript';
-import { isTypeLiteralNode } from './airlocks/ts-nodes.ts';
 import type { ApiEntry, PublicApi } from './lint-api.ts';
 import {
   MAX_RECURSIVE_EXPANSIONS,
@@ -215,7 +214,7 @@ function isContainer(node: ts.Node): node is Container {
 }
 
 function visitContainer(walk: Walk, place: Place, node: Container): void {
-  if (!isTypeLiteralNode(node)) {
+  if (!ts.isTypeLiteralNode(node)) {
     for (const parameter of node.typeParameters ?? []) visit(walk, place, parameter);
     for (const clause of node.heritageClauses ?? []) visit(walk, place, clause);
   }
