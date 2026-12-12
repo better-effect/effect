@@ -151,7 +151,7 @@ describe('module-state-report', () => {
     });
   });
 
-  it('[MR-06] [regression] the rule is on report only', () => {
+  it('[MR-06] [regression] the report is not a check script and no root config file names the rule', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
     expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');
