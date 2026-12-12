@@ -1,4 +1,4 @@
-> Synced from Google Drive (master): D1 (up to DL-469), G0, G1, G2, G3, G4 and G8 on 2026-12-12; the other docs at H13, 2026-12-04; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12 (D1 up to DL-469); the R5 decision list is of H12, 2026-12-01; do not edit here — edit on Drive.
 
 # better-effect architecture docs (mirror of Google Drive)
 

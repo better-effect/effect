@@ -2,8 +2,6 @@
 
 # G8 Platform conventions (QG-14)
 
-Index doc. The full text is split into 3 parts so each fits the voice reader (DL-64). Read the part that holds the section you need; ids below. Source: `phase3/G8-platform-conventions.md`.
-
 Status: draft for review, 29 Nov 2026. Owner of decisions: the user (rows marked CHOICE-FOR-USER). Everything else is adopted per the QG-14 voice decision ("every adopted TAG rule gets an ID and a check; only real choices go to the user").
 
 **Propagation pass, 29 Nov 2026 (evening).** This version carries the evening decisions of D1. New rows PC-111 to PC-116 (§3a): the WinterTC Minimum Common Web API for core (DL-36), Native first (PT-31, DL-34), publishing (DL-37), package names with `@better-effect/kit` and `@better-effect/cli` (DL-30, DL-31), CLI command names, and recipes under the conventions (DL-05, DL-25 note). Violation rows about removed exports (`deferred`, DL-34; `fromPromise`, DL-29) and about packages that depend on a library (DL-05) are marked in place, and §4.8 lists the status of every row that changed. The import of Zephyr R6 "Engineering approaches" is **pending** (DL-40, §3b); nothing of it is imported here. The four choices C1 to C4 are unchanged and still open.
@@ -101,10 +99,6 @@ Section numbers (§) are those of the TAG document. "Analog" means the TAG rule 
 | PC-064 | 12.5 | Factory functions start with `create` (new empty thing) or `from` (built from existing data). | How we name functions that make handles (`channel`, `semaphore`, `lazy`, `keyed`, `memo`). | CHOICE-FOR-USER (C1) | lint:api/factory-naming (new, after the choice) | deviates today: handle factories are bare nouns. The one export that followed `from`, `fromPromise`, was removed on 29 Nov evening (DL-29) |
 | PC-065 | 12.6 | Mark dangerous features, where possible with an `unsafe` prefix. | `unsafe` is reserved for anything that breaks a type guarantee (for example a future unchecked cast). Options that weaken a runtime guarantee carry a word that names the risk (`abandonAfter`, `reveal`) and a lint rule. | adopted-with-deviation (warning word instead of `unsafe` prefix for runtime guarantees) | lint:bound-hard-deadlines (edges only); lint:no-leaked-secret; api-review | ok |
 
-## Best practices and caveats (to discuss)
-
-- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
-
 ## 3. Our own conventions (voice session 29 Nov 2026, G3 CC-08, QS-34)
 
 | ID | Rule (from) | What it means for better-effect | Status | Check | Current compliance of API specs |
@@ -189,10 +183,6 @@ The user decided that the code-level principles apply to a library, each with a 
 | PC-120 | **Doc size rule** for every Google Doc in the Better-effect Drive tree: target 30 kB, hard limit 40 kB of exported text; important content first; long lists in appendix docs; split docs keep an index doc under the original title; non-doc files carry a folder summary doc | DL-64 (30 Nov). The voice reader returns only about the first 40–50 kB of a doc | `phase3/scripts-split/check-doc-size.mjs` in `check-all` (fails above 40 kB, warns above 30 kB); planned `better-effect check --docs` |
 | PC-121 | **Meaningful names:** every argument and parameter has a meaningful name; no single letters (for example `scope(async (group) => …)`). The reviewed short-name list stays as in PC-118 | DL-138 (1 Dec, late). Examples that used single letters (`s.spawn` and others) are rewritten | ESLint core `id-length` (min 2) plus the reviewed short-name list: error in our repository (`internal` preset); for users only in the polish loop (Q-LT-36), never in `recommended` |
 | PC-122 | **String-union options are checked at the call.** An option typed as a union of string literals rejects any other value when the function is called: a `TypeError` defect, as Web APIs do for an unknown enum value. The message names the option, the allowed values and what came in: a string or number shows its value, anything else only its type, and the code never calls `String()` on it. `undefined` means the default. Numbers stay under PC-042 (`RangeError`) | DL-388 (Q302, 7 Dec), #252 | one `[B-id]` case per string option for an unknown value; #252, #1565 and #2410 add the checks |
-
-## Best practices and caveats (to discuss)
-
-- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
 
 ## 4. Violations in current API specs
 
@@ -437,10 +427,6 @@ Nothing is skipped silently. Section headings without rules of their own (§1, �
 - Total: adopted 65 (was 59), adopted-with-deviation 12, not-adopted 0, CHOICE-FOR-USER 4 (C1 to C4), not applicable 34 (Appendix A), merged 7.
 - Violations: 36 entries (V-01 to V-36). Status after the evening review (§4.8): 2 moot, 4 carried to recipe code, 4 partly moot, 4 changed or re-homed, 22 unchanged.
 - Pending: Zephyr R6 import (DL-40, §3b): 0 rows imported.
-
-## Best practices and caveats (to discuss)
-
-- This doc is one part of "G8 Platform conventions (QG-14)", split for the voice reader (DL-64: target 30 kB, hard limit 40 kB). The caveats of the whole document are in its index doc "G8 Platform conventions (QG-14)" (its Drive id is in G0 Index; parts name the index by title since 30 Nov so that an index can be re-uploaded without editing its parts). Source type: own design rule (DL-64).
 
 ## 6. Best practices and caveats (to discuss)
 
