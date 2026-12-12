@@ -163,7 +163,7 @@ Target: better-effect page "Tooling", section "Formatter plugins (upstream: site
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { onBuildFailure: 'keep' })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -228,7 +228,7 @@ Target: better-effect site page "Community and support", section "Module of the 
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { onBuildFailure: 'keep' })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -311,7 +311,7 @@ const shorten = (text: string) =>
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { onBuildFailure: 'keep' })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -414,7 +414,7 @@ Target: better-effect site feature "Search" (static index, no API route). Reason
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { onBuildFailure: 'keep' })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |
@@ -1488,7 +1488,7 @@ Target: better-effect site feature "Social preview images" (build-time). Reason:
 | Upstream API or feature | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
 | HttpRouter.toWebHandler(layer) | out-of-scope | `app.get(path, opRoute((c) => op, { deps: async () => unwrap(await run(wired)), failures: { Tag: 400 } }))` with the Hono recipe (`airlocks/hono.ts`) | assumed helper name, Q-C21-01; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
-| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { retryFailedBuild: false })` from `@better-effect/wire` | B-05, RT-04 |
+| Layer.provide / Layer.provideMerge (route wiring) | package | `const app = wire({ ... }, { onBuildFailure: 'keep' })` from `@better-effect/wire` | B-05, RT-04 |
 | HttpServer.layerServices | not-needed | nothing: the framework already owns the server | DL-05 |
 | process.on('SIGINT', () => dispose()) | platform | `process.once('SIGINT', () => deps[Symbol.asyncDispose]())`, or `runMain` from the process-main recipe (`airlocks/main.ts`) | CC-05 |
 | export const prerender = false (request-time route) | tooling | a static build has no request-time routes; see the page's own replacement |  |

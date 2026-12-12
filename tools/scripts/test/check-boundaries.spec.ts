@@ -55,6 +55,7 @@ const PLUGIN: Proj = {
 };
 
 const KIT: Proj = { name: 'kit', root: 'packages/kit', tags: ['scope:kit', 'type:kit'] };
+const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
 const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
 
 const realRules: unknown[] = [];
@@ -400,5 +401,15 @@ describe('check-boundaries', () => {
     expect(results.map((result) => failureNameOf(result))).toEqual(
       results.map(() => 'BoundaryCheckError'),
     );
+  });
+
+  it('[BD-23] with the shipped rules a library project may not import an app', () => {
+    const violations = violationsOf([CORE, APP], [['core', 'website']]);
+    expect(mentions(violations, 'core -> website')).toBe(true);
+    expect(mentions(violations, 'scope:lib')).toBe(true);
+  });
+
+  it('[BD-24] [regression] with the shipped rules an app may import a library project', () => {
+    expect(violationsOf([CORE, APP], [['website', 'core']])).toStrictEqual([]);
   });
 });

@@ -1,0 +1,44 @@
+# File a model decision
+
+<when>
+
+- You cannot go on without a decision.
+- No decision in the decision log, no agreed model decision and no written rule settles the case.
+
+</when>
+
+<do>
+
+- Check the question against the list of what models never decide.
+- When the question is on that list: stop here. A person decides it.
+- File one decision issue. Give the question, the ranked options, your vendor and the items that wait for it.
+- Put the decision issue in the state "decide".
+- Add the decision issue as a dependency of each item that waits for it.
+- Push your work in progress.
+
+</do>
+
+<do-not>
+
+- Do not pick an option yourself.
+- Do not wait for the picks. Take another item.
+- Do not work around the question.
+
+</do-not>
+
+<then>
+
+- The question is on the list of what models never decide: `ai-sdlc/responsibilities/any-stage/ask-a-question.md`.
+- You filed the decision issue: go back to your task.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
+- `ai-sdlc/common-knowledge/decisions/model-decisions.md`
+- `ai-sdlc/common-knowledge/questions/question-format.md`
+- `ai-sdlc/common-knowledge/places/decision-log.md`
+- `ai-sdlc/common-knowledge/tracker/labels.md`
+
+</knowledge>

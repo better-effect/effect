@@ -29,6 +29,7 @@
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
+      "{workspaceRoot}/ai-sdlc/**/*",
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",
@@ -228,6 +229,8 @@
         "{projectRoot}/scripts/test/nx-inputs*",
         "{projectRoot}/scripts/test/jscpd-gate*",
         "{projectRoot}/scripts/test/process-doc*",
+        "{projectRoot}/scripts/test/process-trace*",
+        "{projectRoot}/scripts/test/pick*",
         "{projectRoot}/scripts/test/preflight-model*",
         "{projectRoot}/scripts/test/tools-test-groups*",
         "{projectRoot}/scripts/test/tools-test-shards*",
@@ -238,7 +241,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },
@@ -329,10 +332,19 @@
     },
     "test-repo-scans": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
+      "inputs": [
+        "toolsBase",
+        "toolsShared",
+        "toolsRepo",
+        "{projectRoot}/scripts/**/*",
+        "{workspaceRoot}/apps/website/package.json",
+        "{workspaceRoot}/apps/website/project.json",
+        "{workspaceRoot}/apps/website/.gitignore",
+        "{projectRoot}/scripts/test/website-project.spec.ts"
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/website-project",
         "cwd": "tools"
       }
     },
@@ -569,6 +581,20 @@
         "command": "nx run tools-banned-words:run"
       }
     },
+    "process-docs": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-process-docs:run"
+      }
+    },
+    "process-trace": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-process-docs:trace --logs={args.logs}"
+      }
+    },
     "no-stubs": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -643,6 +669,7 @@
       }
     },
     "changed-lint": {
+      "dependsOn": [{ "projects": ["website"], "target": "sync" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

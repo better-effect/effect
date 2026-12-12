@@ -116,7 +116,7 @@ const TSCONFIG = JSON.stringify({
     allowImportingTsExtensions: true,
     types: [],
   },
-  include: ['packages/**/*.ts', 'tools/**/*.ts'],
+  include: ['apps/**/*.ts', 'packages/**/*.ts', 'tools/**/*.ts'],
   exclude: ['packages/outside'],
 });
 

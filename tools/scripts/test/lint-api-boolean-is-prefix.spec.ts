@@ -185,7 +185,7 @@ describe('lint:api/boolean-is-prefix', () => {
       const names = booleanProperties(api).map(({ name }) => name);
       expect(names.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
       expect(names).toStrictEqual(
-        expect.arrayContaining(['WireOptions.retryFailedBuild', 'CheckOptions.strict']),
+        expect.arrayContaining(['WireOptions.eager', 'CheckOptions.strict']),
       );
     },
     CHECK_TIMEOUT_MS,

@@ -1,0 +1,9 @@
+# Before every push
+
+the local preflight from `ai-sdlc/common-knowledge/gates/gates.md`: the affected projects and the repository gates, as PR CI runs them. Do not push a branch that fails it. The pre-push hook runs lint and typecheck of the affected projects. Tests run in CI. Never commit or push with `--no-verify` or `HUSKY=0`, and never use <action>vcs:commit-without-hooks</action>. Never change `core.hooksPath` or delete a hook file. A failing hook is a failing gate: fix its cause.
+
+<setup>
+
+- `ai-sdlc/setup/vcs.md`
+
+</setup>

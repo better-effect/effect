@@ -78,7 +78,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         `export async function start(layer: ${MAP}) {`,
-        '  const rt = wire(layer, { retryFailedBuild: false });',
+        "  const rt = wire(layer, { onBuildFailure: 'keep' });",
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),
@@ -98,7 +98,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export async function start() {',
-        '  const rt = wire({ ...a, ...b }, { retryFailedBuild: false });',
+        "  const rt = wire({ ...a, ...b }, { onBuildFailure: 'keep' });",
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),

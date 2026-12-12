@@ -1,0 +1,3 @@
+# Kind
+
+<fact>tracker.labels:epic</fact> groups issues and closes when they all close. <fact>tracker.labels:kind-decision</fact> is an person decision, closed by a person's answer, never by a PR. The naming pass files some of them ("file a naming question"). <fact>tracker.labels:kind-tracking</fact> is a team page or a sync tracking issue.

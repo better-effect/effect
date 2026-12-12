@@ -1,0 +1,8 @@
+# Round number
+
+- The round number of a verdict is the count of the earlier verdicts of the same stage, plus one.
+- A plan gap does not start the count again. An approval does not start it again either: a new plan after an approved round continues the count. A verdict on an older commit counts.
+- When a verdict on the item already holds that number, use the highest round on the item plus one. A round number is never used twice.
+- For RED review, count only the verdicts after the newest <fact>tracker.markers:plan-ready</fact> marker.
+- The round of a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker is the count of the earlier markers of the same kind on the item, plus one. A plan gap does not start this count again.
+- The round in a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker does not change this count.

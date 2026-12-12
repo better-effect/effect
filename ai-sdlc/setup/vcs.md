@@ -1,0 +1,28 @@
+# Setup: version control
+
+- Version control is Git.
+
+<actions>
+
+- `fetch`: `git fetch origin`
+- `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `merge-base`: `git merge-base origin/main HEAD`
+- `merge-main`: `git merge origin/main`
+- `add-worktree`: `git worktree add .worktrees/<name> <branch>`
+- `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
+- `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
+- `push-detached`: `git push origin HEAD:issue-<n>`
+- `remove-worktree`: `git worktree remove <path>`
+- `push-branch`: `git push origin issue-<n>`
+- `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
+- `read-attribute`: `git check-attr linguist-generated -- <path>`
+- `diff-without-whitespace`: `git diff -w`
+- `diff-moved`: `git diff --color-moved`
+- `fetch-clean-room-reference`: `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9`
+- `stash`: `git stash` Forbidden.
+- `reset`: `git reset` Forbidden.
+- `amend`: `git commit --amend` Forbidden.
+- `stage-all`: `git add -A` Forbidden.
+- `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.
+
+</actions>

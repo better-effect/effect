@@ -15,6 +15,6 @@
       "allowProjects": ["test"]
     },
     { "sourceTag": "scope:tooling", "denyTags": ["type:kit"] },
-    { "sourceTag": "scope:lib", "denyTags": ["scope:tooling"] }
+    { "sourceTag": "scope:lib", "denyTags": ["scope:tooling", "scope:app"] }
   ]
 }
