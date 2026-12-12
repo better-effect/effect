@@ -10,7 +10,7 @@
 
 <do>
 
-- Post the <fact>tracker.markers:tests-ready</fact> marker.
+- Post the <fact>tracker.markers:tests-ready</fact> marker. Its round is the count of the earlier tests ready markers on the item, plus one. A red review round between them does not change this count.
 - Move the issue to red review.
 - Release the claim. Keep the work branch.
 
@@ -32,6 +32,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
