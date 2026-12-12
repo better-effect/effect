@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import ts from 'typescript';
 import tseslint from 'typescript-eslint';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { rules } from '../src/rules/index.ts';
 import { rulesOf } from './harness.ts';
 import { isExportDeclaration } from './support/airlocks/source-file.ts';

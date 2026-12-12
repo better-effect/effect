@@ -48,7 +48,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'checkFixMessages',
   'configs',
   'default',
-  'plugin',
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
@@ -177,7 +176,8 @@ describe('lint public entry', () => {
 
   it('[exports] the entry keeps its existing exports', async () => {
     const entry = await loadEntry();
-    expect(entry['plugin']).toBeDefined();
+    expect(entry['default']).toBeDefined();
+    expect(entry['plugin']).toBeUndefined();
     expect(entry['presets']).toBeDefined();
     expect(entry['configs']).toBeDefined();
   });
