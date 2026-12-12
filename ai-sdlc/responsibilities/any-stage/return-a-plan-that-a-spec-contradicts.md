@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "spec changed" marker: the doc, the heading, and why it contradicts.
+- Post the <fact>tracker.markers:spec-changed</fact> marker: the doc, the heading, and why it contradicts.
 - Move the issue back to plan.
 
 </do>

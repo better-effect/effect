@@ -10,7 +10,7 @@
 <do>
 
 - Push a new test commit that repairs the test.
-- Post the "dispute accepted" marker and the "tests ready" marker.
+- Post the <fact>tracker.markers:dispute-accepted</fact> marker and the <fact>tracker.markers:tests-ready</fact> marker.
 - Move the issue to red review.
 
 </do>

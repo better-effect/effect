@@ -12,7 +12,7 @@
 - Read the body of the issue. Do not read its comments yet.
 - Search the decision log and the model decisions for the topic.
 - Pick one option. Give the reason in one short paragraph.
-- Post the "pick" marker. Mark the issue with your vendor.
+- Post the <fact>tracker.markers:pick</fact> marker. Mark the issue with your vendor.
 - Now read the comments.
 
 </do>

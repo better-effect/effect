@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "settled" marker. Name the rule and the step that you take.
+- Post the <fact>tracker.markers:settled</fact> marker. Name the rule and the step that you take.
 - For an agreed model decision: add your item to its list of users.
 - Apply the rule. Continue your work.
 

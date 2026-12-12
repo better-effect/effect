@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "dispute rejected" marker. Name the criterion that requires the test.
+- Post the <fact>tracker.markers:dispute-rejected</fact> marker. Name the criterion that requires the test.
 - Move the issue back to green.
 
 </do>

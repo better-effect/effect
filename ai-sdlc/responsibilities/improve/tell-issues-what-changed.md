@@ -9,7 +9,7 @@
 <do>
 
 - Find each open issue that names a changed doc, heading or decision.
-- Post the "spec changed" marker on it, with one sentence.
+- Post the <fact>tracker.markers:spec-changed</fact> marker on it, with one sentence.
 - When the change contradicts the plan of the issue: return the plan.
 - When a changed doc describes work that no issue covers: file it.
 - Release the sync claim.

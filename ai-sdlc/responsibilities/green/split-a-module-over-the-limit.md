@@ -2,7 +2,7 @@
 
 <when>
 
-- A module that the plan lists would pass the line limit.
+- A module that the plan lists would pass <fact>limits:module-lines</fact>.
 
 </when>
 

@@ -2,13 +2,13 @@
 
 <when>
 
-- The sweep note lists new "settled" markers.
+- The sweep note lists new <fact>tracker.markers:settled</fact> markers.
 
 </when>
 
 <do>
 
-- Check each "settled" marker against the rule that it names.
+- Check each <fact>tracker.markers:settled</fact> marker against the rule that it names.
 - For a wrong one: post a correction and file a follow-up issue.
 
 </do>

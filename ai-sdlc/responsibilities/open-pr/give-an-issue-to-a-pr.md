@@ -11,7 +11,7 @@
 
 - Create the issue, or attach one.
 - Put the closing line in the PR body.
-- Post the "adopted PR" marker.
+- Post the <fact>tracker.markers:adopted-pr</fact> marker.
 - Move the issue to plan.
 
 </do>

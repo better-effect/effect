@@ -1,16 +1,16 @@
 # List your candidates
 
-- List the issues of each state that you work: `tracker.list-issues-in-state`.
-- Drop each issue that waits on a person.
-- Drop each issue with a live claim for its state: `tracker.list-claims`, then the lease in the newest "claim" marker. A claim with a lease in the past does not drop the issue.
-- Drop each issue with an open issue on its "Depends on" line.
-- Drop each item that you may not work.
-- For code review: drop each PR that is a draft or whose checks still run: `tracker.read-pr`.
-- Sort what is left by the pick order. Take the first one.
-- Do not wait for an agent or a person to give you an item. No one assigns items.
+- Run <action>pick:next</action> with your agent id and your model. When the prompt names activities, add their states.
+- Take the first line. Read the "Depends on" line of its issue first: <action>tracker:read-issue</action>. The tool reads only the first issue on that line. When the line names an open issue, take the next line.
+- Claim the issue in the state that the line names.
+- When the claim is refused, take the next line.
+- A line that ends with `(free claim ref: delete it, then claim)` has an old claim ref. Delete the ref, then claim.
+- When the tool prints that no item is free, or every claim is refused, there is no item.
+- Do not list issues by hand. Do not wait for an agent or a person to give you an item.
 
 <setup>
 
+- `ai-sdlc/setup/pick.md`
 - `ai-sdlc/setup/tracker.md`
 
 </setup>

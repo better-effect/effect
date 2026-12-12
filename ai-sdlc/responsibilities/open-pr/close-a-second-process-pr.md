@@ -9,7 +9,7 @@
 
 <do>
 
-- Close the newer PR with the "process PR closed" marker. Keep its branch.
+- Close the newer PR with the <fact>tracker.markers:process-pr-closed</fact> marker. Keep its branch.
 - Make its issue depend on the issue of the older PR.
 
 </do>

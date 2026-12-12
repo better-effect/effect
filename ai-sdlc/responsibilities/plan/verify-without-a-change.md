@@ -10,7 +10,7 @@
 <do>
 
 - Rerun the check on the main branch.
-- When it has no findings: post the "verified" marker with the commit, the file count and the command.
+- When it has no findings: post the <fact>tracker.markers:verified</fact> marker with the commit, the file count and the command.
 - For a delivered issue: name the PR that delivered it. Give the evidence for each criterion.
 - Move the issue to plan review. Release the claim.
 - When the check still has findings: write a normal plan.

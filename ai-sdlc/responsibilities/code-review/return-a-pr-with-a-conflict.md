@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "conflict" marker.
+- Post the <fact>tracker.markers:conflict</fact> marker.
 - Move the issue back to green.
 - Release the claim.
 

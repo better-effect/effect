@@ -1,3 +1,4 @@
+import path from 'node:path';
 export const AGENTS = 'AGENTS.md';
 export const PROCESS_FOLDER = 'ai-sdlc';
 export const TASKS = `${PROCESS_FOLDER}/tasks`;
@@ -30,8 +31,11 @@ const DECISION_ID = Object.freeze(/\bDL-\d+\b/u);
 const COMMAND = Object.freeze(
   /`(?:gh|pnpm|git|node|npm|npx) [^`]*`|^\s*(?:gh|pnpm|git|node|npm|npx) /mu,
 );
-const actionPattern = (): RegExp => /`((?:tracker|vcs|build|sessions)\.[a-z-]+)`/gu;
-const definitionPattern = (): RegExp => /^- `((?:tracker|vcs|build|sessions)\.[a-z-]+)`: `/gmu;
+const actionPattern = (): RegExp => /<action>([a-z]+:[a-z-]+)<\/action>/gu;
+const definitionPattern = (): RegExp => /^- `([a-z-]+)`: /gmu;
+const factPattern = (): RegExp => /<fact>([a-z][a-z.-]*):([a-z0-9-]+)<\/fact>/gu;
+const UNTAGGED_ACTION = Object.freeze(/`(?:tracker|vcs|build|sessions)\.[a-z-]+`/u);
+const entryOf = (key: string): RegExp => new RegExp(`^- \x60${key}\x60: `, 'mu');
 
 export type ProcessDocs = ReadonlyMap<string, string>;
 
@@ -199,7 +203,7 @@ function definedActions(docs: ProcessDocs): ReadonlySet<string> {
   return new Set(
     under(docs, SETUP).flatMap((file) =>
       [...(section(textOf(docs, file), 'actions') ?? '').matchAll(definitionPattern())].map(
-        ([, action = '']) => action,
+        ([, entry = '']) => `${path.basename(file, '.md')}:${entry}`,
       ),
     ),
   );
@@ -221,10 +225,32 @@ function missingSetupLinks(docs: ProcessDocs): readonly string[] {
   return under(docs, KNOWLEDGE).flatMap((file) => {
     const text = textOf(docs, file);
     const listed = linksIn(section(text, 'setup') ?? '');
-    const tools = new Set(actionsIn(text).map((action) => action.split('.')[0] ?? ''));
+    const tools = new Set(actionsIn(text).map((action) => action.split(':')[0] ?? ''));
     return [...tools]
       .filter((tool) => !listed.includes(`${SETUP}/${tool}.md`))
       .map((tool) => `${file} does not list the setup file of ${tool}`);
+  });
+}
+
+function unknownFacts(docs: ProcessDocs): readonly string[] {
+  return liveFiles(docs).flatMap((file) =>
+    [...textOf(docs, file).matchAll(factPattern())]
+      .filter(([, where = '', key = '']) => {
+        const target = `${KNOWLEDGE}/${where.replaceAll('.', '/')}.md`;
+        return !docs.has(target) || !entryOf(key).test(textOf(docs, target));
+      })
+      .map(([, where = '', key = '']) => `${file} names ${where}:${key}`),
+  );
+}
+
+function duplicateKeys(docs: ProcessDocs): readonly string[] {
+  return liveFiles(docs).flatMap((file) => {
+    const keys = [...textOf(docs, file).matchAll(/^- `([a-z0-9-]+)`: /gmu)].map(
+      ([, key = '']) => key,
+    );
+    return [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))].map(
+      (key) => `${file} has the key ${key} twice`,
+    );
   });
 }
 
@@ -300,6 +326,15 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .map((file) => `${file} holds a command`),
     ),
     check('actions', 'every named action is defined in a setup file', unknownActions(docs)),
+    check('keys', 'a key is unique in its file', duplicateKeys(docs)),
+    check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs)),
+    check(
+      'untagged-actions',
+      'every action name is inside an action tag',
+      liveFiles(docs)
+        .filter((file) => UNTAGGED_ACTION.test(textOf(docs, file)))
+        .map((file) => `${file} names an action without the tag`),
+    ),
     check(
       'setup-links',
       'a knowledge file that names an action lists the setup file of its tool',

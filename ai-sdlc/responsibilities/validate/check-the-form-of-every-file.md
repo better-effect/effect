@@ -9,7 +9,7 @@
 <do>
 
 - Open each file under `ai-sdlc/`.
-- Check that it has at most the line limit.
+- Check that it has at most <fact>limits:process-file-lines</fact>.
 - Check that it has no table.
 - Check that its name is in lower case with hyphens.
 

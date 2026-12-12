@@ -3,7 +3,7 @@
 <when>
 
 - A sweep runs.
-- An issue has an approved verdict on a "verified" marker, and no stage label.
+- An issue has an approved verdict on a <fact>tracker.markers:verified</fact> marker, and no stage label.
 
 </when>
 

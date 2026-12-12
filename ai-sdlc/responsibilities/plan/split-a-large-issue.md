@@ -2,7 +2,7 @@
 
 <when>
 
-- The estimate is over the size limit.
+- The estimate is over <fact>limits:pr-size</fact>.
 - Or the issue has more than one concern.
 
 </when>

@@ -10,7 +10,7 @@
 <do>
 
 - Queue the PR again when the queue is empty.
-- Post the "queue retry" marker with the reason.
+- Post the <fact>tracker.markers:queue-retry</fact> marker with the reason.
 
 </do>
 

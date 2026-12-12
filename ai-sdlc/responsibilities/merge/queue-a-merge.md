@@ -10,7 +10,7 @@
 <do>
 
 - Add the PR to the merge queue for the approved head commit.
-- Post the "queued" marker.
+- Post the <fact>tracker.markers:queued</fact> marker.
 - Release the claim.
 
 </do>

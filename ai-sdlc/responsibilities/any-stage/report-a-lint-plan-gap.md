@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "lint plan gap" marker with the files.
+- Post the <fact>tracker.markers:lint-plan-gap</fact> marker with the files.
 - Keep the branch and the PR. Convert the PR to draft.
 - Release the claim.
 

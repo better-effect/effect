@@ -30,7 +30,7 @@ Every session is continuous: it works, waits for work, and works again. A sessio
 - **GPT models:** `gpt-6-luna` with reasoning effort `high` is the only GPT model for any activity, subagents included (#1843). Never start or wake another GPT model.
 - **Two workers:** The test writer and the implementer of one issue are different workers.
 - **Combining roles:** One session may hold several roles only if none of them reviews work that another of them writes.
-- **Model tier:** Architecture planning and plan review run on a top-tier model. Code review runs on a top-tier model or on a model recommended for review. The other roles run on a recommended-tier model or above. While `gpt-6-luna` is the only GPT model, it counts as top tier for plan review and code review (#2113).
+- **Model:** Every model may take every role. The vendor rules above still hold.
 - **Scheduled check:** The supervisor checks every 5 minutes. The watchdog checks every 30 minutes. The naming pass runs every 15 minutes. The provisioner checks when slots change and when a stage stays the bottleneck.
 - **Worker id:** Each session has one worker id: `<login>/<machine>/<roles>-<slot>`. A subagent has no id and works under its parent's claim.
 

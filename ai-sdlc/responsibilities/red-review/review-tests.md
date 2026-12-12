@@ -10,7 +10,7 @@
 <do>
 
 - Check out the branch in a worktree.
-- Review the commit that the "tests ready" marker names.
+- Review the commit that the <fact>tracker.markers:tests-ready</fact> marker names.
 - Do these checks in order: the coverage, the failure, the form, the rules.
 - Write each finding with the file and line, the criterion or rule, and a 5W1H fix.
 

@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "rejected by a person" marker on the decision issue, with the reason and the decision of the person.
+- Post the <fact>tracker.markers:rejected-by-a-person</fact> marker on the decision issue, with the reason and the decision of the person.
 - File a new issue for the change that the rejection needs.
 - Move each open item that used the decision back to plan. Name the new issue on it.
 - Close the decision issue as rejected. Keep the picks in it.

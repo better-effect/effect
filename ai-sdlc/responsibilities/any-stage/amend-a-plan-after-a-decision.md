@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "plan amendment" marker: the decision, then the plan items that it removes.
+- Post the <fact>tracker.markers:plan-amendment</fact> marker: the decision, then the plan items that it removes.
 - When the decision only removes items: keep the state. No new review round starts.
 - When it adds or changes anything: send the amended plan back to plan review.
 

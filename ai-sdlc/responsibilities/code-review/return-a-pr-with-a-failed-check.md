@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the "failed check" marker with the name of the check.
+- Post the <fact>tracker.markers:failed-check</fact> marker with the name of the check.
 - Move the issue back to green.
 - Release the claim.
 

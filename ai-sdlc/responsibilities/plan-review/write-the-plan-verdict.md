@@ -10,6 +10,7 @@
 
 - Post one verdict comment for this review, with its round.
 - Put the findings that are not critical into one follow-up issue.
+- When you approve: move the issue to red. The reviewer swaps the label, not the planner.
 - Release the claim.
 
 </do>

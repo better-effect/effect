@@ -9,9 +9,8 @@ Still in the inbox:
 
 Not done yet:
 
-- The slots in `ai-sdlc/setup/sessions.md` have no thread and no scheduled task yet. Both are made at the cutover.
-- The labels of the decide flow do not exist in the tracker yet: the state "decide", the state "approval", "decided by models", and one label for the vendor of a pick.
+- The sweep reported that its session has no tool to list sessions. Without it, it cannot report a hanging session. Check this on the first passes on the new files.
+- A DeepSeek slot: the provider OpenCode cannot bind a scheduled task to its thread. Find another way, or another provider for DeepSeek.
 - No one ran the new tracker actions: `tracker.file-issue`, `tracker.edit-issue-body` and `tracker.list-model-decisions`.
 - `sessions.export-logs` covers one session tool only. The trace report has no input from the other one.
 - The pages in `ai-sdlc/humans-readme/` still describe the old team.
-- No agent ran a task from these files yet.

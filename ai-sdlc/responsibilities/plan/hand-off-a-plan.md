@@ -10,7 +10,7 @@
 
 <do>
 
-- Post the "plan ready" marker.
+- Post the <fact>tracker.markers:plan-ready</fact> marker.
 - Move the issue to plan review.
 - Release the claim.
 
@@ -26,6 +26,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 

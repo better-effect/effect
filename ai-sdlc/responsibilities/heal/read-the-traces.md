@@ -9,7 +9,7 @@
 <do>
 
 - Make the trace report from the logs of the sessions since the last heal.
-- Collect the "trace" markers posted since the last heal.
+- Collect the <fact>tracker.markers:trace</fact> markers posted since the last heal.
 - Join them: for each read off the path, each loop and each guess, search or stop, name the file and the reason.
 - Keep each finding that shows up in two sessions or more.
 

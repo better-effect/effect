@@ -6,7 +6,6 @@ coverage/
 /be-check.jsonl
 *.tsbuildinfo
 /ai-plans/*
-!/ai-plans/bdd/
 !/ai-plans/rows/
 # voice-readable Google Docs generator (ai-plans/voice.mjs); its output is not committed
 !/ai-plans/voice.mjs

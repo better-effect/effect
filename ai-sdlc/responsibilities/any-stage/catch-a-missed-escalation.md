@@ -4,13 +4,13 @@
 
 - A sweep runs.
 - The newest verdict requests changes in round 5 or later, with a finding that needs a decision.
-- No "needs a person" or "answer" marker follows it.
+- No "needs a person" or <fact>tracker.markers:answer</fact> marker follows it.
 
 </when>
 
 <do>
 
-- Post the "needs a person" marker. Name the escalation that was missed.
+- Post the <fact>tracker.markers:needs-a-person</fact> marker. Name the escalation that was missed.
 - Mark the issue as waiting on a person.
 
 </do>

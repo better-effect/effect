@@ -8,21 +8,19 @@
 
 <do>
 
-- Hold no claim.
-- Wait for the wait time.
-- After the idle limit without work: post the "idle" marker and end.
+- Hold no claim. Post no marker.
+- End the run. The next scheduled run looks again.
 
 </do>
 
 <then>
 
-- Go back to your task. Start its list again.
+- Go back to your task.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/common-knowledge/tracker/markers.md`
 
 </knowledge>

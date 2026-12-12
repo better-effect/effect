@@ -4,7 +4,7 @@
 
 - A sweep runs.
 - A session shows as running.
-- Its claim has a lease in the past. Or it holds no claim and wrote nothing for the silence limit.
+- Its claim has a lease in the past. Or it holds no claim and wrote nothing for <fact>limits:silence</fact>.
 
 </when>
 

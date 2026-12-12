@@ -10,56 +10,9 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 2. Start the team (owner)
 
-Two T3 scheduled tasks run the team. Both run in the effect project (T3 project `26f6178d-a4cd-4459-a95e-404d0769f544`, environment `6008f646-9c6b-4347-96b9-10e40242f6bc`). Both use `claude-opus-5-5`, runtime mode `full-access`, and a fresh session each run. Their prompts only point at a runbook. Every standing instruction lives in the runbooks and `docs/process.md`, so a new rule never needs a prompt change.
-
-- **supervisor (every 5 min)**
-  - Scheduled task id: `scheduled-task:e1809fe4-9517-443a-887e-1ee1047da0d8`
-  - Schedule: interval, every 5 minutes (300000 ms)
-  - Model: `claude-opus-5-5`
-  - Runbook: `runbooks/supervisor.md`
-  - Ends with: the `PASS` line
-- **overnight dogfood watchdog (every 30 min)**
-  - Scheduled task id: `scheduled-task:056cdfcf-15b6-4c5a-b65a-3c1b854e6f5f`
-  - Schedule: interval, every 30 minutes (1800000 ms)
-  - Model: `claude-opus-5-5`
-  - Runbook: `runbooks/watchdog.md`
-  - Ends with: the `WATCHDOG` line
-
-Both prompts are exactly the text below and nothing more. A new standing owner instruction goes into the runbook through a process PR, never into a prompt. When one has to apply before that PR merges, the supervisor appends it to its prompt. The supervisor removes it again once the PR merges.
-
-Supervisor prompt:
-
-```
-You are the supervisor of better-effect/effect. One pass, then end.
-git fetch origin && git checkout --detach origin/main.
-Read AGENTS.md and docs/agent-guide/runbooks/supervisor.md and run one pass.
-T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc.
-End with the PASS line the runbook defines.
-```
-
-Watchdog prompt:
-
-```
-You are the watchdog of better-effect/effect. One pass, then end.
-git fetch origin && git checkout --detach origin/main.
-Read AGENTS.md and docs/agent-guide/runbooks/watchdog.md and run one pass.
-T3: project 26f6178d-a4cd-4459-a95e-404d0769f544, environment 6008f646-9c6b-4347-96b9-10e40242f6bc.
-End with the WATCHDOG line the runbook defines.
-```
-
-The supervisor assigns models and starts the T3 sessions for Sync, Planning, Plan review (five `gpt-6-luna` sessions, `plan-review-1` … `plan-review-5`), RED (2), RED review and Code review (five `gpt-6-luna` sessions, `code-review-2` … `code-review-6`, #2113). It does not start the GREEN sessions.
-
-Q110 cutover (once). The docs name labels that exist only after the migration, so do these steps in order:
-
-1. Disable the scheduled supervisor. Tell running workers to stop after their pass.
-2. Merge the PR of #814.
-3. Run its label migration on a fresh inventory. The migration converts every live legacy label by its meaning:
-   - `red-dispute` becomes `stage:red` plus a `DISPUTE` comment.
-   - `blocked`, `needs-human` and `owner-merge` become `wait:owner` with their marker comment.
-   - `blocked-by-decision` on a work issue whose review decision has its own issue (for example #402 and #778) becomes a `Depends on` link to that issue (row I11, no `wait:owner` on the work issue). The decision issue gets `kind:decision`, `wait:owner` and a `QUESTION` comment.
-   - Any other `blocked-by-decision` becomes `wait:owner` with a `QUESTION` comment that names the open decision.
-4. Run `gh label list`. Check that no legacy label is left.
-5. Switch the scheduled prompt to the text above. Enable it.
+- The slots list in `ai-sdlc/setup/sessions.md` names each worker: its id, its model, its vendor and its schedule.
+- Each slot runs from its own scheduled task in the session tool. The task starts a fresh session with the brief of the slot.
+- The ids of the sessions and the scheduled tasks stay in the session tool. They are not in the repository.
 
 ## 3. Run GREEN implementers (owner and teammates, VS Code)
 

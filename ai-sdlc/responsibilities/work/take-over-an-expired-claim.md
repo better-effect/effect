@@ -3,24 +3,24 @@
 <when>
 
 - You picked an item.
-- Another agent has a claim on it, and the lease of that claim is in the past.
+- Another agent has a claim on it, and the lease of that claim is in the past, or a newer <fact>tracker.markers:released</fact> marker ended it.
 
 </when>
 
 <do>
 
-- Read the newest "claim" marker again.
-- When its lease is in the future now: stop. The claim is live.
-- Post the "released" marker with the reason "lease expired".
+- Read the newest "claim" and <fact>tracker.markers:released</fact> markers again.
+- When the claim is live now: stop.
+- When no newer <fact>tracker.markers:released</fact> marker exists: post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`. Its `worker=` and `lease-until=` are those of the old claim, not yours.
 - Delete the old claim. Create your own claim.
-- Post your "claim" marker. Assign the issue.
+- Post your <fact>tracker.markers:claim</fact> marker. Assign the issue.
 
 </do>
 
 <do-not>
 
 - Do not wait after the end of the lease. There is no waiting time.
-- Do not touch a claim whose lease is in the future.
+- Do not touch a live claim.
 
 </do-not>
 

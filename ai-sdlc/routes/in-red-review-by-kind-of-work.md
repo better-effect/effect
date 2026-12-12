@@ -3,6 +3,7 @@
 <switch>
 
 - When the plan is a test repair: read `ai-sdlc/responsibilities/red-review/check-a-test-repair.md`.
+- When the newest marker is "dispute accepted": read `ai-sdlc/responsibilities/red-review/check-a-test-repair.md`.
 - When the plan is a cleanup repair: read `ai-sdlc/responsibilities/red-review/check-a-cleanup-repair.md`.
 - When the change only moves tests: read `ai-sdlc/responsibilities/red-review/check-a-test-move.md`.
 - When the change only renames names: read `ai-sdlc/responsibilities/red-review/check-a-rename-repair.md`.

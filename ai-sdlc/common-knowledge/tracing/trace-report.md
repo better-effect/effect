@@ -1,7 +1,7 @@
 # The trace report
 
-- The trace report compares the files that sessions read with the flows. Make it with `build.process-trace`.
-- Its input is one folder with one log file for each session. Get the logs with `sessions.export-logs`.
+- The trace report compares the files that sessions read with the flows. Make it with <action>build:process-trace</action>.
+- Its input is one folder with one log file for each session. Get the logs with <action>sessions:export-logs</action>.
 - For each session it gives the number of reads, the reads off the path, the loops and the lines loaded.
 - A read is off the path when no file that the session read before names the file.
 - A loop is a file that one session read three times or more.

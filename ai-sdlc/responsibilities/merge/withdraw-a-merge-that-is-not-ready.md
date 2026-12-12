@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "merge withdrawn" marker. Name the failed merge-ready checks.
+- Post the <fact>tracker.markers:merge-withdrawn</fact> marker. Name the failed merge-ready checks.
 - Move the issue back to green.
 
 </do>

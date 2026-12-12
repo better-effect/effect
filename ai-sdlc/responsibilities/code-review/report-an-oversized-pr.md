@@ -2,7 +2,7 @@
 
 <when>
 
-- The PR adds more lines than the hard limit.
+- The PR adds more lines than the hard limit of <fact>limits:pr-size</fact>.
 
 </when>
 
