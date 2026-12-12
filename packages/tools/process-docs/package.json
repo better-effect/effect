@@ -1,0 +1,25 @@
+{
+  "name": "@better-effect/tools-process-docs",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The process-docs check: finds broken links, dead files, cycles and wrong forms in AGENTS.md and the files under ai-sdlc.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

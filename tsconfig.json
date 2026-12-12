@@ -20,6 +20,7 @@
     { "path": "./packages/tools/io" },
     { "path": "./packages/tools/global-changes" },
     { "path": "./packages/tools/lint-parity" },
+    { "path": "./packages/tools/process-docs" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },
     { "path": "./tools" }

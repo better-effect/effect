@@ -8,6 +8,7 @@
 
 <do>
 
+- Run the check tool of the process documents. Add its problems to your list.
 - Give the number of failures for each check.
 - List each failure: the file, then the rule that it breaks.
 - When there is no failure, say "the process documents are valid".
@@ -26,3 +27,9 @@
 - End.
 
 </then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/commands/process-docs-check.md`
+
+</knowledge>

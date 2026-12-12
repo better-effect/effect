@@ -21,6 +21,7 @@
 - `build.api-map`: `pnpm nx run tools:api-map`
 - `build.render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `build.set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
+- `build.process-docs-check`: `pnpm nx run tools:process-docs` It must print "process-docs: 0 problems". The source is in `packages/tools/process-docs`.
 - `build.view-package`: `npm view <package>`
 
 </actions>

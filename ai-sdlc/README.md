@@ -13,7 +13,7 @@ Draft. Not in use yet.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
 - The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
-- A spec checks the files: `tools/scripts/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
+- A tool checks the files: `packages/tools/process-docs`. Its spec is `tools/scripts/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
 
 ## Words
 
