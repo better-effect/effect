@@ -219,27 +219,30 @@ function airlockReports(...lines: readonly string[]): readonly string[] {
 }
 
 describe('no-unsafe-transient class lookup (characterization)', () => {
-  it('[T-1365] reports unflagged exported, default-exported and declarator classes', () => {
+  it('[T-1365] reports unsafe exported and declarator classes @D-169', () => {
     expect(
       airlockReports(
-        'export class A extends Error {}',
-        'export const B = class extends Error {};',
-        'let n = 1, C = class extends Error {};',
-        'airlock({ transient: [A, B, C] });',
+        'export class A extends Error { readonly transient = false; }',
+        'export const B = class extends Error { readonly transient = false; };',
+        'let n = 1, C = class extends Error { readonly transient = false; };',
+        'airlock({ retryOnError: (error) => error instanceof A || error instanceof B || error instanceof C });',
       ),
-    ).toEqual(['5:transientUnjustified', '5:transientUnjustified', '5:transientUnjustified']);
+    ).toEqual(['5:retryNotTransient', '5:retryNotTransient', '5:retryNotTransient']);
     expect(
-      airlockReports('export default class D extends Error {}', 'airlock({ transient: [D] });'),
-    ).toEqual(['3:transientUnjustified']);
+      airlockReports(
+        'export default class D extends Error { readonly transient = false; }',
+        'airlock({ retryOnError: (error) => error instanceof D });',
+      ),
+    ).toEqual(['3:retryNotTransient']);
     expect(
       airlockReports(
         'class M extends Error { transient() { return true; } }',
-        'airlock({ transient: [M] });',
+        'airlock({ retryOnError: (error) => error instanceof M });',
       ),
-    ).toEqual(['3:transientUnjustified']);
+    ).toEqual([]);
   });
 
-  it('[T-1365] is silent for non-classes, cycles and imported or member bases (invalid input)', () => {
+  it('[T-1365] ignores non-classes, cycles and imported or member bases @D-169', () => {
     expect(
       airlockReports(
         "import Base from './base.ts';",
@@ -252,19 +255,19 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
         'class L extends ns {}',
         'class N extends ns.Base {}',
         'class O extends Alias {}',
-        'airlock({ transient: [E, I, K, L, N, O] });',
+        'airlock({ retryOnError: (error) => error instanceof E || error instanceof I || error instanceof K || error instanceof L || error instanceof N || error instanceof O });',
       ),
     ).toEqual([]);
   });
 
-  it('[T-1365] a side-effect import and a statement-free file are handled (exceptional)', () => {
+  it('[T-1365] a side-effect import and an empty file are handled @D-169', () => {
     expect(
       airlockReports(
         "import './side.ts';",
-        'class P extends Error {}',
-        'airlock({ transient: [P] });',
+        'class P extends Error { readonly transient = false; }',
+        'airlock({ retryOnError: (error) => error instanceof P });',
       ),
-    ).toEqual(['4:transientUnjustified']);
+    ).toEqual(['4:retryNotTransient']);
     expect(lintWith(noUnsafeTransientRule, '')).toEqual([]);
   });
 });

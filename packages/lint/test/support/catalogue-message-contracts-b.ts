@@ -272,13 +272,17 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
   },
   'no-unsafe-transient': {
-    transientUnjustified: [
-      'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-      'remove the entry from the `transient` list',
+    retryAll: [
+      '`retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`',
+      'remove `retryOnError` to retry only the failures `isTransient` accepts, or name the classes to retry',
     ],
-    transientNotLiteral: [
-      '`transient` is not a literal list, so the rule cannot check each error',
-      'Write the errors out in an array literal of classes declared with the `transient` flag',
+    retryNotTransient: [
+      '`retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice',
+      'name only classes that declare `transient = true`, or test the failure with `isTransient`',
+    ],
+    retryDeadlock: [
+      '`retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction',
+      'move the retry of `{{name}}` to the airlock that wraps the whole transaction',
     ],
   },
 };
