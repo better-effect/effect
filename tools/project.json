@@ -396,8 +396,15 @@
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
         "{projectRoot}/scripts/doc-pages*.ts",
+        "{projectRoot}/scripts/docs-nav*.ts",
+        "{projectRoot}/scripts/airlocks/docs-nav-io.ts",
+        "{projectRoot}/scripts/airlocks/script-io.ts",
+        "{projectRoot}/scripts/script-io-error.ts",
+        "{workspaceRoot}/docs/site/*.json",
+        "{workspaceRoot}/docs/conversion/P0*.md",
         "{projectRoot}/scripts/api-map-workspace.ts",
         "{projectRoot}/scripts/test/doc-pages*",
+        "{projectRoot}/scripts/test/docs-nav*",
         "{projectRoot}/scripts/test/docs-samples*",
         "{projectRoot}/scripts/test/migration-guide*",
         "{projectRoot}/scripts/test/render-migration-guide*",
@@ -414,7 +421,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/docs-nav scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
@@ -558,6 +565,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/render-export-migration.ts --write"
+      }
+    },
+    "docs-nav": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/docs-nav.ts --write"
       }
     },
     "migration-guide": {

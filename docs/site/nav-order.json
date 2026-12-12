@@ -1,0 +1,186 @@
+{
+  "pin": {
+    "repository": "Effect-TS/website",
+    "commit": "460ba4da",
+    "effect": "4.2.0"
+  },
+  "root": ["batching", "configuration", "getting-started", "onboarding", "runtime"],
+  "sections": [
+    {
+      "id": "getting-started",
+      "slugs": [
+        "getting-started/why-effect",
+        "getting-started/installation",
+        "getting-started/devtools",
+        "getting-started/importing-effect",
+        "getting-started/the-effect-type",
+        "getting-started/creating-effects",
+        "getting-started/running-effects",
+        "getting-started/using-generators",
+        "getting-started/building-pipelines"
+      ]
+    },
+    {
+      "id": "error-management",
+      "slugs": [
+        "error-management/two-error-types",
+        "error-management/expected-errors",
+        "error-management/unexpected-errors",
+        "error-management/fallback",
+        "error-management/matching",
+        "error-management/retrying",
+        "error-management/timing-out",
+        "error-management/sandboxing",
+        "error-management/error-accumulation",
+        "error-management/error-channel-operations",
+        "error-management/parallel-and-sequential-errors",
+        "error-management/yieldable-errors"
+      ]
+    },
+    {
+      "id": "requirements-management",
+      "slugs": [
+        "requirements-management/services",
+        "requirements-management/default-services",
+        "requirements-management/layers",
+        "requirements-management/layer-memoization"
+      ]
+    },
+    {
+      "id": "resource-management",
+      "slugs": ["resource-management/introduction", "resource-management/scope"]
+    },
+    {
+      "id": "observability",
+      "slugs": [
+        "observability/logging",
+        "observability/metrics",
+        "observability/tracing",
+        "observability/tracking-fibers"
+      ]
+    },
+    {
+      "id": "scheduling",
+      "slugs": [
+        "scheduling/using-schedules",
+        "scheduling/choosing-and-combining-schedules",
+        "scheduling/cron",
+        "scheduling/cookbook"
+      ]
+    },
+    {
+      "id": "state-management",
+      "slugs": [
+        "state-management/ref",
+        "state-management/synchronizedref",
+        "state-management/subscriptionref"
+      ]
+    },
+    {
+      "id": "caching",
+      "slugs": ["caching/caching-effects", "caching/cache"]
+    },
+    {
+      "id": "concurrency",
+      "slugs": [
+        "concurrency/basic-concurrency",
+        "concurrency/fibers",
+        "concurrency/deferred",
+        "concurrency/queue",
+        "concurrency/pubsub",
+        "concurrency/semaphore",
+        "concurrency/latch"
+      ]
+    },
+    {
+      "id": "stream",
+      "slugs": [
+        "stream/introduction",
+        "stream/creating",
+        "stream/consuming-streams",
+        "stream/error-handling",
+        "stream/operations",
+        "stream/resourceful-streams"
+      ]
+    },
+    {
+      "id": "sink",
+      "slugs": ["sink/introduction", "sink/creating", "sink/operations", "sink/leftovers"]
+    },
+    {
+      "id": "testing",
+      "slugs": ["testing/testclock"]
+    },
+    {
+      "id": "code-style",
+      "slugs": [
+        "code-style/guidelines",
+        "code-style/dual",
+        "code-style/branded-types",
+        "code-style/pattern-matching",
+        "code-style/do",
+        "code-style/control-flow"
+      ]
+    },
+    {
+      "id": "data-types",
+      "slugs": [
+        "data-types/bigdecimal",
+        "data-types/cause",
+        "data-types/chunk",
+        "data-types/data",
+        "data-types/datetime",
+        "data-types/duration",
+        "data-types/result",
+        "data-types/exit",
+        "data-types/hash-set",
+        "data-types/option",
+        "data-types/redacted"
+      ]
+    },
+    {
+      "id": "trait",
+      "slugs": ["trait/equal", "trait/hash"]
+    },
+    {
+      "id": "behaviour",
+      "slugs": ["behaviour/equivalence", "behaviour/order"]
+    },
+    {
+      "id": "schema",
+      "slugs": [
+        "schema/introduction",
+        "schema/getting-started",
+        "schema/basic-usage",
+        "schema/filters",
+        "schema/advanced-usage",
+        "schema/projections",
+        "schema/transformations",
+        "schema/annotations",
+        "schema/canonical-codecs",
+        "schema/error-messages",
+        "schema/error-formatters",
+        "schema/classes",
+        "schema/default-constructors",
+        "schema/effect-data-types",
+        "schema/standard-schema",
+        "schema/arbitrary",
+        "schema/json-schema",
+        "schema/equivalence",
+        "schema/formatter",
+        "schema/compilers"
+      ]
+    },
+    {
+      "id": "platform",
+      "slugs": [
+        "platform/introduction",
+        "platform/file-system",
+        "platform/path",
+        "platform/platformlogger",
+        "platform/runtime",
+        "platform/terminal"
+      ]
+    }
+  ]
+}
