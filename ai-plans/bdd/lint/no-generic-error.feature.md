@@ -157,7 +157,7 @@ Feature: @better-effect/no-generic-error
     Then it is an enforce row with severity error, needs `syntax`, fix `none`, engine `L1`, status built, in no preset, citing lint-and-tooling-plan §3.2 #39
     And its only message id is `genericError`
     And what is exactly "A bare `new Error(...)` in app code has no name to recover by and no typed fields"
-    And fix is exactly "Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; platform `TypeError` / `AggregateError` stay allowed, and tests are exempt"
+    And fix is exactly "Declare `class X extends NamedError('X')<{ ... }> {}` in the same file, under a short name that says what went wrong, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt"
     And the message checks of the catalogue pass for it
 
   @DL-122 @fix:none
