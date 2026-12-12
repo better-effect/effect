@@ -1,8 +1,8 @@
 # Test a project
 
-- `build.test-project`.
+- <action>build:test-project</action>.
 - The other targets: `typecheck`, `lint`, `format-check`.
-- Commands go through the build tool: `build.run-target`. Never `npx`.
+- Commands go through the build tool: <action>build:run-target</action>. Never `npx`.
 
 <setup>
 

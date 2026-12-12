@@ -2,7 +2,7 @@
 
 <when>
 
-- Your review requests changes in a round at or after the dispute round.
+- Your review requests changes in a round at or after <fact>limits:dispute-round</fact>.
 - The author disputed a critical finding, or a critical finding repeats.
 
 </when>

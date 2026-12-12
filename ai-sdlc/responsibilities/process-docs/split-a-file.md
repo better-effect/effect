@@ -2,7 +2,7 @@
 
 <when>
 
-- A file covers more than one concern, or passes the line limit.
+- A file covers more than one concern, or passes <fact>limits:process-file-lines</fact>.
 
 </when>
 

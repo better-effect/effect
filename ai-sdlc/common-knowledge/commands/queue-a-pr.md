@@ -1,6 +1,6 @@
 # Queue a PR
 
-- `tracker.queue-pr`.
+- <action>tracker:queue-pr</action>.
 - The queue refuses `--squash`.
 - The queue runs the full check and merges or ejects the PR.
 

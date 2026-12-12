@@ -9,7 +9,7 @@
 
 <do>
 
-- Post the "models disagree" marker with both options and both reasons. For a question that models never decide, say which line of the list it meets.
+- Post the <fact>tracker.markers:models-disagree</fact> marker with both options and both reasons. For a question that models never decide, say which line of the list it meets.
 - Mark the decision issue as waiting on a person.
 - Leave the items that wait for it as they are.
 

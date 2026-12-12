@@ -11,7 +11,7 @@
 - List the open issues that wait on a person, in the pick order.
 - Write one line for each issue in the question queue: the link, the reason in one sentence, and the work that it blocks.
 - Write no line twice.
-- When no state has pickable work and intake finds nothing: add the "team idle" marker once.
+- When no state has pickable work and intake finds nothing: add the <fact>tracker.markers:team-idle</fact> marker once.
 
 </do>
 

@@ -3,6 +3,7 @@
 <switch>
 
 - When the plan is a test repair without implementation files: read `ai-sdlc/responsibilities/green/finish-a-test-repair.md`.
+- When the plan lists no RED file and no GREEN file, and a merged PR already meets every criterion: read `ai-sdlc/responsibilities/plan/verify-without-a-change.md`.
 - When the work branch already holds the whole change of the plan: read `ai-sdlc/tasks/check-a-change-in-green.md`.
 - Otherwise: read `ai-sdlc/responsibilities/green/implement-a-change.md`.
 

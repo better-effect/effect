@@ -1,21 +1,30 @@
 # Labels
 
-- Backlog: no stage label.
-- Decide: `stage:decide`. Only a decision issue has it.
-- Approval: `stage:approval`. An agreed model decision waits for a person. No work waits for it.
-- Plan: `stage:plan`.
-- Plan review: `stage:plan-review`.
-- Red: `stage:red`.
-- Red review: `stage:red-review`.
-- Green: `stage:green`.
-- Code review: `stage:code-review`.
-- Merge: `stage:merge`.
-- Waiting on a person: `wait:owner`.
-- Priority: `priority:hotfix`, then `priority:P0` to `priority:P3`. A new issue gets `priority:P2`.
-- Kind: `epic`, `kind:decision`, `kind:tracking`, `kind:process-polish`.
-- Decided by models: `decided-by:models`. The vendor of a pick: `picked-by:<vendor>`.
-- Other: `system-change`, `scope:*`.
-- To change the state, swap the stage label in one command: `tracker.swap-state-label`.
+- `backlog`: It has no stage label.
+- `decide`: `stage:decide`. Only a decision issue has it.
+- `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.
+- `plan`: `stage:plan`.
+- `plan-review`: `stage:plan-review`.
+- `red`: `stage:red`.
+- `red-review`: `stage:red-review`.
+- `green`: `stage:green`.
+- `code-review`: `stage:code-review`.
+- `merge`: `stage:merge`.
+- `waiting-on-a-person`: `wait:owner`.
+- `priority-hotfix`: `priority:hotfix`. It ranks above P0.
+- `priority-p0`: `priority:P0`.
+- `priority-p1`: `priority:P1`.
+- `priority-p2`: `priority:P2`. A new issue gets it.
+- `priority-p3`: `priority:P3`.
+- `epic`: `epic`.
+- `kind-decision`: `kind:decision`.
+- `kind-tracking`: `kind:tracking`.
+- `kind-process-polish`: `kind:process-polish`.
+- `decided-by-models`: `decided-by:models`.
+- `picked-by`: `picked-by:<vendor>`. One label for the vendor of each pick.
+- `system-change`: `system-change`.
+- `scope`: `scope:<area>`.
+- `swap`: To change the state, swap the stage label in one command: <action>tracker:swap-state-label</action>.
 
 <setup>
 
