@@ -6,6 +6,7 @@ import {
   EXIT_PASS,
   EXIT_USAGE,
   NOTHING,
+  OWN_HINT,
   run,
   USAGE,
   vendorOf,
@@ -219,5 +220,37 @@ describe('pick', () => {
       lines: [USAGE],
     });
     expect(vendorOf('claude-opus-5-5')).toBe('Anthropic');
+  });
+  it('[PK-09] reads every issue on a bold Depends on line up to the next bold label, and ignores the words in prose', () => {
+    const body = [
+      'This issue now **depends on #1771** for its conversion.',
+      '**Depends on:** #2835 (cache inputs) · #2934 (cli tests) · #1771 · **Blocks:** #945, #941',
+    ].join('\n');
+    expect(dependsOn(body)).toStrictEqual([2835, 2934, 1771]);
+    const issues = [issue(1, ['stage:plan'], body), issue(2934, ['stage:red', 'wait:owner'])];
+    expect(numbers(choose(board(issues), { ...LUNA, states: ['plan'] }, details()))).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[PK-10] lists the live claim of the worker first, with a hint to continue it', () => {
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P0']),
+      issue(2, ['stage:plan', 'priority:P3']),
+    ];
+    const comments = new Map([
+      [
+        2,
+        [
+          said(
+            '2026-12-12T19:50',
+            `CLAIM stage=plan worker=org/machine/worker-1 model=gpt-6-luna lease-until=${FUTURE}`,
+          ),
+        ],
+      ],
+    ]);
+    const picked = choose(board(issues, [], ['claim/plan-2']), LUNA, details(comments));
+    expect(numbers(picked)).toStrictEqual([2, 1]);
+    expect(picked[0]?.hint).toBe(OWN_HINT);
   });
 });
