@@ -13,9 +13,6 @@ import type { Op } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
 // @public (undocumented)
-export const DEFAULT_RETRY_AFTER: (error: unknown) => number | undefined;
-
-// @public (undocumented)
 export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
 
 // @public (undocumented)
