@@ -59,6 +59,7 @@ const PUBLIC_VALUES: readonly string[] = Object.freeze([
   'mirroredDeclarations',
   'mirrorsTag',
   'noBareUnknown',
+  'noEnum',
   'noNegativeOption',
   'optionMembers',
   'outputRoots',
@@ -82,6 +83,7 @@ const RULE_IDS: readonly string[] = Object.freeze([
   'boolean-is-prefix',
   'no-negative-option',
   'no-bare-unknown',
+  'no-enum',
 ]);
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 

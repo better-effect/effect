@@ -19,6 +19,7 @@ export {
   noBareUnknown,
   UNKNOWN_ROLE_NAMES,
 } from './lint-api-no-bare-unknown.ts';
+export { noEnum } from './lint-api-no-enum.ts';
 export { publicSignatureSites } from './lint-api-signals.ts';
 export type { SignatureSite } from './lint-api-signals-sites.ts';
 export { isTypeOnly } from './lint-api-symbols.ts';
