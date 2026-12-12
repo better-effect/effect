@@ -11,8 +11,8 @@
 - Beat after each step of your work, and at least once in each beat interval.
 - A beat updates your one "claim" comment: the new end of the lease, the step that you are in, and your last pushed commit.
 - Start a long process in the background. Beat while it runs.
-- Before each beat and before each push, read the newest "claim" marker of the item.
-- When that marker is not yours, another agent took the item over: stop, push nothing more, and remove your worktree.
+- Before each beat and before each push, read the newest "claim" or "released" marker of the item.
+- When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.
 
 </do>
 
@@ -28,7 +28,7 @@
 
 - The claim is still yours: go back to your task.
 - The tracker refuses your write: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
-- Another agent took the item over: go back to your task. Start its list again.
+- Your claim ended: go back to your task. Start its list again.
 
 </then>
 
