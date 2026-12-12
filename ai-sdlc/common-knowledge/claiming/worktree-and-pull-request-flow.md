@@ -4,8 +4,8 @@
 2. In the worktree: fetch the clean-room reference once (command below; without it the clean-room check has nothing to compare with), then `pnpm install --frozen-lockfile --prefer-offline`, then `pnpm nx run-many -t build -p lint` (lint hosts load the built plugin).
 3. Commit with explicit paths. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
 4. Preflight, then `git push origin issue-<n>`.
-5. RED opens the PR as a draft (`ai-sdlc/responsibilities/red/open-the-draft-pr.md`). GREEN marks it ready (`ai-sdlc/responsibilities/green/mark-the-pr-ready.md`). A plan with no RED files: GREEN opens it ready (`ai-sdlc/responsibilities/green/open-the-pr-without-tests.md`).
-6. After `VERDICT: APPROVED`: `ai-sdlc/responsibilities/code-review/approve-code.md` or a removed step, then `ai-sdlc/responsibilities/merge/queue-a-merge.md` or a removed step. The merge queue merges, or ejects (`ai-sdlc/responsibilities/merge/return-a-pr-that-failed-to-merge.md`).
+5. RED opens the PR as a draft ("open the draft pr"). GREEN marks it ready ("mark the pr ready"). A plan with no RED files: GREEN opens it ready ("open the pr without tests").
+6. After `VERDICT: APPROVED`: "approve code" or a removed step, then "queue a merge" or a removed step. The merge queue merges, or ejects ("return a pr that failed to merge").
 7. The agent removes its worktree after the merge (`git worktree remove`).
 
 Gate inputs under `ai-plans/`:

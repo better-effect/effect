@@ -4,5 +4,6 @@
 - The name is a noun phrase: `markers.md`, `pick-order.md`.
 - It has a title and a list of facts. It has no "when", "do" or "then" tag.
 - It holds the details: commands, label names, marker formats, tool names, numbers, formats.
+- It names no product and no model. Those are in setup files, which it lists inside `<setup>` tags.
 - It never names a responsibility or a task. Knowledge changes without a change to them.
 - One topic folder holds one kind of knowledge: `commands/`, `tracker/`, `limits.md`.

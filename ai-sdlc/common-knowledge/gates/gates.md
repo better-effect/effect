@@ -12,7 +12,7 @@
 
 Local preflight, in the worktree: the affected projects and the repository gates, as PR CI runs them. The preflight must finish in under 5 minutes. Never add `--skip-nx-cache` to any command, in a doc or in a run.
 
-All worktrees of one clone share one Nx cache, `<main repo>/.nx/cache`. Nx keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. The `SessionStart` hook in `.claude/settings.json` sets `NX_CACHE_DIRECTORY` for Claude Code. In any other tool (Codex, Gemini, a plain shell), set it by hand before the first `pnpm nx` command:
+All worktrees of one clone share one Nx cache, `<main repo>/.nx/cache`. Nx keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets `NX_CACHE_DIRECTORY` by itself. The setup file `ai-sdlc/setup/session-tool.md` says which one. In any other tool, set it by hand before the first `pnpm nx` command:
 
 ```sh
 export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"
@@ -26,5 +26,5 @@ pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --ba
 pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools   # clean-room must print "0 shared lines"
 STUBS=error pnpm nx run tools:no-stubs          # GREEN and later (Q97)
 node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <RED sha>   # RED and RED review
-node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of `ai-sdlc/responsibilities/green/open-the-pr-without-tests.md`)
+node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <RED sha> --committed   # GREEN and later (no RED files: the base sha of "open the pr without tests")
 ```

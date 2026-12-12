@@ -12,7 +12,8 @@ Draft. Not in use yet.
 - An agent never searches for a document. Each file names the next one.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.
-- No flow has a cycle. A spec checks the links and the cycles: `tools/scripts/test/process-doc.spec.ts`.
+- The process heals itself: `ai-sdlc/tasks/heal-the-process.md`. An agent finds repeated patterns, deadlocks and items in an unknown state. It proposes a change. A person approves it.
+- A spec checks the files: `tools/scripts/test/process-doc.spec.ts`. Every link works. No file is dead. No chain of links leads back to its start.
 
 ## Words
 
@@ -26,7 +27,9 @@ Draft. Not in use yet.
 - `ai-sdlc/tasks/`
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
-- `ai-sdlc/common-knowledge/`
+- `ai-sdlc/common-knowledge/`: rules in general words.
+- `ai-sdlc/setup/`: what belongs to one concrete tool or vendor. Only these files name a product or a model.
+- `ai-sdlc/decisions/`: the decisions by topic. An agent reads the index, then one topic file, before it asks a question.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.
 

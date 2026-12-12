@@ -31,5 +31,6 @@
 - `ai-sdlc/common-knowledge/questions/settle-before-you-ask.md`
 - `ai-sdlc/common-knowledge/questions/self-settle-first.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/decisions/index.md`
 
 </knowledge>

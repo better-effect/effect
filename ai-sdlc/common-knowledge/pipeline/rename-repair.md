@@ -10,7 +10,7 @@ A pure rename changes a name and no behaviour, for example `messageId` to `messa
    - the spec titles are the same before and after (`rstest list`, diffed);
    - the passing count is the same;
    - the diff holds only the listed names, the API reports and the changeset.
-6. A reviewer from another vendor checks the proof (`ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`), and the PR goes on to code review and merge as usual.
+6. A reviewer from another vendor checks the proof ("write the test verdict"), and the PR goes on to code review and merge as usual.
 7. The `frozen-tests` gate accepts the commit only when its `Rename-only` trailers explain every changed token in the frozen files (#2262).
 8. The `pr-size` gate does not count the added lines of a commit whose `Rename-only` trailers explain every changed token (the same proof as step 7), so a large rename is not counted ([#2426](https://github.com/better-effect/effect/issues/2426)). A commit that fails the proof counts every added line, and the gate output names the first extra token.
 

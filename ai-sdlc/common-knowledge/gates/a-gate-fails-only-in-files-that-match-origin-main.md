@@ -1,6 +1,6 @@
 # A gate fails only in files that match origin/main
 
-. Do these steps before `ai-sdlc/responsibilities/any-stage/ask-a-question.md`:
+. Do these steps before "ask a question":
 
 1. Run `git fetch origin` and `git merge origin/main`. Never rebase.
 2. Run the full local preflight again.

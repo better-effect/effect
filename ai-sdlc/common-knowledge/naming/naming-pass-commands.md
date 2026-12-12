@@ -4,23 +4,23 @@ The naming pass looks for public names that compete: two names for one meaning, 
 
 ## When
 
-- A T3 scheduled task, one pass every 15 minutes. A person approves and creates the task. These are its settings:
+- A scheduled task of the session tool, one pass every 15 minutes. A person approves and creates the task. These are its settings:
 
 - **Working directory:** one dedicated, persistent worktree of `better-effect/effect`, with dependencies installed
 - **Schedule:** `*/15 * * * *` UTC
-- **Model:** `gpt-6-luna`, high reasoning ([#1843](https://github.com/better-effect/effect/issues/1843))
-- **Prompt:** "Read AGENTS.md and docs/agent-guide/runbooks/naming.md in better-effect/effect. Run one naming pass and report the checkpoint and any decision issue links."
+- **Model:** the model that `ai-sdlc/setup/models.md` names for a scheduled pass
+- **Prompt:** "Read AGENTS.md. Run a naming pass."
 - **Permissions:** read the repository. Create issues, comment on them and set their labels. No push, no pull request, no settings
 
 - The schedule starts no workflow.
 
 ## Do
 
-Start with `ai-sdlc/tasks/run-the-team.md`.
+Start with "run the team".
 
 1. Update the worktree: `git fetch origin && git checkout --detach origin/main`.
 
-2. **Handle answers first, on every pass** (`ai-sdlc/responsibilities/any-stage/follow-up-a-naming-answer.md`). List the closed naming decisions with the REST issues API, not with search:
+2. **Handle answers first, on every pass** ("follow up a naming answer"). List the closed naming decisions with the REST issues API, not with search:
 
    ```sh
    gh api --paginate "repos/better-effect/effect/issues?state=closed&labels=kind%3Adecision&per_page=100" \
@@ -84,7 +84,7 @@ Start with `ai-sdlc/tasks/run-the-team.md`.
 5. Judge the listed declarations in context. Use the naming rules DL-157, Q73a, DL-168 and DL-144. Put the declarations that compete into one group.
    - The naming key is the chosen meaning, then the sorted declaration identities (`package/owner/name`).
    - Look for an issue with the key before you file one, also after an unclear response. An open or closed issue with the key means that the group is filed. If an open one has no `QUESTION` comment, post the comment.
-   - File at most ten new questions in one pass (`ai-sdlc/responsibilities/any-stage/file-a-naming-question.md`). The first line of the issue body is `NAMING-KEY: <meaning>:<package/owner/name,...>`, so that step 2 finds it.
+   - File at most ten new questions in one pass ("file a naming question"). The first line of the issue body is `NAMING-KEY: <meaning>:<package/owner/name,...>`, so that step 2 finds it.
    - Post the `QUESTION` as a comment, in the template of `ai-sdlc/common-knowledge/questions/`. Send the text with `-F body=@<file>`.
 
    ```

@@ -8,9 +8,13 @@ const PROCESS_FOLDER = 'ai-sdlc';
 const TASKS = `${PROCESS_FOLDER}/tasks`;
 const ROUTES = `${PROCESS_FOLDER}/routes`;
 const RESPONSIBILITIES = `${PROCESS_FOLDER}/responsibilities`;
+const KNOWLEDGE = `${PROCESS_FOLDER}/common-knowledge`;
+const SETUP = `${PROCESS_FOLDER}/setup`;
+const DECISIONS = `${PROCESS_FOLDER}/decisions`;
+const DECISION_INDEX = `${DECISIONS}/index.md`;
 const INBOX = `${PROCESS_FOLDER}/inbox`;
 const MAX_LINES = 400;
-const LINK = /`((?:ai-sdlc\/[^`\s]*|AGENTS)\.md)`/gu;
+const LINK = /`(ai-sdlc\/[^`\s]*\.md)`/gu;
 const SWITCH_LINE = /^- (?:When|Otherwise)\b/u;
 const SWITCH_END = /(?:`\.|go back to your task\.)$/u;
 const STEP_LINE = /^\d+\. /u;
@@ -18,6 +22,8 @@ const HEADING = /^#{2,} /u;
 const SECTION_ORDER: readonly string[] = ['when', 'do', 'do-not', 'then', 'knowledge'];
 const REQUIRED_SECTIONS: readonly string[] = ['when', 'do', 'then'];
 const README = 'README.md';
+const SETUP_WORD = /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI)\b|gpt-/u;
+const DECISION_ID = /\bDL-\d+/u;
 
 const textOf = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
 
@@ -118,6 +124,30 @@ const flowFiles = (): readonly string[] => [
   ...responsibilityFiles(),
 ];
 
+const liveFiles = (): readonly string[] => [
+  ...flowFiles(),
+  ...filesUnder(KNOWLEDGE),
+  ...filesUnder(SETUP),
+  ...filesUnder(DECISIONS),
+];
+
+const allLinks = (): ReadonlyMap<string, readonly string[]> =>
+  new Map(liveFiles().map((file) => [file, linksIn(textOf(file)).filter((link) => link !== file)]));
+
+function reachedFrom(
+  start: string,
+  edges: ReadonlyMap<string, readonly string[]>,
+): ReadonlySet<string> {
+  const reached = new Set<string>();
+  const visit = (file: string): void => {
+    if (reached.has(file)) return;
+    reached.add(file);
+    for (const next of edges.get(file) ?? []) visit(next);
+  };
+  visit(start);
+  return reached;
+}
+
 const processFiles = (): readonly string[] => [AGENTS, ...filesUnder(PROCESS_FOLDER)];
 
 describe('[process-doc] the process documents', () => {
@@ -198,5 +228,45 @@ describe('[process-doc] the process documents', () => {
         ]),
       ),
     ).toStrictEqual([]);
+  });
+
+  it('[PD-10] no chain of links of any kind leads back to its start', () => {
+    expect(cyclesOf(allLinks())).toStrictEqual([]);
+  });
+
+  it('[PD-11] no file is dead: links from AGENTS.md reach every task, route, responsibility, knowledge, setup and decision file', () => {
+    const reached = reachedFrom(AGENTS, allLinks());
+
+    expect(liveFiles().filter((file) => !reached.has(file))).toStrictEqual([]);
+  });
+
+  it('[PD-12] only a setup file names a product or a model', () => {
+    const named = liveFiles()
+      .filter((file) => !file.startsWith(SETUP))
+      .filter((file) => SETUP_WORD.test(textOf(file)));
+
+    expect(named).toStrictEqual([]);
+  });
+
+  it('[PD-13] the decision index is one switch, and every decision file is on it', () => {
+    const text = textOf(DECISION_INDEX);
+    const onIndex = linksIn(text);
+
+    expect(switchProblems(DECISION_INDEX, text)).toStrictEqual([]);
+    expect(
+      filesUnder(DECISIONS).filter((file) => file !== DECISION_INDEX && !onIndex.includes(file)),
+    ).toStrictEqual([]);
+  });
+
+  it('[PD-14] every line of a decision file starts with a decision id', () => {
+    const problems = filesUnder(DECISIONS)
+      .filter((file) => file !== DECISION_INDEX)
+      .flatMap((file) =>
+        itemsOf(textOf(file))
+          .filter((line) => line.startsWith('- ') && !DECISION_ID.test(line.slice(0, 12)))
+          .map((line) => `${file}: no decision id: ${line}`),
+      );
+
+    expect(problems).toStrictEqual([]);
   });
 });

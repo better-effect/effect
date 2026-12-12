@@ -1,0 +1,24 @@
+# Signs that the process is sick
+
+A repeated pattern:
+
+- Three reviews of different items give the same finding.
+- Three issues ask the same question.
+- The same gate fails on three PRs for the same cause.
+- An agent does the same action on one item three times, and the item does not change.
+- Agents skip the same item in three sweeps.
+
+A deadlock:
+
+- Two items wait on each other.
+- One item goes between the same two states four times.
+- A claim is extended for two hours, with no new commit and no new comment.
+- An item waits on a person, and no question is open on it.
+
+An unknown state:
+
+- An open issue has no state, or two states.
+- A state lacks the marker that the state needs.
+- An open PR has no issue.
+- A closed issue has an open PR.
+- An issue is in a state for which the route by state has no line.

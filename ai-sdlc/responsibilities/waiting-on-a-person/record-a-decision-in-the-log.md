@@ -10,6 +10,7 @@
 
 - Add one entry to the newest part of the decision log. Use the next free id.
 - Write only what the person decided, in his words.
+- Add the same decision to the decision file of its topic in the repository, through a change to the process documents.
 
 </do>
 
@@ -28,5 +29,8 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/sources.md`
+- `ai-sdlc/decisions/index.md`
+- `ai-sdlc/common-knowledge/schemas/decision-file.md`
+- `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>

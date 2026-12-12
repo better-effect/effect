@@ -8,7 +8,8 @@
 4. `ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md`
 5. `ai-sdlc/responsibilities/open-pr/wake-the-mover-of-a-stale-pr.md`
 6. `ai-sdlc/responsibilities/waiting-on-a-person/write-the-morning-report.md`
-7. `ai-sdlc/responsibilities/sessions/write-the-watch-note.md`
-8. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+7. `ai-sdlc/tasks/heal-the-process.md`
+8. `ai-sdlc/responsibilities/sessions/write-the-watch-note.md`
+9. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
 
 </steps>

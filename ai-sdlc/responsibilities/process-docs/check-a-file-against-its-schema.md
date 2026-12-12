@@ -28,5 +28,11 @@
 - `ai-sdlc/common-knowledge/schemas/knowledge-file.md`
 - `ai-sdlc/common-knowledge/schemas/page-for-people.md`
 - `ai-sdlc/common-knowledge/schemas/inbox-item.md`
+- `ai-sdlc/common-knowledge/schemas/agents-file.md`
+- `ai-sdlc/common-knowledge/schemas/route.md`
+- `ai-sdlc/common-knowledge/schemas/flows.md`
+- `ai-sdlc/common-knowledge/schemas/setup-file.md`
+- `ai-sdlc/common-knowledge/schemas/decision-file.md`
+- `ai-sdlc/common-knowledge/schemas/folders.md`
 
 </knowledge>
