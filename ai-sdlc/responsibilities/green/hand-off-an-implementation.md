@@ -1,0 +1,25 @@
+# Hand off an implementation
+
+## When
+
+- The change is pushed. Or an adopted PR already does what the plan says.
+- All spec cases pass. No stub is left. The preflight passes.
+- No frozen path differs from the frozen commit. The PR is within the size limit. Every finding has an answer.
+
+## Do
+
+- Post the "implementation ready" marker.
+- Move the issue to code review.
+- Release the claim. Remove the worktree.
+
+## Then
+
+- Next state: code review.
+- Go back to your task.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/tracker/labels.md`
+- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/limits.md`

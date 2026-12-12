@@ -1,0 +1,6 @@
+# Route: in green, by the newest marker
+
+- When it is "conflict": read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.
+- When it is a verdict that requests changes: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
+- When it is "failed check", "not ready", "queue ejected" or "merge check failed": read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
+- Otherwise: read `ai-sdlc/routes/in-green-by-kind-of-plan.md`.

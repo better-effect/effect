@@ -1,0 +1,19 @@
+# Check a cleanup repair
+
+## When
+
+- The plan is a cleanup repair.
+
+## Do
+
+- Check that the one commit passes.
+- Check that the PR body shows what the commit removes.
+- Check that the spec names and the passing count are the same before and after.
+
+## Then
+
+- Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/pipeline/cleanup-repair.md`

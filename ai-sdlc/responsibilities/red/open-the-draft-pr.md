@@ -1,0 +1,20 @@
+# Open the draft PR
+
+## When
+
+- The first test commit is pushed.
+
+## Do
+
+- When the change is to a process doc and another open PR changes one: open no PR. Make your issue depend on the other one, and hand off.
+- When no PR exists: open a draft PR with the issue title, the closing line, the names of the failing tests and the gate results.
+- For an adopted PR: push the test commit to its branch. Convert it to draft. Add the same body lines.
+
+## Then
+
+- Next: `ai-sdlc/responsibilities/red/hand-off-failing-tests.md`.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/scope/one-process-pr-at-a-time.md`
+- `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`

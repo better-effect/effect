@@ -1,0 +1,22 @@
+# Check the rules in the tests
+
+## When
+
+- You review tests.
+
+## Do
+
+- Run the clean-room check.
+- Check the whole of each file against the standards rows of the issue, not only the changed lines.
+- Check that a touched test file that the plan marks for conversion is converted whole.
+
+## Then
+
+- Next: `ai-sdlc/routes/in-red-review-by-kind-of-work.md`.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/commands/clean-room-check.md`
+- `ai-sdlc/common-knowledge/code/clean-room.md`
+- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/common-knowledge/migration/scope.md`

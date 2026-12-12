@@ -1,0 +1,21 @@
+# Check for a decision that settles it
+
+## When
+
+- The question is still open.
+
+## Do
+
+- Search the decision log, newest part first.
+- Search the closed decision issues and the vocabulary.
+- When a decision clearly covers the case: post "settled" from the desk, and do not ask.
+
+## Then
+
+- Next: `ai-sdlc/responsibilities/waiting-on-a-person/check-the-options-of-a-question.md`.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/places/decision-log.md`
+- `ai-sdlc/common-knowledge/questions/settle-without-a-person.md`
+- `ai-sdlc/common-knowledge/naming/vocabulary-list.md`

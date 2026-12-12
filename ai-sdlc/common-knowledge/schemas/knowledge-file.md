@@ -1,0 +1,8 @@
+# Schema: a knowledge file
+
+- A knowledge file holds facts that a responsibility needs. It is a file in `ai-sdlc/common-knowledge/<topic>/`.
+- The name is a noun phrase: `markers.md`, `pick-order.md`.
+- It has a title and a list of facts. It has no "When", "Do" or "Then" section.
+- It holds the details: commands, label names, marker formats, tool names, numbers, formats.
+- It never names a responsibility or a task. Knowledge changes without a change to them.
+- One topic folder holds one kind of knowledge: `commands/`, `tracker/`, `limits.md`.

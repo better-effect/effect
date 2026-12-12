@@ -1,0 +1,30 @@
+# Review a plan
+
+## When
+
+- You hold the claim on an issue in plan review.
+- Each issue that it depends on is closed.
+
+## Do
+
+- Do these checks in order: the spec match, the criteria, the file list, the standards, the shape.
+- Stop when you reach the limit of findings.
+- Write each finding with the section of the issue, the rule that it breaks, and a 5W1H fix.
+
+## Do not
+
+- Do not review a plan from a model of your own vendor, except under the reviewer fallback.
+- Do not trust a citation. Read what it cites.
+
+## Then
+
+- Next: `ai-sdlc/responsibilities/plan-review/check-the-spec-match.md`.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/review/reviews.md`
+- `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
+- `ai-sdlc/common-knowledge/review/findings.md`
+- `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
+- `ai-sdlc/common-knowledge/limits.md`
+- `ai-sdlc/common-knowledge/pipeline/5w1h.md`

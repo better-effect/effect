@@ -1,0 +1,9 @@
+# Route: in red review, by the kind of work
+
+- When the plan is a test repair: read `ai-sdlc/responsibilities/red-review/check-a-test-repair.md`.
+- When the plan is a cleanup repair: read `ai-sdlc/responsibilities/red-review/check-a-cleanup-repair.md`.
+- When the change only moves tests: read `ai-sdlc/responsibilities/red-review/check-a-test-move.md`.
+- When the change only renames names: read `ai-sdlc/responsibilities/red-review/check-a-rename-repair.md`.
+- When the newest marker is "tests carried": read `ai-sdlc/responsibilities/red-review/check-carried-tests.md`.
+- When the tests changed a public declaration: read `ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md`.
+- Otherwise: read `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.

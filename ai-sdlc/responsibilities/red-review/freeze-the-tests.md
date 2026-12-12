@@ -1,0 +1,26 @@
+# Freeze the tests
+
+## When
+
+- You approved the tests.
+
+## Do
+
+- Write the "tests frozen" line with the commit in the PR body. Replace an older line.
+- Move the issue to green.
+- Release the claim.
+
+## Do not
+
+- Do not write this line in any other responsibility. Only the test review writes it.
+
+## Then
+
+- Next state: green. The frozen paths are locked to that commit.
+- Go back to your task.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
+- `ai-sdlc/common-knowledge/tracker/labels.md`
+- `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`

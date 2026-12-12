@@ -1,0 +1,12 @@
+# Route: by the state of the item
+
+- When the issue waits on a person: go back to your task.
+- When the issue is in plan: read `ai-sdlc/routes/in-plan.md`.
+- When the issue is in plan review: read `ai-sdlc/routes/in-plan-review.md`.
+- When the issue is in red: read `ai-sdlc/routes/in-red.md`.
+- When the issue is in red review: read `ai-sdlc/responsibilities/red-review/review-tests.md`.
+- When the issue is in green: read `ai-sdlc/routes/in-green.md`.
+- When the issue is in code review: read `ai-sdlc/routes/in-code-review.md`.
+- When the issue is in merge: read `ai-sdlc/routes/in-merge.md`.
+- When the issue has no state: go back to your task.
+- Otherwise: read `ai-sdlc/responsibilities/any-stage/ask-a-question.md`.

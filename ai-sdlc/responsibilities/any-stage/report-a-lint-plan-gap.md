@@ -1,0 +1,23 @@
+# Report a lint plan gap
+
+## When
+
+- The plan is approved.
+- The changed-lint check reports findings in a touched file that the plan does not list.
+
+## Do
+
+- Post the "lint plan gap" marker with the files.
+- Keep the branch and the PR. Convert the PR to draft.
+- Release the claim.
+
+## Then
+
+- Next state: plan. This wins over the normal plan gap.
+- Go back to your task.
+
+## Knowledge
+
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/commands/changed-lint.md`
+- `ai-sdlc/common-knowledge/migration/convert-on-touch.md`
