@@ -1,6 +1,7 @@
 import type { YagniRule } from '../kit/create-rule.ts';
 import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
+import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
@@ -179,6 +180,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
+  'transient-flag': transientFlagRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
 });
 
