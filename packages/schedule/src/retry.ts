@@ -41,8 +41,11 @@ export type RetryOnError<E> =
   | readonly NameOf<E>[]
   | ((error: E) => boolean | Promise<boolean>);
 
+type RetryAfter<E> = false | ((error: E) => number | undefined);
+
 interface RetryBase<A, E> {
   readonly delay?: number;
+  readonly retryAfter?: RetryAfter<E>;
   readonly retryOnError?: RetryOnError<E>;
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
@@ -80,6 +83,8 @@ function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise
   const seen = propertyOf(error, 'name', isString);
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
+
+export declare const DEFAULT_RETRY_AFTER: (error: unknown) => number | undefined;
 
 type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
