@@ -1,14 +1,9 @@
-import {
-  casing,
-  checkRepository,
-  publicEntries,
-  publicNames,
-  readPublicApi,
-} from '@better-effect/tools-lint-api';
-import type { ApiFinding, PublicApi } from '@better-effect/tools-lint-api';
 import { expect } from '@rstest/core';
+import { casing, publicNames } from '@better-effect/tools-lint-api';
+import type { ApiFinding, PublicApi } from '@better-effect/tools-lint-api';
 import { createFixtureRoot } from './lint-api-root.ts';
 import { SOURCES } from './lint-api-sources.ts';
+import { apiOk, reportOk } from './lint-api-entries.ts';
 
 export const CHECK_TIMEOUT_MS = 60_000;
 export const ENTRY = 'packages/demo/src/index.ts';
@@ -18,10 +13,10 @@ export const lines = (...rows: readonly string[]): string => `${rows.join('\n')}
 export const rootOf = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
-export const apiOf = (root: string): PublicApi => readPublicApi(root, publicEntries(root), SOURCES);
+export const apiOf = (root: string): PublicApi => apiOk(root, SOURCES);
 
 export const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [casing], SOURCES).findings;
+  reportOk(root, [casing], SOURCES).findings;
 
 export const namesOf = (root: string): readonly string[] =>
   publicNames(apiOf(root))

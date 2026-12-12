@@ -1,6 +1,6 @@
+import { afterEach, describe, expect, it } from '@rstest/core';
 import { casing, syncTwinNaming } from '@better-effect/tools-lint-api';
 import type { ApiFinding } from '@better-effect/tools-lint-api';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,

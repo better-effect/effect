@@ -3,6 +3,7 @@ import path from 'node:path';
 import { err, NamedError } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
 import type ts from 'typescript';
+import { noBareUnknown } from './lint-api-no-bare-unknown.ts';
 import { booleanIsPrefix } from './lint-api/boolean-is-prefix.ts';
 import { bytesAreUint8Array } from './lint-api/bytes-are-uint8array.ts';
 import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
@@ -12,6 +13,7 @@ import { mirrorsTag } from './lint-api/mirrors-tag.ts';
 import { noNegativeOption } from './lint-api/no-negative-option.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
+export { isRecord } from '@better-effect/kernel/guards';
 
 export const SOURCE_CONDITION = '@better-effect/source';
 
@@ -49,6 +51,9 @@ export interface PublicSignature {
   readonly file: string;
   readonly line: number;
   readonly parameters: readonly PublicParameter[];
+  readonly returnTypeText: string;
+  readonly guardedParameter: string | undefined;
+  readonly returnsNonOkResultCause: boolean;
 }
 
 export interface PublicApi {
@@ -90,6 +95,7 @@ export const API_RULES: readonly ApiRule[] = Object.freeze([
   bytesAreUint8Array,
   booleanIsPrefix,
   noNegativeOption,
+  noBareUnknown,
 ]);
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}
@@ -109,8 +115,4 @@ export interface Reader {
 export interface Label {
   readonly exportName: string;
   readonly name: string;
-}
-
-export function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

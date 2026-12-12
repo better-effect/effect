@@ -1,17 +1,15 @@
 import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
   booleanIsPrefix,
   booleanProperties,
-  checkRepository,
   formatFinding,
-  publicEntries,
-  readPublicApi,
 } from '@better-effect/tools-lint-api';
 import type { ApiFinding } from '@better-effect/tools-lint-api';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -25,7 +23,7 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const check = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [booleanIsPrefix], SOURCES).findings;
+  reportOk(root, [booleanIsPrefix], SOURCES).findings;
 
 const places = (findings: readonly ApiFinding[]): readonly (readonly [string, number])[] =>
   findings.map(({ name, line }) => [name, line]);
@@ -184,9 +182,9 @@ describe('lint:api/boolean-is-prefix', () => {
   it(
     '[BI-07] the repository has no finding and the walk reads its boolean properties (valid)',
     () => {
-      const { findings } = checkRepository(REPO_ROOT, [booleanIsPrefix], SOURCES);
+      const { findings } = reportOk(REPO_ROOT, [booleanIsPrefix], SOURCES);
       expect(findings.map(formatFinding)).toStrictEqual([]);
-      const api = readPublicApi(REPO_ROOT, publicEntries(REPO_ROOT), SOURCES);
+      const api = apiOk(REPO_ROOT, SOURCES);
       const names = booleanProperties(api).map(({ name }) => name);
       expect(names.length).toBeGreaterThanOrEqual(REPOSITORY_FLOOR);
       expect(names).toStrictEqual(

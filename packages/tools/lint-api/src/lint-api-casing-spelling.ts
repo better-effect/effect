@@ -12,11 +12,11 @@ export const INITIALISMS: ReadonlySet<string> = new Set([
 
 export const PLURAL_INITIALISMS: ReadonlySet<string> = new Set(['id', 'rpc', 'sdk', 'url']);
 
-export const PASCAL_CASE: RegExp = Object.freeze(/^[A-Z][A-Za-z0-9]*$/);
+export const PASCAL_CASE = Object.freeze(/^[A-Z][A-Za-z0-9]*$/);
 
-export const CAMEL_CASE: RegExp = Object.freeze(/^[a-z][A-Za-z0-9]*$/);
+export const CAMEL_CASE = Object.freeze(/^[a-z][A-Za-z0-9]*$/);
 
-export const UPPER_SNAKE_CASE: RegExp = Object.freeze(/^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/);
+export const UPPER_SNAKE_CASE = Object.freeze(/^\$?[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/);
 
 const WORD_PATTERN = '[A-Z]{2,}s(?![a-z])|[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+';
 const STARTS_CAPITAL = Object.freeze(/^\$?[A-Z]/);

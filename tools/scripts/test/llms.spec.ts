@@ -14,11 +14,12 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { panic, settleSync } from '@better-effect/kernel';
-import { publicEntries, SOURCE_CONDITION } from '@better-effect/tools-lint-api';
+import { SOURCE_CONDITION } from '@better-effect/tools-lint-api';
 import type { ApiEntry } from '@better-effect/tools-lint-api';
-import ts from 'typescript';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
+import { baseCompilerOptions, programOf } from '../typescript-source.ts';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
+import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
@@ -233,15 +234,9 @@ function valuesOf(manifest: ApiManifest): Readonly<Record<string, unknown>> {
 }
 
 function checkerNames(entries: readonly ApiEntry[]): ReadonlyMap<string, readonly string[]> {
-  const read = ts.readConfigFile(path.join(REPO_ROOT, 'tsconfig.base.json'), (file) =>
-    ts.sys.readFile(file),
-  );
-  const config: unknown = read.config;
-  const raw = isRecord(config) ? config['compilerOptions'] : undefined;
-  const { options } = ts.convertCompilerOptionsFromJson(raw, REPO_ROOT);
-  const program = ts.createProgram(
+  const program = programOf(
     entries.map((entry) => entry.file),
-    options,
+    baseCompilerOptions(REPO_ROOT) ?? {},
   );
   const checker = program.getTypeChecker();
   return new Map(
@@ -472,7 +467,7 @@ describe('llms command', () => {
 describe('llms on the repository', () => {
   it('[LL-09] on the repository the manifest lists the whole public surface with the shipped values (valid) [CC-15]', () => {
     const manifest = buildManifest(REPO_ROOT);
-    const entries = publicEntries(REPO_ROOT);
+    const entries = entriesOk(REPO_ROOT);
     expect(manifest.packages.map((found) => found.name)).toEqual(
       [...new Set(entries.map((entry) => entry.packageName))].toSorted(),
     );

@@ -1,18 +1,16 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
   callbackSignalLast,
-  checkRepository,
   formatFinding,
-  publicEntries,
   publicSignatureSites,
-  readPublicApi,
 } from '@better-effect/tools-lint-api';
 import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -22,10 +20,10 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [callbackSignalLast], SOURCES).findings;
+  reportOk(root, [callbackSignalLast], SOURCES).findings;
 
 const sitesOf = (root: string): readonly SignatureSite[] =>
-  publicSignatureSites(readPublicApi(root, publicEntries(root), SOURCES));
+  publicSignatureSites(apiOk(root, SOURCES));
 
 const brief = (findings: readonly ApiFinding[]) =>
   findings.map(({ rule, file, line, name }) => ({ rule, file, line, name }));

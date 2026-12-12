@@ -7,6 +7,7 @@ import type {
   PublicParameter,
   PublicSignature,
 } from '@better-effect/tools-lint-api';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const PARAMETER_NAMES_RULE = 'parameter-names';
 
@@ -66,12 +67,13 @@ export const parameterNames: ApiRule = {
 };
 
 export async function parameterNameReport(root: string): Promise<Result<readonly string[], never>> {
-  const { op, run } = await import('@better-effect/core');
+  const { causeOf, op, panic, run } = await import('@better-effect/core');
   const { checkRepository, formatFinding } = await import('@better-effect/tools-lint-api');
   return run(
     op('api-parameter-names')(async () => {
-      const { findings } = checkRepository(root, [parameterNames]);
-      return await Promise.resolve([...new Set(findings.map(formatFinding))]);
+      const checked = checkRepository(root, [parameterNames]);
+      if (checked.kind !== 'ok') return panic(causeOf(checked));
+      return await Promise.resolve([...new Set(checked.value.findings.map(formatFinding))]);
     }),
   );
 }
@@ -92,25 +94,10 @@ function relaunchWithSourceCondition(): number {
   return child.status ?? EXIT_UNREADABLE;
 }
 
-function describe(outcome: Result<readonly string[], never>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function main(root: string): Promise<number> {
   const outcome = await parameterNameReport(root);
   if (outcome.kind !== 'ok') {
-    process.stderr.write(`${describe(outcome)}\n`);
+    process.stderr.write(`${outcomeMessage(outcome)}\n`);
     return EXIT_UNREADABLE;
   }
   if (outcome.value.length > 0) process.stdout.write(`${outcome.value.join('\n')}\n`);

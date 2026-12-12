@@ -98,10 +98,20 @@ function infoOf<A, E>(
   return result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
 }
 
+interface Waits<A, E> {
+  readonly delay: number | undefined;
+  readonly policy: Policy<E, A> | undefined;
+}
+
+interface Wants<A, E> {
+  readonly retryIf: ((value: A) => boolean | Promise<boolean>) | undefined;
+  readonly retryOnError: RetryOnError<E> | undefined;
+}
+
 function waitOf<A, E>(
   result: Retriable<A, E>,
   info: PolicyInfo<E, A>,
-  { delay, policy }: RetryOptions<A, E>,
+  { delay, policy }: Waits<A, E>,
 ): number | undefined {
   const planned = policy === undefined ? (delay ?? 0) : policy(info);
   if (planned === undefined) return undefined;
@@ -114,7 +124,7 @@ function waitOf<A, E>(
 
 async function wantsAgain<A, E>(
   result: Retriable<A, E>,
-  { retryIf, retryOnError }: RetryOptions<A, E>,
+  { retryIf, retryOnError }: Wants<A, E>,
 ): Promise<boolean> {
   if (result.kind === 'ok') return retryIf !== undefined && (await retryIf(result.value));
   return wanted(retryOnError, result.error);
@@ -126,7 +136,9 @@ export function retry<O extends AnyOp>(
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
-  const { times, delay, onAttempt } = options;
+  const { times, delay, onAttempt, policy, retryIf, retryOnError } = options;
+  const waits: Waits<A, E> = { delay, policy };
+  const wants: Wants<A, E> = { retryIf, retryOnError };
   if (times !== undefined && !isNonNegativeSafeInteger(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));
   }
@@ -141,11 +153,11 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
       if (!isRetriable(result)) return result;
-      if (!(await wantsAgain(result, options))) return result;
+      if (!(await wantsAgain(result, wants))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);
       onAttempt?.(info);
-      const wait = waitOf(result, info, options);
+      const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }

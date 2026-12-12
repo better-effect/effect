@@ -1,10 +1,10 @@
-export { isStringLiteral } from './airlocks/ts-nodes.ts';
 export { CASING_ALLOW_FILE } from './lint-api-casing-allow-error.ts';
 export { readExceptions } from './lint-api-casing-allow.ts';
 export type { CasingException } from './lint-api-casing-allow.ts';
 export { publicNames } from './lint-api-casing-names.ts';
 export { API_RULES, SOURCE_CONDITION } from './lint-api-model.ts';
 export type {
+  ApiCheckError,
   ApiCheckReport,
   ApiEntry,
   ApiFinding,
@@ -13,6 +13,12 @@ export type {
   PublicParameter,
   PublicSignature,
 } from './lint-api-model.ts';
+export {
+  bareUnknownParameterMessage,
+  bareUnknownReturnMessage,
+  noBareUnknown,
+  UNKNOWN_ROLE_NAMES,
+} from './lint-api-no-bare-unknown.ts';
 export { publicSignatureSites } from './lint-api-signals.ts';
 export type { SignatureSite } from './lint-api-signals-sites.ts';
 export { isTypeOnly } from './lint-api-symbols.ts';

@@ -1,20 +1,20 @@
 import path from 'node:path';
 import { argv } from 'node:process';
-import { settleSync } from '@better-effect/core';
+import { errorMessage } from '@better-effect/kernel/guards';
 import { checkRepository, formatFinding } from './lint-api.ts';
 
 const ROOT_FROM_SOURCE = '../../../..';
 const EXIT_PASS = 0;
 const EXIT_FAILED = 1;
 
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
 export function runCommand(root: string): number {
-  const checked = settleSync(() => checkRepository(root));
+  const checked = checkRepository(root);
   if (checked.kind !== 'ok') {
-    console.error(messageOf(checked.kind === 'defect' ? checked.defect : checked));
+    console.error(
+      checked.kind === 'failure'
+        ? checked.error.message
+        : errorMessage(checked.kind === 'defect' ? checked.defect : checked.reason),
+    );
     return EXIT_FAILED;
   }
   const lines = checked.value.findings.map(formatFinding);

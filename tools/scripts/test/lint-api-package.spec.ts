@@ -3,8 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { checkRepository, formatFinding } from '@better-effect/tools-lint-api';
+import { formatFinding } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { reportOk } from './support/lint-api-entries.ts';
 import { BROKEN_ROOTS, CHECK_TIMEOUT_MS, at } from './support/lint-api-spec-helpers.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -41,6 +42,9 @@ const PUBLIC_VALUES: readonly string[] = Object.freeze([
   'API_RULES',
   'CASING_ALLOW_FILE',
   'SOURCE_CONDITION',
+  'UNKNOWN_ROLE_NAMES',
+  'bareUnknownParameterMessage',
+  'bareUnknownReturnMessage',
   'booleanIsPrefix',
   'booleanProperties',
   'bytesAreUint8Array',
@@ -51,10 +55,10 @@ const PUBLIC_VALUES: readonly string[] = Object.freeze([
   'createReusableSources',
   'factoryNaming',
   'formatFinding',
-  'isStringLiteral',
   'isTypeOnly',
   'mirroredDeclarations',
   'mirrorsTag',
+  'noBareUnknown',
   'noNegativeOption',
   'optionMembers',
   'outputRoots',
@@ -77,6 +81,7 @@ const RULE_IDS: readonly string[] = Object.freeze([
   'bytes-are-uint8array',
   'boolean-is-prefix',
   'no-negative-option',
+  'no-bare-unknown',
 ]);
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 
@@ -122,9 +127,13 @@ describe('lint-api package', () => {
     expect(keysOf(manifest['exports'])).toStrictEqual(['.', './package.json']);
   });
 
-  it('[LAP-02] the manifest needs only core and typescript, and the entry is a plain re-export list', () => {
+  it('[LAP-02] the manifest needs only core, the kernel and typescript, and the entry is a plain re-export list', () => {
     const manifest = jsonOf(`${PACKAGE}/package.json`);
-    expect(keysOf(manifest['dependencies'])).toStrictEqual(['@better-effect/core', 'typescript']);
+    expect(keysOf(manifest['dependencies'])).toStrictEqual([
+      '@better-effect/core',
+      '@better-effect/kernel',
+      'typescript',
+    ]);
     const text = readFileSync(path.join(ROOT, `${PACKAGE}/src/index.ts`), 'utf8');
     expect(text).not.toContain('notImplemented');
     expect(text).not.toContain('tools/scripts');
@@ -156,7 +165,7 @@ describe('lint-api package', () => {
 
   it('[LAP-06] a root with one finding prints the finding line and exits 1', () => {
     const root = createFixtureRoot({ demo: SAMPLE_SOURCE });
-    const { findings } = checkRepository(root);
+    const { findings } = reportOk(root);
     expect(findings).toHaveLength(1);
     const ran = runMain([root]);
     expect(ran.status).toBe(1);

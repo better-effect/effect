@@ -1,18 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
-  checkRepository,
-  publicCallables,
-  publicEntries,
-  readPublicApi,
-  syncTwinNaming,
-} from '@better-effect/tools-lint-api';
-import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { publicCallables, syncTwinNaming } from '@better-effect/tools-lint-api';
+import type { ApiFinding } from '@better-effect/tools-lint-api';
 import { VOCABULARY_FILE, parseVocabulary } from '../vocabulary-check.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
-import { containing } from './support/lint-api-spec-helpers.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -21,16 +15,18 @@ const TWIN_ROW_NAME = 'xSync, only as the twin of an exported x';
 const LONE_MESSAGE =
   'ends in "Sync": a twin that returns at once is named with the try prefix (tryFoo), and there is no blocking twin (PC-031)';
 
+const containing = (names: readonly string[]): unknown => expect.arrayContaining([...names]);
+
 const lines = (...rows: readonly string[]): string => `${rows.join('\n')}\n`;
 
 const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const check = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [syncTwinNaming], SOURCES).findings;
+  reportOk(root, [syncTwinNaming], SOURCES).findings;
 
 const callableNames = (root: string): readonly string[] =>
-  publicCallables(readPublicApi(root, publicEntries(root), SOURCES)).map(({ name }) => name);
+  publicCallables(apiOk(root, SOURCES)).map(({ name }) => name);
 
 const names = (findings: readonly ApiFinding[]): readonly string[] =>
   findings.map(({ name }) => name);

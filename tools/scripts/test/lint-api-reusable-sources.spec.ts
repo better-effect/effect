@@ -1,17 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
-  checkRepository,
   createReusableSources,
   formatFinding,
-  publicEntries,
-  readPublicApi,
   syncTwinNaming,
 } from '@better-effect/tools-lint-api';
 import type { ReusableSources } from '@better-effect/tools-lint-api';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const CHECK_TIMEOUT_MS = 60_000;
 const INDEX_FILE = 'packages/demo/src/index.ts';
@@ -22,8 +20,7 @@ const SECOND_SOURCE = 'export function scanSync(path: string): string { return p
 
 const demoRoot = (source: string): string => createFixtureRoot({ demo: source });
 
-const apiOf = (root: string, reusable?: ReusableSources) =>
-  readPublicApi(root, publicEntries(root), reusable);
+const apiOf = (root: string, reusable?: ReusableSources) => apiOk(root, reusable);
 
 function libraryFileOf(root: string, reusable?: ReusableSources) {
   const found = apiOf(root, reusable)
@@ -71,8 +68,8 @@ describe('lint-api reusable sources', () => {
     '[SR-04] signatures and findings equal those of a read without a map',
     () => {
       const root = demoRoot(FIRST_SOURCE);
-      const plain = checkRepository(root, [syncTwinNaming]);
-      const reused = checkRepository(root, [syncTwinNaming], createReusableSources());
+      const plain = reportOk(root, [syncTwinNaming]);
+      const reused = reportOk(root, [syncTwinNaming], createReusableSources());
       expect(plain.findings.length).toBeGreaterThan(0);
       expect(reused.signatures).toStrictEqual(plain.signatures);
       expect(reused.findings.map(formatFinding)).toStrictEqual(plain.findings.map(formatFinding));

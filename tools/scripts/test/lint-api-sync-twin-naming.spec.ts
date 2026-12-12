@@ -1,18 +1,16 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
+import { afterEach, describe, expect, it } from '@rstest/core';
 import {
   API_RULES,
-  checkRepository,
   formatFinding,
   publicCallables,
-  publicEntries,
-  readPublicApi,
   syncTwinNaming,
 } from '@better-effect/tools-lint-api';
 import type { ApiFinding } from '@better-effect/tools-lint-api';
-import { afterEach, describe, expect, it } from '@rstest/core';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -25,10 +23,10 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 const check = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [syncTwinNaming], SOURCES).findings;
+  reportOk(root, [syncTwinNaming], SOURCES).findings;
 
 const callableNames = (root: string): readonly string[] =>
-  publicCallables(readPublicApi(root, publicEntries(root), SOURCES)).map(({ name }) => name);
+  publicCallables(apiOk(root, SOURCES)).map(({ name }) => name);
 
 function findingNames(findings: readonly ApiFinding[]): readonly string[] {
   expect(findings.map(({ rule }) => rule)).toStrictEqual(findings.map(() => 'sync-twin-naming'));

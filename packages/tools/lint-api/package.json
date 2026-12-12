@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "typescript": "catalog:"
   },
   "engines": {

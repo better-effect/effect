@@ -1,13 +1,5 @@
 import ts from 'typescript';
-import {
-  isConstructorDeclaration,
-  isFunctionDeclaration,
-  isMethodDeclaration,
-  isMethodSignature,
-  isPrivateIdentifier,
-  modifierFlagsOf,
-  nameOfDeclaration,
-} from './airlocks/ts-nodes.ts';
+import { isPrivateIdentifier } from './airlocks/ts-nodes.ts';
 import { isHidden, relativeFile } from './lint-api-symbols.ts';
 
 export type SiteShape = 'callable' | 'callback';
@@ -94,10 +86,12 @@ const hasBody = (node: ts.Node): boolean => 'body' in node && node.body !== unde
 
 function overloadKey(node: ts.Node): string | undefined {
   const overloadable =
-    isFunctionDeclaration(node) || isMethodDeclaration(node) || isConstructorDeclaration(node);
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node);
   if (!overloadable) return undefined;
-  const isStatic = (modifierFlagsOf(node) & ts.ModifierFlags.Static) !== 0;
-  return `${String(node.kind)} ${String(isStatic)} ${nameOfDeclaration(node)?.getText() ?? ''}`;
+  const isStatic = (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Static) !== 0;
+  return `${String(node.kind)} ${String(isStatic)} ${ts.getNameOfDeclaration(node)?.getText() ?? ''}`;
 }
 
 export function withoutImplementations<T extends ts.Node>(nodes: readonly T[]): readonly T[] {
@@ -185,10 +179,10 @@ export function addSite(
 
 export function shapeOf(node: ts.SignatureDeclaration): SiteShape | undefined {
   const callable =
-    isFunctionDeclaration(node) ||
-    isMethodDeclaration(node) ||
-    isMethodSignature(node) ||
-    isConstructorDeclaration(node);
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isMethodSignature(node) ||
+    ts.isConstructorDeclaration(node);
   if (callable) return 'callable';
   const callback =
     ts.isFunctionTypeNode(node) ||

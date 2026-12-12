@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { checkEdges, parseRules } from '../check-boundaries.ts';
-import type { ProjectNode, WorkspaceGraph } from '../check-boundaries.ts';
+import { checkEdges, parseRules } from '../../../packages/tools/check-boundaries/src/index.ts';
+import type {
+  ProjectNode,
+  WorkspaceGraph,
+} from '../../../packages/tools/check-boundaries/src/index.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 type Edge = readonly [source: string, target: string];
 
@@ -51,7 +55,7 @@ function loadProjects(): ReadonlyMap<string, ProjectNode> {
 }
 
 const PROJECTS = loadProjects();
-const RULES = parseRules(readJson('tools/scripts/boundaries.json'));
+const RULES = valueOf(parseRules(readJson('tools/scripts/boundaries.json')));
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
   const graph: WorkspaceGraph = {

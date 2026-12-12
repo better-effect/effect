@@ -1,5 +1,5 @@
-import { checkRepository } from '@better-effect/tools-lint-api';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { checkRepository } from '@better-effect/tools-lint-api';
 import {
   BROKEN_ROOTS,
   CHECK_TIMEOUT_MS,
