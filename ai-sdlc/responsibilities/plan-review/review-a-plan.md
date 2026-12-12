@@ -3,7 +3,7 @@
 <when>
 
 - You hold the claim on an issue in plan review.
-- Each issue that it depends on is closed.
+- No open issue blocks it in the tracker: <action>tracker:list-dependencies</action>.
 
 </when>
 

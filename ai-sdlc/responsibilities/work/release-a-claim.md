@@ -10,7 +10,7 @@
 
 - Delete the claim.
 - Post the <fact>tracker.markers:released</fact> marker with its reason.
-- Blocked by another issue: add that issue to the "Depends on" line of the item, so that the item leaves the pick.
+- Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
 - Remove your worktree.
 
 </do>

@@ -29,6 +29,9 @@
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
+- `add-dependency`: `gh api -X POST repos/$R/issues/<n>/dependencies/blocked_by -F issue_id="$(gh api repos/$R/issues/<blocker> --jq .id)"` Issue <n> is then blocked by <blocker>.
+- `remove-dependency`: `gh api -X DELETE repos/$R/issues/<n>/dependencies/blocked_by/"$(gh api repos/$R/issues/<blocker> --jq .id)"`
+- `list-dependencies`: `gh api repos/$R/issues/<n>/dependencies/blocked_by --jq '.[] | {number, state, labels: [.labels[].name]}'`
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
 - `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
