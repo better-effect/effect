@@ -1,0 +1,35 @@
+# Collect the state
+
+<when>
+
+- A sweep or a watch starts.
+
+</when>
+
+<do>
+
+- Read the state of the team once: the open PRs, the merge queue, the claims, the issues of each state and the issues that wait on a person.
+- Use this state for the whole pass.
+- Read one item again just before you change it.
+
+</do>
+
+<do-not>
+
+- Do not give an item to an agent. Each agent picks its own work.
+- Do not do the work of an item yourself.
+- Do not keep a note of your own between passes. Each pass starts from the tracker and the list of sessions.
+
+</do-not>
+
+<then>
+
+- Go back to your task.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/tracker/reading-the-state.md`
+
+</knowledge>

@@ -565,6 +565,15 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/process-docs:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+
   packages/tools/release-version:
     dependencies:
       '@better-effect/kernel':

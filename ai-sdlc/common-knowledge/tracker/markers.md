@@ -1,0 +1,51 @@
+# Markers
+
+- A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
+- Claim: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
+- Released: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
+- Plan ready: `PLAN READY round=<r> planner=<id> model=<model>`.
+- Tests ready: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- Implementation ready: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- Verified: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
+- Verdict: `VERDICT: APPROVED` or `VERDICT: CHANGES_REQUESTED`, then the line `ROUND: <n>`.
+- Finding tags: `[fix]`, `[decision]`, `[follow-up #<n>]`.
+- Criterion reworded: `AC REWORD`.
+- Tests frozen, a line in the PR body: `RED-SHA: <sha>`.
+- Dispute: `DISPUTE`. Accepted: `DISPUTE ACCEPTED`. Rejected: `DISPUTE REJECTED`.
+- Tests carried: `RED CARRIED sha=<sha> model=<model of the test author>`.
+- Plan gap: `PLAN GAP: <files> — <why the change needs them>`.
+- Lint plan gap: `PLAN GAP (lint): <files>`.
+- Plan files added: `PLAN FILES ADDED: <files>`.
+- Plan amendment: `PLAN AMENDMENT`.
+- Failed check: `CI RED <check>`.
+- Conflict: `MERGE CONFLICT`.
+- Not ready: `NOT READY: <threads and comments>`.
+- Queued: `QUEUED sha=<head sha>`.
+- Queue retry: `QUEUE RETRY <reason>`.
+- Queue ejected: `QUEUE EJECTED <job>`.
+- Merge check failed: `MERGE CHECK FAILED <target>`.
+- Merge withdrawn: `MERGE WITHDRAWN: <reason>`.
+- Pick: `PICK option=<letter> vendor=<vendor> model=<model id>: <reason>`.
+- Decided by models: `DECIDED BY MODELS option=<letter>`.
+- Models disagree: `MODELS DISAGREE: <option and reason> | <option and reason>`.
+- Approved by a person: `APPROVED BY A PERSON <decision id>`.
+- Rejected by a person: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
+- Question: `QUESTION`.
+- Needs a person: `NEEDS-HUMAN`.
+- Answer: `ANSWER (owner, <date>): <decision>`.
+- Settled: `SETTLED by <rule id>: <step>`.
+- Adopted PR: `ADOPTED PR #<pr>`.
+- Process PR closed: `ONE PROCESS PR: closed until #<older PR> merges; fold the change into it, or reopen this PR after it merges`.
+- Process PR reopened: `ONE PROCESS PR: reopened #<pr>`.
+- Spec changed: `SYNC <handoff>: <doc> § <heading> changed — <why>`.
+- Sync return: `SYNC RETURN <cause>: <the marker, or a link to the verdict>`.
+- Naming key, the first line of the issue body: `NAMING-KEY: <meaning>:<package/owner/name,...>`.
+- Naming follow-up, a line in the issue body: `Naming-follow-up: <key>`.
+- Naming handled: `NAMING-HANDLED follow-up=#<n>` or `NAMING-HANDLED follow-up=none`.
+- Trace: `TRACE worker=<agent id> model=<model id> off-path=<n>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
+- Idle: `IDLE since <UTC time>`.
+- Sweep note end: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
+- Watch note: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
+- Team idle: `TEAM IDLE <UTC>: <n> questions waiting`.
+- Morning report: `MORNING REPORT`.
+- Goal done: `DOGFOOD + LINT COMPLETE`.

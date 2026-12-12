@@ -1,0 +1,40 @@
+# Take over an expired claim
+
+<when>
+
+- You picked an item.
+- Another agent has a claim on it, and the lease of that claim is in the past.
+
+</when>
+
+<do>
+
+- Read the newest "claim" marker again.
+- When its lease is in the future now: stop. The claim is live.
+- Post the "released" marker with the reason "lease expired".
+- Delete the old claim. Create your own claim.
+- Post your "claim" marker. Assign the issue.
+
+</do>
+
+<do-not>
+
+- Do not wait after the end of the lease. There is no waiting time.
+- Do not touch a claim whose lease is in the future.
+
+</do-not>
+
+<then>
+
+- The claim is yours: go back to your task.
+- The claim is live, or another agent was faster: go back to your task. Start its list again.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/limits.md`
+
+</knowledge>
