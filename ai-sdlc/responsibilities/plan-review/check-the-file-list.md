@@ -33,5 +33,6 @@
 - `ai-sdlc/common-knowledge/pipeline/test-repair.md`
 - `ai-sdlc/common-knowledge/pipeline/cleanup-repair.md`
 - `ai-sdlc/common-knowledge/planning/files-a-plan-must-list.md`
+- `ai-sdlc/setup/build.md`
 
 </knowledge>
