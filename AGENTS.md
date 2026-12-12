@@ -2,6 +2,8 @@
 
 Take the first line that is true. Read only the file that it names.
 
+A name such as `tracker.list-claims` is an action, not a tool of your session. Its shell command is in the setup file of the tool: the part before the dot names the file in the folder ai-sdlc/setup. Run that command.
+
 <switch>
 
 - When the prompt asks you to start a number of agents: read `ai-sdlc/tasks/start-agents.md`.
