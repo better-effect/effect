@@ -53,7 +53,7 @@ async function exportOf(file: string, name: string): Promise<unknown> {
 }
 
 async function setOf(rows: readonly RepoRow[]): Promise<readonly Linter.Config[]> {
-  const ours = await exportOf(LINT_ENTRY, 'plugin');
+  const ours = await exportOf(LINT_ENTRY, 'default');
   if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
   return changedSet({ ours, local, blocks: await changedBlocks(rows) });
 }

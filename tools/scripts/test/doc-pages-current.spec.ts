@@ -35,6 +35,10 @@ describe('tools/doc-pages-current', () => {
     expect(empty).toEqual([]);
   });
 
+  it('[DP-25] the lint entry has no alias and no page name shared by two exports', () => {
+    expect(planPages(REPOSITORY, ['lint']).map((plan) => plan.problems)).toEqual([[]]);
+  });
+
   it('[DP-22] only a page directly inside the docs folder of a package counts as generated', () => {
     const paths = [
       'packages/cache/docs/memo.md',

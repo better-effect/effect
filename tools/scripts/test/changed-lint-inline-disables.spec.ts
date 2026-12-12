@@ -87,7 +87,7 @@ function fileOf(kind: string, name: string): string {
 
 async function linter(earlier: readonly Linter.Config[]): Promise<ESLint> {
   const lintEntry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
-  const ours: unknown = Reflect.get(Object(lintEntry), 'plugin');
+  const ours: unknown = Reflect.get(Object(lintEntry), 'default');
   if (!isPlugin(ours) || !isPlugin(local)) return fail('the rule plugins did not load');
   const set = changedSet({ ours, local, blocks: await changedBlocks([]) });
   return new ESLint({
