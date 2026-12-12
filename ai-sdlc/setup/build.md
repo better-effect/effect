@@ -16,6 +16,7 @@
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
 - `changed-lint`: `pnpm nx run tools:changed-lint`
+- `prototype`: in a scratch worktree on `origin/main`, install and build the required projects, run the target that exercises the planned output, then run `tools:generated-paths` for generated-file changes and `tools:changed-lint` for changed source files.
 - `format-check`: `pnpm nx run tools:format-check`
 - `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
