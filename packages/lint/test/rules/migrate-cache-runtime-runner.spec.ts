@@ -267,7 +267,7 @@ const servicesInvalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: lines(
       "import { Cache, Layer, ManagedRuntime } from 'effect';",
-      'const rt = wire(layer, { retryFailedBuild: false });',
+      "const rt = wire(layer, { onBuildFailure: 'keep' });",
       "export const out = run(op('sample_L3')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
     ),
   },

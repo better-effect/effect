@@ -58,7 +58,7 @@ const OPTION_SITES: readonly OptionSite[] = Object.freeze([
   {
     packageName: 'wire',
     exportName: 'wire',
-    field: 'signal, retryFailedBuild',
+    field: 'signal, onBuildFailure',
     provedIn: 'packages/wire/test/options-read-once.spec.ts',
   },
 ]);

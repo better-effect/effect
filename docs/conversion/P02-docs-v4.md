@@ -1031,7 +1031,7 @@ const log: Log = { info: (m) => void lines.push(m), warn: (m) => void lines.push
 | `Layer.unwrap` | package | `wire({ log: async ({ config }: { config: Config }) => makeLog(config.logLevel) })` | a factory may be async and read other entries |
 | `Layer.succeed` | package | `wire({ name: () => value })` or the plain value in the deps object |  |
 | `Layer.merge` | platform | `wire({ ...infra, ...repos })` | no layer algebra; aligned to API ledger packages/effect/Layer#merge (R-B) |
-| `ManagedRuntime.make` | package | `wire({...}, { retryFailedBuild: false })` | B-05, RT-04 |
+| `ManagedRuntime.make` | package | `wire({...}, { onBuildFailure: 'keep' })` | B-05, RT-04 |
 | `Cause.die` | platform | `new Error("Oh no!")` passed to the logger as `{ err }` |  |
 | `Cause.hasDies` | core | `outcome.kind === "defect"` on a `settle` outcome |  |
 | `Cause.Cause` | not-needed | `r.error` (failure), a caught `Error` (defect), `signal.reason` (abort) | three native channels (DL-27) |
@@ -1813,7 +1813,7 @@ import pino from "pino";
 
 const app = wire({
   log: () => pino(pino.multistream([{ stream: process.stdout }, { stream: pino.destination("/tmp/log.txt") }])),
-}, { retryFailedBuild: false });
+}, { onBuildFailure: 'keep' });
 ```
 
 ## Upstream APIs mentioned → better-effect
@@ -2141,7 +2141,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 - One `wire({...})` call builds each entry once; every factory that reads `db` gets the same `db`
 - Two instances on purpose: two entries (`readDb`, `writeDb`) calling the same factory
 - Per-call overrides: `provide(op, { a: makeA() })` builds when you call it, as often as you call it
-- Once per process or warm container: `wire({...}, { retryFailedBuild: false })`; a migrated `wire` does not retry a failed build, as upstream does not (new code retries by default, RT-04)
+- Once per process or warm container: `wire({...}, { onBuildFailure: 'keep' })`; a migrated `wire` does not retry a failed build, as upstream does not (new code retries by default, RT-04)
 - Disposal order: LIFO of construction
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
@@ -2170,7 +2170,7 @@ const fresh = await wire({
 |---|---|---|---|
 | `Layer memoization (global provide)` | package | `wire({ a: makeA, b: ({ a }: { a: A }) => …, c: ({ a }: { a: A }) => … })`: `makeA` runs once | `@better-effect/wire` |
 | `Layer.fresh` | not-needed | `wire({ dbA: () => openDb(), dbB: () => openDb() })`, or call `wire` twice | no flag; the second instance has a name; aligned to API ledger packages/effect/Layer#fresh (R-B) |
-| `Layer.makeMemoMap` | not-needed | `const app = wire({...}, { retryFailedBuild: false })` | B-05 |
+| `Layer.makeMemoMap` | not-needed | `const app = wire({...}, { onBuildFailure: 'keep' })` | B-05 |
 | `Layer.buildWithMemoMap` | not-needed | `const deps = unwrap(await run(app))` wherever the deps are needed |  |
 | `Layer.MemoMap` | not-needed | `const deps = unwrap(await run(app))`: the built deps object is the memo |  |
 | `local provide (no memoization)` | core | `provide(op, { a: makeA() })`: runs `makeA` each time this line runs | ordinary evaluation order |
@@ -2200,7 +2200,7 @@ Open standards:
 
 Gone by design:
 
-- `Layer.makeMemoMap` → `const app = wire({...}, { retryFailedBuild: false })` (B-05)
+- `Layer.makeMemoMap` → `const app = wire({...}, { onBuildFailure: 'keep' })` (B-05)
 - `Layer.buildWithMemoMap` → `const deps = unwrap(await run(app))` wherever the deps are needed
 - `Layer.MemoMap` → `const deps = unwrap(await run(app))`: the built deps object is the memo
 - `Effect.succeed` → `return 42` from the op body (no lifting of plain values)
@@ -2247,7 +2247,7 @@ Target: better-effect page "Dependencies and wiring" (`@better-effect/core`, `@b
 - Composing groups: object spread of factory maps
 - Test wiring: `wire({ ...live, db: () => fakeDb })` or skip `wire` and pass a literal
 - Long-running apps: `runMain` with an op that waits on `signal`
-- Warm containers: `wire({...}, { retryFailedBuild: false })` (RT-04)
+- Warm containers: `wire({...}, { onBuildFailure: 'keep' })` (RT-04)
 - Upstream → better-effect table: succeed, effect, merge, provide, provideMerge, launch, tap, catch
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
@@ -2702,21 +2702,21 @@ What it teaches:
 
 Page disposition: merge into better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)"
 
-Target: better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)". Reason: No interpreter or fibers (DL-01); explicit context is the `deps` argument; `ManagedRuntime` is `wire({...}, { retryFailedBuild: false })` (B-05, RT-04).
+Target: better-effect page "Running ops" (`@better-effect/core`), section "There is no runtime (upstream: runtime system, run*With, ManagedRuntime)". Reason: No interpreter or fibers (DL-01); explicit context is the `deps` argument; `ManagedRuntime` is `wire({...}, { onBuildFailure: 'keep' })` (B-05, RT-04).
 
 ## better-effect page outline
 
 - What runs an Op: the JS engine; `run` only builds the context (signal, clock) and awaits
 - Deps are always explicit: `run(op, deps)`
 - Region overrides: `provide(op, { log: simpleLog })`; time: `run(op, deps, { clock })`
-- Reuse across calls: build deps once (`wire({...}, { retryFailedBuild: false })`) and pass them to every `run`
-- Like upstream, a migrated `wire` with `{ retryFailedBuild: false }` does not retry a failed first build; new code retries by default (RT-04)
+- Reuse across calls: build deps once (`wire({...}, { onBuildFailure: 'keep' })`) and pass them to every `run`
+- Like upstream, a migrated `wire` with `{ onBuildFailure: 'keep' }` does not retry a failed first build; new code retries by default (RT-04)
 - Inside frameworks: the React recipe (open, Q-P3-16) `useOp`, HTTP recipes; dispose with `await deps[Symbol.asyncDispose]()`
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
 ```ts
-const app = wire({ notifications: () => ({ notify: async (m: string) => console.log(m) }) }, { retryFailedBuild: false });
+const app = wire({ notifications: () => ({ notify: async (m: string) => console.log(m) }) }, { onBuildFailure: 'keep' });
 
 export async function main() {
   const deps = unwrap(await run(app));
@@ -2730,10 +2730,10 @@ export async function main() {
 |---|---|---|---|
 | `Effect.runPromiseWith / runForkWith / runSyncWith` | core | `run(op, deps)` / `unwrap(await run(op, deps))` | deps are always an argument |
 | `Context.make` | platform | `{ math: { add: (a, b) => a + b } }` |  |
-| `ManagedRuntime.make` | package | `wire({...}, { retryFailedBuild: false })` | B-05, RT-04 |
+| `ManagedRuntime.make` | package | `wire({...}, { onBuildFailure: 'keep' })` | B-05, RT-04 |
 | `runtime.runPromise / runSync / runFork` | core | `unwrap(await run(op, unwrap(await run(app))))` |  |
 | `runtime.dispose / disposeEffect` | package | `await deps[Symbol.asyncDispose]()` or `await using deps = await wire({...})` |  |
-| `ManagedRuntime caches a failed build` | package | `wire(…)` retries on the next call by default; a migrated one sets `{ retryFailedBuild: false }` | B-05: failure is not cached |
+| `ManagedRuntime caches a failed build` | package | `wire(…)` retries on the next call by default; a migrated one sets `{ onBuildFailure: 'keep' }` | B-05: failure is not cached |
 | `runtime system / root fiber / fiber-local state` | not-needed | `await op({ deps, signal })`: the engine runs it | DL-01 |
 | `cooperative yielding` | platform | `await scheduler.yield()` in a long loop, where available | RISK-02: no automatic fairness |
 | `Logger.layer / Logger.make (region override)` | core | `provide(op, { log: { info: (m) => console.log(m) } })` |  |

@@ -215,7 +215,7 @@ function declarationOf(sf: SourceFile, call: CallExpression): VariableDeclaratio
   return statement.declarationList.declarations.find((d) => d.initializer === call);
 }
 
-const KEEP_FAILED_BUILD = '{ retryFailedBuild: false }';
+const KEEP_FAILED_BUILD = "{ onBuildFailure: 'keep' }";
 
 function isSoleUnexportedConst(statement: Statement | undefined): statement is VariableStatement {
   return (
