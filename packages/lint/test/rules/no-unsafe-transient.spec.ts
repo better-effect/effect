@@ -97,6 +97,7 @@ const cases: { readonly valid: readonly ValidCase[]; readonly invalid: readonly 
       'airlock({ classify, retryOnError: (error) => error instanceof StaticUnsafe });',
       'airlock({ classify, retryOnError: (error) => error instanceof Fatal });',
       'airlock({ classify, retryOnError: (error) => error instanceof errors.Fatal });',
+      "airlock({ classify, retryOnError: ['Safe'] });",
       "airlock({ classify, retryOnError: 'NoLocalClass' });",
     ),
     valid(
@@ -121,7 +122,6 @@ const cases: { readonly valid: readonly ValidCase[]; readonly invalid: readonly 
       "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
       'airlock({ classify, transient: [Fatal] });',
       'settings({ retryOnError: () => true });',
-      'airlock({ classify, retryOnError: () => true });',
       "import { airlock as otherAirlock } from 'other-package';",
       'otherAirlock({ classify, retryOnError: () => true });',
     ),

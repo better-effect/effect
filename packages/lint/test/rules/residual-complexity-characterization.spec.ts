@@ -242,7 +242,7 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
     ).toEqual([]);
   });
 
-  it('[T-1365] ignores non-classes, cycles and imported or member bases @D-169', () => {
+  it('[T-1365] [regression] ignores non-classes, cycles and imported or member bases @D-169', () => {
     expect(
       airlockReports(
         "import Base from './base.ts';",
