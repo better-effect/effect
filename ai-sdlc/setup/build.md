@@ -8,6 +8,7 @@
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint`
+- `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>`
 - `test-one-file`: `pnpm nx test core -- test/op.spec.ts` Options of the build tool, such as `--output-style=static`, go before `--`. The test runner gets every word after `--`.
 - `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate.

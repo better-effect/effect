@@ -25,7 +25,8 @@
 - `list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
 - `list-comment-authors`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | "\(.html_url) \(.author_association) \(.body | split("\n")[0])"'`
 - `post-comment`: `gh issue comment <n> -R $R --body-file <file>` Write the body to a file on disk first. `/dev/stdin` or a pipe can give an empty body, and GitHub refuses it.
-- `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`).
+- `find-own-claim-comment`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select((.body | startswith("CLAIM ")) and (.body | contains("worker=<agent id> "))) | .id' | tail -1` It prints the REST id of your newest claim comment, for <action>tracker:edit-comment</action>.
+- `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL; use <action>tracker:find-own-claim-comment</action>.
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`

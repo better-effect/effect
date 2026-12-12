@@ -10,7 +10,7 @@
 <do>
 
 - Post the verdict "changes requested" with the round.
-- Move the issue back to the state of its author.
+- Move the issue back to the state of its author: swap the review label to `stage:plan`, `stage:red` or `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back.
 - Release the claim.
 
 </do>

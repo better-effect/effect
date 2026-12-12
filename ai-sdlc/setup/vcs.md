@@ -12,6 +12,7 @@
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
+- `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `remove-worktree`: `git worktree remove <path>`
 - `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree.
