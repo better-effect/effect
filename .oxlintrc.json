@@ -65,6 +65,7 @@
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
+    "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/no-raw-throw": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
