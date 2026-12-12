@@ -13,6 +13,7 @@ Take the first line that is true. Read only the file that it names.
 - When the prompt asks why a PR is blocked: read `ai-sdlc/tasks/explain-a-blocked-pr.md`.
 - When the prompt asks for a naming pass: read `ai-sdlc/tasks/run-a-naming-pass.md`.
 - When the prompt asks for a sync of the specs: read `ai-sdlc/tasks/sync-the-specs.md`.
+- When the prompt asks you to polish the process from the traces: read `ai-sdlc/tasks/polish-the-process.md`.
 - When the prompt asks you to heal the process, or to look for patterns, deadlocks or items in an unknown state: read `ai-sdlc/tasks/heal-the-process.md`.
 - When the prompt asks you to validate the process: read `ai-sdlc/tasks/validate-the-process.md`.
 - When the prompt asks for a change to this file or to a file under `ai-sdlc/`: read `ai-sdlc/tasks/maintain-the-process-docs.md`.

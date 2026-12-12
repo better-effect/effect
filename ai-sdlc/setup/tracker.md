@@ -15,6 +15,7 @@
 - `tracker.compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `tracker.file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `tracker.edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
+- `tracker.list-polish-issues`: `gh issue list -R $R --state all --label kind:process-polish --limit 5 --json number,state,updatedAt`
 - `tracker.list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
 - `tracker.post-comment`: `gh issue comment <n> -R $R --body-file <file>`
 - `tracker.edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>`
