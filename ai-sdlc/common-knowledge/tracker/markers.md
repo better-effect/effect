@@ -43,6 +43,7 @@
 - Naming follow-up, a line in the issue body: `Naming-follow-up: <key>`.
 - Naming handled: `NAMING-HANDLED follow-up=#<n>` or `NAMING-HANDLED follow-up=none`.
 - Trace: `TRACE worker=<agent id> model=<model id> off-path=<n>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
+- Polish: `POLISH until=<UTC time of the newest trace read> fix=<n> watch=<n> not-process=<n> ask=<n>`, then one line for each finding: `<mark> <file>: <what was missing> (<links of trace notes>)`.
 - Idle: `IDLE since <UTC time>`.
 - Sweep note end: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - Watch note: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
