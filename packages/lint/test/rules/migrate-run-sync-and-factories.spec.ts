@@ -11,11 +11,11 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
-    name: '[migrate-run][T-1334] an already hoisted factory run is left alone',
+    name: '[migrate-run][T-1334] [regression] an already hoisted factory run is left alone',
     code: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
@@ -244,7 +244,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
@@ -264,7 +264,7 @@ const invalid: InvalidCase[] = [
       lines(
         'function makeStoreLayer(): { store: () => Store } { return { store: () => impl }; }',
         'const flaky = makeStoreLayer();',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
@@ -279,7 +279,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const pending = run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
       ),
     ),
@@ -294,7 +294,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op<{ errors: ErrorOf<typeof sample_L3> | WireErrors<typeof flaky> }>('sample_L3Op')(async ({ use }) => use(provide(sample_L3, await use(flakyWiring)))), {});",
       ),
     ),
@@ -309,7 +309,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const flaky = { store: () => impl };',
-        'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+        "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
         "const r = await run(op('sample_L3')(async ({ use }) => use(provide(this.build(), await use(flakyWiring)))), {});",
       ),
     ),

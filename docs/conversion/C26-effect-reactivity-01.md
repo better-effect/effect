@@ -175,12 +175,12 @@ Package fate: see package summary (`reactivity/index`)
 | `readable` | const | `out-of-scope` | `atom((get) => get(count) * 2)` |  |
 | `writable` | const | `out-of-scope` | `atom((get) => get(count), (_get, set, next: number) => set(count, next))` |  |
 | `make` | const | `out-of-scope` | `atom(0)`, `atom((get) => get(count) * 2)`, and for an op `atom(async (get, { signal }) => unwrap(await run(getUser(get(userId)), deps, { signal })))`; for server state `new QueryObserver(qc, { queryKey: ['user', id], queryFn: async ({ signal }) => unwrap(await run(getUser(id), deps, { signal })) })` | One overloaded constructor upstream; the op bridge is Q-C26-01 |
-| `AtomRuntime` | interface | `open` | Today: `const app = wire({ api: () => makeApi(), db: ({ api }: { api: Api }) => makeDb(api) }, { retryFailedBuild: false })` at module scope, and in any atom or query `unwrap(await run(listUsers, unwrap(await run(app)), { signal }))`. Q-C26-01 | Would be the `deps` argument of `opQuery` / `opMutation` if the recipe ships |
-| `RuntimeFactory` | interface | `not-needed` | `const app = wire({ … }, { retryFailedBuild: false })` (N-C09-05); shared parts are ordinary factories inside the same `wire` | No layers and no memo maps to share (CC-08) |
-| `RegistryRuntimeFactory` | interface | `not-needed` | `const makeApp = () => ({ store: createStore(), app: wire({ … }, { retryFailedBuild: false }) })`, one call per request or per test | Scoping by where you call the function |
-| `SharedRuntimeFactory` | interface | `not-needed` | `export const app = wire({ … }, { retryFailedBuild: false })` in a module | A module-level constant is shared by definition |
-| `context` | function | `not-needed` | `const app = wire({ log: () => makeLogger(), api: ({ log }: { log: Logger }) => makeApi(log) }, { retryFailedBuild: false })` | Global layers become factories in `wire` |
-| `runtime` | const | `open` | Today: `export const app = wire({ … }, { retryFailedBuild: false })`, passed to `unwrap(await run(op, unwrap(await run(app)), { signal }))`. Q-C26-01 | Default factory upstream; a constant here |
+| `AtomRuntime` | interface | `open` | Today: `const app = wire({ api: () => makeApi(), db: ({ api }: { api: Api }) => makeDb(api) }, { onBuildFailure: 'keep' })` at module scope, and in any atom or query `unwrap(await run(listUsers, unwrap(await run(app)), { signal }))`. Q-C26-01 | Would be the `deps` argument of `opQuery` / `opMutation` if the recipe ships |
+| `RuntimeFactory` | interface | `not-needed` | `const app = wire({ … }, { onBuildFailure: 'keep' })` (N-C09-05); shared parts are ordinary factories inside the same `wire` | No layers and no memo maps to share (CC-08) |
+| `RegistryRuntimeFactory` | interface | `not-needed` | `const makeApp = () => ({ store: createStore(), app: wire({ … }, { onBuildFailure: 'keep' }) })`, one call per request or per test | Scoping by where you call the function |
+| `SharedRuntimeFactory` | interface | `not-needed` | `export const app = wire({ … }, { onBuildFailure: 'keep' })` in a module | A module-level constant is shared by definition |
+| `context` | function | `not-needed` | `const app = wire({ log: () => makeLogger(), api: ({ log }: { log: Logger }) => makeApi(log) }, { onBuildFailure: 'keep' })` | Global layers become factories in `wire` |
+| `runtime` | const | `open` | Today: `export const app = wire({ … }, { onBuildFailure: 'keep' })`, passed to `unwrap(await run(op, unwrap(await run(app)), { signal }))`. Q-C26-01 | Default factory upstream; a constant here |
 | `withReactivity` | const | `out-of-scope` | `qc.invalidateQueries({ queryKey: ['users'] })` after the mutation; every query whose key starts with `['users']` refetches | The query library's own keyed invalidation; the framework-free version is Q-C26-03 |
 | `subscriptionRef` | const | `out-of-scope` | `const a = atom(state.current); a.onMount = (set) => { const sub = changes.subscribe(); void (async () => { for await (const v of sub) set(v) })(); return () => sub[Symbol.dispose]() }` | Over the variable-plus-`topic` composition of Q-C12-01; writes go through your own `set` helper |
 | `FnContext` | interface | `out-of-scope` | TanStack Query: `mutationFn(variables, { client })`; jotai: the write function's `(get, set, ...args)` |  |
@@ -254,10 +254,10 @@ Package fate: see package summary (`reactivity/index`)
 - `Atom.WithoutSerializable` → Nothing to write; serialisation is a property of the cache (`dehydrate(qc)`), not of an atom's type
 - `Atom.WritableTypeId` (const) → Nothing to write; values are typed where they are created
 - `Atom.WritableTypeId` (type) → Nothing to write; values are typed where they are created
-- `Atom.RuntimeFactory` → `const app = wire({ … }, { retryFailedBuild: false })` (N-C09-05); shared parts are ordinary factories inside the same `wire`
-- `Atom.RegistryRuntimeFactory` → `const makeApp = () => ({ store: createStore(), app: wire({ … }, { retryFailedBuild: false }) })`, one call per request or per test
-- `Atom.SharedRuntimeFactory` → `export const app = wire({ … }, { retryFailedBuild: false })` in a module
-- `Atom.context` → `const app = wire({ log: () => makeLogger(), api: ({ log }: { log: Logger }) => makeApi(log) }, { retryFailedBuild: false })`
+- `Atom.RuntimeFactory` → `const app = wire({ … }, { onBuildFailure: 'keep' })` (N-C09-05); shared parts are ordinary factories inside the same `wire`
+- `Atom.RegistryRuntimeFactory` → `const makeApp = () => ({ store: createStore(), app: wire({ … }, { onBuildFailure: 'keep' }) })`, one call per request or per test
+- `Atom.SharedRuntimeFactory` → `export const app = wire({ … }, { onBuildFailure: 'keep' })` in a module
+- `Atom.context` → `const app = wire({ log: () => makeLogger(), api: ({ log }: { log: Logger }) => makeApi(log) }, { onBuildFailure: 'keep' })`
 - `Atom.SerializableTypeId` (const) → Nothing to write; values are typed where they are created
 - `Atom.SerializableTypeId` (type) → Nothing to write; values are typed where they are created
 - `Atom.isSerializable` → Nothing to write; `shouldDehydrateQuery: (q) => q.meta?.ssr === true` if only some queries should travel
@@ -326,8 +326,8 @@ Package fate: see package summary (`reactivity/index`)
 
 **Still open; what you write today** (`open`, 2)
 
-- `Atom.AtomRuntime` → Today: `const app = wire({ api: () => makeApi(), db: ({ api }: { api: Api }) => makeDb(api) }, { retryFailedBuild: false })` at module scope, and in any atom or query `unwrap(await run(listUsers, unwrap(await run(app)), { signal }))`. Q-C26-01
-- `Atom.runtime` → Today: `export const app = wire({ … }, { retryFailedBuild: false })`, passed to `unwrap(await run(op, unwrap(await run(app)), { signal }))`. Q-C26-01
+- `Atom.AtomRuntime` → Today: `const app = wire({ api: () => makeApi(), db: ({ api }: { api: Api }) => makeDb(api) }, { onBuildFailure: 'keep' })` at module scope, and in any atom or query `unwrap(await run(listUsers, unwrap(await run(app)), { signal }))`. Q-C26-01
+- `Atom.runtime` → Today: `export const app = wire({ … }, { onBuildFailure: 'keep' })`, passed to `unwrap(await run(op, unwrap(await run(app)), { signal }))`. Q-C26-01
 
 ## Use these instead
 
@@ -339,11 +339,11 @@ Also verified, for single rows: [jotai-family](https://www.npmjs.com/package/jot
 
 ## Notes and gaps
 
-- Q-C26-01 (open; user-owned "package-or-recipe" decision, H1 §6): is the documented one-line bridge (`queryFn: async ({ signal }) => unwrap(await run(op, deps, { signal }))`) the whole story for UI state, or does better-effect ship a thin a user-owned tanstack-query recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/tanstack-query.ts`) with `opQuery(op, deps)` / `opMutation(makeOp, deps)` that forward the signal, build `deps` once through `wire(…, { retryFailedBuild: false })` and type `error` as `E`? C05 (atom-react / atom-solid / atom-vue bindings) follows the answer: recipe → those packages are out-of-scope with the UI library's own bindings as picks; recipe → they collapse into that one recipe, because TanStack Query already has the framework bindings.
+- Q-C26-01 (open; user-owned "package-or-recipe" decision, H1 §6): is the documented one-line bridge (`queryFn: async ({ signal }) => unwrap(await run(op, deps, { signal }))`) the whole story for UI state, or does better-effect ship a thin a user-owned tanstack-query recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/tanstack-query.ts`) with `opQuery(op, deps)` / `opMutation(makeOp, deps)` that forward the signal, build `deps` once through `wire(…, { onBuildFailure: 'keep' })` and type `error` as `E`? C05 (atom-react / atom-solid / atom-vue bindings) follows the answer: recipe → those packages are out-of-scope with the UI library's own bindings as picks; recipe → they collapse into that one recipe, because TanStack Query already has the framework bindings.
 - Snippet dialect: atoms are spelled in jotai (`import { atom, createStore } from 'jotai/vanilla'`, `const store = createStore()`), server state in TanStack Query core (`const qc = new QueryClient()`), fine-grained refs in `@preact/signals-core`. Any equivalent library works; these three were verified against their published typings on 28 Nov 2026.
 - The bridge from an op to any of these libraries is one line and needs no package: `async ({ signal }) => unwrap(await run(op, deps, { signal }))`. The library owns caching, subscriptions and rendering state; the op keeps its declared errors (`unwrap` throws the failure itself, so the library's `error` is typed by annotating `E`) and its cancellation (the library's `AbortSignal` is the op's signal). Whether that line deserves a helper package is Q-C26-01.
 - Fate for C05 to follow: there is no `@better-effect/atom`, so there is nothing for `atom-react`, `atom-solid` or `atom-vue` to bind. Those packages map to the bindings the chosen state library already publishes (for example `@tanstack/react-query`, `@tanstack/solid-query`, `@tanstack/vue-query`, jotai's React hooks, `@nanostores/react`), each to be verified with `npm view` in C05. Only Q-C26-01 can change this, and then into one recipe, not three.
-- Services inside atoms: upstream builds a layer per runtime atom. Here `deps` is built once by `wire({ … }, { retryFailedBuild: false })` (N-C09-05; RT-04 in G2) and handed to `run`. Failure typing of that build is Q-C09-04.
+- Services inside atoms: upstream builds a layer per runtime atom. Here `deps` is built once by `wire({ … }, { onBuildFailure: 'keep' })` (N-C09-05; RT-04 in G2) and handed to `run`. Failure typing of that build is Q-C09-04.
 - Streams: an upstream stream atom has two shapes here. Paged data is an infinite query (`pull` row). A live feed is `for await (const v of source) store.set(a, v)` inside a subscription callback, stopped by the subscription's cleanup aborting the signal.
 - Docs page suggestion (C13 pattern): "UI state: bring a state library", showing the bridge, the deps handle and the three libraries above side by side with the upstream atom spellings.
 
@@ -728,7 +728,7 @@ Package fate: out of scope as a package. UI state management is a product area w
 
 ## Notes and gaps
 
-- Q-C26-01 (open; user-owned "package-or-recipe" decision, H1 §6): is the documented one-line bridge (`queryFn: async ({ signal }) => unwrap(await run(op, deps, { signal }))`) the whole story for UI state, or does better-effect ship a thin a user-owned tanstack-query recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/tanstack-query.ts`) with `opQuery(op, deps)` / `opMutation(makeOp, deps)` that forward the signal, build `deps` once through `wire(…, { retryFailedBuild: false })` and type `error` as `E`? C05 (atom-react / atom-solid / atom-vue bindings) follows the answer: recipe → those packages are out-of-scope with the UI library's own bindings as picks; recipe → they collapse into that one recipe, because TanStack Query already has the framework bindings.
+- Q-C26-01 (open; user-owned "package-or-recipe" decision, H1 §6): is the documented one-line bridge (`queryFn: async ({ signal }) => unwrap(await run(op, deps, { signal }))`) the whole story for UI state, or does better-effect ship a thin a user-owned tanstack-query recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/tanstack-query.ts`) with `opQuery(op, deps)` / `opMutation(makeOp, deps)` that forward the signal, build `deps` once through `wire(…, { onBuildFailure: 'keep' })` and type `error` as `E`? C05 (atom-react / atom-solid / atom-vue bindings) follows the answer: recipe → those packages are out-of-scope with the UI library's own bindings as picks; recipe → they collapse into that one recipe, because TanStack Query already has the framework bindings.
 - Q-C26-02 and Q-C26-03 are stated in full in `reactivity/AsyncResult` and `reactivity/Reactivity`.
 - Related, referenced and not re-asked: Q-C12-01 (observable value in `@better-effect/sync` vs composition; `AtomRef` and `Atom.subscriptionRef` are its UI-side face), N-C10-02 (`topic`), N-C09-03 (`gate`), N-C08-01 (`memo` handle), N-C09-05 (`lazy()` deps handle), Q-C09-04 (typed wire failures), Q-C08-10 (stream error typing), Q-C21-02 (client creation in C21).
 - No new proposal is made by this batch. The two candidate additions (`AsyncState` in Q-C26-02, an invalidation hub in Q-C26-03) are recorded as open questions with today's spelling, because both depend on the user-owned package-or-recipe decision.
