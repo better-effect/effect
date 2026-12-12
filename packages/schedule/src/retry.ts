@@ -1,4 +1,5 @@
 import { op, panic } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -84,7 +85,7 @@ function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 
-export declare const DEFAULT_RETRY_AFTER: (error: unknown) => number | undefined;
+export const DEFAULT_RETRY_AFTER: (error: unknown) => number | undefined = notImplemented;
 
 type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
