@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-object-type -- `{}` is the intended "no deps" type: neutral element of intersection, and `{} extends R` detects optional deps */
 import type { Result } from './result.ts';
 
 export interface Clock {
@@ -17,6 +16,7 @@ export interface RunContext {
   readonly detachGraceMs?: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 export type AnyOp = Op<unknown, unknown, never>;
@@ -31,6 +31,7 @@ export interface OpSpec {
   readonly deps?: object;
 }
 export type SpecErrors<S> = S extends { readonly errors: infer E } ? E : never;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type SpecDeps<S> = S extends { readonly deps: infer R } ? R : {};
 
 export interface SleepOptions {
@@ -49,6 +50,7 @@ export interface OpContext<E, R> {
   waitUntil(sub: Op<unknown, unknown, R>): void;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type RunArgs<R> = {} extends R ? [deps?: R, ctx?: RunContext] : [deps: R, ctx?: RunContext];
 
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void
@@ -56,6 +58,7 @@ export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends 
   : never;
 export type ReturnedValue<X> = X extends AnyOp ? ValueOf<X> : Awaited<X>;
 export type ReturnedError<X> = X extends AnyOp ? ErrorOf<X> : never;
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 export type NameOf<E> = E extends { readonly name: infer T extends string } ? T : never;
