@@ -11,6 +11,7 @@
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
+- `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `remove-worktree`: `git worktree remove <path>`
 - `push-branch`: `git push origin issue-<n>`

@@ -9,8 +9,8 @@
 
 <do>
 
-- List your candidates in every state that you may work.
-- Take the first item in the pick order.
+- List your candidates in every state.
+- Take the first line that you can claim.
 
 </do>
 
@@ -33,9 +33,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/claiming/list-candidates.md`
-- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
-- `ai-sdlc/common-knowledge/claiming/pickable.md`
-- `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/claiming/finish-before-start.md`
 
 </knowledge>

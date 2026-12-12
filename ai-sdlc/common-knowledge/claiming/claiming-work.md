@@ -15,6 +15,7 @@
 - A live claim with your own agent id is from an earlier run of your session, when no process of yours runs in its worktree. Take it over like a claim with a lease in the past, with the reason `stopped`. When a process of yours runs there, another run of you is alive: pick another item.
 - To take over such a claim: read the newest <fact>tracker.markers:claim</fact> marker again. When its lease is still in the past, post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`, delete the claim with <action>tracker:delete-claim</action>, and create your own claim.
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item. When it is not your own claim, your claim ended: stop and push nothing.
+- When that newest marker is a claim of another agent, also for another state, delete your own claim ref and post no <fact>tracker.markers:released</fact> marker. A released marker newer than that claim would end it.
 - To release: delete the claim, and post the <fact>tracker.markers:released</fact> marker with the reason `handoff`, `blocked` or `stopped`.
 
 <setup>
