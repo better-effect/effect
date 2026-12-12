@@ -43,7 +43,7 @@ function calleeOf(expression: unknown): unknown {
 }
 
 describe('BE_PACKAGES', () => {
-  it('lists the ten packages', () => {
+  it('lists the eleven packages', () => {
     expect(BE_PACKAGES).toEqual([
       'core',
       'schedule',
@@ -54,6 +54,7 @@ describe('BE_PACKAGES', () => {
       'schema',
       'config',
       'otel',
+      'opentelemetry',
       'test',
     ]);
   });

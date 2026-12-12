@@ -87,6 +87,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
+  'no-traced-single-op': true,
   'no-effect-data-shape': true,
   'no-effect-import': true,
   'no-escaping-lease-value': true,
