@@ -227,7 +227,7 @@ runRuleCases(
       {
         name: '[no-floating-op] [FN-04] void does not consume a dropped namespace run call',
         code: VOID_RUN,
-        errors: [reportAt('floatingCall', 7, 8)],
+        errors: [reportAt('floatingCall', 7, 3)],
         output: VOID_RUN_FIXED,
       },
       {
