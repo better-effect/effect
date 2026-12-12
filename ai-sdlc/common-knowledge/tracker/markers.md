@@ -51,7 +51,6 @@
 - `naming-handled-none`: `NAMING-HANDLED follow-up=none`.
 - `trace`: `TRACE worker=<agent id> model=<model id> off-path=<n> tokens=<n or unknown> cost=<USD or unknown>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
 - `polish`: `POLISH until=<UTC time of the newest trace read>`, then one line for each fix: `<file>: <what was missing> (<link of the trace note>)`.
-- `idle`: `IDLE since <UTC time>`.
 - `sweep-note-end`: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
 - `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
 - `team-idle`: `TEAM IDLE <UTC>: <n> questions waiting`.

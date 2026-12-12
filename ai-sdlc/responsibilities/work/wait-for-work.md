@@ -8,7 +8,7 @@
 
 <do>
 
-- Hold no claim.
+- Hold no claim. Post no marker.
 - End the run. The next scheduled run looks again.
 
 </do>
@@ -22,6 +22,5 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/common-knowledge/tracker/markers.md`
 
 </knowledge>

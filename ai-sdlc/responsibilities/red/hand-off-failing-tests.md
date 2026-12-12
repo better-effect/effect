@@ -4,7 +4,7 @@
 
 - The spec compiles and fails for the right reason.
 - Every acceptance criterion has a case.
-- The commits hold only the test files and the stubs of the plan. The draft PR is open.
+- The commits hold only the test files and the stubs of the plan. The draft PR is open. A system-change issue has no PR: its commit sha is on the issue.
 
 </when>
 
