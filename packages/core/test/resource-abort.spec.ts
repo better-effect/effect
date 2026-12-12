@@ -16,21 +16,20 @@ import {
   untilAborted,
 } from '../../kernel/test/support/ops.ts';
 import { ResourceOutsideOp } from '../../kernel/src/resource-outside-op.ts';
+import { landing, rejectionOf, resolutionOf } from '../../kernel/test/support/landing.ts';
+import type { Landing } from '../../kernel/test/support/landing.ts';
 import { resource } from '../src/resource.ts';
 import { shield } from '../src/shield.ts';
 import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   handleOf,
-  landing,
   recordingRelease,
-  rejectionOf,
-  resolutionOf,
   started,
   usingBlock,
   withGates,
 } from './support/resource.ts';
-import type { Ctx, Handle, Landing } from './support/resource.ts';
+import type { Ctx, Handle } from './support/resource.ts';
 
 describe('core/resource', () => {
   it(

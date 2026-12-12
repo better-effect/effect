@@ -9,7 +9,7 @@ import type {
   OpContext,
   ResourceOptions,
   Result,
-  RunContext,
+  RunContext as CoreRunContext,
   Scope,
   SleepOptions,
   SpawnOptions,
@@ -35,23 +35,23 @@ type Denied = NamedError<'Denied'>;
 describe('core/types', () => {
   it('[types:Clock] every context field is optional', () => {
     const clock: Clock = { now: () => 0, sleep: async () => {} };
-    const ctx: RunContext = {
+    const ctx: CoreRunContext = {
       signal: abortController().signal,
       clock,
       random: () => 0.5,
     };
     typeOnly(() => {
-      const empty: RunContext = {};
+      const empty: CoreRunContext = {};
       void empty;
       expectEqual<{} extends Pick<Clock, 'monotonic'> ? true : false, true>();
       expectEqual<{} extends Pick<Clock, 'now'> ? true : false, false>();
       expectEqual<{} extends Pick<Clock, 'sleep'> ? true : false, false>();
       expectEqual<
-        {} extends Pick<RunContext, 'signal' | 'clock' | 'random'> ? true : false,
+        {} extends Pick<CoreRunContext, 'signal' | 'clock' | 'random'> ? true : false,
         true
       >();
       // @ts-expect-error -- random must be a function
-      const bad: RunContext = { random: 4 };
+      const bad: CoreRunContext = { random: 4 };
       void bad;
     });
     expect(Object.keys(ctx)).toStrictEqual(['signal', 'clock', 'random']);
@@ -59,14 +59,14 @@ describe('core/types', () => {
 
   it('[types:RunContext] RunContext is open to declaration merging', () => {
     typeOnly(() => {
-      const spanned: RunContext = { span: 1 };
-      const still: RunContext = {};
+      const spanned: CoreRunContext = { span: 1 };
+      const still: CoreRunContext = {};
       void spanned;
       void still;
-      expectEqual<RunContext['span'], number | undefined>();
-      expectEqual<RunContext['signal'], AbortSignal | undefined>();
+      expectEqual<CoreRunContext['span'], number | undefined>();
+      expectEqual<CoreRunContext['signal'], AbortSignal | undefined>();
       // @ts-expect-error -- span is a number
-      const bad: RunContext = { span: 'x' };
+      const bad: CoreRunContext = { span: 'x' };
       void bad;
     });
     expect(true).toBe(true);

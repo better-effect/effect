@@ -301,7 +301,7 @@ export interface ResourceOptions {
 
 // Warning: (ae-forgotten-export) The symbol "ResourceOutsideOp_base" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export class ResourceOutsideOp extends ResourceOutsideOp_base<{
     readonly message: string;
 }> {

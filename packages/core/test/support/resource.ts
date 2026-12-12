@@ -83,26 +83,6 @@ export function handleOf(id: string): Handle {
   return { id };
 }
 
-export type Landing = { readonly resolved: unknown } | { readonly rejected: unknown };
-
-export async function landing(pending: Promise<unknown>, onSettled?: () => void): Promise<Landing> {
-  try {
-    return { resolved: await pending };
-  } catch (error: unknown) {
-    return { rejected: error };
-  } finally {
-    onSettled?.();
-  }
-}
-
-export function rejectionOf(seen: Landing | undefined): unknown {
-  return seen !== undefined && 'rejected' in seen ? seen.rejected : undefined;
-}
-
-export function resolutionOf(seen: Landing | undefined): unknown {
-  return seen !== undefined && 'resolved' in seen ? seen.resolved : undefined;
-}
-
 const THEN = ['th', 'en'].join('');
 
 export function recordingAny(): Spy<[unknown], undefined> {

@@ -20,20 +20,18 @@ import {
 } from '../../kernel/test/support/ops.ts';
 import { ResourceOutsideOp } from '../../kernel/src/resource-outside-op.ts';
 import { all } from '../src/all.ts';
+import { landing, rejectionOf, resolutionOf } from '../../kernel/test/support/landing.ts';
+import type { Landing } from '../../kernel/test/support/landing.ts';
 import { resource } from '../src/resource.ts';
 import {
   SPEC_TIMEOUT_MS,
   handleOf,
   keep,
-  landing,
   recordingRelease,
-  rejectionOf,
-  resolutionOf,
   started,
   usingBlock,
   withGates,
 } from './support/resource.ts';
-import type { Landing } from './support/resource.ts';
 
 const DELIVERY_SWEEP = 20;
 

@@ -299,7 +299,7 @@ export { Task }
 
 // Warning: (ae-forgotten-export) The symbol "ThenableResource_base" needs to be exported by the entry point index.d.ts
 //
-// @public
+// @public (undocumented)
 export class ThenableResource extends ThenableResource_base<{
     readonly message: string;
 }> {
