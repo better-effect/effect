@@ -49,13 +49,14 @@
 - `export-token`: `export GH_TOKEN="$(gh auth token)"`
 - `read-rate-limit`: `gh api rate_limit --jq '.resources | {core, graphql}'`
 - `add-label`: `gh issue edit <n> -R $R --add-label "<label>"`
-- `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
+- `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"` `<old>` and `<new>` must differ. With the same label in both, `gh` removes it, and the issue loses its stage.
 - `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | grep -v '^$' | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
 - `queue-pr`: `gh pr merge <pr> -R $R --auto --match-head-commit <head sha>` The queue refuses `--squash`.
 - `pr-merge-state`: `gh pr view <pr> -R $R --json mergeStateStatus` `DIRTY` means a conflict with the main branch.
 - `update-branch`: `gh api -X PUT repos/$R/pulls/<n>/update-branch`
+- `set-verdict-status`: `gh api repos/$R/statuses/<head sha> -f state=<success|pending|failure> -f context=review/verdict -f description="<APPROVED|NOT READY|CHANGES REQUESTED> round <r> by <model id>"` A new status on the same commit and context replaces the earlier one.
 - `review-decision`: `gh pr view <pr> --json reviewDecision --jq .reviewDecision`
 - `unresolved-threads`: `gh api graphql --paginate -f query='query($endCursor:String){repository(owner:"better-effect",name:"<repo>"){pullRequest(number:<pr>){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}' --jq '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|.id'`
 - `enqueue-pr`: `gh pr merge <pr> -R $R --disable-auto && gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:"<PR node id>",expectedHeadOid:"<head sha>"}){mergeQueueEntry{state}}}'` The PR node id is `gh pr view <pr> -R $R --json id -q .id`. It prints the state of the new queue entry.
