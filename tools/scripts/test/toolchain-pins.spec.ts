@@ -100,7 +100,7 @@ function sectionEntries(agents: string): readonly string[] | undefined {
   const start = lines.findIndex((line) => line.startsWith('# Toolchain'));
   if (start === -1) return undefined;
   const after = lines.slice(start + 1);
-  const end = after.findIndex((line) => line.startsWith('# '));
+  const end = after.findIndex((line) => /^#{1,6} /u.test(line));
   const body = (end === -1 ? after : after.slice(0, end))
     .map((line) => line.trim())
     .filter((line) => line !== '')
