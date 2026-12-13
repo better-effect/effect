@@ -8,6 +8,7 @@
 
 <do>
 
+- The commit is the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker that you reviewed: the last RED commit. This holds also when GREEN commits of an earlier round come before it on the branch (a repair after a dispute), and when the branch holds two RED commits (a test repair). It is not the branch head when GREEN commits follow it.
 - Write the "tests frozen" line with the commit in the PR body with <action>tracker:edit-pr-body</action>. Replace an older line.
 - Move the issue to green: swap `stage:red-review` to `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back. When the issue holds `stage:red` in place of `stage:red-review` (the RED hand-off missed its swap), swap `stage:red` to `stage:green`. When the labels then hold `stage:green` and another stage label (for example `stage:red`), remove the other stage label, and read the labels back. One stage label stays: `stage:green`.
 - Release the claim.
