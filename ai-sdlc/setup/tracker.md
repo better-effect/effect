@@ -39,8 +39,11 @@
 - `add-dependency`: `gh api -X POST repos/$R/issues/<n>/dependencies/blocked_by -F issue_id="$(gh api repos/$R/issues/<blocker> --jq .id)"` Issue <n> is then blocked by <blocker>. HTTP 422 "would create a cycle": the reverse link exists (<blocker> is blocked by <n>). Read both lists with `list-dependencies`. When an ANSWER or a SETTLED marker names the order, remove the reverse link with `remove-dependency`, add the link again, and name the marker in your comment. When nothing settles the order, ask a person.
 - `remove-dependency`: `gh api -X DELETE repos/$R/issues/<n>/dependencies/blocked_by/"$(gh api repos/$R/issues/<blocker> --jq .id)"`
 - `list-dependencies`: `gh api repos/$R/issues/<n>/dependencies/blocked_by --jq '.[] | {number, state, labels: [.labels[].name]}'`
+- `read-newest-claim-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.html_url) \(.created_at) \(.updated_at) \(.body | split("\n")[0])"' | tail -1` It prints the newest claim or released marker of issue <n>. `updated_at` is the time of its newest beat. Without `--paginate` the call reads only the oldest 30 comments, and an old marker looks like the newest.
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
 - `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
+- `read-rate-limit`: `gh api rate_limit --jq '.resources | {core, graphql}'`
+- `add-label`: `gh issue edit <n> -R $R --add-label "<label>"`
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
 - `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
