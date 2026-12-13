@@ -3,15 +3,17 @@ import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { gh, PickError } from './airlocks/gh.ts';
-import type { Board, Comment, Details, Issue, PullRequest } from './model.ts';
+import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
 
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const PAGE = 'per_page=100';
 export const ISSUE_FIELDS =
-  '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name]}';
+  '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0)}';
 export const PULL_FIELDS =
   '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // "")}';
 export const COMMENT_FIELDS = '.[] | {created_at, body: (.body // "")}';
+export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
+export const OPEN_STATE = 'open';
 export const CLAIM_FIELDS = '.[].ref';
 export const CHECK_FIELDS = '.check_runs[] | .status';
 export const REF_PREFIX = 'refs/heads/';
@@ -60,6 +62,8 @@ function toIssue(row: Row): Issue {
     labels: labels(row),
     createdAt: text(row, 'created_at'),
     body: text(row, 'body'),
+    blockedBy: number(row, 'blocked_by'),
+    blocking: number(row, 'blocking'),
   };
 }
 
@@ -107,8 +111,25 @@ function commentsOf(repository: string, issue: number): readonly Comment[] {
   return found.kind === 'ok' ? found.value.map(toComment) : [];
 }
 
+function toBlocker(row: Row): Blocker {
+  return {
+    number: number(row, 'number'),
+    open: text(row, 'state') === OPEN_STATE,
+    labels: labels(row),
+  };
+}
+
+function blockersOf(repository: string, issue: number): readonly Blocker[] {
+  const found = list(
+    `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+    BLOCKER_FIELDS,
+  );
+  return found.kind === 'ok' ? found.value.map(toBlocker) : [];
+}
+
 export function trackerDetails(repository: string): Details {
   return {
+    blockers: (issue) => blockersOf(repository, issue),
     comments: (issue, pull) => [
       ...commentsOf(repository, issue),
       ...(pull === undefined ? [] : commentsOf(repository, pull)),

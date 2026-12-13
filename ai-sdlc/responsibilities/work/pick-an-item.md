@@ -10,6 +10,8 @@
 <do>
 
 - List your candidates in every state.
+- Before claiming a candidate, read its newest claim or released marker. Skip it when another worker still holds a live claim, even when the pick tool listed it.
+- Before taking a review, check the vendor of the author of the current artifact; an earlier round by you does not make a later round yours.
 - Take the first line that you can claim.
 
 </do>

@@ -19,6 +19,7 @@
 <do-not>
 
 - Do not adopt a sync PR that was returned. The sync task owns it.
+- Do not adopt the open process PR (branch `docs/polish-…`). The polish pass owns it, and its polish issue has no state on purpose.
 
 </do-not>
 
