@@ -58,6 +58,7 @@ export interface Issue {
   readonly body: string;
   readonly blockedBy: number;
   readonly blocking: number;
+  readonly updatedAt?: string;
 }
 
 export interface Blocker {
@@ -72,6 +73,7 @@ export interface PullRequest {
   readonly branch: string;
   readonly headSha: string;
   readonly body: string;
+  readonly updatedAt?: string;
 }
 
 export interface Comment {
@@ -87,7 +89,11 @@ export interface Board {
 }
 
 export interface Details {
-  readonly comments: (issue: number, pull: number | undefined) => readonly Comment[];
+  readonly comments: (
+    issue: number,
+    pull: number | undefined,
+    fresh?: boolean,
+  ) => readonly Comment[];
   readonly checksDone: (sha: string) => boolean;
   readonly blockers: (issue: number) => readonly Blocker[];
 }

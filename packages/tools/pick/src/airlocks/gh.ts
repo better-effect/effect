@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { airlockSync, NamedError } from '@better-effect/kernel';
+import { airlockSync, NamedError, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -34,3 +34,13 @@ export function gh(args: readonly string[]): SyncResult<string, PickError> {
       new PickError({ message: `gh ${args.join(' ')}: ${errorMessage(thrown)}`, cause: thrown }),
   );
 }
+
+export const NO_TOKEN =
+  'no GitHub token. Fix: export GH_TOKEN=$(gh auth token), then run pick again.';
+
+export const tokenOf: (
+  env: Readonly<Record<string, string | undefined>>,
+  readAuth: () => SyncResult<string, PickError>,
+) => SyncResult<string, PickError> = notImplemented;
+
+export const readAuthToken: () => SyncResult<string, PickError> = notImplemented;

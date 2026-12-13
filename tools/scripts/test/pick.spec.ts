@@ -4,10 +4,12 @@ import {
   choose,
   EXIT_PASS,
   EXIT_USAGE,
+  NO_TOKEN,
   NOTHING,
   OWN_HINT,
   parseOptions,
   run,
+  tokenOf,
   USAGE,
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
@@ -247,7 +249,10 @@ describe('pick', () => {
   });
   it('[PK-09] reads dependencies from GitHub, not from the issue text, and lists an issue that blocks more first', () => {
     const issues = [
-      { ...issue(1, ['stage:plan'], '2026-12-01'), body: '**Depends on:** #2934' },
+      {
+        ...issue(1, ['stage:plan'], '2026-12-01'),
+        body: '**Depends on:** #2934',
+      },
       issue(2, ['stage:plan'], '2026-12-05', 0, 3),
       issue(3, ['stage:plan'], '2026-12-02', 2),
     ];
@@ -287,7 +292,10 @@ describe('pick', () => {
   it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
     const base = ['--worker', 'worker-1', '--model', 'claude-sonnet-5-5'];
     const listed = [issue(1, ['stage:red']), issue(2, ['stage:green']), issue(3, ['stage:plan'])];
-    const sources: Sources = { board: () => ok(board(listed)), details: () => details() };
+    const sources: Sources = {
+      board: () => ok(board(listed)),
+      details: () => details(),
+    };
     const numbersOf = (lines: readonly string[]): readonly string[] =>
       lines.map((line) => line.split(' ')[0] ?? '').toSorted();
     expect(parseOptions([...base, '--states', 'red,green'])?.worker.states).toStrictEqual([
@@ -316,6 +324,156 @@ describe('pick', () => {
     expect(parseOptions([...base, '--states', 'red,'])).toBeUndefined();
     expect(parseOptions(['--worker', 'a', 'b', '--model', 'claude-sonnet-5-5'])).toBeUndefined();
     expect(parseOptions(['x', ...base])).toBeUndefined();
-    expect(run([...base, '--states'], sources)).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
+    expect(run([...base, '--states'], sources)).toStrictEqual({
+      code: EXIT_USAGE,
+      lines: [USAGE],
+    });
+  });
+  it('[PK-17] reads a live claim marker with no claim ref: the claim of another worker hides the item, the claim of the worker lists it first with the own hint', () => {
+    const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
+    const comments = new Map([
+      [
+        1,
+        [
+          said(
+            '2026-12-12T19:50',
+            `CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5 lease-until=${FUTURE}`,
+          ),
+        ],
+      ],
+      [
+        3,
+        [
+          said(
+            '2026-12-12T19:50',
+            `CLAIM stage=plan worker=worker-1 model=gpt-6-luna lease-until=${FUTURE}`,
+          ),
+        ],
+      ],
+    ]);
+    const picked = choose(board(issues), LUNA, details(comments));
+    expect(numbers(picked)).toStrictEqual([3, 2]);
+    expect(picked[0]?.hint).toBe(OWN_HINT);
+  });
+
+  it('[PK-18][regression] skips a plan review whose newest plan-ready marker names the worker as planner', () => {
+    const issues = [issue(1, ['stage:plan-review']), issue(2, ['stage:plan-review'])];
+    const comments = new Map([
+      [1, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-1 model=claude-opus-5-5')]],
+      [2, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-9 model=claude-opus-5-5')]],
+    ]);
+    expect(numbers(choose(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
+  });
+
+  it('[PK-19] skips a review whose newest verdict, on the issue or its PR, is newer than its ready marker, but never a merge', () => {
+    const issues = [
+      issue(1, ['stage:plan-review']),
+      issue(2, ['stage:red-review']),
+      issue(3, ['stage:code-review']),
+      issue(4, ['stage:merge']),
+    ];
+    const pulls = [pull(20, 2), pull(30, 3), pull(40, 4)];
+    const onIssue = new Map<number, readonly Comment[]>([
+      [
+        1,
+        [
+          said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-5 model=grok-4.6'),
+          said('2026-12-12T19:10', 'VERDICT: APPROVED\nROUND: 1'),
+        ],
+      ],
+      [
+        2,
+        [
+          said(
+            '2026-12-12T19:00',
+            'RED READY round=1 worker=worker-4 model=claude-sonnet-5-5 sha=a',
+          ),
+        ],
+      ],
+      [
+        3,
+        [
+          said('2026-12-12T18:00', 'VERDICT: CHANGES_REQUESTED\nROUND: 1'),
+          said(
+            '2026-12-12T19:00',
+            'GREEN READY round=2 worker=worker-4 model=claude-sonnet-5-5 sha=b',
+          ),
+        ],
+      ],
+      [
+        4,
+        [
+          said(
+            '2026-12-12T19:00',
+            'GREEN READY round=1 worker=worker-4 model=claude-sonnet-5-5 sha=c',
+          ),
+          said('2026-12-12T19:30', 'VERDICT: APPROVED\nROUND: 1'),
+        ],
+      ],
+    ]);
+    const onPull = new Map<number, readonly Comment[]>([
+      [20, [said('2026-12-12T19:30', 'VERDICT: CHANGES_REQUESTED\nROUND: 1')]],
+    ]);
+    const both: Details = {
+      ...details(),
+      comments: (number, pullNumber) => [
+        ...(onIssue.get(number) ?? []),
+        ...(pullNumber === undefined ? [] : (onPull.get(pullNumber) ?? [])),
+      ],
+    };
+    expect(
+      numbers(choose(board(issues, pulls), LUNA, both)).toSorted((left, right) => left - right),
+    ).toStrictEqual([3, 4]);
+  });
+
+  it('[PK-20][regression] keeps the last occurrence of a repeated flag', () => {
+    const base = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
+    expect(
+      parseOptions([...base, '--states', 'red', '--states', 'green'])?.worker.states,
+    ).toStrictEqual(['green']);
+    expect(parseOptions([...base, '--limit', '1', '--limit', '2'])?.limit).toBe(2);
+  });
+
+  it('[PK-21] reads --no-cache as a fresh run, passes it to the sources, and adds the cache line as a note', () => {
+    const base = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
+    expect(parseOptions([...base, '--no-cache'])?.fresh).toBe(true);
+    expect(parseOptions(base)?.fresh).toBe(false);
+    const seen: boolean[] = [];
+    const sources: Sources = {
+      board: (_repository, fresh) => {
+        seen.push(fresh === true);
+        return ok(board([issue(1, ['stage:plan'])]));
+      },
+      details: () => details(),
+      summary: () => 'cache: 3/2',
+    };
+    const outcome = run([...base, '--no-cache'], sources);
+    expect(seen).toStrictEqual([true]);
+    expect(outcome.notes).toStrictEqual(['cache: 3/2']);
+  });
+
+  it('[PK-22] takes GH_TOKEN, then GITHUB_TOKEN, then the token of gh auth, and names the fix when there is none', () => {
+    const auth = (token: string) => () => ok(token);
+    expect(tokenOf({ GH_TOKEN: 'a', GITHUB_TOKEN: 'b' }, auth('c'))).toStrictEqual(ok('a'));
+    expect(tokenOf({ GITHUB_TOKEN: 'b' }, auth('c'))).toStrictEqual(ok('b'));
+    expect(tokenOf({}, auth('c\n'))).toStrictEqual(ok('c'));
+    const none = tokenOf({ GH_TOKEN: '' }, auth(''));
+    expect(none.kind).toBe('failure');
+    expect(none.kind === 'failure' ? none.error.message : '').toBe(NO_TOKEN);
+  });
+
+  it('[PK-23] reads the comments of an item with a claim ref fresh, and of an item without one from the cache', () => {
+    const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan'])];
+    const freshness = new Map<number, boolean>();
+    const recording: Details = {
+      ...details(),
+      comments: (number, _pull, fresh) => {
+        freshness.set(number, fresh === true);
+        return [];
+      },
+    };
+    choose(board(issues, [], ['claim/plan-1']), LUNA, recording);
+    expect(freshness.get(1)).toBe(true);
+    expect(freshness.get(2)).toBe(false);
   });
 });

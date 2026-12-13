@@ -19,16 +19,19 @@ export interface Options {
   readonly worker: Worker;
   readonly limit: number;
   readonly repository: string;
+  readonly fresh?: boolean;
 }
 
 export interface Sources {
-  readonly board: (repository: string) => SyncResult<Board, PickError>;
-  readonly details: (repository: string) => Details;
+  readonly board: (repository: string, fresh?: boolean) => SyncResult<Board, PickError>;
+  readonly details: (repository: string, fresh?: boolean) => Details;
+  readonly summary?: () => string;
 }
 
 export interface Outcome {
   readonly code: number;
   readonly lines: readonly string[];
+  readonly notes?: readonly string[];
 }
 
 export const TRACKER: Sources = Object.freeze({
