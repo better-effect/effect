@@ -1,5 +1,7 @@
 # Route: in merge, by the condition of the PR
 
+- The approved commit is the `sha=` value of the newest `VERDICT: APPROVED` comment on the PR (`ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`).
+
 <switch>
 
 - When the head is not the approved commit: read `ai-sdlc/responsibilities/merge/withdraw-a-merge-after-a-new-commit.md`.

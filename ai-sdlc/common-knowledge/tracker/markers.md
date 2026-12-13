@@ -5,9 +5,10 @@
 - A route names a marker by its key, with spaces for the dashes. For example "failed check" is the `failed-check` marker, `CI RED <check>`, and "tests ready" is `RED READY`. The list below gives the text of each key.
 - The verdicts of red review and code review are on the PR, not on the issue. Read the comments of the issue, and the comments and the reviews of the PR. The newest marker is the newest of these lists, by time.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
+- A route also skips a marker that is about another issue: its text names the plan, the PR, the files or the question of another issue, for example a `SETTLED` answer for the pick cache of #3108 that was posted on #352 (13 Dec). Route by the newest marker before it. Name the misfiled marker and its issue in your next comment, so that the sweep moves it. Do not edit or delete it.
 - In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment.
-- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`.
+- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`. `ai-sdlc/responsibilities/work/release-a-claim.md` gives the reason for each case.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
