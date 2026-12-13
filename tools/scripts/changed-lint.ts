@@ -61,7 +61,7 @@ type Command =
   | { readonly kind: 'sweep'; readonly rule: string; readonly files: readonly string[] };
 
 interface LintEntry {
-  readonly plugin: ESLint.Plugin;
+  readonly default: ESLint.Plugin;
 }
 
 function say(line: string): void {
@@ -100,7 +100,7 @@ function isPlugin(value: unknown): value is ESLint.Plugin {
 }
 
 function isLintEntry(value: unknown): value is LintEntry {
-  return isRecordOrArray(value) && isPlugin(value['plugin']);
+  return isRecordOrArray(value) && isPlugin(value['default']);
 }
 
 function position({ line = 0, column = 0 }: Partial<Linter.LintMessage>): string {
@@ -133,7 +133,7 @@ async function configOf(root: string): Promise<Configured> {
       reason: `the rule plugins of ${LINT_ENTRY} and tools/lint-local cannot be read`,
     };
   }
-  const sources = { ours: entry.plugin, local, publicExports: publicExportsOf(root) };
+  const sources = { ours: entry.default, local, publicExports: publicExportsOf(root) };
   const blocks = await changedBlocks([]);
   const hints = await changedHints();
   const rules = changedSet({ ...sources, blocks });
