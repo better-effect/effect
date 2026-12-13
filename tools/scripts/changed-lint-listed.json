@@ -125,6 +125,7 @@
   "tools/scripts/api-report-inventory.ts",
   "tools/scripts/api-report-settings.ts",
   "tools/scripts/api-report.ts",
+  "tools/scripts/changed-lint.ts",
   "tools/scripts/check-tests-frozen.ts",
   "tools/scripts/export-drift-error.ts",
   "tools/scripts/export-drift-release.ts",
