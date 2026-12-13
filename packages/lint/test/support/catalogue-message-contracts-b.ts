@@ -285,4 +285,10 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'move the retry of `{{name}}` to the airlock that wraps the whole transaction',
     ],
   },
+  'transient-flag': {
+    transientUndeclared: [
+      '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
+      'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+    ],
+  },
 };
