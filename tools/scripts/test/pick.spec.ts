@@ -492,4 +492,19 @@ describe('pick', () => {
     expect(numbers(choose(board(issues, [], refs), LUNA, recording))).toStrictEqual([2]);
     expect(reads.toSorted()).toStrictEqual(['1:false', '1:true', '2:false', '3:false']);
   });
+
+  it('[PK-24] lists a code review again when a merge withdrawal is newer than the newest verdict', () => {
+    const issues = [issue(1, ['stage:code-review']), issue(2, ['stage:code-review'])];
+    const ready = said(
+      '2026-12-12T19:00',
+      'GREEN READY round=1 worker=worker-4 model=claude-sonnet-5-5 sha=a',
+    );
+    const verdict = said('2026-12-12T19:10', 'VERDICT: APPROVED\nROUND: 1');
+    const comments = new Map<number, readonly Comment[]>([
+      [1, [ready, verdict, said('2026-12-12T19:20', 'MERGE WITHDRAWN: a new commit on the head')]],
+      [2, [said('2026-12-12T18:50', 'MERGE WITHDRAWN: an older one'), ready, verdict]],
+    ]);
+    const picked = choose(board(issues, [pull(10, 1), pull(20, 2)]), LUNA, details(comments));
+    expect(numbers(picked)).toStrictEqual([1]);
+  });
 });
