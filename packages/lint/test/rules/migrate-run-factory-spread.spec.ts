@@ -23,10 +23,10 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[migrate-run][T-1351] an already migrated run stays',
+    name: '[migrate-run][T-1351] [regression] an already migrated run stays',
     code: lines(
       MAP,
-      'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+      "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
       "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L4')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
     ),
   },
@@ -40,7 +40,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoRunFactoryDeps', 2, 24)],
     output: lines(
       MAP,
-      'const flakyWiring = wire(flaky, { retryFailedBuild: false });',
+      "const flakyWiring = wire(flaky, { onBuildFailure: 'keep' });",
       "export const r = await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L2')(async ({ use }) => use(provide(p, await use(flakyWiring)))), {});",
     ),
   },
@@ -52,7 +52,7 @@ const invalid: InvalidCase[] = [
     output: lines(
       MAP,
       'async function go() {',
-      "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { retryFailedBuild: false }))))), {});",
+      "  return await run(op<{ errors: ErrorOf<typeof p> | WireErrors<typeof flaky> }>('sample_L3')(async ({ use }) => use(provide(p, await use(wire(flaky, { onBuildFailure: 'keep' }))))), {});",
       '}',
     ),
   },

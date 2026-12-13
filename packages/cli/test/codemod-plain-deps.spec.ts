@@ -148,7 +148,7 @@ describe('codemod with plain deps imports', () => {
       );
       const app = await readFileText(dir, 'src/app.ts');
       expect(app).toContain(
-        'wire({ store: () => makeStoreLayer((id) => id).store }, { retryFailedBuild: false })',
+        "wire({ store: () => makeStoreLayer((id) => id).store }, { onBuildFailure: 'keep' })",
       );
       expect(app).not.toContain('...makeStoreLayer');
     },
