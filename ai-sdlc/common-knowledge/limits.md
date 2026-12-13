@@ -3,6 +3,7 @@
 - `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
 - `module-lines`: A module has at most 400 lines.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
+- `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.
 - `sweep-note-lines`: A sweep note has at most 12 lines.
 - `lease`: A claim lease is 30 minutes. It starts again at each beat.
 - `beat`: Beat at least every 5 minutes.
