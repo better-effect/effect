@@ -2,7 +2,7 @@
 
 - The tracker is GitHub. The implementation is the `gh` CLI.
 - `R` is `better-effect/effect`. No action sets it. Run `export R=better-effect/effect` in your shell before the first action.
-- Could be used in its place: the tracker tools of the session tool (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`).
+- Could be used in its place: the tracker tools of the session tool (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`). They can refuse with "credential does not grant the issues capability". Then use the `gh` actions. They are no way around a rate limit of `gh`.
 
 <actions>
 
