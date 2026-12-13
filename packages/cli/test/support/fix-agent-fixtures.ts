@@ -162,7 +162,7 @@ export function interceptingPorts(
     ...realPorts,
     exec: {
       run: async (command, args, cwd) => {
-        if (args[0]?.endsWith('run-jscpd.js')) return NO_DUPLICATE_SCAN;
+        if (args[0]?.endsWith('run-jscpd.js') === true) return NO_DUPLICATE_SCAN;
         return (await intercept({ command, args, cwd })) ?? nodeExec.run(command, args, cwd);
       },
     },

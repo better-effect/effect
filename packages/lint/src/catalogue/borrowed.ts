@@ -228,10 +228,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/strict-boolean-expressions',
       host: ESLINT,
-      internal: [
-        { ...changedError(STRICT_BOOLEAN_OPTIONS), files: STRICT_BOOLEAN_SCOPE },
-        { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
-      ],
+      internal: [on(STRICT_BOOLEAN_SCOPE, [STRICT_BOOLEAN_OPTIONS])],
     },
     plain('prefer-const', ESLINT),
     plain('import/no-mutable-exports', ESLINT),

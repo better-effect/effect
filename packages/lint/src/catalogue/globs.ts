@@ -62,8 +62,13 @@ export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
 export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
 export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
 export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([
-  ...CHANGED_SOURCES,
-  ...TOOL_SCRIPTS,
+  'packages/**/*.ts',
+  'tools/scripts/**/*.ts',
+  'tools/lint-local/**/*.ts',
+  'tools/lint-fixtures/test/**/*.ts',
+  'tools/lint-fixtures/clean/**/*.ts',
+  'tools/lint-fixtures/violations/**/*.ts',
+  'tools/rstest.config.ts',
 ]);
 export const GLOB_ORDER: readonly (readonly string[])[] = Object.freeze([
   TS,
