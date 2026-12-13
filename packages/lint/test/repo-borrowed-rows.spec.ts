@@ -107,7 +107,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(settings.some(({ gate, level }) => gate === 'changed' && level === 'error')).toBe(false);
     expect(
       settings.some(
-        ({ level, files }) => level === 'off' && files?.includes('tools/scripts/test/**'),
+        ({ level, files }) => level === 'off' && files?.includes('tools/scripts/test/**') === true,
       ),
     ).toBe(false);
   });
