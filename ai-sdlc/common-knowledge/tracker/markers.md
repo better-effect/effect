@@ -1,6 +1,7 @@
 # Markers
 
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
+- A comment that does not start with a marker word is no marker, also when it names a round or a verdict. A route skips it.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
