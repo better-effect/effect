@@ -121,14 +121,58 @@ function offAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
     (candidate) =>
       candidate.gate === 'root' && candidate.level === 'off' && candidate.files === undefined,
   );
-  return setting === undefined ? undefined : { id: row.id, reason: setting.reason ?? '' };
+  if (setting?.reason === undefined || setting.reason === '') return undefined;
+  return { id: row.id, reason: setting.reason };
 }
 
 function offAtRootTable(entries: readonly OffAtRoot[]): string {
   const lines = entries.map(
     ({ id, reason }) => `| \`${id}\` | ${readable(reason).replaceAll('|', '\\|')} |`,
   );
-  return [OFF_AT_ROOT_TITLE, ...OFF_AT_ROOT_HEADER, ...lines].join('\n');
+  return [OFF_AT_ROOT_TITLE, '', ...OFF_AT_ROOT_HEADER, ...lines].join('\n');
+}
+
+const TABLE_CELL_SPLIT = /(?<!\\)\|/;
+const SEPARATOR_CELL = /^-+$/;
+
+function cellsOf(line: string): readonly string[] {
+  return line
+    .slice(1, -1)
+    .split(TABLE_CELL_SPLIT)
+    .map((cell) => cell.trim());
+}
+
+function alignedTable(lines: readonly string[]): readonly string[] {
+  const rows = lines.map(cellsOf);
+  const widths = (rows[0] ?? []).map((_, column) =>
+    Math.max(3, ...rows.map((cells) => (cells[column] ?? '').length)),
+  );
+  return rows.map((cells) => {
+    const padded = widths.map((width, column) => {
+      const cell = cells[column] ?? '';
+      return SEPARATOR_CELL.test(cell) ? '-'.repeat(width) : cell.padEnd(width);
+    });
+    return `| ${padded.join(' | ')} |`;
+  });
+}
+
+function alignTables(text: string): string {
+  const out: string[] = [];
+  let table: string[] = [];
+  const flush = (): void => {
+    out.push(...alignedTable(table));
+    table = [];
+  };
+  for (const line of text.split('\n')) {
+    if (line.startsWith('|')) {
+      table.push(line);
+    } else {
+      if (table.length > 0) flush();
+      out.push(line);
+    }
+  }
+  if (table.length > 0) flush();
+  return out.join('\n');
 }
 
 export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
@@ -219,7 +263,7 @@ export async function runRulesPage(
     command.file === undefined
       ? path.join(REPOSITORY_ROOT, RULES_PAGE_FILE)
       : path.resolve(command.file);
-  return apply(command.mode, target, page.text);
+  return apply(command.mode, target, alignTables(page.text));
 }
 
 if (process.argv[1] === import.meta.filename) {

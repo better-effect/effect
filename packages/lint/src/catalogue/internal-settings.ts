@@ -53,7 +53,7 @@ export function asRoot(settings: readonly InternalSetting[]): readonly InternalS
 }
 
 export function bothGates(settings: readonly InternalSetting[]): readonly InternalSetting[] {
-  return Object.freeze([...settings, ...asRoot(settings)]);
+  return Object.freeze([...settings, ...asRoot([CHANGED_ON, ...settings])]);
 }
 
 export const ROOT_ERROR: InternalSetting = Object.freeze({ gate: 'root', level: 'error' });
