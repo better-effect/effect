@@ -11,9 +11,11 @@ export interface BetterEffectLintPlugin {
     // (undocumented)
     readonly configs: {
         readonly recommended: readonly BetterEffectConfigEntry[];
-        readonly all: readonly BetterEffectConfigEntry[];
+        readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
         readonly strict: readonly BetterEffectConfigEntry[];
+        readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
         readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+        readonly adopt: readonly BetterEffectConfigEntry[];
     };
     // (undocumented)
     readonly meta: {
