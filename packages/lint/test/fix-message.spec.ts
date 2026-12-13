@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { CATALOGUE, FIX_MESSAGE_MISSING, checkFixMessages, messagesOf } from '../src/catalogue.ts';
 
 interface Rule {
