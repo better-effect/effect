@@ -1,4 +1,6 @@
 export { FailSignal, isFailSignal } from './fail-signal.ts';
+export { CLEANUPS, cleanupsOf, isOutlived, openCleanups, tracked } from './cleanups.ts';
+export type { CleanupContext, CleanupEntry, CleanupList, TrackedList } from './cleanups.ts';
 export { checkMs, isAborted, linkAbort, monotonicNow, resolveContext } from './context.ts';
 export type { ResolvedContext } from './context.ts';
 export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';

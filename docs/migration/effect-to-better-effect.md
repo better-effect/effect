@@ -718,7 +718,7 @@ The run of `scenario()` gives this log: `done:ok`, `timeout:50`
 
 ## resources
 
-Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is disposable: hold it with `await using` and the release runs on every exit, success or failure. Children started in a scope are aborted when the parent ends, and `scope(fn, { onExit: 'abort' })` states that out loud (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
+Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is the acquired value itself; its release runs when the op that used it ends, on every exit. Children started in a scope are aborted when the parent ends, and `scope(fn, { onExit: 'abort' })` states that out loud (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
 
 Before (Effect style, a sketch in plain text, not compiled):
 

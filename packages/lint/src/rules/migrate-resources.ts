@@ -152,7 +152,7 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
       fixable: 'code',
       schema: [],
       docs: {
-        description: 'Replace Effect resource scopes with resource and await using.',
+        description: 'Replace Effect resource scopes with resource and use.',
         url: guideUrl('resources'),
       },
       messages: messagesOf('migrate-resources'),
@@ -208,7 +208,7 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
           useIsName && bodyQuery !== undefined ? `ReturnType<${bodyQuery}>` : bodyQuery;
         const names = new Set([binding]);
         const resultText = useIsName
-          ? `${text(use)}(${binding}.value)`
+          ? `${text(use)}(${binding})`
           : valueReadText(context.sourceCode, result, names);
         const before = statements.map((statement) =>
           valueReadText(context.sourceCode, statement, names),
@@ -263,7 +263,7 @@ export const migrateResourcesRule: YagniRule = Object.freeze(
           ],
           [useName === 'use' ? 'use' : `use: ${useName}`],
           [
-            `await using ${shape.binding} = await ${useName}(${emittedName(context.sourceCode, 'resource')}(${text(shape.acquire)}, ${released.text}));`,
+            `const ${shape.binding} = await ${useName}(${emittedName(context.sourceCode, 'resource')}(${text(shape.acquire)}, ${released.text}));`,
             ...useLines,
           ],
           opNameAt(record, context.filename, context.sourceCode.text),
