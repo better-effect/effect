@@ -1,8 +1,9 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # Runtime compatibility matrix
 
 **Pass 4, 30 Nov 2026 (user decisions, DL-44, DL-62):**
+
 - Fastly and Akamai: a separate entry `@better-effect/core/shim` (our own code) adds AbortController and AbortSignal; `cli init` adds the import; core checks platform features on first use and fails with a fix message (closes Q-P3-32).
 - Akamai is a **limited tier** for now (no timeouts, frozen clock); revisit with Akamai support (Q-P3-26).
 - Deno is **best effort**: in CI, not release-blocking (Q-P3-33).
@@ -25,10 +26,10 @@ Version 29 Nov 2026, late evening (H5 Job B). The first version (desk research o
   1. the target's own equivalent;
   2. a small internal fallback in our code, only when it is needed for signal or cleanup semantics;
   3. a recipe that installs a proven, permissive, maintained shim (C-13).
-
   Every fallback is listed in section 3.
 
 Legend:
+
 - ✅ native (measured where section 2a has a column for the target);
 - 🟡 present with a caveat;
 - ❌ absent;
@@ -87,6 +88,7 @@ Source column values: **M** measured by the v2 probe (presence and behaviour), *
 | F-19 `Uint8Array` base64 / hex (probed 30 Nov evening, Q-A3-14) | **❌ by default** (24.22.3, V8 13.6; only behind `--js-base-64`, then without `setFromBase64`) | ✅ (1.4.5) | ✅ (2.9.6) | ? not probed | ? not probed | ? not probed | ✅ (workerd 2026-11-29) | ❌ (inherits Node 24) | ❌ (inherits Node 24) | ? | ? not probed |
 
 Where the cells come from:
+
 - **Measured (section 2a):** Node 22.23.5 (sandbox, below the floor), Node 24.22.3, Bun 1.4.5, Deno 2.9.6, Cloudflare `workerd` 1.20261129.1 (compatibility date 2026-11-01, no compatibility flags), Fastly `@fastly/js-compute` 4.4.1 running on Viceroy 0.22.0, Chrome for Testing 153. The v1 probe (presence only, `using` via `new Function`) is kept in `phase3/scripts-prop/probe/probe-table.md`; v2 agrees with it everywhere v1 measured, and replaces the workerd `using` check with a module that contains the syntax directly (re-check asked in H5: **yes**).
 - **Lambda and Lambda@Edge:** both support `nodejs24.x` (Lambda@Edge since November 2025), so they inherit the measured Node 24 column. A run inside the Lambda Node 24 container image is part of CK-02, not done here.
 - **Cloudflare Workers:** measured on the open-source `workerd` runtime locally. Production Workers add the timer rule in F-08 (documented), which a local run does not show.

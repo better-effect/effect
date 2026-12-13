@@ -20,8 +20,8 @@ describe('wire options are read once at the call (PC-019)', () => {
     expect(runs).toBe(1);
   });
 
-  it('[PC-019:6] [regression] wire keeps retryFailedBuild it was called with', async () => {
-    const options = { retryFailedBuild: true };
+  it('[PC-019:6] [regression] wire keeps onBuildFailure it was called with', async () => {
+    const options: { onBuildFailure?: 'retry' | 'keep' } = { onBuildFailure: 'retry' };
     let runs = 0;
     const app = wire(
       {
@@ -33,7 +33,7 @@ describe('wire options are read once at the call (PC-019)', () => {
       },
       options,
     );
-    Reflect.set(options, 'retryFailedBuild', false);
+    Reflect.set(options, 'onBuildFailure', 'keep');
     expect((await run(app)).kind).toBe('defect');
     expect(await run(app)).toEqual({ kind: 'ok', value: { value: 2 } });
     expect(runs).toBe(2);
