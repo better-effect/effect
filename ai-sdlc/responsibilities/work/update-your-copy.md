@@ -9,6 +9,7 @@
 <do>
 
 - Fetch the main branch. Stand on its newest commit.
+- When the fetch fails with `cannot lock ref 'refs/remotes/origin/claim/…'`, a claim ref moved during the fetch. Run the fetch again.
 
 </do>
 
