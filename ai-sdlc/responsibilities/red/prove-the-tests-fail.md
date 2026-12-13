@@ -9,7 +9,7 @@
 
 <do>
 
-- Run the tests of the project. Each new case must fail because of a stub.
+- Run the tests of the project. Each new case must fail because of a stub. When the branch holds GREEN commits of an earlier round, run them as `test-a-project.md` says for that case.
 - Check that the type check, the lint and the format check pass.
 - Run the test-scope check. Keep its result for the PR body.
 - Mark a case that passes already as a regression case.
