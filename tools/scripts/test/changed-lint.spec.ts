@@ -37,7 +37,10 @@ describe('[changed-lint] the full rule set on the changed files', () => {
     '[CL-1] a finding in a changed source file fails the run with its place and rule, warnings too',
     () => {
       const findings = expectFindings(run(changed({ [MEMO]: `${FINDING}debugger;\n` })), 1);
-      expectLine(findings, /^packages\/cache\/src\/memo\.ts:1:1 local\/no-export-all Use named/);
+      expectLine(
+        findings,
+        /^packages\/cache\/src\/memo\.ts:1:1 @better-effect\/no-wildcard-module-syntax /,
+      );
       expectLine(findings, /^packages\/cache\/src\/memo\.ts:2:1 no-debugger /);
     },
     PROCESS_TIMEOUT_MS,

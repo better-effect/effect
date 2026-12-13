@@ -178,6 +178,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
     ],
   },
+  'no-wildcard-module-syntax': {
+    wildcardImport: [
+      "`{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses",
+      "Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`",
+    ],
+    wildcardReExport: [
+      "`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports",
+      "Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`",
+    ],
+  },
   'see-link-resolves': {
     seeLinkMalformed: [
       'This @see link is not a page URL of the docs site: {{link}}',
