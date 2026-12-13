@@ -105,6 +105,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
   'no-manual-release': true,
+  'no-mixed-breakers': true,
+  'no-mixed-rate-limiters': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
   'no-orphan-promise': true,

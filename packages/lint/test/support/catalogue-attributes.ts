@@ -195,6 +195,24 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
+  'no-mixed-breakers': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1+L3',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
+  'no-mixed-rate-limiters': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1+L3',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

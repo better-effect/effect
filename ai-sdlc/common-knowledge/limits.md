@@ -14,7 +14,10 @@
 - `re-route`: At most five waiting questions re-routed in one sweep.
 - `naming`: At most ten new questions in one naming pass.
 - `sweep`: The sweep runs every 5 minutes.
-- `watch`: The watch runs every 30 minutes. The sweep note must be younger than 20 minutes.
+- `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.
+- `run`: A worker takes a new item only while its run is younger than 60 minutes.
+- `queued-run`: A queued run is stuck when it waited more than 15 minutes and no run of its slot is active.
+- `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.
 - `stale-pr`: A PR is stale after 2 hours without activity.
 - `planning-bottleneck`: More than 15 pickable plan reviews, or more pickable plans than planners.
 - `watch-minimum`: The watch keeps at least 10 pickable P0 or P1 issues.

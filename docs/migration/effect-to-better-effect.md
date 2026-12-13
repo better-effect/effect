@@ -416,6 +416,8 @@ The built rules of the preset migrate-from-effect.
 | `no-leaked-secret` | `reveal(x)` is used in a log, template string, `JSON.stringify`, span attribute or failure, which would print the secret<br>`reveal(...)` is called in a file that is not listed in `allowRevealIn` | call `reveal` only at the last step, at the boundary that needs the raw value<br>move the `reveal(...)` call into a file listed in `allowRevealIn` | error | recommended, strict, migrate-from-effect |
 | `no-manual-release` | `release()`, `dispose()` or `[Symbol.dispose]()` is called by hand on a lease, permit or resource, so cleanup may run twice or be skipped<br>The block that declares the binding already releases it | Declare it with `await using` and let the scope release it<br>Delete the manual `release()` call | warn | recommended, strict, migrate-from-effect |
 | `no-misused-promises` | A promise is passed where a plain value or a synchronous callback is expected | Put `await` on the promise before the call | error | recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked |
+| `no-mixed-breakers` | This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules | remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker | error | recommended, strict, migrate-from-effect |
+| `no-mixed-rate-limiters` | This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules | remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter | error | recommended, strict, migrate-from-effect |
 | `no-name-class-mismatch` | The class name and the string given to `NamedError` differ, so logs and `name` disagree<br>A failure class extends an error class directly<br>This class still extends an Effect tagged error<br>The string given to `NamedError` differs from the class name<br>The class does not extend `NamedError` | make the string given to `NamedError` equal to the class name<br>Use `NamedError(name)` as the base class instead of the error class<br>Rewrite it to `NamedError(name)`<br>Replace the string given to `NamedError` with the class name<br>Use `NamedError('<ClassName>')<{}>` as the base class | error | recommended, strict, migrate-from-effect |
 | `no-namespace` | A namespace is declared, but only erasable syntax is allowed | Replace the `namespace` with a module | warn | recommended, strict, migrate-from-effect |
 | `no-nested-run` | `run(...)` inside an op starts a fresh call that loses the signal, clock and deps<br>The deps and options of this `run` call are inherited by `use`<br>The op context does not destructure `use` yet | Call the sub-op with `await use(sub)`<br>Call the sub-op with `use(sub)`<br>Call the sub-op with `use(sub)` and add `use` to the destructured context parameter | error | recommended, strict, migrate-from-effect |
@@ -1297,6 +1299,14 @@ Secrets are revealed only at the boundary. Severity: error. Fix: call `reveal` o
 ### rule-no-manual-release
 
 Scopes release handles (G4). Severity: warn. Fix: Declare it with `await using` and let the scope release it.
+
+### rule-no-mixed-breakers
+
+A package uses one circuit breaker (DL-73, RP-17). Severity: error. The rule reports the second breaker source that a package imports: our `breaker` and a breaker library, or two breaker libraries. Fix: remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker.
+
+### rule-no-mixed-rate-limiters
+
+A package uses one rate limiter (DL-81, DL-88, RP-20). Severity: error. The rule reports the second rate limiter source that a package imports: our `limiter` and a limiter library, or two limiter libraries. Fix: remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter.
 
 ### rule-no-misused-promises
 
