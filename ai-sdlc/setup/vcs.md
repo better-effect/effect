@@ -6,6 +6,9 @@
 
 - `fetch`: `git fetch origin`
 - `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
+- `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
+- `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
