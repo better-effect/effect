@@ -3,6 +3,7 @@
 <when>
 
 - You believe that a frozen test is wrong.
+- A frozen test contradicts a decision or a check that is already on main (a `DL-<n>` entry, a merged rule or gate). That is a dispute, not a plan gap: the frozen file must change.
 
 </when>
 
