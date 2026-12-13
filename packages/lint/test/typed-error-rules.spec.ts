@@ -10,10 +10,10 @@ import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const TYPED_TIER = 'typed';
+const TYPE_CHECKED_TIERS = ['recommended-type-checked', 'strict-type-checked'] as const;
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const PREFIX = '@typescript-eslint/';
-const OTHER_TIERS = ['recommended', 'strict', 'migrate-from-effect'] as const;
+const OTHER_TIERS = ['recommended', 'strict', 'migrate-from-effect', 'adopt'] as const;
 const OXLINT_PRESET_FILES = ['recommended', 'migrate-from-effect'] as const;
 const PROMISE_IDS = [`${PREFIX}no-floating-promises`, `${PREFIX}no-misused-promises`];
 const SWITCH_OPTIONS = {
@@ -164,7 +164,7 @@ function eslintFound(files: Readonly<Record<string, string>>): Found {
       },
       plugins: { '@typescript-eslint': tseslint.plugin },
     };
-    const all: readonly unknown[] = [host, ...entriesOf(TYPED_TIER)];
+    const all: readonly unknown[] = [host, ...entriesOf('strict-type-checked')];
     const config = all.filter(isLinterConfig);
     return Object.entries(files).flatMap(([name, text]) =>
       linter
@@ -199,31 +199,33 @@ describe('typed error rules', () => {
     expect(awaitThenable?.note).toContain('use');
   });
 
-  it('[TE-02] the typed tier enables the nine rules with exact options in its TypeScript-only entry', () => {
-    const entry = entriesOf(TYPED_TIER).at(-1);
-    expect(entry?.name).toBe('@better-effect/typed/typescript');
-    expect(entry?.files).toStrictEqual(TYPESCRIPT_FILES);
-    const rules = typescriptRules(TYPED_TIER);
-    const keys = Object.keys(rules);
-    expect(keys).toHaveLength(PROMISE_IDS.length + SEVEN_IDS.length);
-    expect(keys.slice(-SEVEN_IDS.length)).toStrictEqual(SEVEN_IDS);
-    for (const id of PROMISE_IDS) {
-      expect(keys.indexOf(id), id).toBeGreaterThanOrEqual(0);
-      expect(keys.indexOf(id), id).toBeLessThan(keys.indexOf(SEVEN_IDS[0] ?? ''));
-    }
-    for (const [name, options] of SEVEN) {
-      const expected = options.length === 0 ? 'error' : ['error', ...options];
-      expect(rules[`${PREFIX}${name}`], name).toStrictEqual(expected);
+  it('[TE-02] each type-checked tier enables the nine rules with exact options in its TypeScript-only entry', () => {
+    for (const tier of TYPE_CHECKED_TIERS) {
+      const entry = entriesOf(tier).at(-1);
+      expect(entry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
+      expect(entry?.files, tier).toStrictEqual(TYPESCRIPT_FILES);
+      const rules = typescriptRules(tier);
+      const keys = Object.keys(rules);
+      expect(keys, tier).toHaveLength(PROMISE_IDS.length + SEVEN_IDS.length);
+      expect(keys.slice(-SEVEN_IDS.length), tier).toStrictEqual(SEVEN_IDS);
+      for (const id of PROMISE_IDS) {
+        expect(keys.indexOf(id), `${tier}: ${id}`).toBeGreaterThanOrEqual(0);
+        expect(keys.indexOf(id), `${tier}: ${id}`).toBeLessThan(keys.indexOf(SEVEN_IDS[0] ?? ''));
+      }
+      for (const [name, options] of SEVEN) {
+        const expected = options.length === 0 ? 'error' : ['error', ...options];
+        expect(rules[`${PREFIX}${name}`], `${tier}: ${name}`).toStrictEqual(expected);
+      }
     }
   });
 
-  it('[TE-03][regression] recommended, strict, migrate-from-effect, the oxlint render of typed and both oxlint JSON presets name none of them', () => {
+  it('[TE-03][regression] recommended, strict, migrate-from-effect, adopt, the oxlint render of both type-checked tiers and both oxlint JSON presets name none of them', () => {
     for (const tier of OTHER_TIERS) {
       const keys = entriesOf(tier).flatMap((entry) => Object.keys(entry.rules));
       for (const id of SEVEN_IDS) expect(keys, `${tier}: ${id}`).not.toContain(id);
     }
     const rendered = [
-      renderOxlintPreset(TYPED_TIER),
+      ...TYPE_CHECKED_TIERS.map((tier) => renderOxlintPreset(tier)),
       ...OXLINT_PRESET_FILES.map((name) =>
         readFileSync(path.join(PACKAGE_ROOT, `presets/oxlint/${name}.json`), 'utf8'),
       ),
@@ -233,7 +235,7 @@ describe('typed error rules', () => {
     }
   });
 
-  it('[TE-04] the seven rows are built borrowed type-aware rows listed in the typed tier only', () => {
+  it('[TE-04] the seven rows are built borrowed type-aware rows listed in both type-checked tiers only', () => {
     for (const [name] of SEVEN) {
       const row = rowOf(name);
       expect(row, name).toMatchObject({
@@ -243,7 +245,7 @@ describe('typed error rules', () => {
         needs: 'types',
         fix: 'none',
         engine: 'L2',
-        presets: [TYPED_TIER],
+        presets: ['recommended-type-checked', 'strict-type-checked'],
       });
       expect(row?.goal.startsWith('Borrowed:'), name).toBe(true);
       expect(Object.keys(row?.messages ?? {}), name).toStrictEqual(['found']);
@@ -284,18 +286,20 @@ describe('typed error rules', () => {
     expect(sevenOnly(eslintFound({ 'clean.ts': CLEAN }))).toStrictEqual([]);
   });
 
-  it('[TE-09] each of the seven ids has exactly one entry in borrowed.typed and in the TypeScript-only entry (invalid: a duplicate would fail)', () => {
+  it('[TE-09] each of the seven ids has exactly one entry in borrowed.typed and in each tier TypeScript-only entry (invalid: a duplicate would fail)', () => {
     const listed = borrowed.typed.map((rule) => rule.id);
-    const enabled = Object.keys(typescriptRules(TYPED_TIER));
-    for (const id of SEVEN_IDS) {
-      expect(
-        listed.filter((candidate) => candidate === id),
-        id,
-      ).toHaveLength(1);
-      expect(
-        enabled.filter((candidate) => candidate === id),
-        id,
-      ).toHaveLength(1);
+    for (const tier of TYPE_CHECKED_TIERS) {
+      const enabled = Object.keys(typescriptRules(tier));
+      for (const id of SEVEN_IDS) {
+        expect(
+          listed.filter((candidate) => candidate === id),
+          id,
+        ).toHaveLength(1);
+        expect(
+          enabled.filter((candidate) => candidate === id),
+          `${tier}: ${id}`,
+        ).toHaveLength(1);
+      }
     }
   });
 });
