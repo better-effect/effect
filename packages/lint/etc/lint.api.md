@@ -24,14 +24,8 @@ export interface BetterEffectLintPlugin {
     readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
-// @public (undocumented)
-export interface Borrowed {
-    // (undocumented)
-    readonly recommended: readonly BorrowedRule[];
-    // (undocumented)
-    readonly typed: readonly BorrowedRule[];
-}
-
+// Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
 export const borrowed: Borrowed;
 
@@ -50,6 +44,8 @@ export interface BorrowedRule {
     readonly options: readonly unknown[];
 }
 
+// Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
 
@@ -114,15 +110,10 @@ export interface CatalogueRow {
     readonly status: 'built' | 'backlog';
 }
 
+// Warning: (ae-forgotten-export) The symbol "CheckDefaults" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
 export const CHECK_DEFAULTS: CheckDefaults;
-
-// @public
-export interface CheckDefaults {
-    readonly agentBatchSize: number;
-    readonly duplicateMinLines: number;
-    readonly duplicateMinTokens: number;
-}
 
 // @public (undocumented)
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
@@ -278,7 +269,6 @@ export const OXLINT_PRESET_FILES: readonly PresetName[];
 // @public (undocumented)
 const plugin: YagniPlugin;
 export default plugin;
-export { plugin }
 
 // @public (undocumented)
 export const PLUGIN_PREFIX = "@better-effect";
@@ -288,9 +278,6 @@ export function presetRowIds(name: PresetName): readonly string[];
 
 // @public (undocumented)
 export type PresetRules = Readonly<Record<string, RuleLevel>>;
-
-// @public (undocumented)
-export type Presets = Readonly<Record<PresetName, PresetRules>>;
 
 // @public (undocumented)
 export const presets: Presets;
