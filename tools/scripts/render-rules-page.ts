@@ -24,7 +24,7 @@ export interface RulesPageRow {
   readonly presets: readonly string[];
   readonly status: string;
   readonly messages: Readonly<Record<string, RulesPageMessage>>;
-  readonly internal: readonly RulesPageInternal[];
+  readonly internal?: readonly RulesPageInternal[];
 }
 
 interface OffAtRoot {
@@ -117,7 +117,7 @@ function byId(left: RulesPageRow, right: RulesPageRow): number {
 }
 
 function offAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
-  const setting = row.internal.find(
+  const setting = (row.internal ?? []).find(
     (candidate) =>
       candidate.gate === 'root' && candidate.level === 'off' && candidate.files === undefined,
   );
