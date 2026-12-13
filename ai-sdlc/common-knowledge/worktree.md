@@ -22,7 +22,7 @@
 - A plan review that runs only read-only commands needs no worktree; review from the main checkout on `origin/main`.
 - A plan round that edits only the issue body and the comments needs no worktree. A plan round that runs a command on the code needs one.
 - A folder under `.worktrees/` that <action>vcs:list-worktrees</action> does not show is not a worktree: commands in it act on the main checkout. Do not use it and do not remove it. Use the name with the suffix `-2`.
-- A plan round that runs a command only to measure code uses a detached scratch worktree on `origin/main`, named `.worktrees/plan-<n>-scratch`; it does not change or push the issue branch. When this session already runs in its own linked worktree that is detached on the newest `origin/main` and has no uncommitted change, that worktree is the scratch worktree: it is installed and built, and a new one costs about 10 minutes. Afterwards put it back clean on `origin/main`. A worktree that another session shares is not a scratch worktree.
+- A plan round that runs a command only to measure code uses a detached scratch worktree on `origin/main`, named `.worktrees/plan-<n>-scratch`; it does not change or push the issue branch. When this session already runs in its own linked worktree that is detached on the newest `origin/main` and has no uncommitted change, that worktree is the scratch worktree: it is installed and built, and a new one costs about 10 minutes. Afterwards put it back clean on `origin/main`. A worktree that another session shares is not a scratch worktree. A plan review that runs the checks of the plan again uses a scratch worktree in the same way, named `.worktrees/plan-review-<n>-scratch`, and removes it after the verdict.
 
 <setup>
 

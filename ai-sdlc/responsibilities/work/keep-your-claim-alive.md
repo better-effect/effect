@@ -33,7 +33,7 @@
 <then>
 
 - The claim is still yours: go back to your task.
-- The tracker refuses your write: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
+- The tracker refuses your write, or refuses a read of the beat with HTTP 403: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
 - Your claim ended: go back to your task. Start its list again.
 
 </then>
