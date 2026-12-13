@@ -1,7 +1,16 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import {
+  ERROR_REPORTING_FIELDS_DEBT,
+  GENERIC_ERROR_DEBT,
+  KERNEL,
+  NAME_CLASS_EXEMPT,
+  SRC,
+  THROW_FIXTURES,
+  TS,
+} from './globs.ts';
 import {
   CHANGED_ON,
+  ERROR_REPORTING_FIELDS_REASON,
   GENERIC_ERROR_REASON,
   THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
@@ -748,6 +757,31 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         dynamicSpanName: [
           'A span name is built at run time, so cardinality explodes in the tracing backend',
           'use a literal name and put ids in `attributes`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-error-reporting-fields',
+      kind: 'enforce',
+      docRow: 'D1 DL-135',
+      goal: 'Errors carry no reporting policy (DL-135)',
+      internal: [
+        { gate: 'root', level: 'error', files: SRC },
+        rootOff(ERROR_REPORTING_FIELDS_DEBT, ERROR_REPORTING_FIELDS_REASON),
+        { gate: 'changed', level: 'off', files: ERROR_REPORTING_FIELDS_DEBT },
+      ],
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      engine: 'L1',
+      letter: 'R',
+      messages: {
+        reportingField: [
+          'This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error',
+          'remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`',
         ],
       },
       status: 'built',

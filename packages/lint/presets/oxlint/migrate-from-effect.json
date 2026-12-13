@@ -47,6 +47,7 @@
     "@better-effect/no-use-in-stream-callback": "error",
     "@better-effect/no-throwing-parse": "error",
     "@better-effect/no-leaked-secret": "error",
+    "@better-effect/no-error-reporting-fields": "error",
     "@better-effect/no-ambient-deps": "error",
     "@better-effect/require-abandon-after": "error",
     "@better-effect/no-manual-release": "error",

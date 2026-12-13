@@ -43,6 +43,7 @@
     "@better-effect/no-use-in-stream-callback": "warn",
     "@better-effect/no-throwing-parse": "warn",
     "@better-effect/no-leaked-secret": "error",
+    "@better-effect/no-error-reporting-fields": "warn",
     "@better-effect/no-ambient-deps": "warn",
     "@better-effect/require-abandon-after": "error",
     "@better-effect/no-manual-release": "warn",
@@ -100,7 +101,8 @@
             "platformNames": "all",
             "namedErrorModules": ["@better-effect/kernel", "packages/kernel/src/named-error"]
           }
-        ]
+        ],
+        "@better-effect/no-error-reporting-fields": "error"
       }
     },
     {
@@ -127,6 +129,12 @@
       "files": ["packages/cli/src/**", "tools/scripts/**"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off"
+      }
+    },
+    {
+      "files": ["packages/cli/src/bench/types.ts"],
+      "rules": {
+        "@better-effect/no-error-reporting-fields": "off"
       }
     },
     {
