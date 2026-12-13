@@ -1,7 +1,7 @@
 # Files that a plan must list
 
 - A change to a public export, or to the lint mapping or catalogue: the API map files.
-- A new tool package: its package files, the test-group entry in `tools/project.json`, and the corresponding test in `tools/scripts/test/tools-test-groups.spec.ts`. Put the package files, its compiler config files and the lockfile in the `red-files` block.
+- A new tool package: the folder `packages/tools/<tool>` with `package.json`, `project.json`, `tsconfig.json` and `tsconfig.lib.json`; its reference in the root `tsconfig.json` and in `tools/tsconfig.lib.json`; the lockfile; the test-group entry in `tools/project.json`, and the corresponding test in `tools/scripts/test/tools-test-groups.spec.ts`. Sample: the commit of PR #3008 (`packages/tools/pick`). Put the package files, its compiler config files and the lockfile in the `red-files` block.
 - A new repository gate: its target in `tools/project.json`, its step in `.github/workflows/ci.yml` and in `.github/workflows/merge-queue.yml`, and the specs under `tools/scripts/test/` that read those steps. Search the specs for the step name to find them. Sample: `check-red-scope-wiring.spec.ts`. Specs such as `generated-paths.spec.ts` and `pr-size-exceptions.spec.ts` read the step `Repository gates`: a gate added to that step changes them too.
 - A CLI generator: its source, tests for generated recipe count and module id union, and any registration files the tests name.
 - A naming decision: its row in `tools/scripts/vocabulary.json`, and the generated `docs/naming/vocabulary-table.md`. Regenerate it with <action>build:write-vocabulary-table</action>.

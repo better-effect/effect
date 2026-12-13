@@ -7,6 +7,7 @@ Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer t
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
 - When it is a verdict that requests changes, as an issue comment or as a review on the PR: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
+- When it is "conflict": read `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md`.
 - When it is "plan gap": the move back to plan was missed. Write no tests. Do the step "Move the issue back to plan. Release the claim." of `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
 - When it is "tests ready": the hand-off missed its label swap. Read `ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md`.
 - Otherwise: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
