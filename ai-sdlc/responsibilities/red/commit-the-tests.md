@@ -32,5 +32,6 @@
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
 - `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
 - `ai-sdlc/common-knowledge/pipeline/system-change.md`
+- `ai-sdlc/common-knowledge/worktree.md`
 
 </knowledge>

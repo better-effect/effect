@@ -1,19 +1,26 @@
 # Worktree
 
 - Never work in the main checkout.
-- Make your worktree inside the main clone: <action>vcs:add-worktree</action>.
+- Make your worktree inside the main clone, under its `.worktrees/` directory. If this session is already in a linked worktree, use the original clone's `.worktrees/` directory: <action>vcs:add-worktree</action>.
 - A branch `issue-<n>` exists only on the remote: make the worktree on it with <action>vcs:add-worktree</action>. The action makes the local branch from the remote one.
 - Read the process files (`AGENTS.md`, `ai-sdlc/`) in the main checkout on main, not in your worktree. An old branch can lack them or hold an old copy.
 - No branch `issue-<n>` exists, local or on the remote: create it from main with <action>vcs:add-worktree-new-branch</action>.
 - A local branch `issue-<n>` holds commits that are not on the remote: another session made them. Do not use or delete that branch. Make a detached worktree on the remote branch with <action>vcs:add-worktree-detached</action>, and push with <action>vcs:push-detached</action>.
+- A local branch `issue-<n>` is behind the remote one and holds no commit of its own: make the worktree on it with <action>vcs:add-worktree</action>, then fast-forward it in the worktree with <action>vcs:fast-forward</action>.
+- A branch `issue-<n>` that holds no commit of its own and sits on an older main: fast-forward it to main in the worktree with <action>vcs:fast-forward</action>, with the branch `main`.
+- Before the first push from a worktree, install the hooks with <action>build:install-hooks</action>.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
 - Remove your worktree with <action>vcs:remove-worktree</action> when you finish.
 - The worktree uses the pinned versions of the toolchain setup file.
 - A read-only task (a question, a report) needs no worktree.
+- A plan review that runs only read-only commands needs no worktree; review from the main checkout on `origin/main`.
+- A plan round that edits only the issue body and the comments needs no worktree. A plan round that runs a command on the code needs one.
+- A plan round that runs a command only to measure code uses a detached scratch worktree on `origin/main`; it does not change or push the issue branch.
 
 <setup>
 
 - `ai-sdlc/setup/toolchain.md`
 - `ai-sdlc/setup/vcs.md`
+- `ai-sdlc/setup/build.md`
 
 </setup>

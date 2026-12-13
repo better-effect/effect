@@ -7,23 +7,29 @@
 - `run-target`: `pnpm nx <target> <project>`
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
+- `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint`
+- `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>`
-- `test-one-file`: `pnpm nx test core -- test/op.spec.ts`
-- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate.
+- `test-one-file`: `pnpm nx test core -- test/op.spec.ts` Options of the build tool, such as `--output-style=static`, go before `--`. The test runner gets every word after `--`.
+- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. The `../node_modules` of the sample is the main clone. In a worktree with no `node_modules` folder, give the absolute path of the main clone. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate.
 - `affected`: `pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main`
 - `repository-gates`: `pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools` The clean-room target must print "0 shared lines".
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
 - `changed-lint`: `pnpm nx run tools:changed-lint`
+- `format-check`: `pnpm nx run tools:format-check`
+- `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
+- When checking files allowed by an approved `red-files` block, also set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` from that pull request.
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
 - `clean-room-check`: `pnpm nx run tools:clean-room`
-- `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0.
+- `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
 - `api-map`: `pnpm nx run tools:api-map`
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
+- When a pre-push hook fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Do not skip the hook.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
 - `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static` It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
 - `view-package`: `npm view <package>`

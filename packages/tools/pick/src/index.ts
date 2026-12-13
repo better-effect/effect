@@ -1,4 +1,4 @@
-export { gh, GH_OUTPUT_LIMIT, PickError } from './airlocks/gh.ts';
+export { COLOR_VARIABLES, gh, GH_OUTPUT_LIMIT, PickError } from './airlocks/gh.ts';
 export {
   AUTHOR_STATES,
   byPickOrder,
@@ -7,16 +7,18 @@ export {
   claimRef,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
-  dependsOn,
   issueOfPull,
   LATE_ROUND,
+  OWN_HINT,
   STALE_HINT,
   PRIORITY_ORDER,
   REVIEW_STATES,
+  SKIPPED_KINDS,
   vendorOf,
   WORK_STATES,
 } from './model.ts';
 export type {
+  Blocker,
   Board,
   Candidate,
   Comment,

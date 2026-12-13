@@ -18,6 +18,11 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
 export const PICKED_BY_PREFIX = 'picked-by:';
+export const SKIPPED_KINDS: readonly string[] = Object.freeze([
+  'kind:process-polish',
+  'kind:tracking',
+  'epic',
+]);
 export const PRIORITY_ORDER: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
@@ -29,6 +34,7 @@ export const DEFAULT_PRIORITY = 'priority:P2';
 export const DEFAULT_LIMIT = 5;
 export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
+export const OWN_HINT = 'your claim: continue at its step';
 export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['gpt-', 'OpenAI'] as const),
   Object.freeze(['claude-', 'Anthropic'] as const),
@@ -44,13 +50,20 @@ const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
   /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
-
 export interface Issue {
   readonly number: number;
   readonly title: string;
   readonly labels: readonly string[];
   readonly createdAt: string;
   readonly body: string;
+  readonly blockedBy: number;
+  readonly blocking: number;
+}
+
+export interface Blocker {
+  readonly number: number;
+  readonly open: boolean;
+  readonly labels: readonly string[];
 }
 
 export interface PullRequest {
@@ -76,6 +89,7 @@ export interface Board {
 export interface Details {
   readonly comments: (issue: number, pull: number | undefined) => readonly Comment[];
   readonly checksDone: (sha: string) => boolean;
+  readonly blockers: (issue: number) => readonly Blocker[];
 }
 
 export interface Worker {
@@ -118,16 +132,6 @@ export function claimRef(state: string, issue: number): string {
   return `claim/${state}-${String(issue)}`;
 }
 
-export function dependsOn(body: string): readonly number[] {
-  const numbers = new Set<number>();
-  for (const line of body.matchAll(/depends on:?\**:?([^\n·]*)/giu)) {
-    for (const found of (line[1] ?? '').matchAll(/#(\d+)/gu)) {
-      numbers.add(Number(found[1]));
-    }
-  }
-  return [...numbers];
-}
-
 export function issueOfPull(pull: PullRequest): number | undefined {
   const closes = CLOSES_PATTERN.exec(pull.body);
   if (closes?.[1] !== undefined) return Number(closes[1]);
@@ -144,12 +148,14 @@ function priorityOf(issue: Issue): string {
   return issue.labels.find((name) => PRIORITY_ORDER.includes(name)) ?? DEFAULT_PRIORITY;
 }
 
-function blocked(issue: Issue, state: string, open: ReadonlyMap<number, Issue>): boolean {
-  return dependsOn(issue.body).some((number) => {
-    const other = open.get(number);
-    if (other === undefined) return false;
-    return !(AUTHOR_STATES.includes(state) && other.labels.includes(DECISION_LABEL));
-  });
+function blockedFor(candidate: Candidate, details: Details): boolean {
+  if (candidate.issue.blockedBy === 0) return false;
+  if (!AUTHOR_STATES.includes(candidate.state)) return true;
+  const found = details.blockers(candidate.issue.number);
+  return (
+    found.length === 0 ||
+    found.some((blocker) => blocker.open && !blocker.labels.includes(DECISION_LABEL))
+  );
 }
 
 function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
@@ -161,47 +167,39 @@ function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
   return pulls;
 }
 
-function dependentCounts(board: Board): ReadonlyMap<number, number> {
-  const counts = new Map<number, number>();
-  for (const number of board.issues.flatMap((issue) => dependsOn(issue.body))) {
-    counts.set(number, (counts.get(number) ?? 0) + 1);
-  }
-  return counts;
-}
-
 function takes(issue: Issue, state: string | undefined, worker: Worker): state is string {
   return (
     state !== undefined &&
     worker.states.includes(state) &&
     !issue.labels.includes(WAIT_LABEL) &&
+    !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
     !issue.labels.includes(`${PICKED_BY_PREFIX}${worker.vendor}`)
   );
 }
 
 export function candidates(board: Board, worker: Worker): readonly Candidate[] {
-  const open = new Map(board.issues.map((issue) => [issue.number, issue]));
   const pulls = pullsByIssue(board);
-  const dependents = dependentCounts(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);
-    if (!takes(issue, state, worker) || blocked(issue, state, open)) continue;
+    if (!takes(issue, state, worker)) continue;
+    if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
     found.push({
       issue,
       state,
       priority: priorityOf(issue),
       pull: pulls.get(issue.number),
-      dependents: dependents.get(issue.number) ?? 0,
+      dependents: issue.blocking,
     });
   }
   return found.toSorted(byPickOrder);
 }
 
 export function byPickOrder(left: Candidate, right: Candidate): number {
-  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
-  if (withPull !== 0) return withPull;
   const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
   if (priority !== 0) return priority;
+  const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
+  if (withPull !== 0) return withPull;
   if (left.dependents !== right.dependents) return right.dependents - left.dependents;
   return left.issue.createdAt.localeCompare(right.issue.createdAt);
 }
@@ -245,7 +243,12 @@ const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['merge', ['GREEN READY', 'worker']],
 ]);
 
-function claimState(candidate: Candidate, markers: readonly Marker[], board: Board): string {
+function claimState(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  board: Board,
+  worker: Worker,
+): string {
   const ref = claimRef(candidate.state, candidate.issue.number);
   if (!board.claimRefs.has(ref)) return 'free';
   const claim = newest(markers, 'CLAIM', candidate.state);
@@ -255,7 +258,8 @@ function claimState(candidate: Candidate, markers: readonly Marker[], board: Boa
     claim !== undefined &&
     (released === undefined || claim.createdAt > released.createdAt) &&
     lease > board.now;
-  return live ? 'live' : 'stale';
+  if (!live) return 'stale';
+  return sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
 }
 
 function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
@@ -302,22 +306,28 @@ function pickOf(
   worker: Worker,
   details: Details,
 ): Pick | undefined {
+  if (blockedFor(candidate, details)) return undefined;
   const markers = details
     .comments(candidate.issue.number, candidate.pull?.number)
     .map(markerOf)
     .filter((marker) => marker.word !== '');
-  const claim = claimState(candidate, markers, board);
+  const claim = claimState(candidate, markers, board, worker);
   if (claim === 'live') return undefined;
+  if (claim === 'mine') return pickFrom(candidate, OWN_HINT);
   if (reviewRefused(candidate, markers, worker) || testsRefused(candidate, markers, worker))
     return undefined;
   if (!pullReady(candidate, details)) return undefined;
+  return pickFrom(candidate, claim === 'stale' ? STALE_HINT : '');
+}
+
+function pickFrom(candidate: Candidate, hint: string): Pick {
   return {
     number: candidate.issue.number,
     state: candidate.state,
     priority: candidate.priority,
     pull: candidate.pull?.number,
     title: candidate.issue.title,
-    hint: claim === 'stale' ? STALE_HINT : '',
+    hint,
   };
 }
 
@@ -327,11 +337,20 @@ export function choose(
   details: Details,
   limit: number = DEFAULT_LIMIT,
 ): readonly Pick[] {
-  const picks: Pick[] = [];
-  for (const candidate of candidates(board, worker)) {
+  const listed = candidates(board, worker);
+  const claimed = listed.filter((candidate) =>
+    board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
+  );
+  const own = claimed
+    .map((candidate) => pickOf(candidate, board, worker, details))
+    .filter((pick) => pick?.hint === OWN_HINT);
+  const picks: Pick[] = own.filter((pick) => pick !== undefined);
+  const taken = new Set(picks.map((pick) => pick.number));
+  for (const candidate of listed) {
     if (picks.length >= limit) break;
+    if (taken.has(candidate.issue.number)) continue;
     const pick = pickOf(candidate, board, worker, details);
-    if (pick !== undefined) picks.push(pick);
+    if (pick !== undefined && pick.hint !== OWN_HINT) picks.push(pick);
   }
-  return picks;
+  return picks.slice(0, limit);
 }
