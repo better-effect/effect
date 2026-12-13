@@ -47,6 +47,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unannotated-factory',
   'no-unbounded-repeat',
   'no-underscore-tag',
+  'no-wildcard-module-syntax',
   'no-unfiltered-retry',
   'no-undeclared-use',
   'no-unmapped-failure',

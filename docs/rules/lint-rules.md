@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 110 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 112 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1075,6 +1075,15 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: put the data in a non-enumerable, non-writable property keyed by `Symbol.for('@better-effect/<pkg>/<name>')`, copying a frozen object first
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible
+
+## no-wildcard-module-syntax
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses
+  - Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`
+- `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
+  - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
 
 ## only-throw-error
 
