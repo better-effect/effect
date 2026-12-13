@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
-import { SRC } from '../src/catalogue/globs.ts';
+import { SRC, TS } from '../src/catalogue/globs.ts';
+import { rootOff } from '../src/catalogue/internal-settings.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';
@@ -91,7 +92,11 @@ describe('compiler flag filter', () => {
         '@typescript-eslint/strict-boolean-expressions',
         '@typescript-eslint/prefer-nullish-coalescing',
       ]);
-      for (const item of result.leftOut) expect(item.line, item.rule).toContain('strictNullChecks');
+      for (const item of result.leftOut) {
+        expect(item.line, item.rule).toBe(
+          `${item.rule} is left out: it needs strictNullChecks on; set "strictNullChecks": true in compilerOptions to turn it on`,
+        );
+      }
     }
   });
 
@@ -115,8 +120,9 @@ describe('compiler flag filter', () => {
     const [item] = result.leftOut;
     expect(item?.rule).toBe(RETURN_TYPE);
     expect(item?.flag).toBe('isolatedDeclarations');
-    expect(item?.line).toContain('isolatedDeclarations');
-    expect(item?.line).toContain('already requires');
+    expect(item?.line).toBe(
+      `${RETURN_TYPE} is left out: isolatedDeclarations is on, so the compiler already requires what this rule checks`,
+    );
   });
 
   it('[RQ-05] a rule without a row is kept', () => {
@@ -226,8 +232,9 @@ describe('compiler flag filter', () => {
       (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
     );
     expect(onSource?.level).toBe('error');
-    expect(settings.some((setting) => setting.gate === 'root' && setting.level === 'off')).toBe(
-      true,
+    expect(settings).toContainEqual(rootOff(TS, 'DL-379'));
+    expect(settings.some((setting) => setting.gate === 'changed' && setting.level === 'off')).toBe(
+      false,
     );
   });
 });
