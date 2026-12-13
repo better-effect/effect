@@ -36,11 +36,11 @@ const OXLINT_BORROWED = new Set([
   'import/namespace',
   'unicorn/no-thenable',
   'unicorn/no-abusive-eslint-disable',
-  'local/no-export-all',
   'local/no-guard-copy',
   'local/no-file-wide-disable',
 ]);
 const REMOVED_BORROWED = [
+  'local/no-export-all',
   'import/no-namespace',
   'import/consistent-type-specifier-style',
   'no-unused-vars',
