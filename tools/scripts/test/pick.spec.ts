@@ -2,7 +2,6 @@ import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import {
   choose,
-  dependsOn,
   EXIT_PASS,
   EXIT_USAGE,
   NOTHING,
@@ -12,6 +11,7 @@ import {
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
 import type {
+  Blocker,
   Board,
   Comment,
   Details,
@@ -34,10 +34,19 @@ const LUNA: Worker = {
 function issue(
   number: number,
   labels: readonly string[],
-  body = '',
   createdAt = '2026-12-01',
+  blockedBy = 0,
+  blocking = 0,
 ): Issue {
-  return { number, title: `issue ${String(number)}`, labels, createdAt, body };
+  return {
+    number,
+    title: `issue ${String(number)}`,
+    labels,
+    createdAt,
+    body: '',
+    blockedBy,
+    blocking,
+  };
 }
 
 function pull(number: number, issueNumber: number, draft = false): PullRequest {
@@ -61,10 +70,12 @@ function board(
 function details(
   comments: ReadonlyMap<number, readonly Comment[]> = new Map(),
   running: readonly string[] = [],
+  blockers: ReadonlyMap<number, readonly Blocker[]> = new Map(),
 ): Details {
   return {
     comments: (number) => comments.get(number) ?? [],
     checksDone: (sha) => !running.includes(sha),
+    blockers: (number) => blockers.get(number) ?? [],
   };
 }
 
@@ -78,10 +89,10 @@ const numbers = (picked: readonly { number: number }[]): readonly number[] =>
 describe('pick', () => {
   it('[PK-01] lists by priority first, then an issue with an open PR before one without, then the oldest', () => {
     const issues = [
-      issue(1, ['stage:plan', 'priority:P2'], '', '2026-11-01'),
-      issue(2, ['stage:plan', 'priority:P0'], '', '2026-12-05'),
+      issue(1, ['stage:plan', 'priority:P2'], '2026-11-01'),
+      issue(2, ['stage:plan', 'priority:P0'], '2026-12-05'),
       issue(3, ['stage:red', 'priority:P3']),
-      issue(4, ['stage:plan', 'priority:P0'], '', '2026-12-01'),
+      issue(4, ['stage:plan', 'priority:P0'], '2026-12-01'),
     ];
     expect(numbers(choose(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
       4, 2, 1, 3,
@@ -100,16 +111,26 @@ describe('pick', () => {
     expect(numbers(choose(board(issues), planner, details()))).toStrictEqual([3]);
   });
 
-  it('[PK-03] skips an issue whose Depends on line names an open issue, except an open decision in an author state', () => {
+  it('[PK-03] skips an issue that GitHub shows as blocked, except an author state whose open blockers are all decisions', () => {
     const issues = [
-      issue(1, ['stage:plan'], '**Depends on:** #9'),
-      issue(2, ['stage:plan'], 'Depends on: #8'),
-      issue(3, ['stage:plan-review'], 'Depends on: #8'),
-      issue(8, ['kind:decision']),
-      issue(9, []),
+      issue(1, ['stage:plan'], '2026-12-01', 1),
+      issue(2, ['stage:plan'], '2026-12-02', 1),
+      issue(3, ['stage:plan-review'], '2026-12-03', 1),
     ];
-    expect(numbers(choose(board(issues), LUNA, details()))).toStrictEqual([2]);
-    expect(dependsOn('**Depends on:** #1, #2 · **Blocks:** #3')).toStrictEqual([1, 2]);
+    const blockers = new Map<number, readonly Blocker[]>([
+      [1, [{ number: 9, open: true, labels: [] }]],
+      [
+        2,
+        [
+          { number: 8, open: true, labels: ['kind:decision'] },
+          { number: 7, open: false, labels: [] },
+        ],
+      ],
+      [3, [{ number: 8, open: true, labels: ['kind:decision'] }]],
+    ]);
+    expect(numbers(choose(board(issues), LUNA, details(new Map(), [], blockers)))).toStrictEqual([
+      2,
+    ]);
   });
 
   it('[PK-04] skips a live claim and offers a released or expired claim with a hint', () => {
@@ -223,16 +244,15 @@ describe('pick', () => {
     });
     expect(vendorOf('claude-opus-5-5')).toBe('Anthropic');
   });
-  it('[PK-09] reads every issue on a bold Depends on line up to the next bold label, and ignores the words in prose', () => {
-    const body = [
-      'This issue now **depends on #1771** for its conversion.',
-      '**Depends on:** #2835 (cache inputs) · #2934 (cli tests) · #1771 · **Blocks:** #945, #941',
-    ].join('\n');
-    expect(dependsOn(body)).toStrictEqual([2835, 2934, 1771]);
-    const issues = [issue(1, ['stage:plan'], body), issue(2934, ['stage:red', 'wait:owner'])];
-    expect(numbers(choose(board(issues), { ...LUNA, states: ['plan'] }, details()))).toStrictEqual(
-      [],
-    );
+  it('[PK-09] reads dependencies from GitHub, not from the issue text, and lists an issue that blocks more first', () => {
+    const issues = [
+      { ...issue(1, ['stage:plan'], '2026-12-01'), body: '**Depends on:** #2934' },
+      issue(2, ['stage:plan'], '2026-12-05', 0, 3),
+      issue(3, ['stage:plan'], '2026-12-02', 2),
+    ];
+    expect(numbers(choose(board(issues), { ...LUNA, states: ['plan'] }, details()))).toStrictEqual([
+      2, 1,
+    ]);
   });
 
   it('[PK-10] lists the live claim of the worker first, with a hint to continue it', () => {
@@ -257,9 +277,9 @@ describe('pick', () => {
   });
   it('[PK-11] puts a hotfix issue before a P0 PR, and a PR before an issue of the same priority', () => {
     const issues = [
-      issue(1, ['stage:plan', 'priority:P0'], '', '2026-11-01'),
-      issue(2, ['stage:red', 'priority:P0'], '', '2026-12-01'),
-      issue(3, ['stage:plan', 'priority:hotfix'], '', '2026-12-10'),
+      issue(1, ['stage:plan', 'priority:P0'], '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P0'], '2026-12-01'),
+      issue(3, ['stage:plan', 'priority:hotfix'], '2026-12-10'),
     ];
     expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([3, 2, 1]);
   });

@@ -16,7 +16,7 @@ export type { AssertionChange, AssertionDiff, RunnerName, TestStatus };
 export interface TestCase {
   readonly id: string;
   readonly status: TestStatus;
-  readonly durationMs: number;
+  readonly duration: number;
 }
 
 export interface TestRun {
@@ -125,7 +125,7 @@ function mergeRuns(
     cases.push({
       id,
       status: first.status,
-      durationMs: median(seen.map((entry) => entry?.durationMs ?? 0)),
+      duration: median(seen.map((entry) => entry?.duration ?? 0)),
     });
   }
   return {

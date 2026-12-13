@@ -23,6 +23,9 @@
       "path": "../packages/tools/pick/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {
