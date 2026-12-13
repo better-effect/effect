@@ -1023,6 +1023,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-wildcard-module-syntax',
+      docRow: 'D1 DL-264',
+      goal: 'Imports and re-exports name what they take, with no wildcard form (DL-264)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        wildcardImport: [
+          "`{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses",
+          "Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`",
+        ],
+        wildcardReExport: [
+          "`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports",
+          "Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`",
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'see-link-resolves',
       docRow: 'D1 DL-217',
       goal: 'A @see link of a public export points to a doc page that exists (DL-217)',
