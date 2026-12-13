@@ -66,7 +66,7 @@ export async function generateCatalogue(options: GenerateOptions): Promise<strin
     `import { deepFreeze } from './internal-settings.ts';`,
     ...imports,
     ``,
-    `export const ALL_ROWS: readonly CatalogueRow[] = deepFreeze<readonly CatalogueRow[]>([${rows}]);`,
+    `export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([${rows}]));`,
   ];
   return `${lines.join('\n')}\n`;
 }
