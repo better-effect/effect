@@ -462,18 +462,34 @@ describe('pick', () => {
     expect(none.kind === 'failure' ? none.error.message : '').toBe(NO_TOKEN);
   });
 
-  it('[PK-23] reads the comments of an item with a claim ref fresh, and of an item without one from the cache', () => {
-    const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan'])];
-    const freshness = new Map<number, boolean>();
+  it('[PK-23] reads the comments of an item again with fresh only when its cached newest claim has an expired lease, and each item once', () => {
+    const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
+    const reads: string[] = [];
+    const other = 'CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5';
+    const cached = new Map<number, readonly Comment[]>([
+      [1, [said('2026-12-12T18:50', `${other} lease-until=${PAST}`)]],
+      [
+        2,
+        [
+          said('2026-12-12T18:50', `${other} lease-until=${PAST}`),
+          said(
+            '2026-12-12T18:55',
+            'RELEASED stage=plan worker=worker-3 lease-until=none reason=handoff',
+          ),
+        ],
+      ],
+      [3, [said('2026-12-12T19:50', `${other} lease-until=${FUTURE}`)]],
+    ]);
+    const beaten = [said('2026-12-12T18:50', `${other} lease-until=${FUTURE}`)];
     const recording: Details = {
       ...details(),
       comments: (number, _pull, fresh) => {
-        freshness.set(number, fresh === true);
-        return [];
+        reads.push(`${String(number)}:${String(fresh === true)}`);
+        return fresh === true && number === 1 ? beaten : (cached.get(number) ?? []);
       },
     };
-    choose(board(issues, [], ['claim/plan-1']), LUNA, recording);
-    expect(freshness.get(1)).toBe(true);
-    expect(freshness.get(2)).toBe(false);
+    const refs = ['claim/plan-1', 'claim/plan-2', 'claim/plan-3'];
+    expect(numbers(choose(board(issues, [], refs), LUNA, recording))).toStrictEqual([2]);
+    expect(reads.toSorted()).toStrictEqual(['1:false', '1:true', '2:false', '3:false']);
   });
 });
