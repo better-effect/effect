@@ -10,10 +10,10 @@
 
 <do>
 
-- Post the <fact>tracker.markers:dispute</fact> marker. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
+- Post the <fact>tracker.markers:dispute</fact> marker on the issue, not on the PR: the RED author reads the newest marker of the issue. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
 - When main added a case id that a frozen case also uses (`[DP-25]` on both sides), name both cases in the dispute. Do not pick the new id: the RED re-baseline gives the RED case the next free id on main.
-- Push your work in progress. When the pre-push hook refuses the push for the test that the dispute names, push nothing. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. Never skip the hook.
-- Move the issue back to red. Release the claim.
+- Push your work in progress. When the pre-push hook refuses the push for the test that the dispute names, push nothing. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. When the hook passes, the work in progress is on the work branch: name the pushed head in the dispute marker. The frozen test can still fail there. Never skip the hook.
+- Move the issue back to red. Release the claim with the reason `handoff`: the RED author has the next step.
 
 </do>
 

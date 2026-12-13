@@ -25,9 +25,11 @@ const DEFINE_ROW_URL = pathToFileURL(path.join(PACKAGE_ROOT, 'src/internal/defin
 const GEN_COMMAND = 'pnpm --filter @better-effect/lint gen:catalogue';
 const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 
 const scratchRoots: string[] = [];
@@ -92,19 +94,19 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       kind: 'enforce',
       severity: 'error',
       engine: 'L1+L3',
-      presets: ['strict', 'typed'],
+      presets: ['strict', 'strict-type-checked'],
     });
     const id: 'alpha-rule' = defined.id;
     const kind: 'enforce' = defined.kind;
     const severity: 'error' = defined.severity;
     const engine: 'L1+L3' = defined.engine;
-    const presets: readonly ['strict', 'typed'] = defined.presets;
+    const presets: readonly ['strict', 'strict-type-checked'] = defined.presets;
     expect([id, kind, severity, engine, presets]).toStrictEqual([
       'alpha-rule',
       'enforce',
       'error',
       'L1+L3',
-      ['strict', 'typed'],
+      ['strict', 'strict-type-checked'],
     ]);
   });
 
@@ -230,8 +232,12 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     expect(command).toBe('node scripts/catalogue/gen-catalogue.ts');
   });
 
-  it('[CDR-16][regression] the catalogue lists the legacy rows in their order and messagesOf, presets and the docs table read them unchanged', () => {
-    expect(CATALOGUE.map((row) => row.id)).toStrictEqual(LEGACY_ROWS.map((row) => row.id));
+  it('[CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, and messagesOf, presets and the docs table read the legacy rows unchanged', () => {
+    const folderIds = ruleFoldersWithRow(RULES_DIR);
+    expect(CATALOGUE.map((row) => row.id)).toStrictEqual([
+      ...LEGACY_ROWS.map((row) => row.id),
+      ...folderIds,
+    ]);
     for (const legacy of LEGACY_ROWS) {
       const expected = Object.fromEntries(
         Object.entries(legacy.messages).map(([key, message]) => [
@@ -242,10 +248,13 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       expect(messagesOf(legacy.id), legacy.id).toStrictEqual(expected);
     }
     for (const preset of PRESET_NAMES) {
-      const expected = LEGACY_ROWS.filter(
-        (row) => row.status === 'built' && row.kind !== 'borrowed' && row.presets.includes(preset),
+      const inPreset = (row: CatalogueRow): boolean =>
+        row.status === 'built' && row.kind !== 'borrowed' && row.presets.includes(preset);
+      const legacyMembers = LEGACY_ROWS.filter(inPreset).map((row) => row.id);
+      const folderMembers = CATALOGUE.filter(
+        (row) => folderIds.includes(row.id) && inPreset(row),
       ).map((row) => row.id);
-      expect(presetMembers(preset), preset).toStrictEqual(expected);
+      expect(presetMembers(preset), preset).toStrictEqual([...legacyMembers, ...folderMembers]);
     }
     const page = sourceOf('docs/rules/lint-rules.md');
     for (const row of LEGACY_ROWS.filter((candidate) => candidate.status === 'built')) {
