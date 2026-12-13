@@ -11,7 +11,7 @@
 <do>
 
 - Post the <fact>tracker.markers:implementation-ready</fact> marker.
-- Move the issue to code review.
+- Move the issue to code review (<fact>tracker.labels:swap</fact>).
 - Release the claim. Remove the worktree.
 
 </do>

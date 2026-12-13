@@ -11,7 +11,7 @@
 
 - Push a new test commit that repairs the test.
 - Post the <fact>tracker.markers:dispute-accepted</fact> marker and the <fact>tracker.markers:tests-ready</fact> marker.
-- Move the issue to red review.
+- Move the issue to red review (<fact>tracker.labels:swap</fact>).
 - Do not write or change the `RED-SHA` line of the PR body. Only the test review writes it. Until then the frozen check fails on the old `RED-SHA`: that failure is expected, and it is not yours to fix.
 
 </do>

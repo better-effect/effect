@@ -3,6 +3,7 @@
 - The tracker is GitHub. The implementation is the `gh` CLI.
 - `R` is `better-effect/effect`. No action sets it. Run `export R=better-effect/effect` in your shell before the first action.
 - Could be used in its place: the tracker tools of the session tool (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`). They can refuse with "credential does not grant the issues capability". Then use the `gh` actions. They are no way around a rate limit of `gh`.
+- `gh` can lose its keyring token for minutes. Then it calls as an anonymous client and fails with `API rate limit exceeded for <IP>` or HTTP 403, while <action>tracker:read-rate-limit</action> shows requests left. Run <action>tracker:export-token</action> once in your shell; the token then comes from the environment, and later actions and the tools that they start use it. Never print or post the token.
 
 <actions>
 
@@ -42,6 +43,7 @@
 - `read-newest-claim-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.html_url) \(.created_at) \(.updated_at) \(.body | split("\n")[0])"' | tail -1` It prints the newest claim or released marker of issue <n>. `updated_at` is the time of its newest beat. Without `--paginate` the call reads only the oldest 30 comments, and an old marker looks like the newest.
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
 - `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
+- `export-token`: `export GH_TOKEN="$(gh auth token)"`
 - `read-rate-limit`: `gh api rate_limit --jq '.resources | {core, graphql}'`
 - `add-label`: `gh issue edit <n> -R $R --add-label "<label>"`
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
