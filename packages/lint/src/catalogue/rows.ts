@@ -869,7 +869,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'require-abandon-after',
+      id: 'bound-hard-deadlines',
+      renamedFrom: 'require-abandon-after',
       goal: 'Hard-deadline edges cannot hang (G3)',
       severity: 'error',
       needs: 'syntax',

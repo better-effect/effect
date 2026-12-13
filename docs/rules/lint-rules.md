@@ -30,6 +30,15 @@ Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
 - An `await` is applied to a value that is not a promise (an op is a function)
   - Fix: Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`
 
+## bound-hard-deadlines
+
+Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
+  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
+- Bound the wait of this scope
+  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
+
 ## consistent-type-assertions
 
 Severity: error. Autofix: none. Presets: none. A configured third-party rule.
@@ -1105,15 +1114,6 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
-
-## require-abandon-after
-
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
-  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
-- Bound the wait of this scope
-  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
 
 ## require-using
 
