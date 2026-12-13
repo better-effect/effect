@@ -30,6 +30,9 @@
 - `post-comment`: `gh issue comment <n> -R $R --body-file <file>` Write the body to a file on disk first. `/dev/stdin` or a pipe can give an empty body, and GitHub refuses it.
 - `find-own-claim-comment`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select((.body | startswith("CLAIM ")) and (.body | contains("worker=<agent id> "))) | .id' | tail -1` It prints the REST id of your newest claim comment, for <action>tracker:edit-comment</action>.
 - `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL; use <action>tracker:find-own-claim-comment</action>.
+- `find-own-claim-comment-graphql`: `gh issue view <n> -R $R --json comments --jq '.comments[] | select((.body | startswith("CLAIM ")) and (.body | contains("worker=<agent id> "))) | .id' | tail -1` It prints the node id (`IC_…`) of your newest claim comment, for <action>tracker:edit-comment-graphql</action>. It goes through GraphQL.
+- `edit-comment-graphql`: `gh api graphql -f query='mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{url}}}' -f id=<node id> -F body=@<file>` The id is the node id (`IC_…`), not the REST id.
+- `delete-claim-graphql`: `gh api graphql -f query='mutation($id:ID!){deleteRef(input:{refId:$id}){clientMutationId}}' -f id="$(gh api graphql -f query='query{repository(owner:"better-effect",name:"effect"){ref(qualifiedName:"refs/heads/<claim-ref>"){id}}}' --jq .data.repository.ref.id)"`
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
