@@ -9,19 +9,11 @@
 
 The slots:
 
-- `worker-1`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
-- `worker-2`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
-- `worker-3`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
-- `worker-4`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
-- `worker-5`: model `grok-4.6`, vendor xAI, provider Grok, every 5 minutes.
-- `worker-6`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
-- `worker-7`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
-- `worker-8`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
-- `worker-9`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
-- `worker-10`: model `glm-5.3-flash`, vendor Z.ai, provider OpenCode, every 5 minutes.
-- `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
-- `polish`: model `claude-opus-5-5`, vendor Anthropic, provider Claude, every 15 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
-- `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, daily at 06:00. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
+- The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
+- Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it.
+- The brief of the sweep: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
+- The brief of the polish slot: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
+- The brief of the heal slot: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
 
 - To start an OpenCode slot: create its scheduled task unbound, run it once, stop that first run, and set the model of the new thread to the OpenCode model. Later runs use that thread and model.
 
