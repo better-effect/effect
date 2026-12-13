@@ -78,9 +78,8 @@ export function said(createdAt: string, body: string): Comment {
   return { createdAt, body };
 }
 
-export const numbers = (picked: readonly { number: number }[]): readonly number[] => [
-  ...new Set(picked.map((item) => item.number)),
-];
+export const numbers = (picked: readonly { number: number }[]): readonly number[] =>
+  picked.map((item) => item.number);
 
 export function verdict(
   createdAt: string,
