@@ -9,7 +9,7 @@
 
 <do>
 
-- Move the issue to the merge state.
+- Move the issue to the merge state (<fact>tracker.labels:swap</fact>).
 
 </do>
 
