@@ -30,6 +30,7 @@
 - `red-scope-check-with-plan`: `GITHUB_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=better-effect/effect GITHUB_HEAD_REF=<PR branch> PR_BODY="$(gh pr view <pr> -R better-effect/effect --json body -q .body)" node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>` It sets all four variables in one command. A run that prints `the approved red-files list was not read` missed one of them: run it again.
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
 - `clean-room-check`: `pnpm nx run tools:clean-room`
+- `vocabulary-check`: `pnpm nx run-many -t vocabulary -p tools --output-style=static` The same command as the `Vocabulary check` step of CI. It reads the names of the source, the specs and the docs against `tools/scripts/vocabulary.json` and `tools/scripts/vocabulary-allow.json`.
 - `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
 - `api-map`: `pnpm nx run tools:api-map`
 - `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".

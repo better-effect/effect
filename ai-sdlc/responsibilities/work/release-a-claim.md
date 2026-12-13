@@ -5,6 +5,7 @@
 - Your work on the item ended, or you are blocked.
 - You handed the item to the next stage with its ready marker (`PLAN READY`, `RED READY`, `GREEN READY`) or a verdict. The reason is `handoff`.
 - The next step of the item waits on an answer of a person or on a merge, and you posted no ready marker or verdict. The reason is `waiting`.
+- You moved the item back to plan after a plan gap, also a plan gap that another worker posted. The reason is `handoff`: the planner has the next step. Move the stage label to plan before the release. A release with `waiting` and no label move left an issue in red with a plan gap as its newest marker (#882, 13 Dec).
 
 </when>
 

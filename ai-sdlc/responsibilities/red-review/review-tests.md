@@ -12,6 +12,7 @@
 - Check out the branch in a worktree.
 - Review the commit that the <fact>tracker.markers:tests-ready</fact> marker names.
 - Do these checks in order: the coverage, the failure, the form, the rules.
+- A plan Base older than `origin/main` is no reason to stop the review. Red review does not run the plan-base check. RED actualized the plan when it started; later changes on main reach the branch with a merge of main. Report a plan gap only when a finding shows that a block of the plan no longer holds, as `ai-sdlc/responsibilities/red/actualize-the-plan.md` says. Two red reviews of #882 stopped on a stale Base alone and sent the item back to plan (13 Dec).
 - Write each finding with the file and line, the criterion or rule, and a 5W1H fix.
 
 </do>
