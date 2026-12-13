@@ -27,7 +27,6 @@
 
 - `ai-sdlc/common-knowledge/migration/border-folder.md`
 - `ai-sdlc/common-knowledge/migration/code-migration-rules.md`
-- `ai-sdlc/common-knowledge/migration/convert-on-touch-starts-after-980-and-877-merge.md`
 - `ai-sdlc/common-knowledge/migration/convert-on-touch.md`
 - `ai-sdlc/common-knowledge/migration/convert-with-our-own-tools.md`
 - `ai-sdlc/common-knowledge/migration/every-new-lint-rule-or-feature-lands-with-a-sweep-issue-unde.md`
