@@ -141,7 +141,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 interface SiteView {

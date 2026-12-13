@@ -16,7 +16,6 @@ import {
   existsOp,
   linkOp,
   listOp,
-  nodeClock,
   nodeExec,
   nodeFs,
   nodeGit,
@@ -317,7 +316,6 @@ describe('airlocks/node: the ports keep their behaviour', () => {
     expect(io.fs).toBe(nodeFs);
     expect(io.exec).toBe(nodeExec);
     expect(io.git).toBe(nodeGit);
-    expect(io.clock).toBe(nodeClock);
     expect(io.interactive).toBe(process.stdin.isTTY && process.stdout.isTTY);
   });
 });

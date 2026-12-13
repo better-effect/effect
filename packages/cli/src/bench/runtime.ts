@@ -2,7 +2,7 @@ import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import type { Clock, Ports } from '../ports.ts';
+import type { Ports } from '../ports.ts';
 import { runInvocations } from './driver.ts';
 import { startFakeUpstreams } from './fakes-http.ts';
 import { series } from './stats.ts';
@@ -29,7 +29,7 @@ export interface RuntimeOptions {
   readonly loopIterations: number;
   readonly coldStartRuns: number;
   readonly memory: boolean;
-  readonly latencyMs: number;
+  readonly latency: number;
 }
 
 export const RUNTIME_DEFAULTS: RuntimeOptions = Object.freeze({
@@ -40,7 +40,7 @@ export const RUNTIME_DEFAULTS: RuntimeOptions = Object.freeze({
   loopIterations: 10_000,
   coldStartRuns: 30,
   memory: true,
-  latencyMs: 5,
+  latency: 5,
 });
 
 export interface RuntimeSeries {
@@ -54,8 +54,6 @@ export interface RuntimeSeries {
 }
 
 export const UPSTREAM_ENV = 'BE_BENCH_UPSTREAM_URL';
-
-const preciseClock: Clock = Object.freeze({ nowMs: () => performance.now() });
 
 class HandlerMissingError extends NamedError('HandlerMissingError')<{
   readonly message: string;
@@ -118,7 +116,7 @@ async function measureLive(
     return await handler(event, context);
   };
   await invoke();
-  const upstream = await startFakeUpstreams(options.latencyMs);
+  const upstream = await startFakeUpstreams(options.latency);
   const previous = process.env[UPSTREAM_ENV];
   process.env[UPSTREAM_ENV] = upstream.url;
   try {
@@ -128,24 +126,22 @@ async function measureLive(
     const loop: number[] = [];
     const heaps: number[] = [];
     for (let round = 0; round < options.rounds; round += 1) {
-      const io = await runInvocations(
-        invoke,
-        events[0],
-        { total: options.invocations, warmup: options.warmup, concurrency: options.concurrency },
-        preciseClock,
-      );
-      const sorted = [...io.latenciesMs].toSorted((a, b) => a - b);
-      throughput.push(io.elapsedMs === 0 ? 0 : (io.completed / io.elapsedMs) * 1000);
+      const io = await runInvocations(invoke, events[0], {
+        total: options.invocations,
+        warmup: options.warmup,
+        concurrency: options.concurrency,
+      });
+      const sorted = [...io.latencies].toSorted((a, b) => a - b);
+      throughput.push(io.elapsed === 0 ? 0 : (io.completed / io.elapsed) * 1000);
       p50.push(percentile(sorted, 0.5));
       p99.push(percentile(sorted, 0.99));
       if (options.memory) heaps.push(heapAfterGc());
-      const tight = await runInvocations(
-        invoke,
-        events[0],
-        { total: options.loopIterations, warmup: 0, concurrency: 1 },
-        preciseClock,
-      );
-      loop.push((tight.elapsedMs * 1000) / Math.max(1, options.loopIterations));
+      const tight = await runInvocations(invoke, events[0], {
+        total: options.loopIterations,
+        warmup: 0,
+        concurrency: 1,
+      });
+      loop.push((tight.elapsed * 1000) / Math.max(1, options.loopIterations));
     }
     const cold =
       options.coldStartRuns > 0
@@ -205,7 +201,7 @@ const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
 const [file, json] = process.argv.slice(1);
 const loaded = await import(pathToFileURL(file).href);
 await loaded.handler(JSON.parse(json), {});
-console.log(JSON.stringify({ coldStartMs: performance.now() }));`;
+console.log(JSON.stringify({ coldStart: performance.now() }));`;
 
 export async function coldStart(
   entry: RuntimeEntry,
@@ -229,15 +225,15 @@ export async function coldStart(
     }
     const last = result.stdout.trim().split('\n').pop() ?? '';
     const parsed: unknown = JSON.parse(last);
-    const coldStartMs = propertyOf(parsed, 'coldStartMs', isNumber);
-    if (coldStartMs === undefined) {
+    const started = propertyOf(parsed, 'coldStart', isNumber);
+    if (started === undefined) {
       panic(
         new ColdStartError({
-          message: `cold start of \`${entry.name}\` printed no coldStartMs: ${last}`,
+          message: `cold start of \`${entry.name}\` printed no coldStart: ${last}`,
         }),
       );
     }
-    times.push(coldStartMs);
+    times.push(started);
   }
   return series(times, 'ms');
 }

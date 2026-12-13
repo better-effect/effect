@@ -10,14 +10,15 @@
 <do>
 
 - Post the verdict "changes requested" with the round.
-- Move the issue back to the state of its author.
+- Move the issue back to the state of its author: swap the review label to `stage:plan`, `stage:red` or `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back.
+- When only a new verdict of an earlier review can fix the finding, swap to the label of that review instead. Sample: the red-scope check reads no plan approval from a `MEMBER` account, so the issue goes to `stage:plan-review`, not to `stage:red`.
 - Release the claim.
 
 </do>
 
 <then>
 
-- Next state: plan, red or green: the state of the author.
+- Next state: plan, red or green: the state of the author. Or the earlier review whose new verdict fixes the finding.
 - Go back to your task.
 
 </then>
