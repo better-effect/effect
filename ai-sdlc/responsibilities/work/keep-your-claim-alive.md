@@ -14,6 +14,7 @@
 - Start a long process in the background. Beat while it runs.
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item.
 - When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.
+- When your claim comment holds a step, a lease or a commit that you did not write, another run of your slot is alive. End this run before you beat: do not edit the comment, push nothing, stop your own processes, and leave the worktree to the other run.
 
 </do>
 

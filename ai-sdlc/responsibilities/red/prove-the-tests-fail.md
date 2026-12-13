@@ -3,6 +3,7 @@
 <when>
 
 - The spec and the stubs are written.
+- Or a plan verdict approved a plan whose tests are on the branch already, from an earlier RED READY.
 
 </when>
 
@@ -12,6 +13,7 @@
 - Check that the type check, the lint and the format check pass.
 - Run the test-scope check. Keep its result for the PR body.
 - Mark a case that passes already as a regression case.
+- Tests from an earlier RED READY: change them only where the plan changed them. With no change, the hand-off posts RED READY again with the next round and the same sha. No new commit is needed.
 
 </do>
 
