@@ -18,6 +18,7 @@
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
 - `link-pr`: use the session tool's `link_pull_request` action with the PR URL after opening or taking over the PR.
 - `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link.
+- `read-failed-log`: `gh run view <run id> -R $R --log-failed` It prints the log of each failed step of the run. The run id comes from <action>tracker:list-pr-checks</action>.
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
