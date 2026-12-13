@@ -61,6 +61,7 @@ import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
 import { Result } from '@better-effect/kernel';
 import { ResultsOf } from '@better-effect/kernel';
+import { RetryDelay } from '@better-effect/kernel';
 import { RetryOnError } from '@better-effect/kernel';
 import { ReturnedDeps } from '@better-effect/kernel';
 import { ReturnedError } from '@better-effect/kernel';
@@ -261,6 +262,8 @@ export { ResourceOptions }
 export { Result }
 
 export { ResultsOf }
+
+export { RetryDelay }
 
 export { RetryOnError }
 

@@ -84,6 +84,7 @@ export type {
   ResourceOptions,
   Result,
   ResultsOf,
+  RetryDelay,
   RetryOnError,
   ReturnedDeps,
   ReturnedError,

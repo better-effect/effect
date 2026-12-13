@@ -68,6 +68,7 @@ export type {
   OpContext,
   Policy,
   PolicyInfo,
+  RetryDelay,
   RetryOnError,
   Recovered,
   Resource,
