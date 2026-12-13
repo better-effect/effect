@@ -15,9 +15,8 @@ export const noZodClassicInMiniRule: YagniRule = Object.freeze(
       messages: {},
     },
     defaultOptions: [],
-    createOnce: () => ({
-      ImportDeclaration: () => notImplemented(),
-      CallExpression: () => notImplemented(),
-    }),
+    createOnce: () => {
+      return notImplemented();
+    },
   }),
 );

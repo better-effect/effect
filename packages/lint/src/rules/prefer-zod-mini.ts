@@ -16,8 +16,8 @@ export const preferZodMiniRule: YagniRule = Object.freeze(
       messages: {},
     },
     defaultOptions: [],
-    createOnce: () => ({
-      ImportDeclaration: () => notImplemented(),
-    }),
+    createOnce: () => {
+      return notImplemented();
+    },
   }),
 );
