@@ -11,7 +11,7 @@
 
 - Check out the branch in a worktree.
 - Review the commit that the <fact>tracker.markers:tests-ready</fact> marker names.
-- Do these checks in order: the coverage, the failure, the form, the rules.
+- Do these checks in order: the coverage, the failure, the form, the rules. After the rules, `ai-sdlc/routes/in-red-review-by-kind-of-work.md` names the next steps, such as the check of a changed API report, the verdict and the freeze. Do not list the folder to find them.
 - A plan Base older than `origin/main` is no reason to stop the review. Red review does not run the plan-base check. RED actualized the plan when it started; later changes on main reach the branch with a merge of main. Report a plan gap only when a finding shows that a block of the plan no longer holds, as `ai-sdlc/responsibilities/red/actualize-the-plan.md` says. Two red reviews of #882 stopped on a stale Base alone and sent the item back to plan (13 Dec).
 - When a commit on main after the RED base changes a value that the tests pin (a rule count, a frozen pin file), the RED head fails after a merge of main. Report a critical finding that asks RED to merge main and measure the pins again. It is not a plan gap, because the plan blocks still hold. A red review of #1824 had to guess this for #3170 (13 Dec).
 - Write each finding with the file and line, the criterion or rule, and a 5W1H fix.
