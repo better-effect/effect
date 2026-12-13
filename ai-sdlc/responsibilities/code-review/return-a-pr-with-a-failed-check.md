@@ -10,7 +10,7 @@
 
 - Post the <fact>tracker.markers:failed-check</fact> marker with the name of the check.
 - Move the issue back to green.
-- Release the claim.
+- Release the claim with the reason `handoff`: GREEN has the next step (#3120, 13 Dec).
 
 </do>
 

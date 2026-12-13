@@ -11,6 +11,7 @@
 
 - Do these checks in order: the spec match, the criteria, the file list, the standards, the shape.
 - When a plan relies on a measurable gate or prototype result, rerun the named check in a scratch worktree and compare its output with the plan.
+- A plan can cite a throwaway GREEN with no pushed ref. Rebuild it from the file list of the plan and rerun the check. A count that the GREEN change does not move, for example lines that already exist, you may count on `origin/main`. Say in the verdict which of the two you did. When you can do neither, that is a finding: the plan names the commands of its measurement (#1158, 13 Dec).
 - Stop when you reach the limit of findings.
 - Write each finding with the section of the issue, the rule that it breaks, and a 5W1H fix.
 
