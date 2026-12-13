@@ -106,6 +106,7 @@ function airlockSync(call, toFailure) {
 // tools/scripts/airlocks/git.ts
 import { spawnSync } from "node:child_process";
 var GitError = class extends NamedError("GitError") {
+  transient = false;
 };
 var SHORT_SHA_LENGTH = 7;
 var GIT_OUTPUT_LIMIT = 256 * 1024 * 1024;
