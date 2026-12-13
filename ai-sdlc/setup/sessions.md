@@ -2,10 +2,9 @@
 
 - The session tool is T3 Code.
 - A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
-- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread. A Claude or Grok slot starts a fresh session each time. A Codex slot keeps its session, because a Codex turn often ends after a few minutes: each run continues where the last one stopped. Their ids live only in the session tool, never in the repository.
+- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread. Every slot starts a fresh session at each run, for every vendor. A run keeps no memory of the last run: the claim and the markers of an item hold its state, and the next run continues from the claim. Their ids live only in the session tool, never in the repository.
 - The main clone is not updated by itself. So each prompt starts with `git fetch origin && git checkout --detach origin/main`.
 - The brief of a worker: "First run: git fetch origin && git checkout --detach origin/main. Then: you are worker <agent id>, model <model id>. Read AGENTS.md again from the disk. Work unattended."
-- The brief of a Codex worker: "You are worker <agent id>, model <model id>. Continue your work from the step where you stopped. Do not start over and do not repeat steps that are done. When you hold no item and your last item ended with a trace note, start the next one: git fetch origin && git checkout --detach origin/main, read AGENTS.md again from the disk, and work unattended."
 
 The slots:
 
@@ -14,6 +13,7 @@ The slots:
 - The brief of the sweep: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
 - The brief of the polish slot: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
 - The brief of the heal slot: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
+- The brief of the watch slot: the fetch line, then "Read AGENTS.md again from the disk. Watch the team." The watch slot runs on a model of another vendor than the sweep.
 
 - To start an OpenCode slot: create its scheduled task unbound, run it once, stop that first run, and set the model of the new thread to the OpenCode model. Later runs use that thread and model.
 
@@ -27,5 +27,8 @@ The slots:
 - `list-models`: `orchestrator_capabilities`
 - `export-logs`: `cp ~/.claude/projects/<project>/<session>.jsonl <folder>/` This is for a session of Claude Code. No export of a T3 Code thread to a file is known yet.
 - `switch-scheduled-task`: `schedule_task` with `enabled: true` or `enabled: false`.
+- `list-slots`: `list_scheduled_tasks`. Each task gives its bound thread; `t3_thread_read` with `runLimit: 3` gives the runs of that thread with their state and times.
+- `stop-run`: `t3_thread_interrupt` with the `runId` and `stop: true`.
+- `run-now`: `run_scheduled_task_now` with the id of the task.
 
 </actions>

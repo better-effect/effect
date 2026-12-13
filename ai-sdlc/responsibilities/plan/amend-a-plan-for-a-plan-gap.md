@@ -11,12 +11,14 @@
 <do>
 
 - Read the files of the <fact>tracker.markers:plan-gap</fact> marker and why the change needs them.
-- Recheck the plan's file anchors against the newest `origin/main`; update any that moved.
+- When the PR has failed checks, read the log of each failed job (<action>tracker:list-pr-checks</action>), and run each failed spec on the PR head. Each failure with a cause outside the plan is one more gap of this round.
+- Recheck the plan's file anchors against the newest `origin/main`; update any that moved. Set the `Base:` line to the sha of `origin/main` that you measured on. When the plan has no `Base:` line, add it.
 - Add each file to the plan, with its 5W1H block.
 - Search the other files of the plan for the same cause as the gap, for example the same stale pin or count. Fix each one that you find in this round.
 - Add a section that `ai-sdlc/common-knowledge/planning/plan-sections.md` now requires and the plan does not have.
 - For a conflict, write in the steps how RED or GREEN resolves each conflicting file. Do not merge the main branch or change code in plan.
 - Change a criterion or a test file only when the gap needs it.
+- A test file that the gap changes is frozen: GREEN never edits a frozen path, and the frozen check compares each frozen path between `RED-SHA` and the head. List the edit as a RED file. RED makes it in a RED commit, and the test review freezes the tests again. Write the exact new expected values in the plan. Measure them on the GREEN commit of the branch, in a throwaway worktree.
 
 </do>
 
