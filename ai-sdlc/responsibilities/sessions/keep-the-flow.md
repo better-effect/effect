@@ -16,7 +16,7 @@
 <do-not>
 
 - Do not write code, review or merge.
-- Do not start, wake or restart a session.
+- Do not start, wake or restart a session. Only `restart-a-stuck-slot.md` restarts a slot.
 
 </do-not>
 

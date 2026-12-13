@@ -8,7 +8,7 @@
 
 <do>
 
-- Post the <fact>tracker.markers:conflict</fact> marker.
+- Post the <fact>tracker.markers:conflict</fact> marker on the issue, not on the PR. The route of the next run reads the markers of the issue. A review that ends here posts no verdict.
 - Move the issue back to green.
 - Release the claim.
 

@@ -47,6 +47,16 @@ const PRESETS_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freez
   none: Object.freeze<PresetName[]>([]),
 });
 
+const TYPE_CHECKED_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.freeze({
+  R: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
+  RS: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
+  S: Object.freeze<PresetName[]>(['strict-type-checked']),
+  T: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
+  M: Object.freeze<PresetName[]>([]),
+  flag: Object.freeze<PresetName[]>([]),
+  none: Object.freeze<PresetName[]>([]),
+});
+
 interface RowInput {
   readonly id: string;
   readonly kind: CatalogueRow['kind'];
@@ -93,10 +103,10 @@ function hostOf({ id, kind, needs }: RowInput): readonly LintHost[] {
 }
 
 function toRow(input: RowInput): CatalogueRow {
-  const presets: readonly PresetName[] =
-    input.needs === 'types' && input.letter !== 'flag'
-      ? [...PRESETS_OF[input.letter], 'typed']
-      : PRESETS_OF[input.letter];
+  const presets: readonly PresetName[] = [
+    ...PRESETS_OF[input.letter],
+    ...(input.needs === 'types' ? TYPE_CHECKED_OF[input.letter] : []),
+  ];
   const base = {
     id: input.id,
     kind: input.kind,
