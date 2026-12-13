@@ -14,6 +14,7 @@
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.
 - A live claim marker still reserves the issue if its claim ref is missing. Do not claim it until its lease expires or a newer released marker ends it.
 - When several claim markers are live, the newest claim or released marker decides who holds the issue; an older lease does not override a newer marker.
+- The newest marker is the one posted last (`created_at`). A beat edits an older claim comment and changes only its `updated_at`: it does not make that marker newer. When the earlier holder beats after your takeover claim, your claim still holds. That run ends at its next read of the newest marker.
 - A <fact>tracker.markers:released</fact> marker that is newer than the <fact>tracker.markers:claim</fact> marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
 - A live claim with your own agent id is from an earlier run of your slot. Continue that item at the step that the claim marker names. Beat, and keep the claim. When a process of yours still runs in its worktree, another run of you is alive: end this run. When the worktree holds commits that the earlier run did not push, they are part of the step: check them (no conflict markers, no uncommitted change), then go on from them and push them. Do not make them again.
