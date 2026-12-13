@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 112 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 111 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -601,13 +601,6 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - A block is empty; an empty `catch` swallows the error and the outcome is lost
   - Fix: Handle the error: convert it with `recover`, keyed by error `name`
-
-## no-error-reporting-fields
-
-Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
-
-- This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error
-  - Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`
 
 ## no-escaping-lease-value
 

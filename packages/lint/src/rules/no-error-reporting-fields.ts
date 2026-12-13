@@ -1,21 +1,11 @@
-import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord } from '../kit/ast.ts';
-import type { NodeRecord } from '../kit/ast.ts';
-import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
+import { notImplemented } from '@better-effect/kernel';
+import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
-import type { BeName } from '../kit/better-effect-imports.ts';
-import { taggedHeritage } from '../kit/failure-tag.ts';
-import { messagesOf } from '../catalogue.ts';
-import {
-  classBodySites,
-  constructorSites,
-  dataTypeSites,
-  siteStart,
-} from './no-error-reporting-fields/sites.ts';
-import type { ReportingSite } from './no-error-reporting-fields/sites.ts';
 
-const RULE_NAME = 'no-error-reporting-fields';
+const WHAT =
+  'This error class carries the reporting field `{{field}}`, but how an error is reported is decided at the edge, not on the error';
+const FIX =
+  'remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`';
 
 export const DEFAULT_REPORTING_FIELD_NAMES: readonly string[] = Object.freeze([
   'severity',
@@ -35,30 +25,9 @@ export const DEFAULT_ERROR_REPORTING_FIELDS_OPTIONS: ErrorReportingFieldsOptions
   fieldNames: DEFAULT_REPORTING_FIELD_NAMES,
 });
 
-interface Imports {
-  readonly names: ReadonlyMap<string, BeName>;
-  readonly namespaces: ReadonlyMap<string, string>;
-}
-
-function bySource(left: ReportingSite, right: ReportingSite): number {
-  return siteStart(left) - siteStart(right);
-}
-
-function sitesOf(
-  cls: NodeRecord,
-  heritage: NodeRecord,
-  fields: ReadonlySet<string>,
-): readonly ReportingSite[] {
-  return [
-    ...classBodySites(cls, fields),
-    ...constructorSites(cls, fields),
-    ...dataTypeSites(cls, heritage, fields),
-  ].toSorted(bySource);
-}
-
 export const noErrorReportingFieldsRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: RULE_NAME,
+    name: 'no-error-reporting-fields',
     meta: {
       type: 'suggestion',
       schema: [
@@ -71,42 +40,9 @@ export const noErrorReportingFieldsRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report reporting-policy fields on a NamedError class.' },
-      messages: messagesOf(RULE_NAME),
+      messages: { reportingField: `${WHAT}. Fix: ${FIX}` },
     },
     defaultOptions: [DEFAULT_ERROR_REPORTING_FIELDS_OPTIONS],
-    createOnce: (context) => {
-      let fields: ReadonlySet<string> = new Set(DEFAULT_REPORTING_FIELD_NAMES);
-      let imports: Imports = { names: new Map(), namespaces: new Map() };
-
-      const checkClass = (node: Node): void => {
-        const cls = asRecord(node);
-        const heritage = taggedHeritage(cls, imports.names, imports.namespaces);
-        if (heritage === undefined) return;
-        for (const site of sitesOf(cls, heritage, fields)) {
-          context.report({
-            node: asNode(site.key),
-            messageId: 'reportingField',
-            data: { field: site.field },
-          });
-        }
-      };
-
-      return {
-        before(): void {
-          const [options] = readOptions<readonly [ErrorReportingFieldsOptions]>(context, [
-            DEFAULT_ERROR_REPORTING_FIELDS_OPTIONS,
-          ]);
-          fields = new Set(options.fieldNames);
-        },
-        Program(program: Node): void {
-          imports = {
-            names: betterEffectNames(program),
-            namespaces: betterEffectNamespaces(program),
-          };
-        },
-        ClassDeclaration: checkClass,
-        ClassExpression: checkClass,
-      };
-    },
+    createOnce: () => notImplemented(),
   }),
 );

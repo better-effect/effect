@@ -34,9 +34,6 @@ export interface RuleOptions {
     'no-instant-network-retry': {
         readonly networkCallees?: readonly string[];
     };
-    'no-error-reporting-fields': {
-        readonly fieldNames?: readonly string[];
-    };
     'no-duplicate-error-name': {
         readonly scope?: 'package' | 'workspace';
         readonly platformNames?: 'errors' | 'all';

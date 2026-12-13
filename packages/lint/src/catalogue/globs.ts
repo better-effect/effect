@@ -41,9 +41,6 @@ export const NAME_CLASS_EXEMPT: readonly string[] = Object.freeze([
   'packages/cli/src/**',
   'tools/scripts/**',
 ]);
-export const ERROR_REPORTING_FIELDS_DEBT: readonly string[] = Object.freeze([
-  'packages/cli/src/bench/types.ts',
-]);
 export const CONFIG_FILES: readonly string[] = Object.freeze([
   '**/*.config.ts',
   'packages/lint/src/index.ts',
