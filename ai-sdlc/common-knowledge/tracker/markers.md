@@ -6,8 +6,8 @@
 - The verdicts of red review and code review are on the PR, not on the issue. Read the comments of both. The newest marker is the newest of the two lists.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
-- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
-- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
+- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment.
+- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.

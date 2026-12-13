@@ -25,6 +25,7 @@
 - `system-change`: `system-change`.
 - `scope`: `scope:<area>`.
 - `sweep-log`: `kind:sweep-log`. One open issue holds the sweep notes.
+- `question-queue`: `kind:question-queue`. One open issue holds the question queue.
 - `swap`: To change the state, swap the stage label in one command: <action>tracker:swap-state-label</action>. Then read the labels back: the issue holds one stage label, the new one. A remove of a label that is not there does nothing, so remove the old stage label that is there.
 
 <setup>

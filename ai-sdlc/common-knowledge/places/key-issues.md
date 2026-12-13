@@ -1,6 +1,7 @@
 # Key issues
 
-- The question queue: #730.
+- The question queue: the open issue with the label <fact>tracker.labels:question-queue</fact>.
+- The polish issue: the open issue with the label <fact>tracker.labels:kind-process-polish</fact>.
 - The sweep log: the one open issue with the label <fact>tracker.labels:sweep-log</fact>.
 - The dogfood epic: #855.
 - The master lint epic: #872.
