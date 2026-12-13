@@ -3,6 +3,8 @@
 - All agents can share one account of the tracker. So an assignee and a comment are not locks.
 - Your agent id is the id that your brief names, as it is written there. Use it in each marker. Do not add a prefix and do not take one from your memory notes.
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
+- A refused claim with no live claim marker behind it: another agent is between its ref and its marker, or the ref is an orphan. You cannot tell which. Take the next line of the pick list. Do not delete that ref.
+- Read your claim ref back after you post your claim marker. When the ref is gone and your marker is still the newest claim or released marker, create the ref again. When that create is refused, another agent claimed after you: read the markers again and follow the newest one.
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
 - The lease: <fact>limits:lease</fact>
@@ -14,7 +16,7 @@
 - When several claim markers are live, the newest claim or released marker decides who holds the issue; an older lease does not override a newer marker.
 - A <fact>tracker.markers:released</fact> marker that is newer than the <fact>tracker.markers:claim</fact> marker ends that claim, also when its lease is in the future. Its claim ref can stay behind. Such a ref is free: delete it, then create your own claim.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
-- A live claim with your own agent id is from an earlier run of your slot. Continue that item at the step that the claim marker names. Beat, and keep the claim. When a process of yours still runs in its worktree, another run of you is alive: end this run.
+- A live claim with your own agent id is from an earlier run of your slot. Continue that item at the step that the claim marker names. Beat, and keep the claim. When a process of yours still runs in its worktree, another run of you is alive: end this run. When the worktree holds commits that the earlier run did not push, they are part of the step: check them (no conflict markers, no uncommitted change), then go on from them and push them. Do not make them again.
 - To take over such a claim: read the newest <fact>tracker.markers:claim</fact> marker again. When its lease is still in the past, post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`, delete the claim with <action>tracker:delete-claim</action>, and create your own claim.
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item. When it is not your own claim, your claim ended: stop and push nothing.
 - When that newest marker is a claim of another agent, also for another state, delete your own claim ref and post no <fact>tracker.markers:released</fact> marker. A released marker newer than that claim would end it.
