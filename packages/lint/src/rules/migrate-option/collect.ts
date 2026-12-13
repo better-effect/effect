@@ -79,7 +79,11 @@ export function collectFindings(context: Context, program: Node): readonly Findi
   const nodes = descendantNodes(asRecord(program));
   const scan = scanOf(context, collectEffectBindings(program), reassignedNames(nodes));
   const found = nodes.flatMap((node) => findingsOf(scan, node));
-  return found.some((finding) => finding.truthiness === true)
-    ? found.map(({ node, messageId, truthiness }) => ({ node, messageId, truthiness }))
-    : found;
+  return found.some((finding) => finding.truthiness === true) ? found.map(withoutEdit) : found;
+}
+
+function withoutEdit(finding: Finding): Finding {
+  return finding.truthiness === true
+    ? { node: finding.node, messageId: finding.messageId, truthiness: true }
+    : { node: finding.node, messageId: finding.messageId };
 }
