@@ -8,6 +8,7 @@
 
 <do>
 
+- Read the issue's comments and the PR's review threads; a finding may be attached to either one.
 - Fix each finding. Reply on its thread with the commit sha. Resolve the thread.
 - Or answer the finding once with a 5W1H counter-proposal. Leave the thread open for the next reviewer.
 
