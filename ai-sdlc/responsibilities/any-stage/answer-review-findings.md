@@ -25,7 +25,7 @@
 
 <then>
 
-- Next: the hand-off of your state.
+- Next: the hand-off of your state. Your route names it. Under `responsibilities/` it is `plan/hand-off-a-plan.md`, `red/hand-off-failing-tests.md` or `green/hand-off-an-implementation.md` (#833, 13 Dec).
 - Go back to your task.
 
 </then>
