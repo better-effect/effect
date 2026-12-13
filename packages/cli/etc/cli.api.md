@@ -8,6 +8,7 @@ import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { RunContext } from '@better-effect/core';
 
 // @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
@@ -156,12 +157,6 @@ export interface CheckResult {
 
 // @public (undocumented)
 export const CLI_VERSION = "0.1.0-alpha.0";
-
-// @public (undocumented)
-export interface Clock {
-    // (undocumented)
-    nowMs: () => number;
-}
 
 // @public (undocumented)
 export interface CodemodOptions {
@@ -366,11 +361,11 @@ export interface DriveResult {
     // (undocumented)
     readonly completed: number;
     // (undocumented)
-    readonly elapsedMs: number;
+    readonly elapsed: number;
     // (undocumented)
     readonly failures: number;
     // (undocumented)
-    readonly latenciesMs: readonly number[];
+    readonly latencies: readonly number[];
     // (undocumented)
     readonly maxInFlight: number;
 }
@@ -678,8 +673,6 @@ export interface Io {
     // (undocumented)
     readonly ask?: (question: string) => Promise<string>;
     // (undocumented)
-    readonly clock: Clock;
-    // (undocumented)
     readonly cwd: string;
     // (undocumented)
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
@@ -857,9 +850,6 @@ export interface MigrationReport {
 }
 
 // @public (undocumented)
-export const nodeClock: Clock;
-
-// @public (undocumented)
 export const nodeExec: Exec;
 
 // @public (undocumented)
@@ -1024,7 +1014,7 @@ export interface PolishRound {
 }
 
 // @public (undocumented)
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;
 
 // @public (undocumented)
 export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
@@ -1186,7 +1176,7 @@ export function runCodemod(options: CodemodOptions, ports: Ports): Promise<Codem
 export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunContext): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
@@ -1225,7 +1215,7 @@ export interface RuntimeOptions {
     // (undocumented)
     readonly invocations: number;
     // (undocumented)
-    readonly latencyMs: number;
+    readonly latency: number;
     // (undocumented)
     readonly loopIterations: number;
     // (undocumented)
@@ -1361,7 +1351,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
 }
 
 // @public (undocumented)
-export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams>;
+export function startFakeUpstreams(latency: number): Promise<FakeUpstreams>;
 
 // @public (undocumented)
 export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-package' | 'airlock' | 'generated' | 'deleted';
@@ -1383,7 +1373,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
 // @public (undocumented)
 export interface TestCase {
     // (undocumented)
-    readonly durationMs: number;
+    readonly duration: number;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1483,7 +1473,7 @@ export interface TypecheckSeries {
 // @public (undocumented)
 export interface TypecheckStats {
     // (undocumented)
-    readonly checkTimeMs: number;
+    readonly checkTime: number;
     // (undocumented)
     readonly files: number;
     // (undocumented)
@@ -1491,7 +1481,7 @@ export interface TypecheckStats {
     // (undocumented)
     readonly memoryKb: number;
     // (undocumented)
-    readonly totalTimeMs: number;
+    readonly totalTime: number;
     // (undocumented)
     readonly types: number;
 }
@@ -1503,7 +1493,7 @@ export const UNKNOWN_GROUP = "unknown";
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
-export function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode>;
+export function upgrade(options: UpgradeOptions, ports: Ports, context?: RunContext): Promise<ExitCode>;
 
 // @public (undocumented)
 export interface UpgradeOptions {
@@ -1595,7 +1585,7 @@ export interface UpgradeStages {
 }
 
 // @public (undocumented)
-export const UPSTREAM_LATENCY_MS = 5;
+export const UPSTREAM_LATENCY = 5;
 
 // @public (undocumented)
 export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n              [--only <glob>] [--no-bench] [--report-dir <dir>]\n  check     verify a migrated tree\n              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]\n\nOptions:\n  --help    show this text\n";

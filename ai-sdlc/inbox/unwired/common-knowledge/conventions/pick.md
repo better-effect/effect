@@ -1,0 +1,3 @@
+# Pick
+
+: `ai-sdlc/common-knowledge/claiming/pickable.md`, in the work order of : issues with an open PR first, then the rest. Within each group, `priority:hotfix` → `priority:P0` → `P1` → `P2` → `P3`. Within a level, `Depends on` order, then age. Nothing else sorts. A hotfix issue comes before every other item: finish the step in hand, then take it. The numbered lists in the runbooks name the candidates to look at. All of them go through this one order. Every runbook and every wake message uses this order. **Finish before start:** a RED or GREEN agent claims a new issue only when no open PR has work its stage may do. A RED agent takes a RED-approved PR waiting for GREEN as its GREEN when it did not write that RED.
