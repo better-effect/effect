@@ -33,7 +33,7 @@
 - `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
 - `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim.
 - `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>`
-- `add-dependency`: `gh api -X POST repos/$R/issues/<n>/dependencies/blocked_by -F issue_id="$(gh api repos/$R/issues/<blocker> --jq .id)"` Issue <n> is then blocked by <blocker>.
+- `add-dependency`: `gh api -X POST repos/$R/issues/<n>/dependencies/blocked_by -F issue_id="$(gh api repos/$R/issues/<blocker> --jq .id)"` Issue <n> is then blocked by <blocker>. HTTP 422 "would create a cycle": the reverse link exists (<blocker> is blocked by <n>). Read both lists with `list-dependencies`. When an ANSWER or a SETTLED marker names the order, remove the reverse link with `remove-dependency`, add the link again, and name the marker in your comment. When nothing settles the order, ask a person.
 - `remove-dependency`: `gh api -X DELETE repos/$R/issues/<n>/dependencies/blocked_by/"$(gh api repos/$R/issues/<blocker> --jq .id)"`
 - `list-dependencies`: `gh api repos/$R/issues/<n>/dependencies/blocked_by --jq '.[] | {number, state, labels: [.labels[].name]}'`
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`

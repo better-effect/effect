@@ -8,7 +8,7 @@
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
 - `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
-- `build-lint-plugin`: `pnpm nx run-many -t build -p lint`
+- `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>`
 - `test-one-file`: `pnpm nx test core -- test/op.spec.ts` Options of the build tool, such as `--output-style=static`, go before `--`. The test runner gets every word after `--`. For a fast rerun of one or a few spec files, use `test-files-with-node`, not the build tool.
@@ -26,6 +26,9 @@
 - `clean-room-check`: `pnpm nx run tools:clean-room`
 - `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
 - `api-map`: `pnpm nx run tools:api-map`
+- `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".
+- `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` Give `--package` once for each package. The target builds `core` first.
+- `doc-pages-check`: `pnpm nx run tools:doc-pages --output-style=static -- --check --package <folder>` It prints "doc-pages: 0 problems".
 - `write-vocabulary-table`: `node tools/scripts/vocabulary-check.ts --write` It regenerates `docs/naming/vocabulary-table.md` from `tools/scripts/vocabulary.json`.
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.

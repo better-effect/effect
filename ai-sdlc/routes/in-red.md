@@ -3,7 +3,7 @@
 <switch>
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
-- When it is a verdict that requests changes: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
+- When it is a verdict that requests changes, as an issue comment or as a review on the PR: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 - When it is "tests ready": the hand-off missed its label swap. Read `ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md`.
 - Otherwise: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
