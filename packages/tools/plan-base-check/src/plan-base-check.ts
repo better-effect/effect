@@ -24,13 +24,10 @@ export interface Outcome {
   readonly lines: readonly string[];
 }
 
-/** Reads the plan text. The default reads a file, or the body of an issue through `gh`. */
 export type PlanSource = (options: Options) => SyncResult<string, PlanBaseError>;
 
 export const SOURCE: PlanSource = notImplemented;
 
-/** Parses the options; `undefined` when they are wrong or missing. */
 export const parseOptions: (args: readonly string[]) => Options | undefined = notImplemented;
 
-/** Runs the check and returns the exit code and the lines to print. */
 export const run: (args: readonly string[], source?: PlanSource) => Outcome = notImplemented;
