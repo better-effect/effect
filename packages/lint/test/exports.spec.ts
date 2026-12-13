@@ -69,6 +69,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'migrate-gen': true,
   'migrate-imports': true,
   'migrate-logging': true,
+  'migrate-option': true,
   'migrate-pipe': true,
   'migrate-promise-interop': true,
   'migrate-resources': true,

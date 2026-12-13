@@ -88,6 +88,7 @@ const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
   'migrate-run',
   'migrate-resources',
   'migrate-logging',
+  'migrate-option',
   'migrate-schema',
 ]);
 

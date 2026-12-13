@@ -111,6 +111,7 @@ describe('catalogue rows', () => {
       'migrate-logging',
       'migrate-schema',
       'migrate-imports',
+      'migrate-option',
       'migrate-pipe',
     ]) {
       expect(migrateIds).toContain(id);

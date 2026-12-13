@@ -100,6 +100,7 @@ export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-gen',
   'migrate-imports',
   'migrate-logging',
+  'migrate-option',
   'migrate-pipe',
   'migrate-promise-interop',
   'migrate-resources',

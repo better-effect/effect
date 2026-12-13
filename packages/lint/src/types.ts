@@ -18,6 +18,7 @@ export type RuleName =
   | 'migrate-gen'
   | 'migrate-imports'
   | 'migrate-logging'
+  | 'migrate-option'
   | 'migrate-pipe'
   | 'migrate-promise-interop'
   | 'migrate-resources'
