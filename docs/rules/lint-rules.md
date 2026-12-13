@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 108 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 109 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -437,7 +437,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A `Layer.Layer<...>` parameter holds a factory map now, and a map has no error or requirement arguments
   - Fix: Write `Record<string, (deps: never) => unknown>` as the parameter type; see `#services-wire`
 - A managed runtime is a `wire` handle, built lazily on first use
-  - Fix: Use `wire(factories, { retryFailedBuild: false })` and `unwrap(await run(op, deps))`; see `#services-wire`
+  - Fix: Use `wire(factories, { onBuildFailure: 'keep' })` and `unwrap(await run(op, deps))`; see `#services-wire`
 - A static layer of a service class is an exported factory constant
   - Fix: Replace the use with the factory constant named after the service and the member, and add its `import`; see `#services-wire`
 - An imported service class is only a type now
@@ -950,6 +950,13 @@ Severity: error. Autofix: none. Presets: none.
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
 
+## no-traced-single-op
+
+Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
+  - Fix: remove `withSpan`; the op name already gives you a span
+
 ## no-unannotated-factory
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -1025,10 +1032,12 @@ Severity: error. Autofix: none. Presets: recommended, strict. A configured third
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
-- The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction
-  - Fix: remove the entry from the `transient` list
-- `transient` is not a literal list, so the rule cannot check each error
-  - Fix: Write the errors out in an array literal of classes declared with the `transient` flag
+- `retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`
+  - Fix: remove `retryOnError` to retry only the failures `isTransient` accepts
+- `retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice
+  - Fix: name only classes that declare `transient = true`
+- `retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction
+  - Fix: move the retry of `{{name}}` to the airlock that wraps the whole transaction
 
 ## no-untyped-failure
 

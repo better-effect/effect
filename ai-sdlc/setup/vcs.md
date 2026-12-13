@@ -1,0 +1,33 @@
+# Setup: version control
+
+- Version control is Git.
+
+<actions>
+
+- `fetch`: `git fetch origin`
+- `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
+- `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
+- `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
+- `merge-base`: `git merge-base origin/main HEAD`
+- `merge-main`: `git merge origin/main`
+- `add-worktree`: `git worktree add .worktrees/<name> <branch>`
+- `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
+- `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
+- `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
+- `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
+- `push-detached`: `git push origin HEAD:issue-<n>`
+- `remove-worktree`: `git worktree remove <path>`
+- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree.
+- `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
+- `read-attribute`: `git check-attr linguist-generated -- <path>`
+- `diff-without-whitespace`: `git diff -w`
+- `diff-moved`: `git diff --color-moved`
+- `fetch-clean-room-reference`: `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9`
+- `stash`: `git stash` Forbidden.
+- `reset`: `git reset` Forbidden.
+- `amend`: `git commit --amend` Forbidden.
+- `stage-all`: `git add -A` Forbidden.
+- `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.
+
+</actions>

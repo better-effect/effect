@@ -8,7 +8,8 @@ const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
 const SPEC_PATTERN = /^(\d+(?:\.\d+)*?)(\.x)?( or newer)?$/u;
 const VERSION_PATTERN = /^\d+(?:\.\d+)*$/u;
 const CATALOG_LINE = /^ {2}(?:'([^']+)'|([^\s:']+)): +(?:'([^']+)'|(\S+))\s*$/u;
-const MISSING_SECTION = 'AGENTS.md has no section 10';
+const TOOLCHAIN_FILE = 'ai-sdlc/setup/toolchain.md';
+const MISSING_SECTION = 'toolchain.md has no toolchain heading';
 const UNVERSIONED: ReadonlySet<string> = new Set(['@oxlint/plugins']);
 
 interface Workspace {
@@ -96,10 +97,10 @@ function satisfies(spec: string, actual: string): boolean | undefined {
 
 function sectionEntries(agents: string): readonly string[] | undefined {
   const lines = agents.split('\n');
-  const start = lines.findIndex((line) => line.startsWith('## 10. '));
+  const start = lines.findIndex((line) => line.startsWith('# Toolchain'));
   if (start === -1) return undefined;
   const after = lines.slice(start + 1);
-  const end = after.findIndex((line) => line.startsWith('## '));
+  const end = after.findIndex((line) => line.startsWith('# '));
   const body = (end === -1 ? after : after.slice(0, end))
     .map((line) => line.trim())
     .filter((line) => line !== '')
@@ -122,7 +123,7 @@ function versionProblems(
   }
   for (const source of sources) {
     if (source.actual !== undefined && satisfies(spec, source.actual) !== true) {
-      problems.push(`${key}: AGENTS.md says ${spec}, ${source.where} is ${source.actual}`);
+      problems.push(`${key}: toolchain.md says ${spec}, ${source.where} is ${source.actual}`);
     }
   }
   return problems;
@@ -167,7 +168,7 @@ async function readRepository(): Promise<{
   readonly agents: string;
   readonly workspace: Workspace;
 }> {
-  const agents = valueOf(await readText(path.join(ROOT, 'AGENTS.md'), 'AGENTS.md'));
+  const agents = valueOf(await readText(path.join(ROOT, TOOLCHAIN_FILE), TOOLCHAIN_FILE));
   const yaml = valueOf(
     await readText(path.join(ROOT, 'pnpm-workspace.yaml'), 'pnpm-workspace.yaml'),
   );
@@ -219,15 +220,15 @@ function agentsText(entries: readonly string[]): string {
   return [
     '# Rules',
     '',
-    '## 9. Safety',
+    '# Safety',
     '',
     'bun 1.2.0 · stuff',
     '',
-    '## 10. Toolchain (pinned)',
+    '# Toolchain (pinned)',
     '',
     `${entries.join(' · ')}.`,
     '',
-    '## 11. Other',
+    '# Other',
     '',
     'bun 1.2.0 · stuff',
     '',
@@ -286,7 +287,7 @@ const BOUNDARIES: readonly (readonly [string, string, boolean])[] = [
   ['1.95 or newer', '1.9.0', false],
 ];
 
-describe('AGENTS.md section 10 toolchain pins', () => {
+describe('toolchain.md toolchain pins', () => {
   it('[TPIN-01] every documented version matches the catalog or the root manifest', async () => {
     const { agents, workspace } = await readRepository();
     expect(toolchainProblems(agents, workspace)).toStrictEqual([]);
@@ -300,25 +301,25 @@ describe('AGENTS.md section 10 toolchain pins', () => {
         catalog: { ...BASE.catalog, oxfmt: actual },
       });
       expect(found).toStrictEqual(
-        accepted ? [] : [`oxfmt: AGENTS.md says ${spec}, catalog oxfmt is ${actual}`],
+        accepted ? [] : [`oxfmt: toolchain.md says ${spec}, catalog oxfmt is ${actual}`],
       );
     }
     expect(problemsWith({ catalog: { ...BASE.catalog, '@nx/js': '24.0.5' } })).toStrictEqual([
-      'nx: AGENTS.md says 24.0.6, catalog @nx/js is 24.0.5',
+      'nx: toolchain.md says 24.0.6, catalog @nx/js is 24.0.5',
     ]);
     expect(
       problemsWith({
         manifest: { engines: { node: '>=22', pnpm: '>=12.5.0' }, packageManager: 'pnpm@12.7.0' },
       }),
     ).toStrictEqual([
-      'pnpm: AGENTS.md says 12.6.0, packageManager is 12.7.0',
-      'pnpm: AGENTS.md says 12.6.0, engines.pnpm is 12.5.0',
-      'Node: AGENTS.md says 24 or newer, engines.node is 22',
+      'pnpm: toolchain.md says 12.6.0, packageManager is 12.7.0',
+      'pnpm: toolchain.md says 12.6.0, engines.pnpm is 12.5.0',
+      'Node: toolchain.md says 24 or newer, engines.node is 22',
     ]);
   });
 
   it('[TPIN-03] [regression] a missing, duplicate, unknown or malformed entry is reported', () => {
-    expect(problemsWith({}, '# Rules\n\n## 9. Safety\n')).toStrictEqual([MISSING_SECTION]);
+    expect(problemsWith({}, '# Rules\n\n# Safety\n')).toStrictEqual([MISSING_SECTION]);
     expect(
       problemsWith({ entries: BASE.entries.filter((entry) => entry !== 'eslint 10') }),
     ).toStrictEqual(['eslint: documented entry is missing']);

@@ -1210,20 +1210,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       id: 'no-unsafe-transient',
       renamedFrom: 'airlock-transient-safe',
       docRow: 'lint-and-tooling-plan §3.2 #48',
-      goal: 'Transient lists contain only repeat-safe errors (G7)',
+      goal: 'Retries stay on failures that are safe to repeat (G7)',
       severity: 'error',
       needs: 'syntax-subset',
       fix: 'none',
       letter: 'R',
       status: 'built',
       messages: {
-        transientUnjustified: [
-          'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-          'remove the entry from the `transient` list',
+        retryAll: [
+          '`retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`',
+          'remove `retryOnError` to retry only the failures `isTransient` accepts',
         ],
-        transientNotLiteral: [
-          '`transient` is not a literal list, so the rule cannot check each error',
-          'Write the errors out in an array literal of classes declared with the `transient` flag',
+        retryNotTransient: [
+          '`retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice',
+          'name only classes that declare `transient = true`',
+        ],
+        retryDeadlock: [
+          '`retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction',
+          'move the retry of `{{name}}` to the airlock that wraps the whole transaction',
         ],
       },
     }),
@@ -1615,6 +1619,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
           "declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`",
         ],
         useName: ['This reads `_tag`', 'read `name` instead'],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-traced-single-op',
+      goal: 'A named op is traced once, by its own span (DL-68, DL-232)',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'fix',
+      letter: 'R',
+      docRow: 'lint-and-tooling-plan §3.2d #61',
+      messages: {
+        tracedSingleOp: [
+          '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
+          'remove `withSpan`; the op name already gives you a span',
+        ],
       },
       status: 'built',
     }),

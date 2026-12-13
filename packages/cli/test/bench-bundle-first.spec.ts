@@ -23,7 +23,7 @@ function testRun(status: 'passed' | 'failed'): TestRun {
   return {
     runner: 'rstest',
     runs: 1,
-    cases: [{ id: 'lambda.test.ts > reads dist/lambda.mjs', status, durationMs: 1 }],
+    cases: [{ id: 'lambda.test.ts > reads dist/lambda.mjs', status, duration: 1 }],
     flaky: [],
     total: 1,
     passed: status === 'passed' ? 1 : 0,

@@ -1,0 +1,19 @@
+# Files that a plan must list
+
+- A change to a public export, or to the lint mapping or catalogue: the API map files.
+- A new tool package: its package files, the test-group entry in `tools/project.json`, and the corresponding test in `tools/scripts/test/tools-test-groups.spec.ts`. Put the package files, its compiler config files and the lockfile in the `red-files` block.
+- A CLI generator: its source, tests for generated recipe count and module id union, and any registration files the tests name.
+- A naming decision: its row in `tools/scripts/vocabulary.json`, and the generated `docs/naming/vocabulary-table.md`. Regenerate it with <action>build:write-vocabulary-table</action>.
+- A change to a doc page line: the doc comment in the source. The pages `packages/*/docs/*.md` are generated from doc comments (see `.gitattributes`, generator `nx:doc-pages`). Only the `## Examples` section of a page is written by hand.
+- A change to the lint catalogue: the generated rules page.
+- A new lint rule in a preset: the pinned preset sizes in `packages/lint/test/presets-members.spec.ts`, `presets-oxlint.spec.ts`, `borrowed-typescript-rules.spec.ts` and `eval-ban-presets.spec.ts`; the lists in `packages/lint/test/support/preset-members.ts`; the counts in `packages/cli/test/check-presets.spec.ts`; the generated oxlint presets and `.oxlintrc.json`; the migration guide and `docs/agent-guide/llms-migration.txt`. To find more, add the row in a throwaway GREEN and run the lint and cli tests.
+- A change to the message of a lint rule: its row in `packages/lint/test/support/catalogue-message-contracts-a.ts` or `-b.ts`. The spec that reads these rows is `packages/lint/test/catalogue-contracts.spec.ts`, not `catalogue.spec.ts`.
+- A change to a public declaration in the tests: the API report and a changeset.
+- A dogfood child that converts a source file: the changed-lint list, as an implementation file, with the path to add.
+- A dogfood child that converts only test files: nothing more.
+
+<setup>
+
+- `ai-sdlc/setup/build.md`
+
+</setup>

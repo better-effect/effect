@@ -85,6 +85,8 @@ describe('[changed-lint-files] the files a change touches', () => {
       'packages/a/src/fixtures/x.ts',
       'packages/a/test/fixtures/deep/y.ts',
       'tools/scripts/test/fixtures/z.ts',
+      'apps/website/astro.config.ts',
+      'apps/website/.astro/types.d.ts',
     ];
     expect(files.filter(inScope)).toStrictEqual([]);
   });
@@ -103,6 +105,11 @@ describe('[changed-lint-files] the files a change touches', () => {
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
+  it('[CLF-11] sources and tests of an app are in scope', () => {
+    const files = ['apps/website/src/x.ts', 'apps/website/test/x.spec.ts'];
+    expect(files.filter(inScope)).toEqual(files);
   });
 
   it(

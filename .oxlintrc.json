@@ -65,11 +65,13 @@
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
+    "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/no-raw-throw": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
     "local/no-export-all": "error",
     "oxc/no-accumulating-spread": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
     "import/default": "error",
     "import/namespace": "error",
     "oxc/bad-array-method-on-arguments": "error",
@@ -161,6 +163,12 @@
       "files": ["tools/scripts/test/**"],
       "rules": {
         "local/no-guard-copy": "off"
+      }
+    },
+    {
+      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts"],
+      "rules": {
+        "local/no-file-wide-disable": "error"
       }
     }
   ]

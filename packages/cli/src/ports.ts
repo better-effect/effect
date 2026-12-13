@@ -32,10 +32,6 @@ export interface Git {
   headSha: (cwd: string) => Promise<string>;
 }
 
-export interface Clock {
-  nowMs: () => number;
-}
-
 export interface Io {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
@@ -43,10 +39,9 @@ export interface Io {
   readonly exec: Exec;
   readonly fs: Fs;
   readonly git: Git;
-  readonly clock: Clock;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly interactive?: boolean;
   readonly ask?: (question: string) => Promise<string>;
 }
 
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;

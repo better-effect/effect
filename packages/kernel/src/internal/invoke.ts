@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design */
 import { panic } from '../panic.ts';
 import { causeOf } from '../result.ts';
 import type { OpResult, Result } from '../result.ts';
@@ -7,11 +6,6 @@ export const MAX_SYNC_DEPTH = 1000;
 
 let depth = 0;
 
-/**
- * Calls an op with its deps and context and bounds synchronous nesting.
- * @internal
- * @see https://github.com/better-effect/effect/issues/1054
- */
 export function invoke<A, E, D, C>(
   op: (deps: D, ctx?: C) => Promise<Result<A, E>>,
   deps: D,
@@ -39,6 +33,7 @@ function direct<A, E>(result: Result<A, E>): OpResult<A, E> {
 
 function rejectWith<A, E>(reason: unknown): Promise<OpResult<A, E>> {
   return new Promise<OpResult<A, E>>((_resolve, reject) => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
     reject(reason);
   });
 }

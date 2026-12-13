@@ -19,7 +19,7 @@ interface Sizes {
 const TESTS: TestRun = {
   runner: 'rstest',
   runs: 1,
-  cases: [{ id: 'a.spec.ts > works', status: 'passed', durationMs: 1 }],
+  cases: [{ id: 'a.spec.ts > works', status: 'passed', duration: 1 }],
   flaky: [],
   total: 1,
   passed: 1,

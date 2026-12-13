@@ -13,6 +13,8 @@ const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const EXPORT_ALL = 'local/no-export-all';
+const FILE_WIDE = 'local/no-file-wide-disable';
+const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
@@ -25,6 +27,7 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'tools/lint-fixtures/violations/**/*.ts',
   'tools/rstest.config.ts',
 ];
+const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -137,6 +140,22 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         id,
       ).toStrictEqual([]);
     }
+  });
+
+  it('[BR-8] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
+    const found = rowOf(FILE_WIDE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS] },
+    ]);
+    expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
+    const found = rowOf(ABUSIVE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+    expect(found?.internal).toHaveLength(1);
   });
 
   it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
