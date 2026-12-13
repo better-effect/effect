@@ -32,7 +32,7 @@ async function read(script: string, stdout: string): Promise<TestRun> {
 }
 
 const summary = (run: TestRun): readonly (readonly [string, string, number])[] =>
-  run.cases.map((c) => [c.id, c.status, c.durationMs]);
+  run.cases.map((c) => [c.id, c.status, c.duration]);
 
 async function exitCodeOf(promise: Promise<unknown>): Promise<number | undefined> {
   const error = await rejectionOf(promise);
@@ -173,7 +173,7 @@ describe('bench tests characterization', () => {
     const run = (status: 'passed' | 'failed', flaky: readonly string[]): TestRun => ({
       runner: 'jest',
       runs: 1,
-      cases: [{ id: 'a', status, durationMs: 0 }],
+      cases: [{ id: 'a', status, duration: 0 }],
       flaky,
       total: 1,
       passed: 0,
