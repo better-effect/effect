@@ -1,5 +1,6 @@
 # The sections of a plan
 
+- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>.
 - Acceptance criteria: Given, When, Then. One spec case can test each one.
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
@@ -15,5 +16,6 @@
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/vcs.md`
 
 </setup>

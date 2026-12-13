@@ -1,5 +1,6 @@
 # Stubs
 
+- The RED commit is the backbone of the change: the whole API surface with its final types, the stubs and the failing tests. It passes the type check. The logic comes in GREEN.
 - A stub: `return notImplemented();`.
 - A stub with parameters: a constant with the final type, set to `notImplemented`.
 - A tool can call a stub when it loads, before a test runs. For example, oxlint calls `createOnce` of each registered lint rule when it loads the plugin. Such a stub must not throw at load: return the visitors, and call `notImplemented()` inside them.
