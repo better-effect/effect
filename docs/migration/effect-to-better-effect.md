@@ -443,6 +443,7 @@ The built rules of the preset migrate-from-effect.
 | `no-unsafe-transient` | `retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`<br>`retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice<br>`retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction | remove `retryOnError` to retry only the failures `isTransient` accepts<br>name only classes that declare `transient = true`<br>move the retry of `{{name}}` to the airlock that wraps the whole transaction | error | recommended, strict, migrate-from-effect |
 | `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the `deps` of the spec | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
+| `no-wildcard-module-syntax` | `{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses<br>`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports | Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`<br>Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'` | error | recommended, strict, migrate-from-effect |
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit | error | recommended, strict, migrate-from-effect |
@@ -1403,6 +1404,10 @@ An op declares only the deps its body reads (G2). Severity: warn. Fix: remove th
 ### rule-no-use-in-stream-callback
 
 Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of calling `use`.
+
+### rule-no-wildcard-module-syntax
+
+Imports and re-exports name what they take (DL-264). Severity: error. Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`.
 
 ### rule-race-semantics
 
