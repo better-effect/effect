@@ -6,3 +6,4 @@
 - A plan that an OpenAI model wrote goes to a Claude plan reviewer.
 - The team uses no Gemini.
 - The vendor of each model: `gpt-6-luna` is OpenAI. Sonnet and Opus are Anthropic. Grok is xAI. DeepSeek is DeepSeek. GLM is Z.ai.
+- Same-vendor reviewer: Anthropic. An Anthropic model (Opus, Sonnet, Haiku) may review work by an Anthropic model. Haiku is Anthropic. Never review your own work still holds.
