@@ -50,6 +50,11 @@ const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
   /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
+const DEPENDS_LABEL: Readonly<RegExp> = Object.freeze(
+  /^[\s>*-]*(?:\*\*depends on:\*\*|depends on:)/iu,
+);
+const NEXT_LABEL: Readonly<RegExp> = Object.freeze(/\*\*[^*\n]+:\*\*/u);
+
 export interface Issue {
   readonly number: number;
   readonly title: string;
@@ -132,6 +137,24 @@ export function claimRef(state: string, issue: number): string {
   return `claim/${state}-${String(issue)}`;
 }
 
+function dependsPart(line: string): string | undefined {
+  const start = DEPENDS_LABEL.exec(line);
+  if (start === null) return undefined;
+  const rest = line.slice(start.index + start[0].length);
+  const next = NEXT_LABEL.exec(rest);
+  return next === null ? rest : rest.slice(0, next.index);
+}
+
+export function dependsOn(body: string): readonly number[] {
+  const numbers = new Set<number>();
+  for (const line of body.split('\n')) {
+    for (const found of (dependsPart(line) ?? '').matchAll(/#(\d+)/gu)) {
+      numbers.add(Number(found[1]));
+    }
+  }
+  return [...numbers];
+}
+
 export function issueOfPull(pull: PullRequest): number | undefined {
   const closes = CLOSES_PATTERN.exec(pull.body);
   if (closes?.[1] !== undefined) return Number(closes[1]);
@@ -148,14 +171,12 @@ function priorityOf(issue: Issue): string {
   return issue.labels.find((name) => PRIORITY_ORDER.includes(name)) ?? DEFAULT_PRIORITY;
 }
 
-function blockedFor(candidate: Candidate, details: Details): boolean {
-  if (candidate.issue.blockedBy === 0) return false;
-  if (!AUTHOR_STATES.includes(candidate.state)) return true;
-  const found = details.blockers(candidate.issue.number);
-  return (
-    found.length === 0 ||
-    found.some((blocker) => blocker.open && !blocker.labels.includes(DECISION_LABEL))
-  );
+function blocked(issue: Issue, state: string, open: ReadonlyMap<number, Issue>): boolean {
+  return dependsOn(issue.body).some((number) => {
+    const other = open.get(number);
+    if (other === undefined) return false;
+    return !(AUTHOR_STATES.includes(state) && other.labels.includes(DECISION_LABEL));
+  });
 }
 
 function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
@@ -165,6 +186,14 @@ function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
     if (issue !== undefined && !pulls.has(issue)) pulls.set(issue, pull);
   }
   return pulls;
+}
+
+function dependentCounts(board: Board): ReadonlyMap<number, number> {
+  const counts = new Map<number, number>();
+  for (const number of board.issues.flatMap((issue) => dependsOn(issue.body))) {
+    counts.set(number, (counts.get(number) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function takes(issue: Issue, state: string | undefined, worker: Worker): state is string {
@@ -178,18 +207,19 @@ function takes(issue: Issue, state: string | undefined, worker: Worker): state i
 }
 
 export function candidates(board: Board, worker: Worker): readonly Candidate[] {
+  const open = new Map(board.issues.map((issue) => [issue.number, issue]));
   const pulls = pullsByIssue(board);
+  const dependents = dependentCounts(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);
-    if (!takes(issue, state, worker)) continue;
-    if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
+    if (!takes(issue, state, worker) || blocked(issue, state, open)) continue;
     found.push({
       issue,
       state,
       priority: priorityOf(issue),
       pull: pulls.get(issue.number),
-      dependents: issue.blocking,
+      dependents: dependents.get(issue.number) ?? 0,
     });
   }
   return found.toSorted(byPickOrder);
@@ -306,7 +336,6 @@ function pickOf(
   worker: Worker,
   details: Details,
 ): Pick | undefined {
-  if (blockedFor(candidate, details)) return undefined;
   const markers = details
     .comments(candidate.issue.number, candidate.pull?.number)
     .map(markerOf)

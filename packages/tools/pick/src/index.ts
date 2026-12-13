@@ -7,6 +7,7 @@ export {
   claimRef,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
+  dependsOn,
   issueOfPull,
   LATE_ROUND,
   OWN_HINT,
