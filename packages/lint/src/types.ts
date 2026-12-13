@@ -32,6 +32,7 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'

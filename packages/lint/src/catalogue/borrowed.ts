@@ -91,16 +91,7 @@ const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
 
-const EXPORT_ALL_SELECTOR = Object.freeze({
-  selector: 'ExportAllDeclaration',
-  message: 'Use named re-exports instead of "export *".',
-});
 const ESLINT_SELECTORS = Object.freeze([
-  EXPORT_ALL_SELECTOR,
-  Object.freeze({
-    selector: 'ImportNamespaceSpecifier',
-    message: 'Use named imports instead of "import * as".',
-  }),
   Object.freeze({
     selector: "ImportSpecifier[importKind='type']",
     message: 'Use a top-level "import type" statement.',
@@ -217,11 +208,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: '@typescript-eslint/class-literal-property-style',
       host: ESLINT,
       internal: [on(TS, ['fields'])],
-    },
-    {
-      id: 'local/no-export-all',
-      host: OXLINT,
-      internal: [on(TS), CHANGED_ON],
     },
     {
       id: 'local/no-guard-copy',
