@@ -21,7 +21,7 @@
 
 <do-not>
 
-- Do not edit the spec mirror.
+- Do not edit the spec mirror (`docs/architecture/**`, see `ai-sdlc/common-knowledge/sync/files.md`).
 - Do not decide a missing decision yourself. Ask a question.
 - Do not leave a template placeholder.
 

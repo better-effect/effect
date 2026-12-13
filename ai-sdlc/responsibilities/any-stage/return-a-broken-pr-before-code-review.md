@@ -3,8 +3,8 @@
 <when>
 
 - A sweep runs.
-- An issue in plan, plan review or red review has an open PR.
-- A check on that PR failed, or the PR conflicts with the main branch.
+- An issue in plan or plan review has an open PR, and a check on that PR failed or the PR conflicts with the main branch.
+- Or an issue in red review has an open PR that conflicts with the main branch.
 
 </when>
 
@@ -14,6 +14,12 @@
 - From plan review, move the issue back to plan. From red review, move it back to red.
 
 </do>
+
+<do-not>
+
+- Do not return an issue in red review for a failed check. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. The red reviewer reads each failed check of the RED head.
+
+</do-not>
 
 <then>
 

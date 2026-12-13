@@ -1,5 +1,7 @@
 # Route: in red, by the newest marker
 
+Skip a "failed check" marker that is newer than the newest "tests ready" marker, as `ai-sdlc/common-knowledge/tracker/markers.md` says. Route by the marker before it.
+
 <switch>
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
