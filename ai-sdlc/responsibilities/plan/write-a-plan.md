@@ -15,6 +15,7 @@
 - When the issue is not needed, replace the plan with a short conclusion that gives the reason and the decision it rests on.
 - For each new public name, say in one line why an agent reads it correctly.
 - Plan a break of existing callers as a break. Add no shim.
+- When an acceptance criterion contradicts the issue's Out of scope list or another criterion: plan the reworded form, and give the old and the new text in the plan for plan review. Plan review records an agreed rewording; dropping or weakening a criterion needs a question.
 
 </do>
 
@@ -39,5 +40,6 @@
 - `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
 - `ai-sdlc/common-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/tracker/templates.md`
+- `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 
 </knowledge>
