@@ -1026,9 +1026,9 @@ Severity: error. Autofix: none. Presets: recommended, strict. A configured third
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
 
 - `retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`
-  - Fix: remove `retryOnError` to retry only the failures `isTransient` accepts, or name the classes to retry
+  - Fix: remove `retryOnError` to retry only the failures `isTransient` accepts
 - `retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice
-  - Fix: name only classes that declare `transient = true`, or test the failure with `isTransient`
+  - Fix: name only classes that declare `transient = true`
 - `retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction
   - Fix: move the retry of `{{name}}` to the airlock that wraps the whole transaction
 
