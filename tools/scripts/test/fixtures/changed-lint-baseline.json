@@ -1,58 +1,58 @@
 {
   "changed": {
     "packages/core/src/index.ts": {
-      "count": 109,
-      "digest": "e5e101c4ff0a5fdafa813683016c965eac3ebb999139954a395f21184244403f"
+      "count": 110,
+      "digest": "14d7a273afa072cb68d1e79931fa701bc255212047931ad91e41be0e35fa165d"
     },
     "packages/kernel/src/airlock.ts": {
-      "count": 107,
-      "digest": "6281fb1a189275708f8c90e29aecb95f8dfd83a85946a211c5b4d82f8f6aea78"
+      "count": 108,
+      "digest": "9f01303c73b4bfaad421988b17db189d95cadb0cc25db9f022e2de82b8f9ab8e"
     },
     "packages/cli/src/index.ts": {
-      "count": 107,
-      "digest": "998ebdeb2a903e18936e8f7335f983593afcc4370966510be567cd67407c6fa1"
+      "count": 108,
+      "digest": "8861264a3dc60e42b217fa42d8bb32e1a54e4e3a57c1ce2cc6ad8b8930589441"
     },
     "packages/lint/src/rules/no-comments.ts": {
-      "count": 107,
-      "digest": "998ebdeb2a903e18936e8f7335f983593afcc4370966510be567cd67407c6fa1"
+      "count": 108,
+      "digest": "8861264a3dc60e42b217fa42d8bb32e1a54e4e3a57c1ce2cc6ad8b8930589441"
     },
     "packages/wire/src/wire.ts": {
-      "count": 109,
-      "digest": "e5e101c4ff0a5fdafa813683016c965eac3ebb999139954a395f21184244403f"
+      "count": 110,
+      "digest": "14d7a273afa072cb68d1e79931fa701bc255212047931ad91e41be0e35fa165d"
     },
     "packages/test/src/index.ts": {
-      "count": 109,
-      "digest": "e5e101c4ff0a5fdafa813683016c965eac3ebb999139954a395f21184244403f"
+      "count": 110,
+      "digest": "14d7a273afa072cb68d1e79931fa701bc255212047931ad91e41be0e35fa165d"
     },
     "packages/core/test/types.spec.ts": {
-      "count": 102,
-      "digest": "271331b34dad4dd180e7d8a6dc32bafbdf520d103e74c66d89a687213f5fcfab"
+      "count": 103,
+      "digest": "1c6a062dcac796f9efd19741650fd138b84b00ff7abb0ef5daac34ab6d23daaf"
     },
     "packages/kernel/test/airlock.spec.ts": {
-      "count": 101,
-      "digest": "e126187390ec2ef1f1cf6e526a5caaa08f3ca023a2594ebdd5aa9ad8b7b87f72"
+      "count": 102,
+      "digest": "b75e4c32a790b769cba34df69950f652de06eca6edd21d42bc7eef323e65dc6e"
     },
     "packages/cache/test/memo.spec.ts": {
-      "count": 102,
-      "digest": "271331b34dad4dd180e7d8a6dc32bafbdf520d103e74c66d89a687213f5fcfab"
+      "count": 103,
+      "digest": "1c6a062dcac796f9efd19741650fd138b84b00ff7abb0ef5daac34ab6d23daaf"
     },
     "tools/scripts/changed-lint.ts": {
-      "count": 104,
-      "digest": "cb8702a28335ce118f6c9eeaa0025fc5091fb21712b9782fc2f48e4e85973011"
+      "count": 105,
+      "digest": "ecd0394108c990e6108076cac5db28b8a54ec8650010f2a605730df74a08061b"
     },
     "tools/scripts/test/changed-lint.spec.ts": {
-      "count": 102,
-      "digest": "271331b34dad4dd180e7d8a6dc32bafbdf520d103e74c66d89a687213f5fcfab"
+      "count": 103,
+      "digest": "1c6a062dcac796f9efd19741650fd138b84b00ff7abb0ef5daac34ab6d23daaf"
     },
     "packages/kernel/src/fake-clock.ts": {
-      "count": 107,
-      "digest": "6281fb1a189275708f8c90e29aecb95f8dfd83a85946a211c5b4d82f8f6aea78"
+      "count": 108,
+      "digest": "9f01303c73b4bfaad421988b17db189d95cadb0cc25db9f022e2de82b8f9ab8e"
     }
   },
   "listed": {
     "packages/core/src/all.ts": {
-      "count": 109,
-      "digest": "e5e101c4ff0a5fdafa813683016c965eac3ebb999139954a395f21184244403f"
+      "count": 110,
+      "digest": "14d7a273afa072cb68d1e79931fa701bc255212047931ad91e41be0e35fa165d"
     }
   }
 }

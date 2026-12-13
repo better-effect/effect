@@ -12,15 +12,18 @@
 - Read each architecture section that the issue names.
 - Read the code that the change touches.
 - Fill every section of the plan in the issue body. When the body is still the empty issue template, write the plan into the headings of that template. Keep each table of sources that the body already has.
+- Work that the plan leaves to a later issue (an `open` row, a deferred part): file it as a follow-up issue, as `ai-sdlc/common-knowledge/questions/follow-up-work.md` says, and name it in the plan.
+- When the issue holds a draft table that says which rule or code covers each case, check each row against the code. Run the rule on the case in a throwaway spec, then remove the spec. Correct each wrong row in the plan, and name the change for plan review.
 - When the issue is not needed, replace the plan with a short conclusion that gives the reason and the decision it rests on.
 - For each new public name, say in one line why an agent reads it correctly.
 - Plan a break of existing callers as a break. Add no shim.
+- When an acceptance criterion contradicts the issue's Out of scope list or another criterion: plan the reworded form, and give the old and the new text in the plan for plan review. Plan review records an agreed rewording; dropping or weakening a criterion needs a question.
 
 </do>
 
 <do-not>
 
-- Do not edit the spec mirror.
+- Do not edit the spec mirror (`docs/architecture/**`, see `ai-sdlc/common-knowledge/sync/files.md`).
 - Do not decide a missing decision yourself. Ask a question.
 - Do not leave a template placeholder.
 
@@ -39,5 +42,7 @@
 - `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
 - `ai-sdlc/common-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/tracker/templates.md`
+- `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
+- `ai-sdlc/common-knowledge/questions/follow-up-work.md`
 
 </knowledge>

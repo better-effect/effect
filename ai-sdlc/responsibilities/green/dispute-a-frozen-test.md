@@ -4,13 +4,15 @@
 
 - You believe that a frozen test is wrong.
 - A frozen test contradicts a decision or a check that is already on main (a `DL-<n>` entry, a merged rule or gate). That is a dispute, not a plan gap: the frozen file must change.
+- A merge of main made a frozen file stale, such as a fixture that main changed too. A hand-resolved conflict in a frozen path needs a RED re-baseline.
 
 </when>
 
 <do>
 
 - Post the <fact>tracker.markers:dispute</fact> marker. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
-- Push your work in progress.
+- When main added a case id that a frozen case also uses (`[DP-25]` on both sides), name both cases in the dispute. Do not pick the new id: the RED re-baseline gives the RED case the next free id on main.
+- Push your work in progress. When the pre-push hook refuses the push for the test that the dispute names, push nothing. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. Never skip the hook.
 - Move the issue back to red. Release the claim.
 
 </do>

@@ -1152,6 +1152,13 @@ Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
 - A `switch` over a union has no case for one member, so a new failure falls through
   - Fix: Add the missing `case`
 
+## transient-flag
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated
+  - Fix: Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`
+
 ## unwrap-at-edges
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.

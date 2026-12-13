@@ -45,7 +45,7 @@ async function findingsOf(files: readonly string[]): Promise<readonly string[]> 
   const base: unknown = Reflect.get(Object(loaded), 'default');
   if (!isConfigList(base)) return [MISSING_CONFIG];
   const entry: unknown = await import(pathToFileURL(LINT_ENTRY).href);
-  const ours: unknown = Reflect.get(Object(entry), 'plugin');
+  const ours: unknown = Reflect.get(Object(entry), 'default');
   if (!isPlugin(ours) || !isPlugin(local)) return [MISSING_LINT];
   const eslint = new ESLint({
     cwd: ROOT,

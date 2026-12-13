@@ -3,6 +3,8 @@
 <when>
 
 - Your work on the item ended, or you are blocked.
+- You handed the item to the next stage with its ready marker (`PLAN READY`, `RED READY`, `GREEN READY`) or a verdict. The reason is `handoff`.
+- The next step of the item waits on an answer of a person or on a merge, and you posted no ready marker or verdict. The reason is `waiting`.
 
 </when>
 
@@ -11,14 +13,15 @@
 - Delete the claim. When the claim ref is gone already, read the newest claim or released marker. When it is still your claim, skip the delete and post the released marker. When it is another agent's claim, post nothing.
 - Post the <fact>tracker.markers:released</fact> marker with its reason.
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
-- Remove your worktree.
+- Remove your worktree, when you made one.
 
 </do>
 
 <do-not>
 
 - Do not delete the work branch.
-- Do not release a claim only because your run ends. Keep the claim. The next run of your slot continues the item.
+- Do not release a claim only because your run ends while the next step is yours. Keep the claim. The next run of your slot continues the item.
+- Do not keep a claim to wait for someone else. A beat with no work on the item is no work.
 - When the newest marker is another worker's live claim, delete only your own claim ref and post no released marker; see `ai-sdlc/common-knowledge/claiming/claiming-work.md`.
 
 </do-not>

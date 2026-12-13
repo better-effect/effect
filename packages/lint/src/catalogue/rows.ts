@@ -1268,6 +1268,24 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'transient-flag',
+      docRow: 'D1 DL-169',
+      goal: 'Every failure an airlock can return decides whether a repeat is safe (DL-169)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'none',
+      letter: 'R',
+      status: 'built',
+      messages: {
+        transientUndeclared: [
+          '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
+          'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+        ],
+      },
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-raw-library-call',
       renamedFrom: 'no-raw-throwing-call',
       docRow: 'lint-and-tooling-plan §3.2e #64',

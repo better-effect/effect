@@ -9,9 +9,10 @@
 <do>
 
 - Read the newest claim or released marker immediately before creating the ref, even when the pick line says the ref is free.
-- Create the claim for the item and its state.
+- Create the claim for the item and its state. Only a create that succeeds makes the ref yours. After HTTP 422 the ref is another worker's: you hold no ref, so delete none. Do not delete a ref that your create call did not make.
 - Read the newest marker again before posting your claim. If another worker has a live claim, delete only your ref, post no released marker, and start the pick list again.
 - Post the <fact>tracker.markers:claim</fact> marker. Assign the issue.
+- A claim changes no label. The issue keeps its stage label until a step of the stage swaps it.
 
 </do>
 

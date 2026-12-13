@@ -1,0 +1,216 @@
+import { rmSync } from 'node:fs';
+import { ok } from '@better-effect/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import { main } from '../push-checks.ts';
+import type { Environment, PushedRef, Tools } from '../push-checks.ts';
+import {
+  isRedSubject,
+  redCommitOfPush,
+  redScopeEnvironment,
+  repositoryOf,
+} from '../push-red-scope.ts';
+import { commit, git, makeRepo, mergeMain, tempDir, tempDirs } from './support/pr-frozen.ts';
+import type { Repo } from './support/pr-frozen.ts';
+import { isolatedGitEnvironment } from './support/isolated-git.ts';
+
+const ZERO = '0'.repeat(40);
+
+const RED_SUBJECT = 'test(tools): x red';
+
+const FEAT_SUBJECT = 'feat(tools): x';
+
+const CHECK_LINE = (sha: string): string =>
+  `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts ${sha}`;
+
+const BUILD_LINE = 'pnpm nx run-many -t build -p lint --output-style=static';
+
+const AFFECTED_LINE = 'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
+
+const ORIGIN_URL = 'git@github.com:owner/repo.git';
+
+const TOKEN_VARIABLE = 'GITHUB_TOKEN';
+
+const FALLBACK_TOKEN_VARIABLE = 'GH_TOKEN';
+
+function pushedRef(remoteRef: string, localSha: string): PushedRef {
+  return { localRef: remoteRef, localSha, remoteRef, remoteSha: ZERO };
+}
+
+function redRepo(): Repo {
+  const repo = makeRepo();
+  git(repo.cwd, ['update-ref', 'refs/remotes/origin/main', repo.baseSha]);
+  return repo;
+}
+
+function redCommitOn(repo: Repo): string {
+  return commit(repo.cwd, RED_SUBJECT, { 'packages/core/src/op.ts': 'export const op = 1;\n' });
+}
+
+function environmentFor(): Environment {
+  const home = tempDir('push-red-home-');
+  return isolatedGitEnvironment(home);
+}
+
+function recorder(): { readonly tools: Tools; readonly commands: string[] } {
+  const commands: string[] = [];
+  const tools: Tools = {
+    run: async (command, args) => {
+      commands.push([command, ...args].join(' '));
+      return await Promise.resolve(ok(0));
+    },
+  };
+  return { tools, commands };
+}
+
+function stdinOf(refs: readonly PushedRef[]): string {
+  return refs
+    .map((ref) => `${ref.localRef} ${ref.localSha} ${ref.remoteRef} ${ref.remoteSha}`)
+    .join('\n');
+}
+
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('[push-checks-red] a RED push runs check-red-scope before the build', () => {
+  it('[PC-RED-01] a push of issue-12 whose tip is a RED commit runs the check, then build and affected (valid)', async () => {
+    const repo = redRepo();
+    const tip = redCommitOn(repo);
+    const { tools, commands } = recorder();
+    const status = await main(
+      [],
+      repo.cwd,
+      tools,
+      environmentFor(),
+      stdinOf([pushedRef('refs/heads/issue-12', tip)]),
+    );
+    expect(status).toBe(0);
+    expect(commands).toEqual([CHECK_LINE(tip), BUILD_LINE, AFFECTED_LINE]);
+  });
+
+  it('[PC-RED-02] a RED push whose check exits 1 stops before the build (invalid)', async () => {
+    const repo = redRepo();
+    const tip = redCommitOn(repo);
+    const commands: string[] = [];
+    const tools: Tools = {
+      run: async (command, args) => {
+        const line = [command, ...args].join(' ');
+        commands.push(line);
+        return await Promise.resolve(ok(line === CHECK_LINE(tip) ? 1 : 0));
+      },
+    };
+    const status = await main(
+      [],
+      repo.cwd,
+      tools,
+      environmentFor(),
+      stdinOf([pushedRef('refs/heads/issue-12', tip)]),
+    );
+    expect(status).toBe(1);
+    expect(commands).toEqual([CHECK_LINE(tip)]);
+  });
+
+  it('[PC-RED-03] [regression] a non-RED push runs no check: another branch, a feat tip, a tag and a deletion (valid)', async () => {
+    const repo = redRepo();
+    const red = redCommitOn(repo);
+    const feat = commit(repo.cwd, FEAT_SUBJECT, {
+      'packages/core/src/op.ts': 'export const op = 2;\n',
+    });
+    const { tools, commands } = recorder();
+    const status = await main(
+      [],
+      repo.cwd,
+      tools,
+      environmentFor(),
+      stdinOf([
+        pushedRef('refs/heads/feature', red),
+        pushedRef('refs/heads/issue-12', feat),
+        pushedRef('refs/tags/v1', red),
+        { localRef: '(delete)', localSha: ZERO, remoteRef: 'refs/heads/old', remoteSha: red },
+      ]),
+    );
+    expect(status).toBe(0);
+    expect(commands.filter((line) => line.includes('check-red-scope'))).toEqual([]);
+    expect(commands).toEqual([BUILD_LINE, AFFECTED_LINE]);
+  });
+
+  it('[PC-RED-04] a RED commit followed by a merge of main as the tip still finds the RED commit (edge)', async () => {
+    const repo = redRepo();
+    const red = redCommitOn(repo);
+    mergeMain(repo, { 'other/main.ts': 'main\n' });
+    const headSha = git(repo.cwd, ['rev-parse', 'HEAD']);
+    const { tools, commands } = recorder();
+    await main(
+      [],
+      repo.cwd,
+      tools,
+      environmentFor(),
+      stdinOf([pushedRef('refs/heads/issue-12', headSha)]),
+    );
+    expect(commands[0]).toBe(CHECK_LINE(red));
+  });
+
+  it('[PC-RED-05] the environment of the check: PR body, head ref, repository from the origin URL, and the token (valid)', async () => {
+    const repo = redRepo();
+    git(repo.cwd, ['remote', 'add', 'origin', ORIGIN_URL]);
+    const env = await redScopeEnvironment(
+      repo.cwd,
+      { ...environmentFor(), [TOKEN_VARIABLE]: 'tok-a' },
+      12,
+      undefined,
+    );
+    expect(env).toMatchObject({
+      PR_BODY: 'Closes #12',
+      GITHUB_HEAD_REF: 'issue-12',
+      GITHUB_REPOSITORY: 'owner/repo',
+      [TOKEN_VARIABLE]: 'tok-a',
+    });
+    expect(repositoryOf(ORIGIN_URL)).toBe('owner/repo');
+    expect(repositoryOf('https://github.com/owner/repo')).toBe('owner/repo');
+    expect(repositoryOf('https://example.com/owner/repo')).toBeUndefined();
+  });
+
+  it('[PC-RED-06] without a token variable, the token comes from GH_TOKEN, then from the gh CLI, and is absent when neither gives one (edge)', async () => {
+    const repo = redRepo();
+    git(repo.cwd, ['remote', 'add', 'origin', ORIGIN_URL]);
+    const fromFallback = await redScopeEnvironment(
+      repo.cwd,
+      { ...environmentFor(), [FALLBACK_TOKEN_VARIABLE]: 'tok-b' },
+      12,
+      undefined,
+    );
+    expect(fromFallback[TOKEN_VARIABLE]).toBe('tok-b');
+    const fromCli = await redScopeEnvironment(
+      repo.cwd,
+      environmentFor(),
+      12,
+      async () => await Promise.resolve('tok'),
+    );
+    expect(fromCli[TOKEN_VARIABLE]).toBe('tok');
+    const absent = await redScopeEnvironment(repo.cwd, environmentFor(), 12, undefined);
+    expect(absent[TOKEN_VARIABLE]).toBeUndefined();
+  });
+
+  it('[PC-RED-07] only a subject of the RED form is a RED subject (valid, invalid)', () => {
+    expect(isRedSubject(RED_SUBJECT)).toBe(true);
+    expect(isRedSubject('test: x red')).toBe(true);
+    expect(isRedSubject('test(tools): split spec')).toBe(false);
+    expect(isRedSubject('feat(tools): x red')).toBe(false);
+  });
+
+  it('[PC-RED-08] the RED commit of a pushed ref is undefined for a non-RED tip and the tip for a RED one (valid, invalid)', async () => {
+    const repo = redRepo();
+    const red = redCommitOn(repo);
+    const feat = commit(repo.cwd, FEAT_SUBJECT, {
+      'packages/core/src/op.ts': 'export const op = 2;\n',
+    });
+    expect(
+      await redCommitOfPush(repo.cwd, environmentFor(), pushedRef('refs/heads/issue-12', red)),
+    ).toBe(red);
+    expect(
+      await redCommitOfPush(repo.cwd, environmentFor(), pushedRef('refs/heads/issue-12', feat)),
+    ).toBeUndefined();
+  });
+});

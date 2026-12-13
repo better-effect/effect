@@ -2,12 +2,16 @@
 
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
 - A comment that does not start with a marker word is no marker, also when it names a round or a verdict. A route skips it.
+- A route names a marker by its key, with spaces for the dashes. For example "failed check" is the `failed-check` marker, `CI RED <check>`, and "tests ready" is `RED READY`. The list below gives the text of each key.
+- The verdicts of red review and code review are on the PR, not on the issue. Read the comments of the issue, and the comments and the reviews of the PR. The newest marker is the newest of these lists, by time.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
-- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand> head=<last pushed sha, or none>`. A beat edits this comment.
-- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|blocked|stopped|lease-expired>`.
+- In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
+- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment.
+- `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- The round `<r>` of each marker and verdict: `ai-sdlc/common-knowledge/review/round-number.md`.
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.
 - `verdict-changes-requested`: `VERDICT: CHANGES_REQUESTED`, then the line `ROUND: <n>`.

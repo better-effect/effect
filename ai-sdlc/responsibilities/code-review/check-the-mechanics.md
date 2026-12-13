@@ -8,11 +8,11 @@
 
 <do>
 
-- Check that the PR closes its issue and that the titles match.
+- Check that the PR closes its issue and that the titles match. The PR gets the issue title when it opens. A PR title with other words still matches when it names the same change. Report a title that names another change, or a change that is larger or smaller than the issue.
 - Check the size. Check that the PR has one concern.
 - Check that no frozen path changed after the tests were frozen.
-- Check that nothing is in the spec mirror.
-- Check that each changed file is in the plan with a 5W1H block, or is one of the two mechanical changes.
+- Check that nothing is in the spec mirror (`docs/architecture/**`, see `ai-sdlc/common-knowledge/sync/files.md`).
+- Check that each changed file is in the plan with a 5W1H block, or is one of the two mechanical changes that `green-scope.md` names: an EA-04 move-only split, or the stale output of a repo generator.
 - Report any other unplanned file as a critical finding. When the change needs the file, the fix is a plan gap.
 
 </do>
