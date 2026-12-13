@@ -8,8 +8,12 @@
 
 <do>
 
+- Check each finding on the newest main branch before you answer it. A finding can be wrong, or main can have changed.
 - Answer each finding in a comment: done, or a 5W1H counter-proposal.
-- Fix the plan in the issue body.
+- When a separate prerequisite change blocks the plan, file a prerequisite issue, add it as a dependency of this issue with <action>tracker:add-dependency</action>, and give the prerequisite its own plan and PLAN READY marker.
+- Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker.
+- Measure each line anchor of the plan again on the newest main branch. Main can move between rounds. Fix each anchor that moved.
+- For a code measurement, use a detached scratch worktree on `origin/main`, install and build there, run the needed gates, then remove the worktree without pushing it.
 
 </do>
 
@@ -24,5 +28,6 @@
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
+- `ai-sdlc/common-knowledge/review/round-number.md`
 
 </knowledge>
