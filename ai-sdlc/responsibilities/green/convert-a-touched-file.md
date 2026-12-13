@@ -23,7 +23,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/migration/convert-on-touch.md`
-- `ai-sdlc/common-knowledge/migration/convert-on-touch-starts-after-980-and-877-merge.md`
 - `ai-sdlc/common-knowledge/migration/scope.md`
 
 </knowledge>
