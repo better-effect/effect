@@ -163,6 +163,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
   'no-comments': 'D1 DL-216 and DL-217',
+  'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',

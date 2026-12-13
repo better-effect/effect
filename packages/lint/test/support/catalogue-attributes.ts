@@ -73,6 +73,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'no-wildcard-module-syntax': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'Imports and re-exports name what they take, with no wildcard form (DL-264)',
+  },
   'see-link-resolves': {
     severity: 'error',
     needs: 'syntax',

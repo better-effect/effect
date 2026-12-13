@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
+import { presets } from '../src/presets.ts';
 import {
   FAILURE_NAME_IDS,
   fixOf,
@@ -323,5 +324,26 @@ describe('no-untyped-failure row', () => {
     expect(Object.keys(found?.messages ?? {})).toStrictEqual(['untypedFailure']);
     expect(CATALOGUE.filter((row) => row.id === 'no-untyped-failure')).toHaveLength(1);
     expect(Object.keys(rules)).toContain('no-untyped-failure');
+  });
+});
+
+describe('no-wildcard-module-syntax row', () => {
+  it('[NWM-22] is one built enforce row on the oxlint host with two message ids, in the rules record and the three presets', () => {
+    const found = rowOf('no-wildcard-module-syntax');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual([
+      'wildcardImport',
+      'wildcardReExport',
+    ]);
+    expect(CATALOGUE.filter((row) => row.id === 'no-wildcard-module-syntax')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-wildcard-module-syntax');
+    expect(presets.recommended['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets.strict['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets['migrate-from-effect']['@better-effect/no-wildcard-module-syntax']).toBe(
+      'error',
+    );
+    expect(presets.typed['@better-effect/no-wildcard-module-syntax']).toBeUndefined();
   });
 });
