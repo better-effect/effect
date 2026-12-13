@@ -1,0 +1,26 @@
+{
+  "name": "@better-effect/tools-plan-base-check",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The plan-base-check tool lists the planned files that changed on main since the plan base.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
