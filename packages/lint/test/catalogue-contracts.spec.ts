@@ -131,17 +131,16 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain("op('chargeCard')");
   });
 
-  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock, and its fix removes the entry', () => {
+  it('[DL-54] no-unsafe-transient names unsafe retries and moves deadlocks to the transaction', () => {
     const row = rowOf('no-unsafe-transient');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
-      'transientNotLiteral',
-      'transientUnjustified',
+      'retryAll',
+      'retryDeadlock',
+      'retryNotTransient',
     ]);
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('`transient` flag');
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('one SQL statement');
-    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain(
-      'remove the entry from the `transient` list',
-    );
+    expect(whatOf('no-unsafe-transient', 'retryNotTransient')).toContain('`transient = false`');
+    expect(whatOf('no-unsafe-transient', 'retryDeadlock')).toContain('one SQL statement');
+    expect(fixOf('no-unsafe-transient', 'retryDeadlock')).toContain('whole transaction');
   });
 
   it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
