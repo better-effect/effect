@@ -11,7 +11,7 @@
 - Check that each behaviour has one case with a title in plain words.
 - Report a header comment, a feature file, or a comment that the code rules do not allow. It is a critical finding.
 - Check that each stub has the planned signature and no logic.
-- Check that only files from the test list of the plan changed. Run the test-scope check.
+- Check that only files from the test list of the plan changed. Run the test-scope check on the newest RED commit: the RED-SHA of this round, not the merge base and not the first test commit.
 - A one-line addition that the check passes still needs its convention named in the hand-off.
 
 </do>

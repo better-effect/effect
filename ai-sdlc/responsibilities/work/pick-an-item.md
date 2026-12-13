@@ -9,8 +9,10 @@
 
 <do>
 
-- List your candidates in every state that you may work.
-- Take the first item in the pick order.
+- List your candidates in every state.
+- Before claiming a candidate, read its newest claim or released marker. Skip it when another worker still holds a live claim, even when the pick tool listed it.
+- Before taking a review, check the vendor of the author of the current artifact; an earlier round by you does not make a later round yours.
+- Take the first line that you can claim.
 
 </do>
 
@@ -33,9 +35,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/claiming/list-candidates.md`
-- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
-- `ai-sdlc/common-knowledge/claiming/pickable.md`
-- `ai-sdlc/common-knowledge/claiming/pick-order.md`
 - `ai-sdlc/common-knowledge/claiming/finish-before-start.md`
 
 </knowledge>

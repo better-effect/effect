@@ -3,13 +3,14 @@
 <when>
 
 - You hold the claim on an issue in plan review.
-- Each issue that it depends on is closed.
+- No open issue blocks it in the tracker: <action>tracker:list-dependencies</action>.
 
 </when>
 
 <do>
 
 - Do these checks in order: the spec match, the criteria, the file list, the standards, the shape.
+- When a plan relies on a measurable gate or prototype result, rerun the named check in a scratch worktree and compare its output with the plan.
 - Stop when you reach the limit of findings.
 - Write each finding with the section of the issue, the rule that it breaks, and a 5W1H fix.
 

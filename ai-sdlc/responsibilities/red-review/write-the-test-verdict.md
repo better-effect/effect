@@ -16,6 +16,7 @@
 <do-not>
 
 - Do not submit a formal review on the tracker.
+- Do not set the commit status `review/verdict`. Only the code reviewer sets it.
 
 </do-not>
 
@@ -32,7 +33,6 @@
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
-- `ai-sdlc/common-knowledge/commands/verdict-status.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 
 </knowledge>

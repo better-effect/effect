@@ -168,7 +168,7 @@ describe('compose', () => {
       );
       expect(index).toMatch(/export const handler = lambdaHandler\(\{/);
       expect(index.match(/export const handler\b/g)).toHaveLength(1);
-      expect(index).toMatch(/app: wire\(factories, \{ retryFailedBuild: false \}\)/);
+      expect(index).toMatch(/app: wire\(factories, \{ onBuildFailure: 'keep' \}\)/);
       expect(index).toMatch(/handle: routeWebhook\b/);
       expect(index).toMatch(/abandonAfter: [A-Z][A-Z0-9_]*\b/);
       expect(index).toMatch(/const [A-Z][A-Z0-9_]* = \d[\d_]*;/);
@@ -195,7 +195,7 @@ describe('compose', () => {
       for (const file of ['src/a.ts', 'src/b.ts']) {
         const text = await readFileText(dir, file);
         expect(text.match(/satisfies Factories</g)).toHaveLength(1);
-        expect(text).toContain('wire(factories, { retryFailedBuild: false })');
+        expect(text).toContain("wire(factories, { onBuildFailure: 'keep' })");
       }
       expect(await readFileText(dir, 'src/config.ts')).toBe(CONFIG);
       expect(await readFileText(dir, 'src/aws.ts')).toBe(AWS);
@@ -204,14 +204,14 @@ describe('compose', () => {
   );
 
   it(
-    '[DV-34] the composed root carries retryFailedBuild: false once and stays stable',
+    "[DV-34] the composed root carries onBuildFailure: 'keep' once and stays stable",
     async () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
       await compose(project, realPorts);
       const once = await snapshot(dir, ['src/a.ts', 'src/b.ts']);
       for (const text of Object.values(once)) {
-        expect(text.match(/retryFailedBuild/g)).toHaveLength(1);
+        expect(text.match(/onBuildFailure/g)).toHaveLength(1);
       }
       await compose(project, realPorts);
       expect(await snapshot(dir, ['src/a.ts', 'src/b.ts'])).toStrictEqual(once);
@@ -220,20 +220,20 @@ describe('compose', () => {
   );
 
   it(
-    '[SP-14] an options argument the author already wrote is kept as written',
+    '[SP-14] [regression] an options argument the author already wrote is kept as written',
     async () => {
       const dir = await makeProject({
         ...TWO_ENTRY_FILES,
         'src/a.ts': mainEntry('...configFactories').replace(
           'wire(layer)',
-          'wire(layer, { retryFailedBuild: true })',
+          "wire(layer, { onBuildFailure: 'retry' })",
         ),
       });
       const result = await compose(await projectInfo(dir), realPorts);
       expect(result.changedFiles).toContain('src/a.ts');
       const text = await readFileText(dir, 'src/a.ts');
-      expect(text).toContain('wire(factories, { retryFailedBuild: true })');
-      expect(text.match(/retryFailedBuild/g)).toHaveLength(1);
+      expect(text).toContain("wire(factories, { onBuildFailure: 'retry' })");
+      expect(text.match(/onBuildFailure/g)).toHaveLength(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

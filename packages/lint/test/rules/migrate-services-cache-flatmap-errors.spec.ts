@@ -6,7 +6,7 @@ import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const IMPORTS = "import { Cache, Effect, Layer, ManagedRuntime } from 'effect';";
-const WIRED = 'const rt = wire(layer, { retryFailedBuild: false });';
+const WIRED = "const rt = wire(layer, { onBuildFailure: 'keep' });";
 const MAKE = 'Cache.make({ lookup: (k: string) => fetchItem(k), capacity: 10 })';
 const READ = "(cache) => Cache.get(cache, 'a')";
 const flatMap = (construction: string, callback = READ): string =>
