@@ -241,6 +241,8 @@ describe('user preset tiers', () => {
       needs: 'types',
       fix: 'none',
       letter: 'T',
+      what: 'a row of letter T that needs types.',
+      how: 'list the row in the type-checked tiers of TYPE_CHECKED_OF.',
     });
     expect(row.presets).toStrictEqual(['recommended-type-checked', 'strict-type-checked']);
   });
