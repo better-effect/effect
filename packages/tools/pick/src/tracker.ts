@@ -56,7 +56,7 @@ function labels(row: Row): readonly string[] {
   return isArray(value) ? value.filter((name) => typeof name === 'string') : [];
 }
 
-function parsed(out: Step<string>): Step<readonly Row[]> {
+function rowsOf(out: Step<string>): Step<readonly Row[]> {
   return out.kind === 'ok' ? rows(out.value) : out;
 }
 
@@ -119,7 +119,7 @@ export function loadBoard(
   cache: Cache,
   token: string,
 ): Step<Board> {
-  const issues = parsed(
+  const issues = rowsOf(
     read(
       cache,
       `${repository}/board-issues`,
@@ -130,7 +130,7 @@ export function loadBoard(
     ),
   );
   if (issues.kind !== 'ok') return issues;
-  const pulls = parsed(
+  const pulls = rowsOf(
     read(
       cache,
       `${repository}/board-pulls`,
@@ -175,7 +175,7 @@ export function trackerDetails(
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
   const commentsOf = (item: number, fresh: boolean): readonly Comment[] => {
-    const found = parsed(
+    const found = rowsOf(
       read(
         cache,
         `${repository}/comments-${String(item)}-${updated.get(item) ?? ''}`,
@@ -190,7 +190,7 @@ export function trackerDetails(
   };
   return {
     blockers: (issue) => {
-      const found = parsed(
+      const found = rowsOf(
         read(
           cache,
           `${repository}/blockers-${String(issue)}-${updated.get(issue) ?? ''}-${String(blockedBy.get(issue) ?? 0)}`,
