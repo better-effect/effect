@@ -11,7 +11,7 @@
 <do>
 
 - Post the <fact>tracker.markers:implementation-ready</fact> marker.
-- Move the issue to code review.
+- Move the issue to code review (<fact>tracker.labels:swap</fact>).
 - Release the claim. Remove the worktree.
 
 </do>
@@ -26,6 +26,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 - `ai-sdlc/common-knowledge/limits.md`
