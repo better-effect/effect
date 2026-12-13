@@ -12,6 +12,7 @@
 - A beat updates your one "claim" comment: the new end of the lease, the step that you are in, and your last pushed commit.
 - Keep the comment id returned when you post the claim; edit that same comment for each beat. When you lost the id, <action>tracker:find-own-claim-comment</action> prints it.
 - Start a long process in the background. Beat while it runs.
+- The preflight and a push with its pre-push hook are long processes. Each one can run longer than one lease: a GREEN run beat only before and after them, and its lease ended during the push (#609, 13 Dec). Start the beat loop before the preflight and before the push, and stop it after the hand-off.
 - A beat loop in a background script does not get the `gh` token of your shell, and its calls fail with `API rate limit exceeded for <IP>`. Run <action>tracker:export-token</action> in the shell that starts the loop, before you start it.
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item.
 - When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.

@@ -24,7 +24,7 @@
 - `repository-gates`: `pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools` The clean-room target must print "0 shared lines".
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
-- `changed-lint`: `pnpm nx run tools:changed-lint`
+- `changed-lint`: `pnpm nx run tools:changed-lint` It loads the built packages that the changed files import. In a new worktree, `build-lint-plugin` is not enough: run `build-core` first. When it still fails on a missing `dist` of another package, build that package with `run-target` (#609, 13 Dec: core, wire and cli).
 - `format-check`: `pnpm nx run tools:format-check`
 - `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
