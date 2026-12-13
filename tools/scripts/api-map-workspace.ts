@@ -29,8 +29,11 @@ const KIND_FLAGS: readonly (readonly [ExportKind, ts.SymbolFlags])[] = [
 ];
 
 function infoOf(checker: ts.TypeChecker, root: string, symbol: ts.Symbol): ExportInfo {
-  const resolved = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-  const kinds = KIND_FLAGS.filter(([, flag]) => resolved.flags & flag).map(([kind]) => kind);
+  const aliased = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
+  const resolved = aliased ? checker.getAliasedSymbol(symbol) : symbol;
+  const kinds = KIND_FLAGS.filter(([, flag]) => (resolved.flags & flag) !== 0).map(
+    ([kind]) => kind,
+  );
   const node = resolved.declarations?.[0] ?? symbol.declarations?.[0];
   const where = node?.getSourceFile();
   return {

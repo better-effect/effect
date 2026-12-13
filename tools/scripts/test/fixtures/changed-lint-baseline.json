@@ -1,28 +1,28 @@
 {
   "changed": {
     "packages/core/src/index.ts": {
-      "count": 110,
-      "digest": "75cacf2bd3173916303fde2f5b4d840de0dd4190955677613644c0b82da86d42"
+      "count": 109,
+      "digest": "8974e3af63da99dd7324b0cd0a309913874f1acf13d4d44c399298e1c286b6a8"
     },
     "packages/kernel/src/airlock.ts": {
-      "count": 108,
-      "digest": "84ac006188c591ee4e9c2ace23bfce98d6ce6b79d5331452fd8322d33f431f54"
+      "count": 107,
+      "digest": "6af95161f8786e71a356752822f6c798abeccfb94f60984e78de50a222671094"
     },
     "packages/cli/src/index.ts": {
-      "count": 108,
-      "digest": "3bbc9fd645dcd5637f45ed7010ca3ed3b71fa77710a8107dad5142fb6b3f79e9"
+      "count": 107,
+      "digest": "842167ac44eae1bd2c41dbcc47123c3b18f4535d9808cd128f39d4b583f9a83e"
     },
     "packages/lint/src/rules/no-comments.ts": {
-      "count": 108,
-      "digest": "3bbc9fd645dcd5637f45ed7010ca3ed3b71fa77710a8107dad5142fb6b3f79e9"
+      "count": 107,
+      "digest": "842167ac44eae1bd2c41dbcc47123c3b18f4535d9808cd128f39d4b583f9a83e"
     },
     "packages/wire/src/wire.ts": {
-      "count": 110,
-      "digest": "75cacf2bd3173916303fde2f5b4d840de0dd4190955677613644c0b82da86d42"
+      "count": 109,
+      "digest": "8974e3af63da99dd7324b0cd0a309913874f1acf13d4d44c399298e1c286b6a8"
     },
     "packages/test/src/index.ts": {
-      "count": 110,
-      "digest": "75cacf2bd3173916303fde2f5b4d840de0dd4190955677613644c0b82da86d42"
+      "count": 109,
+      "digest": "8974e3af63da99dd7324b0cd0a309913874f1acf13d4d44c399298e1c286b6a8"
     },
     "packages/core/test/types.spec.ts": {
       "count": 103,
@@ -37,22 +37,22 @@
       "digest": "ba19ba75813f591e323d96d72550c6751c4b4745d77f41c2f0b7d8b0f5aa08c9"
     },
     "tools/scripts/changed-lint.ts": {
-      "count": 105,
-      "digest": "afd2e6a91e470e5eaf7b6cbd0467b70b9e316b4230ebbb9cd39ae9af02c2e9de"
+      "count": 104,
+      "digest": "c443743b398ef97b5323c0a1947caf8bbff2cf6263ff28597e192e89d50a2565"
     },
     "tools/scripts/test/changed-lint.spec.ts": {
       "count": 103,
       "digest": "ba19ba75813f591e323d96d72550c6751c4b4745d77f41c2f0b7d8b0f5aa08c9"
     },
     "packages/kernel/src/fake-clock.ts": {
-      "count": 108,
-      "digest": "84ac006188c591ee4e9c2ace23bfce98d6ce6b79d5331452fd8322d33f431f54"
+      "count": 107,
+      "digest": "6af95161f8786e71a356752822f6c798abeccfb94f60984e78de50a222671094"
     }
   },
   "listed": {
     "packages/core/src/all.ts": {
-      "count": 110,
-      "digest": "75cacf2bd3173916303fde2f5b4d840de0dd4190955677613644c0b82da86d42"
+      "count": 109,
+      "digest": "8974e3af63da99dd7324b0cd0a309913874f1acf13d4d44c399298e1c286b6a8"
     }
   }
 }
