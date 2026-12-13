@@ -3,8 +3,8 @@
 <when>
 
 - A sweep runs.
-- An issue in plan, plan review or red review has an open PR.
-- A check on that PR failed, or the PR conflicts with the main branch.
+- An issue in plan or plan review has an open PR, and a check on that PR failed or the PR conflicts with the main branch.
+- Or an issue in red review has an open PR that conflicts with the main branch.
 
 </when>
 
@@ -15,9 +15,15 @@
 
 </do>
 
+<do-not>
+
+- Do not return an issue in red review for a failed check. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. The red reviewer reads each failed check of the RED head.
+
+</do-not>
+
 <then>
 
-- Next state: plan or red. In plan, the planner fixes it in place.
+- Next state: plan or red. In plan, the planner amends the plan in place (`ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`).
 - Go back to your task.
 
 </then>
