@@ -24,6 +24,7 @@
 - `picked-by`: `picked-by:<vendor>`. One label for the vendor of each pick.
 - `system-change`: `system-change`.
 - `scope`: `scope:<area>`.
+- `sweep-log`: `kind:sweep-log`. One open issue holds the sweep notes.
 - `swap`: To change the state, swap the stage label in one command: <action>tracker:swap-state-label</action>.
 
 <setup>
