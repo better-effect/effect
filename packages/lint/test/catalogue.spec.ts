@@ -75,16 +75,16 @@ describe('catalogue rows', () => {
     });
   });
 
-  it('[catalogue] has a row for each of the 54 plan ids, the router rules and the flagged rules', () => {
-    expect(PLAN_IDS).toHaveLength(54);
+  it('[catalogue] has a row for each of the 55 plan ids, the router rules and the flagged rules', () => {
+    expect(PLAN_IDS).toHaveLength(55);
     for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...H7_IDS]) {
       expect(rowOf(id)?.id).toBe(id);
     }
   });
 
-  it('[DL-58] [G8-EA-07] counts 59 plan ids and has no explicit-concurrency row', () => {
+  it('[DL-58] [G8-EA-07] counts 60 plan ids and has no explicit-concurrency row', () => {
     const counted = [...PLAN_IDS, ...H7_IDS];
-    expect(counted).toHaveLength(59);
+    expect(counted).toHaveLength(60);
     for (const id of counted) expect(rowOf(id)?.id, id).toBe(id);
     expect(rowOf('explicit-concurrency')).toBeUndefined();
   });

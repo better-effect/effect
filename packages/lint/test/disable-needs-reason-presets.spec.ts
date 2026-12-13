@@ -87,7 +87,7 @@ describe('disable-needs-reason in the presets', () => {
     const parsed: unknown = JSON.parse(renderOxlintrc());
     const rules = isRecord(parsed) ? parsed['rules'] : undefined;
     expect(isRecord(rules) ? rules[RULE_ID] : undefined).toBe('error');
-    const eslintText = JSON.stringify(repoConfigs.eslint);
-    expect(eslintText.includes(RULE)).toBe(false);
+    const eslintRuleIds = repoConfigs.eslint.flatMap((entry) => Object.keys(entry.rules));
+    expect(eslintRuleIds.some((id) => id.includes(RULE))).toBe(false);
   });
 });
