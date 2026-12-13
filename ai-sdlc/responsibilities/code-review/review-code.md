@@ -13,6 +13,7 @@
 - Check out the head of the PR in a worktree. Note the commit. The verdict is for that commit only.
 - Do these checks in order: the mechanics, the test integrity, the standards, the migration, the clean room.
 - Do the security, the performance and the bug review.
+- Do not do these checks from memory. Each file names the next one in its `then` block: follow that chain file by file, from the route below to `ai-sdlc/responsibilities/code-review/review-bugs.md` and the verdict. A review that read only the route and did the security, performance and bug review inline missed their files (#833, 13 Dec).
 
 </do>
 
