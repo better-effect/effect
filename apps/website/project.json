@@ -37,7 +37,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "dependsOn": ["sync"],
+      "dependsOn": ["^typecheck", "sync"],
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
