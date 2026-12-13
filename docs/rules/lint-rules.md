@@ -25,7 +25,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## await-thenable
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - An `await` is applied to a value that is not a promise (an op is a function)
   - Fix: Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`
@@ -695,7 +695,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-implied-eval
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A string is passed where a function is expected, so it is run as code
   - Fix: Pass a function, as in `() => work()`, instead of a string
@@ -1041,7 +1041,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-untyped-failure
 
-Severity: error. Autofix: none. Presets: strict, typed.
+Severity: error. Autofix: none. Presets: strict, strict-type-checked.
 
 - The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name
   - Fix: Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure
@@ -1080,14 +1080,14 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## only-throw-error
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A value that is not an `Error` is thrown, so `recover` cannot match it by `name`
   - Fix: Throw `new Error(...)` instead
 
 ## prefer-promise-reject-errors
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`
   - Fix: Pass an `Error` to `reject`
@@ -1124,7 +1124,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## return-await
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is returned without `await` inside `try`, so the `catch` never sees its rejection
   - Fix: Await the promise inside `try`, and return it without `await` elsewhere
@@ -1149,7 +1149,7 @@ Severity: warn. Autofix: none. Presets: strict.
 
 ## switch-exhaustiveness-check
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A `switch` over a union has no case for one member, so a new failure falls through
   - Fix: Add the missing `case`
@@ -1176,7 +1176,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## use-unknown-in-catch-callback-variable
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - The parameter of a `.catch` callback is typed `any`, so nothing forces a check before it is used
   - Fix: Write the parameter as `(error: unknown)` and narrow it by `name`
