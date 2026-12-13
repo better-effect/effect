@@ -12,7 +12,8 @@
 - Run the local preflight: the affected projects and the repository gates.
 - Run the stub check and the frozen-tests check.
 - Fix the code until every check passes.
-- When a known flake fails: run it again alone before you report it.
+- When a known flake fails, or a spec fails under load: run that spec file alone (<action>build:test-files-with-node</action>) before you report it.
+- When you cannot run the preflight, do not hand off. Green CI on the PR is not the local preflight. Release the claim with the reason `blocked` and say what stopped the preflight.
 
 </do>
 
