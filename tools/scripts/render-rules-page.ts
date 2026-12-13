@@ -179,10 +179,12 @@ export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byId);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const offAtRoot = built.flatMap((row) => {
-    const entry = offAtRootOf(row);
-    return entry === undefined ? [] : [entry];
-  });
+  const offAtRoot = built
+    .filter((row) => row.kind !== BORROWED)
+    .flatMap((row) => {
+      const entry = offAtRootOf(row);
+      return entry === undefined ? [] : [entry];
+    });
   const offBlocks = offAtRoot.length === 0 ? [] : [offAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
