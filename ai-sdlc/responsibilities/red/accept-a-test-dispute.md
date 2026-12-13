@@ -9,7 +9,8 @@
 
 <do>
 
-- Check that the plan lists each file that the repair changes for RED. When the repair needs a file that the approved plan does not list, red-scope refuses the push. Do not push it: report a plan gap as `ai-sdlc/responsibilities/green/report-a-plan-gap.md` says, and skip the rest of this list.
+- Check that the plan lists each file that the repair changes for RED. A frozen path (a `test/` folder, a `.spec.ts` file, a fixture or a snapshot) is in scope also when the plan does not list it, or lists it under GREEN. Source: `FROZEN_PATTERNS` in `tools/scripts/frozen-diff.ts`. Do not judge a refusal from the plan: commit the repair in your worktree and run <action>build:red-scope-check-with-plan</action> on it before the push.
+- When the check lists a file of the repair, do not push it: report a plan gap as `ai-sdlc/responsibilities/green/report-a-plan-gap.md` says, and skip the rest of this list.
 - Push a new test commit that repairs the test.
 - A dispute can ask for a new baseline (fixture digests, counts) that only the GREEN code produces. Measure it on a throwaway GREEN: merge main into your RED branch, apply the GREEN diff to the uncommitted tree with <action>vcs:apply-throwaway-green</action>, measure, then discard the change with <action>vcs:discard-uncommitted</action>. When a GREEN hunk conflicts with main, keep the GREEN side. Commit only the new baseline. Name in the marker that the numbers come from a throwaway GREEN on the merged main.
 - Post the <fact>tracker.markers:dispute-accepted</fact> marker and the <fact>tracker.markers:tests-ready</fact> marker.

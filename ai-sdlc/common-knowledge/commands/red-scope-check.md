@@ -1,7 +1,8 @@
 # The test-scope check
 
 - <action>build:red-scope-check</action>. Give it the newest RED commit.
-- It checks the files that changed from the fork point with main up to that commit. The word "since" in its output names that commit.
+- It checks the files that changed from the fork point with main up to that commit. The word "since" in its output names that commit, as you gave it: `HEAD` gives `since HEAD`, and that is a full check.
+- Never give the merge base or a commit of main. The fork point is then that commit, no file changed, and the check passes with nothing checked.
 - The pass: the line `RED scope (Q42, Q43): all files changed since <sha> are in scope`, and exit code 0.
 - It lists each file that is out of scope. It must list none.
 - When the branch holds GREEN commits, it prints `RED scope (Q42, Q43): GREEN commits on the branch: <n>`. A file that only GREEN commits changed is in scope. It does not check the shape of the stubs then, and says so in a line that starts with `red-scope: the stub shape is not checked`. Source: `tools/scripts/check-red-scope.ts` and `tools/scripts/red-scope-history.ts`.
