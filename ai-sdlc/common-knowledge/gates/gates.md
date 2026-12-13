@@ -22,13 +22,15 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 
 - <action>build:build-lint-plugin</action>
 - <action>build:affected</action>
-- <action>build:repository-gates</action> (clean-room must print "0 shared lines")
+- <action>build:repository-gates</action> (clean-room must print "0 shared lines". In a worktree, the clean-room target finds no upstream copy: it prints `warning: upstream not found` and exits 0. That is no pass. Run <action>build:clean-room-check-in-a-worktree</action> with the upstream copy of the main clone (<action>vcs:main-clone-root</action> prints its root).)
 - <action>build:no-stubs-check</action> (GREEN and later (Q97))
 - <action>build:red-scope-check</action> (RED and RED review)
+- <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A RED commit with a test line that it reports fails CI.)
 - <action>build:frozen-tests-check</action> (GREEN and later. The commit of the tests is the `RED-SHA` line of the PR body (`ai-sdlc/common-knowledge/tracker/pr-body-lines.md`), not a RED commit that you find in the log or in the issue. No RED files: the base sha of "open the pr without tests")
 
 <setup>
 
 - `ai-sdlc/setup/build.md`
+- `ai-sdlc/setup/vcs.md`
 
 </setup>

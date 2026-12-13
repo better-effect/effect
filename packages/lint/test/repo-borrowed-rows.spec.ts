@@ -17,8 +17,15 @@ const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
-const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
-const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
+const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
+  'packages/**/*.ts',
+  'tools/scripts/**/*.ts',
+  'tools/lint-local/**/*.ts',
+  'tools/lint-fixtures/test/**/*.ts',
+  'tools/lint-fixtures/clean/**/*.ts',
+  'tools/lint-fixtures/violations/**/*.ts',
+  'tools/rstest.config.ts',
+];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
@@ -52,7 +59,6 @@ const ROOT_OFF_RULES: readonly string[] = [
   'name-your-ops',
   'no-effect-data-shape',
   'no-floating-op',
-  'no-generic-error',
   'no-ignored-outcome',
   'no-instanceof-failure',
   'no-name-class-mismatch',
@@ -84,19 +90,24 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-2] strict-boolean-expressions carries the eight options of the gate and is off for tools/scripts/test', () => {
+  it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
     const found = rowOf(STRICT_BOOLEAN);
     expect(found?.host).toStrictEqual(['eslint']);
-    expect(found?.internal).toMatchObject([
+    const settings = found?.internal ?? [];
+    expect(settings).toStrictEqual([
       {
-        gate: 'changed',
+        gate: 'root',
         level: 'error',
-        files: [...SRC, ...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS],
+        files: STRICT_BOOLEAN_ROOT_FILES,
         options: [STRICT_BOOLEAN_OPTIONS],
       },
-      { gate: 'changed', level: 'off', files: TOOL_TESTS },
     ]);
-    expect(found?.internal).toHaveLength(2);
+    expect(settings.some(({ gate, level }) => gate === 'changed' && level === 'error')).toBe(false);
+    expect(
+      settings.some(
+        ({ level, files }) => level === 'off' && files?.includes('tools/scripts/test/**') === true,
+      ),
+    ).toBe(false);
   });
 
   it('[BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule', () => {
@@ -117,7 +128,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
-  it('[BR-5][regression] the test-file offs and the generic-error offs are root settings only', () => {
+  it('[BR-5][regression] the test-file offs are root settings only', () => {
     for (const id of ROOT_OFF_RULES) {
       const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
       expect(offs.length, id).toBeGreaterThan(0);

@@ -10,19 +10,21 @@
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
 - `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
+- `build-core`: `pnpm nx run-many -t build -p core` A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module (#677, 13 Dec).
+- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error (#3168, 13 Dec).
 - `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>` It takes one project. `pnpm nx test a b c` runs `a:test` and gives the other words to the test runner as filters.
 - `build-projects`: `pnpm nx run-many -t build -p <project>,<project>` It builds several projects. `pnpm nx build <a> <b>` is wrong: the build tool gets `<b>` as an argument and refuses it.
 - `test-projects`: `pnpm nx run-many -t test -p <project>,<project>` It tests several projects.
 - `run-targets`: `pnpm nx run-many -t <target>,<target> -p <project>,<project>` It runs each target in each project, for example `typecheck` in `lint` and `cli`. `pnpm nx run lint:typecheck cli:typecheck` is wrong: the build tool gets `cli:typecheck` as an argument (TS6053).
 - `test-one-file`: `pnpm nx test core -- test/op.spec.ts` Options of the build tool, such as `--output-style=static`, go before `--`. The test runner gets every word after `--`. The words after `--` select spec files inside each task. They do not select tasks: a project with many test tasks, such as `tools`, still runs all of them. For a fast rerun of one or a few spec files, use `test-files-with-node`, not the build tool.
-- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. The `../node_modules` of the sample is the main clone. In a worktree with no `node_modules` folder, give the absolute path of the main clone. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate. When an import of a workspace package fails to resolve its built output, run `node --conditions=@better-effect/source` in place of `node`.
+- `test-files-with-node`: from the project folder, `node <main clone>/node_modules/@rstest/core/bin/rstest.js run <spec files>` Sample: `cd tools && node ../node_modules/@rstest/core/bin/rstest.js run scripts/test/red-scope-plan.spec.ts`. The `../node_modules` of the sample is the main clone. From a folder two levels deep, such as `packages/lint`, the root is `../../node_modules`. In a worktree with no `node_modules` folder, give the absolute path of the main clone. Plain node starts each process many times faster than the pnpm shim. Use it for a rerun of a few spec files, not for a gate. When an import of a workspace package fails to resolve its built output, run `node --conditions=@better-effect/source` in place of `node`.
 - `affected`: `pnpm nx affected -t lint,typecheck,test,e2e,build,size,dist-scan,api-report --base=origin/main` It takes no `-p` or `--projects`: the words go on to the tools of the targets. To run targets in some projects only, use `run-targets`.
 - `plan-base-check`: `NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--issue <n>"` It reads the `Base:` line and the files of the plan on issue <n>, and prints each listed file that changed on main since that sha, with the PR that changed it. It exits 0 when none changed.
 - `repository-gates`: `pnpm nx run-many -t format-check,boundaries,clean-room,changed-lint,pr-size -p tools` The clean-room target must print "0 shared lines".
 - `full-check`: `STUBS=error pnpm check`
 - `no-stubs-check`: `STUBS=error pnpm nx run tools:no-stubs`
-- `changed-lint`: `pnpm nx run tools:changed-lint`
+- `changed-lint`: `pnpm nx run tools:changed-lint` It loads the built packages that the changed files import. In a new worktree, `build-lint-plugin` is not enough: run `build-core` first. When it still fails on a missing `dist` of another package, build that package with `run-target` (#609, 13 Dec: core, wire and cli).
 - `format-check`: `pnpm nx run tools:format-check`
 - `format-files`: `pnpm exec oxfmt <paths>`
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
@@ -30,10 +32,12 @@
 - `red-scope-check-with-plan`: `GITHUB_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=better-effect/effect GITHUB_HEAD_REF=<PR branch> PR_BODY="$(gh pr view <pr> -R better-effect/effect --json body -q .body)" node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>` It sets all four variables in one command. A run that prints `the approved red-files list was not read` missed one of them: run it again.
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed`
 - `clean-room-check`: `pnpm nx run tools:clean-room`
+- `vocabulary-check`: `pnpm nx run-many -t vocabulary -p tools --output-style=static` The same command as the `Vocabulary check` step of CI. It reads the names of the source, the specs and the docs against `tools/scripts/vocabulary.json` and `tools/scripts/vocabulary-allow.json`.
 - `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
 - `api-map`: `pnpm nx run tools:api-map`
 - `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".
-- `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` Give `--package` once for each package. The target builds `core` first.
+- `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` The folder is the name of the folder under `packages/`, for example `wire`, not `packages/wire`. Give `--package` once for each package. The target builds `core` first.
+- `doc-samples-check`: `pnpm nx run tools:doc-samples --output-style=static` The same check as the `doc-samples` gate of CI. It type-checks and runs every TypeScript sample of `packages/*/docs/*.md` and `docs/recipes/**/*.md`. The target builds the packages first.
 - `doc-pages-check`: `pnpm nx run tools:doc-pages --output-style=static -- --check --package <folder>` It prints "doc-pages: 0 problems".
 - `api-report-write`: `pnpm nx run <project>:api-report-write` It writes the API report of one package.
 - `kit-reexports`: `node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write` It writes `packages/kit/src/<package>.ts` from the exports of each package. With `--check` in place of `--write`, it prints each stale file and exits 1.
@@ -44,7 +48,7 @@
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
 - When a pre-push hook fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Do not skip the hook.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
-- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static` It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
+- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
 - `view-package`: `npm view <package>`
 
 </actions>

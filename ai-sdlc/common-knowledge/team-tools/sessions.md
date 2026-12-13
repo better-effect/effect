@@ -6,6 +6,8 @@
 - Start sessions with full access.
 - Check which models answer: <action>sessions:list-models</action>.
 - Turn a scheduled task on or off: <action>sessions:switch-scheduled-task</action>. Never change its prompt.
+- List the slots and the runs of each: <action>sessions:list-slots</action>.
+- Stop a stuck run: <action>sessions:stop-run</action>. Start the run of a slot now: <action>sessions:run-now</action>.
 - Before a fresh wake, check that the session runs no turn and no background task.
 
 <setup>
