@@ -6,6 +6,7 @@ import {
   FAILURE_NAME_IDS,
   fixOf,
   membersOf,
+  TYPE_CHECKED_TIERS,
   registeredNames,
   textsOf,
   whatOf,
@@ -188,7 +189,7 @@ describe('catalogue H7 texts', () => {
     expect(registeredNames).toContain('no-renamed-api');
   });
 
-  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and typed', () => {
+  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers', () => {
     const row = rowOf('no-retry-if');
     expect(row).toMatchObject({
       status: 'built',
@@ -197,7 +198,13 @@ describe('catalogue H7 texts', () => {
       needs: 'types',
       fix: 'fix',
       engine: 'L2',
-      presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+      presets: [
+        'recommended',
+        'strict',
+        'migrate-from-effect',
+        'recommended-type-checked',
+        'strict-type-checked',
+      ],
       docRow: 'lint-and-tooling-plan §3.1 #21',
       goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     });
@@ -206,7 +213,7 @@ describe('catalogue H7 texts', () => {
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
     ]);
-    for (const preset of ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const) {
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect', ...TYPE_CHECKED_TIERS]) {
       expect(membersOf(preset)).toContain('no-retry-if');
     }
     expect(registeredNames).toContain('no-retry-if');
@@ -343,6 +350,11 @@ describe('no-wildcard-module-syntax row', () => {
     expect(presets['migrate-from-effect']['@better-effect/no-wildcard-module-syntax']).toBe(
       'error',
     );
-    expect(presets.typed['@better-effect/no-wildcard-module-syntax']).toBeUndefined();
+    expect(
+      presets['recommended-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
+    expect(
+      presets['strict-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
   });
 });

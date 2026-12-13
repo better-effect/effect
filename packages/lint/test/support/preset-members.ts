@@ -27,6 +27,8 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-instant-network-retry',
   'no-leaked-secret',
   'no-manual-release',
+  'no-mixed-breakers',
+  'no-mixed-rate-limiters',
   'no-nested-run',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
@@ -132,6 +134,13 @@ export const TYPES_ROWS: readonly string[] = [
   'no-undeclared-use',
   'no-unmapped-failure',
   'no-untyped-failure',
+];
+
+export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-undeclared-use',
+  'no-unmapped-failure',
 ];
 
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
