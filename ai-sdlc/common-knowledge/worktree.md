@@ -1,6 +1,7 @@
 # Worktree
 
 - Never work in the main checkout.
+- The name of the worktree of a claim is `<state of your claim>-<n>`, for example `red-review-685`, also when a worktree of an earlier state of the issue exists. When the name is taken, add `-2`, then `-3`.
 - Make your worktree inside the main clone, under its `.worktrees/` directory. If this session is already in a linked worktree, use the original clone's `.worktrees/` directory: <action>vcs:add-worktree</action>.
 - A branch `issue-<n>` exists only on the remote: make the worktree on it with <action>vcs:add-worktree</action>. The action makes the local branch from the remote one.
 - Read the process files (`AGENTS.md`, `ai-sdlc/`) in the main checkout on main, not in your worktree. An old branch can lack them or hold an old copy.
@@ -10,7 +11,7 @@
 - A local branch `issue-<n>` is behind the remote one and holds no commit of its own: make the worktree on it with <action>vcs:add-worktree</action>, then fast-forward it in the worktree with <action>vcs:fast-forward</action>.
 - A branch `issue-<n>` that holds no commit of its own and sits on an older main: fast-forward it to main in the worktree with <action>vcs:fast-forward</action>, with the branch `main`.
 - A local branch `issue-<n>` exists, the remote branch does not, and the local branch holds no commit that is not on main: make the worktree on it with <action>vcs:add-worktree</action>, then fast-forward it to main with <action>vcs:fast-forward</action>, with the branch `main`.
-- A worktree for the item already exists under `.worktrees/`. When a process runs in it, another run is alive: see `ai-sdlc/common-knowledge/claiming/claiming-work.md`. Otherwise an earlier run left it. When that run was yours and its claim is still yours, continue in it. Else do not use its uncommitted edits and do not remove it: make your own worktree with the name and the suffix `-2`, from the remote branch.
+- A worktree for the item already exists under `.worktrees/`. When a process runs in it, another run is alive: see `ai-sdlc/common-knowledge/claiming/claiming-work.md`. Otherwise an earlier run left it. When that run was yours and its claim is still yours, continue in it. Else do not use its uncommitted edits and do not remove it: make your own worktree with your own name and the suffix `-2`, from the remote branch.
 - A new worktree has no `node_modules` and no build. Before the first test, commit or gate in it, set it up as step 2 of `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md` says: <action>build:install</action>, <action>build:build-lint-plugin</action>, <action>build:sync-website</action>.
 - Before the first push from a worktree, install the hooks with <action>build:install-hooks</action>.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
