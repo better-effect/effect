@@ -131,24 +131,6 @@
       }
     },
     {
-      "files": [
-        "packages/cli/src/bench/runtime.ts",
-        "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/polish.ts",
-        "packages/cli/src/polish/launchers.ts",
-        "packages/cli/src/worktree.ts",
-        "packages/core/src/resource.ts",
-        "packages/lint/src/catalogue.ts",
-        "packages/lint/src/catalogue/rows.ts",
-        "packages/lint/src/presets.ts",
-        "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts"
-      ],
-      "rules": {
-        "@better-effect/no-generic-error": "off"
-      }
-    },
-    {
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
