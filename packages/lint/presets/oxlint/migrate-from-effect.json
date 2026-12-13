@@ -72,6 +72,7 @@
     "@better-effect/unwrap-at-edges": "error",
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
+    "@better-effect/no-traced-single-op": "error",
     "@better-effect/no-unused-deps": "error",
     "no-empty": [
       "error",
