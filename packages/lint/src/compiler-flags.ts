@@ -1,14 +1,7 @@
 import { notImplemented } from '@better-effect/kernel';
 import { CATALOGUE } from './catalogue.ts';
-import type { CatalogueRow } from './catalogue.ts';
+import type { CatalogueRow, CompilerFlag } from './catalogue.ts';
 import type { FlatConfigEntry } from './presets.ts';
-
-export type CompilerFlag = 'strictNullChecks' | 'isolatedDeclarations';
-
-export interface CompilerFlagNeed {
-  readonly flag: CompilerFlag;
-  readonly value: boolean;
-}
 
 export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
 

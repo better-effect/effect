@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
+import { SRC } from '../src/catalogue/globs.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
-import type { CompilerFlag, CompilerFlagNeed, LeftOutRule } from '../src/compiler-flags.ts';
+import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';
 import type { FlatConfigEntry, PresetRules, RuleEntry } from '../src/presets.ts';
 
@@ -182,15 +183,17 @@ describe('compiler flag filter', () => {
     expect(withRequires.map((candidate) => candidate.id)).toEqual(['explicit-return-type']);
   });
 
-  it('[RQ-10] presets.strict and the root gate of the row hold explicit-return-type at error; recommended, migrate-from-effect and the type-checked tiers do not', () => {
+  it("[RQ-10] presets.strict holds explicit-return-type at error, presets.adopt at warn, configs.strict and configs['strict-type-checked'] carry it, and recommended, recommended-type-checked, strict-type-checked (rows map) and migrate-from-effect do not hold it", () => {
     expect(presets.strict[RETURN_TYPE]).toBe('error');
-    const root = rowOf('explicit-return-type')?.internal.find((setting) => setting.gate === 'root');
-    expect(root?.level).toBe('error');
+    expect(presets.adopt[RETURN_TYPE]).toBe('warn');
+    for (const name of ['strict', 'strict-type-checked']) {
+      expect(ruleKeys(tierMap[name] ?? []), name).toContain(RETURN_TYPE);
+    }
     for (const name of [
       'recommended',
-      'migrate-from-effect',
       'recommended-type-checked',
       'strict-type-checked',
+      'migrate-from-effect',
     ]) {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(RETURN_TYPE);
     }
@@ -215,5 +218,16 @@ describe('compiler flag filter', () => {
       entries: [],
       leftOut: [],
     });
+  });
+
+  it('[RQ-13] the row internal settings keep the root error on source files (DL-379)', () => {
+    const settings = rowOf('explicit-return-type')?.internal ?? [];
+    const onSource = settings.find(
+      (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
+    );
+    expect(onSource?.level).toBe('error');
+    expect(settings.some((setting) => setting.gate === 'root' && setting.level === 'off')).toBe(
+      true,
+    );
   });
 });

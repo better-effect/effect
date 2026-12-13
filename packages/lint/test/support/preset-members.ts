@@ -83,6 +83,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
