@@ -9,7 +9,7 @@ import { rootBlocks } from '../src/repo/repo-configs.ts';
 import type { HostBlock } from '../src/repo/rule-blocks.ts';
 import { uncovered } from './support/root-coverage.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const OXLINTRC = '.oxlintrc.json';
 const REGENERATE = 'pnpm --filter @better-effect/lint gen:repo-config';
 const PLUGIN_PREFIX = '@better-effect';
