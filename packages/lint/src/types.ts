@@ -54,6 +54,8 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
   | 'no-manual-release'
+  | 'no-mixed-breakers'
+  | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
