@@ -58,6 +58,23 @@ describe('catalogue rows', () => {
     }
   });
 
+  it('[TS-25] the no-traced-single-op row holds the fields and the message pair of row 61', () => {
+    const row = rowOf('no-traced-single-op');
+    expect(row).toMatchObject({
+      id: 'no-traced-single-op',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'fix',
+      engine: 'L1',
+      docRow: 'lint-and-tooling-plan §3.2d #61',
+      status: 'built',
+    });
+    expect(row?.messages['tracedSingleOp']).toStrictEqual({
+      what: '`withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice',
+      fix: 'remove `withSpan`; the op name already gives you a span',
+    });
+  });
+
   it('[catalogue] has a row for each of the 54 plan ids, the router rules and the flagged rules', () => {
     expect(PLAN_IDS).toHaveLength(54);
     for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...H7_IDS]) {
