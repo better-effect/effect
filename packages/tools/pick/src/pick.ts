@@ -1,5 +1,6 @@
 import { causeOf } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { isCategoryStage } from './categories.ts';
 import { choose, DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
 import { DEFAULT_REPOSITORY, loadBoard, trackerDetails } from './tracker.ts';
@@ -11,7 +12,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state|state:category,…>] [--limit <n>] [--repo <owner/name>]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -68,7 +69,9 @@ function flagsOf(args: readonly string[]): Flags | undefined {
 }
 
 function validStates(states: readonly string[]): boolean {
-  return states.every((state) => WORK_STATES.includes(state) || state === 'decide');
+  return states.every(
+    (state) => WORK_STATES.includes(state) || state === 'decide' || isCategoryStage(state),
+  );
 }
 
 function limitOf(values: Flags): number | undefined {
