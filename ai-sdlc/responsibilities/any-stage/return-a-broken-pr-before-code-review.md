@@ -23,7 +23,7 @@
 
 <then>
 
-- Next state: plan or red. In plan, the planner fixes it in place.
+- Next state: plan or red. In plan, the planner amends the plan in place (`ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`).
 - Go back to your task.
 
 </then>
