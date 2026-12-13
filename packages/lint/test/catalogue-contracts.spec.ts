@@ -114,7 +114,7 @@ describe('catalogue H7 texts', () => {
       expect(message.what.length).toBeGreaterThan(0);
       expect(message.fix.length).toBeGreaterThan(0);
     }
-    expect(presets['migrate-from-effect']['migrate-cli']).toBe('error');
+    expect(presets['migrate-from-effect']['@better-effect/migrate-cli']).toBe('error');
     expect(lookup('Command', 'make')).toMatchObject({
       rule: 'migrate-cli',
       fix: 'auto',
