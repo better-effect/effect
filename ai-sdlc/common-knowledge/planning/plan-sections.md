@@ -1,8 +1,12 @@
 # The sections of a plan
 
+- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>.
 - Acceptance criteria: Given, When, Then. One spec case can test each one.
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
+- Readers: the files that read a changed file: importers, specs that name its exports, project and compiler config entries, generated files. Each one is in the file list, or one line says why it stays green.
+- Hostile input: for each read of an object that a caller passes, what happens with a proxy, a getter that throws, and a value that changes between two reads (PC-053).
+- Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.
 - Always name the rows ST-21, ST-22, ST-46, EA-01 and PC-121.
 - A deviation states its reason and its end condition.
@@ -15,5 +19,6 @@
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/vcs.md`
 
 </setup>

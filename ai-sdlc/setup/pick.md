@@ -6,6 +6,6 @@
 
 <actions>
 
-- `next`: `NX_DAEMON=false pnpm nx run tools-pick:run --output-style=static --args="--worker <agent id> --model <model id>"` It prints at most 5 lines, best first: `#<n> <state> <priority> <pr> <title>`. One line says when no item is free. `NX_DAEMON=false` stops a stale Nx daemon of a removed worktree from failing the run. To take only some states, add `--states <state>,<state>`. The states are `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review` and `merge`.
+- `next`: `NX_DAEMON=false pnpm nx run tools-pick:run --output-style=static --args="--worker <agent id> --model <model id>"` It prints at most 5 lines, best first: `#<n> <state> <priority> <pr> <title>`. One line says when no item is free. `NX_DAEMON=false` stops a stale Nx daemon of a removed worktree from failing the run. To take only some states, do not use the Nx form: Nx splits the comma, and the tool prints its usage line and fails. Run the tool with node: `node packages/tools/pick/src/main.ts --worker <agent id> --model <model id> --states <state>,<state>`. It needs the built kernel; run `next` once before in a new worktree. The states are `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review` and `merge`.
 
 </actions>

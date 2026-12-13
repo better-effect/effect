@@ -8,7 +8,7 @@
 
 <do>
 
-- Merge the main branch into your work branch.
+- Merge the main branch into your work branch. When an earlier run of yours left a merge in progress in your worktree, continue that merge: compare each file with both sides before you accept it.
 - Resolve the conflict.
 - Run the preflight. Push.
 

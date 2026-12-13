@@ -1,6 +1,10 @@
 # Stubs
 
+- The RED commit is the backbone of the change: the whole API surface with its final types, the stubs and the failing tests. It passes the type check. The logic comes in GREEN.
 - A stub: `return notImplemented();`.
 - A stub with parameters: a constant with the final type, set to `notImplemented`.
+- A tool can call a stub when it loads, before a test runs. For example, oxlint calls `createOnce` of each registered lint rule when it loads the plugin. Such a stub must not throw at load: return the visitors, and call `notImplemented()` inside them.
+- The commit hook lints each spec. A spec import that does not resolve fails it, also when the plan says "no stub". Add the stub in a file that the test-scope check allows. When it refuses the file, report a plan gap.
+- A changed signature of a function that has callers: a stub constant with the new type. The callers fail the type check at RED. The plan names each caller that fails, and GREEN fixes them. Do not make a change of only the declaration: `noUnusedParameters` refuses it.
 - The import: `import { notImplemented } from '@better-effect/kernel'`.
 - A project that imports the kernel declares it in its package manifest, as a runtime dependency when `src` imports it. When that line is missing, the plan lists the manifest and the lockfile in its `red-files` block.
