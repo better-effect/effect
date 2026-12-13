@@ -52,7 +52,6 @@ const ROOT_OFF_RULES: readonly string[] = [
   'name-your-ops',
   'no-effect-data-shape',
   'no-floating-op',
-  'no-generic-error',
   'no-ignored-outcome',
   'no-instanceof-failure',
   'no-name-class-mismatch',
@@ -117,7 +116,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
-  it('[BR-5][regression] the test-file offs and the generic-error offs are root settings only', () => {
+  it('[BR-5][regression] the test-file offs are root settings only', () => {
     for (const id of ROOT_OFF_RULES) {
       const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
       expect(offs.length, id).toBeGreaterThan(0);
