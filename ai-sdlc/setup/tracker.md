@@ -4,6 +4,7 @@
 - `R` is `better-effect/effect`. No action sets it. Run `export R=better-effect/effect` in your shell before the first action.
 - Could be used in its place: the tracker tools of the session tool (`list_issues`, `read_issue`, `comment_on_issue`, `pull_request_read`). They can refuse with "credential does not grant the issues capability". Then use the `gh` actions. They are no way around a rate limit of `gh`.
 - `gh` can lose its keyring token for minutes. Then it calls as an anonymous client and fails with `API rate limit exceeded for <IP>` or HTTP 403, while <action>tracker:read-rate-limit</action> shows requests left. Run <action>tracker:export-token</action> once in your shell; the token then comes from the environment, and later actions and the tools that they start use it. Never print or post the token.
+- A network error of `gh` (`dial tcp … operation timed out`, `connection reset`, `TLS handshake timeout`) is not a refusal. Run the same call again once. When it fails again, wait one minute and try a last time; then end the run with a trace line.
 
 <actions>
 
