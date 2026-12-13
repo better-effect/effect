@@ -1,5 +1,7 @@
 # Route: in green, by the newest marker
 
+Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
+
 <switch>
 
 - When it is "conflict": read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.

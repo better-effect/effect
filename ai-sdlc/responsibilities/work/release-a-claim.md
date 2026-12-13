@@ -3,7 +3,8 @@
 <when>
 
 - Your work on the item ended, or you are blocked.
-- The next step of the item waits on someone else: a review, an answer of a person, or a merge. The reason is `waiting`.
+- You handed the item to the next stage with its ready marker (`PLAN READY`, `RED READY`, `GREEN READY`) or a verdict. The reason is `handoff`.
+- The next step of the item waits on an answer of a person or on a merge, and you posted no ready marker or verdict. The reason is `waiting`.
 
 </when>
 

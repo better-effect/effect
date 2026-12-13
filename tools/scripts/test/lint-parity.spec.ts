@@ -242,8 +242,7 @@ describe('[lint-host-parity] compareHosts', () => {
     );
     expect(typedOnly.absentIn).toContain('oxlint');
     expect(typedOnly.note.length).toBeGreaterThan(0);
-    expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
-    for (const entry of hostSpecificIds) expect(entry.note.length).toBeGreaterThan(0);
+    expect(hostSpecificIds).toStrictEqual([]);
     const typedRule = '@better-effect/typed-demo';
     const typed = sample(typedRule, 2);
     const report = compareHosts({

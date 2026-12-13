@@ -1,6 +1,6 @@
 # The sections of a plan
 
-- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>.
+- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>. Write the line as `Base: <sha>`, or `**Base:** <sha>`: the sha comes right after the colon. The plan-base check reads only this form. `Base: origin/main <sha>` gives "no Base line".
 - Acceptance criteria: Given, When, Then. One spec case can test each one.
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
@@ -12,7 +12,7 @@
 - Always name the rows ST-21 (Issues: one issue, one concern, one PR), ST-22 (Conventional Commits), ST-46 (Banned languages and frameworks: clean room), EA-01 (order of precedence) and PC-121 (meaningful names). `docs/architecture/arc42/G0.md` gives the ST rows and EA-01; `docs/architecture/arc42/G8-platform-conventions.md` gives the EA and PC rows.
 - A deviation states its reason and its end condition.
 - Code review: the riskiest part of this issue.
-- Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. The body names the spec and decision ids. The tracker shows the issues that this one blocks.
+- Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. List only an issue whose merge this plan needs, for example for a file or an export. An open dependency also holds back the plan review. A soft order, such as a sibling issue that is better done first, goes in the Caveats. The body names the spec and decision ids. The tracker shows the issues that this one blocks.
 - A system change: the gate that its tests break.
 - Name a process rule by its file under `ai-sdlc/`. Old ids, such as a row of the process PR, a section of `AGENTS.md` or `docs/process.md`, no longer lead anywhere.
 - A finished plan has no template placeholder left.
