@@ -327,7 +327,7 @@ const invalid: readonly InvalidCase[] = [
     '43',
     'min after .optional names every kind',
     lines("import { z } from 'zod/mini';", 'export const name = z.string().optional().min(1);'),
-    [method('min', MIN_UNKNOWN)],
+    [method('optional', OPTIONAL), method('min', MIN_UNKNOWN)],
   ),
   reported(
     '44',
