@@ -181,6 +181,8 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
   'transient-flag': 'D1 DL-169',
+  'no-zod-classic-in-mini': 'lint-and-tooling-plan §3.2e #66',
+  'prefer-zod-mini': 'D1 DL-104 and DL-150',
 };
 
 export function textsOf(id: string): readonly string[] {

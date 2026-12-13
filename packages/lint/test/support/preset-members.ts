@@ -58,7 +58,11 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
+  'no-zod-classic-in-mini',
+  'prefer-zod-mini',
 ];
+
+export const RECOMMENDED_NOT_MIGRATE: readonly string[] = ['prefer-zod-mini'];
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'loop-checks-signal',
@@ -80,6 +84,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-unfiltered-retry',
   'no-unused-deps',
   'no-use-in-stream-callback',
+  'prefer-zod-mini',
 ];
 
 export const STRICT_EXTRA: readonly string[] = [

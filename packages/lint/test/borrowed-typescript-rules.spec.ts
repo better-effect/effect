@@ -7,7 +7,14 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
+import {
+  PLUGIN_PREFIX,
+  borrowed,
+  configs,
+  plugin,
+  presets,
+  renderOxlintPreset,
+} from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { effectiveRules } from './support/effective-rules.ts';
@@ -40,9 +47,10 @@ const TYPED_ERROR_RULES = {
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
 const OXLINT_PRESETS = [
-  ['recommended', 58],
-  ['migrate-from-effect', 72],
+  ['recommended', 60],
+  ['migrate-from-effect', 73],
 ] as const;
+const PREFER_ZOD_MINI_ID = `${PLUGIN_PREFIX}/prefer-zod-mini`;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
 const STRING_RUN = { 'no-eval': 'error', 'no-new-func': 'error' } as const;
@@ -62,6 +70,17 @@ const CORE_BORROWED: Readonly<
   strict: { 'no-empty': EMPTY_CATCH, ...STRING_RUN, ...FINALLY_RULES, ...PROMISE_RUN },
   'migrate-from-effect': { 'no-empty': EMPTY_CATCH },
 };
+
+function firstEntryRules(name: (typeof USER_PRESETS)[number]): Record<string, RuleEntry> {
+  const overlay: Record<string, RuleEntry> = {};
+  if (name !== 'migrate-from-effect') {
+    overlay[PREFER_ZOD_MINI_ID] = [
+      name === 'recommended' ? 'warn' : 'error',
+      { validator: 'zod/mini' },
+    ];
+  }
+  return { ...presets[name], ...CORE_BORROWED[name], ...overlay };
+}
 
 const TYPE_ONLY = "import { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
 const TYPED = "import type { Foo } from './b.ts';\nexport const x: Foo = 1;\n";
@@ -214,7 +233,7 @@ describe('DL-166 generated presets', () => {
       const entries = flatEntries(name);
       expect(entries[0]?.files, name).toBeUndefined();
       expect(entries, name).toHaveLength(2);
-      expect(entries[0]?.rules, name).toStrictEqual({ ...presets[name], ...CORE_BORROWED[name] });
+      expect(entries[0]?.rules, name).toStrictEqual(firstEntryRules(name));
       const second = entries[1];
       expect(second?.name, name).toBe(`@better-effect/${name}/typescript`);
       expect(second?.files, name).toStrictEqual(TYPESCRIPT_FILES);

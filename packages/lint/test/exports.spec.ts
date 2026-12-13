@@ -54,7 +54,9 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<RuleName, true>> = {
+const ZOD_RULE_IDS = ['no-zod-classic-in-mini', 'prefer-zod-mini'] as const;
+
+const REGISTERED: Readonly<Record<Exclude<RuleName, (typeof ZOD_RULE_IDS)[number]>, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
@@ -214,7 +216,9 @@ describe('lint public entry', () => {
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(
+      [...Object.keys(REGISTERED), ...ZOD_RULE_IDS].toSorted(),
+    );
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {

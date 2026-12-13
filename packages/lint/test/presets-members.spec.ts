@@ -1,12 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
-import { presets } from '../src/presets.ts';
+import { configs, presets } from '../src/presets.ts';
 import {
   BACKLOG_IDS,
   INTERNAL_EXTRA,
   MIGRATE_EXTRA,
   RECOMMENDED_IDS,
+  RECOMMENDED_NOT_MIGRATE,
   RECOMMENDED_WARN,
   STRICT_EXTRA,
   TYPES_ROWS,
@@ -16,8 +17,8 @@ import {
 import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (56) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(56);
+  it('[presets] recommended holds exactly the listed rules (58) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(58);
     expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -28,16 +29,19 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
 
   it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(63);
+    expect(Object.keys(presets.strict)).toHaveLength(65);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
   it('[presets] migrate-from-effect holds recommended plus race-semantics, no-effect-import and the 16 migrate rules', () => {
     expect(MIGRATE_EXTRA).toHaveLength(18);
     expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
-      sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
+      sorted([
+        ...RECOMMENDED_IDS.filter((id) => !RECOMMENDED_NOT_MIGRATE.includes(id)),
+        ...MIGRATE_EXTRA,
+      ]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(74);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(75);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
       new Set(['error']),
     );
@@ -123,6 +127,18 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     for (const name of PRESET_NAMES) {
       expect(Object.keys(presets[name]), name).not.toContain(fullId('explicit-return-type'));
     }
+  });
+
+  it('[PZM-20] recommended warns prefer-zod-mini with the mini option in the flat configs', () => {
+    expect(presets.recommended[fullId('prefer-zod-mini')]).toBe('warn');
+    expect(configs.recommended[0]?.rules[fullId('prefer-zod-mini')]).toStrictEqual([
+      'warn',
+      { validator: 'zod/mini' },
+    ]);
+    expect(configs.strict[0]?.rules[fullId('prefer-zod-mini')]).toStrictEqual([
+      'error',
+      { validator: 'zod/mini' },
+    ]);
   });
 
   it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
