@@ -10,6 +10,8 @@
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
 - `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
+- `build-core`: `pnpm nx run-many -t build -p core` A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module (#677, 13 Dec).
+- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error (#3168, 13 Dec).
 - `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>` It takes one project. `pnpm nx test a b c` runs `a:test` and gives the other words to the test runner as filters.
 - `build-projects`: `pnpm nx run-many -t build -p <project>,<project>` It builds several projects. `pnpm nx build <a> <b>` is wrong: the build tool gets `<b>` as an argument and refuses it.
