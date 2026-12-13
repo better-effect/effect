@@ -37,6 +37,7 @@
 - `api-map`: `pnpm nx run tools:api-map`
 - `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".
 - `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` The folder is the name of the folder under `packages/`, for example `wire`, not `packages/wire`. Give `--package` once for each package. The target builds `core` first.
+- `doc-samples-check`: `pnpm nx run tools:doc-samples --output-style=static` The same check as the `doc-samples` gate of CI. It type-checks and runs every TypeScript sample of `packages/*/docs/*.md` and `docs/recipes/**/*.md`. The target builds the packages first.
 - `doc-pages-check`: `pnpm nx run tools:doc-pages --output-style=static -- --check --package <folder>` It prints "doc-pages: 0 problems".
 - `api-report-write`: `pnpm nx run <project>:api-report-write` It writes the API report of one package.
 - `kit-reexports`: `node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write` It writes `packages/kit/src/<package>.ts` from the exports of each package. With `--check` in place of `--write`, it prints each stale file and exits 1.
