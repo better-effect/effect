@@ -99,7 +99,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-leaky-failure-body',
   'no-ambient-deps',
   'no-orphan-promise',
-  'require-abandon-after',
+  'bound-hard-deadlines',
   'no-manual-release',
   'no-floating-spawn',
   'no-detached-work',
