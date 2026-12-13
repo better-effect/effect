@@ -4,6 +4,7 @@
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
+- When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 - Otherwise: read `ai-sdlc/routes/in-red-by-kind-of-plan.md`.
 
 </switch>
