@@ -3,6 +3,7 @@
 <when>
 
 - Your work on the item ended, or you are blocked.
+- The next step of the item waits on someone else: a review, an answer of a person, or a merge. The reason is `waiting`.
 
 </when>
 
@@ -18,7 +19,8 @@
 <do-not>
 
 - Do not delete the work branch.
-- Do not release a claim only because your run ends. Keep the claim. The next run of your slot continues the item.
+- Do not release a claim only because your run ends while the next step is yours. Keep the claim. The next run of your slot continues the item.
+- Do not keep a claim to wait for someone else. A beat with no work on the item is no work.
 - When the newest marker is another worker's live claim, delete only your own claim ref and post no released marker; see `ai-sdlc/common-knowledge/claiming/claiming-work.md`.
 
 </do-not>

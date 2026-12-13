@@ -8,8 +8,7 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
   - Item: The process labels. The current list, with their meaning, is in `docs/process.md`, section "States and transitions" (Q110 migration: #814)
   - State: created 1 Dec 2026
 - **S-8**
-  - Item: The team pages the supervisor keeps current: owner queue #730, supervisor log #731 (`kind:tracking`). The old status issue #534 closes with the Q110 migration.
-  - State: #534 created 1 Dec 2026; #730, #731 on 2 Dec 2026
+  - Item: The team pages are found by label: the question queue (`kind:question-queue`) and the sweep log (`kind:sweep-log`). Each rotates at 2000 comments.
 - **S-9**
   - Item: Gate input `ai-plans/rows` tracked in git
   - State: merged in #533
