@@ -30,6 +30,7 @@
 - `list-new-traces`: `gh api --paginate "repos/$R/issues/comments?since=<UTC time>&per_page=100" --jq '.[] | select(.created_at > "<UTC time>" and (.body | startswith("TRACE"))) | "\(.html_url)\n\(.body)"'` It covers the comments of issues and of PRs. `since` filters on the time of the last edit, so the `created_at` filter is necessary.
 - `list-recent-markers`: `gh api "repos/$R/issues/comments?since=<UTC time>&per_page=100" --paginate --jq '.[] | select(.body|startswith("<MARKER WORD>")) | {issue: .issue_url, url: .html_url, created_at, body}'`
 - `list-polish-issues`: `gh issue list -R $R --state all --label kind:process-polish --limit 5 --json number,state,updatedAt`
+- `search-open-issues`: `gh issue list -R $R --state open --search "<words> in:title,body" --limit 20 --json number,title,labels` It finds the open issue that tracks a failure, by a test case or a file name.
 - `list-model-decisions`: `gh issue list -R $R --state all --label decided-by:models --search "<words>" --limit 50 --json number,title,state,labels`
 - `list-comment-authors`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | "\(.html_url) \(.author_association) \(.body | split("\n")[0])"'`
 - `list-comment-authors-graphql`: `gh issue view <n> -R $R --json comments --jq '.comments[] | "\(.url) \(.createdAt) \(.author.login) \(.body | split("\n")[0])"'` It reads every comment of issue <n> through GraphQL. Use it when the REST form is refused with HTTP 403.
