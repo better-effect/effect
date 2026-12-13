@@ -220,7 +220,7 @@ describe('compiler flag filter', () => {
     });
   });
 
-  it('[RQ-13] the row internal settings keep the root error on source files (DL-379)', () => {
+  it('[RQ-13] [regression] the row internal settings keep the root error on source files (DL-379)', () => {
     const settings = rowOf('explicit-return-type')?.internal ?? [];
     const onSource = settings.find(
       (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),

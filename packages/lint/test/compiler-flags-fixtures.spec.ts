@@ -56,7 +56,7 @@ describe('compiler flag filter on tsconfig fixtures', () => {
     expect(findingsFor('isolated-declarations-missing.tsconfig.json')).toHaveLength(1);
   });
 
-  it('[RQ-17] an invalid tsconfig (not JSON) makes the helper throw a message that names the file', () => {
+  it('[RQ-17] [regression] an invalid tsconfig (not JSON) makes the helper throw a message that names the file', () => {
     const folder = mkdtempSync(path.join(tmpdir(), 'compiler-flags-'));
     const file = path.join(folder, 'broken.tsconfig.json');
     writeFileSync(file, '{ "compilerOptions": ');
