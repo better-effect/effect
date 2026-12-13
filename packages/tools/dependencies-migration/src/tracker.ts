@@ -61,25 +61,52 @@ export function issueId(repository: string, issue: number): Step<string> {
   return out.kind === 'ok' ? ok(out.value.trim()) : out;
 }
 
-export function addLink(repository: string, link: Link, id: string): Step<string> {
+function postLink(repository: string, link: Link, id: string): Step<string> {
+  return gh([
+    'api',
+    '-X',
+    'POST',
+    `repos/${repository}/issues/${String(link.issue)}/dependencies/blocked_by`,
+    '-F',
+    `issue_id=${id}`,
+    '--jq',
+    '.number',
+  ]);
+}
+
+export interface Tracker {
+  readonly openIssues: (repository: string) => Step<readonly OpenIssue[]>;
+  readonly existingBlockers: (repository: string, issue: number) => ReadonlySet<number>;
+  readonly issueId: (repository: string, issue: number) => Step<string>;
+  readonly post: (repository: string, link: Link, id: string) => Step<string>;
+  readonly pause: (seconds: number) => void;
+}
+
+export const TRACKER: Tracker = Object.freeze({
+  openIssues,
+  existingBlockers,
+  issueId,
+  post: postLink,
+  pause: (seconds: number) => {
+    pause(seconds);
+  },
+});
+
+export function addLink(
+  tracker: Tracker,
+  repository: string,
+  link: Link,
+  id: string,
+): Step<string> {
   let last: Step<string> = err(new PickError({ message: 'not tried' }));
   for (let attempt = 0; attempt < POST_TRIES; attempt += 1) {
-    last = gh([
-      'api',
-      '-X',
-      'POST',
-      `repos/${repository}/issues/${String(link.issue)}/dependencies/blocked_by`,
-      '-F',
-      `issue_id=${id}`,
-      '--jq',
-      '.number',
-    ]);
+    last = tracker.post(repository, link, id);
     if (last.kind === 'ok') {
-      pause(POST_WAIT);
+      tracker.pause(POST_WAIT);
       return last;
     }
     if (!errorMessage(causeOf(last)).includes(RATE_LIMIT_TEXT)) return last;
-    pause(RATE_LIMIT_WAIT);
+    tracker.pause(RATE_LIMIT_WAIT);
   }
   return last;
 }

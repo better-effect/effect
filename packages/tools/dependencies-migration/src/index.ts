@@ -24,4 +24,6 @@ export {
   POST_WAIT,
   RATE_LIMIT_TEXT,
   RATE_LIMIT_WAIT,
+  TRACKER,
 } from './tracker.ts';
+export type { Tracker } from './tracker.ts';

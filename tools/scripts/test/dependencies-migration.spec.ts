@@ -1,12 +1,48 @@
 import { describe, expect, it } from '@rstest/core';
+import { err, ok } from '@better-effect/kernel';
+import { PickError } from '../../../packages/tools/pick/src/index.ts';
 import {
   dependsOn,
+  EXIT_PASS,
   EXIT_USAGE,
+  POST_WAIT,
+  RATE_LIMIT_WAIT,
   parseOptions,
   planLinks,
   run,
   USAGE,
 } from '../../../packages/tools/dependencies-migration/src/index.ts';
+import type { Link, Tracker } from '../../../packages/tools/dependencies-migration/src/index.ts';
+
+interface Fake {
+  readonly tracker: Tracker;
+  readonly posts: Link[];
+  readonly pauses: number[];
+}
+
+function fake(failures: readonly string[] = []): Fake {
+  const posts: Link[] = [];
+  const pauses: number[] = [];
+  const left = [...failures];
+  const tracker: Tracker = {
+    openIssues: () =>
+      ok([
+        { number: 1, body: '**Depends on:** #2, #3' },
+        { number: 4, body: 'No dependencies here.' },
+      ]),
+    existingBlockers: (_repository, issue) => new Set(issue === 1 ? [3] : []),
+    issueId: (_repository, issue) => ok(`id-${String(issue)}`),
+    post: (_repository, link) => {
+      posts.push(link);
+      const failure = left.shift();
+      return failure === undefined ? ok('') : err(new PickError({ message: failure }));
+    },
+    pause: (seconds) => {
+      pauses.push(seconds);
+    },
+  };
+  return { tracker, posts, pauses };
+}
 
 describe('dependencies migration', () => {
   it('[DM-01] reads every issue on a Depends on line up to the next bold label, and ignores the words in prose', () => {
@@ -43,5 +79,37 @@ describe('dependencies migration', () => {
       repository: 'org/repo',
     });
     expect(run(['--force'])).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
+  });
+  it('[DM-04] makes no change on a dry run', () => {
+    const probe = fake();
+    expect(run(['--dry-run'], probe.tracker).code).toBe(EXIT_PASS);
+    expect(probe.posts).toStrictEqual([]);
+    expect(probe.pauses).toStrictEqual([]);
+  });
+
+  it('[DM-05] posts each missing link once, pauses after each post, and edits no issue body', () => {
+    const probe = fake();
+    const outcome = run([], probe.tracker);
+    expect(outcome.code).toBe(EXIT_PASS);
+    expect(probe.posts).toStrictEqual([{ issue: 1, blocker: 2 }]);
+    expect(probe.pauses).toStrictEqual([POST_WAIT]);
+    expect(Object.keys(probe.tracker)).toStrictEqual([
+      'openIssues',
+      'existingBlockers',
+      'issueId',
+      'post',
+      'pause',
+    ]);
+  });
+
+  it('[DM-06] waits on a rate limit and tries again, and stops at once on any other failure', () => {
+    const limited = fake(['secondary rate limit']);
+    expect(run([], limited.tracker).code).toBe(EXIT_PASS);
+    expect(limited.posts).toHaveLength(2);
+    expect(limited.pauses).toStrictEqual([RATE_LIMIT_WAIT, POST_WAIT]);
+    const broken = fake(['HTTP 422']);
+    expect(run([], broken.tracker).code).not.toBe(EXIT_PASS);
+    expect(broken.posts).toHaveLength(1);
+    expect(broken.pauses).toStrictEqual([]);
   });
 });
