@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { airlockSync, NamedError } from '@better-effect/kernel';
+import { airlockSync, NamedError, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -12,6 +12,8 @@ function configError(file: string, problem: string, thrown: unknown): BorderConf
   const detail = errorMessage(thrown);
   return new BorderConfigError({ file, message: `${problem} (${detail})` });
 }
+
+export const listProjectFolders: (dir: string) => readonly string[] = notImplemented;
 
 export function hasEntry(file: string): boolean {
   return existsSync(file);
