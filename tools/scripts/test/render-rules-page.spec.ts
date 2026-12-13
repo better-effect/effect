@@ -235,15 +235,12 @@ describe('render-rules-page text', () => {
         row('plain-rule'),
       ]),
     );
-    const table = tableLinesOf(text);
-    expect(table.some((line) => line.includes('a-kept-rule') && line.includes('#3127'))).toBe(true);
-    expect(table.some((line) => line.includes('z-kept-rule') && line.includes('#3128'))).toBe(true);
-    const first = table.findIndex((line) => line.includes('a-kept-rule'));
-    const last = table.findIndex((line) => line.includes('z-kept-rule'));
-    expect(first < last).toBe(true);
-    expect(table.some((line) => line.includes('plain-rule'))).toBe(false);
-    expect(table.some((line) => line.includes('later-rule'))).toBe(false);
-    expect(table.some((line) => line.includes('foreign-rule'))).toBe(false);
+    expect(tableLinesOf(text)).toEqual([
+      '| Rule | Reason |',
+      '| --- | --- |',
+      '| `a-kept-rule` | findings on main; turns on in #3127 |',
+      '| `z-kept-rule` | findings on main; turns on in #3128 |',
+    ]);
   });
 
   it('[RP-14] [regression] the off-at-root table is absent when no built row is off at the root for the whole repo', () => {
