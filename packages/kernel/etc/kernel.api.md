@@ -167,6 +167,9 @@ export type Handlers<E> = {
 };
 
 // @public (undocumented)
+export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
 // @public (undocumented)
@@ -379,12 +382,17 @@ export interface RunContext {
     // (undocumented)
     readonly random?: () => number;
     // (undocumented)
+    readonly runHook?: RunHook;
+    // (undocumented)
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
     // (undocumented)
     readonly waitUntil?: (work: Work) => void;
 }
+
+// @public (undocumented)
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
