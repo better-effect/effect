@@ -237,6 +237,7 @@
         "{projectRoot}/scripts/test/tools-test-shards*",
         "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/nx-input-coverage.ts",
+        "{projectRoot}/scripts/test/support/pick-board.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],

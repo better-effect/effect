@@ -10,81 +10,18 @@ import {
   USAGE,
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
-import type {
-  Blocker,
-  Board,
-  Comment,
-  Details,
-  Issue,
-  PullRequest,
-  Sources,
-  Worker,
-} from '../../../packages/tools/pick/src/index.ts';
-
-const NOW = Date.parse('2026-12-12T20:00:00Z');
-const FUTURE = '2026-12-12T20:30:00Z';
-const PAST = '2026-12-12T19:00:00Z';
-const LUNA: Worker = {
-  id: 'worker-1',
-  model: 'gpt-6-luna',
-  vendor: 'OpenAI',
-  states: ['plan', 'plan-review', 'red', 'red-review', 'green', 'code-review', 'merge'],
-};
-
-function issue(
-  number: number,
-  labels: readonly string[],
-  createdAt = '2026-12-01',
-  blockedBy = 0,
-  blocking = 0,
-): Issue {
-  return {
-    number,
-    title: `issue ${String(number)}`,
-    labels,
-    createdAt,
-    body: '',
-    blockedBy,
-    blocking,
-  };
-}
-
-function pull(number: number, issueNumber: number, draft = false): PullRequest {
-  return {
-    number,
-    draft,
-    branch: `issue-${String(issueNumber)}`,
-    headSha: `sha-${String(number)}`,
-    body: `Closes #${String(issueNumber)}`,
-  };
-}
-
-function board(
-  issues: readonly Issue[],
-  pulls: readonly PullRequest[] = [],
-  refs: readonly string[] = [],
-): Board {
-  return { issues, pulls, claimRefs: new Set(refs), now: NOW };
-}
-
-function details(
-  comments: ReadonlyMap<number, readonly Comment[]> = new Map(),
-  running: readonly string[] = [],
-  blockers: ReadonlyMap<number, readonly Blocker[]> = new Map(),
-): Details {
-  return {
-    comments: (number) => comments.get(number) ?? [],
-    checksDone: (sha) => !running.includes(sha),
-    blockers: (number) => blockers.get(number) ?? [],
-  };
-}
-
-function said(createdAt: string, body: string): Comment {
-  return { createdAt, body };
-}
-
-const numbers = (picked: readonly { number: number }[]): readonly number[] =>
-  picked.map((item) => item.number);
+import type { Blocker, Issue, Sources, Worker } from '../../../packages/tools/pick/src/index.ts';
+import {
+  board,
+  details,
+  FUTURE,
+  issue,
+  LUNA,
+  numbers,
+  PAST,
+  pull,
+  said,
+} from './support/pick-board.ts';
 
 describe('pick', () => {
   it('[PK-01] lists by priority first, then an issue with an open PR before one without, then the oldest', () => {
