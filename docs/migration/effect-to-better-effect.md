@@ -444,6 +444,7 @@ The built rules of the preset migrate-from-effect.
 | `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the `deps` of the spec | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
 | `no-wildcard-module-syntax` | `{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses<br>`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports | Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`<br>Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'` | error | recommended, strict, migrate-from-effect |
+| `no-zod-classic-in-mini` | This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled<br>`.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it | import `z` only from `zod/mini` and write each schema in the function form; see `#rule-no-zod-classic-in-mini`<br>write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini` | error | recommended, strict, migrate-from-effect |
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `require-abandon-after` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `require-using` | A resource, lease or permit is bound with `const`, so it is never released | Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit | error | recommended, strict, migrate-from-effect |
@@ -1413,6 +1414,14 @@ Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of 
 ### rule-no-wildcard-module-syntax
 
 Imports and re-exports name what they take (DL-264). Severity: error. Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`.
+
+### rule-no-zod-classic-in-mini
+
+A file that uses `zod/mini` uses no classic zod import and no classic zod method (DL-104). Severity: error. Fix: Import `z` only from `zod/mini` and write each schema in the function form; see `#rule-no-zod-classic-in-mini`.
+
+### rule-prefer-zod-mini
+
+A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104). A project that keeps classic zod sets `validator: 'zod'` in the rule option, or turns the rule off. Severity: warn. Fix: Import `z` from `zod/mini` and write each schema in the function form; see `#rule-prefer-zod-mini`.
 
 ### rule-race-semantics
 

@@ -89,6 +89,7 @@ Rules of the migrate-from-effect preset:
 - no-unused-deps
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
+- no-zod-classic-in-mini
 - race-semantics
 - require-abandon-after
 - require-using

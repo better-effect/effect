@@ -76,6 +76,7 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "error",
     "@better-effect/no-unused-deps": "error",
+    "@better-effect/no-zod-classic-in-mini": "error",
     "no-empty": [
       "error",
       {

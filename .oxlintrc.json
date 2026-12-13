@@ -69,6 +69,8 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/no-zod-classic-in-mini": "error",
+    "@better-effect/prefer-zod-mini": ["error", { "validator": "zod/mini" }],
     "@better-effect/no-raw-throw": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
     "oxc/no-accumulating-spread": "error",
@@ -152,6 +154,12 @@
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/schema/test/airlocks/conformance-zod.ts"],
+      "rules": {
+        "@better-effect/prefer-zod-mini": "off"
       }
     },
     {

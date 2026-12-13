@@ -283,6 +283,19 @@ function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry
   return TYPE_CHECKED_PRESETS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
 }
 
+const PRESET_RULE_OPTIONS: Readonly<Record<string, readonly unknown[]>> = Object.freeze({
+  [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze([Object.freeze({ validator: 'zod/mini' })]),
+});
+
+function withRuleOptions(rules: PresetRules): Readonly<Record<string, RuleEntry>> {
+  return Object.fromEntries(
+    Object.entries(rules).map(([id, level]): readonly [string, RuleEntry] => {
+      const options = PRESET_RULE_OPTIONS[id];
+      return [id, options === undefined ? level : Object.freeze([level, ...options])];
+    }),
+  );
+}
+
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
   const typescriptRules = {
     ...typescriptBorrowedRules(name),
@@ -304,7 +317,7 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
     Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
-      rules: Object.freeze({ ...presets[name], ...coreBorrowedRules(name) }),
+      rules: Object.freeze({ ...withRuleOptions(presets[name]), ...coreBorrowedRules(name) }),
     }),
     ...typescriptEntries(name),
   ];
@@ -317,11 +330,13 @@ export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> =
   typed: Object.freeze(flatConfigs('typed')),
 });
 
-function oxlintRules(name: PresetName): PresetRules {
+function oxlintRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
   const typed = new Set(
     CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
   );
-  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
+  return withRuleOptions(
+    Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id))),
+  );
 }
 
 function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEntry>> {

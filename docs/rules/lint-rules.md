@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 111 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 113 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1078,6 +1078,15 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
   - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
 
+## no-zod-classic-in-mini
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled
+  - Fix: import `z` only from `zod/mini` and write each schema in the function form; see `#rule-no-zod-classic-in-mini`
+- `.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it
+  - Fix: write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
@@ -1091,6 +1100,13 @@ Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
 
 - A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`
   - Fix: Pass an `Error` to `reject`
+
+## prefer-zod-mini
+
+Severity: warn. Autofix: none. Presets: recommended, strict.
+
+- This file imports classic zod from `{{source}}` in a project that uses `zod/mini`
+  - Fix: import `z` from `zod/mini` and write each schema in the function form; see `#rule-prefer-zod-mini`
 
 ## preserve-caught-error
 

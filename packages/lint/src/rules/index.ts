@@ -31,6 +31,8 @@ import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
 import { noCommentsRule } from './no-comments.ts';
 import { noWildcardModuleSyntaxRule } from './no-wildcard-module-syntax.ts';
+import { noZodClassicInMiniRule } from './no-zod-classic-in-mini.ts';
+import { preferZodMiniRule } from './prefer-zod-mini.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -124,6 +126,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-catch-all-in-op': noCatchAllInOpRule,
   'no-comments': noCommentsRule,
   'no-wildcard-module-syntax': noWildcardModuleSyntaxRule,
+  'no-zod-classic-in-mini': noZodClassicInMiniRule,
+  'prefer-zod-mini': preferZodMiniRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
