@@ -12,6 +12,7 @@
     "**/__snapshots__/**",
     "/packages/kit/src/**",
     ".oxlintrc.json",
+    "packages/lint/src/catalogue/generated.ts",
     "packages/*/etc/*.api.md",
     "/tools/tsconfig.lib.json",
     "/packages/*/tsconfig.lib.json",
