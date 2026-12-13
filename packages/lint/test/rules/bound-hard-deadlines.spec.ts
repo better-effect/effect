@@ -386,16 +386,21 @@ const invalid: InvalidCase[] = [
 ];
 
 describe('bound-hard-deadlines registration', () => {
-  it('[Q23] registers bound-hard-deadlines only under its new name, at error in every non-typed preset', () => {
+  it('[Q23] registers bound-hard-deadlines only under its new name, at error in every preset that carries it, and no preset is named typed', () => {
     expect(registered).toBeDefined();
     expect(Object.keys(rules)).not.toContain('require-abandon-after');
-    const nonTyped: readonly PresetName[] = ['recommended', 'strict', 'migrate-from-effect'];
-    for (const name of nonTyped) {
+    const carriers: readonly PresetName[] = [
+      'recommended',
+      'recommended-type-checked',
+      'strict',
+      'strict-type-checked',
+      'migrate-from-effect',
+    ];
+    for (const name of carriers) {
       expect(presets[name]['@better-effect/bound-hard-deadlines']).toBe('error');
       expect(presets[name]['@better-effect/require-abandon-after']).toBeUndefined();
     }
-    expect(presets.typed['@better-effect/bound-hard-deadlines']).toBeUndefined();
-    expect(presets.typed['@better-effect/require-abandon-after']).toBeUndefined();
+    expect(Object.keys(presets)).not.toContain('typed');
     expect(rowOf('bound-hard-deadlines')).toMatchObject({
       status: 'built',
       renamedFrom: 'require-abandon-after',
