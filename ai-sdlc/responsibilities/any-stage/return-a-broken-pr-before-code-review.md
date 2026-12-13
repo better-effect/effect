@@ -18,6 +18,7 @@
 <do-not>
 
 - Do not return an issue in red review for a failed check. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. The red reviewer reads each failed check of the RED head.
+- Do not return an issue in plan or plan review for a failed check when the issue has a "tests ready" marker (`RED READY`). Its PR holds the RED tests, and they fail until GREEN pushes. The planner cannot fix them, so a return only starts the loop again. A conflict still returns it.
 
 </do-not>
 
