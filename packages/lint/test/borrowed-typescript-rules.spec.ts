@@ -18,6 +18,7 @@ const RECOMMENDED_JSON = path.join(PACKAGE_ROOT, 'presets/oxlint/recommended.jso
 const CHILD_TIMEOUT_MS = 30_000;
 
 const FLAT_ID = '@typescript-eslint/consistent-type-imports';
+const NAMESPACE_ID = '@typescript-eslint/no-namespace';
 const FLOATING_ID = '@typescript-eslint/no-floating-promises';
 const MISUSED_ID = '@typescript-eslint/no-misused-promises';
 const OXLINT_ID = 'typescript/consistent-type-imports';
@@ -40,7 +41,7 @@ const TYPED_ERROR_RULES = {
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
 const OXLINT_PRESETS = [
-  ['recommended', 58],
+  ['recommended', 59],
   ['migrate-from-effect', 72],
 ] as const;
 
@@ -178,6 +179,11 @@ function oxlintRulesOf(text: string): Readonly<Record<string, unknown>> {
   return isRecord(found) ? found : {};
 }
 
+function secondEntryRules(name: (typeof USER_PRESETS)[number]): Readonly<Record<string, unknown>> {
+  if (name === 'migrate-from-effect') return { [FLAT_ID]: VALUE };
+  return { [NAMESPACE_ID]: name === 'strict' ? 'error' : 'warn', [FLAT_ID]: VALUE };
+}
+
 function flatEntries(name: (typeof USER_PRESETS)[number]): readonly FlatConfigEntry[] {
   return configs[name];
 }
@@ -214,7 +220,7 @@ describe('DL-166 borrowed list and catalogue', () => {
 });
 
 describe('DL-166 generated presets', () => {
-  it('[DL-166] the user presets gain a second entry for TypeScript files', () => {
+  it('[DL-166] the user presets gain a second entry for TypeScript files, and only migrate-from-effect leaves out the namespace rule', () => {
     for (const name of USER_PRESETS) {
       const entries = flatEntries(name);
       expect(entries[0]?.files, name).toBeUndefined();
@@ -224,10 +230,18 @@ describe('DL-166 generated presets', () => {
       expect(second?.name, name).toBe(`@better-effect/${name}/typescript`);
       expect(second?.files, name).toStrictEqual(TYPESCRIPT_FILES);
       expect(second?.plugins['@better-effect'], name).toBe(plugin);
-      expect(second?.rules, name).toStrictEqual({ [FLAT_ID]: VALUE });
+      expect(second?.rules, name).toStrictEqual(secondEntryRules(name));
     }
-    for (const entry of Object.values(configs).flat()) {
-      expect(Object.keys(entry.rules), entry.name).not.toContain('@typescript-eslint/no-namespace');
+    for (const name of [
+      'recommended',
+      'strict',
+      'recommended-type-checked',
+      'strict-type-checked',
+      'adopt',
+      'migrate-from-effect',
+    ] as const) {
+      const held = configs[name].some((entry) => NAMESPACE_ID in entry.rules);
+      expect(held, name).toBe(name !== 'migrate-from-effect');
     }
   });
 
@@ -244,9 +258,15 @@ describe('DL-166 generated presets', () => {
       const entries = tiers[name] ?? [];
       const typescript = entries.filter((entry) => entry.files !== undefined);
       expect(typescript.length, name).toBeGreaterThan(0);
-      expect(typescript[0]?.rules, name).toEqual({ [FLAT_ID]: VALUE });
+      expect(typescript[0]?.rules, name).toEqual({
+        [NAMESPACE_ID]: name === 'strict-type-checked' ? 'error' : 'warn',
+        [FLAT_ID]: VALUE,
+      });
     }
-    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
+    expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({
+      [NAMESPACE_ID]: 'warn',
+      [FLAT_ID]: ['warn', OPTIONS],
+    });
     expect(tiers['typed']).toBeUndefined();
   });
 
@@ -284,13 +304,13 @@ describe('DL-166 generated presets', () => {
     }
   });
 
-  it('[TP-04] [regression] the catalogue rows of both promise rules keep their presets', () => {
+  it('[TP-04] the catalogue rows of both promise rules list only the type-checked tiers', () => {
     for (const id of ['no-floating-promises', 'no-misused-promises']) {
       expect(rowOf(id)).toMatchObject({
         needs: 'types',
         kind: 'borrowed',
         status: 'built',
-        presets: [...USER_PRESETS, 'recommended-type-checked', 'strict-type-checked'],
+        presets: ['recommended-type-checked', 'strict-type-checked'],
       });
     }
   });
@@ -356,7 +376,9 @@ describe('DL-166 generated presets', () => {
         const rules = oxlintRulesOf(text);
         expect(rules[OXLINT_ID], name).toStrictEqual(VALUE);
         const stray = Object.keys(rules).filter(
-          (key) => key.startsWith('@typescript-eslint/') || key.includes('no-namespace'),
+          (key) =>
+            key.startsWith('@typescript-eslint/') ||
+            (name === 'migrate-from-effect' && key.includes('no-namespace')),
         );
         expect(stray, name).toStrictEqual([]);
         expect(Object.keys(rules), name).toHaveLength(count);
