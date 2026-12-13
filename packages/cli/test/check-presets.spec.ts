@@ -104,7 +104,9 @@ const quickPorts: Ports = {
   ...realPorts,
   exec: {
     run: async (command, args, cwd) =>
-      args[0]?.endsWith('run-jscpd.js') ? NO_DUPLICATE_SCAN : nodeExec.run(command, args, cwd),
+      args[0]?.endsWith('run-jscpd.js') === true
+        ? NO_DUPLICATE_SCAN
+        : nodeExec.run(command, args, cwd),
   },
 };
 
@@ -397,7 +399,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 56 shared plugin rules, none with different levels, seven strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 58 shared plugin rules, none with different levels, seven strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -414,7 +416,7 @@ describe('check: presets by Effect in scope', () => {
     const migrateRuns = asRuns(migrate);
     const strictRuns = asRuns(strict);
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
-    expect(shared).toHaveLength(56);
+    expect(shared).toHaveLength(58);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
       'no-effect-import',
@@ -429,7 +431,7 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(65);
+    expect(asRuns(both)).toHaveLength(67);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
