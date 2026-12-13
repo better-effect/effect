@@ -61,6 +61,8 @@ Rules of the migrate-from-effect preset:
 - no-leaked-secret
 - no-manual-release
 - no-misused-promises
+- no-mixed-breakers
+- no-mixed-rate-limiters
 - no-name-class-mismatch
 - no-namespace
 - no-nested-run

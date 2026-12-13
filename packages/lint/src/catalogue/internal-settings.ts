@@ -6,7 +6,6 @@ export const TEST_SHAPES_REASON =
 export const TEST_PROBES_REASON = 'T-990';
 export const OLD_TAG_REASON = 'T-1139';
 export const UNREACHABLE_REASON = 'T-1525';
-export const GENERIC_ERROR_REASON = 'until #609';
 export const THROW_FIXTURES_REASON = 'rule fixtures throw on purpose (#2593)';
 
 export function deepFreeze<T>(value: T): T {
