@@ -5,17 +5,14 @@ export {
   borrowed,
   buildPresets,
   configs,
-  plugin,
   presetRowIds,
   presets,
   renderOxlintPreset,
 } from './presets.ts';
 export type {
-  Borrowed,
   BorrowedRule,
   FlatConfigEntry,
   PresetRules,
-  Presets,
   RuleLevel,
   YagniPlugin,
 } from './presets.ts';
@@ -23,7 +20,6 @@ export { plugin as default } from './presets.ts';
 export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';
 export type { CatalogueRow, FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
-export type { CheckDefaults } from './check-defaults.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';
 export type {
