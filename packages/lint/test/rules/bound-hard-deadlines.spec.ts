@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
@@ -12,6 +13,9 @@ import type { YagniRule } from '../../src/kit/create-rule.ts';
 
 const RULE_ID = 'bound-hard-deadlines';
 const registered: YagniRule | undefined = rules[RULE_ID];
+if (registered === undefined) {
+  panic(new Error(`${RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const suggest = (
@@ -400,26 +404,23 @@ describe('bound-hard-deadlines registration', () => {
   });
 });
 
-if (registered !== undefined) {
-  runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
-  describe('bound-hard-deadlines options', () => {
-    const accepts = (...options: unknown[]): boolean =>
-      acceptsOptions(RULE_ID, registered, options);
-    it('[bound-hard-deadlines] invalid options are rejected by the schema', () => {
-      expect(accepts({ edgeFiles: 'airlocks/lambda' })).toBe(false);
-      expect(accepts({ edgeFiles: [1] })).toBe(false);
-      expect(accepts({ suggestMs: 0 })).toBe(false);
-      expect(accepts({ suggestMs: -5 })).toBe(false);
-      expect(accepts({ suggestMs: 2.5 })).toBe(false);
-      expect(accepts({ suggestMs: '5000' })).toBe(false);
-      expect(accepts({ strict: true })).toBe(false);
-    });
-    it('[bound-hard-deadlines] accepts no option, an empty object, an empty edge list and both options', () => {
-      expect(accepts()).toBe(true);
-      expect(accepts({})).toBe(true);
-      expect(accepts({ edgeFiles: [] })).toBe(true);
-      expect(accepts({ edgeFiles: ['src/handler'], suggestMs: 10000 })).toBe(true);
-    });
+describe('bound-hard-deadlines options', () => {
+  const accepts = (...options: unknown[]): boolean => acceptsOptions(RULE_ID, registered, options);
+  it('[bound-hard-deadlines] invalid options are rejected by the schema', () => {
+    expect(accepts({ edgeFiles: 'airlocks/lambda' })).toBe(false);
+    expect(accepts({ edgeFiles: [1] })).toBe(false);
+    expect(accepts({ suggestMs: 0 })).toBe(false);
+    expect(accepts({ suggestMs: -5 })).toBe(false);
+    expect(accepts({ suggestMs: 2.5 })).toBe(false);
+    expect(accepts({ suggestMs: '5000' })).toBe(false);
+    expect(accepts({ strict: true })).toBe(false);
   });
-}
+  it('[bound-hard-deadlines] accepts no option, an empty object, an empty edge list and both options', () => {
+    expect(accepts()).toBe(true);
+    expect(accepts({})).toBe(true);
+    expect(accepts({ edgeFiles: [] })).toBe(true);
+    expect(accepts({ edgeFiles: ['src/handler'], suggestMs: 10000 })).toBe(true);
+  });
+});
