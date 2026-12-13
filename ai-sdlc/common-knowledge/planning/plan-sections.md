@@ -4,6 +4,7 @@
 - Acceptance criteria: Given, When, Then. One spec case can test each one.
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
+- Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.
 - Always name the rows ST-21, ST-22, ST-46, EA-01 and PC-121.
 - A deviation states its reason and its end condition.
