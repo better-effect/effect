@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { panic } from '@better-effect/kernel';
+import { panic, settleSync } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -18,13 +18,11 @@ const SOURCE = 'export function double(n: number) { return n * 2; }\n';
 const isLinterConfig = (value: unknown): value is Linter.Config => isRecord(value);
 
 function flagsFromFile(file: string): CompilerFlags {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(file, 'utf8'));
-  } catch (error) {
-    return panic(new Error(`cannot read compilerOptions from ${file}`, { cause: error }));
+  const read = settleSync((): unknown => JSON.parse(readFileSync(file, 'utf8')));
+  if (read.kind !== 'ok') {
+    return panic(new Error(`cannot read compilerOptions from ${file}`, { cause: read.defect }));
   }
-  const options = isRecord(parsed) ? parsed['compilerOptions'] : undefined;
+  const options = isRecord(read.value) ? read.value['compilerOptions'] : undefined;
   const value = isRecord(options) ? options['isolatedDeclarations'] : undefined;
   return typeof value === 'boolean' ? { isolatedDeclarations: value } : {};
 }
