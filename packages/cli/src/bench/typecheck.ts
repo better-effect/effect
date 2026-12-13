@@ -11,8 +11,8 @@ export interface TypecheckStats {
   readonly types: number;
   readonly instantiations: number;
   readonly memoryKb: number;
-  readonly checkTimeMs: number;
-  readonly totalTimeMs: number;
+  readonly checkTime: number;
+  readonly totalTime: number;
 }
 
 export interface TypecheckSeries {
@@ -61,8 +61,8 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     types,
     instantiations,
     memoryKb,
-    checkTimeMs: Math.round(check * 1000),
-    totalTimeMs: Math.round(total * 1000),
+    checkTime: Math.round(check * 1000),
+    totalTime: Math.round(total * 1000),
   };
 }
 
@@ -98,13 +98,13 @@ export async function measureTypecheck(
 ): Promise<TypecheckSeries> {
   let round = await runRound(side, runs, ports);
   let check = series(
-    round.stats.map((entry) => entry.checkTimeMs),
+    round.stats.map((entry) => entry.checkTime),
     'ms',
   );
   for (let rerun = 0; rerun < MAX_RERUNS && check.noisy; rerun += 1) {
     round = await runRound(side, runs, ports);
     check = series(
-      round.stats.map((entry) => entry.checkTimeMs),
+      round.stats.map((entry) => entry.checkTime),
       'ms',
     );
   }
@@ -112,7 +112,7 @@ export async function measureTypecheck(
   return {
     checkTime: check,
     totalTime: series(
-      round.stats.map((entry) => entry.totalTimeMs),
+      round.stats.map((entry) => entry.totalTime),
       'ms',
     ),
     memoryKb: pick((entry) => entry.memoryKb),
