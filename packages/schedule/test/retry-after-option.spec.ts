@@ -1,8 +1,7 @@
 import { NamedError, run } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
-import { retry } from '../src/index.ts';
-import { DEFAULT_RETRY_AFTER } from '../src/retry.ts';
+import { DEFAULT_RETRY_AFTER, retry } from '../src/index.ts';
 import type { RetryOptions } from '../src/index.ts';
 import { driven, failWith, flush, scripted, sequence, succeed, throwNow } from './support/ops.ts';
 import type { Scripted } from './support/ops.ts';

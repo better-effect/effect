@@ -1,6 +1,5 @@
 import type { Op } from '@better-effect/core';
-import { retry } from '../src/index.ts';
-import { DEFAULT_RETRY_AFTER } from '../src/retry.ts';
+import { DEFAULT_RETRY_AFTER, retry } from '../src/index.ts';
 import { expectType, typeOnly } from './support/expect-type.ts';
 
 interface Throttled {
