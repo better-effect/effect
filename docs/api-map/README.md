@@ -32,13 +32,13 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [recipe-orpc](recipe-orpc.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 21 | 0 |
 | [recipe-sql-common](recipe-sql-common.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 15 | 0 |
 | [recipe-workers](recipe-workers.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 10 | 0 |
-| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 | 0 |
+| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 | 1 |
 | [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 0 | 6 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 | 0 |
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 0 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 0 | 1 |
-| **total** | | | 128 | 196 | 171 | 82 |
+| **total** | | | 128 | 196 | 171 | 83 |
 
 Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
