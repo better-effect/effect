@@ -42,7 +42,7 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(76);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(77);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
       new Set(['error']),
     );
