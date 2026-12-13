@@ -5,7 +5,7 @@
 - Never review your own work.
 - The agent that wrote the tests of an issue does not write its implementation. The <fact>tracker.markers:tests-ready</fact> marker names the author of the tests.
 - Every model may take every state, also planning, plan review and code review.
-- From round 3 of a review, take the item only when you did not review it before.
+- From round 3 of a review, take the item only when this worker id did not review it before. A different worker id may review even when it uses the same model.
 - A decision issue: take it only when your vendor is not the vendor of the asker and not the vendor of an earlier pick. The body of the issue names the first. A label names the second.
 - When no agent of another vendor can take a review, the reviewer fallback holds: `ai-sdlc/common-knowledge/review/reviewer-fallback.md`.
 
