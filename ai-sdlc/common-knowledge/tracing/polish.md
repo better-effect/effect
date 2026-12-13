@@ -7,7 +7,7 @@
 - A cause in code or tools is not a process fix. File an issue for it. Give it the <fact>tracker.labels:priority-p2</fact> label and no stage label (<fact>tracker.labels:backlog</fact>). The sweep takes it in.
 - When the polish issue has <fact>limits:log-rotation</fact> comments, rotate it as `ai-sdlc/common-knowledge/tracker/tracking-issues.md` says.
 - When no polish issue is open, file one like the newest closed one: label `kind:process-polish`, the same title, and a body that names the earlier issue and its PR.
-- The branch of a new process PR is `docs/polish-<YYYY-MM-DD>-<HHMM>` (UTC), in a worktree under `.worktrees/`. A new worktree has no pre-push hook. Run <action>build:install</action> and <action>build:install-hooks</action> in it before the first push. A link to the `node_modules` of the main clone makes the hook's install fail.
+- The branch of a new process PR is `docs/polish-<YYYY-MM-DD>-<HHMM>` (UTC), in a worktree under `.worktrees/`. A new worktree has no pre-push hook. Run <action>build:install</action> and <action>build:install-hooks</action> in it before the first push. A link to the `node_modules` of the main clone makes the hook's install fail. When the branch of the open process PR is checked out in another worktree, a second checkout of it is refused. Make a detached worktree on the remote branch with <action>vcs:add-worktree-detached</action>, commit there, and push with <action>vcs:push-detached-to</action>.
 - When the process PR merged and the polish issue is still open, open a new process PR for the same issue. File a new polish issue only when no polish issue is open.
 - One open process PR at a time. A person's merge approves the fixes.
 - The polish issue never gets a stage label or a priority label. Workers do not pick it. When it has one, remove it.
@@ -16,5 +16,6 @@
 
 - `ai-sdlc/setup/build.md`
 - `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/vcs.md`
 
 </setup>

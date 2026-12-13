@@ -1,6 +1,7 @@
 # Setup: version control
 
 - Version control is Git.
+- The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
 
 <actions>
 
@@ -21,6 +22,7 @@
 - `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
 - `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
 - `push-detached`: `git push origin HEAD:issue-<n>`
+- `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
