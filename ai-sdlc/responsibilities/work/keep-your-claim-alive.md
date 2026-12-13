@@ -15,6 +15,7 @@
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item.
 - When that marker is not your own claim, your claim ended: stop, push nothing more, and remove your worktree.
 - When your claim comment holds a step, a lease or a commit that you did not write, another run of your slot is alive. End this run before you beat: do not edit the comment, push nothing, stop your own processes, and leave the worktree to the other run. A dead run cannot write a beat after the start of this run, so a foreign beat newer than your start always means a live run. Post your trace note with a `stop` line for this reason before you end.
+- A beat loop that runs in the background ends when the process it beats for ends. When the processes of the other run started more than two hours ago and its claim shows no new commit in that time, the other run is stuck (`ai-sdlc/common-knowledge/healing/signs.md`), and the line above does not apply: it is still your slot. Stop its processes, then continue the claim at its step with your own beats.
 - When this run continues a claim of an earlier run, read the claim comment and look for that other run before your first beat. A first beat before the check writes over the beat of the live run.
 
 </do>

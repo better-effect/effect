@@ -1,6 +1,6 @@
 # Route: in red, by the newest marker
 
-Skip a "failed check" marker that is newer than the newest "tests ready" marker, as `ai-sdlc/common-knowledge/tracker/markers.md` says. Route by the marker before it.
+Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer than the newest "tests ready" marker (`RED READY`), as `ai-sdlc/common-knowledge/tracker/markers.md` says. Route by the marker before it. Claim, released and trace markers between them are skipped too, so a `CI RED` after a `RED READY` usually routes to the "tests ready" line.
 
 <switch>
 
