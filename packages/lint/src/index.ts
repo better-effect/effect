@@ -9,13 +9,7 @@ export {
   presets,
   renderOxlintPreset,
 } from './presets.ts';
-export type {
-  BorrowedRule,
-  FlatConfigEntry,
-  PresetRules,
-  RuleLevel,
-  YagniPlugin,
-} from './presets.ts';
+export type { BorrowedRule, FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
 export { plugin as default } from './presets.ts';
 export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';
 export type { CatalogueRow, FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
