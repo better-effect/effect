@@ -11,6 +11,7 @@
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
+- The round `<r>` of each marker and verdict: `ai-sdlc/common-knowledge/review/round-number.md`.
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.
 - `verdict-changes-requested`: `VERDICT: CHANGES_REQUESTED`, then the line `ROUND: <n>`.
