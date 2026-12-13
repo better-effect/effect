@@ -85,7 +85,7 @@ export function handleOf(id: string): Handle {
 
 export function rawAcquisition<A>(value: A): Op<A> {
   return async () => {
-    const result = await Promise.resolve({ kind: 'ok', value });
+    const result = await Promise.resolve({ kind: 'ok' as const, value });
     return result;
   };
 }
