@@ -1,20 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-
-interface Readers {
-  readonly isUnderRootDir: (filename: string, cwd: string, dirs: readonly string[]) => boolean;
-  readonly importsModule: (
-    filename: string,
-    cwd: string,
-    specifier: string,
-    modules: readonly string[],
-  ) => boolean;
-}
-
-async function load<Name extends keyof Readers>(name: Name): Promise<Readers[Name]> {
-  const found: unknown = Reflect.get(await import('../../src/kit/edges.ts'), name);
-  if (typeof found !== 'function') throw new Error(`src/kit/edges.ts exports no ${name}`);
-  return found as Readers[Name];
-}
+import { importsModule, isUnderRootDir } from '../../src/kit/edges.ts';
 
 const ROOT = '/repo';
 const DRIVE_ROOT = 'C:\\repo';
@@ -25,8 +10,7 @@ const MODULES: readonly string[] = ['packages/core/src/airlock', 'packages/core/
 const SPEC = 'packages/core/test/a.spec.ts';
 
 describe('lint/kit-rooted-paths', () => {
-  it('[RP-01] a pattern with a star names one folder segment below the root (valid)', async () => {
-    const isUnderRootDir = await load('isUnderRootDir');
+  it('[RP-01] a pattern with a star names one folder segment below the root (valid)', () => {
     for (const file of [
       'packages/cache/src/airlocks/x.ts',
       '/repo/packages/cache/src/airlocks/a/x.ts',
@@ -44,8 +28,7 @@ describe('lint/kit-rooted-paths', () => {
     expect(isUnderRootDir('packages/cache/src/airlocks/x.ts', ROOT, [])).toBe(false);
   });
 
-  it('[RP-02] a relative import names a module by where it ends up (valid)', async () => {
-    const importsModule = await load('importsModule');
+  it('[RP-02] a relative import names a module by where it ends up (valid)', () => {
     const cases: readonly (readonly [string, string, string, boolean])[] = [
       [SPEC, ROOT, '../src/airlock.ts', true],
       [SPEC, ROOT, '../src/airlock.js', true],
@@ -70,8 +53,7 @@ describe('lint/kit-rooted-paths', () => {
     }
   });
 
-  it('[RP-03] a rooted path counts only inside the root, after "." and ".." (invalid)', async () => {
-    const isUnderRootDir = await load('isUnderRootDir');
+  it('[RP-03] a rooted path counts only inside the root, after "." and ".." (invalid)', () => {
     for (const file of [
       '/src/airlocks/x.ts',
       '/repository/src/airlocks/x.ts',
@@ -92,8 +74,7 @@ describe('lint/kit-rooted-paths', () => {
     expect(isUnderRootDir('/src/airlocks/x.ts', '/', BORDER)).toBe(true);
   });
 
-  it('[RP-04] a Windows root counts on its own drive only (invalid)', async () => {
-    const isUnderRootDir = await load('isUnderRootDir');
+  it('[RP-04] a Windows root counts on its own drive only (invalid)', () => {
     for (const file of ['C:\\repo\\src\\airlocks\\x.ts', 'c:\\repo\\src\\airlocks\\x.ts']) {
       expect(isUnderRootDir(file, DRIVE_ROOT, BORDER), file).toBe(true);
     }

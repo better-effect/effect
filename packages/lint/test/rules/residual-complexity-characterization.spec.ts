@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
-import { isRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { CoreCallee } from '../../src/kit/core-callee.ts';
 import { callSpecOf, queryOf } from '../../src/rules/migrate-combinators/suggest.ts';
 import { depReadsOf } from '../../src/rules/no-unused-deps/reads.ts';
@@ -34,10 +35,11 @@ function expressionOf(code: string): {
   readonly text: (node: NodeRecord) => string;
 } {
   const parsed = parse(code);
-  const statement = nodeOf(parsed, 'ExpressionStatement') as unknown as NodeRecord;
+  const expression = asRecord(nodeOf(parsed, 'ExpressionStatement'))['expression'];
+  assert(isRecord(expression), 'the statement has no expression');
   return {
-    node: statement['expression'] as NodeRecord,
-    text: (node) => parsed.sourceCode.getText(node as never),
+    node: expression,
+    text: (node) => parsed.sourceCode.getText(asNode(node)),
   };
 }
 
@@ -126,12 +128,9 @@ describe('queryOf (characterization)', () => {
 });
 
 function readsOf(fn: string): readonly string[] | 'whole' {
-  const node = nodeOf(
-    parse(`const f = ${fn};`),
-    'ArrowFunctionExpression',
-  ) as unknown as NodeRecord;
+  const node = asRecord(nodeOf(parse(`const f = ${fn};`), 'ArrowFunctionExpression'));
   const reads: DepReads = depReadsOf(node);
-  return reads === 'whole' ? reads : [...reads].sort();
+  return reads === 'whole' ? reads : [...reads].toSorted();
 }
 
 describe('depReadsOf (characterization)', () => {
@@ -177,8 +176,9 @@ describe('depReadsOf (characterization)', () => {
 
 function entry(member: string, value: string, plain = false): string | undefined {
   const parsed = parse(`const v = ${value};`);
-  const declarator = nodeOf(parsed, 'VariableDeclarator') as unknown as NodeRecord;
-  return typedEntry(parsed.sourceCode, member, 'k', declarator['init'] as NodeRecord, 'Svc', plain);
+  const init = asRecord(nodeOf(parsed, 'VariableDeclarator'))['init'];
+  assert(isRecord(init), 'the declarator has no initialiser');
+  return typedEntry(parsed.sourceCode, member, 'k', init, 'Svc', plain);
 }
 
 describe('typedEntry (characterization)', () => {
@@ -219,27 +219,30 @@ function airlockReports(...lines: readonly string[]): readonly string[] {
 }
 
 describe('no-unsafe-transient class lookup (characterization)', () => {
-  it('[T-1365] reports unflagged exported, default-exported and declarator classes', () => {
+  it('[T-1365] reports unsafe exported and declarator classes @D-169', () => {
     expect(
       airlockReports(
-        'export class A extends Error {}',
-        'export const B = class extends Error {};',
-        'let n = 1, C = class extends Error {};',
-        'airlock({ transient: [A, B, C] });',
+        'export class A extends Error { readonly transient = false; }',
+        'export const B = class extends Error { readonly transient = false; };',
+        'let n = 1, C = class extends Error { readonly transient = false; };',
+        'airlock({ retryOnError: (error) => error instanceof A || error instanceof B || error instanceof C });',
       ),
-    ).toEqual(['5:transientUnjustified', '5:transientUnjustified', '5:transientUnjustified']);
+    ).toEqual(['5:retryNotTransient', '5:retryNotTransient', '5:retryNotTransient']);
     expect(
-      airlockReports('export default class D extends Error {}', 'airlock({ transient: [D] });'),
-    ).toEqual(['3:transientUnjustified']);
+      airlockReports(
+        'export default class D extends Error { readonly transient = false; }',
+        'airlock({ retryOnError: (error) => error instanceof D });',
+      ),
+    ).toEqual(['3:retryNotTransient']);
     expect(
       airlockReports(
         'class M extends Error { transient() { return true; } }',
-        'airlock({ transient: [M] });',
+        'airlock({ retryOnError: (error) => error instanceof M });',
       ),
-    ).toEqual(['3:transientUnjustified']);
+    ).toEqual([]);
   });
 
-  it('[T-1365] is silent for non-classes, cycles and imported or member bases (invalid input)', () => {
+  it('[T-1365] [regression] ignores non-classes, cycles and imported or member bases @D-169', () => {
     expect(
       airlockReports(
         "import Base from './base.ts';",
@@ -252,19 +255,19 @@ describe('no-unsafe-transient class lookup (characterization)', () => {
         'class L extends ns {}',
         'class N extends ns.Base {}',
         'class O extends Alias {}',
-        'airlock({ transient: [E, I, K, L, N, O] });',
+        'airlock({ retryOnError: (error) => error instanceof E || error instanceof I || error instanceof K || error instanceof L || error instanceof N || error instanceof O });',
       ),
     ).toEqual([]);
   });
 
-  it('[T-1365] a side-effect import and a statement-free file are handled (exceptional)', () => {
+  it('[T-1365] a side-effect import and an empty file are handled @D-169', () => {
     expect(
       airlockReports(
         "import './side.ts';",
-        'class P extends Error {}',
-        'airlock({ transient: [P] });',
+        'class P extends Error { readonly transient = false; }',
+        'airlock({ retryOnError: (error) => error instanceof P });',
       ),
-    ).toEqual(['4:transientUnjustified']);
+    ).toEqual(['4:retryNotTransient']);
     expect(lintWith(noUnsafeTransientRule, '')).toEqual([]);
   });
 });

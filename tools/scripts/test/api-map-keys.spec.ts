@@ -8,7 +8,7 @@ import { useConsoleCapture } from './support/console.ts';
 
 const SPECS = 'docs/specs/api-sources';
 const OUT = 'docs/api-map';
-const DRAFTS: readonly string[] = ['adapter-one', 'adapter-two'];
+const DRAFTS: readonly string[] = ['recipe-one', 'recipe-two'];
 const MAP_KEYS: readonly string[] = SPEC_MAP.map((entry) => entry.key);
 const MAP_SPECS: readonly string[] = SPEC_MAP.map((entry) => entry.spec);
 
@@ -24,7 +24,7 @@ const writeSpecs = (files: readonly string[]): void => {
 const sharedKey = (key: string, specs: readonly string[]): string =>
   `spec key "${key}" is shared by ${String(specs.length)} spec entries (${specs.join(', ')}); give every entry its own key`;
 const pagesOf = (keys: readonly string[]): readonly string[] =>
-  ['README.md', ...keys.map((key) => `${key}.md`)].sort();
+  ['README.md', ...keys.map((key) => `${key}.md`)].toSorted();
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'api-map-keys-'));
@@ -46,10 +46,10 @@ describe('every spec entry of the API map has its own key', () => {
   });
 
   it('[AK-02] fails when a draft found in the specs folder takes a key of the map', async () => {
-    writeSpecs(['adapter-x-v1.d.ts', 'adapter-x.d.ts']);
-    const map = [{ key: 'adapter-x', spec: 'adapter-x-v1.d.ts' }];
+    writeSpecs(['recipe-x-v1.d.ts', 'recipe-x.d.ts']);
+    const map = [{ key: 'recipe-x', spec: 'recipe-x-v1.d.ts' }];
     expect(messageOf(await generate(root, map))).toBe(
-      sharedKey('adapter-x', ['adapter-x-v1.d.ts', 'adapter-x.d.ts']),
+      sharedKey('recipe-x', ['recipe-x-v1.d.ts', 'recipe-x.d.ts']),
     );
   });
 
@@ -70,14 +70,18 @@ describe('every spec entry of the API map has its own key', () => {
   it('[AK-04] [regression] writes the map of the tool with two more drafts', async () => {
     writeSpecs([...MAP_SPECS, ...DRAFTS.map((key) => `${key}.d.ts`)]);
     expect(await main(['--root', root], root)).toBe(0);
-    expect(capture.logs).toEqual([`api-map: wrote ${String(SPEC_MAP.length + 3)} files to ${OUT}`]);
-    expect(readdirSync(path.join(root, OUT)).sort()).toEqual(pagesOf([...MAP_KEYS, ...DRAFTS]));
+    expect(capture.logs).toStrictEqual([
+      `api-map: wrote ${String(SPEC_MAP.length + 3)} files to ${OUT}`,
+    ]);
+    expect(readdirSync(path.join(root, OUT)).toSorted()).toStrictEqual(
+      pagesOf([...MAP_KEYS, ...DRAFTS]),
+    );
   });
 
   it('[AK-05] [regression] generates one page per entry of the map of the tool', async () => {
     writeSpecs(MAP_SPECS);
     const out = valueOf(await generate(root));
-    expect([...out.keys()].sort()).toEqual(pagesOf(MAP_KEYS));
+    expect([...out.keys()].toSorted()).toStrictEqual(pagesOf(MAP_KEYS));
     expect(out.size).toBe(SPEC_MAP.length + 1);
   });
 });

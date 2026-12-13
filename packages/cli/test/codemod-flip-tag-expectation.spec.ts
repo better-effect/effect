@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -45,27 +46,39 @@ async function migrate(): Promise<{ readonly first: string; readonly second: str
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: [FILE], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, FILE);
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, FILE) };
 }
 
 describe('full codemod over the router aws-secrets test', () => {
-  it('[T-1363] the failure expectation reads name and no _tag is left on it', async () => {
-    const { first } = await migrate();
-    expect(first).toContain("name: 'OperatorCallFailed'");
-    expect(first).not.toContain("_tag: 'OperatorCallFailed'");
-  });
+  it(
+    '[T-1363] the failure expectation reads name and no _tag is left on it',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain("name: 'OperatorCallFailed'");
+      expect(first).not.toContain("_tag: 'OperatorCallFailed'");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1363] a second run changes nothing', async () => {
-    const { first, second } = await migrate();
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1363] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate();
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1363] a _tag of plain data stays (exceptional)', async () => {
-    const { first } = await migrate();
-    expect(first).toContain("expect(payload).toMatchObject({ _tag: 'Data' })");
-  });
+  it(
+    '[T-1363] a _tag of plain data stays (exceptional)',
+    async () => {
+      const { first } = await migrate();
+      expect(first).toContain("expect(payload).toMatchObject({ _tag: 'Data' })");
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

@@ -1,3 +1,5 @@
+import { unreachable } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
 import type { MemoKey, Memoized } from '../src/index.ts';
@@ -11,7 +13,6 @@ interface InvalidKey {
   readonly message: string;
 }
 
-// The casts stand for a JavaScript caller that bypasses the types.
 const INVALID_KEYS: readonly InvalidKey[] = [
   {
     value: {},
@@ -28,11 +29,14 @@ const INVALID_KEYS: readonly InvalidKey[] = [
   },
 ];
 
+type AnyKeyCall = (key: unknown) => Op<number, never, object>;
+
+const takesAnyKey = (value: unknown): value is AnyKeyCall => typeof value === 'function';
+
 type KeyPath = (
   source: Loader<MemoKey, number, never>,
 ) => Memoized<[key: MemoKey], number, never, object>;
 
-// The two ways a key reaches the cache, each on a memo that holds one entry at most.
 const KEY_PATHS: readonly KeyPath[] = [
   (source) => memo(source.factory, { key: (key: MemoKey) => key, capacity: 1 }),
   (source) => memo((key: MemoKey) => source.factory(key), { capacity: 1 }),
@@ -76,7 +80,6 @@ describe('cache/memo keys', () => {
       expect(await call(memoized(value))).toEqual(own);
       expect(await call(memoized(value))).toEqual(own);
     }
-    // SameValueZero: -0 finds the entry that the first load stored for 0; Object.is would load again.
     expect(await call(memoized(-0))).toEqual({ kind: 'ok', value: 1 });
     for (const [index, value] of values.entries()) {
       expect(await call(memoized(value))).toEqual({ kind: 'ok', value: index + 1 });
@@ -141,10 +144,12 @@ describe('cache/memo keys', () => {
       for (const invalid of INVALID_KEYS) {
         const source = loader<MemoKey, number, never>((_key, load) => succeed(load));
         const memoized = build(source);
+        const untyped: unknown = memoized;
+        const anyKey = takesAnyKey(untyped) ? untyped : unreachable();
         const primed = { kind: 'ok', value: 1 };
         expect(await call(memoized('a'))).toEqual(primed);
 
-        const rejected = await call(memoized(invalid.value as unknown as MemoKey));
+        const rejected = await call(anyKey(invalid.value));
         expect(rejected.kind).toBe('defect');
         const defect = rejected.kind === 'defect' ? rejected.defect : undefined;
         expect(defect).toBeInstanceOf(TypeError);

@@ -8,13 +8,13 @@ import { DEFAULT_FAKE_CLOCK_START } from '@better-effect/kernel';
 import { FakeClock } from '@better-effect/kernel';
 import { fakeClock } from '@better-effect/kernel';
 import { FakeClockOptions } from '@better-effect/kernel';
+import type { NameOf } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import type { TagOf } from '@better-effect/core';
 
 export { DEFAULT_FAKE_CLOCK_START }
 
 // @public (undocumented)
-export function expectFailure<A, E, T extends TagOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
+export function expectFailure<A, E, T extends NameOf<E>>(outcome: Result<A, E>, tag: T): Extract<E, {
     readonly name: T;
 }>;
 

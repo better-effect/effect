@@ -2,10 +2,10 @@ import type { Clock } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
 export interface ManualClock extends Clock {
-  monotonic(): number;
-  advance(ms: number): Promise<void>;
-  setWall(ms: number): void;
-  pending(): number;
+  monotonic: () => number;
+  advance: (ms: number) => Promise<void>;
+  setWall: (ms: number) => void;
+  pending: () => number;
 }
 
 interface Timer {
@@ -13,8 +13,8 @@ interface Timer {
   readonly fire: () => void;
 }
 
-function flush(): Promise<void> {
-  return new Promise((resolve) => {
+async function flush(): Promise<void> {
+  await new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
 }
@@ -41,7 +41,7 @@ export function manualClock(startWall = 0): ManualClock {
       wall = ms;
     },
     pending: () => timers.length,
-    sleep(ms, options) {
+    async sleep(ms, options) {
       const signal = options?.signal ?? undefined;
       if (signal?.aborted === true) {
         const rejected = deferred<undefined>();
@@ -61,8 +61,8 @@ export function manualClock(startWall = 0): ManualClock {
             waiting.resolve(undefined);
           },
         };
-        timers.push(timer);
-        timers.sort((a, b) => a.due - b.due);
+        const at = timers.findIndex((other) => other.due > timer.due);
+        timers.splice(at < 0 ? timers.length : at, 0, timer);
         signal?.addEventListener('abort', onAbort, { once: true });
       }
       return waiting.promise;

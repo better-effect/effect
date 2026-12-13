@@ -1,4 +1,3 @@
-/** Regular expression source of a path glob: `**` any segments, `*` inside one segment, `?` one character. */
 export function globSource(glob: string): string {
   let out = '';
   for (let index = 0; index < glob.length; index += 1) {
@@ -14,7 +13,6 @@ export function globSource(glob: string): string {
   return out;
 }
 
-/** True when the path, or any suffix of it that starts at a segment boundary, matches one of the globs. */
 export function matchesAnyGlob(path: string, globs: readonly string[]): boolean {
   const normal = path.replaceAll('\\', '/');
   const segments = normal.split('/');

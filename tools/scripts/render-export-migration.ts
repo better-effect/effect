@@ -2,13 +2,30 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
-import type { Err, Op, Result } from '@better-effect/core';
-import { ExportMigrationError } from './export-migration-error.ts';
+import { causeOf, ok, op, panic, run } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
+import type { ExportMigrationError } from './export-migration-error.ts';
+import {
+  byText,
+  cell,
+  failure,
+  groupTable,
+  OUT_DIR,
+  packageOf,
+  parseBundles,
+  qualified,
+  row,
+  stem,
+  text,
+} from './render-export-parse.ts';
+import type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
+import { isUnknownList } from './unknown-list.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+
+export { GUIDE_FILE, idsIn, OUT_DIR, parseBundle, splitRow } from './render-export-parse.ts';
+export type { ExportRow, Group, GuideLink, ModuleDoc } from './render-export-parse.ts';
 
 export const BUNDLES_DIR = 'docs/conversion';
-export const OUT_DIR = 'docs/migration/exports';
-export const GUIDE_FILE = 'docs/migration/effect-to-better-effect.md';
 export const MAPPING_SOURCE = 'packages/lint/src/mapping.ts';
 const EXIT_OK = 0;
 const EXIT_DRIFT = 1;
@@ -24,31 +41,6 @@ export type Disposition =
   | 'out-of-scope'
   | 'tooling'
   | 'open';
-
-export interface ExportRow {
-  readonly name: string;
-  readonly kinds: readonly string[];
-  readonly disposition: string;
-  readonly instead: string;
-  readonly note: string;
-}
-
-export interface ModuleDoc {
-  readonly id: string;
-  readonly bundle: string;
-  readonly declared: number;
-  readonly listed: number;
-  readonly purpose: string;
-  readonly moduleDisposition: string;
-  readonly rows: readonly ExportRow[];
-  readonly rest: string;
-}
-
-export interface Group {
-  readonly title: string;
-  readonly lead: string;
-  readonly dispositions: readonly string[];
-}
 
 export const GROUPS: readonly Group[] = [
   {
@@ -78,181 +70,13 @@ export const GROUPS: readonly Group[] = [
   },
 ];
 
-const SYNC_NOTE = '> Synced from Google Drive';
-
-const failure = (message: string): Err<ExportMigrationError> =>
-  err(new ExportMigrationError({ message }));
-
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-export function splitRow(line: string): readonly string[] {
-  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return inner.split(/(?<!\\)\|/).map((cell) => cell.trim());
-}
-
-const unquote = (cell: string): string => cell.replace(/^`+/, '').replace(/`+$/, '');
-
-function mergeRows(rows: readonly ExportRow[]): readonly ExportRow[] {
-  const merged = new Map<string, ExportRow>();
-  for (const row of rows) {
-    const key = `${row.name}\u0000${row.disposition}\u0000${row.instead}\u0000${row.note}`;
-    const found = merged.get(key);
-    merged.set(
-      key,
-      found === undefined
-        ? row
-        : { ...found, kinds: [...new Set([...found.kinds, ...row.kinds])].sort(byText) },
-    );
-  }
-  return [...merged.values()];
-}
-
-function parseRow(
-  bundle: string,
-  id: string,
-  line: string,
-): Result<ExportRow | undefined, ExportMigrationError> {
-  if (!line.startsWith('|') || /^\|\s*-/.test(line) || /^\|\s*Export\s*\|/.test(line)) {
-    return ok(undefined);
-  }
-  const cells = splitRow(line);
-  if (cells.length < 5) {
-    return failure(`${bundle}: module ${id}: row has ${String(cells.length)} cells: ${line}`);
-  }
-  return ok({
-    name: unquote(cells[0] ?? ''),
-    kinds: [cells[1] ?? ''],
-    disposition: unquote(cells[2] ?? ''),
-    instead: cells[3] ?? '',
-    note: cells.slice(4).join(' | '),
-  });
-}
-
-function parseRows(
-  bundle: string,
-  id: string,
-  lines: readonly string[],
-): Result<readonly ExportRow[], ExportMigrationError> {
-  const rows: ExportRow[] = [];
-  for (const line of lines) {
-    const parsed = parseRow(bundle, id, line);
-    if (parsed.kind !== 'ok') return parsed;
-    if (parsed.value !== undefined) rows.push(parsed.value);
-  }
-  return ok(rows);
-}
-
-function parseModule(
-  id: string,
-  bundle: string,
-  body: string,
-): Result<ModuleDoc, ExportMigrationError> {
-  const lines = body.split('\n');
-  const field = (prefix: string): string =>
-    (lines.find((l) => l.startsWith(prefix)) ?? '').slice(prefix.length).trim();
-  const start = lines.findIndex((l) => l.startsWith('## Exports'));
-  if (start === -1) {
-    return failure(`${bundle}: module ${id} has no "## Exports" section`);
-  }
-  const after = lines.slice(start + 1);
-  const length = after.findIndex((l) => l.startsWith('## '));
-  const tableLines = length === -1 ? after : after.slice(0, length);
-  const parsed = parseRows(bundle, id, tableLines);
-  if (parsed.kind !== 'ok') return parsed;
-  const rows = parsed.value;
-  const declared = /\((\d+)\)/.exec(lines[start] ?? '')?.[1];
-  return ok({
-    id,
-    declared: declared === undefined ? rows.length : Number(declared),
-    listed: rows.length,
-    bundle,
-    purpose: field('Upstream purpose:'),
-    moduleDisposition: field('Module disposition:'),
-    rows: mergeRows(rows),
-    rest: (length === -1 ? [] : after.slice(length))
-      .filter((l) => !l.startsWith(SYNC_NOTE))
-      .join('\n')
-      .replace(/\n---\s*$/, '')
-      .trim(),
-  });
-}
-
-export function parseBundle(
-  bundle: string,
-  text: string,
-): Result<readonly ModuleDoc[], ExportMigrationError> {
-  const parts = text.split(/^<!-- file: (.+?) -->$/m);
-  const docs: ModuleDoc[] = [];
-  for (let i = 1; i < parts.length; i += 2) {
-    const file = parts[i] ?? '';
-    const match = /^api\/packages\/(.+)\.md$/.exec(file);
-    if (match?.[1] === undefined) continue;
-    const doc = parseModule(match[1], bundle, parts[i + 1] ?? '');
-    if (doc.kind !== 'ok') return doc;
-    docs.push(doc.value);
-  }
-  return ok(docs);
-}
-
-export interface GuideLink {
-  readonly key: string;
-  readonly anchor: string;
-  readonly outcome: string;
-  readonly confidence: string;
-}
-
-const PLACEHOLDER_ANCHOR = 'not-yet-covered';
-
-const RE_IDS = /\b(?:DL|DV|SP|CC|RT|QG|QS|D|Q|N)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\b/g;
-
-export function idsIn(text: string): readonly string[] {
-  return [...new Set(text.match(RE_IDS) ?? [])];
-}
-
-const cell = (text: string): string => text.replaceAll('\n', ' ');
-const row = (cells: readonly string[]): string => `| ${cells.map(cell).join(' | ')} |`;
-
-const packageOf = (id: string): string => id.split('/')[0] ?? id;
-const moduleOf = (id: string): string => id.split('/').slice(1).join('/') || id;
-const stem = (id: string): string => path.posix.basename(id);
-const qualified = (doc: ModuleDoc, name: string): string => `${stem(doc.id)}.${name}`;
+const moduleOf = (id: string): string => {
+  const inner = id.split('/').slice(1).join('/');
+  return inner === '' ? id : inner;
+};
 
 const count = (rows: readonly ExportRow[], dispositions: readonly string[]): number =>
   rows.filter((r) => dispositions.includes(r.disposition)).length;
-
-function guideCell(doc: ModuleDoc, name: string, guide: ReadonlyMap<string, GuideLink>): string {
-  const found = packageOf(doc.id) === 'effect' ? guide.get(qualified(doc, name)) : undefined;
-  if (found === undefined || found.anchor === PLACEHOLDER_ANCHOR) return '';
-  const toGuide = path.posix.relative(path.posix.dirname(`${OUT_DIR}/${doc.id}.md`), GUIDE_FILE);
-  return `[${found.anchor}](${toGuide}#${found.anchor}) (${found.outcome}, ${found.confidence})`;
-}
-
-function groupTable(doc: ModuleDoc, group: Group, guide: ReadonlyMap<string, GuideLink>): string[] {
-  const rows = doc.rows
-    .filter((r) => group.dispositions.includes(r.disposition))
-    .sort((a, b) => byText(a.name, b.name) || byText(a.instead, b.instead));
-  if (rows.length === 0) return [];
-  return [
-    '',
-    `## ${group.title}`,
-    '',
-    `${String(rows.length)} exports. ${group.lead}`,
-    '',
-    '| Effect export | Kind | Disposition | Use instead | Why | Decisions | Guide |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
-    ...rows.map((r) =>
-      row([
-        `<a id="${r.name}"></a>\`${qualified(doc, r.name)}\``,
-        r.kinds.join(', '),
-        r.disposition,
-        r.instead,
-        r.note,
-        idsIn(`${r.instead} ${r.note}`).join(', '),
-        guideCell(doc, r.name, guide),
-      ]),
-    ),
-  ];
-}
 
 export function renderModule(doc: ModuleDoc, guide: ReadonlyMap<string, GuideLink>): string {
   const toBundles = path.posix.relative(
@@ -282,7 +106,7 @@ export function renderModule(doc: ModuleDoc, guide: ReadonlyMap<string, GuideLin
 }
 
 function countDifferences(docs: readonly ModuleDoc[]): string {
-  const off = docs.filter((d) => d.declared !== d.listed).sort((a, b) => byText(a.id, b.id));
+  const off = docs.filter((d) => d.declared !== d.listed).toSorted((a, b) => byText(a.id, b.id));
   return off.length === 0
     ? 'none'
     : [
@@ -300,7 +124,7 @@ export function renderIndex(
   threeOnly: readonly GuideLink[],
   recipes = 0,
 ): string {
-  const packages = [...new Set(docs.map((d) => packageOf(d.id)))].sort(byText);
+  const packages = [...new Set(docs.map((d) => packageOf(d.id)))].toSorted(byText);
   const all = docs.flatMap((d) => d.rows);
   const counts = (rows: readonly ExportRow[]): string[] =>
     GROUPS.map((g) => String(count(rows, g.dispositions)));
@@ -321,9 +145,7 @@ export function renderIndex(
         ]),
     '',
     '',
-    'Columns: ' +
-      GROUPS.map((g, i) => `(${String(i + 1)}) ${g.title.toLowerCase()}`).join('; ') +
-      '.',
+    `Columns: ${GROUPS.map((g, i) => `(${String(i + 1)}) ${g.title.toLowerCase()}`).join('; ')}.`,
     '',
     '| Package | Modules | Exports | (1) | (2) | (3) | (4) | (5) |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -341,7 +163,7 @@ export function renderIndex(
       '| --- | --- | --- | --- | --- | --- | --- | --- |',
       ...docs
         .filter((d) => packageOf(d.id) === p)
-        .sort((a, b) => byText(a.id, b.id))
+        .toSorted((a, b) => byText(a.id, b.id))
         .map(
           (d) =>
             `| [${moduleOf(d.id)}](${d.id}.md) | ${String(d.rows.length)} | ${counts(d.rows).join(' | ')} | ${cell(d.moduleDisposition)} |`,
@@ -386,24 +208,7 @@ export function threeOnlyOf(
   const modules = new Set(docs.filter((d) => packageOf(d.id) === 'effect').map((d) => stem(d.id)));
   return [...guide.values()]
     .filter((g) => !known.has(g.key) && modules.has(g.key.split('.')[0] ?? ''))
-    .sort((a, b) => byText(a.key, b.key));
-}
-
-function parseBundles(
-  bundles: ReadonlyMap<string, string>,
-): Result<readonly ModuleDoc[], ExportMigrationError> {
-  const docs: ModuleDoc[] = [];
-  for (const [name, text] of bundles) {
-    const parsed = parseBundle(name, text);
-    if (parsed.kind !== 'ok') return parsed;
-    docs.push(...parsed.value);
-  }
-  const seen = new Set<string>();
-  for (const doc of docs) {
-    if (seen.has(doc.id)) return failure(`module ${doc.id} appears in two bundles`);
-    seen.add(doc.id);
-  }
-  return ok(docs);
+    .toSorted((a, b) => byText(a.key, b.key));
 }
 
 export function generate(
@@ -415,18 +220,12 @@ export function generate(
   const docs = parsed.value;
   const out = new Map<string, string>(docs.map((d) => [`${d.id}.md`, renderModule(d, guide)]));
   const recipes = [...bundles.values()].reduce(
-    (sum, text) => sum + (text.match(/^<!-- file: api\/ai-docs\//gm) ?? []).length,
+    (sum, body) => sum + (body.match(/^<!-- file: api\/ai-docs\//gm) ?? []).length,
     0,
   );
   out.set('README.md', renderIndex(docs, threeOnlyOf(docs, guide), recipes));
   return ok(out);
 }
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 export async function loadGuide(
   root: string,
@@ -435,11 +234,11 @@ export async function loadGuide(
   if (!existsSync(file)) return ok(new Map());
   const loaded: unknown = await import(pathToFileURL(file).href);
   const table = isRecord(loaded) ? loaded['MAPPING'] : undefined;
-  if (!Array.isArray(table)) {
+  if (!isUnknownList(table)) {
     return failure(`${MAPPING_SOURCE} does not export an array "MAPPING"`);
   }
   const entries: GuideLink[] = [];
-  for (const entry of table as readonly unknown[]) {
+  for (const entry of table) {
     if (isRecord(entry) && text(entry['anchor']) !== '' && text(entry['key']) !== '') {
       entries.push({
         key: text(entry['key']),
@@ -459,7 +258,7 @@ export function readBundles(
   if (!existsSync(dir)) return failure(`${BUNDLES_DIR} not found`);
   const names = readdirSync(dir)
     .filter((n) => /^C\d\d-.*\.md$/.test(n))
-    .sort(byText);
+    .toSorted(byText);
   return ok(new Map(names.map((n) => [n, readFileSync(path.join(dir, n), 'utf8')])));
 }
 
@@ -521,28 +320,13 @@ const program = (args: readonly string[], cwd: string): Op<number, ExportMigrati
     if (out.kind === 'ok') {
       return args.includes('--check') ? checkOutput(root, out.value) : writeOutput(root, out.value);
     }
-    return out.kind === 'failure' ? ctx.fail(out.error) : unreachable(out.kind);
+    return out.kind === 'failure' ? ctx.fail(out.error) : panic(causeOf(out));
   });
-
-function describe(outcome: Result<number, ExportMigrationError>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const outcome = await run(program(args, cwd));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

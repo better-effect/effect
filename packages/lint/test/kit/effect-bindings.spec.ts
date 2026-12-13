@@ -18,7 +18,7 @@ describe('collectEffectBindings', () => {
       ].join('\n'),
     );
     const bindings = collectEffectBindings(parsed.program);
-    expect(bindings.get('Effect')).toEqual({
+    expect(bindings.get('Effect')).toStrictEqual({
       local: 'Effect',
       module: 'Effect',
       source: 'effect',
@@ -53,19 +53,19 @@ describe('resolveEffectMember', () => {
       ].join('\n'),
     );
     const bindings = collectEffectBindings(parsed.program);
-    expect(resolveEffectMember(nodeOf(parsed, 'MemberExpression', 'Effect.gen'), bindings)).toEqual(
-      {
-        module: 'Effect',
-        member: 'gen',
-      },
-    );
+    expect(
+      resolveEffectMember(nodeOf(parsed, 'MemberExpression', 'Effect.gen'), bindings),
+    ).toStrictEqual({
+      module: 'Effect',
+      member: 'gen',
+    });
     expect(
       resolveEffectMember(nodeOf(parsed, 'TSQualifiedName', 'Effect.Effect'), bindings),
-    ).toEqual({
+    ).toStrictEqual({
       module: 'Effect',
       member: 'Effect',
     });
-    expect(resolveEffectMember(nodeOf(parsed, 'Identifier', 'gen'), bindings)).toEqual({
+    expect(resolveEffectMember(nodeOf(parsed, 'Identifier', 'gen'), bindings)).toStrictEqual({
       module: 'Effect',
       member: 'gen',
     });

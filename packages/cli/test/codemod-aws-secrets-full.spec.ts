@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -83,10 +84,10 @@ async function migrate(secrets: string): Promise<{
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/cli/aws-secrets.ts', 'src/cli/endpoint.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/cli/aws-secrets.ts');
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return {
     first,
     second: await readFileText(dir, 'src/cli/aws-secrets.ts'),
@@ -95,25 +96,37 @@ async function migrate(secrets: string): Promise<{
 }
 
 describe('full codemod over the router aws-secrets adapter', () => {
-  it('[T-1352] the adapter becomes an op with an await using resource, no residual', async () => {
-    const { first, residual } = await migrate(SECRETS);
-    expect(residual).toEqual([]);
-    expect(first).not.toContain('Effect.acquireUseRelease');
-    expect(first).not.toContain('Layer.succeed');
-    expect(first).toContain('await using directory = await useOp(resource(');
-  });
+  it(
+    '[T-1352] the adapter becomes an op with an await using resource, no residual',
+    async () => {
+      const { first, residual } = await migrate(SECRETS);
+      expect(residual).toStrictEqual([]);
+      expect(first).not.toContain('Effect.acquireUseRelease');
+      expect(first).not.toContain('Layer.succeed');
+      expect(first).toContain('await using directory = await useOp(resource(');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1352] a second run changes nothing', async () => {
-    const { first, second } = await migrate(SECRETS);
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1352] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate(SECRETS);
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1352] a use that returns a conditional keeps the call (exceptional)', async () => {
-    const conditional = SECRETS.replace(
-      /\.pipe\(\n\s+Effect\.andThen\([^\n]*\n\s+Effect\.asVoid,\n\s+\);/,
-      ".pipe(Effect.asVoid) ?? awsCli('put', ['put']);",
-    ).replace('return local(', "return value === '' ? awsCli('a', []) : local(");
-    const { first } = await migrate(conditional);
-    expect(first).toContain('Effect.acquireUseRelease');
-  });
+  it(
+    '[T-1352] a use that returns a conditional keeps the call (exceptional)',
+    async () => {
+      const conditional = SECRETS.replace(
+        /\.pipe\(\n\s+Effect\.andThen\([^\n]*\n\s+Effect\.asVoid,\n\s+\);/,
+        ".pipe(Effect.asVoid) ?? awsCli('put', ['put']);",
+      ).replace('return local(', "return value === '' ? awsCli('a', []) : local(");
+      const { first } = await migrate(conditional);
+      expect(first).toContain('Effect.acquireUseRelease');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

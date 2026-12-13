@@ -13,7 +13,6 @@ const suggest = (
 ): ExpectedReport => ({ ...base, suggestions });
 
 const valid: ValidCase[] = [
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] exceptional: an options identifier cannot be seen into and is not reported',
     code: lines(
@@ -25,7 +24,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'airlocks/lambda.ts',
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] valid: `abandonAfter` stated, with any value',
     code: lines(
@@ -38,7 +36,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'airlocks/lambda.ts',
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] valid: any `scope` outside an edge file',
     code: lines(
@@ -49,7 +46,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'src/service.ts',
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] valid: a file whose name only starts like an edge name',
     code: lines(
@@ -59,7 +55,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'airlocks/lambda-helpers.ts',
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] valid: a `scope` of another library in an edge file',
     code: lines(
@@ -69,7 +64,6 @@ const valid: ValidCase[] = [
     ),
     filename: 'airlocks/lambda.ts',
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] valid: with a custom `edgeFiles` the default edges no longer apply',
     code: lines(
@@ -80,7 +74,6 @@ const valid: ValidCase[] = [
     filename: 'airlocks/lambda.ts',
     options: [{ edgeFiles: ['src/handler'] }],
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] idempotent: the code produced by the suggestion is clean',
     code: lines(
@@ -93,7 +86,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] a `scope` without options in `airlocks/lambda.ts` is reported and offered the bound',
     code: lines(
@@ -116,7 +108,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] options that state only `onExit` get `abandonAfter` added last',
     code: lines(
@@ -139,7 +130,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] a multi-line options literal with a trailing comma gets a new last line',
     code: lines(
@@ -167,7 +157,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] a multi-line options literal without a trailing comma gets a comma and a new last line',
     code: lines(
@@ -195,7 +184,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] an empty options literal is filled in',
     code: lines(
@@ -218,7 +206,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] option `suggestMs` sets the suggested bound and its formatting',
     code: lines(
@@ -242,7 +229,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] a trailing comma after the first argument is kept',
     code: lines(
@@ -269,7 +255,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] the edge is recognised with another extension, a deeper path, an index file and a namespace import',
     code: lines(
@@ -292,7 +277,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] an index file of an edge directory is an edge',
     code: lines(
@@ -315,7 +299,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] exceptional: `scope()` with no argument is reported without suggestion',
     code: lines(
@@ -328,7 +311,6 @@ const invalid: InvalidCase[] = [
     errors: [suggest(reportAt('missingAbandonAfter', 3, 23), [])],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] exceptional: a spread in the options is reported without suggestion',
     code: lines(
@@ -345,7 +327,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] option `edgeFiles` moves the edge and replaces the default list',
     code: lines(
@@ -369,7 +350,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:suggest @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   {
     name: '[require-abandon-after] same output in all hosts',
     code: lines(
@@ -404,7 +384,6 @@ runRuleCases(
 describe('require-abandon-after options', () => {
   const accepts = (...options: unknown[]): boolean =>
     acceptsOptions('require-abandon-after', requireAbandonAfterRule, options);
-  // @rule:require-abandon-after @phase3 @catalogue:34 @fix:none @QG-10 @DL-17 @Q-P3-17 @⚑LB-11
   it('[require-abandon-after] invalid options are rejected by the schema', () => {
     expect(accepts({ edgeFiles: 'airlocks/lambda' })).toBe(false);
     expect(accepts({ edgeFiles: [1] })).toBe(false);

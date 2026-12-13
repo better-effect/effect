@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
+import { isExportDeclaration, sourceFileOf } from './airlocks/source-file.ts';
 
 const PACKAGE_DIR = resolve(import.meta.dirname, '../..');
 const TSCONFIG_PATH = resolve(PACKAGE_DIR, 'tsconfig.lib.json');
@@ -29,7 +30,7 @@ function unwrapped(expression: ts.Expression): ts.Expression {
 }
 
 function namedModule(node: ts.Node): ts.Expression | undefined {
-  if (ts.isExportDeclaration(node)) return node.moduleSpecifier;
+  if (isExportDeclaration(node)) return node.moduleSpecifier;
   if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
     return undefined;
   }
@@ -44,7 +45,7 @@ function treeSpecifiers(file: string, text: string): readonly string[] {
     if (named !== undefined && ts.isStringLiteralLike(named)) found.push(named.text);
     ts.forEachChild(node, visit);
   };
-  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest));
+  visit(sourceFileOf(file, text));
   return found;
 }
 

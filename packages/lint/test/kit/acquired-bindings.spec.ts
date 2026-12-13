@@ -1,26 +1,10 @@
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { asRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import type { HandleMatcher } from '../../src/kit/handles.ts';
 import { nodeOf, parse } from '../support/parse.ts';
-
-interface Binding {
-  readonly declarator: NodeRecord;
-  readonly id: NodeRecord;
-}
-
-type AcquiredBindings = (declaration: NodeRecord, matcher: HandleMatcher) => readonly Binding[];
-
-const isAcquiredBindings = (value: unknown): value is AcquiredBindings =>
-  typeof value === 'function';
-
-async function loadAcquiredBindings(): Promise<AcquiredBindings> {
-  const specifier = new URL('../../src/kit/handles.ts', import.meta.url).pathname;
-  const loaded = (await import(specifier)) as Readonly<Record<string, unknown>>;
-  const found: unknown = Reflect.get(loaded, 'acquiredBindings');
-  if (!isAcquiredBindings(found)) throw new Error('src/kit/handles.ts exports no acquiredBindings');
-  return found;
-}
+import { acquiredBindings } from '../../src/kit/handles.ts';
 
 function callsOpen(init: unknown): boolean {
   if (typeof init !== 'object' || init === null) return false;
@@ -38,8 +22,7 @@ function declarationOf(source: string): NodeRecord {
 }
 
 describe('acquiredBindings', () => {
-  it('[AB-01] only the declarator that the matcher accepts comes back', async () => {
-    const acquiredBindings = await loadAcquiredBindings();
+  it('[AB-01] only the declarator that the matcher accepts comes back', () => {
     const parsed = parse('const first = open(), second = other();');
     const declaration = asRecord(nodeOf(parsed, 'VariableDeclaration'));
     const found = acquiredBindings(declaration, opens);
@@ -49,19 +32,17 @@ describe('acquiredBindings', () => {
     expect(found[0]?.id).toBe(declarator['id']);
   });
 
-  it('[AB-02] a pattern and a record without declarators give nothing', async () => {
-    const acquiredBindings = await loadAcquiredBindings();
+  it('[AB-02] a pattern and a record without declarators give nothing', () => {
     expect(acquiredBindings(declarationOf('const { a } = open();'), opens)).toEqual([]);
     expect(acquiredBindings({ type: 'VariableDeclaration', kind: 'const' }, opens)).toEqual([]);
   });
 
-  it('[AB-03] an error of the matcher reaches the caller', async () => {
-    const acquiredBindings = await loadAcquiredBindings();
+  it('[AB-03] an error of the matcher reaches the caller', () => {
     const failure = new Error('matcher failed');
-    const refuse = (): never => {
-      throw failure;
-    };
+    const refuse = (): never => assert.fail(failure);
     const broken: HandleMatcher = { acquisitionKind: refuse, isAcquisition: refuse };
-    expect(() => acquiredBindings(declarationOf('const first = open();'), broken)).toThrow(failure);
+    const read = (): unknown => acquiredBindings(declarationOf('const first = open();'), broken);
+    expect(read).toThrow(failure);
+    assert.throws(read, (error) => error === failure);
   });
 });

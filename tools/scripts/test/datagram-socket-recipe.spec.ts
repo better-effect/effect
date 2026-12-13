@@ -1,0 +1,383 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+
+const ROOT = path.resolve(import.meta.dirname, '../../..');
+const PAGE = path.join(ROOT, 'docs/migration/exports/effect/socket/DatagramSocket.md');
+const TSC = path.join(ROOT, 'node_modules/typescript/bin/tsc');
+const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const CHILD_TIMEOUT_MS = 90_000;
+const PROBE_TIMEOUT_MS = 200_000;
+const PROBE_FILE = 'probe.ts';
+const CLASSIFICATION_HEADING = /^### .*error classification/i;
+const HEADING = /^#{1,3} /;
+const OLD_IDENTIFIERS =
+  /\b(?:IoKind|UdpFailure|UdpBindFailed|UdpReceiveFailed|UdpSendFailed|UdpClosed)\b/g;
+const GUARD_NAME_FIRST =
+  /\berror\s*(?:\?\.|\.)\s*name\s*[!=]==?\s*(['"\x60])DatagramSocket(?:Read|Write)Error\1/;
+const GUARD_CLASS_FIRST =
+  /(['"\x60])DatagramSocket(?:Read|Write)Error\1\s*[!=]==?\s*(?:[\w$]+\s*(?:\?\.|\.)\s*)*\berror\s*(?:\?\.|\.)\s*name\b/;
+const LIFECYCLE_NAMES = Object.freeze(['DatagramSocketOpenError', 'DatagramSocketClosedError']);
+const LIFECYCLE_INCLUSION = /\b(?:adds?|belongs?|declares?|includes?|lists?|puts?)\b/i;
+const LIFECYCLE_CONDITION =
+  /\b(?:if|when(?:ever)?|(?:for|of) an op that)\b[^.!?]*\b(?:(?:can|could|may)\s+(?:raise|fail|return|produce|report)|raises|fails)\b/i;
+const LIFECYCLE_NEGATION =
+  /\b(?:not|never|no|none|without|cannot|can't|isn't|aren't|doesn't|don't|may|omit\w*|exclud\w*|leaves? out|left out)\b/i;
+const CELL_BORDER = /(?<!\\)\|/;
+const HOST = '192.0.2.7';
+const PORT = 41_234;
+
+const ERRNO_KINDS: readonly (readonly [string, string])[] = Object.freeze([
+  ['EMSGSIZE', 'MessageTooLarge'],
+  ['ENETUNREACH', 'Unreachable'],
+  ['EHOSTUNREACH', 'Unreachable'],
+  ['ECONNREFUSED', 'ConnectionRefused'],
+  ['EACCES', 'PermissionDenied'],
+]);
+
+const UNLISTED_ERRNO = 'EAGAIN';
+const OPEN_ERRNO = 'EADDRINUSE';
+
+const BARE_CAUSES: readonly (readonly [string, string])[] = Object.freeze([
+  ['a plain Error', "new Error('synthetic')"],
+  ['a numeric code', '{ code: 7 }'],
+  ['null', 'null'],
+  ['undefined', 'undefined'],
+  ['a thrown string', "'synthetic'"],
+]);
+
+const PROBE_LINES: readonly string[] = Object.freeze([
+  '',
+  'type ProbeSame<A, B> =',
+  '  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;',
+  "type ProbeOptionalCode<E> = {} extends Pick<E, 'code' & keyof E> ? true : false;",
+  'type ProbeKinds =',
+  "  'MessageTooLarge' | 'Unreachable' | 'ConnectionRefused' | 'PermissionDenied' | 'Unknown';",
+  'export const probeTypes: [',
+  '  ProbeSame<DatagramSocketFailure, DatagramSocketReadError | DatagramSocketWriteError>,',
+  '  ProbeSame<IoErrorKind, ProbeKinds>,',
+  "  ProbeSame<DatagramSocketReadError['kind'], IoErrorKind>,",
+  "  ProbeSame<DatagramSocketWriteError['kind'], IoErrorKind>,",
+  '  ProbeOptionalCode<DatagramSocketOpenError>,',
+  '  ProbeOptionalCode<DatagramSocketReadError>,',
+  '  ProbeOptionalCode<DatagramSocketWriteError>,',
+  "  ProbeSame<DatagramSocketOpenError['code'], string | undefined>,",
+  "  ProbeSame<DatagramSocketReadError['code'], string | undefined>,",
+  "  ProbeSame<DatagramSocketWriteError['code'], string | undefined>,",
+  '] = [true, true, true, true, true, true, true, true, true, true];',
+  'const probeSee = (error: Error, cause: unknown) => ({',
+  '  className: error.constructor.name,',
+  '  name: error.name,',
+  '  isError: error instanceof Error,',
+  "  keepsCause: Object.hasOwn(error, 'cause') && Reflect.get(error, 'cause') === cause,",
+  "  hasOwnCode: Object.hasOwn(error, 'code'),",
+  "  code: Reflect.get(error, 'code') ?? null,",
+  "  kind: Reflect.get(error, 'kind') ?? null,",
+  "  host: Reflect.get(error, 'host') ?? null,",
+  "  port: Reflect.get(error, 'port') ?? null,",
+  '});',
+  'const probeAll = (cause: unknown) => ({',
+  '  read: probeSee(toDatagramSocketReadError(cause), cause),',
+  `  write: probeSee(toDatagramSocketWriteError(cause, { host: '${HOST}', port: ${String(PORT)} }), cause),`,
+  '  open: probeSee(toDatagramSocketOpenError(cause), cause),',
+  '});',
+  'const probeErrno = (code: string) => probeAll(Object.assign(new Error(code), { code }));',
+  'const probeClosed: Error = new DatagramSocketClosedError();',
+  'console.log(',
+  '  JSON.stringify({',
+  `    errno: Object.fromEntries(${JSON.stringify([...ERRNO_KINDS.map(([code]) => code), UNLISTED_ERRNO, OPEN_ERRNO])}.map((code) => [code, probeErrno(code)])),`,
+  `    bare: { ${BARE_CAUSES.map(([label, source]) => `${JSON.stringify(label)}: probeAll(${source})`).join(', ')} },`,
+  '    closed: probeSee(probeClosed, undefined),',
+  '  }),',
+  ');',
+  '',
+]);
+
+interface Built {
+  readonly read: unknown;
+  readonly write: unknown;
+  readonly open: unknown;
+}
+
+interface Report {
+  readonly errno: Readonly<Record<string, Built>>;
+  readonly bare: Readonly<Record<string, Built>>;
+  readonly closed: unknown;
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const isBuilt = (value: unknown): value is Built =>
+  isRecord(value) && 'read' in value && 'write' in value && 'open' in value;
+
+const isBuiltGroup = (value: unknown): value is Readonly<Record<string, Built>> =>
+  isRecord(value) && Object.values(value).every(isBuilt);
+
+function reportOf(text: string): Report | undefined {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return undefined;
+  const { errno, bare, closed } = parsed;
+  return isBuiltGroup(errno) && isBuiltGroup(bare) && closed !== undefined
+    ? { errno, bare, closed }
+    : undefined;
+}
+
+type Observed =
+  | { readonly kind: 'ran'; readonly report: Report }
+  | { readonly kind: 'unavailable'; readonly reason: string };
+
+const unavailable = (reason: string): Observed => ({ kind: 'unavailable', reason });
+
+const readPage = (): string => readFileSync(PAGE, 'utf8');
+
+function linesUnder(page: string, heading: RegExp, end: RegExp): readonly string[] {
+  const lines = page.split('\n');
+  const start = lines.findIndex((line) => heading.test(line));
+  if (start === -1) return [];
+  const after = lines.slice(start + 1);
+  const length = after.findIndex((line) => end.test(line));
+  return length === -1 ? after : after.slice(0, length);
+}
+
+function classificationFences(page: string): readonly string[] {
+  const body = linesUnder(page, CLASSIFICATION_HEADING, HEADING).join('\n');
+  return [...body.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+}
+
+function runNode(cwd: string, args: readonly string[]) {
+  return spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: CHILD_TIMEOUT_MS });
+}
+
+function writeProject(directory: string, example: string): void {
+  const scope = path.join(directory, 'node_modules/@better-effect');
+  mkdirSync(scope, { recursive: true });
+  symlinkSync(path.join(ROOT, 'packages/core'), path.join(scope, 'core'), 'junction');
+  writeFileSync(path.join(directory, 'package.json'), '{ "type": "module" }\n');
+  writeFileSync(
+    path.join(directory, 'tsconfig.json'),
+    JSON.stringify({
+      extends: path.join(ROOT, 'tsconfig.base.json'),
+      compilerOptions: {
+        composite: false,
+        declaration: false,
+        emitDeclarationOnly: false,
+        noEmit: true,
+        isolatedDeclarations: false,
+        rewriteRelativeImportExtensions: false,
+        types: ['node'],
+        typeRoots: [path.join(ROOT, 'node_modules/@types')],
+      },
+      files: [PROBE_FILE],
+    }),
+  );
+  writeFileSync(path.join(directory, PROBE_FILE), `${example}${PROBE_LINES.join('\n')}`);
+}
+
+function compileAndRun(directory: string): Observed {
+  const compiled = runNode(directory, [TSC, '-p', 'tsconfig.json']);
+  if (compiled.status !== 0)
+    return unavailable(`the example does not type-check:\n${compiled.stdout}`);
+  const ran = runNode(directory, [SOURCE_CONDITION, PROBE_FILE]);
+  if (ran.status !== 0) return unavailable(`the example does not run:\n${ran.stderr}`);
+  const report = reportOf(ran.stdout);
+  if (report === undefined)
+    return unavailable(`the probe printed an unexpected shape:\n${ran.stdout}`);
+  return { kind: 'ran', report };
+}
+
+function observeExample(): Observed {
+  const fences = classificationFences(readPage());
+  const [example, ...others] = fences;
+  if (example === undefined || others.length > 0) {
+    return unavailable(
+      `expected one ts fence under an "error classification" heading, found ${String(fences.length)}`,
+    );
+  }
+  const directory = mkdtempSync(path.join(tmpdir(), 'datagram-recipe-'));
+  try {
+    writeProject(directory, example);
+    return compileAndRun(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function builtFor(group: Readonly<Record<string, Built>>, key: string): Built {
+  const built = group[key];
+  assert.ok(built, `the probe reported nothing for ${key}`);
+  return built;
+}
+
+describe('the DatagramSocket recipe example', () => {
+  const holder: { observed: Observed } = { observed: unavailable('the probe did not run') };
+
+  beforeAll(() => {
+    holder.observed = observeExample();
+  }, PROBE_TIMEOUT_MS);
+
+  const report = (): Report => {
+    const { observed } = holder;
+    if (observed.kind === 'unavailable') assert.fail(observed.reason);
+    return observed.report;
+  };
+
+  it('[DS-01] type-checks and builds read and write errors under the decided class names', () => {
+    const { read, write } = builtFor(report().errno, 'EMSGSIZE');
+    expect(read).toMatchObject({
+      className: 'DatagramSocketReadError',
+      name: 'DatagramSocketReadError',
+      isError: true,
+    });
+    expect(write).toMatchObject({
+      className: 'DatagramSocketWriteError',
+      name: 'DatagramSocketWriteError',
+      isError: true,
+    });
+  });
+
+  it('[DS-01] declares the open and closed errors as classes of their own', () => {
+    const { open } = builtFor(report().errno, OPEN_ERRNO);
+    expect(open).toMatchObject({
+      className: 'DatagramSocketOpenError',
+      name: 'DatagramSocketOpenError',
+      isError: true,
+    });
+    expect(report().closed).toMatchObject({
+      className: 'DatagramSocketClosedError',
+      name: 'DatagramSocketClosedError',
+      isError: true,
+    });
+  });
+
+  for (const [code, kind] of ERRNO_KINDS) {
+    it(`[DS-02] maps ${code} to ${kind} and keeps the cause, the code and the destination`, () => {
+      const { read, write } = builtFor(report().errno, code);
+      expect(read).toMatchObject({ kind, code, keepsCause: true });
+      expect(write).toMatchObject({ kind, code, keepsCause: true, host: HOST, port: PORT });
+    });
+  }
+
+  it('[DS-03] keeps an unlisted errno as the code of an Unknown failure', () => {
+    const { read, write } = builtFor(report().errno, UNLISTED_ERRNO);
+    expect(read).toMatchObject({ kind: 'Unknown', code: UNLISTED_ERRNO, keepsCause: true });
+    expect(write).toMatchObject({ kind: 'Unknown', code: UNLISTED_ERRNO, keepsCause: true });
+  });
+
+  for (const [label] of BARE_CAUSES) {
+    it(`[DS-04] adds no code property for ${label}`, () => {
+      const { read, write, open } = builtFor(report().bare, label);
+      expect(read).toMatchObject({ kind: 'Unknown', hasOwnCode: false, keepsCause: true });
+      expect(write).toMatchObject({ kind: 'Unknown', hasOwnCode: false, keepsCause: true });
+      expect(open).toMatchObject({ hasOwnCode: false, keepsCause: true });
+    });
+  }
+
+  it('[DS-04] keeps the errno and the cause of an open failure', () => {
+    const { open } = builtFor(report().errno, OPEN_ERRNO);
+    expect(open).toMatchObject({ hasOwnCode: true, code: OPEN_ERRNO, keepsCause: true });
+  });
+});
+
+const LIFECYCLE_STATEMENTS: readonly (readonly [string, boolean])[] = Object.freeze([
+  ['An op lists `DatagramSocketClosedError` in its `errors` when it can raise it.', true],
+  ['When an op can fail with `DatagramSocketClosedError`, it adds it to its `errors`.', true],
+  ['List `DatagramSocketClosedError` in the `errors` of an op that can raise it.', true],
+  ['An op includes `DatagramSocketClosedError` in its `errors` if it can return it.', true],
+  ['An op lists `DatagramSocketOpenError` in its `errors` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` in its `errors`.', false],
+  ['An op does not list `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+  ['An op never lists `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+  [
+    'An op does not include `DatagramSocketClosedError` in its `errors` when it can raise it.',
+    false,
+  ],
+  ['An op does not add `DatagramSocketClosedError` to its `errors` when it can raise it.', false],
+  ["`DatagramSocketClosedError` does not belong in an op's `errors` when it can raise it.", false],
+  ['An op omits `DatagramSocketClosedError` from its `errors` when it can raise it.', false],
+  ['An op lists `DatagramSocketClosedError` in its `errors` only when it cannot raise it.', false],
+  ['An op may list `DatagramSocketClosedError` in its `errors` when it can raise it.', false],
+]);
+
+const splitStatements = (notes: string): readonly string[] =>
+  notes.split(/(?<=[.!?])\s+|\n(?=\s*[-*]\s)/);
+
+const isLifecycleGuidance = (statement: string, name: string): boolean =>
+  statement.includes(name) &&
+  statement.includes('`errors`') &&
+  LIFECYCLE_INCLUSION.test(statement) &&
+  LIFECYCLE_CONDITION.test(statement) &&
+  !LIFECYCLE_NEGATION.test(statement);
+
+interface PageRow {
+  readonly instead: string;
+  readonly why: string;
+}
+
+function apiRow(name: string, kind: string, section = 'Becomes a better-effect API'): PageRow {
+  const rows = linesUnder(readPage(), new RegExp(`^## ${section}$`), /^## /);
+  const found = rows
+    .map((line) => line.split(CELL_BORDER).map((cell) => cell.trim()))
+    .find((cells) => cells[1]?.endsWith(`\`DatagramSocket.${name}\``) && cells[2] === kind);
+  assert.ok(found, `no ${kind} row for ${name} under "${section}"`);
+  return { instead: found[4] ?? '', why: found[5] ?? '' };
+}
+
+const DECIDED_ROWS: readonly (readonly [string, string, string])[] = Object.freeze([
+  ['IoErrorKind', 'type', 'IoErrorKind'],
+  ['DatagramSocketOpenError', 'class', 'DatagramSocketOpenError'],
+  ['DatagramSocketReadError', 'class', 'DatagramSocketReadError'],
+  ['DatagramSocketWriteError', 'class', 'DatagramSocketWriteError'],
+  ['DatagramSocketClosedError', 'class', 'DatagramSocketClosedError'],
+  ['DatagramSocketErrorReason', 'type', 'DatagramSocketFailure'],
+]);
+
+describe('the rendered DatagramSocket page', () => {
+  for (const [name, kind, decided] of DECIDED_ROWS) {
+    it(`[DS-05] the ${name} ${kind} row writes ${decided}`, () => {
+      expect(apiRow(name, kind).instead).toMatch(new RegExp(`\\b${decided}\\b`));
+    });
+  }
+
+  it('[DS-05] the error guard row narrows by a decided class name', () => {
+    const guard = apiRow('isDatagramSocketError', 'const').instead;
+    expect(GUARD_NAME_FIRST.test(guard) || GUARD_CLASS_FIRST.test(guard), guard).toBe(true);
+  });
+
+  it('[DS-05] the notes say an op lists the open or closed class in its errors', () => {
+    const notes = linesUnder(readPage(), /^## Notes and gaps$/, /^## /).join('\n');
+    for (const name of LIFECYCLE_NAMES) {
+      expect(
+        splitStatements(notes).some((statement) => isLifecycleGuidance(statement, name)),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  for (const [statement, accepted] of LIFECYCLE_STATEMENTS) {
+    it(`[DS-05] [regression] lifecycle guidance check ${accepted ? 'accepts' : 'rejects'}: ${statement}`, () => {
+      expect(isLifecycleGuidance(statement, 'DatagramSocketClosedError')).toBe(accepted);
+    });
+  }
+
+  it('[DS-05] no replaced recipe identifier is left on the page', () => {
+    expect(readPage().match(OLD_IDENTIFIERS) ?? []).toStrictEqual([]);
+  });
+
+  it('[DS-05] [regression] a close caused by the caller abort stays aborted', () => {
+    expect(apiRow('DatagramSocketClosedError', 'class').why).toContain('`aborted`');
+  });
+
+  it('[DS-05] [regression] the platform recipe still opens a native socket', () => {
+    const socket = apiRow(
+      'DatagramSocket',
+      'interface',
+      'Becomes plain JavaScript or a standard API',
+    );
+    expect(socket.instead).toContain('createSocket(');
+  });
+});

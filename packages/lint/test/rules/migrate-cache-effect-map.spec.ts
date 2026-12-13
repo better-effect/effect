@@ -12,19 +12,15 @@ const MEMO =
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** A plain async function whose only statement is `statement`. */
 const inAsync = (statement: string): string =>
   withHeader(`const main = async () => { ${statement} };`);
 
-/** An `Effect.gen` generator whose body is `statement`. */
 const inGen = (statement: string): string =>
   withHeader(`const main = Effect.gen(function* () { ${statement} });`);
 
-/** An op body whose statements are `rows`. */
 const inOp = (...rows: string[]): string =>
   withHeader(lines(OP_IMPORT, "const load = op('load')(async ({ use }) => {", ...rows, '});'));
 
-/** A rewrite: one report and the given output. */
 const rewrite = (
   name: string,
   code: string,
@@ -37,7 +33,6 @@ const rewrite = (
   output,
 });
 
-/** A fallback: one report and no fix. */
 const fallback = (name: string, code: string, messageId = 'fallbackCacheShape'): InvalidCase => ({
   name,
   code,

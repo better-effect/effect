@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { childNodes, isRecord } from '../../kit/ast.ts';
+import { asRecord, childNodes, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isEmitted } from '../../kit/emitted-names.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -10,10 +10,10 @@ import {
   isTestClockLayerCall,
 } from './clock.ts';
 import type { ClockContext } from './clock.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** How far a constant or helper may point to another one before the search gives up. */
 const MAX_HOPS = 3;
 
 function nameOf(node: unknown): string | undefined {
@@ -22,7 +22,6 @@ function nameOf(node: unknown): string | undefined {
     : undefined;
 }
 
-/** True for a call that creates a clock: `fakeClock(...)`, a clock layer, or `TestClock.layer()`. */
 function isClockCall(node: unknown, context: ClockContext): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   return (
@@ -33,7 +32,6 @@ function isClockCall(node: unknown, context: ClockContext): boolean {
   );
 }
 
-/** The expression a function returns when its body is one expression or one `return`; undefined for any other body. */
 function returnedExpression(fn: unknown): unknown {
   if (!isRecord(fn)) return undefined;
   if (fn['type'] !== 'ArrowFunctionExpression' && fn['type'] !== 'FunctionExpression') {
@@ -41,12 +39,11 @@ function returnedExpression(fn: unknown): unknown {
   }
   const body = fn['body'];
   if (!isRecord(body) || body['type'] !== 'BlockStatement') return body;
-  const statements = Array.isArray(body['body']) ? (body['body'] as readonly unknown[]) : [];
+  const statements = Array.isArray(body['body']) ? listOf(body['body']) : [];
   const only = statements.length === 1 ? statements[0] : undefined;
   return isRecord(only) && only['type'] === 'ReturnStatement' ? only['argument'] : undefined;
 }
 
-/** What a same-file name is bound to: the `init` of a `const`, or the function of a `function` declaration. */
 function definitionOf(program: NodeRecord, name: string): unknown {
   const stack: NodeRecord[] = [program];
   while (stack.length > 0) {
@@ -82,15 +79,11 @@ function fixtureAt(
   return fixtureAt(returnedExpression(definition), context, program, hops + 1);
 }
 
-/**
- * True when `node` is a clock fixture: a `fakeClock(...)` call or clock layer, a constant of the same file bound to
- * one, or a call of a same-file helper whose body is one. A helper from another file is not known, so it is not one.
- */
 export function isClockFixture(
   node: NodeRecord,
   sourceCode: SourceCode,
   bindings: Bindings,
 ): boolean {
   const context: ClockContext = { bindings, sourceCode, filename: '', clockName: undefined };
-  return fixtureAt(node, context, sourceCode.ast as unknown as NodeRecord, 0);
+  return fixtureAt(node, context, asRecord(sourceCode.ast), 0);
 }

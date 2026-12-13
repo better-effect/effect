@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies } from '../src/deps.ts';
 import type { DepSource, UsedImport } from '../src/deps.ts';
 import { usedImports } from '../src/upgrade/files.ts';
+import { isManifest, readJson } from './support/json-read.ts';
+import { containing } from './support/matchers.ts';
 import {
   cleanupProjects,
   makeProject,
@@ -18,7 +20,6 @@ const SCHEMA_AND_ZOD: readonly UsedImport[] = [
   { specifier: 'zod/mini', production: true },
 ];
 
-/** A concrete version or caret range with floor 4.x, x >= 1 (satisfies the peer ^4.1.0). */
 function satisfiesPeer(spec: string): boolean {
   const match = /^\^?(\d+)\.(\d+)\.(\d+)$/.exec(spec);
   if (match === null) return false;
@@ -64,9 +65,7 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(await makeProject({ 'package.json': BASE }));
     const used: readonly UsedImport[] = [{ specifier: 'zod/mini', production: false }];
     const plan = planDependencies(project, used, REGISTRY, { install: false });
-    expect(zodChanges(plan)).toEqual([
-      expect.objectContaining({ field: 'devDependencies', action: 'added' }),
-    ]);
+    expect(zodChanges(plan)).toEqual([containing({ field: 'devDependencies', action: 'added' })]);
   });
 
   it('[zod] migrated code without any zod specifier adds no zod', async () => {
@@ -105,9 +104,7 @@ describe('upgrade-deps-optional-peer', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
     const outcome = await applyDependencies(project, plan, realPorts);
-    const written = JSON.parse(await readFileText(dir, 'package.json')) as {
-      dependencies?: Record<string, string>;
-    };
+    const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     const spec = written.dependencies?.['zod'] ?? '';
     expect(satisfiesPeer(spec)).toBe(true);
     expect(outcome.changes).toContainEqual({

@@ -15,13 +15,10 @@ import type { Node, Program, SourceFile, Symbol, Type, TypeChecker } from 'types
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
-/** Finding id of the whole-program dep-name check (DL-47). */
 export const DEP_NAMES_RULE = '@better-effect/no-conflicting-dep-names';
 
-/** Name of the op builder whose type argument is the spec. */
 const OP_BUILDER = 'op';
 
-/** One place where a dep name is declared. */
 interface Declared {
   readonly type: Type;
   readonly text: string;
@@ -48,7 +45,6 @@ function same(checker: TypeChecker, a: Type, b: Type): boolean {
   return checker.isTypeAssignableTo(a, b) && checker.isTypeAssignableTo(b, a);
 }
 
-/** One dep property of a spec type: its declared type and place, or `undefined` when unresolved or external. */
 function declaredDep(
   program: Program,
   checker: TypeChecker,
@@ -76,7 +72,6 @@ function declaredDep(
   ];
 }
 
-/** The deps declared by the spec type argument of one `op<…>()` call: name to declared type and place. */
 function declaredDeps(
   program: Program,
   checker: TypeChecker,
@@ -121,9 +116,10 @@ async function packageDirOf(
 }
 
 function conflictFinding(name: string, places: readonly Declared[]): CheckFinding | undefined {
-  const sorted = [...places].sort((a, b) =>
-    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
-  );
+  const sorted = [...places].toSorted((a, b) => {
+    if (a.file === b.file) return a.line - b.line;
+    return a.file < b.file ? -1 : 1;
+  });
   const first = sorted[0];
   if (first === undefined) return undefined;
   const where = sorted.map((p) => `\`${p.text}\` at ${p.file}:${String(p.line)}`).join(', ');
@@ -147,12 +143,10 @@ interface CollectContext {
   readonly checker: TypeChecker;
   readonly project: ProjectInfo;
   readonly ports: Ports;
-  /** Package dir, then dep name, to the places it is declared. */
   readonly packages: DeclaredTable;
   readonly dirCache: Map<string, string>;
 }
 
-/** Records every `op<…>()` dep below `root` in `context.packages`. */
 async function collectDeclared(root: Node, context: CollectContext): Promise<void> {
   const { program, checker, project, ports, packages, dirCache } = context;
   const visit = async (node: Node): Promise<void> => {
@@ -186,7 +180,6 @@ function conflictsOf(checker: TypeChecker, packages: DeclaredTable): readonly Ch
   return findings;
 }
 
-/** L3 step: one dep name has one declared type per package; one finding per conflicting name. */
 export async function checkDepNames(
   project: ProjectInfo,
   ports: Ports,

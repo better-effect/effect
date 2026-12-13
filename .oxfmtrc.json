@@ -5,16 +5,23 @@
   "semi": true,
   "trailingComma": "all",
   "ignorePatterns": [
-    "pnpm-lock.yaml",
+    "docs/api-map/**",
+    "docs/migration/exports/**",
+    "tools/gates/**",
+    "/pnpm-lock.yaml",
+    "**/__snapshots__/**",
+    "/packages/kit/src/**",
+    ".oxlintrc.json",
+    "packages/*/etc/*.api.md",
+    "/tools/tsconfig.lib.json",
+    "/packages/*/tsconfig.lib.json",
+    "packages/*/docs/*.md",
+    "docs/agent-guide/llms-migration.txt",
     "docs/architecture/**",
     "docs/conversion/**",
     "docs/specs/**",
-    "docs/api-map/**",
     "docs/migration/effect-to-better-effect.md",
-    "docs/migration/exports/**",
-    "packages/*/etc/*.api.md",
     "tools/lint-fixtures/violations/**",
-    "tools/gates/**",
     "ai-plans/**"
   ]
 }

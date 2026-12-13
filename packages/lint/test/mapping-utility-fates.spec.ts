@@ -19,7 +19,8 @@ const BEHAVIOURS = {
   'UF-05': '[regression] a member of a manual module is reported once, at its import',
 } as const;
 
-const title = (id: keyof typeof BEHAVIOURS): string => `[${id}] ${BEHAVIOURS[id]}`;
+const title = (id: keyof typeof BEHAVIOURS, module = '%s'): string =>
+  `[${id}] ${BEHAVIOURS[id].replace('%s', module)}`;
 
 const NEW_DEFAULTS: readonly (readonly [string, readonly string[]])[] = [
   ['Arbitrary', ['`fast-check`']],
@@ -66,24 +67,32 @@ const reported = (id: 'UF-04' | 'UF-05', code: string, module: string): InvalidC
 });
 
 describe('utility module fates', () => {
-  it.each(NEW_DEFAULTS)(title('UF-01'), (module, tokens) => {
-    expect(fateOf(module)).toBeDefined();
-    expect(missingTokens(module, tokens)).toEqual([]);
-  });
+  for (const [module, tokens] of NEW_DEFAULTS) {
+    it(title('UF-01', module), () => {
+      expect(fateOf(module)).toBeDefined();
+      expect(missingTokens(module, tokens)).toEqual([]);
+    });
+  }
 
-  it.each(KEPT_DEFAULTS)(title('UF-02'), (module, tokens) => {
-    expect(fateOf(module)).toBeDefined();
-    expect(missingTokens(module, tokens)).toEqual([]);
-  });
+  for (const [module, tokens] of KEPT_DEFAULTS) {
+    it(title('UF-02', module), () => {
+      expect(fateOf(module)).toBeDefined();
+      expect(missingTokens(module, tokens)).toEqual([]);
+    });
+  }
 
-  it.each([...NEW_DEFAULTS, ...KEPT_DEFAULTS])(title('UF-03'), (module) => {
-    const fate = fateOf(module);
-    expect(fate?.disposition).toBe(DISPOSITIONS[module] ?? 'out-of-scope');
-    expect(fate?.target.length).toBeLessThanOrEqual(TARGET_LIMIT);
-  });
+  for (const [module] of [...NEW_DEFAULTS, ...KEPT_DEFAULTS]) {
+    it(title('UF-03', module), () => {
+      const fate = fateOf(module);
+      expect(fate?.disposition).toBe(DISPOSITIONS[module] ?? 'out-of-scope');
+      expect(fate?.target.length).toBeLessThanOrEqual(TARGET_LIMIT);
+    });
+  }
 
-  it('[UF-05] [regression] the report of a manual module asks for a hand rewrite', () => {
-    expect(messagesOf(RULE)['fallbackModule']).toContain('Fix: Rewrite it by hand');
+  it('[UF-05] the report of a manual module asks for a hand rewrite', () => {
+    expect(messagesOf(RULE)['fallbackModule']).toContain(
+      'Fix: Rewrite the use of `{{module}}` by hand',
+    );
   });
 });
 

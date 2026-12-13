@@ -16,7 +16,6 @@ const CLOCK = 'interface Clock { now(): number }';
 const STORE = 'type Store = { get(key: string): string };';
 
 const valid: ValidCase[] = [
-  // @rule:no-unused-deps @catalogue:59 @fix:none @G8-EA-07
   {
     name: '[no-unused-deps] valid, every declared dep is read',
     code: lines(
@@ -32,7 +31,6 @@ const valid: ValidCase[] = [
       '});',
     ),
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:none @G8-EA-07
   {
     name: '[no-unused-deps] valid, deps used whole are silent: passed to a call, spread, indexed by a computed key, collected by a rest element, or the context passed whole',
     code: lines(
@@ -51,7 +49,6 @@ const valid: ValidCase[] = [
       'export const h = op<{ deps: { db: Db; clock: Clock } }>()(async ({ deps }) => { const all = deps; return helper(all); });',
     ),
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:none @G8-EA-07
   {
     name: '[no-unused-deps] valid, a body that reaches `use` is silent, because `use(sub)` hands the declared deps on to the sub-op',
     code: lines(
@@ -63,7 +60,6 @@ const valid: ValidCase[] = [
       'export const b = op<{ deps: { db: Db; clock: Clock } }>()(async (ctx) => ctx.use(sub as never));',
     ),
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:none @G8-EA-07
   {
     name: '[no-unused-deps] valid, not judged (syntax-subset): a spec or deps from a named type or an intersection, `op()` without a type argument, a body that is not a function, an `op` not imported from core',
     code: lines(
@@ -85,7 +81,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] a dep the body never reads is reported on its key, the suggestion removes it',
     code: lines(
@@ -112,7 +107,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] a destructured parameter reads only the keys it names; a member followed by another member is removed up to the next one',
     code: lines(
@@ -144,7 +138,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] an alias of deps, a destructuring in the body and a bracket read with a string count as reads',
     code: lines(
@@ -173,7 +166,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] a context parameter reads deps through `ctx.deps`, with the alias import `op as build`',
     code: lines(
@@ -200,7 +192,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] exceptional, a body without a context parameter leaves every dep unread; the only member turns the literal into `{}`',
     code: lines(
@@ -217,7 +208,6 @@ const invalid: InvalidCase[] = [
     ],
     output: null,
   },
-  // @rule:no-unused-deps @catalogue:59 @fix:suggest @G8-EA-07
   {
     name: '[no-unused-deps] exceptional, two unread deps are each reported with their own suggestion',
     code: lines(

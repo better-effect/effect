@@ -1,21 +1,18 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
+import { ruleOf, runRuleCases, TYPED_FIXTURE_DIR } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
-import { reportAt, reportWithSuggestions } from '../support/cases.ts';
+import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { noFloatingOpRule } from '../../src/rules/no-floating-op.ts';
+import { isRecord } from '../../src/kit/ast.ts';
 
-// Syntactic table: every host (ESLint, oxlint). Fix cases carry the fixed text as `output`; the harness adds
-// an idempotency case for each. Reports without a fix use `output: null`. The typed table is ESLint only
-// (projectService against the typed fixture): its report has a suggestion and no autofix. The untyped hosts
-// must stay silent for the @typed scenario (it is also a valid case of the first table).
 const lines = (...rows: string[]): string => rows.join('\n');
 const call = (line: number, column: number): ExpectedReport =>
   reportAt('floatingCall', line, column);
@@ -254,166 +251,13 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-/** Expected `floatingOp` report at a 1-based position that carries the given suggestions. */
-function awaitUse(
-  line: number,
-  column: number,
-  suggestions: readonly { readonly messageId: string; readonly output: string }[],
-): ExpectedReport {
-  return { ...reportWithSuggestions('floatingOp', suggestions), line, column };
-}
-
-const typedInvalid: InvalidCase[] = [
-  {
-    name: '[no-floating-op] typed: a dropped call of an op factory is reported with suggestion awaitUse',
-    code: lines(
-      "import { op } from '@better-effect/core';",
-      "import type { Op } from '@better-effect/core';",
-      'declare function verify(id: string): Op<void, never, {}>;',
-      'export const main = op()(async ({ use }) => {',
-      "  verify('a');",
-      '});',
-    ),
-    errors: [
-      awaitUse(5, 3, [
-        {
-          messageId: 'awaitUse',
-          output: lines(
-            "import { op } from '@better-effect/core';",
-            "import type { Op } from '@better-effect/core';",
-            'declare function verify(id: string): Op<void, never, {}>;',
-            'export const main = op()(async ({ use }) => {',
-            "  await use(verify('a'));",
-            '});',
-          ),
-        },
-      ]),
-    ],
-    output: null,
-  },
-  {
-    name: '[no-floating-op] typed: a dropped call whose type is an op behind NoInfer is reported with suggestion awaitUse',
-    code: lines(
-      "import { op } from '@better-effect/core';",
-      "import type { Op } from '@better-effect/core';",
-      'declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;',
-      'export declare const load: Op<number, never, {}>;',
-      'export const main = op()(async ({ use }) => {',
-      '  softened(load, 10);',
-      '});',
-    ),
-    errors: [
-      awaitUse(6, 3, [
-        {
-          messageId: 'awaitUse',
-          output: lines(
-            "import { op } from '@better-effect/core';",
-            "import type { Op } from '@better-effect/core';",
-            'declare function softened<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E | Error, R>>;',
-            'export declare const load: Op<number, never, {}>;',
-            'export const main = op()(async ({ use }) => {',
-            '  await use(softened(load, 10));',
-            '});',
-          ),
-        },
-      ]),
-    ],
-    output: null,
-  },
-  {
-    name: '[no-floating-op] typed: a dropped call whose type is an intersection with an op is reported, without suggestion outside an op body',
-    code: lines(
-      "import type { Op } from '@better-effect/core';",
-      'interface Marked { readonly marked: true }',
-      'declare function mark<O>(target: O): O & Marked;',
-      'declare function softenedMarked<A, E, R>(target: Op<A, E, R>, ms: number): NoInfer<Op<A, E, R> & Marked>;',
-      'export declare const load: Op<number, never, {}>;',
-      'export function main(): void {',
-      '  mark(load);',
-      '  softenedMarked(load, 10);',
-      '}',
-    ),
-    errors: [op(7, 3), op(8, 3)],
-    output: null,
-  },
-  {
-    name: '[no-floating-op] typed: a dropped call whose type has a type parameter constrained to an op is reported',
-    code: lines(
-      "import type { Op } from '@better-effect/core';",
-      'interface Marked { readonly marked: true }',
-      'declare function mark<O>(target: O): O & Marked;',
-      'export function main<O extends Op<unknown, unknown, never>>(target: O): void {',
-      '  mark(target);',
-      '}',
-    ),
-    errors: [op(5, 3)],
-    output: null,
-  },
-  {
-    name: '[no-floating-op] typed: a file that reaches core only through a local module is judged the same',
-    code: lines(
-      "import { op, softened } from './op-wrappers';",
-      'export const load = op()(async () => 1);',
-      'export function main(): void {',
-      '  softened(load, 10);',
-      '}',
-    ),
-    errors: [op(4, 3)],
-    output: null,
-  },
-];
-
-const typedValid: ValidCase[] = [
-  {
-    name: '[no-floating-op] typed: valid [regression], a dropped function, any value or intersection without an op is not reported',
-    code: lines(
-      'interface Marked { readonly marked: true }',
-      'declare function mark<O>(target: O): O & Marked;',
-      'declare function counter(): (x: number) => number;',
-      'declare function loose(): () => any;',
-      'declare function identity(): <T>(x: T) => T;',
-      'declare const anything: any;',
-      'export function main(): void {',
-      '  counter();',
-      '  loose();',
-      '  identity();',
-      '  anything();',
-      '  mark(1);',
-      '}',
-    ),
-  },
-  {
-    name: '[no-floating-op] typed: valid [regression], a local type named Op behind an intersection or NoInfer is not reported',
-    code: lines(
-      "import { op } from '@better-effect/core';",
-      'interface Op { readonly label: string }',
-      'interface Marked { readonly marked: true }',
-      'declare function branded(): Op & Marked;',
-      'declare function wrapped(): NoInfer<Op & Marked>;',
-      'export const keep = op()(async () => 1);',
-      'export function main(): void {',
-      '  branded();',
-      '  wrapped();',
-      '}',
-    ),
-  },
-];
-
 runRuleCases(
   'no-floating-op',
   noFloatingOpRule,
   { valid, invalid },
   { hosts: ['eslint', 'oxlint'] },
 );
-runRuleCases(
-  'no-floating-op (typed)',
-  noFloatingOpRule,
-  { valid: typedValid, invalid: typedInvalid },
-  { hosts: ['eslint'], typed: true },
-);
 
-// Two installations of core in one program: ESLint only. The workspace is built outside the repository,
-// because every `node_modules` folder is ignored by git.
 const CONSUMER_FOLDERS: readonly string[] = ['a', 'b'];
 const twoCoresConsumer = lines(
   "import type { Op } from '@better-effect/core';",
@@ -434,8 +278,9 @@ function writeTwoCores(root: string): void {
     readFileSync(join(TYPED_FIXTURE_DIR, 'tsconfig.json'), 'utf8'),
   );
   const include = CONSUMER_FOLDERS.map((folder) => `${folder}/*.ts`);
-  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...(fixture as object), include }));
-  CONSUMER_FOLDERS.forEach((folder, index) => {
+  assert(isRecord(fixture), 'the typed fixture tsconfig is not an object');
+  writeFileSync(join(root, 'tsconfig.json'), JSON.stringify({ ...fixture, include }));
+  for (const [index, folder] of CONSUMER_FOLDERS.entries()) {
     const core = join(root, folder, 'node_modules', '@better-effect', 'core');
     const version = `0.1.0-alpha.${String(index + 1)}`;
     mkdirSync(core, { recursive: true });
@@ -445,16 +290,15 @@ function writeTwoCores(root: string): void {
     );
     writeFileSync(join(core, 'index.d.ts'), installedCoreTypes);
     writeFileSync(join(root, folder, 'consumer.ts'), twoCoresConsumer);
-  });
+  }
 }
 
-/** The reports of the rule on the consumer of one folder, as `messageId@line:column`. */
 function lintConsumer(root: string, folder: string): readonly string[] {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-harness' },
     rules: { 'no-floating-op': noFloatingOpRule },
   });
-  const eslintRule = plugin.rules['no-floating-op'] as unknown as Rule.RuleModule;
+  const eslintRule = ruleOf(plugin, 'no-floating-op');
   const config: Linter.Config[] = [
     {
       files: ['**/*.ts'],

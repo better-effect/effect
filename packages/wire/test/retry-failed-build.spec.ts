@@ -14,12 +14,12 @@ class RetryConfigInvalid extends NamedError('RetryConfigInvalid')<{
 function flaky() {
   const counter = { attempts: 0 };
   const failure = new RetryConfigInvalid({ field: 'URL' });
-  const parse = op<{ errors: RetryConfigInvalid }>('config')((ctx) => {
+  const parse = op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
     counter.attempts += 1;
     if (counter.attempts === 1) return ctx.fail(failure);
     return Promise.resolve({ url: 'https://x' });
   });
-  const config = (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) => use(parse);
+  const config = async (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) => use(parse);
   return { counter, failure, config };
 }
 
@@ -27,81 +27,81 @@ describe('wire/retry-failed-build', () => {
   it('[DL-61] by default a run after a typed failure builds again', async () => {
     const { counter, config } = flaky();
     const app = wire({ config });
-    expect(failureOf(await run(app.deps))).toBeInstanceOf(RetryConfigInvalid);
-    expect(valueOf(await run(app.deps)).config).toEqual({ url: 'https://x' });
+    expect(failureOf(await run(app))).toBeInstanceOf(RetryConfigInvalid);
+    expect(valueOf(await run(app)).config).toEqual({ url: 'https://x' });
     expect(counter.attempts).toBe(2);
   });
 
-  it('[DL-61] by default a run after a defect builds again', async () => {
+  it('[DL-61] [regression] by default a run after a defect builds again', async () => {
     let attempts = 0;
     const app = wire(
       {
-        config: () => {
+        config: async () => {
           attempts += 1;
           if (attempts === 1) return Promise.reject(new Error('boom'));
           return { url: 'https://x' };
         },
       },
-      { retryFailedBuild: true },
+      { onBuildFailure: 'retry' },
     );
-    expect(defectOf(await run(app.deps))).toEqual(new Error('boom'));
-    valueOf(await run(app.deps));
+    expect(defectOf(await run(app))).toEqual(new Error('boom'));
+    valueOf(await run(app));
     expect(attempts).toBe(2);
   });
 
-  it('[DL-61][DV-34] with false a typed failure is kept and re-reported without running a factory', async () => {
+  it('[DL-61][DV-34] with keep a typed failure is kept and re-reported without running a factory', async () => {
     const { counter, failure, config } = flaky();
-    const app = wire({ config }, { retryFailedBuild: false });
-    expect(failureOf(await run(app.deps))).toBe(failure);
-    expect(failureOf(await run(app.deps))).toBe(failure);
+    const app = wire({ config }, { onBuildFailure: 'keep' });
+    expect(failureOf(await run(app))).toBe(failure);
+    expect(failureOf(await run(app))).toBe(failure);
     expect(counter.attempts).toBe(1);
   });
 
-  it('[DL-61][DV-34] with false a defect is kept and re-reported', async () => {
+  it('[DL-61][DV-34] with keep a defect is kept and re-reported', async () => {
     let attempts = 0;
     const boom = new Error('boom');
     const app = wire(
       {
-        config: () => {
+        config: async () => {
           attempts += 1;
           if (attempts === 1) return Promise.reject(boom);
           return { url: 'https://x' };
         },
       },
-      { retryFailedBuild: false },
+      { onBuildFailure: 'keep' },
     );
-    expect(defectOf(await run(app.deps))).toBe(boom);
-    expect(defectOf(await run(app.deps))).toBe(boom);
+    expect(defectOf(await run(app))).toBe(boom);
+    expect(defectOf(await run(app))).toBe(boom);
     expect(attempts).toBe(1);
   });
 
-  it('[DL-61][DV-34] with false the entries built before the failure are released once and the kept failure releases nothing more', async () => {
+  it('[DL-61][DV-34] with keep the entries built before the failure are released once and the kept failure releases nothing more', async () => {
     const log: string[] = [];
     const app = wire(
       {
         a: () => acquire(log, 'a'),
-        config: (_deps: { readonly a: unknown }): Promise<number> =>
+        config: async (_deps: { readonly a: unknown }): Promise<number> =>
           Promise.reject(new Error('bad config')),
       },
-      { retryFailedBuild: false },
+      { onBuildFailure: 'keep' },
     );
-    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
-    expect(defectOf(await run(app.deps))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
+    expect(defectOf(await run(app))).toEqual(new Error('bad config'));
     await app[Symbol.asyncDispose]();
     expect(log).toEqual(['acquire a', 'release a']);
   });
 
-  it('[DL-61][DV-34] with false a disposed wiring reports the disposal, not the kept failure', async () => {
+  it('[DL-61][DV-34] [regression] with keep a disposed wiring reports the disposal, not the kept failure', async () => {
     const { config } = flaky();
-    const app = wire({ config }, { retryFailedBuild: false });
-    failureOf(await run(app.deps));
+    const app = wire({ config }, { onBuildFailure: 'keep' });
+    failureOf(await run(app));
     await app[Symbol.asyncDispose]();
-    const reason = reasonOf(await run(app.deps));
+    const reason = reasonOf(await run(app));
     expect(reason).toBeInstanceOf(Error);
     expect(reason).toMatchObject({ name: 'WireDisposedError', message: 'wire: disposed' });
   });
 
-  it('[DL-61][DV-34] with false a successful build is still kept as usual', async () => {
+  it('[DL-61][DV-34] [regression] with keep a successful build is still kept as usual', async () => {
     let runs = 0;
     const app = wire(
       {
@@ -110,23 +110,23 @@ describe('wire/retry-failed-build', () => {
           return { n: 1 };
         },
       },
-      { retryFailedBuild: false },
+      { onBuildFailure: 'keep' },
     );
-    const first = valueOf(await run(app.deps));
-    const second = valueOf(await run(app.deps));
+    const first = valueOf(await run(app));
+    const second = valueOf(await run(app));
     expect(second).toBe(first);
     expect(runs).toBe(1);
   });
 
-  it.each([true, false])(
-    '[DL-61] concurrent first runs share one build when retryFailedBuild is %s',
-    async (retryFailedBuild) => {
+  it.each(['retry', 'keep'] as const)(
+    '[DL-61] [regression] concurrent first runs share one build when onBuildFailure is %s',
+    async (onBuildFailure) => {
       const slow = gate();
       const failure = new RetryConfigInvalid({ field: 'URL' });
       let attempts = 0;
       const app = wire(
         {
-          config: (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) =>
+          config: async (_deps: object, { use }: FactoryContext<RetryConfigInvalid>) =>
             use(
               op<{ errors: RetryConfigInvalid }>('config')(async (ctx) => {
                 attempts += 1;
@@ -135,10 +135,10 @@ describe('wire/retry-failed-build', () => {
               }),
             ),
         },
-        { retryFailedBuild },
+        { onBuildFailure },
       );
-      const one = early(run(app.deps));
-      const two = early(run(app.deps));
+      const one = early(run(app));
+      const two = early(run(app));
       await flushAll();
       slow.resolve();
       expect(failureOf(await one)).toBe(failure);
@@ -147,7 +147,7 @@ describe('wire/retry-failed-build', () => {
     },
   );
 
-  it('[DL-61][DV-34] an abandoned build is never kept, even with false', async () => {
+  it('[DL-61][DV-34] [regression] an abandoned build is never kept, even with keep', async () => {
     let attempts = 0;
     const app = wire(
       {
@@ -157,12 +157,12 @@ describe('wire/retry-failed-build', () => {
           return { url: 'https://x' };
         },
       },
-      { retryFailedBuild: false },
+      { onBuildFailure: 'keep' },
     );
     const abandoned = await run(
       scope(
         async (children) => {
-          const task = children.spawn(app.deps);
+          const task = children.spawn(app);
           await flushAll();
           task.abort(new Error('caller gave up'));
           return task.done;
@@ -171,24 +171,30 @@ describe('wire/retry-failed-build', () => {
       ),
     );
     expect(reasonOf(valueOf(abandoned))).toEqual(new Error('caller gave up'));
-    expect(valueOf(await run(app.deps)).config).toEqual({ url: 'https://x' });
+    expect(valueOf(await run(app)).config).toEqual({ url: 'https://x' });
     expect(attempts).toBe(2);
   });
 
   it('[DL-61][DV-34] the defaults are named', async () => {
-    expect(WIRE_DEFAULTS.retryFailedBuild).toBe(true);
+    expect(Reflect.get(WIRE_DEFAULTS, 'onBuildFailure')).toBe('retry');
     const { counter, config } = flaky();
     const app = wire({ config }, {});
-    failureOf(await run(app.deps));
-    valueOf(await run(app.deps));
+    failureOf(await run(app));
+    valueOf(await run(app));
     expect(counter.attempts).toBe(2);
   });
 
-  it('[DL-61] the option type is boolean only', () => {
-    const accepted: WireOptions[] = [{ retryFailedBuild: true }, { retryFailedBuild: false }];
-    // @ts-expect-error -- retryFailedBuild is a boolean
-    const rejected: WireOptions = { retryFailedBuild: 'no' };
+  it('[DL-61] [regression] the option type is the two strings only', () => {
+    const accepted = [
+      { onBuildFailure: 'retry' },
+      { onBuildFailure: 'keep' },
+    ] satisfies WireOptions[];
+    // @ts-expect-error -- onBuildFailure takes retry or keep
+    const refusedString: WireOptions = { onBuildFailure: 'no' };
+    // @ts-expect-error -- onBuildFailure takes retry or keep
+    const refusedBoolean: WireOptions = { onBuildFailure: false };
     expect(accepted).toHaveLength(2);
-    expect(rejected).toBeDefined();
+    expect(refusedString).toBeDefined();
+    expect(refusedBoolean).toBeDefined();
   });
 });

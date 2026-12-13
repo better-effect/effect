@@ -22,7 +22,7 @@ describe('shield/lost-errors', () => {
     const outcome = await settledPlain(shield(all([failing(LOST), throwing(boom)])));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([LOST]);
+    expect(suppressedOf(outcome)).toStrictEqual([LOST]);
   });
 
   it('[B-Cause-coreconc01-03] [regression] a pending abort replaces the errors lost inside the shield', async () => {
@@ -39,12 +39,12 @@ describe('shield/lost-errors', () => {
     const outcome = await started.pending;
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(boom);
-    expect(suppressedOf(outcome)).toEqual([123]);
+    expect(suppressedOf(outcome)).toStrictEqual([123]);
   });
 
   it('[B-Cause-coreconc01-03] [regression] a direct call rejects with a defect and resolves a typed failure as data', async () => {
     const boom = new Error('boom-direct');
     await expect(early(shield(throwing(boom))({}))).rejects.toBe(boom);
-    expect(await shield(failing('bad'))({})).toEqual({ kind: 'failure', error: 'bad' });
+    expect(await shield(failing('bad'))({})).toStrictEqual({ kind: 'failure', error: 'bad' });
   });
 });

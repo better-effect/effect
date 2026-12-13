@@ -1,6 +1,7 @@
 import { descendantNodes, identifierName, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { isFunctionNode } from '../../kit/core-ops.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 const STRING_RESULT_METHODS: ReadonlySet<string> = new Set([
   'charAt',
@@ -60,7 +61,7 @@ interface Site extends Check {
 }
 
 function recordsIn(value: unknown): readonly NodeRecord[] {
-  return Array.isArray(value) ? (value as readonly unknown[]).filter(isRecord) : [];
+  return Array.isArray(value) ? listOf(value).filter(isRecord) : [];
 }
 
 function declare(names: Names, declared: readonly string[], binding: Binding): Names {

@@ -53,7 +53,7 @@ export function renamed(
   walk(body);
   let out = '';
   let position = start;
-  for (const [from, upTo] of hits.sort((leftHit, rightHit) => leftHit[0] - rightHit[0])) {
+  for (const [from, upTo] of hits.toSorted((leftHit, rightHit) => leftHit[0] - rightHit[0])) {
     out += sourceCode.text.slice(position, from) + to;
     position = upTo;
   }

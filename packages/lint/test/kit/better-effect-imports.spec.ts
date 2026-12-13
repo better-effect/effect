@@ -11,16 +11,15 @@ import {
   isBeCall,
 } from '../../src/kit/better-effect-imports.ts';
 import type { BeName } from '../../src/kit/better-effect-imports.ts';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asRecord, isRecord } from '../../src/kit/ast.ts';
 import { parse } from '../support/parse.ts';
 
 function firstExpression(program: Node): unknown {
   const body = asRecord(program)['body'];
   if (!Array.isArray(body)) return undefined;
-  for (const statement of body as readonly unknown[]) {
-    if (typeof statement === 'object' && statement !== null) {
-      const record = statement as Record<string, unknown>;
-      if (record['type'] === 'ExpressionStatement') return record['expression'];
+  for (const statement of body) {
+    if (isRecord(statement) && statement['type'] === 'ExpressionStatement') {
+      return statement['expression'];
     }
   }
   return undefined;
@@ -40,9 +39,7 @@ function resolve(code: string): {
 }
 
 function calleeOf(expression: unknown): unknown {
-  return typeof expression === 'object' && expression !== null
-    ? (expression as Record<string, unknown>)['callee']
-    : undefined;
+  return isRecord(expression) ? expression['callee'] : undefined;
 }
 
 describe('BE_PACKAGES', () => {

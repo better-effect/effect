@@ -10,7 +10,7 @@ describe('test/fake-clock-reexport', () => {
 
   it('[regression] the test entry exports exactly the same four names as before', async () => {
     const entry = await import('../src/index.ts');
-    expect(Object.keys(entry).sort()).toEqual([
+    expect(Object.keys(entry).toSorted()).toEqual([
       'DEFAULT_FAKE_CLOCK_START',
       'expectFailure',
       'expectOk',

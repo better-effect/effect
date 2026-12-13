@@ -109,7 +109,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `DefectSchema` | interface | `not-needed` | Nothing to write on the contract. A defect leaves the server as oRPC's `INTERNAL_SERVER_ERROR` and is reported once: `new RPCHandler(router, { interceptors: [onError((e) => log.error(e))] })` | Defects are bugs, not data (DL-27). They are not given a schema and they are not sent to the client in detail |
 | `Rpc` | interface | `out-of-scope` | `export const getUser = oc.input(z.object({ id: z.string() })).output(User).errors({ NOT_FOUND: { data: z.object({ id: z.string() }) } })` (`oc` from `@orpc/contract`) | The procedure name is the property key it is stored under, not a string argument. `.errors()` is the typed error channel; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `ServerClient` | class | `out-of-scope` | `handler.upgrade(ws, { context: { connId: crypto.randomUUID(), user } })`; handlers read `context.connId` | Per-connection metadata is the `context` you pass when the connection is accepted. Over HTTP there is no connection identity, only the request; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
-| `Handler` | interface | `out-of-scope` | `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } }))` | `opHandler` is the assumed the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) helper (Q-C21-01): it runs the op with the request `AbortSignal` and maps each failure `name` to a contract error; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `Handler` | interface | `out-of-scope` | `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(app)), failures: { UserNotFound: 'NOT_FOUND' } }))` | `opHandler` is the assumed the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) helper (Q-C21-01): it runs the op with the request `AbortSignal` and maps each failure `name` to a contract error; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `Any` | interface | `not-needed` | Nothing to write; for generic tooling `AnyContractProcedure` from `@orpc/contract` | An erased type for library authors |
 | `AnyWithProps` | interface | `not-needed` | Nothing to write; `AnyContractProcedure` again | Same erased type with more fields visible |
 | `Tag` | type | `platform` | `type UserProcs = keyof typeof contract.users // 'get' \| 'create'` | The name is a property key |
@@ -157,7 +157,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `unwrap` | const | `not-needed` | Nothing to write | Nothing to unwrap |
 | `wrapMap` | const | `not-needed` | Nothing to write | Nothing to map over |
 | `fork` | const | `not-needed` | Nothing to write; every request is its own promise and already runs concurrently. To cap instead: `const permits = semaphore(8)` then `await using _ = await permits.acquire()` in a middleware | Upstream runs handlers under a server-wide concurrency limit and `fork` opts one out. oRPC has no such limit to opt out of; `semaphore` is `@better-effect/sync` (assumed shape) |
-| `uninterruptible` | const | `core` | `opHandler(({ input }) => shield(settlePayment(input.id)), { deps: getDeps, failures })` | `shield(op)` is N-C08-02: the op finishes even if the client disconnects |
+| `uninterruptible` | const | `core` | `opHandler(({ input }) => shield(settlePayment(input.id)), { deps: async () => unwrap(await run(app)), failures })` | `shield(op)` is N-C08-02: the op finishes even if the client disconnects |
 
 ## You already have this
 
@@ -216,7 +216,7 @@ Fifty-three exports to say "a function with an input type, an output type and so
 
 - `Rpc.Rpc` → `export const getUser = oc.input(z.object({ id: z.string() })).output(User).errors({ NOT_FOUND: { data: z.object({ id: z.string() }) } })` (`oc` from `@orpc/contract`)
 - `Rpc.ServerClient` → `handler.upgrade(ws, { context: { connId: crypto.randomUUID(), user } })`; handlers read `context.connId`
-- `Rpc.Handler` → `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } }))`
+- `Rpc.Handler` → `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(app)), failures: { UserNotFound: 'NOT_FOUND' } }))`
 - `Rpc.Success` → `type GetUserOut = InferContractRouterOutputs<typeof contract>['users']['get']`
 - `Rpc.ErrorSchema` → `.errors({ NOT_FOUND: { data: z.object({ id: z.string() }) }, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })` on the procedure, or once on a base builder
 - `Rpc.Error` → `type GetUserErr = InferClientErrorUnion<typeof client.users.get>`; on the op side `ErrorOf<ReturnType<typeof getUser>>` (N-C08-03)
@@ -229,7 +229,7 @@ Fifty-three exports to say "a function with an input type, an output type and so
 
 - `Rpc.ToHandlerFn` → `const getUser = (id: string) => op<{ errors: UserNotFound; deps: { db: Db } }>('getUser')(async ({ deps, fail }) => (await deps.db.user(id)) ?? fail(new UserNotFound({ id })))`
 - `Rpc.ResultFrom` → `Op<User, UserNotFound, { db: Db }>`
-- `Rpc.uninterruptible` → `opHandler(({ input }) => shield(settlePayment(input.id)), { deps: getDeps, failures })`
+- `Rpc.uninterruptible` → `opHandler(({ input }) => shield(settlePayment(input.id)), { deps: async () => unwrap(await run(app)), failures })`
 
 ## Use these instead
 
@@ -422,8 +422,8 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `RpcGroup` | interface | `out-of-scope` | `export const contract = { users: { get: getUser, create: createUser }, billing: billingContract }` | Upstream methods map to object syntax: `add` and `merge` → spread (`{ ...a, ...b }`), `omit` → rest destructuring (`const { remove: _, ...publicUsers } = users`), `prefix` → nest under a key, `middleware` → `os.use(m)` on the implementer, `annotate` → `z.meta()` / `.route()` on the builder; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `Any` | interface | `not-needed` | Nothing to write; for generic tooling `AnyContractRouter` from `@orpc/contract` | An erased type for library authors |
 | `HandlersFrom` | type | `out-of-scope` | `os.router({ users: { get: os.users.get.handler(…), create: os.users.create.handler(…) } })` | The required shape is the parameter type of `os.router`; it does not compile with a procedure missing; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
-| `HandlerFrom` | type | `out-of-scope` | `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } }))` | One handler is typed by the contract entry it hangs off; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
-| `HandlersServices` | type | `not-needed` | Nothing to write; the handlers need what `getDeps` returns, and that is typed by the ops: `deps: () => Deps` | No service union to compute. Dependencies are an object built by `wire()` (CC-03 Dependencies) |
+| `HandlerFrom` | type | `out-of-scope` | `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(app)), failures: { UserNotFound: 'NOT_FOUND' } }))` | One handler is typed by the contract entry it hangs off; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `HandlersServices` | type | `not-needed` | Nothing to write; the handlers need what `unwrap(await run(app))` returns, and that is typed by the ops: `deps: () => Deps` | No service union to compute. Dependencies are an object built by `wire()` (CC-03 Dependencies) |
 | `HandlerServices` | type | `not-needed` | Nothing to write | Same reason, for one handler |
 | `Rpcs` | type | `platform` | `type UserProcs = (typeof contract.users)[keyof typeof contract.users]` | Indexed access on the object type |
 | `make` | const | `out-of-scope` | `export const users = { get: getUser, create: createUser }` | Implementing: `const os = implement(contract); export const router = os.router({ … })`. Calling one handler in process (upstream `accessHandler`): `await call(router.users.get, { id }, { context })` from `@orpc/server`, or skip the RPC layer and `run(getUser(id), deps)`; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
@@ -439,14 +439,14 @@ A group of procedures with `add`, `merge`, `omit` and `prefix` methods. JavaScri
 **The concept is gone; write this instead** (`not-needed`, 3)
 
 - `RpcGroup.Any` → Nothing to write; for generic tooling `AnyContractRouter` from `@orpc/contract`
-- `RpcGroup.HandlersServices` → Nothing to write; the handlers need what `getDeps` returns, and that is typed by the ops: `deps: () => Deps`
+- `RpcGroup.HandlersServices` → Nothing to write; the handlers need what `unwrap(await run(app))` returns, and that is typed by the ops: `deps: () => Deps`
 - `RpcGroup.HandlerServices` → Nothing to write
 
 **Done by a recipe over the library you already picked** (`out-of-scope`, recipe (Q-P3-18), 4)
 
 - `RpcGroup.RpcGroup` → `export const contract = { users: { get: getUser, create: createUser }, billing: billingContract }`
 - `RpcGroup.HandlersFrom` → `os.router({ users: { get: os.users.get.handler(…), create: os.users.create.handler(…) } })`
-- `RpcGroup.HandlerFrom` → `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } }))`
+- `RpcGroup.HandlerFrom` → `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(app)), failures: { UserNotFound: 'NOT_FOUND' } }))`
 - `RpcGroup.make` → `export const users = { get: getUser, create: createUser }`
 
 ## Use these instead
@@ -608,7 +608,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `ErrorServicesDecode` | type | `not-needed` | Nothing to write | Validators need no services |
 | `AnyService` | interface | `not-needed` | Nothing to write | Erased service key |
 | `AnyServiceWithProps` | interface | `not-needed` | Nothing to write | Erased service key |
-| `Service` | const | `out-of-scope` | `export const requireUser = base.middleware(async ({ context, next, errors }) => { const user = await sessions.verify(context.headers.get('authorization')); if (!user) throw errors.UNAUTHORIZED(); return next({ context: { user } }) })`, then `os.use(requireUser).users.me.handler(opHandler(({ context }) => loadProfile(context.user.id), { deps: getDeps, failures }))` | Declaration and implementation in one value. The provided `user` reaches the op as an argument; passing it through `deps` instead is part of Q-C21-01 (b); recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `Service` | const | `out-of-scope` | `export const requireUser = base.middleware(async ({ context, next, errors }) => { const user = await sessions.verify(context.headers.get('authorization')); if (!user) throw errors.UNAUTHORIZED(); return next({ context: { user } }) })`, then `os.use(requireUser).users.me.handler(opHandler(({ context }) => loadProfile(context.user.id), { deps: async () => unwrap(await run(app)), failures }))` | Declaration and implementation in one value. The provided `user` reaches the op as an argument; passing it through `deps` instead is part of Q-C21-01 (b); recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `layerClient` | const | `package` | `wire({ api: ({ auth }: { auth: Auth }) => createORPCClient<ContractRouterClient<typeof contract>>(new RPCLink({ url, headers: async () => ({ authorization: 'Bearer ' + (await auth.token()) }) })) })` | `@better-effect/wire` builds the client once with its header source. No layer and no pairing with a server-side id |
 
 ## You already have this
@@ -641,7 +641,7 @@ A middleware is a function that calls `next`. Upstream agrees, eventually, after
 - `RpcMiddleware.RpcMiddlewareClient` → `new RPCLink({ url, interceptors: [async (o) => { const t = performance.now(); try { return await o.next() } finally { metrics.record(o.path.join('.'), performance.now() - t) } }] })`
 - `RpcMiddleware.ErrorSchema` → `const base = os.errors({ UNAUTHORIZED: {}, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })`
 - `RpcMiddleware.Error` → `throw errors.RATE_LIMITED({ data: { retryAfterMs: 1500 } })` inside the middleware
-- `RpcMiddleware.Service` → `export const requireUser = base.middleware(async ({ context, next, errors }) => { const user = await sessions.verify(context.headers.get('authorization')); if (!user) throw errors.UNAUTHORIZED(); return next({ context: { user } }) })`, then `os.use(requireUser).users.me.handler(opHandler(({ context }) => loadProfile(context.user.id), { deps: getDeps, failures }))`
+- `RpcMiddleware.Service` → `export const requireUser = base.middleware(async ({ context, next, errors }) => { const user = await sessions.verify(context.headers.get('authorization')); if (!user) throw errors.UNAUTHORIZED(); return next({ context: { user } }) })`, then `os.use(requireUser).users.me.handler(opHandler(({ context }) => loadProfile(context.user.id), { deps: async () => unwrap(await run(app)), failures }))`
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
 
@@ -903,12 +903,12 @@ import { WebSocketServer } from 'ws';
 import { opHandler } from './airlocks/orpc-server.ts'; // assumed name, Q-C21-01
 import { contract } from './contract.ts';
 import { getUser } from './users.ts';
-import { getDeps } from './wire.ts';
+import { app as wired } from './wire.ts';
 
 const os = implement(contract);
 export const router = os.router({
   users: {
-    get: os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } })),
+    get: os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(wired)), failures: { UserNotFound: 'NOT_FOUND' } })),
   },
 });
 

@@ -1,0 +1,42 @@
+import type { Template } from '../generate.ts';
+import type { ImportExtension, ImportStyle } from '../types.ts';
+import { importLines } from './imports.ts';
+import { sqlFailuresText } from './sql-failures.ts';
+
+export type SqlModule = 'sql-failures' | 'pg' | 'mysql' | 'sqlite';
+
+type Driver = Exclude<SqlModule, 'sql-failures'>;
+
+const DRIVER_TITLES: Readonly<Record<Driver, string>> = Object.freeze({
+  pg: 'Postgres',
+  mysql: 'MySQL',
+  sqlite: 'SQLite',
+});
+
+function driverText(
+  driver: Driver,
+  options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension },
+): string {
+  const failures = `./sql-failures${options.extension}`;
+  return [
+    ...importLines(options.importStyle, [
+      { from: 'core', values: ['airlock'], types: ['Airlock'] },
+    ]),
+    `import { toDatabaseFailure } from '${failures}';`,
+    `import type { DatabaseFailure } from '${failures}';`,
+    '',
+    `/** The airlock of one ${DRIVER_TITLES[driver]} statement: one call, and what it throws becomes a DatabaseFailure. */`,
+    `export const ${driver}: Airlock<DatabaseFailure> = airlock({`,
+    '  classify: toDatabaseFailure,',
+    '  retryOnError: false,',
+    '});',
+    '',
+  ].join('\n');
+}
+
+export function sqlTemplate(module: SqlModule): Template {
+  return Object.freeze<Template>({
+    path: `airlocks/${module}.ts`,
+    text: module === 'sql-failures' ? sqlFailuresText : (options) => driverText(module, options),
+  });
+}

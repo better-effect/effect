@@ -11,6 +11,6 @@
 export type {
   AnyOp, ValueOf, ErrorOf, Deps, SpecErrors, SpecDeps, RunArgs,
   FailureClass, TransientClass, TransientAirlockOptions, NoRetryAirlockOptions, Airlock,
-  NamedErrorConstructor, ReturnedValue, ReturnedError, ReturnedDeps, TagOf, UnknownTags,
-  HandlerReturn, Recovered, OpCollection, MemberOf, Intersect, DepsOfAll, ValuesOf, ResultsOf,
+  NamedErrorConstructor, ReturnedValue, ReturnedError, ReturnedDeps, NameOf, UnknownTags,
+  HandlerReturn, ValueHandlers, Recovered, OpCollection, MemberOf, Intersect, DepsOfAll, ValuesOf, ResultsOf,
 } from "./core.js";

@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import type { Context } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
+import { asNode, asRecord, isRecord } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import {
   importSources,
@@ -7,24 +9,27 @@ import {
   isImportedCallee,
   isImportedFromBetterEffect,
 } from '../../src/kit/imports.ts';
+import { contextOf as fakeContextOf } from '../support/fakes.ts';
 import { findAll, parse } from '../support/parse.ts';
 import type { Parsed } from '../support/parse.ts';
 
 function contextOf(parsed: Parsed): Context {
-  return { sourceCode: parsed.sourceCode } as unknown as Context;
+  return fakeContextOf(parsed.sourceCode);
 }
 
-/** The callee of the nth call whose callee text is `text`. */
 function calleeOf(parsed: Parsed, text: string, nth = 0): NodeRecord {
-  const calls = findAll(
-    parsed.program,
-    (node) =>
-      (node as unknown as NodeRecord)['type'] === 'CallExpression' &&
-      parsed.sourceCode.getText((node as unknown as { readonly callee: never }).callee) === text,
-  );
-  const callee = (calls[nth] as unknown as NodeRecord | undefined)?.['callee'];
-  if (typeof callee !== 'object' || callee === null) throw new Error(`no call of ${text}`);
-  return callee as NodeRecord;
+  const calls = findAll(parsed.program, (node) => {
+    const callee = asRecord(node)['callee'];
+    return (
+      asRecord(node)['type'] === 'CallExpression' &&
+      isRecord(callee) &&
+      parsed.sourceCode.getText(asNode(callee)) === text
+    );
+  });
+  const found = calls[nth];
+  const callee = found === undefined ? undefined : asRecord(found)['callee'];
+  assert(isRecord(callee), `no call of ${text}`);
+  return callee;
 }
 
 describe('importSources', () => {

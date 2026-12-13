@@ -1,5 +1,5 @@
 import type { Context } from '@oxlint/plugins';
-import { nodesOf, parentOf } from './ast.ts';
+import { asRecord, isHostNode, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { keyName } from './failure-provenance.ts';
 import {
@@ -19,9 +19,9 @@ export type GlobalScope = NonNullable<Context['sourceCode']['scopeManager']['glo
 
 export const GLOBAL_HOLDERS: ReadonlySet<string> = new Set(['globalThis', 'self']);
 
-const TYPE_ONLY_DEFINITION: string = 'Type';
+const TYPE_ONLY_DEFINITION = 'Type';
 
-const NAMESPACE_DEFINITION: string = 'TSModuleName';
+const NAMESPACE_DEFINITION = 'TSModuleName';
 
 const MODULE_SCOPE = 'module';
 
@@ -46,7 +46,11 @@ function isNamespace(definition: Definition): boolean {
 function isErased(definition: Definition): boolean {
   const kind: string = definition.type;
   if (kind === TYPE_ONLY_DEFINITION) return true;
-  return isNamespace(definition) && isTypeOnlyNamespace(definition.node as unknown as NodeRecord);
+  return (
+    isNamespace(definition) &&
+    isHostNode(definition.node) &&
+    isTypeOnlyNamespace(asRecord(definition.node))
+  );
 }
 
 function topLevelVariables(globalScope: GlobalScope): readonly Variable[] {
@@ -58,7 +62,7 @@ function augmentedValues(scope: Scope): readonly string[] {
   return scope.childScopes.flatMap((child) => {
     const type: string = child.type;
     if (type !== MODULE_SCOPE && type !== NAMESPACE_SCOPE) return [];
-    const block = child.block as unknown as NodeRecord;
+    const block = asRecord(child.block);
     const own = block['kind'] === GLOBAL_BLOCK ? child.variables : [];
     const values = own.filter((variable) => !variable.defs.every(isErased));
     return [...values.map((variable) => variable.name), ...augmentedValues(child)];
@@ -86,10 +90,7 @@ export function globalRoots(
 ): readonly GlobalRoot[] {
   const augmented = new Set(augmentedValues(globalScope));
   const isModule = globalScope.childScopes.some((scope) => scope.type === MODULE_SCOPE);
-  const dotted = dottedIndex(
-    globalScope.block as unknown as NodeRecord,
-    isModule ? [GLOBAL_PATH] : [],
-  );
+  const dotted = dottedIndex(asRecord(globalScope.block), isModule ? [GLOBAL_PATH] : []);
   const references = [
     ...globalScope.through,
     ...topLevelVariables(globalScope)
@@ -97,7 +98,7 @@ export function globalRoots(
       .flatMap((variable) => variable.references),
   ];
   return references.flatMap((reference) => {
-    const identifier = reference.identifier as unknown as NodeRecord;
+    const identifier = asRecord(reference.identifier);
     const root = rootOf(identifier, names);
     return root === undefined || bindsAround(dotted, identifier, String(identifier['name']))
       ? []

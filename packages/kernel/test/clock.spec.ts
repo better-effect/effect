@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
-import { REAL_CLOCK } from '../src/internal/context.ts';
+import { resolveContext } from '../src/internal/context.ts';
 import type { Clock, SleepOptions } from '../src/types.ts';
 import { expectAssignable, expectNotAssignable, typeOnly } from './support/expect-type.ts';
 import { abortController } from './support/abort-controller.ts';
@@ -11,6 +11,8 @@ import { early, flush, settledPlain, throwNow, untilAborted } from './support/op
 import { countAbortAdds, observe } from './support/probes.ts';
 import { trackTimers } from './support/host-timers.ts';
 import { rejectionOf } from './support/thrown-by.ts';
+
+const realClock: Clock = resolveContext().clock;
 
 interface RecordedSleep {
   readonly args: readonly unknown[];
@@ -25,7 +27,7 @@ function recordingClock(wall = 0): RecordingClock {
   return {
     calls,
     now: () => wall,
-    sleep(...args: [number, SleepOptions?]) {
+    async sleep(...args: [number, SleepOptions?]) {
       calls.push({ args });
       return Promise.resolve();
     },
@@ -46,7 +48,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args.length).toBe(2);
     expect(call?.args[0]).toBe(250);
@@ -64,7 +66,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     expect(clock.calls[0]?.args[0]).toBe(10);
     expect(bodySignal?.aborted).toBe(false);
   });
@@ -77,7 +79,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: controller.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const call = clock.calls[0];
     expect(call?.args[0]).toBe(40);
     const options = optionsOf(call);
@@ -95,7 +97,7 @@ describe('core/clock', () => {
     });
     const outcome = await settledPlain(target, { clock, signal: runController.signal });
     expect(outcome).toEqual({ kind: 'ok', value: undefined });
-    expect(clock.calls.length).toBe(1);
+    expect(clock.calls).toHaveLength(1);
     const options = optionsOf(clock.calls[0]);
     expect(Object.is(options?.signal, otherController.signal)).toBe(true);
     expect(Object.is(options?.signal, runController.signal)).toBe(false);
@@ -103,10 +105,10 @@ describe('core/clock', () => {
 
   it('[B-Clock-coreconc01-01] now and random do not take part in the options change', async () => {
     const clock = recordingClock(1234);
-    const target = op('target')((ctx) => Promise.resolve([ctx.now(), ctx.random()]));
+    const target = op('target')(async (ctx) => Promise.resolve([ctx.now(), ctx.random()]));
     const outcome = await settledPlain(target, { clock, random: () => 0.5 });
     expect(outcome).toEqual({ kind: 'ok', value: [1234, 0.5] });
-    expect(clock.calls.length).toBe(0);
+    expect(clock.calls).toHaveLength(0);
   });
 
   it('[B-TestClock-coreconc05-06] cleanup can still wait on the clock after the abort with sleep(ms, { signal: null })', async () => {
@@ -159,7 +161,7 @@ describe('core/clock', () => {
   });
 
   it("[B-Clock-coreconc01-01] the default clock's now() follows wall time", async () => {
-    const target = op('target')((ctx) => Promise.resolve(ctx.now()));
+    const target = op('target')(async (ctx) => Promise.resolve(ctx.now()));
     const before = Date.now();
     const outcome = await settledPlain(target);
     const after = Date.now();
@@ -180,13 +182,13 @@ describe('core/clock', () => {
     readings.push(clock.now());
     expect(readings).toEqual([5000, 9000, 1000]);
     expect(BigInt(readings[2] ?? 0) * 1_000_000n).toBe(1_000_000_000n);
-    const target = op('target')((ctx) => Promise.resolve(ctx.now()));
+    const target = op('target')(async (ctx) => Promise.resolve(ctx.now()));
     expect(await settledPlain(target, { clock })).toEqual({ kind: 'ok', value: 1000 });
   });
 
   it('[B-Clock-coreconc01-02] the default monotonic reading never decreases', () => {
-    const monotonic = (): number => REAL_CLOCK.monotonic?.() ?? Number.NaN;
-    expect(typeof REAL_CLOCK.monotonic).toBe('function');
+    const monotonic = (): number => realClock.monotonic?.() ?? Number.NaN;
+    expect(typeof realClock.monotonic).toBe('function');
     let previous = monotonic();
     expect(Number.isFinite(previous)).toBe(true);
     for (let i = 0; i < 1000; i += 1) {
@@ -211,7 +213,7 @@ describe('core/clock', () => {
     const controller = abortController();
     const timers = trackTimers();
     try {
-      const pending = REAL_CLOCK.sleep(20, { signal: controller.signal });
+      const pending = realClock.sleep(20, { signal: controller.signal });
       const state = observe(pending);
       expect(abortListenerCount(controller.signal)).toBe(1);
       expect(state().state).toBe('pending');
@@ -230,7 +232,7 @@ describe('core/clock', () => {
     const reason = { code: 'stop-now' };
     const timers = trackTimers();
     try {
-      const pending = REAL_CLOCK.sleep(60_000, { signal: controller.signal });
+      const pending = realClock.sleep(60_000, { signal: controller.signal });
       const rejection = rejectionOf(pending);
       expect(timers.live()).toBe(1);
       expect(abortListenerCount(controller.signal)).toBe(1);
@@ -250,7 +252,7 @@ describe('core/clock', () => {
     const adds = countAbortAdds(controller.signal);
     const timers = trackTimers();
     try {
-      const caught = await rejectionOf(REAL_CLOCK.sleep(1000, { signal: controller.signal }));
+      const caught = await rejectionOf(realClock.sleep(1000, { signal: controller.signal }));
       expect(Object.is(caught, reason)).toBe(true);
       expect(timers.created()).toBe(0);
       expect(adds()).toBe(0);
@@ -262,16 +264,16 @@ describe('core/clock', () => {
 
   it('[new] sleep(ms) with no options or with { signal: undefined } is not abortable', async () => {
     const results = await Promise.all([
-      REAL_CLOCK.sleep(30),
-      REAL_CLOCK.sleep(30, {}),
-      REAL_CLOCK.sleep(30, { signal: undefined }),
+      realClock.sleep(30),
+      realClock.sleep(30, {}),
+      realClock.sleep(30, { signal: undefined }),
     ]);
     expect(results).toEqual([undefined, undefined, undefined]);
   });
 
   it('[new] sleep(0) resolves on the next timer turn and not synchronously', async () => {
     const controller = abortController();
-    const pending = REAL_CLOCK.sleep(0, { signal: controller.signal });
+    const pending = realClock.sleep(0, { signal: controller.signal });
     const state = observe(pending);
     expect(state().state).toBe('pending');
     await Promise.resolve();
@@ -292,7 +294,7 @@ describe('core/clock', () => {
     }
     expectNotAssignable<Clock, LegacyClock>();
     expectAssignable<Clock, CurrentClock>();
-    const clock: Clock = { now: () => 0, sleep: () => Promise.resolve() };
+    const clock: Clock = { now: () => 0, sleep: async () => Promise.resolve() };
     await expect(clock.sleep(1, { signal: null })).resolves.toBeUndefined();
   });
 
@@ -306,7 +308,7 @@ describe('core/clock', () => {
     await clock.sleep(10, { signal });
     await clock.sleep(10, { signal: null });
     await clock.sleep(10);
-    expect(clock.calls.length).toBe(3);
+    expect(clock.calls).toHaveLength(3);
     expect(Object.is(optionsOf(clock.calls[0])?.signal, signal)).toBe(true);
     expect(optionsOf(clock.calls[1])?.signal).toBeNull();
     expect(clock.calls[2]?.args.length).toBe(1);
@@ -318,7 +320,7 @@ describe('core/clock', () => {
     rejected.reject(broken);
     const clock: Clock = {
       now: () => 0,
-      sleep: () => early(rejected.promise),
+      sleep: async () => early(rejected.promise),
     };
     const target = op('target')(async (ctx) => {
       await ctx.sleep(5);

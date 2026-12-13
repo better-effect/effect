@@ -1,5 +1,3 @@
-// op: builder for typed ops. The body is a native async function; typed failures travel as Result values.
-/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/only-throw-error, @typescript-eslint/prefer-promise-reject-errors -- {} is the empty deps default; abort reasons and failure sentinels are thrown as-is by design */
 import { resolveContext } from './internal/context.ts';
 import type { ResolvedContext } from './internal/context.ts';
 import { reportEnding } from './internal/ending.ts';
@@ -7,13 +5,13 @@ import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
 import { settle } from './outcome.ts';
+import { panic } from './panic.ts';
 import { err, ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
 
 import type {
   Op,
   OpContext,
-  UseArg,
   OpSpec,
   RunContext,
   SleepOptions,
@@ -23,7 +21,17 @@ import type {
 
 type Settled = Result<unknown, unknown>;
 
-// A defect that ends an aborted run keeps the abort reason: among the lost endings, and as its cause when it has none.
+function isOp<A, E, R>(value: unknown): value is Op<A, E, R> {
+  return typeof value === 'function';
+}
+
+function foreignFailure(signal: FailSignal, thrownIn: string): TypeError {
+  return new TypeError(
+    `a fail() from op '${signal.opName}' was thrown inside op '${thrownIn}'. Fix: use this op's own fail, and declare the error in this op's spec`,
+    { cause: signal.error },
+  );
+}
+
 function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   if (!lost.includes(reason)) {
     lost.push(reason);
@@ -38,7 +46,6 @@ function noteAbort(defect: unknown, reason: unknown, lost: unknown[]): void {
   }
 }
 
-// Cleanup throws replace the ending they ran after. The thrown value stays the defect; what it replaced is reported as errors.
 function boundaryDefect(
   thrown: unknown,
   failed: FailSignal | undefined,
@@ -69,13 +76,14 @@ function boundaryDefect(
   return defect;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
 export function op<Spec extends OpSpec = {}>(
   name: string,
 ): <A>(
   body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>,
 ) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>> {
   if (name === '') {
-    throw new RangeError('op name must not be empty');
+    return panic(new RangeError('op name must not be empty'));
   }
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
@@ -83,10 +91,15 @@ export function op<Spec extends OpSpec = {}>(
     const run = async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);
       if (resolved.signal.aborted) {
-        throw resolved.signal.reason;
+        return panic(resolved.signal.reason);
       }
       const { attempt } = resolved;
-      let failed: FailSignal | undefined;
+      const raised: FailSignal<E>[] = [];
+      const raise = (error: E): never => {
+        const signal = new FailSignal(error, name);
+        raised.push(signal);
+        return panic(signal);
+      };
       let settled = false;
       const bodyCtx: OpContext<E, R> = {
         deps,
@@ -94,14 +107,12 @@ export function op<Spec extends OpSpec = {}>(
         attempt,
         waitUntil(detached: Op<unknown, unknown, R>): void {
           if (settled) {
-            throw new TypeError('waitUntil was called after the op had settled');
+            return panic(new TypeError('waitUntil was called after the op had settled'));
           }
           if (resolved.signal.aborted) {
-            throw resolved.signal.reason;
+            return panic(resolved.signal.reason);
           }
-          // The signal is read first (an invalid grace period throws here), so nothing is registered for work that cannot start.
           const detachedSignal = detachedSignalOf(resolved);
-          // The sink gets the promise before the op starts, so a refusing sink leaves the op unstarted.
           let start: (work: Settled | PromiseLike<Settled>) => void = () => undefined;
           sinkOf(resolved)(
             new Promise<Settled>((resolve) => {
@@ -109,48 +120,44 @@ export function op<Spec extends OpSpec = {}>(
             }),
           );
           start(
-            invoke(settle(detached), deps, {
-              ...resolved,
-              signal: detachedSignal,
-              attempt: 1,
-            }).then((r) => (r as { readonly value: Settled }).value),
+            // eslint-disable-next-line promise/prefer-await-to-then -- the detached run settles on its own, nothing awaits it
+            invoke(settle(detached), deps, { ...resolved, signal: detachedSignal }).then(
+              (r): Settled => (r.kind === 'ok' ? r.value : r.error),
+            ),
           );
         },
-        async use<B, E2, R2>(sub: UseArg<B, E2, R2, E, R>): Promise<B> {
+        async use<B>(sub: Op<B, E, R>): Promise<B> {
           if (resolved.signal.aborted) {
-            throw resolved.signal.reason;
+            return panic(resolved.signal.reason);
           }
-          const result = await invoke(sub as unknown as Op<B, E, R>, deps, {
-            ...resolved,
-            attempt: 1,
-          });
+          if (!isOp<B, E, R>(sub)) {
+            return panic(new TypeError('use needs an op'));
+          }
+          const result = await invoke(sub, deps, { ...resolved });
           if (result.kind === 'ok') {
             return result.value;
           }
-          failed = new FailSignal(result.error);
-          throw failed;
+          return raise(result.error);
         },
         fail(error: E): never {
-          failed = new FailSignal(error);
-          throw failed;
+          return raise(error);
         },
         now: () => resolved.clock.now(),
-        sleep(ms: number, options?: SleepOptions): Promise<void> {
+        async sleep(ms: number, options?: SleepOptions): Promise<void> {
           const signal =
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
-          return resolved.clock.sleep(ms, { signal });
+          await resolved.clock.sleep(ms, { signal });
         },
         random: () => resolved.random(),
       };
-      // A body that is not async may throw (for example through fail) before it returns a promise.
       let pending: Promise<A>;
       try {
         pending = body(bodyCtx);
-      } catch (thrown) {
-        pending = Promise.reject(thrown);
+      } catch (error) {
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- abort reasons and defects are arbitrary values by design
+        pending = Promise.reject(error);
       }
       const failure = (error: E): OpResult<A, E> => {
-        // A typed failure that ends an aborted run wins over the abort; the reason is kept as errors.
         if (resolved.signal.aborted) {
           reportEnding(resolved, {
             kind: 'failure',
@@ -164,19 +171,21 @@ export function op<Spec extends OpSpec = {}>(
       try {
         value = await pending;
         settled = true;
-      } catch (thrown) {
+      } catch (error) {
         settled = true;
-        if (isFailSignal(thrown)) {
-          return failure(thrown.error as E);
+        const own = raised.find((signal) => signal === error);
+        if (own !== undefined) {
+          return failure(own.error);
         }
-        throw boundaryDefect(thrown, failed, resolved);
+        const escaped = isFailSignal(error) ? foreignFailure(error, name) : error;
+        return panic(boundaryDefect(escaped, raised.at(-1), resolved));
       }
-      if (failed !== undefined) {
-        return failure(failed.error as E);
+      const last = raised.at(-1);
+      if (last !== undefined) {
+        return failure(last.error);
       }
       return ok(value);
     };
-    // The name is the function's own name: it shows in stack frames.
     return Object.defineProperty(run, 'name', { value: name });
   };
 }

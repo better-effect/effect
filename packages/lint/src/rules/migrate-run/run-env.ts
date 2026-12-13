@@ -1,5 +1,5 @@
 import type { Context, Fixer } from '@oxlint/plugins';
-import { asNode } from '../../kit/ast.ts';
+import { asNode, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -45,7 +45,7 @@ export interface RunEnv {
 }
 
 export function argumentsOf(call: NodeRecord): readonly NodeRecord[] {
-  return call['arguments'] as readonly NodeRecord[];
+  return nodesOf(call['arguments']);
 }
 
 export function isPlainArgument(argument: NodeRecord | undefined): argument is NodeRecord {

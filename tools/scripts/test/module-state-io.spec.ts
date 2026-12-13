@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,17 +16,32 @@ const DEFAULT_ROOT = 'default-root';
 const PARSE_ONLY: readonly Linter.Config[] = [
   { files: [GLOB], languageOptions: { parser: tseslint.parser } },
 ];
+const VAR_FIXER: readonly Linter.Config[] = [
+  ...PARSE_ONLY,
+  { files: [GLOB], rules: { 'no-var': 'error' } },
+];
+const ONE = 'packages/alpha/src/one.ts';
+const TWO = 'packages/alpha/src/two.ts';
 
 interface ModuleStateIo {
   readonly lintFiles: (
     root: string,
     config: readonly Linter.Config[],
-    glob: string,
+    patterns: string | readonly string[],
+    fix?: ESLint.Options['fix'],
   ) => Promise<Result<readonly ESLint.LintResult[], ScriptIoError>>;
   readonly readFlags: (
     args: readonly string[],
     defaultRoot: string,
-  ) => Promise<Result<{ readonly root: string }, ScriptIoError>>;
+  ) => Promise<
+    Result<
+      { readonly root: string; readonly fix: boolean; readonly files: readonly string[] },
+      ScriptIoError
+    >
+  >;
+  readonly writeFixes: (
+    results: readonly ESLint.LintResult[],
+  ) => Promise<Result<void, ScriptIoError>>;
 }
 
 function isModuleStateIo(value: unknown): value is ModuleStateIo {
@@ -34,7 +49,8 @@ function isModuleStateIo(value: unknown): value is ModuleStateIo {
     typeof value === 'object' &&
     value !== null &&
     typeof Reflect.get(value, 'lintFiles') === 'function' &&
-    typeof Reflect.get(value, 'readFlags') === 'function'
+    typeof Reflect.get(value, 'readFlags') === 'function' &&
+    typeof Reflect.get(value, 'writeFixes') === 'function'
   );
 }
 
@@ -42,7 +58,7 @@ async function loadIo(): Promise<ModuleStateIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
   return isModuleStateIo(loaded)
     ? loaded
-    : unreachable(`${IO_PATH} does not export lintFiles and readFlags`);
+    : unreachable(`${IO_PATH} does not export lintFiles, readFlags and writeFixes`);
 }
 
 function failureOf<A>(result: Result<A, ScriptIoError>): string {
@@ -65,13 +81,35 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+function writeSource(relative: string, content: string): string {
+  const target = path.join(root, relative);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, content);
+  return target;
+}
+
+function unusedResult(filePath: string, output: string): ESLint.LintResult {
+  return {
+    filePath,
+    messages: [],
+    suppressedMessages: [],
+    errorCount: 0,
+    fatalErrorCount: 0,
+    warningCount: 0,
+    fixableErrorCount: 0,
+    fixableWarningCount: 0,
+    usedDeprecatedRules: [],
+    output,
+  };
+}
+
 describe('module-state airlocks', () => {
   it('[MSI-01] lintFiles returns one result per file of the tree (valid)', async () => {
     const { lintFiles } = await loadIo();
     write('packages/alpha/src/one.ts');
     write('packages/beta/src/deep/two.ts');
     const results = valueOf(await lintFiles(root, PARSE_ONLY, GLOB));
-    expect(results.map((result) => path.relative(root, result.filePath)).sort()).toEqual([
+    expect(results.map((result) => path.relative(root, result.filePath)).toSorted()).toStrictEqual([
       path.join('packages', 'alpha', 'src', 'one.ts'),
       path.join('packages', 'beta', 'src', 'deep', 'two.ts'),
     ]);
@@ -107,8 +145,31 @@ describe('module-state airlocks', () => {
 
   it('[MSI-05] readFlags gives the root of --root, and the default root without it (valid)', async () => {
     const { readFlags } = await loadIo();
-    expect(valueOf(await readFlags(['--root', root], DEFAULT_ROOT))).toEqual({ root });
-    expect(valueOf(await readFlags([], DEFAULT_ROOT))).toEqual({ root: DEFAULT_ROOT });
+    expect(valueOf(await readFlags(['--root', root], DEFAULT_ROOT))).toStrictEqual({
+      root,
+      fix: false,
+      files: [],
+    });
+    expect(valueOf(await readFlags([], DEFAULT_ROOT))).toStrictEqual({
+      root: DEFAULT_ROOT,
+      fix: false,
+      files: [],
+    });
+    expect(valueOf(await readFlags(['--fix', 'a.ts', 'b.ts'], DEFAULT_ROOT))).toStrictEqual({
+      root: DEFAULT_ROOT,
+      fix: true,
+      files: ['a.ts', 'b.ts'],
+    });
+    expect(valueOf(await readFlags(['--root', root, '--fix'], DEFAULT_ROOT))).toStrictEqual({
+      root,
+      fix: true,
+      files: [],
+    });
+    expect(valueOf(await readFlags(['a.ts'], DEFAULT_ROOT))).toStrictEqual({
+      root: DEFAULT_ROOT,
+      fix: false,
+      files: ['a.ts'],
+    });
   });
 
   it('[MSI-06] an unknown option fails with the node:util text (invalid)', async () => {
@@ -130,7 +191,31 @@ describe('module-state airlocks', () => {
     rs.useFakeTimers();
     const unreadable = await lintFiles(root, PARSE_ONLY, GLOB);
     const unknown = await readFlags(['--bogus'], DEFAULT_ROOT);
-    expect([unreadable.kind, unknown.kind]).toEqual(['failure', 'failure']);
+    expect([unreadable.kind, unknown.kind]).toStrictEqual(['failure', 'failure']);
     expect(rs.getTimerCount()).toBe(0);
+  });
+
+  it('[MSI-09] writeFixes rewrites a file whose result holds a fix, and lintFiles alone writes nothing (valid)', async () => {
+    const { lintFiles, writeFixes } = await loadIo();
+    const target = writeSource(ONE, 'var value = 1;\n');
+    const results = valueOf(await lintFiles(root, VAR_FIXER, GLOB, true));
+    expect(readFileSync(target, 'utf8')).toBe('var value = 1;\n');
+    const written = await writeFixes(results);
+    expect(written.kind).toBe('ok');
+    expect(readFileSync(target, 'utf8')).toBe('let value = 1;\n');
+  });
+
+  it('[MSI-10] lintFiles with two missing patterns fails and names both (invalid)', async () => {
+    const { lintFiles } = await loadIo();
+    write('packages/alpha/src/other.ts');
+    expect(failureOf(await lintFiles(root, PARSE_ONLY, [ONE, TWO]))).toBe(
+      `ScriptIoError: no file to read: ${ONE}, ${TWO} below ${root}`,
+    );
+  });
+
+  it('[MSI-11] writeFixes on a result whose path is a directory is a failure, not a rejection (exceptional)', async () => {
+    const { writeFixes } = await loadIo();
+    const outcome = await writeFixes([unusedResult(root, 'let value = 1;\n')]);
+    expect(failureOf(outcome)).toMatch(/^ScriptIoError: /);
   });
 });

@@ -1,9 +1,9 @@
 import { airlock } from '../../src/airlock.ts';
 import type { Op } from '../../src/types.ts';
 
-export function classifiedBy<A, E>(
-  classify: (thrown: unknown) => E,
-  call: () => PromiseLike<A> | A,
-): Op<A, E> {
+export function classifiedBy<Value, Failure>(
+  classify: (thrown: unknown) => Failure,
+  call: (signal: AbortSignal) => PromiseLike<Value> | Value,
+): Op<Value, Failure> {
   return airlock({ classify })(call);
 }

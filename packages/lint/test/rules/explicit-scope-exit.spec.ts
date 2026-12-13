@@ -3,12 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { explicitScopeExitRule } from '../../src/rules/explicit-scope-exit.ts';
 
-// The rule has no autofix (`output: null`): the fixes are the two editor suggestions `addOnExitAbort` (first)
-// and `addOnExitJoin` (second), whose outputs are checked per report. The feature shows each source without its
-// import line (stated in the Background); every case prepends it (`head`) and the positions below are the
-// feature's positions shifted by the head length. Where the feature shows the output of one suggestion only, the
-// other is that output with the mode word swapped. The call without arguments is reported without suggestions
-// (the `suggestions` key is omitted). Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const HEAD = ["import { scope } from '@better-effect/core';"];
@@ -20,7 +14,6 @@ function swap(output: string, shown: Mode): string {
   return output.replace(`onExit: '${shown}'`, `onExit: '${other}'`);
 }
 
-/** Expected `missingOnExit` report at the feature's position with both suggestions (outputs given without head). */
 function missing(
   head: readonly string[],
   line: number,

@@ -4,6 +4,8 @@ import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { scanTestIds } from './test-id-map.ts';
 import type { TestIdMention } from './test-id-map.ts';
+import { settleSync } from '@better-effect/kernel';
+import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 export const DEFAULT_SPECS_DIR = 'packages/lint/test/rules';
 export const SPEC_SUFFIX = '.spec.ts';
@@ -45,10 +47,6 @@ type Parsed =
   | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly line: string };
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function isKind(value: unknown): value is CatalogueRowFacts['kind'] {
   return typeof value === 'string' && KINDS.includes(value);
 }
@@ -59,7 +57,7 @@ function isStatus(value: unknown): value is CatalogueRowFacts['status'] {
 
 function rowError(row: unknown, index: number): string | undefined {
   const head = `${CATALOGUE_SOURCE}: row ${String(index)}`;
-  if (!isRecord(row) || typeof row['id'] !== 'string') return `${head} has no string "id"`;
+  if (!isRecordOrArray(row) || typeof row['id'] !== 'string') return `${head} has no string "id"`;
   const named = `${head} (${row['id']})`;
   if (!isKind(row['kind'])) return `${named} has a "kind" outside ${KINDS.join(', ')}`;
   if (!isStatus(row['status'])) return `${named} has a "status" outside ${STATUSES.join(', ')}`;
@@ -67,7 +65,7 @@ function rowError(row: unknown, index: number): string | undefined {
 }
 
 function toFacts(row: unknown): readonly CatalogueRowFacts[] {
-  if (!isRecord(row)) return [];
+  if (!isRecordOrArray(row)) return [];
   const { id, kind, status } = row;
   return typeof id === 'string' && isKind(kind) && isStatus(status) ? [{ id, kind, status }] : [];
 }
@@ -133,16 +131,16 @@ function parseArgs(args: readonly string[]): Parsed {
   return { ok: false, line: `${PREFIX}unknown argument: ${unknown ?? ''}` };
 }
 
-function errorCode(error: unknown): string {
-  return isRecord(error) && typeof error['code'] === 'string' ? error['code'] : String(error);
+function codeOrText(error: unknown): string {
+  return isRecordOrArray(error) && typeof error['code'] === 'string'
+    ? error['code']
+    : String(error);
 }
 
 function attempt<T>(what: string, shown: string, action: () => T): Attempt<T> {
-  try {
-    return { ok: true, value: action() };
-  } catch (error) {
-    return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${errorCode(error)}` };
-  }
+  const result = settleSync(action);
+  if (result.kind === 'ok') return { ok: true, value: result.value };
+  return { ok: false, line: `${PREFIX}cannot read ${what} ${shown}: ${codeOrText(result.defect)}` };
 }
 
 function checkFolder(folder: string, shown: string): string | undefined {
@@ -156,7 +154,7 @@ function specFiles(folder: string): readonly string[] {
     .filter((entry) => entry.isFile() && entry.name.endsWith(SPEC_SUFFIX))
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)))
     .map((relative) => relative.split(path.sep).join('/'))
-    .sort();
+    .toSorted();
 }
 
 function mentionsOf(cwd: string, folder: string, relative: string): readonly TestIdMention[] {
@@ -167,7 +165,7 @@ function mentionsOf(cwd: string, folder: string, relative: string): readonly Tes
 
 async function loadRows(cwd: string): Promise<ReturnType<typeof readCatalogueRows>> {
   const loaded: unknown = await import(pathToFileURL(path.resolve(cwd, CATALOGUE_SOURCE)).href);
-  return readCatalogueRows(isRecord(loaded) ? loaded['CATALOGUE'] : undefined);
+  return readCatalogueRows(isRecordOrArray(loaded) ? loaded['CATALOGUE'] : undefined);
 }
 
 function fail(lines: readonly string[], code: number): number {

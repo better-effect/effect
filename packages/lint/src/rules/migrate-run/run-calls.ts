@@ -64,7 +64,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
       messageId: 'autoRun',
       fix: (fixer: Fixer) => [
         fixer.replaceTextRange([...rangeOf(awaited)], read),
-        ...renames.map(([start, end, text]) => fixer.replaceTextRange([start, end], text)),
+        ...renames.map(([start, end, replacement]) =>
+          fixer.replaceTextRange([start, end], replacement),
+        ),
       ],
     });
   };
@@ -127,7 +129,11 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
     isMember(effectMemberOf(operand['callee'], state.bindings), 'Effect', 'match');
 
   const checkMatchRun = (call: NodeRecord, operand: NodeRecord): void => {
-    const rewrite = matchEdgeRewrite(call, operand, { sourceCode: context.sourceCode, runOf });
+    const rewrite = matchEdgeRewrite(call, operand, {
+      sourceCode: context.sourceCode,
+      runOf,
+      emitted,
+    });
     const node = asNode(awaitedOf(call) ?? call);
     context.report({
       node,
@@ -178,8 +184,9 @@ export function runnerChecks(env: RunEnv): ReadonlyMap<string, (record: NodeReco
         ? undefined
         : exitUsage(context.sourceCode, declarator, state.bindings);
     const edits = usage?.edits ?? [];
+    const [callStart, callEnd] = rangeOf(call);
     const fix = (fixer: Fixer): ReturnType<Fixer['replaceTextRange']>[] => [
-      fixer.replaceTextRange([...rangeOf(call)] as [number, number], text),
+      fixer.replaceTextRange([callStart, callEnd], text),
       ...edits.map((edit) => fixer.replaceTextRange([edit.range[0], edit.range[1]], edit.text)),
     ];
     const unrecognised = usage === undefined ? [call] : usage.unrecognised;

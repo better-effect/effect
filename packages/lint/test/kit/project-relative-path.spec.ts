@@ -1,10 +1,10 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { projectRelativePath, sourceRelativePath } from '../../src/kit/generated.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
+import { eslintPluginOf } from '../harness.ts';
 
 type PathRow = readonly [file: string, root: string, expected: string];
 
@@ -49,10 +49,12 @@ const SOURCE = 'export const r = flip(write);\n';
 const FIXED = `import { flip } from '../migrated/flip.ts';\n${SOURCE}`;
 
 function fixImports(cwd: string, filename: string): { output: string; left: readonly string[] } {
-  const plugin = eslintCompatPlugin({
-    meta: { name: 'project-relative-path' },
-    rules: { 'migrate-imports': migrateImportsRule },
-  }) as unknown as ESLint.Plugin;
+  const plugin = eslintPluginOf(
+    eslintCompatPlugin({
+      meta: { name: 'project-relative-path' },
+      rules: { 'migrate-imports': migrateImportsRule },
+    }),
+  );
   const result = new Linter({ cwd }).verifyAndFix(
     SOURCE,
     [

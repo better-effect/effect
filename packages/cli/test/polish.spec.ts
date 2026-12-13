@@ -1,6 +1,4 @@
 import { describe, expect, it } from '@rstest/core';
-import type { CodemodResult } from '../src/codemod.ts';
-import { ExitCode } from '../src/exit-codes.ts';
 import { MIGRATION_DEFAULTS as PUBLIC_DEFAULTS } from '../src/index.ts';
 import {
   MIGRATION_DEFAULTS,
@@ -9,124 +7,18 @@ import {
   fenceCheck,
   runPolish,
 } from '../src/polish.ts';
-import type {
-  FileChange,
-  PolishBatch,
-  PolishDeps,
-  PolishGit,
-  PolishHarness,
-  PolishOptions,
-} from '../src/polish.ts';
-import { upgrade } from '../src/upgrade.ts';
-import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import type { CheckFinding, CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-
-const CWD = '/work/app';
-
-/** What one scripted round does to the fake working tree. */
-interface Script {
-  readonly after: number;
-  readonly changes?: readonly FileChange[];
-  readonly fail?: boolean;
-}
-
-interface Fake {
-  readonly deps: PolishDeps;
-  readonly commits: string[];
-  readonly discards: number[];
-  readonly requests: { batch: string; repo: string; round: number }[];
-  readonly state: { committed: number; working: number; batchReads: number };
-}
-
-interface FakeChoices {
-  readonly initial: number;
-  readonly scripts: readonly Script[];
-  /** Used for every round after the scripts run out. */
-  readonly step?: number;
-  readonly marked?: ReadonlySet<string>;
-  readonly head?: string;
-  readonly batchThrows?: boolean;
-  readonly commitThrows?: boolean;
-}
-
-function fake(choices: FakeChoices): Fake {
-  const state = { committed: choices.initial, working: choices.initial, batchReads: 0 };
-  let pending: readonly FileChange[] = [];
-  const commits: string[] = [];
-  const discards: number[] = [];
-  const requests: Fake['requests'] = [];
-  const harness: PolishHarness = {
-    name: 'claude-code',
-    promptFile: 'prompts/claude-code.md',
-    promptHash: 'abc123',
-    version: () => Promise.resolve('2.1.0'),
-    fix: (request) => {
-      requests.push({ ...request });
-      const script = choices.scripts[request.round - 1];
-      if (script === undefined) {
-        state.working = Math.max(0, state.working - (choices.step ?? 0));
-        pending = [{ file: `src/r${String(request.round)}.ts`, before: 'a', after: 'b' }];
-        return Promise.resolve();
-      }
-      pending = script.changes ?? [{ file: 'src/a.ts', before: 'a', after: 'b' }];
-      state.working = script.after;
-      return script.fail === true
-        ? Promise.reject(new Error('harness exited 1'))
-        : Promise.resolve();
-    },
-  };
-  const git: PolishGit = {
-    head: () => Promise.resolve(choices.head ?? 'f00dcafe'),
-    changes: () => Promise.resolve(pending),
-    commit: (_cwd, message) => {
-      if (choices.commitThrows === true) return Promise.reject(new Error('commit failed'));
-      commits.push(message);
-      state.committed = state.working;
-      pending = [];
-      return Promise.resolve(`sha${String(commits.length)}`);
-    },
-    discard: () => {
-      discards.push(1);
-      state.working = state.committed;
-      pending = [];
-      return Promise.resolve();
-    },
-  };
-  const deps: PolishDeps = {
-    harness,
-    git,
-    ...(choices.marked === undefined ? {} : { markedTests: choices.marked }),
-    batch: () => {
-      state.batchReads += 1;
-      if (choices.batchThrows === true) return Promise.reject(new Error('check failed'));
-      const batch: PolishBatch = {
-        total: state.working,
-        text: `batch of ${String(state.working)}`,
-      };
-      return Promise.resolve(batch);
-    },
-  };
-  return { deps, commits, discards, requests, state };
-}
-
-const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
-
-async function outcomeOf(options: PolishOptions, f: Fake) {
-  const outcome = await runPolish(options, f.deps);
-  if (outcome === undefined) throw new Error('the loop did not run');
-  return outcome;
-}
-
-const TEST_FILE = 'test/a.spec.ts';
-const SPEC_BEFORE = "it('a', () => {\n  expect(f()).toEqual(1);\n  expect(g()).toBe(2);\n});\n";
-
-function testRound(after: string | undefined, file = TEST_FILE): Script {
-  return {
-    after: 0,
-    changes: [{ file, before: SPEC_BEFORE, ...(after === undefined ? {} : { after }) }],
-  };
-}
+import {
+  CWD,
+  ON,
+  SPEC_BEFORE,
+  TEST_FILE,
+  fake,
+  outcomeOf,
+  testRound,
+} from './support/polish-fake.ts';
+import type { Script } from './support/polish-fake.ts';
 
 const FLAT: Script = { after: 10 };
 
@@ -151,9 +43,12 @@ describe('[polish]', () => {
     expect(Object.keys(MIGRATION_DEFAULTS)).toEqual(['polishStallLimit']);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
     expect(Object.isFrozen(MIGRATION_DEFAULTS)).toBe(true);
-    expect(() => {
-      Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1);
-    }).toThrow();
+    expect(Reflect.set(MIGRATION_DEFAULTS, 'polishStallLimit', 1)).toBe(false);
+    expect(() => Object.assign(MIGRATION_DEFAULTS, { polishStallLimit: 1 })).toThrow(TypeError);
+    expect(Reflect.defineProperty(MIGRATION_DEFAULTS, 'polishStallLimit', { value: 1 })).toBe(
+      false,
+    );
+    expect(Reflect.deleteProperty(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(false);
     expect(Reflect.get(MIGRATION_DEFAULTS, 'polishStallLimit')).toBe(3);
   });
 
@@ -333,83 +228,6 @@ describe('[polish]', () => {
     });
   }
 
-  it('[DL-56] a fence violation keeps the commits of earlier rounds', async () => {
-    const f = fake({
-      initial: 20,
-      scripts: [{ after: 10 }, testRound("it('a', () => {\n  expect(f()).toEqual(1);\n});\n")],
-    });
-    const { result } = await outcomeOf(ON, f);
-    expect(f.commits).toHaveLength(1);
-    expect(f.discards).toHaveLength(1);
-    expect(result.stoppedBecause).toBe('fence-violated');
-    expect(result.rounds.map((r) => r.round)).toEqual([1, 2]);
-  });
-
-  it('[DL-56] a test marked as tied to the old library may be rewritten and is listed', async () => {
-    const file = 'test/legacy.spec.ts';
-    const after = "it('a', () => {\n  expect(h()).toEqual(1);\n  expect(g()).toBe(2);\n});\n";
-    const f = fake({
-      initial: 1,
-      scripts: [testRound(after, file)],
-      marked: new Set([file]),
-    });
-    const { result, testsRewritten } = await outcomeOf(ON, f);
-    expect(f.commits).toHaveLength(1);
-    expect(testsRewritten).toHaveLength(1);
-    expect(testsRewritten[0]?.file).toBe(file);
-    expect(testsRewritten[0]?.testId).not.toBe('');
-    expect(testsRewritten[0]?.reason).not.toBe('');
-    expect(result.assertionsUnchanged).toBe(false);
-  });
-
-  it('[DL-56] a marked test still may not be skipped or deleted', async () => {
-    const file = 'test/legacy.spec.ts';
-    for (const after of [
-      "it.skip('a', () => {\n  expect(f()).toEqual(1);\n  expect(g()).toBe(2);\n});\n",
-      undefined,
-    ]) {
-      const f = fake({ initial: 1, scripts: [testRound(after, file)], marked: new Set([file]) });
-      const { result, exitCode } = await outcomeOf(ON, f);
-      expect(f.commits).toEqual([]);
-      expect(result.stoppedBecause).toBe('fence-violated');
-      expect(exitCode).toBe(4);
-    }
-  });
-
-  it('[DL-56] a test that is not marked and is only extended is fine', async () => {
-    const f = fake({
-      initial: 1,
-      scripts: [
-        {
-          after: 0,
-          changes: [
-            { file: 'test/new.spec.ts', after: "it('n', () => {\n  expect(1).toBe(1);\n});\n" },
-            { file: TEST_FILE, before: SPEC_BEFORE, after: `${SPEC_BEFORE}expect(h()).toBe(3);\n` },
-            { file: 'src/x.ts', before: 'a', after: 'b' },
-          ],
-        },
-      ],
-    });
-    const { result, testsRewritten } = await outcomeOf(ON, f);
-    expect(f.commits).toHaveLength(1);
-    expect(testsRewritten).toEqual([]);
-    expect(result.assertionsUnchanged).toBe(true);
-  });
-
-  it('[DL-31] an edit under the report folder is a fence violation with exit 1', async () => {
-    const f = fake({
-      initial: 1,
-      scripts: [
-        { after: 0, changes: [{ file: 'be-migration/report.json', before: '{}', after: '[]' }] },
-      ],
-    });
-    const { result, exitCode } = await outcomeOf(ON, f);
-    expect(f.discards).toHaveLength(1);
-    expect(f.commits).toEqual([]);
-    expect(result.stoppedBecause).toBe('fence-violated');
-    expect(exitCode).toBe(1);
-  });
-
   it('[DL-31] a harness that fails to run ends the loop with exit 3 and a report', async () => {
     const f = fake({ initial: 20, scripts: [{ after: 10 }, { after: 8, fail: true }] });
     const { result, exitCode } = await outcomeOf(ON, f);
@@ -464,7 +282,7 @@ describe('[polish]', () => {
       exitCode: 1,
     });
     const forward = batchOf(result(findings));
-    const backward = batchOf(result([...findings].reverse()));
+    const backward = batchOf(result([...findings].toReversed()));
     expect(forward).toEqual(backward);
     expect(forward.total).toBe(12);
     const lines = forward.text.trimEnd().split('\n');
@@ -508,146 +326,5 @@ describe('[polish]', () => {
     const verbs = w.execCalls.map((call) => call.args[0]);
     expect(verbs).toContain('restore');
     expect(verbs).toContain('clean');
-  });
-});
-
-describe('[polish] inside upgrade', () => {
-  const FILES: Readonly<Record<string, string>> = {
-    [`${CWD}/package.json`]: JSON.stringify({ name: 'app', engines: { node: '>=20' } }),
-    [`${CWD}/pnpm-lock.yaml`]: 'lockfileVersion: 9\n',
-    [`${CWD}/tsconfig.json`]: '{}',
-    [`${CWD}/src/index.ts`]: 'export const x = 1;\n',
-  };
-  const BASE: UpgradeOptions = {
-    cwd: CWD,
-    install: true,
-    bench: false,
-    gate: false,
-    reportDir: 'be-migration',
-    timeout: 'wait-for-cleanup',
-    importStyle: 'packages',
-    allowNodeMismatch: false,
-    nodeVersion: 'v24.0.0',
-  };
-  const CODEMOD: CodemodResult = {
-    passes: 1,
-    changedFiles: [],
-    residual: [],
-    maxPassesReached: false,
-    errors: [],
-  };
-  const withFindings = (count: number): CheckResult => ({
-    findings: Array.from({ length: count }, (_, i) => ({
-      rule: 'CK-01',
-      file: 'src/index.ts',
-      line: i + 1,
-      message: 'left',
-    })),
-    warnings: [],
-    clean: count === 0,
-    progress: { files: 1, filesWithEffect: count },
-    exitCode: count === 0 ? 0 : 1,
-  });
-
-  /** Stages whose check reads the number of findings left from `state`. */
-  function stages(state: { findings: number }, log: string[]): Partial<UpgradeStages> {
-    return {
-      codemod: () => Promise.resolve(CODEMOD),
-      compose: () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-      generate: () => Promise.resolve([]),
-      planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
-      applyDependencies: (_project, plan) =>
-        Promise.resolve({
-          changes: plan.changes,
-          installCode: undefined,
-          installOutput: '',
-          exitCode: 0,
-        }),
-      repair: () =>
-        Promise.resolve({
-          rounds: 0,
-          changedFiles: [],
-          remaining: [],
-          unknownFailureSites: [],
-          exitCode: 0 as const,
-        }),
-      check: () => {
-        log.push('check');
-        return Promise.resolve(withFindings(state.findings));
-      },
-    };
-  }
-
-  function polishFake(state: { findings: number }, change: FileChange) {
-    const calls: number[] = [];
-    let pending: readonly FileChange[] = [];
-    const harness: PolishHarness = {
-      name: 'codex',
-      promptFile: 'p.md',
-      promptHash: 'h',
-      version: () => Promise.resolve('1'),
-      fix: () => {
-        calls.push(state.findings);
-        state.findings = 0;
-        pending = [change];
-        return Promise.resolve();
-      },
-    };
-    const git: PolishGit = {
-      head: () => Promise.resolve('abc1234'),
-      changes: () => Promise.resolve(pending),
-      commit: () => {
-        pending = [];
-        return Promise.resolve('sha');
-      },
-      discard: () => {
-        state.findings = 3;
-        pending = [];
-        return Promise.resolve();
-      },
-    };
-    return { calls, harness, git };
-  }
-
-  const reportOf = (w: ReturnType<typeof fakeWorld>): Record<string, unknown> =>
-    JSON.parse(w.files.get(`${CWD}/be-migration/report.json`) ?? '{}') as Record<string, unknown>;
-
-  it('[DL-31 DL-56] upgrade runs the loop only when asked, and checks again afterwards', async () => {
-    const w = fakeWorld({ files: FILES });
-    const state = { findings: 3 };
-    const log: string[] = [];
-    const p = polishFake(state, { file: 'src/index.ts', before: 'a', after: 'b' });
-    const code = await upgrade(
-      { ...BASE, stages: stages(state, log), polish: { harness: p.harness, git: p.git } },
-      w.ports,
-    );
-    expect(code).toBe(ExitCode.OK);
-    expect(p.calls).toEqual([3]);
-    expect(log.length).toBeGreaterThanOrEqual(3);
-    const report = reportOf(w);
-    expect(report['polish']).toMatchObject({ harness: 'codex', stoppedBecause: 'zero-findings' });
-    expect(report['testsRewritten']).toEqual([]);
-    const record: unknown = JSON.parse(w.files.get(`${CWD}/be-migration/upgrade.json`) ?? '{}');
-    expect(record).toHaveProperty('polish');
-  });
-
-  it('[DL-31] upgrade without polish options leaves the run unchanged', async () => {
-    const w = fakeWorld({ files: FILES });
-    const state = { findings: 3 };
-    const code = await upgrade({ ...BASE, stages: stages(state, []) }, w.ports);
-    expect(code).toBe(ExitCode.FINDINGS);
-    expect(reportOf(w)['polish']).toBeUndefined();
-  });
-
-  it('[DL-56] a fence violation inside upgrade turns the exit code into 4', async () => {
-    const w = fakeWorld({ files: FILES });
-    const state = { findings: 3 };
-    const p = polishFake(state, { file: TEST_FILE, before: SPEC_BEFORE, after: undefined });
-    const code = await upgrade(
-      { ...BASE, stages: stages(state, []), polish: { harness: p.harness, git: p.git } },
-      w.ports,
-    );
-    expect(code).toBe(ExitCode.TESTS_DIFFER);
-    expect(reportOf(w)['polish']).toMatchObject({ stoppedBecause: 'fence-violated' });
   });
 });

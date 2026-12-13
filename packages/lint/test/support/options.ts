@@ -1,9 +1,14 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
+import { panic, settleSync } from '@better-effect/kernel';
+import { isRecord } from '../../src/kit/ast.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 
-/** The rules wrapped the way ESLint loads them, as one plugin, so a test sees what a real host sees. */
+function isRuleModule(value: unknown): value is Rule.RuleModule {
+  return isRecord(value) && typeof value['create'] === 'function';
+}
+
 function eslintRulesOf(
   rulesByName: Readonly<Record<string, YagniRule>>,
 ): Record<string, Rule.RuleModule> {
@@ -11,13 +16,14 @@ function eslintRulesOf(
     meta: { name: 'better-effect-lint-options' },
     rules: { ...rulesByName },
   });
-  return plugin.rules as unknown as Record<string, Rule.RuleModule>;
+  const compiled: Record<string, Rule.RuleModule> = {};
+  for (const [name, rule] of Object.entries(plugin.rules)) {
+    if (!isRuleModule(rule)) return panic(new Error(`rule ${name} did not compile`));
+    compiled[name] = rule;
+  }
+  return compiled;
 }
 
-/**
- * The message of the error ESLint throws while it loads a configuration that gives `rule` these `options`, or
- * `undefined` when it accepts the configuration. Lets a scenario tell a schema rejection from any other throw.
- */
 export function optionsError(
   name: string,
   rule: YagniRule,
@@ -25,7 +31,7 @@ export function optionsError(
 ): string | undefined {
   const eslintRules = eslintRulesOf({ [name]: rule });
   const linter = new Linter();
-  try {
+  const settled = settleSync(() =>
     linter.verify(
       '',
       [
@@ -36,17 +42,13 @@ export function optionsError(
         },
       ],
       'sample.ts',
-    );
-    return undefined;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
+    ),
+  );
+  if (settled.kind !== 'defect') return undefined;
+  const thrown: unknown = settled.defect;
+  return thrown instanceof Error ? thrown.message : String(thrown);
 }
 
-/**
- * True when ESLint accepts `options` for `rule` (validated against the rule's `meta.schema`) and false when the
- * configuration is rejected with an error. Used by the option-validation scenarios of the rule specs.
- */
 export function acceptsOptions(
   name: string,
   rule: YagniRule,
@@ -55,11 +57,6 @@ export function acceptsOptions(
   return optionsError(name, rule, options) === undefined;
 }
 
-/**
- * Runs ESLint on `code` with every given rule at `error` under the plugin prefix `h`, and returns all messages
- * unfiltered, so a caller can also assert that none of them is fatal. `languageOptions` picks another parser or
- * source type than the ESLint default.
- */
 export function eslintMessages(
   rulesByName: Readonly<Record<string, YagniRule>>,
   code: string,
@@ -81,7 +78,6 @@ export function eslintMessages(
   );
 }
 
-/** One diagnostic of a real ESLint run, with the text a user reads and the span it covers. */
 export interface ReportedDiagnostic {
   readonly ruleId: string;
   readonly message: string;
@@ -91,11 +87,6 @@ export interface ReportedDiagnostic {
   readonly endColumn: number | undefined;
 }
 
-/**
- * Runs `rule` through ESLint on `code` (a JavaScript file named `filename`, default parser) and returns every
- * diagnostic with its final text and span. Throws when ESLint reports a diagnostic without a rule (a parse
- * error, or no config entry for the file), so an empty result always means "linted and not reported".
- */
 export function reportedDiagnostics(
   name: string,
   rule: YagniRule,
@@ -115,7 +106,7 @@ export function reportedDiagnostics(
   );
   const diagnostics: ReportedDiagnostic[] = [];
   for (const message of messages) {
-    if (message.ruleId === null) throw new Error(message.message);
+    if (message.ruleId === null) return panic(new Error(message.message));
     diagnostics.push({
       ruleId: message.ruleId,
       message: message.message,

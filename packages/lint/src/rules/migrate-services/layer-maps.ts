@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, nodesOf, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import { isClockFixture } from '../migrate-time/clock-fixture.ts';
@@ -13,6 +13,7 @@ import {
   plainDepsEntry,
 } from './layers.ts';
 import type { Bindings, PlainDeps } from './layers.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 function mergeArgumentItems(
   sourceCode: SourceCode,
@@ -41,7 +42,7 @@ export function mergeItems(
   plain: PlainDeps = NO_PLAIN_DEPS,
 ): readonly string[] | undefined {
   const items: string[] = [];
-  for (const arg of call['arguments'] as readonly NodeRecord[]) {
+  for (const arg of nodesOf(call['arguments'])) {
     const argItems = mergeArgumentItems(sourceCode, arg, bindings, plain);
     if (argItems === undefined) return undefined;
     items.push(...argItems);
@@ -51,7 +52,7 @@ export function mergeItems(
 
 export function isInsideLayerMerge(call: NodeRecord, bindings: Bindings): boolean {
   const parent = parentOf(call);
-  if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+  if (parent?.['type'] !== 'CallExpression') return false;
   const member = layerCallMember(parent, bindings);
   return member !== undefined && LAYER_MERGE_MEMBERS.has(member);
 }
@@ -67,10 +68,10 @@ function pipeOperands(call: NodeRecord, bindings: Bindings): readonly NodeRecord
   ) {
     return undefined;
   }
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const operands = args.filter((arg) => {
     const member = layerCallMember(arg, bindings);
-    const inner = arg['arguments'] as readonly NodeRecord[];
+    const inner = nodesOf(arg['arguments']);
     return (
       member !== undefined &&
       LAYER_MERGE_MEMBERS.has(member) &&
@@ -134,11 +135,11 @@ export function pipeRole(
   const holder = parentOf(node);
   const asReceiver = receiverCallOf(node, holder);
   const parent = asReceiver ?? holder;
-  if (parent === undefined || parent['type'] !== 'CallExpression') return undefined;
+  if (parent?.['type'] !== 'CallExpression') return undefined;
   if (!isPipeCallee(parent['callee'])) return undefined;
   const direct =
     asReceiver === undefined
-      ? (parent['arguments'] as readonly unknown[]).includes(node)
+      ? listOf(parent['arguments']).includes(node)
       : parent['callee'] === holder;
   return direct
     ? { call: parent, items: pipeItems(sourceCode, parent, bindings, plain) }
@@ -163,8 +164,7 @@ function isPipeCallee(callee: unknown): boolean {
 export function isCurriedHead(call: NodeRecord, bindings: Bindings): boolean {
   const parent = parentOf(call);
   return (
-    parent !== undefined &&
-    parent['type'] === 'CallExpression' &&
+    parent?.['type'] === 'CallExpression' &&
     parent['callee'] === call &&
     layerCallMember(parent, bindings) !== undefined
   );
@@ -172,7 +172,7 @@ export function isCurriedHead(call: NodeRecord, bindings: Bindings): boolean {
 
 export function isManagedRuntimeLayer(call: NodeRecord, bindings: Bindings): boolean {
   const parent = parentOf(call);
-  if (parent === undefined || parent['type'] !== 'CallExpression') return false;
+  if (parent?.['type'] !== 'CallExpression') return false;
   const callee = parent['callee'];
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return false;
   const use = resolveEffectMember(asNode(callee), bindings);

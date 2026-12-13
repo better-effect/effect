@@ -1,38 +1,33 @@
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** One signal-taking function the rule knows about. */
 export interface SignalFunction {
   readonly name: string;
-  /** Module the function is imported from; without it the name alone identifies a call of a plain identifier. */
+
   readonly module?: string;
-  /** Also match a method call `object.<name>(...)` (SDK clients); needs no module. */
+
   readonly member?: boolean;
   readonly option?: 'signal' | 'abortSignal';
   readonly argIndex?: number;
 }
 
-/** A call matched to the place its options argument and key are found at. */
 export interface SignalTarget {
-  /** Name shown in the report. */
   readonly name: string;
   readonly option: 'signal' | 'abortSignal';
-  /** Index of the options argument; undefined means the request style (object first, or URL then options). */
+
   readonly argIndex: number | undefined;
 }
 
-/** What an import binds: the imported name, or `*` for a default or namespace import. */
 export interface ImportBinding {
   readonly source: string;
   readonly imported: string;
 }
 
-/** Module specifier without the `node:` prefix, so `http` and `node:http` compare equal. */
 function bare(source: string): string {
   return source.startsWith('node:') ? source.slice('node:'.length) : source;
 }
 
-/** The local name and binding one import specifier introduces, or undefined for a malformed one. */
 function specifierBinding(
   source: string,
   specifier: unknown,
@@ -48,7 +43,6 @@ function specifierBinding(
   return [local['name'], { source, imported: importedName }];
 }
 
-/** Local name to binding for every import of the file. */
 export function importBindings(body: readonly unknown[]): ReadonlyMap<string, ImportBinding> {
   const bindings = new Map<string, ImportBinding>();
   for (const statement of body) {
@@ -56,7 +50,7 @@ export function importBindings(body: readonly unknown[]): ReadonlyMap<string, Im
     const source = statement['source'];
     if (!isRecord(source) || typeof source['value'] !== 'string') continue;
     const specifiers = Array.isArray(statement['specifiers'])
-      ? (statement['specifiers'] as readonly unknown[])
+      ? listOf(statement['specifiers'])
       : [];
     for (const specifier of specifiers) {
       const entry = specifierBinding(source['value'], specifier);
@@ -70,29 +64,22 @@ function targetOf(entry: SignalFunction): SignalTarget {
   return { name: entry.name, option: entry.option ?? 'signal', argIndex: entry.argIndex };
 }
 
-/** Whether a plain identifier call `local(...)` refers to the entry. */
 function identifierMatches(
   entry: SignalFunction,
   local: string,
   binding: ImportBinding | undefined,
 ): boolean {
   if (entry.module === undefined) return entry.name === local;
-  return (
-    binding !== undefined &&
-    binding.imported === entry.name &&
-    bare(binding.source) === bare(entry.module)
-  );
+  if (binding?.imported !== entry.name) return false;
+  return bare(binding.source) === bare(entry.module);
 }
 
-/** Whether a member call `object.<name>(...)` (name already equal) refers to the entry. */
 function memberMatches(entry: SignalFunction, binding: ImportBinding | undefined): boolean {
   if (entry.module === undefined) return entry.member === true;
-  return (
-    binding !== undefined && binding.imported === '*' && bare(binding.source) === bare(entry.module)
-  );
+  if (binding?.imported !== '*') return false;
+  return bare(binding.source) === bare(entry.module);
 }
 
-/** The listed function a call refers to, or undefined. */
 export function matchListed(
   callee: NodeRecord,
   entries: readonly SignalFunction[],

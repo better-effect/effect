@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # better-effect: lint and tooling plan
 
@@ -20,6 +20,7 @@ Hard rules applied: TypeScript only (never Python), nothing Effect-based, permis
 - One finding for the coordinator: G8 EA-01 names the sonarjs cognitive-complexity rule, but `eslint-plugin-sonarjs` is excluded by the licence rule. **Decided 30 Nov (DL-70):** no sonarjs (its LICENSE file is the SONAR Source-Available License, whatever `package.json` says); ESLint core `complexity` + `max-depth` now; own clean-room rule later (LB-01).
 
 **Voice-decisions pass, 30 Nov 2026 afternoon (D1 DL-65 to DL-80).** Rule names decided (DL-65, DL-78; section 3.3): `require-using` → `no-undisposed-handle`, `no-promise-all-in-op` → `no-promise-all-of-ops`, `no-signal-swallow` → `no-swallowed-abort`, `require-abandon-after` → `bound-hard-deadlines`, `loop-checks-signal` → `check-signal-in-loops`. Severities set (DL-78). New rules 61 `no-traced-single-op` (DL-68) and 62 `no-mixed-breakers` (DL-73). New repository checks (section 3.4): test ids (DL-69), tested reuse (DL-75), "adapter" in every current doc (DL-72), complexity without sonarjs (DL-70, backlog LB-01), jscpd thresholds (DL-71). Closed: Q-LT-01, -05, -20, -21, -27. New: Q-LT-30, Q-LT-31, Q-P3-48.
+
 - Counts (from `phase3/scripts-voice3/recount-lint.mjs`, before = the h8 archive): catalogue 60 → 62; recommended 49 → 51; strict 55 → 57; migrate-from-effect 52 → 54; internal 57 → 59. Engines: L1 55 → 56, L2 4 → 4, L3 only 1 → 2.
 
 Voice decisions of 1 Dec (DL-84 to DL-125): rows 3, 4, 9, 48, 56 renamed (DL-95); row 6 is `no-throw-in-op` (DL-122, folds `no-throw-failure`); row 39 reuses its number for `no-generic-error` (DL-122; `no-empty-catch` dropped for ESLint `no-empty`, DL-85); new rows 64 to 67 (`no-raw-library-call`, `no-magic-option-values`, `no-zod-classic-in-mini`, `no-legacy-wire-tag`); severities of rows 56 to 63 decided (DL-88, DL-95); new preset `adopt` (DL-120). Counts (from `phase3/scripts-h11/recount-lint.mjs`, before = the h10 archive): catalogue 62 → 67; recommended 51 → 55; strict 57 → 61; migrate-from-effect 54 → 59; internal 59 → 63. Engines: L1 56 → 60, L2 4 → 4, L3 only 2 → 3.
@@ -125,7 +126,6 @@ Config shape (TypeScript, `rslint.config.ts`):
 
 ```ts
 import be from "@better-effect/lint";
-
 export default [
   {
     files: ["src/**/*.ts"],
@@ -150,10 +150,10 @@ The command is spelled `better-effect check` (decided, DL-49; before pass 4 this
 ```
 better-effect check            # all steps, includes build and artifact checks
 better-effect check --fast     # steps 1-5 only (no build): for the edit loop
-better-effect check --fix      # apply autofixes from Rslint and ESLint first, then check
-better-effect check --json     # one JSON object per finding (same fields as the text line)
+better-effect check --fix      # DL-165: step 1 mechanical fixes (Rslint/ESLint autofix and our generators; asks first unless --yes), step 2 the remaining findings in batches of 10 to a local agent CLI chosen at a prompt (claude, codex) or with --agent=<name>, commit after each batch, check again; no TTY or no agent: step 1 only, non-zero exit if findings remain
+better-effect check --format=json     # one JSON object per finding (same fields as the text line)
 better-effect check --docs     # docs mode (DL-64, PC-120): size of every Markdown doc that is published as a Google Doc; fails above 40 kB, warns above 30 kB of exported text
-better-effect check --agent    # agent mode: the first CHECK_DEFAULTS.agentBatchSize (10) findings and the number left (section 2.3)
+better-effect check --format=agent    # agent mode: the first CHECK_DEFAULTS.agentBatchSize (10) findings and the number left (section 2.3)
 ```
 
 | Step | Tool | Command (run in parallel where noted) | Output used |
@@ -212,7 +212,7 @@ type Finding = {
 - **A rule without a catalogue entry fails the run** (`be/catalogue-missing`): the meta-rule says every rule has an ID and a named check, so an audit can walk the list row by row.
 - **Sort order:** severity, then file, then line. Last line: `N errors, M warnings, K autofixable. Next: better-effect check --fix` (only when K > 0).
 - **No wall of text:** at most 200 findings are printed, grouped by rule if more; the full list goes to `be-check.jsonl`.
-- **Agent mode prints one batch (DL-49, G3 CC-10).** `better-effect check --agent` prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named and exported default, CC-15) in the sort order above, then one last line: `10 of 137 findings shown, 127 left. Fix these, commit, run again.` The order is stable, so two runs on the same tree show the same batch. The polish loop of `cli upgrade` works this way: fix a batch, commit, take the next batch (`phase3/migration-automatic.md` §8.5). The exit code does not depend on the mode. `--batch-size <n>` overrides the default. How agent mode is switched on (a flag, or detection of a harness) is Q-LT-22.
+- **Agent mode prints one batch (DL-49, G3 CC-10).** `better-effect check --format=agent` prints the first `CHECK_DEFAULTS.agentBatchSize` findings (10, a named and exported default, CC-15) in the sort order above, then one last line: `10 of 137 findings shown, 127 left. Fix these, commit, run again.` The order is stable, so two runs on the same tree show the same batch. The polish loop of `cli upgrade` works this way: fix a batch, commit, take the next batch (`phase3/migration-automatic.md` §8.5). The exit code does not depend on the mode. `--batch-size <n>` overrides the default. Agent mode is switched on by the flag only (Q-LT-22, DL-95; spelled `--format=agent` since DL-165). Output has one option, `--format=text|json|agent` (default `text`); `--json` is removed (Q40, DL-165).
 - **Every rule has a fix message, and CI checks it (DL-49).** A rule of ours whose message has no "Fix:" part, or an empty one, fails the build with `be/fix-message-missing`. The test reads the catalogue and `meta.messages` of every rule in the plugin. Borrowed rules are covered by the catalogue entry that replaces their message (`be/catalogue-missing` above). The fix part must say what to type, not only what is wrong.
 - **Same text in three places**, generated from the catalogue: lint messages, the `llms.txt`/agent-guide rule table (voice meta-rule: "written in the agent guide"), and the rule docs page. A test fails if any of the three drifts.
 - **Disable comments need a reason.** `unicorn/no-abusive-eslint-disable` plus a check that every inline disable has `-- reason`. Without this, agents silence rules instead of fixing code.
@@ -256,7 +256,7 @@ Counts (recounted 30 Nov, pass 4, by `phase3/scripts-pass4/a4/recount-lint.mjs`)
 | 18 | `no-unannotated-factory` | QG-10 G2 | error | syntax | suggestion | A `wire` factory reads its deps without a type annotation, so the compiler cannot infer the chain. Fix: add `satisfies Factories<AppDeps>` to the map. | L1 | R |
 | 19 | `no-result-in-factory` | QG-10 G2 | error | syntax-subset | none | A `wire` factory returns a run result or an op, which would be stored as the dependency. Fix: report a failed build the way the `wire` spec says. (Re-point pending: the old fix text "throw for a failed build, a startup defect" no longer holds, because build failures are typed since DL-32; the new fix text follows the `wire` API spec, Q-LT-14.) | L1 | R |
 | 20 | `no-handle-in-op-body` | QG-10 G7 | warn | syntax | none | `memo`, `batch`, `lazy`, `keyed` or `wire` is created inside an op, so every run builds a new cache. Fix: create it once in a `wire` factory or at module level. | L1 | R |
-| 21 | `no-retry-if` | QG-12 | error | syntax | fix | `retryIf` is the name from other libraries; here the option is `retryOnError`. Fix: rename the key. | L1 | R |
+| 21 | `no-retry-if` | QG-12 | error | types | fix | retryIf is the name from other libraries; here the option is retryOnError. Type-aware (owner Q87, 2 Dec, #326): the rule uses the TypeScript checker; it reports, and fixes retryIf to retryOnError, only when the predicate's parameter type is assignable to the op's error type and not to its success value type; it stays silent when the checker cannot prove the channel (value and error are the same class, or the types are any or unknown). No syntax-only heuristic. Runs only in the type-aware ESLint path, not in oxlint. | L2 | R |
 | 22 | `no-unfiltered-retry` | QG-10 G1 | warn | syntax | none | `retry` without `retryOnError` retries permanent failures such as `NotFound`. Fix: add `retryOnError` with the names of the transient errors. | L1 | R |
 | 23 | `no-unbounded-repeat` | QG-10 G3 | warn | syntax | none | `repeat` has no `times` and no `until`, so only the signal can end it. Fix: add a bound, or run it with a signal. | L1 | R |
 | 24 | `no-unbounded-capacity` | QG-10 G5 | warn | syntax | none | `Infinity` capacity on a channel, topic or semaphore hides a memory risk. Fix: write a number, or justify `Infinity` in a comment. | L1 | S |
@@ -366,9 +366,8 @@ Notes on these rows:
 
 Notes on these rows:
 
-- Row 61 fires when the argument of `traced(name, x)` is a single call of an op defined with `op<Spec>('name')(…)` (DL-50). It stays silent when `x` is a group (`all`, `scope`, a body that calls several ops). The fix removes the `traced` wrapper.
+- Row 61 fires when the argument of `traced(name, x)` is a single call of an op defined with `op<Spec>('name')(…)` (DL-50). It fires when `x` is a core `op('name')(body)` written inline or a same-file const, whatever the body does, including a body that calls several ops (DL-232). It stays silent for a group (`all`, `scope`, `retry`, `timeout`), for an imported op and when `traced` gets options. The fix removes the `traced` wrapper. Same-file factories whose every return path is a single core op get a suggestion without autofix (DL-232 follow-up).
 - Row 62 is a whole-program check (imports from `@better-effect/schedule`'s breaker and from a known list of breaker libraries in the same program), so it runs in L3. The library list is the known breaker libraries on npm (for example `cockatiel`, `opossum`); since DL-82 no library is recommended, so any of them next to ours is a finding. Row 63 works the same way for rate-limiter libraries (added 30 Nov late afternoon, DL-81; name, row and severity proposed, Q-LT-32).
-
 - Severities of rows 61, 62 and 63 were decided 1 Dec (DL-95, DL-88).
 
 ### 3.2e New from the voice decisions of 1 Dec (4): DL-104, DL-121, DL-122
@@ -376,7 +375,7 @@ Notes on these rows:
 | # | Rule | QG / guarantee | Severity | Needs | Fix | Agent-facing message (what is wrong. Fix: how) | Engine | Preset |
 |---|---|---|---|---|---|---|---|---|
 | 64 | `no-raw-library-call` | QG-10 G1, G2 (DL-122) | warn; strict: error | syntax-subset | none | Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: wrap it in an airlock (`airlocks/<lib>.ts`) so errors are typed and the signal is passed; reuse an existing airlock. Sync helpers without I/O are skipped. | L1 | R (also `adopt`) |
-| 65 | `no-magic-option-values` | QG-11, CC-15 (DL-122, DL-124) | warn | syntax | none | A raw number is passed in one of our option fields (`timeoutMs`, `times`, `ttlMs`, `openMs`, `limit`, …), so nobody can find or tune it. Fix: per-environment values go in `config.ts`; fixed ones become a named constant next to the use (or `domain/constants.ts`); retry numbers live in `airlocks/policies.ts`. 0 and 1 are allowed. | L1 | R (also `adopt`) |
+| 65 | `no-magic-option-values` | QG-11, CC-15 (DL-122, DL-124, DL-164) | warn | syntax | none | A raw number is passed in an options object of one of our functions, or as the `timeout` argument, so nobody can find or tune it. Fix: per-environment values go in `config.ts`; fixed ones become a named constant next to the use (or `domain/constants.ts`); retry numbers live in `airlocks/policies.ts`. 0 and 1 are allowed. Test files are skipped. | L1 | I (internal only, DL-164) |
 | 66 | `no-zod-classic-in-mini` | QG-11 (DL-104) | error (proposed; Q-LT-35) | syntax | fix | A `zod/mini` project calls a classic `zod` method chain (`.min()`, `.optional()`, …) or imports `zod` next to `zod/mini`, so the bundle carries both. Fix: use the `zod/mini` function form, e.g. `z.optional(z.string().check(z.minLength(1)))`; the agent guide has a cheat sheet. | L1 | R (proposed) |
 | 67 | `no-legacy-wire-tag` | QG-15 (DL-121, DL-96) | warn | syntax | none | A migrated app still maps errors to `_tag` on the wire (marked `@deprecated`, kept for Effect behaviour). Fix: when every client reads `name`, remove the mapping; until then keep it. Removing it is the team's choice. | L1 | M |
 
@@ -385,7 +384,7 @@ Notes on these rows:
 - Row 6 now carries `no-throw-in-op` (DL-122), which folds in the old `no-throw-failure`; `unreachable()` is a core export for branches that cannot happen.
 - Row 39 reuses its number for `no-generic-error` (DL-122). The old row 39, `no-empty-catch`, was dropped by DL-85: ESLint core `no-empty` is borrowed with our fix note (§4.2); `no-swallowed-abort` (row 12) stays ours.
 - Row 67 is the example the decision names (DL-121). The other compat pieces the migration writes (`concurrency: 1`, `retry: false`, `retryFailedBuild: false`, `algorithm: "fixed-window"`, the `_tag` ↔ `kind` codecs) also need a migrate-preset warning; whether that is one rule per piece or one rule for every `@deprecated` Effect-legacy marker is open (Q-LT-34).
-- Rows 64 and 65 are also members of the new `adopt` preset (DL-120, §5).
+- Row 64 is also a member of the new `adopt` preset (DL-120, §5). Row 65 runs only in our own repository (preset letter I) and in no user preset, `adopt` included (DL-164, 2 Dec).
 
 ### 3.3 Rename table (one name each; decided 30 Nov, DL-65 and DL-78)
 
@@ -424,7 +423,7 @@ Each gets an ID in the audit list; the check column is the named check the meta-
 | No `_tag` in our API, docs or recipes; errors carry a literal `name` (DL-58, PC-118) | QG-12, QG-14 | Banned-word check on the API report + lint `no-underscore-tag` (row 58) + type test: `NamedError('X')` sets `name: 'X'` | L3 + L1 + step 1 |
 | Every lint rule has a fix message (DL-49) | QG-00, meta-rule | Catalogue test, finding id `be/fix-message-missing` (section 2.4) | Rstest, CI |
 | Every public API we ship has a doc comment; a missing one fails the build (our repository only; user code has no doc-comment rule in any preset, `adopt` included; the docs mention `eslint-plugin-jsdoc`; the migration carries existing comments over unchanged) (D-37, DL-137) | QG-00, QG-11 | public-API doc-comment gate in the API check on the API-extractor report; G6 QS-54 | L3 |
-| Quick-fix: a `fail(new X({...}))` whose class `X` does not exist generates the `NamedError` class into `errors.ts`, fields inferred from the call (D-37, DL-137) | QG-00, QG-11 | code action in the editor and `better-effect check --fix`; fixture test with the expected generated file | L1 |
+| Quick-fix: a `fail(new X({...}))` whose class `X` does not exist generates the `NamedError` class in the same file where it is used, fields inferred from the call (D-37, DL-137; same file and `check --fix` design by DL-165) | QG-00, QG-11 | mechanical step 1 of `better-effect check --fix` (DL-165); the editor action is decided later; fixture test with the expected generated file | L1 |
 | No copied blocks inside a package; retry settings live once, in the `policies` module (G8 EA-03, DL-42) | QG-11 | jscpd in `better-effect check` (step 5a, Q-LT-19 decided) | step 5a |
 | Function complexity and module size stay small (G8 EA-01 KISS, EA-04 single responsibility) | QG-11 | borrowed limits of section 4.2: `complexity`, `max-lines` (400), `max-lines-per-function` | L1 |
 | Retrying a call that can time out and is not marked `idempotent` does not compile (DL-48, G8 EA-11; the exact rule is in the core spec) | QG-10 | type test (`@ts-expect-error` fixture); the compiler is the check, there is no lint rule | step 1 |
@@ -594,7 +593,7 @@ Extra rules from outside `strict-type-checked` (all MIT, all native in Rslint 0.
 
 | # | Rule (`@typescript-eslint/`) | Types | Agent-facing note |
 |---|---|---|---|
-| X1 | `switch-exhaustiveness-check` (`considerDefaultExhaustiveForUnions: true`) | yes | A `switch` over a union misses a case. Fix: add the case, or end with `default: return x satisfies never;`. Backs `no-nonexhaustive-switch`. |
+| X1 | `switch-exhaustiveness-check` (`considerDefaultExhaustiveForUnions: false`) | yes | A `switch` over a union misses a case. Fix: add the case, or end with `default: return x satisfies never;`. Backs `no-nonexhaustive-switch`. |
 | X2 | `consistent-type-imports` | no | A type is imported as a value. Fix: `import type { T }` (needed for type stripping). |
 | X3 | `no-import-type-side-effects` | no | `import { type A }` keeps an empty import. Fix: `import type { A }`. |
 | X4 | `no-unsafe-type-assertion` | yes | `as T` that narrows or changes the type unsafely. Fix: validate with `decode(schema)(input)` or narrow with a type guard. Closes the `as any` / `as T` escape hatches behind G1 and G2. |
@@ -630,7 +629,6 @@ Not adopted: `max-statements` (overlaps `max-lines-per-function`), `require-atom
 - ESLint core `complexity` + `max-depth` (`eslint` 10.16.0, MIT). Used here.
 - `@biomejs/biome` 2.6.9 (MIT OR Apache-2.0), rule `noExcessiveCognitiveComplexity`: a real cognitive-complexity rule, but it means running a second linter for one rule. Not run here.
 - `eslint-plugin-sonarjs` 4.2.3: not allowed (LGPL-3.0-only) unless the user grants an exception for a tool that is only run, never shipped.
-
 - ESLint core `no-empty` (default options), borrowed 1 Dec (DL-85, Q-P3-48) in place of our dropped `no-empty-catch`, with our agent fix note: "An empty block swallows what happened. Fix: recover by name (`recover(op, { X: … })`), or log and rethrow." In every preset.
 
 ### 4.3 unicorn subset (80.0.0, MIT)
@@ -677,11 +675,13 @@ All presets are generated from the catalogue (`adopt` also from the ledger colum
 
 | Preset | better-effect rules | Borrowed rules | Severity policy | Use |
 |---|---|---|---|---|
-| `recommended` | **55**: every row marked `R` in section 3 (all QG-10 guarantee rules, all voice-named rules except `suggest-extract`, the five D-37 tier 1 rules, since the evening review `explicit-scope-exit` and `no-instant-network-retry`, and since pass 4 `no-conflicting-dep-names`, `unwrap-at-edges`, `no-underscore-tag` and `no-unused-deps`) | typescript-eslint `strict-type-checked` (71) + X1-X7; core limits at the "recommended" column; unicorn subset (29; `expiring-todo-comments`, `filename-case`, `no-top-level-side-effects` only for the repo's own config) | Severity column as written in section 3; borrowed rules error | Default for users and for our repo. |
-| `strict` | **61**: `recommended` + `no-tag-on-data`, `no-unbounded-capacity`, `no-unlisted-secret`, `no-dynamic-span-name`, `no-leaky-failure-body`, `suggest-extract` | Same set with the "strict" thresholds | Every warning is an error; `--max-warnings 0`; unused disable directives are errors; every disable needs `-- reason` | CI of our repo and of users who want the full net. |
-| `migrate-from-effect` | **59**: `recommended` + `no-effect-import` + `no-effect-construct` + `race-semantics` (DL-59, DV-11); `explicit-scope-exit` (in `recommended`) makes every migrated `scope` state `onExit`; `name-your-ops`, `no-underscore-tag` and `unwrap-at-edges` (in `recommended`) catch what the codemod could not name, rename or place; `no-raw-throwing-call` is raised to error; `no-generator-ops` and `no-pipe-chains` (already errors) catch `Effect.gen` and `pipe` remnants | Only `no-restricted-imports` (`effect`, `@effect/*`). Style limits and unicorn are off, so pre-existing code style does not block "zero findings" | Everything error | Safety net after the automatic migration, and the loop condition of the harness polish loop of `be upgrade` (DL-31): `better-effect check --preset migrate-from-effect` fails while any Effect import or pattern remains (voice, QG-03.3). `better-effect check` also scans `package.json` and the lockfile for `effect` and `@effect/*` (`be/no-effect-dependency`). After zero findings, switch the project to `recommended`. |
-| `adopt` | **2 today, then generated** (DL-120): `no-raw-library-call` and `no-magic-option-values` as warnings, plus one rule per API generated from the ledger column "plain-TS pattern this replaces" (the column is new; no generated rule exists yet) | none beyond `recommended` | Warnings only, opt-in; the CLI polish loop works through findings in batches of 10 and also turns on `id-length` (DL-138; Q-LT-36) | Plain TypeScript code adopting better-effect (migration path 2). Release eval: a smaller model (for example Sonnet) running the adopt loop on sample apps must reach zero findings with tests passing (G6 QS-53) |
+| `recommended` | **54**: every row marked `R` in section 3 (all QG-10 guarantee rules, all voice-named rules except `suggest-extract`, the five D-37 tier 1 rules, since the evening review `explicit-scope-exit` and `no-instant-network-retry`, and since pass 4 `no-conflicting-dep-names`, `unwrap-at-edges`, `no-underscore-tag` and `no-unused-deps`) | typescript-eslint `strict-type-checked` (71) + X1-X7; core limits at the "recommended" column; unicorn subset (29; `expiring-todo-comments`, `filename-case`, `no-top-level-side-effects` only for the repo's own config) | Severity column as written in section 3; borrowed rules error | Default for users and for our repo. |
+| `strict` | **60**: `recommended` + `no-tag-on-data`, `no-unbounded-capacity`, `no-unlisted-secret`, `no-dynamic-span-name`, `no-leaky-failure-body`, `suggest-extract` | Same set with the "strict" thresholds | Every warning is an error; `--max-warnings 0`; unused disable directives are errors; every disable needs `-- reason` | CI of our repo and of users who want the full net. |
+| `migrate-from-effect` | **58**: `recommended` + `no-effect-import` + `no-effect-construct` + `race-semantics` (DL-59, DV-11); `explicit-scope-exit` (in `recommended`) makes every migrated `scope` state `onExit`; `name-your-ops`, `no-underscore-tag` and `unwrap-at-edges` (in `recommended`) catch what the codemod could not name, rename or place; `no-raw-throwing-call` is raised to error; `no-generator-ops` and `no-pipe-chains` (already errors) catch `Effect.gen` and `pipe` remnants | Only `no-restricted-imports` (`effect`, `@effect/*`). Style limits and unicorn are off, so pre-existing code style does not block "zero findings" | Everything error | Safety net after the automatic migration, and the loop condition of the harness polish loop of `be upgrade` (DL-31): `better-effect check --preset migrate-from-effect` fails while any Effect import or pattern remains (voice, QG-03.3). `better-effect check` also scans `package.json` and the lockfile for `effect` and `@effect/*` (`be/no-effect-dependency`). After zero findings, switch the project to `recommended`. |
+| `adopt` | **1 today, then generated** (DL-120; DL-164 made `no-magic-option-values` internal only): `no-raw-library-call` as a warning, plus one rule per API generated from the ledger column "plain-TS pattern this replaces" (the column is new; no generated rule exists yet) | none beyond `recommended` | Warnings only, opt-in; the CLI polish loop works through findings in batches of 10 and also turns on `id-length` (DL-138; Q-LT-36) | Plain TypeScript code adopting better-effect (migration path 2). Release eval: a smaller model (for example Sonnet) running the adopt loop on sample apps must reach zero findings with tests passing (G6 QS-53) |
 | `internal` | **63**: `strict` + `core-mcwa-only` (files `packages/core/src/**`) + `no-top-level-await` (files `packages/*/src/**`) | Same as `strict`, plus `expiring-todo-comments`, `filename-case`, `no-top-level-side-effects` and `id-length` (min 2, error; DL-138) | As `strict` | Our own repository only. Not exported from `be.configs`; users never load it (a user application may use top-level await and Node APIs). |
+
+How the numbers moved on 2 Dec (DL-164, counted by hand; confirm with the recount script): row 65 `no-magic-option-values` moves from `R` to `I`: recommended 55 → 54; strict 61 → 60; migrate-from-effect 59 → 58; internal 63 unchanged (row 65 now enters through `I`); adopt 2 → 1.
 
 How the numbers moved on 30 Nov late afternoon (counted by hand from row 63; confirmed by `phase3/scripts-h11/recount-lint.mjs` on 1 Dec): catalogue 62 → 63 (row 63 `no-mixed-rate-limiters`, Q-LT-32); recommended 51 → 52; strict 57 → 58; migrate-from-effect 54 → 55; internal 59 → 60.
 
@@ -726,7 +726,7 @@ Open: the D-37 text says `recommended` shows "five rules". The voice meta-rule (
 | Q-LT-19 | **Decided 30 Nov (DL-42, voice §6.1 RT-03; the voice session said Q-LT-13, which was already taken).** Is a duplication check part of the pre-flight command? | Yes: jscpd in `better-effect check` (step 5a). | — |
 | ~~Q-LT-20~~ | **Closed 30 Nov (DL-70).** No sonarjs (SONAR Source-Available License); ESLint core `complexity` + `max-depth`; own `cognitive-complexity` rule later (LB-01) | — | — |
 | ~~Q-LT-21~~ | **Closed 30 Nov (DL-71).** `minLines` 5, `minTokens` 50; no percentage gate; fail on any new clone in changed files against an ephemeral `origin/main` baseline | — | — |
-| ~~Q-LT-22~~ | **Closed 1 Dec (DL-95).** `better-effect check --agent` flag only (no harness detection); `CHECK_DEFAULTS.agentBatchSize = 10`; a batch is the first 10 findings in sort order. |
+| ~~Q-LT-22~~ | **Closed 1 Dec (DL-95).** `better-effect check --agent` flag only (no harness detection; the flag is renamed `check --format=agent` by DL-165, 2 Dec); `CHECK_DEFAULTS.agentBatchSize = 10`; a batch is the first 10 findings in sort order. |
 | ~~Q-LT-23~~ | **Closed 1 Dec (DL-95).** Renames `no-duplicate-error-name`, `no-nonexhaustive-switch`, `no-name-class-mismatch`; `no-tag-on-data` stays; rows 10 and 58 both kept. |
 | ~~Q-LT-24~~ | **Closed 1 Dec (DL-84).** By import: `transaction` / `withTransaction` from `@better-effect/sql-*`. Effect check (H11 §3): Effect retries a transaction only when the caller wraps the outermost transaction in a retry; the whole body and `COMMIT` rerun. |
 | ~~Q-LT-25~~ | **Closed 1 Dec (DL-95).** `consistent-dep-names` → `no-conflicting-dep-names` error, `no-underscore-tag` error, `no-unused-deps` warn (strict: error), `no-traced-single-op` warn, `no-mixed-breakers` error. |

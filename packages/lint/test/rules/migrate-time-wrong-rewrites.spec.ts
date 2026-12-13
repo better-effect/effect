@@ -8,7 +8,6 @@ const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => withHeader(rows.join('\n'));
 const FACTORY = [{ runtimeFactoryImports: ['makeRuntime'] }];
 
-/** An op body that moves the file's one fake clock by `argument` through `use`. */
 const adjustIn = (argument: string): string =>
   lines(
     'const clock = fakeClock({ now: NOW_MS });',
@@ -66,7 +65,6 @@ const invalid: InvalidCase[] = [
   },
   {
     name: '[migrate-time] [T-1375] a mover of an effect is a fallback, while the inner sleep is still rewritten on its own',
-    // The adjust call stays a fallback on the next pass (the case below).
     followUp: true,
     filename: 'src/sample.ts',
     code: adjustIn('Effect.sleep(10)'),

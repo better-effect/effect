@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -37,7 +38,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 
 async function load(name: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(rulePath(name)).href);
-  if (!isObject(loaded)) throw new Error(`${name} did not load as a module`);
+  assert(isObject(loaded), `${name} did not load as a module`);
   return loaded;
 }
 
@@ -47,13 +48,13 @@ const targetsOf = (name: string): readonly string[] =>
 describe('lint/migrate-run-modules', () => {
   it('[RM-01] [regression] the entry keeps its one runtime export (valid)', async () => {
     const entry = await load(ENTRY_NAME);
-    expect(Object.keys(entry).sort()).toEqual(ENTRY_EXPORTS);
+    expect(Object.keys(entry).toSorted()).toEqual(ENTRY_EXPORTS);
   });
 
   it('[RM-02] each of the three modules exports exactly its own runtime names (valid)', async () => {
     expect(missingModules()).toEqual([]);
     for (const [name, exported] of Object.entries(MODULE_EXPORTS)) {
-      expect(Object.keys(await load(name)).sort(), name).toEqual(exported);
+      expect(Object.keys(await load(name)).toSorted(), name).toEqual(exported);
     }
   });
 

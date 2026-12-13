@@ -1,10 +1,9 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
-import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { noWeakmapSideTableRule } from '../../src/rules/no-weakmap-side-table.ts';
-import { runRuleCases } from '../harness.ts';
+import { rulesOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report, reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
@@ -190,7 +189,7 @@ function eslintMessagesOf(code: string): readonly Linter.LintMessage[] {
         languageOptions: { parser: tseslint.parser },
         linterOptions: { reportUnusedDisableDirectives: 'off' },
         plugins: {
-          [PLUGIN_NAME]: { rules: plugin.rules as unknown as Record<string, Rule.RuleModule> },
+          [PLUGIN_NAME]: { rules: rulesOf(plugin) },
         },
         rules: { [RULE_ID]: 'error' },
       },

@@ -12,20 +12,16 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const entries = (query: string): string => `<{ errors: ErrorOf<${query}>; deps: Deps<${query}> }>`;
 const mapped = (query: string): string => entries(`Op<unknown, ErrorOf<${query}>, Deps<${query}>>`);
 
-/** A body line as written in the generator and as migrated (`yield*` becomes `await use(...)`). */
 type BodyLine = readonly [source: string, migrated: string];
 
-/** `  return yield* <operand>;` and its migrated form. */
 function returns(operand: string): BodyLine {
   return [`  return yield* ${operand};`, `  return await use(${operand});`];
 }
 
-/** A line the migration keeps as it is. */
 function kept(line: string): BodyLine {
   return [line, line];
 }
 
-/** One generator `name` with the given body lines, rewritten to `op<spec>('<name>')` (an empty spec is `op('<name>')`). */
 function genCase(
   title: string,
   name: string,

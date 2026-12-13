@@ -3,7 +3,6 @@ import { asRecord } from '../../src/kit/ast.ts';
 import { quoteString } from '../../src/kit/text.ts';
 import { findAll, parse } from '../support/parse.ts';
 
-/** The value of the string literal that `literal` is, read by the real parser. */
 function parsedValue(literal: string): unknown {
   const [found] = findAll(
     parse(`const x = ${literal};`).program,

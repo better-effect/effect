@@ -1,36 +1,21 @@
 import { join } from 'node:path';
+import { fakeClock } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { hostWait } from '../../../kernel/test/support/host-timers.ts';
 import { runInvocations } from '../../src/bench/driver.ts';
 import { startFakeUpstreams } from '../../src/bench/fakes-http.ts';
 import { RUNTIME_DEFAULTS, coldStart, measureRuntime } from '../../src/bench/runtime.ts';
 import type { RuntimeEntry, RuntimeOptions } from '../../src/bench/runtime.ts';
 import type { Worktree } from '../../src/bench/types.ts';
-import type { Clock, Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
+import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
 
 const ENTRY: RuntimeEntry = { name: 'lambda', file: '/w/dist/lambda.mjs' };
 
-/** A clock that advances by one millisecond per reading. */
-function steppingClock(): Clock {
-  let now = 0;
-  return {
-    nowMs: () => {
-      now += 1;
-      return now;
-    },
-  };
-}
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: string[][] } {
   const calls: string[][] = [];
   const exec: Exec = {
-    run: (command, args): Promise<ExecResult> => {
+    run: async (command, args): Promise<ExecResult> => {
       calls.push([command, ...args]);
       const result = results[Math.min(calls.length - 1, results.length - 1)] ?? {
         code: 0,
@@ -46,15 +31,15 @@ function execReturning(results: readonly ExecResult[]): { ports: Ports; calls: s
 function fsWithTestScript(script: string): Fs {
   const text = JSON.stringify({ name: 'x', scripts: { test: script } });
   return {
-    readText: (path) =>
+    readText: async (path) =>
       path.endsWith('package.json')
         ? Promise.resolve(text)
         : Promise.reject(new Error(`missing: ${path}`)),
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path.endsWith('package.json')),
-    list: () => Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path.endsWith('package.json')),
+    list: async () => Promise.resolve([]),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
 }
 
@@ -66,7 +51,7 @@ const SMALL: RuntimeOptions = {
   loopIterations: 50,
   coldStartRuns: 0,
   memory: false,
-  latencyMs: 1,
+  latency: 1,
 };
 
 afterAll(cleanupProjects);
@@ -94,39 +79,84 @@ describe('bench runtime', () => {
       calls += 1;
       inFlight += 1;
       highest = Math.max(highest, inFlight);
-      await pause(2);
+      await hostWait(2);
       inFlight -= 1;
     };
     const result = await runInvocations(
       invoke,
       {},
       { total: 50, warmup: 5, concurrency: 8 },
-      steppingClock(),
+      { clock: fakeClock() },
     );
     expect(calls).toBe(55);
     expect(result.completed).toBe(50);
     expect(result.failures).toBe(0);
     expect(highest).toBe(8);
     expect(result.maxInFlight).toBe(8);
-    expect(result.latenciesMs).toHaveLength(50);
+    expect(result.latencies).toHaveLength(50);
   });
 
   it('[bench-runtime] a rejecting invocation is counted, not thrown', async () => {
-    const invoke = (): Promise<never> => Promise.reject(new Error('nope'));
+    const invoke = async (): Promise<never> => Promise.reject(new Error('nope'));
     const result = await runInvocations(
       invoke,
       {},
       { total: 10, warmup: 0, concurrency: 2 },
-      steppingClock(),
+      { clock: fakeClock() },
     );
     expect(result.failures).toBe(10);
     expect(result.completed).toBe(0);
   });
 
+  it('[CP-3] latencies and elapsed come from the monotonic reading of the context clock', async () => {
+    const clock = fakeClock();
+    const invoke = async (): Promise<void> => {
+      await clock.advance(5);
+    };
+    const result = await runInvocations(
+      invoke,
+      {},
+      { total: 4, warmup: 0, concurrency: 1 },
+      { clock },
+    );
+    expect(result.latencies).toStrictEqual([5, 5, 5, 5]);
+    expect(result.elapsed).toBe(20);
+  });
+
+  it('[CP-4] a context clock without a monotonic reading is measured with now()', async () => {
+    let ticks = 0;
+    const clock = {
+      now: (): number => {
+        ticks += 3;
+        return ticks;
+      },
+      sleep: async (): Promise<void> => Promise.resolve(),
+    };
+    const result = await runInvocations(
+      async () => Promise.resolve(),
+      {},
+      { total: 4, warmup: 0, concurrency: 1 },
+      { clock },
+    );
+    expect(result.latencies).toStrictEqual([3, 3, 3, 3]);
+    expect(result.elapsed).toBe(27);
+  });
+
+  it('[bench-runtime] without a context the driver measures with the host clock', async () => {
+    const result = await runInvocations(
+      async () => Promise.resolve(),
+      {},
+      { total: 6, warmup: 0, concurrency: 2 },
+    );
+    expect(result.latencies).toHaveLength(6);
+    expect(Number.isFinite(result.elapsed)).toBe(true);
+    expect(result.elapsed).toBeGreaterThanOrEqual(0);
+  });
+
   it('[bench-runtime] cold start spawns a fresh process per run', async () => {
     const results = [10, 12, 11, 13].map((ms): ExecResult => ({
       code: 0,
-      stdout: `${JSON.stringify({ coldStartMs: ms })}\n`,
+      stdout: `${JSON.stringify({ coldStart: ms })}\n`,
       stderr: '',
     }));
     const { ports, calls } = execReturning(results);
@@ -202,7 +232,7 @@ describe('bench runtime', () => {
       concurrency: 32,
       loopIterations: 10_000,
       coldStartRuns: 30,
-      latencyMs: 5,
+      latency: 5,
     });
   });
 });

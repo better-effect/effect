@@ -42,6 +42,14 @@ function scheduler(line: number, column: number, name: string): ExpectedReport {
   return reportAt('hostScheduler', line, column, { name });
 }
 
+function timeoutGraph(line: number, column: number, name: string): ExpectedReport {
+  return reportAt('cancellationTimeout', line, column, { name });
+}
+
+function yielded(line: number, column: number, name: string): ExpectedReport {
+  return reportAt('hostYield', line, column, { name });
+}
+
 function rejection(line: number, column: number, name: 'catch' | 'then'): ExpectedReport {
   return reportAt('promiseCatch', line, column, { name });
 }
@@ -146,7 +154,7 @@ const invalid: InvalidCase[] = [
     [graph(1, 21, 'new AbortController()'), graph(2, 22, 'new AbortController()')],
   ),
   reported(
-    '[KB-02] reading AbortSignal.any or AbortSignal.timeout builds the cancellation graph',
+    '[KB-02] reading AbortSignal.any builds the cancellation graph and AbortSignal.timeout is bounded by timeout',
     source(
       'export const first = (list: AbortSignal[]) => AbortSignal.any(list);',
       'export const later = () => AbortSignal.timeout(5);',
@@ -154,8 +162,8 @@ const invalid: InvalidCase[] = [
     ),
     [
       graph(1, 47, 'AbortSignal.any'),
-      graph(2, 28, 'AbortSignal.timeout'),
-      graph(3, 26, 'AbortSignal.timeout'),
+      timeoutGraph(2, 28, 'AbortSignal.timeout'),
+      timeoutGraph(3, 26, 'AbortSignal.timeout'),
     ],
   ),
   reported(
@@ -171,10 +179,10 @@ const invalid: InvalidCase[] = [
     [
       scheduler(1, 27, 'setTimeout'),
       scheduler(2, 22, 'setInterval'),
-      scheduler(3, 27, 'setImmediate'),
-      scheduler(4, 1, 'queueMicrotask'),
-      scheduler(5, 27, 'scheduler.yield'),
-      scheduler(6, 27, 'process.nextTick'),
+      yielded(3, 27, 'setImmediate'),
+      yielded(4, 1, 'queueMicrotask'),
+      yielded(5, 27, 'scheduler.yield'),
+      yielded(6, 27, 'process.nextTick'),
     ],
   ),
   reported(
@@ -189,7 +197,7 @@ const invalid: InvalidCase[] = [
     [scheduler(1, 1, 'node:timers/promises'), scheduler(3, 1, 'timers')],
   ),
   reported(
-    '[KB-06] a catch clause, a throw and a rejection handler are reported, finally and then are not',
+    '[KB-06] a catch clause and a rejection handler are reported, a throw, finally and then are not',
     source(
       'declare function load(): void;',
       'declare const pending: Promise<void>;',
@@ -203,15 +211,10 @@ const invalid: InvalidCase[] = [
       'void pending.then(load);',
       'void pending.finally(load);',
     ),
-    [
-      reportAt('rawCatch', 4, 19),
-      reportAt('rawThrow', 6, 3),
-      rejection(8, 14, 'catch'),
-      rejection(9, 14, 'then'),
-    ],
+    [reportAt('rawCatch', 4, 19), rejection(8, 14, 'catch'), rejection(9, 14, 'then')],
   ),
   reported(
-    '[KB-09] a rethrow in an op body keeps both of its findings',
+    '[KB-09] a rethrow in an op body keeps the catch finding, and no-raw-throw reports the throw',
     source(
       OP,
       'export const read = op()(async () => {',
@@ -222,7 +225,7 @@ const invalid: InvalidCase[] = [
       '  }',
       '});',
     ),
-    [reportAt('rawCatch', 5, 5), reportAt('rawThrow', 6, 5)],
+    [reportAt('rawCatch', 5, 5)],
   ),
   reported(
     '[KB-09] a swallowing catch clause without a binding in an op body is reported',
@@ -239,18 +242,6 @@ const invalid: InvalidCase[] = [
     [reportAt('rawCatch', 5, 5)],
   ),
   reported(
-    '[KB-09] a throw in a callback inside an op body is reported',
-    source(
-      OP,
-      'export const read = op()(async () => {',
-      '  return [1].map((item) => {',
-      '    throw item;',
-      '  });',
-      '});',
-    ),
-    [reportAt('rawThrow', 4, 5)],
-  ),
-  reported(
     '[KB-11] the rule itself does not exempt the kernel folder',
     STOP,
     [graph(1, 21, 'new AbortController()')],
@@ -258,8 +249,8 @@ const invalid: InvalidCase[] = [
   ),
   reported(
     '[KB-13] a test file is not exempt',
-    source('export const read = () => {', "  throw new Error('x');", '};'),
-    [reportAt('rawThrow', 2, 3)],
+    STOP,
+    [graph(1, 21, 'new AbortController()')],
     'test/memo.spec.ts',
   ),
   reported(
@@ -269,7 +260,33 @@ const invalid: InvalidCase[] = [
       'globalThis.setTimeout ??= fake;',
       'export const real = globalThis.setImmediate;',
     ),
-    [scheduler(2, 1, 'setTimeout'), scheduler(3, 21, 'setImmediate')],
+    [scheduler(2, 1, 'setTimeout'), yielded(3, 21, 'setImmediate')],
+  ),
+  reported(
+    '[KB-23] each location of one file gets the message that fits its fix',
+    source(
+      'export const own = new AbortController();',
+      'export const joined = (list: AbortSignal[]) => AbortSignal.any(list);',
+      'export const bounded = () => AbortSignal.timeout(5);',
+      'export const wait = () => scheduler.wait(5);',
+      'export const give = () => scheduler.yield();',
+    ),
+    [
+      graph(1, 20, 'new AbortController()'),
+      graph(2, 48, 'AbortSignal.any'),
+      timeoutGraph(3, 30, 'AbortSignal.timeout'),
+      scheduler(4, 27, 'scheduler.wait'),
+      yielded(5, 27, 'scheduler.yield'),
+    ],
+  ),
+  reported(
+    '[KB-24] [regression] the other timer modules and their promise forms are reported as a host scheduler',
+    source(
+      "import { setInterval } from 'node:timers';",
+      "import { scheduler } from 'timers/promises';",
+      'export { setInterval, scheduler };',
+    ),
+    [scheduler(1, 1, 'node:timers'), scheduler(2, 1, 'timers/promises')],
   ),
   reported(
     '[KB-19] a rejection handler in a border folder is reported',
@@ -315,18 +332,24 @@ function boundaryMessages(code: string, filename: string): readonly Linter.LintM
   return eslintMessages({ 'kernel-boundary': kernelBoundaryRule }, code, filename, TYPESCRIPT);
 }
 
+function isRuleTable(value: unknown): value is Record<string, Rule.RuleModule> {
+  return typeof value === 'object' && value !== null;
+}
+
 function messagesUnderKernelOverride(filename: string): readonly Linter.LintMessage[] {
   const plugin = eslintCompatPlugin({
     meta: { name: 'better-effect-lint-kernel-boundary' },
     rules: { 'kernel-boundary': kernelBoundaryRule },
   });
+  const loaded: unknown = plugin.rules;
+  const rules = isRuleTable(loaded) ? loaded : {};
   return new Linter().verify(
     STOP,
     [
       {
         files: ['**/*.ts'],
         languageOptions: TYPESCRIPT,
-        plugins: { be: { rules: plugin.rules as unknown as Record<string, Rule.RuleModule> } },
+        plugins: { be: { rules } },
         rules: { 'be/kernel-boundary': 'error' },
       },
       { files: ['packages/kernel/**'], rules: { 'be/kernel-boundary': 'off' } },

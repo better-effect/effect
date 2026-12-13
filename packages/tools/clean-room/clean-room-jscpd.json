@@ -1,0 +1,7 @@
+{
+  "reporters": ["json"],
+  "absolute": true,
+  "noGitignore": true,
+  "noTips": true,
+  "silent": true
+}

@@ -1,5 +1,5 @@
-import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, asRecord, rangeOf } from '../../kit/ast.ts';
+import type { SourceCode } from '@oxlint/plugins';
+import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { AdditionPlan } from './plan.ts';
 import type { DeadDeclaration } from './scan.ts';
@@ -21,7 +21,6 @@ function groupLines(
   return lines;
 }
 
-/** Text of the new import declarations: better-effect packages in order, then generated modules by specifier. */
 export function importBlock(
   plan: AdditionPlan,
   packageOrder: readonly string[],
@@ -30,25 +29,19 @@ export function importBlock(
   const groups = [...plan.newGroups.values()];
   const lines: string[] = [];
   for (const pkg of packageOrder) {
-    lines.push(
-      ...groupLines(
-        groups,
-        (group) => !group.generated && group.namespace === undefined && group.pkg === pkg,
-      ),
-    );
+    lines.push(...groupLines(groups, (group) => !group.generated && group.pkg === pkg));
   }
-  const namespaces = groups.filter((group) => group.namespace !== undefined);
+  const externals = groups.filter((group) => !group.generated && !packageOrder.includes(group.pkg));
   const generatedSources = [
     ...new Set(groups.filter((group) => group.generated).map((group) => group.source)),
-  ].sort();
+  ].toSorted();
   for (const source of generatedSources) {
     lines.push(...groupLines(groups, (group) => group.generated && group.source === source));
   }
-  lines.push(...namespaces.map(groupText));
+  lines.push(...externals.map(groupText));
   return lines.join(eol);
 }
 
-/** Where the import block goes: over a fully dead declaration, after the last import, or at the top. */
 export function blockEdit(
   block: string,
   placed: NodeRecord | undefined,
@@ -62,7 +55,7 @@ export function blockEdit(
     const [start, end] = rangeOf(placed);
     return { start, end, text: block };
   }
-  const last = declarations[declarations.length - 1];
+  const last = declarations.at(-1);
   if (last !== undefined) {
     const end = rangeOf(last)[1];
     return { start: end, end, text: `${eol}${block}` };
@@ -72,7 +65,6 @@ export function blockEdit(
   return { start: position, end: position, text: `${block}${eol}` };
 }
 
-/** Rewrites of existing declarations that receive additional names. */
 export function mergeEditsOf(
   sourceCode: SourceCode,
   mergeGroups: ReadonlyMap<NodeRecord, readonly string[]>,
@@ -81,7 +73,7 @@ export function mergeEditsOf(
   for (const [declaration, names] of mergeGroups) {
     const specifiers = specifiersOf(declaration);
     const first = specifiers[0];
-    const last = specifiers[specifiers.length - 1];
+    const last = specifiers.at(-1);
     if (first === undefined || last === undefined) continue;
     const texts = [
       ...specifiers.map((specifier) => sourceCode.getText(asNode(specifier))),
@@ -90,7 +82,7 @@ export function mergeEditsOf(
     edits.set(declaration, {
       start: rangeOf(first)[0],
       end: rangeOf(last)[1],
-      text: texts.sort().join(', '),
+      text: texts.toSorted().join(', '),
     });
   }
   return edits;
@@ -105,7 +97,6 @@ function fullRemovalEdit(
   if (entry.declaration === placed && placeEdit !== undefined) return placeEdit;
   const [start, end] = rangeOf(entry.declaration);
   const lineEnd = withLineBreak(text, end);
-  // A removed import at the top of the file, or after a blank line, takes the blank lines that follow it, so no double gap (T-1597).
   const afterBlank = start === 0 || /\n[ \t]*\r?\n$/.test(text.slice(0, start));
   const rest = afterBlank ? (/^(?:[ \t]*\r?\n)*/.exec(text.slice(lineEnd))?.[0].length ?? 0) : 0;
   return { start, end: lineEnd + rest, text: '' };
@@ -114,7 +105,7 @@ function fullRemovalEdit(
 function partialRemovalEdit(sourceCode: SourceCode, entry: DeadDeclaration): Edit | undefined {
   const live = entry.specifiers.filter((specifier) => !entry.dead.includes(specifier));
   const first = entry.specifiers[0];
-  const last = entry.specifiers[entry.specifiers.length - 1];
+  const last = entry.specifiers.at(-1);
   if (first === undefined || last === undefined) return undefined;
   return {
     start: rangeOf(first)[0],
@@ -123,7 +114,6 @@ function partialRemovalEdit(sourceCode: SourceCode, entry: DeadDeclaration): Edi
   };
 }
 
-/** Rewrites of effect declarations that lose specifiers (or the whole declaration). */
 export function declarationEditsOf(
   sourceCode: SourceCode,
   deadDeclarations: readonly DeadDeclaration[],
@@ -148,7 +138,9 @@ export function removalFindings(
   for (const entry of deadDeclarations) {
     const edit = declarationEdits.get(entry.declaration);
     for (const specifier of entry.dead) {
-      const local = asRecord(specifier['local'] as Node);
+      const localNode = specifier['local'];
+      if (!isHostNode(localNode)) continue;
+      const local = asRecord(localNode);
       findings.push({
         node: asNode(specifier),
         position: rangeOf(specifier)[0],

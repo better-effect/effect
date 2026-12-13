@@ -1,15 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnboundedRepeatRule } from '../../src/rules/no-unbounded-repeat.ts';
 
-// No fix and no suggestion (`output: null`, no `suggestions` key). The feature shows each source without imports
-// (stated in the Background): every case prepends a head and the positions below are the feature's positions
-// shifted by the head length. Dormant branch: `repeat` uses the documented module name `@better-effect/schedule`.
-// Each expected report names the text it covers; `invalid1` checks that text at the position, so a wrong column
-// fails at load. Syntax only, so no typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-unbounded-repeat';
 
@@ -33,7 +29,6 @@ const REPEAT = "import { repeat } from '@better-effect/schedule';";
 const CORE = "import { run, op } from '@better-effect/core';";
 const HEAD = [REPEAT, CORE, ...DECLS];
 
-/** One expected report: position in the feature source and covered text. */
 type Hit = readonly [line: number, column: number, covering: string];
 
 function reports(
@@ -44,7 +39,7 @@ function reports(
   return hits.map(([line, column, covering]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     return { messageId: 'unboundedRepeat', line: head.length + line, column };
   });

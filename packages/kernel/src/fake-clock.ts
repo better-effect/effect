@@ -1,4 +1,6 @@
-import { REAL_CLOCK } from './internal/context.ts';
+import { isNonNegativeFinite } from './guards.ts';
+import { panic } from './panic.ts';
+import { DEFAULT_CLOCK } from './clock.ts';
 import type { Clock, SleepOptions } from './types.ts';
 
 export const DEFAULT_FAKE_CLOCK_START = 0;
@@ -20,12 +22,14 @@ interface Timer {
   readonly wake: () => void;
 }
 
-const immediate: unknown = Reflect.get(globalThis, 'setImmediate');
+declare const setImmediate: ((callback: () => void) => unknown) | undefined;
+
+const immediate = typeof setImmediate === 'function' ? setImmediate : undefined;
 
 function settle(): Promise<void> {
   return new Promise((resolve) => {
-    if (typeof immediate === 'function') {
-      Reflect.apply(immediate, globalThis, [resolve]);
+    if (immediate !== undefined) {
+      immediate(resolve);
     } else {
       setTimeout(resolve, 0);
     }
@@ -34,7 +38,7 @@ function settle(): Promise<void> {
 
 function toMillis(time: number, what: string): number {
   if (!Number.isFinite(time)) {
-    throw new RangeError(`${what}: expected a finite time, got ${String(time)}`);
+    return panic(new RangeError(`${what}: expected a finite time, got ${String(time)}`));
   }
   return time;
 }
@@ -78,7 +82,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
 
   function sleep(ms: number, sleepOptions?: SleepOptions): Promise<void> {
     if (real || !(ms > 0)) {
-      return REAL_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
+      return DEFAULT_CLOCK.sleep(ms > 0 ? ms : 0, sleepOptions);
     }
     return virtualSleep(ms, sleepOptions?.signal);
   }
@@ -101,8 +105,8 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
   }
 
   function advance(ms: number): Promise<void> {
-    if (!Number.isFinite(ms) || ms < 0) {
-      throw new RangeError(`advance: invalid duration ${String(ms)}`);
+    if (!isNonNegativeFinite(ms)) {
+      return panic(new RangeError(`advance: invalid duration ${String(ms)}`));
     }
     return moveTo(time + ms);
   }

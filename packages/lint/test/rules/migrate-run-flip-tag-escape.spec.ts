@@ -11,7 +11,6 @@ const TAGLESS =
   "const e = await run(write, {}).then((r) => (r.kind === 'failure' ? r.error : unwrap(r)));";
 const FILENAME = 'src/sample.test.ts';
 
-/** One `toBe` argument; the flip must carry `literal` and the read must become `e.name`, the argument kept. */
 const tagCase = (name: string, argument: string, literal: string): InvalidCase => ({
   name: `[migrate-run][T-1397] ${name}`,
   code: lines(HEADER, FLIP, `expect(e._tag).toBe(${argument});`),

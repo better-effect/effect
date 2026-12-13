@@ -1,5 +1,6 @@
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from '@rstest/core';
+import { rejectionOf } from '../../../kernel/test/support/thrown-by.ts';
 import { brotliSize, gzipSize, measureBundles, readEntries } from '../../src/bench/bundle.ts';
 import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
@@ -15,7 +16,6 @@ interface Fake {
   readonly builds: () => number;
 }
 
-/** Fake worktree: a bundler config text, one build output per build (the last repeats), a scripted build exit. */
 function fake(options: {
   config: string;
   outputs: readonly string[];
@@ -25,7 +25,7 @@ function fake(options: {
 }): Fake {
   let builds = 0;
   const exec: Exec = {
-    run: (): Promise<ExecResult> => {
+    run: async (): Promise<ExecResult> => {
       builds += 1;
       return Promise.resolve({
         code: options.code ?? 0,
@@ -37,7 +37,7 @@ function fake(options: {
   const current = (): string =>
     options.outputs[Math.min(Math.max(builds, 1) - 1, options.outputs.length - 1)] ?? '';
   const fs: Fs = {
-    readText: (path) => {
+    readText: async (path) => {
       if (path === '/w/rslib.config.ts') {
         return Promise.resolve(options.config);
       }
@@ -46,14 +46,14 @@ function fake(options: {
       }
       return Promise.reject(new Error(`missing: ${path}`));
     },
-    writeText: () => Promise.resolve(),
-    exists: (path) => Promise.resolve(path === '/w/rslib.config.ts' || path === '/w/dist'),
-    list: (dir) =>
+    writeText: async () => Promise.resolve(),
+    exists: async (path) => Promise.resolve(path === '/w/rslib.config.ts' || path === '/w/dist'),
+    list: async (dir) =>
       dir === '/w/dist'
         ? Promise.resolve(options.distFiles ?? ['lambda.mjs'])
         : Promise.resolve([]),
-    rename: () => Promise.resolve(),
-    remove: () => Promise.resolve(),
+    rename: async () => Promise.resolve(),
+    remove: async () => Promise.resolve(),
   };
   return { ports: { ...realPorts, exec, fs }, builds: () => builds };
 }
@@ -122,10 +122,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a failed build is reported as build/failed with exit 7', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], code: 1, stderr: 'boom' });
-    const error = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof BenchError && error.exitCode).toBe(7);
@@ -134,10 +131,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a build that leaves no output for an entry is reported as build/failed', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], distFiles: ['other.mjs'] });
-    const error = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
+    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof Error && error.message).toContain('lambda');

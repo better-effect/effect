@@ -1,16 +1,12 @@
-/* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { op, recover, run } from '@better-effect/core';
-import * as z from 'zod/mini';
 import { decode, formatIssues, ParseError } from '../src/index.ts';
 import type { Issue, StandardIssue } from '../src/index.ts';
 import { typeOnly } from './support/expect-type.ts';
-import { failureOf, valueOf } from './support/outcomes.ts';
+import { failureOf, throwNow, valueOf } from '../../kernel/test/support/ops.ts';
 import { validator } from './support/validators.ts';
+import { LoginForm } from './airlocks/zod-fixtures.ts';
 
-/** Decodes with a validator that reports the given issues, and returns the failure. */
 async function parseFailure(issues: readonly StandardIssue[]): Promise<ParseError> {
   const rejecting = validator<unknown, never>(() => ({ issues }));
   return failureOf(await run(decode(rejecting)('input')));
@@ -62,7 +58,7 @@ describe('schema/parse-error', () => {
     };
     const failure = await parseFailure([vendorIssue]);
     const [issue] = failure.issues;
-    expect(Object.keys(issue ?? {}).sort()).toEqual(['message', 'path']);
+    expect(Object.keys(issue ?? {}).toSorted()).toEqual(['message', 'path']);
     expect(JSON.stringify(failure)).not.toContain('secret-token');
   });
 
@@ -95,8 +91,7 @@ describe('schema/parse-error', () => {
   });
 
   it('[D-32] by default the rejected input never appears in the message', async () => {
-    const Login = z.object({ password: z.string().check(z.minLength(8, 'too short')) });
-    const failure = failureOf(await run(decode(Login)({ password: 'hunter2' })));
+    const failure = failureOf(await run(decode(LoginForm)({ password: 'hunter2' })));
     expect(failure.message).toBe('password: too short');
     expect(failure.message).not.toContain('hunter2');
     expect(JSON.stringify(failure)).not.toContain('hunter2');
@@ -124,7 +119,7 @@ describe('schema/parse-error', () => {
   it('[D-32] includeInput reads own properties only and never throws', () => {
     const hostile = {
       get bad(): string {
-        throw new Error('getter exploded');
+        return throwNow(new Error('getter exploded'));
       },
     };
     const unreadable = formatIssues([{ message: 'm', path: ['bad'] }], {
@@ -148,6 +143,7 @@ describe('schema/parse-error', () => {
 
   it('[D-32] the wire form of a ParseError', async () => {
     const failure = await parseFailure([{ message: 'm', path: ['a'] }]);
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(failure))).toEqual({
       name: 'ParseError',
       issues: [{ message: 'm', path: ['a'] }],

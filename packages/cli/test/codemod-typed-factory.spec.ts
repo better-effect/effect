@@ -65,7 +65,7 @@ async function migrate(source: string): Promise<Migrated> {
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/services.ts'], plugin };
   const one = await runCodemod(options, realPorts);
-  expect(one.errors).toEqual([]);
+  expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/services.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
@@ -73,7 +73,7 @@ async function migrate(source: string): Promise<Migrated> {
     dir,
   );
   const two = await runCodemod(options, realPorts);
-  expect(two.errors).toEqual([]);
+  expect(two.errors).toStrictEqual([]);
   return {
     first,
     second: await readFileText(dir, 'src/services.ts'),

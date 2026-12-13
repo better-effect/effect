@@ -1,23 +1,22 @@
 import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
+import { settleSync } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 
-/** Folders the duplicate scan reads, relative to the project root. */
-export const JSCPD_DIRS: readonly string[] = ['src', 'airlocks', 'policies'];
+export const JSCPD_DIRS: readonly string[] = Object.freeze(['src', 'airlocks', 'policies']);
 
-/** Folder (below the project root) that holds the detector's report during one run. */
 export const JSCPD_OUTPUT_DIR = '.be-jscpd';
 
 const REPORT_FILE = 'jscpd-report.json';
 const IGNORE = '**/*.spec.ts,**/*.test.ts,**/test/**,**/tests/**,**/*.d.ts,**/node_modules/**';
-const TEST_FILE = /(?:\.(?:spec|test)\.[cm]?[jt]sx?$)|(?:(?:^|\/)tests?\/)|\.d\.ts$/;
+const TEST_FILE = Object.freeze(/(?:\.(?:spec|test)\.[cm]?[jt]sx?$)|(?:(?:^|\/)tests?\/)|\.d\.ts$/);
 
-/** Duplicates found by the detector and the findings made of them. */
 export interface JscpdOutcome {
   readonly duplicates: readonly CheckFinding[];
-  /** One `jscpd/unavailable` entry when the detector could not give a result. */
   readonly unavailable: readonly CheckFinding[];
 }
 
@@ -27,24 +26,16 @@ interface Side {
   readonly end: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** The detector's own entry when it resolves from the project or from this CLI, else the `jscpd` command. */
 function jscpdCommand(cwd: string): { command: string; args: readonly string[] } {
   for (const root of [join(cwd, 'package.json'), import.meta.url]) {
-    try {
-      const manifest = createRequire(root).resolve('jscpd/package.json');
-      return { command: process.execPath, args: [join(dirname(manifest), 'run-jscpd.js')] };
-    } catch {
-      continue;
+    const resolved = settleSync(() => createRequire(root).resolve('jscpd/package.json'));
+    if (resolved.kind === 'ok') {
+      return { command: process.execPath, args: [join(dirname(resolved.value), 'run-jscpd.js')] };
     }
   }
   return { command: 'jscpd', args: [] };
 }
 
-/** Project-relative path with `/` separators; handles a root that the detector saw through a symlink. */
 function projectPath(cwd: string, name: string): string {
   const flat = (path: string): string => path.split(sep).join('/');
   if (!isAbsolute(name)) return flat(name);
@@ -76,9 +67,9 @@ function sideOf(cwd: string, value: unknown): Side | undefined {
 const place = (side: Side): string => `${side.file}:${String(side.start)}-${String(side.end)}`;
 
 function duplicatesOf(cwd: string, report: unknown): readonly CheckFinding[] | undefined {
-  if (!isRecord(report) || !Array.isArray(report['duplicates'])) return undefined;
+  if (!isRecord(report) || !isArray(report['duplicates'])) return undefined;
   const found: CheckFinding[] = [];
-  for (const clone of report['duplicates'] as readonly unknown[]) {
+  for (const clone of report['duplicates']) {
     if (!isRecord(clone)) continue;
     const first = sideOf(cwd, clone['firstFile']);
     const second = sideOf(cwd, clone['secondFile']);
@@ -107,7 +98,6 @@ const unavailable = (reason: string): JscpdOutcome => ({
   ],
 });
 
-/** Step 5a: runs jscpd on `src`, `airlocks` and `policies` (those that exist) and turns each clone into a `jscpd/duplicate` entry. */
 export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promise<JscpdOutcome> {
   const dirs: string[] = [];
   for (const dir of JSCPD_DIRS) {
@@ -141,23 +131,17 @@ export async function checkDuplicates(project: ProjectInfo, ports: Ports): Promi
       project.cwd,
     );
     if (result.code === 127) return unavailable('jscpd not found');
-    let text: string;
-    try {
-      text = await ports.fs.readText(reportPath);
-    } catch {
+    const report = await attempt(async () => ports.fs.readText(reportPath));
+    if (report.kind !== 'ok') {
       return unavailable(`jscpd exited with code ${String(result.code)} and wrote no report`);
     }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return unavailable('the jscpd report is not valid JSON');
-    }
-    const duplicates = duplicatesOf(project.cwd, parsed);
+    const parsed = settleSync((): unknown => JSON.parse(report.value));
+    if (parsed.kind !== 'ok') return unavailable('the jscpd report is not valid JSON');
+    const duplicates = duplicatesOf(project.cwd, parsed.value);
     return duplicates === undefined
       ? unavailable('the jscpd report has an unknown shape')
       : { duplicates, unavailable: [] };
   } finally {
-    await ports.fs.remove(output).catch(() => undefined);
+    await attempt(async () => ports.fs.remove(output));
   }
 }

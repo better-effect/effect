@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@rstest/core';
-import type { Node } from '@oxlint/plugins';
 import { contextDestructuring, superTypeArgs, textOf } from '../../src/kit/text.ts';
 import type { ContextMember } from '../../src/kit/text.ts';
 import { nodeOf, parse } from '../support/parse.ts';
@@ -39,11 +38,11 @@ describe('superTypeArgs', () => {
   });
 
   it('understands the older superTypeParameters naming', () => {
-    const argument = { type: 'TSStringKeyword' } as unknown as Node;
+    const argument = { type: 'TSStringKeyword' };
     const legacy = {
       type: 'ClassDeclaration',
       superTypeParameters: { params: [argument] },
-    } as unknown as Node;
-    expect(superTypeArgs(legacy)).toEqual([argument]);
+    };
+    expect(Reflect.apply(superTypeArgs, undefined, [legacy])).toEqual([argument]);
   });
 });

@@ -8,11 +8,9 @@ const OP_IMPORT = "import { op } from '@better-effect/core';";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
 
-/** A construction whose time-to-live callback is `ttl`. */
 const ttlCase = (ttl: string): string =>
   withHeader(`const c = Cache.make({ lookup: fetchItem, timeToLive: ${ttl} });`);
 
-/** A fallback: one report and no fix. */
 const fallback = (name: string, code: string, messageId: string): InvalidCase => ({
   name,
   code,

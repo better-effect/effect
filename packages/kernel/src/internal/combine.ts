@@ -1,24 +1,21 @@
+import { panic } from '../panic.ts';
 import { err } from '../result.ts';
 import type { OpResult } from '../result.ts';
 import type { RunContext } from '../types.ts';
 import { reportEnding } from './ending.ts';
-import type { EndingKind } from './ending.ts';
 import { unreachable } from '../unreachable.ts';
 
-export interface ObservedEnding {
-  readonly kind: EndingKind;
-  readonly value: unknown;
-}
+export type ObservedEnding<E = unknown> =
+  | { readonly kind: 'failure'; readonly value: E }
+  | { readonly kind: 'defect' | 'aborted'; readonly value: unknown };
 
-export interface CombinedEnding {
-  readonly kind: EndingKind;
-  readonly value: unknown;
+export type CombinedEnding<E = unknown> = ObservedEnding<E> & {
   readonly errors: readonly unknown[];
-}
+};
 
 export const NO_ENDINGS_MESSAGE = 'combineEndings needs at least one ending';
 
-export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnding {
+export function combineEndings<E>(observed: readonly ObservedEnding<E>[]): CombinedEnding<E> {
   const defects = observed.filter((ending) => ending.kind === 'defect');
   if (defects.length > 0) {
     const value =
@@ -38,16 +35,15 @@ export function combineEndings(observed: readonly ObservedEnding[]): CombinedEnd
     return unreachable(NO_ENDINGS_MESSAGE);
   }
   return {
-    kind: winner.kind,
-    value: winner.value,
+    ...winner,
     errors: observed.filter((ending) => ending !== winner).map((e) => e.value),
   };
 }
 
-export function endWith(
+export function endWith<E>(
   ctx: RunContext | undefined,
-  observed: readonly ObservedEnding[],
-): OpResult<never, unknown> {
+  observed: readonly ObservedEnding<E>[],
+): OpResult<never, E> {
   const combined = combineEndings(observed);
   if (combined.errors.length > 0) {
     reportEnding(ctx, combined);
@@ -55,5 +51,5 @@ export function endWith(
   if (combined.kind === 'failure') {
     return err(combined.value);
   }
-  throw combined.value;
+  return panic(combined.value);
 }

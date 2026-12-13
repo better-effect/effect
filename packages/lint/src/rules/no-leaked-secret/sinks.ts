@@ -1,5 +1,5 @@
 import type { Node } from '@oxlint/plugins';
-import { childNodes, isRecord, parentOf } from '../../kit/ast.ts';
+import { asRecord, childNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { beCallee } from '../../kit/better-effect-imports.ts';
 import { isNamedErrorCall } from '../../kit/failure-tag.ts';
@@ -7,10 +7,14 @@ import type { BeName } from '../../kit/better-effect-imports.ts';
 import { propertyKeyName } from '../../kit/options.ts';
 import { identifierMemberName } from '../../kit/scan.ts';
 
-/** Logger method names that are always sinks. */
-export const LOGGER_METHODS: readonly string[] = ['log', 'info', 'warn', 'error', 'debug'];
+export const LOGGER_METHODS: readonly string[] = Object.freeze([
+  'log',
+  'info',
+  'warn',
+  'error',
+  'debug',
+]);
 
-/** Per-file facts the sink walk needs. */
 export interface SinkContext {
   readonly names: ReadonlyMap<string, BeName>;
   readonly namespaces: ReadonlyMap<string, string>;
@@ -47,7 +51,6 @@ function isSinkCall(call: NodeRecord, context: SinkContext): boolean {
   return context.loggerMethods.has(method) && isLoggerObject(object);
 }
 
-/** True when the chain (`trail[0]` is the revealed call) passes through the `attributes` object of a `traced` call. */
 function inTracedAttributes(
   call: NodeRecord,
   trail: readonly NodeRecord[],
@@ -55,8 +58,8 @@ function inTracedAttributes(
 ): boolean {
   const callee = beCallee(call['callee'], context.names, context.namespaces);
   if (callee?.pkg !== 'otel' || callee.name !== 'traced') return false;
-  const object = trail[trail.length - 1];
-  const property = trail[trail.length - 2];
+  const object = trail.at(-1);
+  const property = trail.at(-2);
   if (object?.['type'] !== 'ObjectExpression' || property === undefined) return false;
   return propertyKeyName(property) === 'attributes';
 }
@@ -70,14 +73,13 @@ function isTaggedConstruction(current: NodeRecord, context: SinkContext): boolea
   );
 }
 
-/** True when this ancestor step makes the revealed value reach a sink. */
 function stepIsSink(
   current: NodeRecord,
   trail: readonly NodeRecord[],
   context: SinkContext,
 ): boolean {
   const type = String(current['type']);
-  const child = trail[trail.length - 1];
+  const child = trail.at(-1);
   if (type === 'TemplateLiteral') {
     const outer = parentOf(current);
     return outer?.['type'] !== 'TaggedTemplateExpression' || outer['quasi'] !== current;
@@ -95,7 +97,6 @@ function endsSearch(type: string): boolean {
   return FUNCTION_TYPES.has(type) || type.endsWith('Statement') || type.endsWith('Declaration');
 }
 
-/** True when `node` (a recognised `reveal` call) sits in a sink on the path up to the first function or statement. */
 export function isInSink(node: NodeRecord, context: SinkContext): boolean {
   const trail: NodeRecord[] = [node];
   let current = parentOf(node);
@@ -120,7 +121,6 @@ function extendsTagged(
   return false;
 }
 
-/** Names of the classes of the file that extend core `NamedError(...)` (in either call shape). */
 export function taggedClassNames(
   program: Node,
   names: ReadonlyMap<string, BeName>,
@@ -134,6 +134,6 @@ export function taggedClassNames(
     }
     for (const child of childNodes(node)) visit(child);
   };
-  visit(program as unknown as NodeRecord);
+  visit(asRecord(program));
   return found;
 }

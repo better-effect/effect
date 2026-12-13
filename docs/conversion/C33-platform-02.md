@@ -953,7 +953,7 @@ Package fate: see package summary (`packages/platform/deno/index`, batch C34). W
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layer` | const | `not-needed` | `const addrs = await lookup(host, { all: true })` (`node:dns/promises`); scope id: `Deno.networkInterfaces().find((i) => i.name === 'eth0' && i.family === 'IPv6')?.scopeid`; or just `await Deno.connect({ hostname: 'fe80::1%eth0', port })` | Lift with `airlock({ classify: () => new DnsFailed({ host }) })(…)` when the op must branch on it. No resolver service; a fake is `deps: { resolve: (host: string) => Promise<string[]> }` R-B: layers are not-needed across runtimes (C17 convention); the snippet is the platform call you write instead. |
+| `layer` | const | `not-needed` | `const addrs = await lookup(host, { all: true })` (`node:dns/promises`); scope id: `Deno.networkInterfaces().find((i) => i.name === 'eth0' && i.family === 'IPv6')?.scopeid`; or just `await Deno.connect({ hostname: 'fe80::1%eth0', port })` | Lift with `airlock({ classify: toDnsError(host) })(…)` when the op must branch on it. No resolver service; a fake is `deps: { resolve: (host: string) => Promise<string[]> }` R-B: layers are not-needed across runtimes (C17 convention); the snippet is the platform call you write instead. |
 
 ## You already have this
 
@@ -1212,7 +1212,7 @@ Package fate: see package summary (`packages/platform/deno/index`, batch C34). W
 
 Upstream purpose: Implements upstream's DNS service with `Deno.resolveDns`: per-record-type resolvers that normalise results into upstream's record shapes, mapping of Deno error names to DNS failure reasons, an optional custom name server (validated, IPv6 scope ids rejected), and a layer variant that reads that option from config.
 
-Module disposition: platform → `Deno.resolveDns(name, type, { nameServer, signal })` or the portable `node:dns/promises`, lifted with `airlock` into a `NamedError` `DnsFailed` (C23 `net/Dns`)
+Module disposition: platform → `Deno.resolveDns(name, type, { nameServer, signal })` or the portable `node:dns/promises`, lifted with `airlock` into a `NamedError` `DnsError` built by `toDnsError(hostname, DENO_DNS_ERROR_KIND, readDenoDnsName)` (C23 `net/Dns`)
 
 Package fate: see package summary (`packages/platform/deno/index`, batch C34). Working fate, consistent with P01–P03 and with `platform-bun` in this batch: not needed; Deno runs the `node:` built-ins and Web APIs directly, and only `runMain` survives (Q-C33-01 asks whether the process-main recipe (`airlocks/main.ts`) `runMain` covers Deno)
 
@@ -1221,7 +1221,7 @@ Package fate: see package summary (`packages/platform/deno/index`, batch C34). W
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `Options` | interface | `platform` | `{ nameServer: { ipAddr: '1.1.1.1', port: 53 } }` (third argument of `Deno.resolveDns`); Node-style: `new Resolver().setServers(['1.1.1.1'])` | Custom name server only |
-| `make` | const | `platform` | `const mx = await Deno.resolveDns('example.com', 'MX', { signal })`; portable: `await resolveMx('example.com')` from `node:dns/promises` | In an op: `airlock({ classify: (e) => new DnsFailed({ name, reason: e instanceof Deno.errors.NotFound ? 'NotFound' : 'Other' }) })((signal) => Deno.resolveDns(name, 'A', { signal }))`. `TLSA` is unsupported by Deno; use `dns-packet` over DoH |
+| `make` | const | `platform` | `const mx = await Deno.resolveDns('example.com', 'MX', { signal })`; portable: `await resolveMx('example.com')` from `node:dns/promises` | In an op: `airlock({ classify: toDnsError(name, DENO_DNS_ERROR_KIND, readDenoDnsName) })((signal) => Deno.resolveDns(name, 'A', { signal }))`. `DENO_DNS_ERROR_KIND` and `readDenoDnsName` (the Deno error name: `NotFound`, `TimedOut`, `ConnectionRefused`) are defined in the example on `platform/node-shared/NodeDns`. `TLSA` is unsupported by Deno; use `dns-packet` over DoH |
 | `layer` | const | `not-needed` | `deps: { resolve4: (name: string) => Promise<string[]> }` wired as `{ resolve4 }` from `node:dns/promises` when tests need a fake; else call it directly | Default resolver as a service. A port only where it buys a test R-B: layers are not-needed across runtimes (C17 convention); the snippet is the platform call you write instead. |
 | `layerConfig` | const | `package` | `const cfg = unwrap(await run(config(z.object({ DNS_SERVER: z.optional(z.string().check(z.refine((s: string) => z.safeParse(z.union([z.ipv4(), z.ipv6()]), s).success))) }), envSource(Deno.env.toObject())), {})); const opts = cfg.DNS_SERVER ? { nameServer: { ipAddr: cfg.DNS_SERVER } } : {}` | Name server from config, validated by a Standard Schema validator (`loadConfig` spelling as on the "Configuration" page) R-B: aligned with sibling runtimes (`config(schema, source)` in `@better-effect/config`). |
 

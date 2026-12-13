@@ -43,8 +43,8 @@ describe('lint:api/casing scope', () => {
           },
         },
       });
-      expect(findingsOf(root)).toEqual([]);
-      expect(namesOf(root)).toEqual(
+      expect(findingsOf(root)).toStrictEqual([]);
+      expect(namesOf(root)).toStrictEqual(
         byRow(['Own', 'Own.ok', 'Keys', 'Keys.$schema', 'Vault', 'table']),
       );
     },
@@ -62,7 +62,7 @@ describe('lint:api/casing scope', () => {
           'export type Pair = { raw_id: 1 } | { raw_id: 2 };',
         ),
       );
-      expect(fixesOf(findings)).toEqual(
+      expect(fixesOf(findings)).toStrictEqual(
         byRow([
           'Reply.ok_value -> okValue',
           'Reply.error_value -> errorValue',
@@ -74,7 +74,7 @@ describe('lint:api/casing scope', () => {
       );
       expect(
         findings.filter((finding) => finding.name === 'Pair.raw_id').map((finding) => finding.line),
-      ).toEqual([4, 4]);
+      ).toStrictEqual([4, 4]);
     },
     CHECK_TIMEOUT_MS,
   );
@@ -100,7 +100,7 @@ describe('lint:api/casing scope', () => {
           },
         },
       });
-      expect(placesOf(findingsOf(root))).toEqual([
+      expect(placesOf(findingsOf(root))).toStrictEqual([
         [BASE, 1, 'Base.testId'],
         [BASE, 4, 'to_json'],
       ]);
@@ -129,10 +129,10 @@ describe('lint:api/casing scope', () => {
           },
         });
         const findings = findingsOf(root);
-        expect(placesOf(findings), extra).toEqual(
+        expect(placesOf(findings), extra).toStrictEqual(
           Array.from({ length: count }, () => [BASE, 1, 'to_json']),
         );
-        expect(new Set(findings.map(fixOf)), extra).toEqual(new Set(['toJSON']));
+        expect(new Set(findings.map(fixOf)), extra).toStrictEqual(new Set(['toJSON']));
       }
     },
     CHECK_TIMEOUT_MS,
@@ -149,7 +149,7 @@ describe('lint:api/casing scope', () => {
       );
       expect(
         byRow(findings.map((found) => `${String(found.line)} ${found.name} -> ${fixOf(found)}`)),
-      ).toEqual([
+      ).toStrictEqual([
         '1 Combined.raw_id -> rawID',
         '1 Combined.raw_id -> rawID',
         '2 Cache.max_size -> maxSize',

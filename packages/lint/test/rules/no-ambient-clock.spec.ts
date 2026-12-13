@@ -1,17 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noAmbientClockRule } from '../../src/rules/no-ambient-clock.ts';
 
-// The rule never autofixes (`output: null`); the editor suggestions `useNow` and `useRandom` are asserted per
-// report with the complete suggested output (the `suggestions` key is omitted when the feature says none is
-// offered). The feature shows each source without imports (stated in the Background): every case prepends `HEAD`
-// and the positions below are the feature's positions shifted by the head length. Each expected report names the
-// text it covers; `invalid1` checks that text at the position, so a wrong column fails at load. Syntax only, so no
-// typed table. The harness adds no idempotency case for suggestions, so the second-pass scenario is a valid case
-// with the suggested output.
 const lines = (...rows: string[]): string => rows.join('\n');
 const NAME = 'no-ambient-clock';
 
@@ -29,7 +23,6 @@ const HEAD = [
   'declare const items: readonly { id: number }[];',
 ];
 
-/** One expected report: position, covered text, and the suggestion (id and suggested body) when one is offered. */
 type Hit = readonly [
   line: number,
   column: number,
@@ -41,7 +34,7 @@ function reports(body: readonly string[], hits: readonly Hit[]): ExpectedReport[
   return hits.map(([line, column, covering, suggestion]) => {
     const row = body[line - 1] ?? '';
     if (!row.startsWith(covering, column - 1)) {
-      throw new Error(`bad position ${String(line)}:${String(column)} "${covering}"`);
+      panic(new Error(`bad position ${String(line)}:${String(column)} "${covering}"`));
     }
     const base = { messageId: 'ambientClock', line: HEAD.length + line, column };
     if (suggestion === undefined) return base;

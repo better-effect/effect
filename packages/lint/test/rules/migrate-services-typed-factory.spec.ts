@@ -3,7 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
-// The scenarios omit imports; this header is prepended to code and output (reports then sit one line lower).
 const HEADER = "import { Context, Layer } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');

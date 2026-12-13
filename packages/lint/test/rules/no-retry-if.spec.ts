@@ -20,24 +20,19 @@ const DECLARATIONS: readonly string[] = [
   'declare const load: Op<Page, HttpError | RateLimitError>;',
 ];
 
-/** A source with schedule's `retry`, the shared declarations and the given rows. */
 const source = (...rows: readonly string[]): string =>
   lines(IMPORT_RETRY, ...DECLARATIONS, ...rows);
 
-/** C2: a predicate that takes every error of `load`. */
 const TAKES_ERRORS = '(outcome: HttpError | RateLimitError) => true';
 
-/** The call that retries `load` three times under the given extra options. */
 const retried = (options: string, callee: string = 'retry', target: string = 'load'): string =>
   `export const safe = ${callee}(${target}, { times: 3, ${options} });`;
 
-/** An expected report at the first place `key` occurs in `code`. */
 function reportOn(messageId: string, code: string, key: string): InvalidCase['errors'][number] {
   const before = code.slice(0, code.indexOf(key)).split('\n');
   return reportAt(messageId, before.length, (before.at(-1) ?? '').length + 1);
 }
 
-/** A reported source; `fixed` is the source after the autofix, or null when there must be no fix. */
 function reported(
   scenario: string,
   messageId: string,
@@ -57,7 +52,6 @@ function accepted(scenario: string, code: string): ValidCase {
   return { name: `[no-retry-if] ${scenario}`, code };
 }
 
-/** A source that is fixed by renaming the one occurrence of `key`. */
 function renamed(scenario: string, code: string, key: string, renamedKey: string): InvalidCase {
   return reported(
     scenario,
@@ -80,7 +74,6 @@ const ALREADY = 'typed: retryOnError is already set';
 const HIDDEN = 'typed: the options may hold retryOnError out of sight';
 const TWICE = '[regression] typed: a retryIf key written twice is reported without a fix';
 
-/** The ways to write the second `retryIf` key of an options object, by name. */
 const SECOND_KEYS: readonly (readonly [string, string])[] = [
   ['bare', 'retryIf'],
   ['quoted', "'retryIf'"],
@@ -359,7 +352,6 @@ const valid: readonly ValidCase[] = [
   accepted(`${OTHER_CALL} (retryIf cannot be called)`, source(retried("retryIf: 'always'"))),
 ];
 
-// Type information: the typed table runs in ESLint only (projectService against test/fixtures/typed).
 runRuleCases(NAME, noRetryIfRule, { valid, invalid }, { hosts: ['eslint'], typed: true });
 
 const NO_TYPES = 'exceptional: no type information';
@@ -384,11 +376,11 @@ describe('no-retry-if beyond the case tables', () => {
   });
 
   it('[no-retry-if] the report texts come from the catalogue', () => {
-    expect(Object.keys(messagesOf(NAME))).toEqual([
+    expect(Object.keys(messagesOf(NAME))).toStrictEqual([
       'retryIfTakesError',
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
     ]);
-    expect(noRetryIfRule.meta?.messages).toEqual(messagesOf(NAME));
+    expect(noRetryIfRule.meta?.messages).toStrictEqual(messagesOf(NAME));
   });
 });

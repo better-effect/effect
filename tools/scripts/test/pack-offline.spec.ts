@@ -102,7 +102,7 @@ describe('pack-offline', () => {
     const workspace = makeWorkspace({ built: true });
     const result = await run(workspace);
     expect(result.code).toBe(0);
-    expect(tarballs(workspace.out)).toEqual(['demo-0.0.0.tgz']);
+    expect(tarballs(workspace.out)).toStrictEqual(['demo-0.0.0.tgz']);
     const sums = readFileSync(path.join(workspace.out, 'SHA256SUMS'), 'utf8');
     expect(sums).toMatch(/^[0-9a-f]{64} {2}demo-0\.0\.0\.tgz$/m);
   });
@@ -125,7 +125,7 @@ describe('pack-offline', () => {
   });
 
   it('[PK-04] every exported file must be inside the tarball', () => {
-    expect(validatePacked(GOOD_MANIFEST, GOOD_FILES)).toEqual([]);
+    expect(validatePacked(GOOD_MANIFEST, GOOD_FILES)).toStrictEqual([]);
     const manifest = {
       ...GOOD_MANIFEST,
       exports: { '.': { types: './dist/index.d.ts', default: './dist/missing.js' } },
@@ -163,7 +163,7 @@ describe('pack-offline', () => {
       exports: { ...EXPORTS, './presets/oxlint/*.json': './presets/oxlint/*.json' },
     };
     const files = [...GOOD_FILES, 'presets/oxlint/recommended.json', 'presets/oxlint/strict.json'];
-    expect(validatePacked(manifest, files)).toEqual([]);
+    expect(validatePacked(manifest, files)).toStrictEqual([]);
   });
 
   it('[PK-10] a glob export that matches no packed file is still an error (T-1005)', () => {
@@ -197,7 +197,7 @@ describe('pack-offline', () => {
       ...GOOD_MANIFEST,
       exports: { ...EXPORTS, './data/*': './data/*/index.json' },
     };
-    expect(validatePacked(manifest, [...GOOD_FILES, 'data/a/index.json'])).toEqual([]);
+    expect(validatePacked(manifest, [...GOOD_FILES, 'data/a/index.json'])).toStrictEqual([]);
     const problems = validatePacked(manifest, [...GOOD_FILES, 'data/a/other.json']);
     expect(problems.join('\n')).toContain('./data/*/index.json');
   });

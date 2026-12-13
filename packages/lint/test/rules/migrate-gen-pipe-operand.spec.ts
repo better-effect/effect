@@ -7,15 +7,12 @@ const lines = (...rows: string[]): string => rows.join('\n');
 
 const IMPORTS = "import { Effect, pipe } from 'effect';";
 
-/** A generator `main` with the given body rows. */
 const generator = (...body: string[]): string =>
   lines(IMPORTS, 'const main = Effect.gen(function* () {', ...body, '});');
 
-/** The same generator after the rewrite: an op with the given spec, the body rows already as `await use(...)`. */
 const rewrittenWith = (spec: string, ...body: string[]): string =>
   lines(IMPORTS, `const main = op${spec}('main')(async ({ use }) => {`, ...body, '});');
 
-/** A generator the rule leaves for the pipe rule: one `pendingInner` report, no fix. */
 function pendingCase(name: string, ...body: string[]): InvalidCase {
   return {
     name: `[migrate-gen] ${name}`,
@@ -26,7 +23,6 @@ function pendingCase(name: string, ...body: string[]): InvalidCase {
   };
 }
 
-/** A generator the rule can never rewrite: one `fallbackYield` report, no fix. */
 function fallbackCase(name: string, ...body: string[]): InvalidCase {
   return {
     name: `[migrate-gen] ${name}`,
@@ -37,7 +33,6 @@ function fallbackCase(name: string, ...body: string[]): InvalidCase {
   };
 }
 
-/** A generator the rule converts in this pass. */
 function convertedCase(name: string, before: string[], after: string[], spec = ''): InvalidCase {
   return {
     name: `[migrate-gen] ${name}`,

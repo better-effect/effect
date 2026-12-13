@@ -9,7 +9,6 @@ import { noTagOnDataRule } from '../../src/rules/no-tag-on-data.ts';
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: a union discriminated by `kind` is valid',
     code: lines(
@@ -19,7 +18,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @D-29
   {
     name: '[no-tag-on-data] typed: a union of `NamedError` failure classes and a union of `Error` subclasses with a tag are valid',
     code: lines(
@@ -36,7 +34,6 @@ const valid: ValidCase[] = [
       'export type Network = Offline | Slow;',
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: a single tagged object, an interface and an interface extending `Error` are valid',
     code: lines(
@@ -50,7 +47,6 @@ const valid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: a mixed union with one failure class is not reported',
     code: lines(
@@ -59,7 +55,6 @@ const valid: ValidCase[] = [
       "export type Lookup = NotFound | { readonly _tag: 'Pending'; readonly since: number };",
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: a union where a member has no tag or a non-literal tag is not judged',
     code: lines(
@@ -67,14 +62,12 @@ const valid: ValidCase[] = [
       "export type Loose = { readonly _tag: string; readonly a: number } | { readonly _tag: 'B'; readonly b: number };",
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] typed: a union of plain data objects discriminated by a `name` literal is valid',
     code: lines(
       "export type Plugin = { readonly name: 'alpha'; readonly version: number } | { readonly name: 'beta'; readonly build: string };",
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] typed: a union of H7 failure classes discriminated by `name` is valid',
     code: lines(
@@ -84,7 +77,6 @@ const valid: ValidCase[] = [
       'export type Failure = NotFound | Denied;',
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] exceptional, typed: a union of data objects with a `name` literal and a non-literal `_tag` is valid',
     code: lines(
@@ -94,7 +86,6 @@ const valid: ValidCase[] = [
 ];
 
 const invalid: InvalidCase[] = [
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @S-core-21 @D-29
   {
     name: '[no-tag-on-data] typed: a union of two data objects discriminated by `_tag` is reported on the alias name',
     code: lines(
@@ -106,7 +97,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 1, 6)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: members declared as interfaces elsewhere are resolved, only the union alias is reported',
     code: lines(
@@ -120,7 +110,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 6, 13)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] typed: a generic alias that is a tagged data union is reported',
     code: lines(
@@ -132,7 +121,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 1, 6)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] same diagnostics in every host with type information',
     code: lines(
@@ -141,7 +129,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 1, 13)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] typed: a data union that carries both a `name` literal and a legacy `_tag` literal is still reported',
     code: lines(
@@ -150,7 +137,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 1, 13)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] exceptional, typed: a `_tag` key written as a computed key is judged by its resolved type',
     code: lines(
@@ -160,7 +146,6 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('tagOnData', 2, 13)],
     output: null,
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   {
     name: '[no-tag-on-data] exceptional, typed: members built by intersection with a shared base are judged by the resulting shape',
     code: lines(
@@ -172,7 +157,6 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-// Typed table: ESLint only, against the typed fixture project (type information through projectService).
 runRuleCases(
   'no-tag-on-data',
   noTagOnDataRule,
@@ -180,9 +164,7 @@ runRuleCases(
   { hosts: ['eslint'], typed: true },
 );
 
-// Untyped table, both hosts: no program, so the rule reports nothing and does not crash (S-lint-04).
 const untypedValid: ValidCase[] = [
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @S-lint-04
   {
     name: '[no-tag-on-data] exceptional, without a program the rule reports nothing in both hosts and does not crash',
     code: lines(
@@ -192,7 +174,6 @@ const untypedValid: ValidCase[] = [
       '}',
     ),
   },
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   {
     name: '[no-tag-on-data] same diagnostics in every host with type information: untyped hosts report nothing',
     code: lines(
@@ -209,7 +190,6 @@ runRuleCases(
 );
 
 describe('no-tag-on-data options', () => {
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11
   it('[no-tag-on-data] the rule takes no options: the empty list is accepted', () => {
     expect(acceptsOptions('no-tag-on-data', noTagOnDataRule, [])).toBe(true);
   });
@@ -218,7 +198,6 @@ describe('no-tag-on-data options', () => {
     expect(acceptsOptions('no-tag-on-data', noTagOnDataRule, [{}])).toBe(false);
   });
 
-  // @rule:no-tag-on-data @phase3 @catalogue:10 @fix:none @typed @QG-11 @DL-58
   it('[no-tag-on-data] the message names `kind` for data and `name` for failures', () => {
     const text = messagesOf('no-tag-on-data')['tagOnData'];
     expect(text).toContain('`_tag` union is used for plain data');

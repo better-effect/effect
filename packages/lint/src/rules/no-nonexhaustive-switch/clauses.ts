@@ -1,15 +1,12 @@
 import { isRecord, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
-/** Indent used when the file gives no hint of its step. */
 export const DEFAULT_INDENT_STEP = '  ';
 
-/** Strips an optional-chain wrapper. */
 function unchain(node: unknown): unknown {
   return isRecord(node) && node['type'] === 'ChainExpression' ? node['expression'] : node;
 }
 
-/** The key of a member access (`o.k`, `o['k']`), or undefined. */
 function memberKey(member: NodeRecord): string | undefined {
   const property = member['property'];
   if (!isRecord(property)) return undefined;
@@ -21,7 +18,6 @@ function memberKey(member: NodeRecord): string | undefined {
   return property['type'] === 'Identifier' ? String(property['name']) : undefined;
 }
 
-/** The object of a discriminant `obj.key` whose key is listed, or undefined for any other discriminant. */
 export function discriminantObject(
   discriminant: unknown,
   keys: readonly string[],
@@ -33,7 +29,6 @@ export function discriminantObject(
   return key !== undefined && keys.includes(key) && isRecord(object) ? object : undefined;
 }
 
-/** True for identifiers, `this` and member chains of them (evaluating twice is harmless). */
 export function isSideEffectFree(node: NodeRecord): boolean {
   if (node['type'] === 'Identifier' || node['type'] === 'ThisExpression') return true;
   if (node['type'] !== 'MemberExpression') return false;
@@ -47,11 +42,10 @@ export function isSideEffectFree(node: NodeRecord): boolean {
 
 function lastOf(body: unknown): NodeRecord | undefined {
   if (!Array.isArray(body) || body.length === 0) return undefined;
-  const last: unknown = body[body.length - 1];
+  const last: unknown = body.at(-1);
   return isRecord(last) ? last : undefined;
 }
 
-/** The last statement of a clause, looking through nested `{ }` blocks. */
 function lastStatement(clause: NodeRecord): NodeRecord | undefined {
   let last = lastOf(clause['consequent']);
   while (last !== undefined && last['type'] === 'BlockStatement') last = lastOf(last['body']);
@@ -64,7 +58,6 @@ function isSatisfiesNever(node: unknown): boolean {
   return isRecord(annotation) && annotation['type'] === 'TSNeverKeyword';
 }
 
-/** True when a `default` clause ends in `<x> satisfies never;`, `return <x> satisfies never;` or a throw. */
 export function endsExhaustively(clause: NodeRecord): boolean {
   const last = lastStatement(clause);
   if (last === undefined) return false;
@@ -80,7 +73,6 @@ const EXITS: ReadonlySet<string> = new Set([
   'ContinueStatement',
 ]);
 
-/** True when a clause ends in an unconditional exit (so a new clause after it is not reached by fall-through). */
 export function endsInExit(clause: NodeRecord): boolean {
   const last = lastStatement(clause);
   return last !== undefined && EXITS.has(String(last['type']));
@@ -92,7 +84,6 @@ function indentAt(source: string, offset: number): string {
   return match === null ? '' : match[0];
 }
 
-/** Text inserted after the last clause: a `default` that ends in `<object> satisfies never`. */
 export function newClauseText(
   source: string,
   statement: NodeRecord,

@@ -8,6 +8,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -71,22 +72,34 @@ async function migrate(use: string): Promise<Migrated> {
 }
 
 describe('codemod over acquireUseRelease returning a generic combinator call', () => {
-  it('[T-1338] the migrated file reads the inner spec and type-checks', async () => {
-    const { first, errors, tsc } = await migrate('Effect.map(inner(d + v), () => undefined)');
-    expect(errors).toEqual([]);
-    expect(tsc).toBe('');
-    expect(first).toContain('ErrorOf<ReturnType<typeof inner>>');
-    expect(first).not.toContain('typeof map');
-  });
+  it(
+    '[T-1338] the migrated file reads the inner spec and type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrate('Effect.map(inner(d + v), () => undefined)');
+      expect(errors).toStrictEqual([]);
+      expect(tsc).toBe('');
+      expect(first).toContain('ErrorOf<ReturnType<typeof inner>>');
+      expect(first).not.toContain('typeof map');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1338] a second run changes nothing', async () => {
-    const { first, second } = await migrate('Effect.map(inner(d + v), () => undefined)');
-    expect(second).toBe(first);
-  });
+  it(
+    '[T-1338] a second run changes nothing',
+    async () => {
+      const { first, second } = await migrate('Effect.map(inner(d + v), () => undefined)');
+      expect(second).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1338] a use body that changes the error type is not given a wrong spec (exceptional)', async () => {
-    const { first } = await migrate('Effect.mapError(inner(d + v), () => new Boom())');
-    expect(first).not.toContain('typeof mapError');
-    expect(first).not.toContain('typeof map>');
-  });
+  it(
+    '[T-1338] a use body that changes the error type is not given a wrong spec (exceptional)',
+    async () => {
+      const { first } = await migrate('Effect.mapError(inner(d + v), () => new Boom())');
+      expect(first).not.toContain('typeof mapError');
+      expect(first).not.toContain('typeof map>');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

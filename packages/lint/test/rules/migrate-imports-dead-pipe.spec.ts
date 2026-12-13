@@ -17,7 +17,6 @@ const removed: InvalidCase[] = [
     code: lines("import { Effect, pipe } from 'effect';", 'export const n = Effect.partition;'),
     errors: [report('autoRemoveSpecifier', { name: 'pipe' }), report('fallbackMember')],
     output: lines("import { Effect } from 'effect';", 'export const n = Effect.partition;'),
-    // `Effect.partition` stays a manual member in the output, so the output is not clean.
     followUp: true,
   },
   {

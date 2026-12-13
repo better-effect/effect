@@ -1,86 +1,67 @@
-// Polish loop: a bounded, fenced loop in which the user's own AI harness fixes one batch of findings per round.
-import { CHECK_DEFAULTS } from '@better-effect/lint';
+import { causeOf, panic } from '@better-effect/core';
 import { join } from 'node:path';
-import { agentBatch, formatFinding } from './check.ts';
+import { CHECK_DEFAULTS } from '@better-effect/lint';
+import { attempt } from './airlocks/attempt.ts';
+import { agentBatch } from './check/finding-order.ts';
+import { formatFinding } from './check/output.ts';
+import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-/** Refuses every write instead of ignoring it, so a changed default is a loud error. */
-const READ_ONLY: ProxyHandler<object> = {
-  set: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-  defineProperty: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-  deleteProperty: () => {
-    throw new TypeError('MIGRATION_DEFAULTS is read-only');
-  },
-};
+export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
+  polishStallLimit: 3,
+});
 
-/** Named defaults of the migration (CC-15); frozen, and writes throw. */
-export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = new Proxy<{
-  readonly polishStallLimit: number;
-}>(Object.freeze({ polishStallLimit: 3 }), READ_ONLY);
-
-/** AI harnesses the CLI can launch headless. */
 export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 
-/** What the harness gets for one round. */
+export { PolishGitError, PolishHarnessVersionError, PolishLaunchError } from './polish/errors.ts';
+
 export interface PolishRequest {
   readonly batch: string;
   readonly repo: string;
   readonly round: number;
 }
 
-/** The port to an AI harness; real launchers are a later task. */
 export interface PolishHarness {
   readonly name: HarnessName;
   readonly promptFile: string;
   readonly promptHash: string;
-  version(): Promise<string>;
-  /** Edits the working tree to fix the batch; rejects when the harness cannot run. */
-  fix(request: PolishRequest): Promise<void>;
+  version: () => Promise<string>;
+  fix: (request: PolishRequest) => Promise<void>;
 }
 
-/** One file that differs from the last commit; `after` is absent for a deleted file, `before` for a new one. */
 export interface FileChange {
   readonly file: string;
   readonly before?: string | undefined;
   readonly after?: string | undefined;
 }
 
-/** The git operations of the loop. */
 export interface PolishGit {
-  head(cwd: string): Promise<string>;
-  changes(cwd: string): Promise<readonly FileChange[]>;
-  commit(cwd: string, message: string): Promise<string>;
-  discard(cwd: string): Promise<void>;
+  head: (cwd: string) => Promise<string>;
+  changes: (cwd: string) => Promise<readonly FileChange[]>;
+  commit: (cwd: string, message: string) => Promise<string>;
+  discard: (cwd: string) => Promise<void>;
 }
 
-/** The next batch of findings. */
 export interface PolishBatch {
   readonly total: number;
   readonly text: string;
 }
 
-/** Everything the loop needs from outside. */
 export interface PolishDeps {
   readonly harness: PolishHarness;
   readonly git: PolishGit;
-  batch(): Promise<PolishBatch>;
-  /** Test files the codemod marked as tied to old-library internals. */
+  batch: () => Promise<PolishBatch>;
   readonly markedTests?: ReadonlySet<string>;
 }
 
-/** Options of the loop. */
 export interface PolishOptions {
   readonly cwd: string;
   readonly harness?: 'off' | 'auto' | HarnessName;
   readonly reportDir?: string;
 }
 
-/** One round of the loop. */
 export interface PolishRound {
   readonly round: number;
   readonly findingsBefore: number;
@@ -88,7 +69,6 @@ export interface PolishRound {
   readonly filesChanged: readonly string[];
 }
 
-/** What the loop reports. */
 export interface PolishResult {
   readonly harness: HarnessName;
   readonly harnessVersion: string;
@@ -100,14 +80,12 @@ export interface PolishResult {
   readonly assertionsUnchanged: boolean;
 }
 
-/** A test the loop rewrote because it was tied to old internals. */
 export interface TestRewrite {
   readonly file: string;
   readonly testId: string;
   readonly reason: string;
 }
 
-/** The loop's result with the report list and the exit code. */
 export interface PolishOutcome {
   readonly result: PolishResult;
   readonly testsRewritten: readonly TestRewrite[];
@@ -115,18 +93,20 @@ export interface PolishOutcome {
   readonly exitCode: 0 | 1 | 3 | 4;
 }
 
-/** Result of the fence check of one round. */
 export interface FenceReport {
   readonly violations: readonly string[];
   readonly testsRewritten: readonly TestRewrite[];
   readonly assertionsRemoved: boolean;
 }
 
-const TEST_PATH = /\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?)\//;
-const ASSERTION = /\bexpect\b|\bassert\b/;
-const SKIPPED = /\b(?:it|test|describe)\.(?:skip|todo)\b|\b(?:xit|xtest|xdescribe)\b/g;
-const WEAK = /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
+const TEST_PATH = Object.freeze(/\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?)\//);
+const ASSERTION = Object.freeze(/\bexpect\b|\bassert\b/);
 const REWRITE_REASON = 'tied to the old library internals (marked by the codemod)';
+
+const skippedMarks = (): RegExp =>
+  /\b(?:it|test|describe)\.(?:skip|todo)\b|\b(?:xit|xtest|xdescribe)\b/g;
+const weakMatchers = (): RegExp =>
+  /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
 
 const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
 
@@ -147,7 +127,6 @@ function removedAssertions(before: string, after: string): boolean {
   return false;
 }
 
-/** The fence result of one changed test file that still exists. */
 function checkTestFile(
   file: string,
   before: string,
@@ -159,10 +138,11 @@ function checkTestFile(
   readonly rewritten: boolean;
 } {
   const violations: string[] = [];
-  if (countOf(after, SKIPPED) > countOf(before, SKIPPED)) {
+  if (countOf(after, skippedMarks()) > countOf(before, skippedMarks())) {
     violations.push(`${file}: test skipped or marked todo`);
   }
-  if (countOf(after, WEAK) > countOf(before, WEAK)) violations.push(`${file}: matcher loosened`);
+  if (countOf(after, weakMatchers()) > countOf(before, weakMatchers()))
+    violations.push(`${file}: matcher loosened`);
   const removed = removedAssertions(before, after);
   if (removed && !marked.has(file)) violations.push(`${file}: assertion removed or changed`);
   return {
@@ -172,7 +152,6 @@ function checkTestFile(
   };
 }
 
-/** Checks the uncommitted changes of one round against the fences: tests never weakened or deleted, no edit under the report folder. */
 export function fenceCheck(
   changes: readonly FileChange[],
   marked: ReadonlySet<string>,
@@ -199,7 +178,6 @@ export function fenceCheck(
   return { violations, testsRewritten, assertionsRemoved };
 }
 
-/** The first findings in stable order as prompt text, with the number left. */
 export function batchOf(
   result: CheckResult,
   size: number = CHECK_DEFAULTS.agentBatchSize,
@@ -218,12 +196,22 @@ function stateOf(status: string): { readonly file: string; readonly code: string
   return { code: status.slice(0, 2), file: arrow === -1 ? rest : rest.slice(arrow + 4) };
 }
 
-/** Git through the exec port: every command runs in the project folder. */
+async function committedText(ports: Ports, cwd: string, file: string): Promise<string | undefined> {
+  const shown = await ports.exec.run('git', ['show', `HEAD:${file}`], cwd);
+  return shown.code === 0 ? shown.stdout : undefined;
+}
+
+async function workingText(ports: Ports, cwd: string, file: string): Promise<string | undefined> {
+  const read = await attempt(async () => ports.fs.readText(join(cwd, file)));
+  return read.kind === 'ok' ? read.value : undefined;
+}
+
 export function execPolishGit(ports: Ports): PolishGit {
   const git = async (cwd: string, ...args: string[]): Promise<string> => {
     const result = await ports.exec.run('git', args, cwd);
-    if (result.code !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
-    return result.stdout;
+    return result.code === 0
+      ? result.stdout
+      : panic(new PolishGitError({ message: `git ${args.join(' ')} failed: ${result.stderr}` }));
   };
   return {
     head: async (cwd) => (await git(cwd, 'rev-parse', 'HEAD')).trim(),
@@ -233,14 +221,10 @@ export function execPolishGit(ports: Ports): PolishGit {
         const entry = stateOf(line);
         if (entry === undefined) continue;
         const isNew = entry.code.includes('?') || entry.code.includes('A');
-        const before = isNew
-          ? undefined
-          : await ports.exec
-              .run('git', ['show', `HEAD:${entry.file}`], cwd)
-              .then((r) => (r.code === 0 ? r.stdout : undefined));
+        const before = isNew ? undefined : await committedText(ports, cwd, entry.file);
         const after = entry.code.includes('D')
           ? undefined
-          : await ports.fs.readText(join(cwd, entry.file)).catch(() => undefined);
+          : await workingText(ports, cwd, entry.file);
         found.push({
           file: entry.file,
           ...(before === undefined ? {} : { before }),
@@ -269,7 +253,7 @@ function exitFor(
   if (stoppedBecause === 'zero-findings') return 0;
   if (stoppedBecause === 'harness-failed') return 3;
   if (stoppedBecause === 'fence-violated') {
-    return violations.every((v) => v.startsWith(`${reportDir}/`)) ? 1 : 4;
+    return violations.every((violation) => violation.startsWith(`${reportDir}/`)) ? 1 : 4;
   }
   return 1;
 }
@@ -290,7 +274,6 @@ interface LoopContext {
   readonly reportDir: string;
 }
 
-/** Discards a round that did not lower the findings; the loop stops once enough rounds in a row did that. */
 async function discardWithoutProgress(ctx: LoopContext, state: LoopState): Promise<boolean> {
   await ctx.deps.git.discard(ctx.options.cwd);
   state.stalled += 1;
@@ -299,20 +282,18 @@ async function discardWithoutProgress(ctx: LoopContext, state: LoopState): Promi
   return false;
 }
 
-/** Runs one round; resolves with true when the loop goes on and false when it stopped (the reason is on the state). */
 async function runRound(round: number, ctx: LoopContext, state: LoopState): Promise<boolean> {
   const { harness, git, markedTests } = ctx.deps;
   const { cwd } = ctx.options;
   const { batch } = state;
-  try {
-    await harness.fix({ batch: batch.text, repo: cwd, round });
-  } catch {
+  const fixed = await attempt(async () => harness.fix({ batch: batch.text, repo: cwd, round }));
+  if (fixed.kind !== 'ok') {
     await git.discard(cwd);
     state.stoppedBecause = 'harness-failed';
     return false;
   }
   const changes = await git.changes(cwd);
-  const filesChanged = changes.map((change) => change.file).sort();
+  const filesChanged = changes.map((change) => change.file).toSorted();
   const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
   if (fence.assertionsRemoved) state.assertionsUnchanged = false;
   if (fence.violations.length > 0) {
@@ -351,7 +332,6 @@ async function runRound(round: number, ctx: LoopContext, state: LoopState): Prom
   return after.total !== 0;
 }
 
-/** Runs the loop: the harness fixes one batch per round, the CLI checks, fences and commits it. Resolves with nothing when the loop is off. */
 export async function runPolish(
   options: PolishOptions,
   deps: PolishDeps,
@@ -360,7 +340,16 @@ export async function runPolish(
   const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
   const { harness, git } = deps;
   const gitBeforePolish = await git.head(options.cwd);
-  const harnessVersion = await harness.version();
+  const probed = await attempt(async () => harness.version());
+  if (probed.kind !== 'ok') {
+    return panic(
+      new PolishHarnessVersionError({
+        harness: harness.name,
+        message: errorMessage(causeOf(probed)),
+      }),
+    );
+  }
+  const harnessVersion = probed.value;
   const state: LoopState = {
     rounds: [],
     testsRewritten: [],

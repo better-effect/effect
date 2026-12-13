@@ -1,8 +1,7 @@
-// Public entry of cli. Named re-exports only (no wildcard re-exports).
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
-export { nodeClock, nodeExec, nodeFs, nodeGit, nodeIo } from './node-ports.ts';
-export type { Clock, Exec, ExecResult, Fs, Git, Io } from './ports.ts';
+export { nodeExec, nodeFs, nodeGit, nodeIo } from './airlocks/node.ts';
+export type { Exec, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
@@ -23,6 +22,7 @@ export type { RepairResult } from './repair.ts';
 export type { Ports } from './ports.ts';
 export type {
   CheckFinding,
+  CheckPreset,
   CheckResult,
   DependencyChange,
   GeneratedFile,
@@ -83,7 +83,7 @@ export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts
 export type { TypecheckSeries, TypecheckStats } from './bench/typecheck.ts';
 export { runInvocations } from './bench/driver.ts';
 export type { DrivePlan, DriveResult, Invoke } from './bench/driver.ts';
-export { UPSTREAM_LATENCY_MS, startFakeUpstreams } from './bench/fakes-http.ts';
+export { UPSTREAM_LATENCY, startFakeUpstreams } from './bench/fakes-http.ts';
 export type { FakeUpstreams } from './bench/fakes-http.ts';
 export { RUNTIME_DEFAULTS, coldStart, measureRuntime } from './bench/runtime.ts';
 export type {
@@ -120,8 +120,6 @@ export type {
 } from './upgrade.ts';
 export { UNMAPPED_GROUP, resolveSite } from './report-sites.ts';
 export type { DraftFate, GeneratedNameRow, ResolvedSite } from './report-sites.ts';
-export { parseBenchArgs, runBenchCommand } from './bench-command.ts';
-export type { BenchOptions, ParsedBenchArgs } from './bench-command.ts';
 export { MIGRATION_DEFAULTS } from './polish.ts';
 export { batchOf, execPolishGit, fenceCheck, runPolish } from './polish.ts';
 export type {

@@ -9,9 +9,9 @@ import {
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+import { listOf } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** True for a string literal, a substitution-free template literal, or a `+` of such constants. */
 function isConstantText(node: unknown): boolean {
   if (!isRecord(node)) return false;
   if (node['type'] === 'Literal') return typeof node['value'] === 'string';
@@ -26,7 +26,6 @@ function isConstantText(node: unknown): boolean {
   );
 }
 
-/** True when the name expression is built at run time by syntax: a substituting template, a `+` with a non-constant operand, or a call. */
 function isDynamicName(node: unknown): boolean {
   if (!isRecord(node)) return false;
   if (node['type'] === 'TemplateLiteral') return !isConstantText(node);
@@ -42,52 +41,53 @@ function isExport(
   name: string,
 ): boolean {
   const found = beCallee(callee, names, namespaces);
-  return found !== undefined && found.name === name && pkgs.includes(found.pkg);
+  return found?.name === name && pkgs.includes(found.pkg);
 }
 
-/** Reports a span or op name that is built at run time instead of being a literal. */
-export const noDynamicSpanNameRule: YagniRule = defineYagniRule({
-  name: 'no-dynamic-span-name',
-  meta: {
-    type: 'suggestion',
-    schema: [],
-    docs: { description: 'Report a span name that is built from a run-time value.' },
-    messages: messagesOf('no-dynamic-span-name'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let names: ReadonlyMap<string, BeName> = new Map();
-    let namespaces: ReadonlyMap<string, string> = new Map();
+export const noDynamicSpanNameRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-dynamic-span-name',
+    meta: {
+      type: 'suggestion',
+      schema: [],
+      docs: { description: 'Report a span name that is built from a run-time value.' },
+      messages: messagesOf('no-dynamic-span-name'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let names: ReadonlyMap<string, BeName> = new Map();
+      let namespaces: ReadonlyMap<string, string> = new Map();
 
-    const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
-      const args = call['arguments'];
-      const first: unknown = Array.isArray(args) ? (args as readonly unknown[])[0] : undefined;
-      return isRecord(first) ? first : undefined;
-    };
+      const firstArgument = (call: NodeRecord): NodeRecord | undefined => {
+        const args = call['arguments'];
+        const first: unknown = listOf(args)[0];
+        return isRecord(first) ? first : undefined;
+      };
 
-    return {
-      before(): void {
-        names = new Map();
-        namespaces = new Map();
-      },
-      Program(program: Node): void {
-        names = betterEffectNames(program);
-        namespaces = betterEffectNamespaces(program);
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        const callee = call['callee'];
-        let judged: NodeRecord | undefined;
-        if (isExport(callee, names, namespaces, ['otel', 'core'], 'traced')) {
-          judged = call;
-        } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
-          if (isExport(callee['callee'], names, namespaces, ['core'], 'op')) judged = callee;
-        }
-        const name = judged === undefined ? undefined : firstArgument(judged);
-        if (name !== undefined && isDynamicName(name)) {
-          context.report({ node: asNode(name), messageId: 'dynamicSpanName' });
-        }
-      },
-    };
-  },
-});
+      return {
+        before(): void {
+          names = new Map();
+          namespaces = new Map();
+        },
+        Program(program: Node): void {
+          names = betterEffectNames(program);
+          namespaces = betterEffectNamespaces(program);
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          const callee = call['callee'];
+          let judged: NodeRecord | undefined;
+          if (isExport(callee, names, namespaces, ['otel', 'core'], 'traced')) {
+            judged = call;
+          } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
+            if (isExport(callee['callee'], names, namespaces, ['core'], 'op')) judged = callee;
+          }
+          const name = judged === undefined ? undefined : firstArgument(judged);
+          if (name !== undefined && isDynamicName(name)) {
+            context.report({ node: asNode(name), messageId: 'dynamicSpanName' });
+          }
+        },
+      };
+    },
+  }),
+);

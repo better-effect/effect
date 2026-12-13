@@ -28,15 +28,15 @@ const module = (id: string, rows: string[]): string =>
 
 describe('text reading', () => {
   it('[AL-01] reads only the code spans', () => {
-    expect(codeSpans('write `a(b)` then `c` and done')).toEqual(['a(b)', 'c']);
-    expect(codeSpans('nothing to write')).toEqual([]);
-    expect(identifiersIn('nothing to write')).toEqual([]);
+    expect(codeSpans('write `a(b)` then `c` and done')).toStrictEqual(['a(b)', 'c']);
+    expect(codeSpans('nothing to write')).toStrictEqual([]);
+    expect(identifiersIn('nothing to write')).toStrictEqual([]);
   });
 
   it('[AL-02] skips members and object keys, once per name', () => {
-    expect(identifiersIn('`a.map(f)`')).toEqual(['a', 'f']);
-    expect(identifiersIn('`{ timeout: 5 }`')).toEqual([]);
-    expect(identifiersIn('`fn(timeout, timeout)`')).toEqual(['fn', 'timeout']);
+    expect(identifiersIn('`a.map(f)`')).toStrictEqual(['a', 'f']);
+    expect(identifiersIn('`{ timeout: 5 }`')).toStrictEqual([]);
+    expect(identifiersIn('`fn(timeout, timeout)`')).toStrictEqual(['fn', 'timeout']);
   });
 
   it('[AL-03] finds the leading name', () => {
@@ -50,8 +50,8 @@ describe('text reading', () => {
   it('[AL-04] names the packages, core by default', () => {
     expect(
       packagesNamed('`retry(x)` from `@better-effect/schedule`, `ok` from `@better-effect/core`'),
-    ).toEqual(['@better-effect/schedule', '@better-effect/core']);
-    expect(packagesNamed('`ok(1)`')).toEqual(['@better-effect/core']);
+    ).toStrictEqual(['@better-effect/schedule', '@better-effect/core']);
+    expect(packagesNamed('`ok(1)`')).toStrictEqual(['@better-effect/core']);
   });
 });
 
@@ -79,7 +79,7 @@ describe('buildLinks', () => {
   it('[AL-05] links by package, primary only when leading', () => {
     const links = buildLinks(docs, exportsOf);
     const run = links.get('@better-effect/core')?.get('run') ?? [];
-    expect(run.map((r) => [r.label, r.primary])).toEqual([
+    expect(run.map((r) => [r.label, r.primary])).toStrictEqual([
       ['Effect.runSync', true],
       ['Effect.log', false],
       ['ai/Chat.send', true],
@@ -90,7 +90,7 @@ describe('buildLinks', () => {
         .get('@better-effect/schedule')
         ?.get('retry')
         ?.map((r) => r.label),
-    ).toEqual(['Effect.retry']);
+    ).toStrictEqual(['Effect.retry']);
     expect(links.get('@better-effect/core')?.get('mystery')).toBeUndefined();
   });
 

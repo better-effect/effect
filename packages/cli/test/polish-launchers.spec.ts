@@ -1,4 +1,8 @@
-import { describe, expect, it } from '@rstest/core';
+import assert from 'node:assert/strict';
+import { chmod, mkdir } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import { nodeIo } from '../src/airlocks/node.ts';
 import {
   HARNESS_ORDER,
   HARNESS_PROGRAM,
@@ -9,7 +13,11 @@ import {
 import type { HarnessName } from '../src/polish.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { cleanupProjects, makeProject } from './support/project.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
+const RUNS_AS_ROOT = process.getuid?.() === 0;
+const modeIt = it.skipIf(RUNS_AS_ROOT);
 const REPO = '/work/repo';
 const NAMES: readonly HarnessName[] = ['claude-code', 'codex', 'cursor', 'gemini'];
 const PROGRAM: Readonly<Record<HarnessName, string>> = {
@@ -20,7 +28,7 @@ const PROGRAM: Readonly<Record<HarnessName, string>> = {
 };
 const BIN_A = '/usr/local/bin';
 const BIN_B = '/opt/tools/bin';
-const PATH = `${BIN_A}:${BIN_B}`;
+const PATH = `${BIN_A}${delimiter}${BIN_B}`;
 
 function installed(programs: readonly string[], folder: string = BIN_A): Record<string, string> {
   return Object.fromEntries(programs.map((program) => [`${folder}/${program}`, '']));
@@ -31,13 +39,28 @@ function world(exec?: (call: ExecCall) => { code: number; stdout: string; stderr
 }
 
 async function rejection(promise: Promise<unknown>): Promise<Error> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof Error) return error;
-  }
-  throw new Error('expected a rejection');
+  const error = await rejectionOf(promise);
+  assert(error instanceof Error, 'expected a rejection');
+  return error;
 }
+
+async function expectUnreadableFolderSkipped(): Promise<void> {
+  const dir = await makeProject({ 'good/claude': '' });
+  const locked = join(dir, 'locked');
+  await mkdir(locked);
+  await chmod(locked, 0o000);
+  try {
+    const io = nodeIo(dir);
+    expect(await detectHarness(io, { PATH: `${locked}${delimiter}${join(dir, 'good')}` })).toBe(
+      'claude-code',
+    );
+    expect(await detectHarness(io, { PATH: locked })).toBeUndefined();
+  } finally {
+    await chmod(locked, 0o700);
+  }
+}
+
+afterAll(cleanupProjects);
 
 describe('polish launchers', () => {
   it('[@DL-31] claude-code runs headless with the prompt and may edit files', async () => {
@@ -140,7 +163,7 @@ describe('polish launchers', () => {
     const base = world();
     const ports = {
       ...base.ports,
-      exec: { run: () => Promise.reject(new Error('spawn claude ENOENT')) },
+      exec: { run: async () => Promise.reject(new Error('spawn claude ENOENT')) },
     };
     const error = await rejection(
       launcherFor('claude-code', ports).fix({ batch: 'B', repo: REPO, round: 1 }),
@@ -218,7 +241,7 @@ describe('polish launchers', () => {
       ...base.ports,
       fs: {
         ...base.ports.fs,
-        exists: (path: string) => {
+        exists: async (path: string) => {
           looked += 1;
           return base.ports.fs.exists(path);
         },
@@ -229,5 +252,9 @@ describe('polish launchers', () => {
     expect(choice.report).toBeUndefined();
     expect(looked).toBe(0);
     expect(base.execCalls).toHaveLength(0);
+  });
+
+  modeIt('[ACL-29] detectHarness skips a PATH folder it cannot read', async () => {
+    await expectUnreadableFolderSkipped();
   });
 });

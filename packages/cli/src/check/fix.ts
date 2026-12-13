@@ -1,17 +1,32 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { causeOf, NamedError, panic } from '@better-effect/core';
+import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
+import { airlockFixes } from './fix-airlock.ts';
+import { requireAwaitFixes } from './fix-require-await.ts';
 import { lintFixes } from './lint.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export interface FileEdit {
   readonly file: string;
   readonly text: string;
 }
 
+export interface FixSite {
+  readonly file: string;
+  readonly line: number;
+  readonly rule: string;
+  readonly outcome: 'mechanical' | 'left';
+  readonly suggestion?: string;
+}
+
 export interface FixContext {
   readonly cwd: string;
   readonly ports: Ports;
+  readonly scope: readonly string[];
   readonly read: (file: string) => Promise<string | undefined>;
+  readonly site: (site: FixSite) => void;
 }
 
 export interface FixGenerator {
@@ -34,19 +49,30 @@ export interface MechanicalFixes {
   readonly producers: ReadonlyMap<string, readonly string[]>;
   readonly originals: ReadonlyMap<string, string | undefined>;
   readonly targets: ReadonlyMap<string, string>;
+  readonly sites?: readonly FixSite[];
 }
 
 export type AppliedFixes =
   | { readonly written: true; readonly lines: readonly string[] }
   | { readonly written: false; readonly changed: readonly string[] };
 
-export const FIX_GENERATORS: readonly FixGenerator[] = [];
+export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
+  requireAwaitFixes,
+  airlockFixes,
+]);
 
-export const CONFIRM_ANSWERS: readonly string[] = ['y', 'yes'];
+export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
 
 const LINT_PRODUCER = 'lint';
 
-const DRIFT_ERROR_CODES: readonly string[] = ['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP'];
+const DRIFT_ERROR_CODES: readonly string[] = Object.freeze([
+  'ENOENT',
+  'ENOTDIR',
+  'EISDIR',
+  'ELOOP',
+]);
+
+class CheckFixError extends NamedError('CheckFixError')<{ readonly message: string }> {}
 
 type Realpath = (path: string) => Promise<string>;
 
@@ -56,10 +82,7 @@ interface Collected {
   readonly texts: Map<string, string>;
   readonly producers: Map<string, string[]>;
   readonly snapshot: Snapshot;
-}
-
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  readonly sites: FixSite[];
 }
 
 function keyOf(cwd: string, file: string): string {
@@ -70,28 +93,20 @@ function isInside(key: string): boolean {
   return key !== '' && key !== '..' && !key.startsWith('../') && !isAbsolute(key);
 }
 
-function codeOf(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
-}
-
 function isMissing(error: unknown): boolean {
-  return codeOf(error) === 'ENOENT';
+  return errorCode(error) === 'ENOENT';
 }
 
 function isVanished(error: unknown): boolean {
-  const code = codeOf(error);
+  const code = errorCode(error);
   return code !== undefined && DRIFT_ERROR_CODES.includes(code);
 }
 
 async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
-  try {
-    return await realpath(file);
-  } catch (error) {
-    if (!isMissing(error)) throw error;
-    return join(await realpath(dirname(file)), basename(file));
-  }
+  const resolved = await attempt(async () => realpath(file));
+  if (resolved.kind === 'ok') return resolved.value;
+  if (!isMissing(causeOf(resolved))) return panic(causeOf(resolved));
+  return join(await realpath(dirname(file)), basename(file));
 }
 
 async function readIfPresent(ports: Ports, file: string): Promise<string | undefined> {
@@ -101,7 +116,11 @@ async function readIfPresent(ports: Ports, file: string): Promise<string | undef
 function realpathOf(ports: Ports): Realpath {
   const { realpath, createText } = ports.fs;
   if (realpath === undefined || createText === undefined) {
-    throw new Error('check --fix needs a file system port with realpath and createText');
+    return panic(
+      new CheckFixError({
+        message: 'check --fix needs a file system port with realpath and createText',
+      }),
+    );
   }
   return realpath;
 }
@@ -113,12 +132,10 @@ function snapshotReader(
   read: Set<string>,
 ): FixContext['read'] {
   const firstRead = async (key: string, file: string): Promise<string | undefined> => {
-    try {
-      return await readIfPresent(ports, resolve(cwd, file));
-    } catch (error) {
-      collected.snapshot.delete(key);
-      throw error;
-    }
+    const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
+    if (outcome.kind === 'ok') return outcome.value;
+    collected.snapshot.delete(key);
+    return panic(causeOf(outcome));
   };
   return async (file) => {
     const key = keyOf(cwd, file);
@@ -144,29 +161,51 @@ async function runGenerator(
   cwd: string,
   ports: Ports,
   collected: Collected,
+  scope: readonly string[],
   generator: FixGenerator,
 ): Promise<void> {
   const read = new Set<string>();
-  let edits: readonly FileEdit[];
-  try {
-    edits = await generator.generate({
+  const generated = await attempt(async () =>
+    generator.generate({
       cwd,
       ports,
+      scope,
       read: snapshotReader(cwd, ports, collected, read),
-    });
-  } catch (cause) {
-    throw new Error(`fix generator ${generator.id} failed: ${messageOf(cause)}`);
+      site: (site) => void collected.sites.push(site),
+    }),
+  );
+  if (generated.kind !== 'ok') {
+    return panic(
+      new CheckFixError({
+        message: `fix generator ${generator.id} failed: ${errorMessage(causeOf(generated))}`,
+      }),
+    );
   }
-  for (const edit of edits) {
+  for (const edit of generated.value) {
     const key = keyOf(cwd, edit.file);
     if (!read.has(key)) {
-      throw new Error(`fix ${generator.id} edits ${key} without reading it through context.read`);
+      return panic(
+        new CheckFixError({
+          message: `fix ${generator.id} edits ${key} without reading it through context.read`,
+        }),
+      );
     }
     const current = collected.texts.get(key) ?? (await collected.snapshot.get(key));
     if (edit.text === current) continue;
     collected.texts.set(key, edit.text);
     addProducer(collected.producers, key, generator.id);
   }
+}
+
+function emptyCollected(): Collected {
+  return { texts: new Map(), producers: new Map(), snapshot: new Map(), sites: [] };
+}
+
+function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
+  return [...sites].toSorted((a, b) => {
+    if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+    return a.line - b.line;
+  });
 }
 
 async function targetsOf(
@@ -176,15 +215,21 @@ async function targetsOf(
 ): Promise<Map<string, string>> {
   const root = await realpath(cwd);
   const targets = new Map<string, string>();
-  for (const key of [...producers.keys()].sort()) {
+  for (const key of [...producers.keys()].toSorted()) {
     const producer = producers.get(key)?.[0] ?? LINT_PRODUCER;
     if (!isInside(key)) {
-      throw new Error(`fix ${producer} targets ${key}, which is outside the project`);
+      return panic(
+        new CheckFixError({
+          message: `fix ${producer} targets ${key}, which is outside the project`,
+        }),
+      );
     }
     const target = await resolveTarget(realpath, join(cwd, key));
     if (!isInside(relative(root, target))) {
-      throw new Error(
-        `fix ${producer} targets ${key}, which resolves outside the project to ${target}`,
+      return panic(
+        new CheckFixError({
+          message: `fix ${producer} targets ${key}, which resolves outside the project to ${target}`,
+        }),
       );
     }
     targets.set(key, target);
@@ -197,8 +242,10 @@ function refuseSharedTarget(targets: ReadonlyMap<string, string>): void {
   for (const [key, target] of targets) {
     const first = seen.get(target);
     if (first !== undefined) {
-      throw new Error(
-        `fixes for ${first} and ${key} resolve to the same file ${target}; edit it through one path only`,
+      return panic(
+        new CheckFixError({
+          message: `fixes for ${first} and ${key} resolve to the same file ${target}; edit it through one path only`,
+        }),
       );
     }
     seen.set(target, key);
@@ -209,22 +256,44 @@ export async function collectMechanicalFixes(
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
+  scope: readonly string[],
 ): Promise<MechanicalFixes> {
   const realpath = realpathOf(ports);
-  const collected: Collected = { texts: new Map(), producers: new Map(), snapshot: new Map() };
-  for (const [key, fix] of await lintFixes(cwd, ports)) {
+  const collected = emptyCollected();
+  for (const [key, fix] of await lintFixes(cwd, ports, scope)) {
     collected.texts.set(key, fix.text);
     collected.snapshot.set(key, Promise.resolve(fix.base));
     collected.producers.set(key, [LINT_PRODUCER]);
   }
-  for (const generator of generators) await runGenerator(cwd, ports, collected, generator);
+  for (const generator of generators) {
+    await runGenerator(cwd, ports, collected, scope, generator);
+  }
   const targets = await targetsOf(cwd, realpath, collected.producers);
   refuseSharedTarget(targets);
   const originals = new Map<string, string | undefined>();
   for (const key of collected.texts.keys()) {
     originals.set(key, await collected.snapshot.get(key));
   }
-  return { texts: collected.texts, producers: collected.producers, originals, targets };
+  return {
+    texts: collected.texts,
+    producers: collected.producers,
+    originals,
+    targets,
+    sites: sortedSites(collected.sites),
+  };
+}
+
+export async function scanFixSites(
+  cwd: string,
+  ports: Ports,
+  generators: readonly FixGenerator[],
+  scope: readonly string[],
+): Promise<readonly FixSite[]> {
+  const collected = emptyCollected();
+  for (const generator of generators) {
+    await runGenerator(cwd, ports, collected, scope, generator);
+  }
+  return sortedSites(collected.sites);
 }
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
@@ -233,20 +302,26 @@ async function hasEntry(ports: Ports, target: string): Promise<boolean> {
   return (await ports.fs.list(dirname(target))).includes(basename(target));
 }
 
+async function matchesOriginal(
+  ports: Ports,
+  file: string,
+  target: string,
+  original: string | undefined,
+): Promise<boolean> {
+  const now = await resolveTarget(realpathOf(ports), file);
+  if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
+  return original !== undefined || !(await hasEntry(ports, target));
+}
+
 async function isUnchanged(
   ports: Ports,
   file: string,
   target: string,
   original: string | undefined,
 ): Promise<boolean> {
-  try {
-    const now = await resolveTarget(realpathOf(ports), file);
-    if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
-    return original !== undefined || !(await hasEntry(ports, target));
-  } catch (error) {
-    if (isVanished(error)) return false;
-    throw error;
-  }
+  const checked = await attempt(async () => matchesOriginal(ports, file, target, original));
+  if (checked.kind === 'ok') return checked.value;
+  return isVanished(causeOf(checked)) ? false : panic(causeOf(checked));
 }
 
 async function changedFiles(cwd: string, ports: Ports, fixes: MechanicalFixes): Promise<string[]> {
@@ -269,10 +344,11 @@ export async function applyMechanicalFixes(
   for (const [key, target] of fixes.targets) {
     const text = fixes.texts.get(key);
     if (text === undefined) continue;
-    try {
-      await writeAtomic(ports, target, text);
-    } catch (cause) {
-      throw new Error(`could not write ${key}: ${messageOf(cause)}`);
+    const written = await attempt(async () => writeAtomic(ports, target, text));
+    if (written.kind !== 'ok') {
+      return panic(
+        new CheckFixError({ message: `could not write ${key}: ${errorMessage(causeOf(written))}` }),
+      );
     }
     lines.push(`fixed: ${key} (${(fixes.producers.get(key) ?? []).join(', ')})`);
   }

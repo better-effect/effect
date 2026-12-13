@@ -3,7 +3,7 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from '@rstest/core';
-import { runRuleCases } from '../harness.ts';
+import { ruleOf, runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateImportsRule } from '../../src/rules/migrate-imports.ts';
@@ -235,7 +235,6 @@ runRuleCases(
   { hosts: ['eslint', 'oxlint'] },
 );
 
-/** Runs `migrate-schema` and `migrate-imports` over `code`, applying fixes until nothing changes (ESLint multipass). */
 function fixToFixpoint(code: string): {
   readonly output: string;
   readonly left: readonly string[];
@@ -250,7 +249,7 @@ function fixToFixpoint(code: string): {
       meta: { name: 'better-effect-lint-migrate-schema' },
       rules: { [name]: rule },
     });
-    ruleSet[name] = compat.rules[name] as unknown as Rule.RuleModule;
+    ruleSet[name] = ruleOf(compat, name);
   }
   const result = new Linter().verifyAndFix(
     code,
@@ -296,7 +295,7 @@ const WORKER_SOURCE = lines(
 const WORKER_EXPECTED = lines(
   "import type { ParseError } from '@better-effect/schema';",
   "import { decode } from '@better-effect/schema';",
-  "import * as z from 'zod/mini';",
+  "import { z } from 'zod/mini';",
   '',
   "const isHttpUrl = z.refine<string>((value) => value.startsWith('https://'), { error: 'Link must start with https://' });",
   '',

@@ -3,7 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 import { migrateServicesRule } from '../../src/rules/migrate-services.ts';
 
-// The scenarios omit imports; this header is prepended to code and output.
 const HEADER = "import { Context, Effect, Layer, ManagedRuntime } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -79,7 +78,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         `export async function start(layer: ${MAP}) {`,
-        '  const rt = wire(layer, { retryFailedBuild: false });',
+        "  const rt = wire(layer, { onBuildFailure: 'keep' });",
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),
@@ -99,7 +98,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'export async function start() {',
-        '  const rt = wire({ ...a, ...b }, { retryFailedBuild: false });',
+        "  const rt = wire({ ...a, ...b }, { onBuildFailure: 'keep' });",
         '  await rt[Symbol.asyncDispose]();',
         '}',
       ),

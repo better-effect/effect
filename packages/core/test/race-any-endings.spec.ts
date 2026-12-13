@@ -49,7 +49,7 @@ describe('race and any endings', () => {
       await flushAll();
       const outcome = await started.pending;
       expect(failureOf(outcome)).toBe(BAD);
-      expect(suppressedOf(outcome)).toEqual([HALT]);
+      expect(suppressedOf(outcome)).toStrictEqual([HALT]);
     });
   }
 
@@ -61,7 +61,7 @@ describe('race and any endings', () => {
       await flushAll();
       const outcome = await started.pending;
       expect(defectOf(outcome)).toBe(boom);
-      expect(suppressedOf(outcome)).toEqual([HALT]);
+      expect(suppressedOf(outcome)).toStrictEqual([HALT]);
     });
   }
 
@@ -77,7 +77,7 @@ describe('race and any endings', () => {
       await flushAll();
       gate.resolve(WON);
       await pending;
-      expect(seen).toEqual([ATTEMPT, ATTEMPT]);
+      expect(seen).toStrictEqual([ATTEMPT, ATTEMPT]);
     });
   }
 
@@ -87,12 +87,12 @@ describe('race and any endings', () => {
       await ctx.use(settle(abortAware()));
       return gate.promise;
     });
-    const winner = op('winner')(() => Promise.resolve(WON));
+    const winner = op('winner')(async () => Promise.resolve(WON));
     const started = await start(race([slowEnder, winner]));
     started.controller.abort(HALT);
     await flushAll();
     gate.resolve('late');
     const outcome = await started.pending;
-    expect(outcome).toEqual({ kind: 'ok', value: WON });
+    expect(outcome).toStrictEqual({ kind: 'ok', value: WON });
   });
 });

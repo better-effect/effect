@@ -1,29 +1,29 @@
-/* rslint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
-/* eslint-disable no-restricted-syntax -- project convention: zod/mini is imported as `z` */
-/* oxlint-disable import/no-namespace -- project convention: zod/mini is imported as `z` */
 import { describe, expect, it } from '@rstest/core';
 import { op, recover, run, NamedError } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import * as z from 'zod/mini';
 import { decode, ParseError } from '../src/index.ts';
 import type { Decoder } from '../src/index.ts';
 import { expectMutual, expectType, typeOnly } from './support/expect-type.ts';
-import { defectOf, failureOf, reasonOf, valueOf } from './support/outcomes.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { deferred } from '../../kernel/test/support/deferred.ts';
 import {
-  countingValidator,
-  deferred,
+  defectOf,
+  failureOf,
   flushAll,
-  rejectWith,
-  validator,
-} from './support/validators.ts';
+  reasonOf,
+  throwNow,
+  valueOf,
+} from '../../kernel/test/support/ops.ts';
+import { collectUnhandled, settledProbe } from '../../kernel/test/support/unhandled.ts';
+import { countingValidator, validator } from './support/validators.ts';
+import { AllIssues, EarlyAbort, NumericText, User } from './airlocks/zod-fixtures.ts';
 
 class NotFound extends NamedError('NotFound')<{ readonly id: string }> {}
 
-const User = z.object({
-  name: z.string('name must be text'),
-  age: z.number('age must be a number'),
-});
-type UserValue = { name: string; age: number };
+interface UserValue {
+  name: string;
+  age: number;
+}
 
 describe('schema/decode', () => {
   it('[D-32] valid input ends ok with the validator output', async () => {
@@ -32,13 +32,12 @@ describe('schema/decode', () => {
   });
 
   it('[D-32] the output of a transforming schema is what the op yields', async () => {
-    const numeric = z.pipe(z.string(), z.transform(Number));
-    const outcome = await run(decode(numeric)('42'));
+    const outcome = await run(decode(NumericText)('42'));
     expect(valueOf(outcome)).toBe(42);
   });
 
   it('[D-32] a validator that answers asynchronously is awaited', async () => {
-    const slow = validator<unknown, number>(() => Promise.resolve({ value: 7 }));
+    const slow = validator<unknown, number>(async () => Promise.resolve({ value: 7 }));
     expect(valueOf(await run(decode(slow)('x')))).toBe(7);
   });
 
@@ -56,7 +55,7 @@ describe('schema/decode', () => {
     expect(valueOf(await run(recovered))).toEqual(fallback);
     typeOnly(() => {
       // @ts-expect-error -- decode cannot fail with NotFound, so handling it is a type error
-      recover(decode(User)({}), { NotFound: () => null });
+      return recover(decode(User)({}), { NotFound: () => null });
     });
   });
 
@@ -66,9 +65,9 @@ describe('schema/decode', () => {
     const first = decoder('a');
     const second = decoder('b');
     expect(counting.seen).toEqual([]);
-    await run(first);
-    await run(first);
-    await run(second);
+    expect(valueOf(await run(first))).toBe('a');
+    expect(valueOf(await run(first))).toBe('a');
+    expect(valueOf(await run(second))).toBe('b');
     expect(counting.seen).toEqual(['a', 'a', 'b']);
   });
 
@@ -86,16 +85,17 @@ describe('schema/decode', () => {
 
   it('[D-32] a validator that throws is a defect, not a ParseError', async () => {
     const exploded = new Error('validator exploded');
-    const broken = validator<unknown, string>(() => {
-      throw exploded;
-    });
+    const broken = validator<unknown, string>(() => throwNow(exploded));
     const outcome = await run(decode(broken)('x'));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe(exploded);
   });
 
   it('[D-32] a validator that rejects is a defect', async () => {
-    const broken = validator<unknown, string>(() => rejectWith('boom'));
+    const broken = validator<unknown, string>(async () => {
+      await flushAll(1);
+      return throwNow('boom');
+    });
     const outcome = await run(decode(broken)('x'));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBe('boom');
@@ -104,7 +104,7 @@ describe('schema/decode', () => {
   it('[D-32] an already aborted signal means the validator is never called', async () => {
     const counting = countingValidator<unknown>((value) => ({ value }));
     const stop = new Error('stop');
-    const controller = new AbortController();
+    const controller = abortController();
     controller.abort(stop);
     const outcome = await run(decode(counting.schema)('a'), {}, { signal: controller.signal });
     expect(reasonOf(outcome)).toBe(stop);
@@ -113,19 +113,16 @@ describe('schema/decode', () => {
 
   it('[D-32] aborting while an async validator is pending ends the run aborted at once', async () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
-    const slow = validator<unknown, string>(() => pendingAnswer.promise);
+    const slow = validator<unknown, string>(async () => pendingAnswer.promise);
     const stop = new Error('stop');
-    const controller = new AbortController();
+    const controller = abortController();
     const running = run(decode(slow)('x'), {}, { signal: controller.signal });
-    let settled = false;
-    void running.then(() => {
-      settled = true;
-    });
+    const probe = settledProbe(running);
     await flushAll();
-    expect(settled).toBe(false);
+    expect(probe.isDone()).toBe(false);
     controller.abort(stop);
     await flushAll();
-    expect(settled).toBe(true);
+    expect(probe.isDone()).toBe(true);
     expect(reasonOf(await running)).toBe(stop);
     pendingAnswer.resolve({ value: 'late' });
     await flushAll();
@@ -134,38 +131,27 @@ describe('schema/decode', () => {
 
   it('[D-32] a late failure of an abandoned validator does not leak', async () => {
     const pendingAnswer = deferred<{ readonly value: string }>();
-    const slow = validator<unknown, string>(() => pendingAnswer.promise);
+    const slow = validator<unknown, string>(async () => pendingAnswer.promise);
     const stop = new Error('stop');
-    const controller = new AbortController();
-    const unhandled: unknown[] = [];
-    const recordUnhandledRejection = (reason: unknown): void => {
-      unhandled.push(reason);
-    };
-    process.on('unhandledRejection', recordUnhandledRejection);
-    try {
+    const controller = abortController();
+    const unhandled = await collectUnhandled(async () => {
       const running = run(decode(slow)('x'), {}, { signal: controller.signal });
       await flushAll();
       controller.abort(stop);
       await flushAll();
       pendingAnswer.reject(new Error('late failure'));
       await flushAll();
-      expect(unhandled).toEqual([]);
       expect(reasonOf(await running)).toBe(stop);
-    } finally {
-      process.off('unhandledRejection', recordUnhandledRejection);
-    }
+    });
+    expect(unhandled).toEqual([]);
   });
 
   it("[D-32] abort-early is the schema's business: whatever issues the schema reports are all reported", async () => {
-    const early = z
-      .string()
-      .check(z.minLength(5, { error: 'short', abort: true }), z.regex(/^[a-z]+$/, 'lower'));
-    const all = z.string().check(z.minLength(5, 'short'), z.regex(/^[a-z]+$/, 'lower'));
-    expect(failureOf(await run(decode(early)('A'))).issues).toHaveLength(1);
-    expect(failureOf(await run(decode(all)('A'))).issues).toHaveLength(2);
+    expect(failureOf(await run(decode(EarlyAbort)('A'))).issues).toHaveLength(1);
+    expect(failureOf(await run(decode(AllIssues)('A'))).issues).toHaveLength(2);
     typeOnly(() => {
       // @ts-expect-error -- no per-call options: abort-early lives in the schema
-      decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
+      return decode(User)({ name: 'Ada', age: 1 }, { abortEarly: true });
     });
   });
 
@@ -177,7 +163,8 @@ describe('schema/decode', () => {
       { '~standard': { version: 1, vendor: 'fixture' } },
     ];
     for (const candidate of notValidators) {
-      expect(() => decode(candidate as never)).toThrow(TypeError);
+      // @ts-expect-error -- not a validator, on purpose
+      expect(() => decode(candidate)).toThrow(TypeError);
     }
     typeOnly(() => {
       // @ts-expect-error -- not a Standard Schema validator
@@ -196,7 +183,7 @@ describe('schema/decode', () => {
       });
     typeOnly(() => {
       const forgot = (schema: typeof User) =>
-        op<{ errors: NotFound }>('forgot')((ctx) =>
+        op('forgot')(async (ctx) =>
           // @ts-expect-error -- the parent does not declare ParseError
           ctx.use(decode(schema)({})),
         );

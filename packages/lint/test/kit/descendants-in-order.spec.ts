@@ -1,20 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { asRecord } from '../../src/kit/ast.ts';
+import { asNode, asRecord, descendantsInOrder } from '../../src/kit/ast.ts';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import { nodeOf, parse } from '../support/parse.ts';
-
-type DescendantsInOrder = (root: NodeRecord) => readonly NodeRecord[];
-
-const isDescendantsInOrder = (value: unknown): value is DescendantsInOrder =>
-  typeof value === 'function';
-
-async function loadDescendantsInOrder(): Promise<DescendantsInOrder> {
-  const specifier = new URL('../../src/kit/ast.ts', import.meta.url).pathname;
-  const loaded = (await import(specifier)) as Readonly<Record<string, unknown>>;
-  const found: unknown = Reflect.get(loaded, 'descendantsInOrder');
-  if (!isDescendantsInOrder(found)) throw new Error('src/kit/ast.ts exports no descendantsInOrder');
-  return found;
-}
 
 const CHAIN_LENGTH = 10_000;
 
@@ -27,12 +14,11 @@ function chain(length: number): NodeRecord {
 }
 
 describe('descendantsInOrder', () => {
-  it('[DI-01] each node comes before its children', async () => {
-    const descendantsInOrder = await loadDescendantsInOrder();
+  it('[DI-01] each node comes before its children', () => {
     const parsed = parse('a(b(c), d);');
     const call = asRecord(nodeOf(parsed, 'CallExpression', 'a(b(c), d)'));
     const listed = descendantsInOrder(call).map((node) => {
-      const text = parsed.sourceCode.getText(node as unknown as Parameters<typeof asRecord>[0]);
+      const text = parsed.sourceCode.getText(asNode(node));
       return `${String(node['type'])} ${text}`;
     });
     expect(listed).toEqual([
@@ -44,13 +30,11 @@ describe('descendantsInOrder', () => {
     ]);
   });
 
-  it('[DI-02] a leaf has no descendant', async () => {
-    const descendantsInOrder = await loadDescendantsInOrder();
+  it('[DI-02] a leaf has no descendant', () => {
     expect(descendantsInOrder(asRecord(nodeOf(parse('a;'), 'Identifier')))).toEqual([]);
   });
 
-  it('[DI-03] a very deep chain is listed in full without a stack overflow', async () => {
-    const descendantsInOrder = await loadDescendantsInOrder();
+  it('[DI-03] a very deep chain is listed in full without a stack overflow', () => {
     const depths = descendantsInOrder(chain(CHAIN_LENGTH)).map((node) => node['depth']);
     expect(depths).toEqual(Array.from({ length: CHAIN_LENGTH }, (_, index) => index + 1));
   });

@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -41,36 +42,52 @@ async function convert(source: string): Promise<{ errors: readonly unknown[]; te
 }
 
 describe('codemod nested yield', () => {
-  it('[T-1330] a fan-out body with a clock read inside a logged object is converted in one run', async () => {
-    const { errors, text } = await convert(FAN_OUT);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain('yield*');
-    expect(text).not.toContain('function*');
-    expect(text).toContain('await use(log.emit({');
-    expect(text).toContain('ms: (now()) - startedAt');
-    expect(text).toContain('deps.routerConfig');
-  });
+  it(
+    '[T-1330] a fan-out body with a clock read inside a logged object is converted in one run',
+    async () => {
+      const { errors, text } = await convert(FAN_OUT);
+      expect(errors).toStrictEqual([]);
+      expect(text).not.toContain('yield*');
+      expect(text).not.toContain('function*');
+      expect(text).toContain('await use(log.emit({');
+      expect(text).toContain('ms: (now()) - startedAt');
+      expect(text).toContain('deps.routerConfig');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1330] a second run over the output changes nothing', async () => {
-    const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
-    const plugin = await loadRealPlugin();
-    await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-    const first = await readFileText(dir, 'src/handler.ts');
-    const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
-    expect(second.errors).toEqual([]);
-    expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
-  });
+  it(
+    '[T-1330] a second run over the output changes nothing',
+    async () => {
+      const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
+      const plugin = await loadRealPlugin();
+      await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+      const first = await readFileText(dir, 'src/handler.ts');
+      const second = await runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts);
+      expect(second.errors).toStrictEqual([]);
+      expect(await readFileText(dir, 'src/handler.ts')).toBe(first);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1330] a failure inside the operand of another yield is not converted and the generator stays', async () => {
-    const { errors, text } = await convert(FAILURE_IN_OPERAND);
-    expect(errors).toEqual([]);
-    expect(text).toContain('yield* foo(yield* new Expired())');
-    expect(text).toContain('function*');
-  });
+  it(
+    '[T-1330] a failure inside the operand of another yield is not converted and the generator stays',
+    async () => {
+      const { errors, text } = await convert(FAILURE_IN_OPERAND);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('yield* foo(yield* new Expired())');
+      expect(text).toContain('function*');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1330] a file with no generator is left alone (exceptional)', async () => {
-    const { errors, text } = await convert(PLAIN);
-    expect(errors).toEqual([]);
-    expect(text).toBe(PLAIN);
-  });
+  it(
+    '[T-1330] a file with no generator is left alone (exceptional)',
+    async () => {
+      const { errors, text } = await convert(PLAIN);
+      expect(errors).toStrictEqual([]);
+      expect(text).toBe(PLAIN);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

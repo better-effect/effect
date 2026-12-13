@@ -3,9 +3,6 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { noPipeChainsRule } from '../../src/rules/no-pipe-chains.ts';
 
-// The rule is syntax-subset and has no fix and no suggestion (`output: null`, no `suggestions` key). The feature
-// shows each source without its import lines (stated in the Background); every case prepends them (`head`) and
-// the positions below are the feature's positions shifted by the head length. No typed table.
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const EFFECT = ["import { Effect, flow, pipe } from 'effect';"];
@@ -18,7 +15,7 @@ function invalid1(
   name: string,
   head: readonly string[],
   body: readonly string[],
-  errors: ReadonlyArray<readonly [number, number]>,
+  errors: readonly (readonly [number, number])[],
 ): InvalidCase {
   return {
     name: `[no-pipe-chains] ${name}`,

@@ -1,8 +1,16 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { DEFAULT_LEDGER, main, scanSpecIds } from '../behaviour-coverage.ts';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import {
+  DEFAULT_LEDGER,
+  main,
+  parseRows,
+  scanSpecIds,
+} from '../../../packages/tools/behaviour-coverage/src/index.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
   readonly code: number;
@@ -24,7 +32,7 @@ interface Row {
 }
 
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const captured = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -94,32 +102,27 @@ function flags(tree: Tree): readonly string[] {
   ];
 }
 
-async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
-  logged = [];
-  const code = await main([...flags(tree), ...extra], tree.tmp);
-  return { code, text: logged.join('\n') };
+async function outputOf(tree: Tree, args: readonly string[]): Promise<Output> {
+  captured.lines.splice(0);
+  const code = await main(args, tree.tmp);
+  return { code, text: captured.lines.join('\n') };
 }
 
-/** Like `run`, but without `--ledger`, so the default (relative to the tree) applies. */
+async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
+  return await outputOf(tree, [...flags(tree), ...extra]);
+}
+
 async function runWithDefaultLedger(tree: Tree): Promise<Output> {
-  logged = [];
   const args = flags(tree);
   const at = args.indexOf('--ledger');
-  const code = await main([...args.slice(0, at), ...args.slice(at + 2)], tree.tmp);
-  return { code, text: logged.join('\n') };
+  return await outputOf(tree, [...args.slice(0, at), ...args.slice(at + 2)]);
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
+async function reportIn(text: string): Promise<unknown> {
+  return valueOf(await parseJson(text, 'the JSON report'));
+}
 
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -184,7 +187,7 @@ describe('behaviour-coverage', () => {
     });
     const result = await run(tree, ['--json']);
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.text)).toMatchObject({
+    expect(await reportIn(result.text)).toMatchObject({
       packages: [{ name: 'core', open: 1, na: 1 }],
     });
   });
@@ -223,6 +226,13 @@ describe('behaviour-coverage', () => {
     const result = await run(tree);
     expect(result.code).toBe(2);
     expect(result.text).toContain('rows/core.jsonl:2');
+    const parsed = parseRows('{ not json\n', 'core.jsonl');
+    const failure = parsed.kind === 'failure' ? parsed.error : undefined;
+    expect([failure?.name, failure?.location, failure?.message]).toStrictEqual([
+      'RowParseError',
+      'core.jsonl:1',
+      'core.jsonl:1: invalid JSON',
+    ]);
   });
 
   it('[BC-10] a missing rows folder skips coverage but still checks ids', async () => {
@@ -249,7 +259,7 @@ describe('behaviour-coverage', () => {
     });
     const result = await run(tree, ['--json']);
     expect(result.code).toBe(0);
-    const report: unknown = JSON.parse(result.text);
+    const report = await reportIn(result.text);
     expect(report).toEqual({
       packages: [
         {
@@ -272,7 +282,7 @@ describe('behaviour-coverage', () => {
     ]);
   });
 
-  it('[BC-13] default ledger is the 2,152-row ledger', () => {
+  it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
     expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
@@ -311,5 +321,20 @@ describe('behaviour-coverage', () => {
     const result = await runWithDefaultLedger(tree);
     expect(result.code).toBe(1);
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
+  });
+
+  it('[BC-16] a ledger path that is a folder ends the run with exit 2 and the read error', async () => {
+    const tree = makeTree({ rows: { core: specRows('B-a-01') } });
+    const result = await run({ ...tree, ledger: tree.rows });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('EISDIR');
+  });
+
+  it('[BC-17] an allow file with broken JSON ends the run with exit 2 and the parse error', async () => {
+    const tree = makeTree({ rows: { core: specRows('B-a-01') } });
+    write(tree.tmp, 'allow.json', '{ not json');
+    const result = await run(tree);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('JSON');
   });
 });

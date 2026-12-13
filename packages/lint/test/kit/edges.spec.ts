@@ -1,20 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
-import {
-  DEFAULT_EDGE_DIRS,
-  DEFAULT_HARD_DEADLINE_EDGES,
-  isEdgeFile,
-  isEdgeImport,
-  matchesModule,
-} from '../../src/kit/edges.ts';
+import { DEFAULT_EDGE_DIRS, isEdgeFile, isEdgeImport, matchesModule } from '../../src/kit/edges.ts';
 
 describe('defaults', () => {
-  it('names the edge directory and the hard-deadline edges', () => {
-    expect(DEFAULT_EDGE_DIRS).toEqual(['airlocks']);
-    expect(DEFAULT_HARD_DEADLINE_EDGES).toEqual([
-      'airlocks/lambda',
-      'airlocks/workers',
-      'airlocks/main',
-    ]);
+  it('names the edge directory', () => {
+    expect(DEFAULT_EDGE_DIRS).toStrictEqual(['airlocks']);
+  });
+
+  it('[ACL-12] kit/edges exports DEFAULT_EDGE_DIRS and isEdgeFile and no hard-deadline list', async () => {
+    const names = Object.keys(await import('../../src/kit/edges.ts'));
+    expect(names).toContain('DEFAULT_EDGE_DIRS');
+    expect(names).toContain('isEdgeFile');
+    expect(names.filter((name) => name.includes('HARD_DEADLINE'))).toStrictEqual([]);
   });
 });
 

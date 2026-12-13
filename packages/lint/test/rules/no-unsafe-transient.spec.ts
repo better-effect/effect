@@ -5,219 +5,313 @@ import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noUnsafeTransientRule } from '../../src/rules/no-unsafe-transient.ts';
 
-// The rule is syntax-only with no fix and no suggestion (`output: null`). The feature shows each source without
-// its import line (Background): every case prepends it (`head`; imports that belong to a scenario are part of
-// the head too), and the expected positions are located in the body text by `entry`, shifted by the head length.
-const lines = (...rows: string[]): string => rows.join('\n');
+const lines = (...rows: readonly string[]): string => rows.join('\n');
+const CORE = "import { airlock, isTransient, NamedError } from '@better-effect/core';";
+const BEHAVIOURS = {
+  'NUT-01': 'the default and disabled retry choices do not report',
+  'NUT-02': 'a predicate that accepts every failure is reported once',
+  'NUT-03': 'an unsafe named error class is reported by instanceof',
+  'NUT-04': 'the first unsafe class in a base family is reported',
+  'NUT-05': 'an unsafe flag inherited by a child is reported',
+  'NUT-06': 'unsafe tags are reported and safe tags are ignored',
+  'NUT-07': 'name and tag comparisons report unsafe tags',
+  'NUT-08': 'safe, missing, static and external classes stay quiet',
+  'NUT-09': 'syntax the rule cannot place stays quiet',
+  'NUT-10': 'statement-level deadlock names are reported',
+  'NUT-11': 'transaction-level deadlock names stay quiet',
+  'NUT-12': 'removed options and other airlocks stay quiet',
+  'NUT-13': 'renamed and namespace imports are followed',
+  'NUT-14': 'heritage cycles finish without a report',
+  'NUT-15': 'the rule rejects configured options',
+} as const;
 
-const HEAD = ["import { airlock } from '@better-effect/core';"];
+type Behaviour = keyof typeof BEHAVIOURS;
 
-function valid1(name: string, body: readonly string[], head: readonly string[] = HEAD): ValidCase {
-  return { name: `[no-unsafe-transient] ${name}`, code: lines(...head, ...body) };
+const REGRESSIONS: readonly Behaviour[] = [
+  'NUT-01',
+  'NUT-08',
+  'NUT-09',
+  'NUT-11',
+  'NUT-14',
+  'NUT-15',
+];
+const title = (id: Behaviour): string =>
+  `[${id}] ${REGRESSIONS.includes(id) ? '[regression] ' : ''}${BEHAVIOURS[id]} @D-169`;
+const valid = (id: Behaviour, ...body: string[]): ValidCase => ({
+  name: title(id),
+  code: lines(CORE, ...body),
+});
+
+function locationOf(code: string, marker: string, offset = 0): readonly [number, number] {
+  const index = code.indexOf(marker);
+  const position = index + offset;
+  const before = code.slice(0, position);
+  const previousLine = before.lastIndexOf('\n');
+  return [before.split('\n').length, position - previousLine];
 }
 
-type Id = 'transientUnjustified' | 'transientNotLiteral';
-type Expect = readonly [id: Id, line: number, column: number];
-
-function invalid1(
-  name: string,
+function invalid(
+  id: Behaviour,
   body: readonly string[],
-  errors: readonly Expect[],
-  head: readonly string[] = HEAD,
+  expected: readonly {
+    readonly marker: string;
+    readonly messageId: string;
+    readonly name?: string;
+    readonly offset?: number;
+  }[],
+  head = CORE,
 ): InvalidCase {
+  const code = lines(head, ...body);
   return {
-    name: `[no-unsafe-transient] ${name}`,
-    code: lines(...head, ...body),
-    errors: errors.map(([id, line, column]) => reportAt(id, head.length + line, column)),
+    name: title(id),
+    code,
+    errors: expected.map(({ marker, messageId, name, offset }) => {
+      const [line, column] = locationOf(code, marker, offset);
+      return reportAt(messageId, line, column, name === undefined ? undefined : { name });
+    }),
     output: null,
   };
 }
 
-/** 1-based position of the first whole-word `name` at or after the first `transient` of the body. */
-function entry(body: readonly string[], name: string, id: Id = 'transientUnjustified'): Expect {
-  const first = body.findIndex((row) => row.includes('transient') && !row.includes('transient ='));
-  if (first < 0) throw new Error('no transient list in body');
-  for (let index = first; index < body.length; index += 1) {
-    const row = body[index] ?? '';
-    const mark = index === first ? row.indexOf('transient') : -1;
-    const from = mark < 0 ? 0 : mark + 'transient'.length;
-    const found = row
-      .slice(from)
-      .search(new RegExp(`(?<![\\w$])${name.replace(/\./g, '\\.')}(?![\\w$])`));
-    if (found >= 0) return [id, index + 1, from + found + 1];
-  }
-  throw new Error(`entry not found: ${name}`);
-}
+const cases: { readonly valid: readonly ValidCase[]; readonly invalid: readonly InvalidCase[] } = {
+  valid: [
+    valid(
+      'NUT-01',
+      "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+      'airlock({ classify });',
+      'airlock({ classify, retryOnError: false });',
+      'airlock({ classify, retryOnError: isTransient });',
+    ),
+    valid(
+      'NUT-08',
+      "class Safe extends NamedError('Safe')<{}> { readonly transient = true; }",
+      'class Child extends Safe {}',
+      "class Missing extends NamedError('Missing')<{}> {}",
+      "class StaticSafe extends NamedError('StaticSafe')<{}> { static readonly transient = true; }",
+      "class StaticUnsafe extends NamedError('StaticUnsafe')<{}> { static readonly transient = false; }",
+      "import type { Fatal } from './errors.ts';",
+      'airlock({ classify, retryOnError: (error) => error instanceof Safe });',
+      'airlock({ classify, retryOnError: (error) => error instanceof Child });',
+      'airlock({ classify, retryOnError: (error) => error instanceof Missing });',
+      'airlock({ classify, retryOnError: (error) => error instanceof StaticSafe });',
+      'airlock({ classify, retryOnError: (error) => error instanceof StaticUnsafe });',
+      'airlock({ classify, retryOnError: (error) => error instanceof Fatal });',
+      'airlock({ classify, retryOnError: (error) => error instanceof errors.Fatal });',
+      "airlock({ classify, retryOnError: ['Safe'] });",
+      "airlock({ classify, retryOnError: 'NoLocalClass' });",
+    ),
+    valid(
+      'NUT-09',
+      "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+      'const pick = (error) => error instanceof Fatal;',
+      'airlock({ classify, retryOnError: pick });',
+      'airlock({ classify, retryOnError: (error) => isTransient(error) && error instanceof Fatal });',
+      'airlock({ classify, retryOnError: (error) => !(error instanceof Fatal) });',
+      'airlock({ classify, retryOnError: (error) => { const chosen = error instanceof Fatal; return chosen; } });',
+      'airlock({ classify, retryOnError: makeChoice() });',
+      'airlock({ classify, retryOnError: [...names] });',
+    ),
+    valid(
+      'NUT-11',
+      "class Deadlock extends NamedError('Deadlock')<{}> { readonly transient = false; }",
+      "airlock({ classify, retryOnError: ['Deadlock'] })(() => db.transaction(work));",
+      "const deferred = airlock({ classify, retryOnError: ['Deadlock'] });",
+    ),
+    valid(
+      'NUT-12',
+      "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+      'airlock({ classify, transient: [Fatal] });',
+      'settings({ retryOnError: () => true });',
+      "import { airlock as otherAirlock } from 'other-package';",
+      'otherAirlock({ classify, retryOnError: () => true });',
+    ),
+    valid(
+      'NUT-14',
+      'class I extends J {}',
+      'class J extends I {}',
+      'airlock({ classify, retryOnError: (error) => error instanceof I });',
+    ),
+    { name: `${title('NUT-14')} with an empty file`, code: '' },
+  ],
+  invalid: [
+    invalid(
+      'NUT-02',
+      [
+        "class Busy extends NamedError('Busy')<{}> { readonly transient = true; }",
+        'airlock({ classify, retryOnError: () => true });',
+        'airlock({ classify, retryOnError: async (error) => true });',
+        'airlock({ classify, retryOnError: function () { return true; } });',
+        'airlock({ classify, retryOnError: (error) => error instanceof Busy || true });',
+      ],
+      [
+        { marker: '() => true', messageId: 'retryAll' },
+        { marker: 'async (error) => true', messageId: 'retryAll' },
+        { marker: 'function () { return true; }', messageId: 'retryAll' },
+        { marker: '(error) => error instanceof Busy || true', messageId: 'retryAll' },
+      ],
+    ),
+    invalid(
+      'NUT-03',
+      [
+        "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+        'airlock({ classify, retryOnError: (error) => error instanceof Fatal });',
+      ],
+      [
+        {
+          marker: 'instanceof Fatal',
+          offset: 'instanceof '.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-04',
+      [
+        "class Base extends NamedError('Base')<{}> { readonly transient = true; }",
+        'class Child extends Base { readonly transient = false; }',
+        "class UnsafeBase extends NamedError('UnsafeBase')<{}> { readonly transient = false; }",
+        'class SafeChild extends UnsafeBase { readonly transient = true; }',
+        'airlock({ classify, retryOnError: (error) => error instanceof Base });',
+        'airlock({ classify, retryOnError: (error) => error instanceof UnsafeBase });',
+      ],
+      [
+        {
+          marker: 'instanceof Base',
+          offset: 'instanceof '.length,
+          messageId: 'retryNotTransient',
+          name: 'Child',
+        },
+        {
+          marker: 'instanceof UnsafeBase',
+          offset: 'instanceof '.length,
+          messageId: 'retryNotTransient',
+          name: 'UnsafeBase',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-05',
+      [
+        "class Base extends NamedError('Base')<{}> { readonly transient = false; }",
+        'class Child extends Base {}',
+        'airlock({ classify, retryOnError: (error) => error instanceof Child });',
+      ],
+      [
+        {
+          marker: 'instanceof Child',
+          offset: 'instanceof '.length,
+          messageId: 'retryNotTransient',
+          name: 'Child',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-06',
+      [
+        "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+        "class Busy extends NamedError('Busy')<{}> { readonly transient = true; }",
+        "class Base extends NamedError('Base')<{}> { readonly transient = true; }",
+        'class Child extends Base { readonly transient = false; }',
+        "airlock({ classify, retryOnError: 'Fatal' });",
+        "airlock({ classify, retryOnError: ['Busy', 'Fatal'] as const });",
+        "airlock({ classify, retryOnError: ['Base'] });",
+      ],
+      [
+        {
+          marker: "retryOnError: 'Fatal'",
+          offset: 'retryOnError: '.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+        {
+          marker: "['Busy', 'Fatal']",
+          offset: "['Busy', ".length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+        {
+          marker: "retryOnError: ['Base']",
+          offset: 'retryOnError: ['.length,
+          messageId: 'retryNotTransient',
+          name: 'Child',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-07',
+      [
+        "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+        "airlock({ classify, retryOnError: (error) => error.name === 'Fatal' || 'Fatal' == error._tag });",
+      ],
+      [
+        {
+          marker: "error.name === 'Fatal'",
+          offset: 'error.name === '.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+        {
+          marker: "|| 'Fatal' == error._tag",
+          offset: '|| '.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-10',
+      [
+        "class DeadlockDetected extends NamedError('DeadlockDetected')<{}> { readonly transient = true; }",
+        "class Serialization extends NamedError('Serialization')<{}> { readonly transient = false; }",
+        "airlock({ classify, retryOnError: ['DeadlockDetected'] })(() => db.query('update t'));",
+        "airlock({ classify, retryOnError: (error) => error instanceof Serialization })(() => db.query('select 1'));",
+      ],
+      [
+        {
+          marker: "retryOnError: ['DeadlockDetected']",
+          offset: 'retryOnError: ['.length,
+          messageId: 'retryDeadlock',
+          name: 'DeadlockDetected',
+        },
+        {
+          marker: 'instanceof Serialization',
+          offset: 'instanceof '.length,
+          messageId: 'retryDeadlock',
+          name: 'Serialization',
+        },
+      ],
+    ),
+    invalid(
+      'NUT-13',
+      [
+        "class Fatal extends NamedError('Fatal')<{}> { readonly transient = false; }",
+        "gate({ classify, retryOnError: ['Fatal'] });",
+        "be.airlock({ classify, retryOnError: ['Fatal'] });",
+      ],
+      [
+        {
+          marker: "gate({ classify, retryOnError: ['Fatal'] })",
+          offset: 'gate({ classify, retryOnError: ['.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+        {
+          marker: "be.airlock({ classify, retryOnError: ['Fatal'] })",
+          offset: 'be.airlock({ classify, retryOnError: ['.length,
+          messageId: 'retryNotTransient',
+          name: 'Fatal',
+        },
+      ],
+      "import { airlock as gate, NamedError } from '@better-effect/core';\nimport * as be from '@better-effect/core';",
+    ),
+  ],
+};
 
-const err = (name: string): string => `class ${name} extends Error {}`;
-const flagged = (name: string, member = 'readonly transient = true as const'): string =>
-  `class ${name} extends Error { ${member} }`;
-const list = (entries: string, extra = ''): string =>
-  `export const pg = airlock({ classify${extra}, transient: [${entries}] })`;
-const stmt = (entries: string, wrapped: string): string =>
-  `export const run = (db) => airlock({ classify, transient: [${entries}] })(() => ${wrapped})`;
-
-const valid: ValidCase[] = [
-  valid1('a listed class with the flag is valid', [
-    'class ConnectionLost extends Error {',
-    '  readonly transient = true as const',
-    '}',
-    list('ConnectionLost'),
-  ]),
-  valid1('the flag may be written without as const or as a static member', [
-    flagged('A', 'readonly transient = true'),
-    flagged('B', 'static transient = true'),
-    list('A, B'),
-  ]),
-  valid1('the flag is inherited through a base class of the same file', [
-    flagged('Base'),
-    'class Child extends Base {}',
-    list('Child'),
-  ]),
-  valid1(
-    'a class that extends an imported base may inherit the flag',
-    ['class Reset extends NetworkError {}', list('Reset')],
-    [...HEAD, "import { NetworkError } from './errors.ts';"],
-  ),
-  valid1(
-    'an imported class is silent',
-    [list('ConnectionLost')],
-    [...HEAD, "import { ConnectionLost } from './errors.ts';"],
-  ),
-  valid1('a member access or a same-file binding that is not a class is silent', [
-    'const made = makeError()',
-    list('errors.Timeout, made'),
-  ]),
-  valid1('a deadlock class on a transaction-level airlock is valid', [
-    flagged('DeadlockDetected'),
-    stmt('DeadlockDetected', 'db.transaction(work)'),
-  ]),
-  valid1(
-    'a deadlock class on an airlock that is not invoked at once is valid',
-    [list('DeadlockDetected')],
-    [...HEAD, "import { DeadlockDetected } from './errors.ts';"],
-  ),
-  valid1('retry false switches the check off', [err('Boom'), list('Boom', ', retry: false')]),
-  valid1('an empty list and an airlock without the property are valid', [
-    'export const a = airlock({ classify, transient: [] })',
-    'export const b = airlock({ classify })',
-  ]),
-  valid1('an object that is not an airlock argument is valid', [
-    err('A'),
-    'export const settings = defineSettings({ transient: [A] })',
-  ]),
-  valid1(
-    'an airlock from another library is valid',
-    [err('A'), 'export const x = airlock({ classify, transient: [A] })'],
-    ["import { airlock } from 'some-other-lib';"],
-  ),
-];
-
-const one = (
-  name: string,
-  body: readonly string[],
-  target: string,
-  head?: readonly string[],
-): InvalidCase => invalid1(name, body, [entry(body, target)], head);
-
-const commentBody = [
-  err('ConnectionLost'),
-  'export const pg = airlock({',
-  '  classify,',
-  '  transient: [',
-  '    ConnectionLost, // safe: read-only',
-  '  ],',
-  '})',
-];
-const onlyBody = [
-  flagged('Throttled'),
-  err('Boom'),
-  flagged('Busy'),
-  list('Throttled, Boom, Busy'),
-];
-const spreadBody = [list('...common')];
-const notLiteralBody = ['export const pg = airlock({ classify, transient: retryable })'];
-const shorthandBody = ['export const pg = airlock({ classify, transient })'];
-
-const invalid: InvalidCase[] = [
-  one(
-    'a listed class without the flag is reported',
-    [err('ConnectionLost'), list('ConnectionLost')],
-    'ConnectionLost',
-  ),
-  one(
-    'a flag whose value is not true is reported',
-    [flagged('ConnectionLost', 'readonly transient = false'), list('ConnectionLost')],
-    'ConnectionLost',
-  ),
-  one('only the unflagged entries are reported', onlyBody, 'Boom'),
-  one(
-    'a base class of the same file without the flag does not help',
-    [err('Base'), 'class Child extends Base {}', list('Child')],
-    'Child',
-  ),
-  one(
-    'a const bound to a class expression is checked like a class',
-    ['const Reset = class extends Error {}', list('Reset')],
-    'Reset',
-  ),
-  one(
-    'a justification comment no longer silences an unflagged class',
-    commentBody,
-    'ConnectionLost',
-  ),
-  one(
-    'a deadlock class on a statement-level airlock is reported',
-    [flagged('DeadlockDetected'), stmt('DeadlockDetected', "db.query('update t set a = 1')")],
-    'DeadlockDetected',
-  ),
-  one(
-    'a serialization failure on a statement-level airlock is reported, whatever its case',
-    [stmt('SerializationFailure', "db.query('select 1')")],
-    'SerializationFailure',
-    [...HEAD, "import { SerializationFailure } from './errors.ts';"],
-  ),
-  one(
-    'an entry that is both unflagged and a deadlock is reported once',
-    [err('DeadlockDetected'), stmt('DeadlockDetected', "db.query('x')")],
-    'DeadlockDetected',
-  ),
-  invalid1('a transient value that is not an array literal', notLiteralBody, [
-    entry(notLiteralBody, 'retryable', 'transientNotLiteral'),
-  ]),
-  invalid1('a shorthand transient property is not a literal list', shorthandBody, [
-    ['transientNotLiteral', 1, shorthandBody.join('').indexOf('transient }') + 1],
-  ]),
-  invalid1('a spread element inside the list is not a literal entry', spreadBody, [
-    ['transientNotLiteral', 1, (spreadBody[0] as string).indexOf('...common') + 1],
-  ]),
-  one(
-    'as const around a literal list is looked through',
-    [err('A'), 'export const pg = airlock({ classify, transient: [A] as const })'],
-    'A',
-  ),
-  one(
-    'an airlock imported under an alias is followed',
-    [err('A'), 'export const x = gate({ classify, transient: [A] })'],
-    'A',
-    ["import { airlock as gate } from '@better-effect/core';"],
-  ),
-  one(
-    'identical results on all hosts, no type information, idempotent',
-    [err('A'), list('A')],
-    'A',
-  ),
-];
-
-runRuleCases(
-  'no-unsafe-transient',
-  noUnsafeTransientRule,
-  { valid, invalid },
-  { hosts: ['eslint', 'oxlint'] },
-);
+runRuleCases('no-unsafe-transient', noUnsafeTransientRule, cases, { hosts: ['eslint', 'oxlint'] });
 
 describe('no-unsafe-transient options', () => {
-  it('[no-unsafe-transient] the rule takes no options', () => {
+  it('[NUT-15] [regression] the rule takes no options @D-169', () => {
     expect(acceptsOptions('no-unsafe-transient', noUnsafeTransientRule, [])).toBe(true);
     expect(
       acceptsOptions('no-unsafe-transient', noUnsafeTransientRule, [{ marker: 'safe:' }]),

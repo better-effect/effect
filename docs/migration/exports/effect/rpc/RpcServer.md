@@ -97,12 +97,12 @@ import { WebSocketServer } from 'ws';
 import { opHandler } from './airlocks/orpc-server.ts'; // assumed name, Q-C21-01
 import { contract } from './contract.ts';
 import { getUser } from './users.ts';
-import { getDeps } from './wire.ts';
+import { app as wired } from './wire.ts';
 
 const os = implement(contract);
 export const router = os.router({
   users: {
-    get: os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: getDeps, failures: { UserNotFound: 'NOT_FOUND' } })),
+    get: os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(wired)), failures: { UserNotFound: 'NOT_FOUND' } })),
   },
 });
 

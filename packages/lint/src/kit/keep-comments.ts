@@ -1,5 +1,5 @@
 import type { Context, Diagnostic, Fix, FixFn, Rule, SourceCode } from '@oxlint/plugins';
-import { isNode, isRecord, rangeOf } from './ast.ts';
+import { asRecord, isNode, isRecord, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 import { commentsIn } from './replacement-comments.ts';
 import type { ReadComments } from './replacement-comments.ts';
@@ -63,7 +63,7 @@ interface Replaced {
 
 function fileOf(source: SourceCode): File {
   const remarks = source.getAllComments().map((comment): Remark => {
-    const span = rangeOf(comment as unknown as NodeRecord);
+    const span = rangeOf(asRecord(comment));
     return { span, value: comment.value, line: comment.type !== 'Block' };
   });
   return { source, text: source.text, remarks };
@@ -73,8 +73,8 @@ const isWithin = (offset: number, [start, end]: Span): boolean => start < offset
 
 const covers = ([start, end]: Span, [from, to]: Span): boolean => start <= from && to <= end;
 
-const byRange = (left: Fix, right: Fix): number =>
-  left.range[0] - right.range[0] || left.range[1] - right.range[1];
+const byRange = ({ range: [from, to] }: Fix, { range: [start, end] }: Fix): number =>
+  from === start ? to - end : from - start;
 
 const spelling = (file: File, { span }: Remark): string => file.text.slice(...span);
 
@@ -376,16 +376,23 @@ function keptDiagnostic(host: Context, diagnostic: Diagnostic): Diagnostic {
   };
 }
 
+const isReportingContext = (value: unknown): value is Context =>
+  isRecord(value) && typeof value['report'] === 'function';
+
 function reportingThrough(host: Context): Context {
   const report = (diagnostic: Diagnostic): void => {
     host.report(keptDiagnostic(host, diagnostic));
   };
-  return new Proxy({} as Context, {
-    get: (_empty, key): unknown => (key === 'report' ? report : Reflect.get(host, key, host)),
-  });
+  const view: unknown = new Proxy(
+    {},
+    { get: (_empty, key): unknown => (key === 'report' ? report : Reflect.get(host, key, host)) },
+  );
+  return isReportingContext(view) ? view : host;
 }
 
 export function keepingComments(rule: Rule): Rule {
   if (!('createOnce' in rule)) return rule;
-  return { ...rule, createOnce: (context) => rule.createOnce(reportingThrough(context)) };
+  const kept: Rule = { ...rule, createOnce: (host) => rule.createOnce(reportingThrough(host)) };
+  Reflect.deleteProperty(kept, 'create');
+  return kept;
 }

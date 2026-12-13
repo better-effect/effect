@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/core';
 import type { Ports } from '../ports.ts';
 import { tscCommand } from '../repair.ts';
 import { MAX_RERUNS, series } from './stats.ts';
@@ -5,32 +6,25 @@ import type { Series } from './stats.ts';
 import { BenchError } from './types.ts';
 import type { Worktree } from './types.ts';
 
-/** The fields of one `tsc --extendedDiagnostics` run that the harness keeps. */
 export interface TypecheckStats {
   readonly files: number;
   readonly types: number;
   readonly instantiations: number;
   readonly memoryKb: number;
-  /** `Check time`, in milliseconds. */
-  readonly checkTimeMs: number;
-  /** `Total time`, in milliseconds. */
-  readonly totalTimeMs: number;
+  readonly checkTime: number;
+  readonly totalTime: number;
 }
 
-/** The measured series of one side. */
 export interface TypecheckSeries {
   readonly checkTime: Series;
   readonly totalTime: Series;
-  /** Median over the final round. */
   readonly memoryKb: number;
   readonly types: number;
   readonly instantiations: number;
   readonly files: number;
-  /** True when tsc exited non-zero (timings are still reported). */
   readonly typeErrors: boolean;
 }
 
-/** Tsconfig used on both sides, relative to the worktree. */
 const TSCONFIG = 'tsconfig.json';
 
 function numberAfter(text: string, label: string, suffix: string): number | undefined {
@@ -39,7 +33,6 @@ function numberAfter(text: string, label: string, suffix: string): number | unde
   return value === undefined ? undefined : Number(value.replaceAll(',', ''));
 }
 
-/** Reads the block printed by `--extendedDiagnostics`; a text without it throws a `BenchError` coded `typecheck/no-diagnostics` (exit 7). */
 export function parseExtendedDiagnostics(text: string): TypecheckStats {
   const files = numberAfter(text, 'Files', '');
   const types = numberAfter(text, 'Types', '');
@@ -55,10 +48,12 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     check === undefined ||
     total === undefined
   ) {
-    throw new BenchError(
-      'typecheck/no-diagnostics',
-      7,
-      'the compiler output has no --extendedDiagnostics block',
+    return panic(
+      new BenchError(
+        'typecheck/no-diagnostics',
+        7,
+        'the compiler output has no --extendedDiagnostics block',
+      ),
     );
   }
   return {
@@ -66,8 +61,8 @@ export function parseExtendedDiagnostics(text: string): TypecheckStats {
     types,
     instantiations,
     memoryKb,
-    checkTimeMs: Math.round(check * 1000),
-    totalTimeMs: Math.round(total * 1000),
+    checkTime: Math.round(check * 1000),
+    totalTime: Math.round(total * 1000),
   };
 }
 
@@ -77,7 +72,7 @@ interface Round {
 }
 
 async function runRound(side: Worktree, runs: number, ports: Ports): Promise<Round> {
-  const { command, args } = tscCommand(side.path);
+  const { command, args } = await tscCommand(side.path);
   const stats: TypecheckStats[] = [];
   let typeErrors = false;
   for (let index = 0; index < runs; index += 1) {
@@ -96,7 +91,6 @@ function medianOf(values: readonly number[]): number {
   return series(values, '').median;
 }
 
-/** Runs `tsc --noEmit --extendedDiagnostics -p <tsconfig>` `runs` times in `side`; a noisy round is measured again up to twice. */
 export async function measureTypecheck(
   side: Worktree,
   runs: number,
@@ -104,13 +98,13 @@ export async function measureTypecheck(
 ): Promise<TypecheckSeries> {
   let round = await runRound(side, runs, ports);
   let check = series(
-    round.stats.map((entry) => entry.checkTimeMs),
+    round.stats.map((entry) => entry.checkTime),
     'ms',
   );
   for (let rerun = 0; rerun < MAX_RERUNS && check.noisy; rerun += 1) {
     round = await runRound(side, runs, ports);
     check = series(
-      round.stats.map((entry) => entry.checkTimeMs),
+      round.stats.map((entry) => entry.checkTime),
       'ms',
     );
   }
@@ -118,7 +112,7 @@ export async function measureTypecheck(
   return {
     checkTime: check,
     totalTime: series(
-      round.stats.map((entry) => entry.totalTimeMs),
+      round.stats.map((entry) => entry.totalTime),
       'ms',
     ),
     memoryKb: pick((entry) => entry.memoryKb),

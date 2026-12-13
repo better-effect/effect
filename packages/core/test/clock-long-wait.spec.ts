@@ -50,12 +50,12 @@ function sleeping(ms: number): Op<string> {
 
 interface Waiting {
   readonly target: Op<never>;
-  isAborted(): boolean;
+  isAborted: () => boolean;
 }
 
 function waitingForAbort(): Waiting {
   let seen: AbortSignal | undefined;
-  const target = op('long-wait-abort')<never>((ctx) => {
+  const target = op('long-wait-abort')<never>(async (ctx) => {
     seen = ctx.signal;
     return untilAborted(ctx.signal);
   });
@@ -73,10 +73,10 @@ describe('core/clock-long-wait', () => {
   it('[LW-01] a wait one millisecond above the limit takes two timers', async () => {
     const host = useHost();
     const sleep = await started(sleeping(LIMIT + 1));
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 1]);
+    expect(host.delays()).toStrictEqual([LIMIT, 1]);
     await host.fireOnTime();
     expect(await sleep.pending).toMatchObject(WOKE);
     expect(host.live()).toBe(0);
@@ -85,12 +85,12 @@ describe('core/clock-long-wait', () => {
   it('[LW-02] the parts of a long wait run one after the other', async () => {
     const host = useHost();
     const sleep = await started(sleeping(2 * LIMIT + 5));
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
-    expect(host.delays()).toEqual([LIMIT, LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT]);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
-    expect(host.delays()).toEqual([LIMIT, LIMIT, 5]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT, 5]);
     expect(host.live()).toBe(1);
     await host.fireOnTime();
     expect(await sleep.pending).toMatchObject(WOKE);
@@ -98,7 +98,7 @@ describe('core/clock-long-wait', () => {
     const before = host.timers.length;
     const fraction = await started(sleeping(LIMIT + 0.5));
     await host.fireOnTime();
-    expect(host.delays().slice(before)).toEqual([LIMIT, 1]);
+    expect(host.delays().slice(before)).toStrictEqual([LIMIT, 1]);
     await host.fireOnTime();
     expect(await fraction.pending).toMatchObject(WOKE);
   });
@@ -106,7 +106,7 @@ describe('core/clock-long-wait', () => {
   it('[LW-03] [regression] a wait of exactly the limit takes one timer', async () => {
     const host = useHost();
     const sleep = await started(sleeping(LIMIT));
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     expect(await sleep.pending).toMatchObject(WOKE);
     expect(host.timers).toHaveLength(1);
@@ -116,7 +116,7 @@ describe('core/clock-long-wait', () => {
     it(`[LW-04] [regression] a wait of ${String(ms)} reaches the host as given`, async () => {
       const host = useHost();
       const sleep = await started(sleeping(ms));
-      expect(host.delays()).toEqual([ms]);
+      expect(host.delays()).toStrictEqual([ms]);
       await host.fireOnTime();
       expect(await sleep.pending).toMatchObject(WOKE);
       expect(host.timers).toHaveLength(1);
@@ -135,7 +135,7 @@ describe('core/clock-long-wait', () => {
         expect(abortListenerCount(controller.signal)).toBe(listening);
       }
       expect(sleep.isDone()).toBe(false);
-      expect(host.delays()).toEqual([LIMIT, LIMIT, LIMIT, LIMIT]);
+      expect(host.delays()).toStrictEqual([LIMIT, LIMIT, LIMIT, LIMIT]);
       controller.abort('halt');
       await drain();
       expect(await sleep.pending).toMatchObject({ kind: 'aborted', reason: 'halt' });
@@ -154,7 +154,7 @@ describe('core/clock-long-wait', () => {
     await host.fireOnTime();
     expect(abortListenerCount(controller.signal)).toBe(listening);
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT]);
     controller.abort('halt');
     await drain();
     expect(await sleep.pending).toMatchObject({ kind: 'aborted', reason: 'halt' });
@@ -167,7 +167,7 @@ describe('core/clock-long-wait', () => {
     const host = useHost();
     const controller = abortController();
     controller.abort('halt');
-    const refused = op('long-wait-refused')((ctx) =>
+    const refused = op('long-wait-refused')(async (ctx) =>
       rejectionOf(ctx.sleep(LIMIT + 1, { signal: controller.signal })),
     );
     const sleep = await started(refused);
@@ -180,11 +180,11 @@ describe('core/clock-long-wait', () => {
     const host = useHost();
     const waiting = waitingForAbort();
     const deadline = await started(timeout(waiting.target, LIMIT + 10));
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
     await host.fireOnTime();
     expect(waiting.isAborted()).toBe(false);
     expect(deadline.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 10]);
+    expect(host.delays()).toStrictEqual([LIMIT, 10]);
     await host.fireOnTime();
     expect(waiting.isAborted()).toBe(true);
     expectTimeout(await deadline.pending);
@@ -196,7 +196,7 @@ describe('core/clock-long-wait', () => {
     await host.fireAt(LIMIT + LATE);
     expect(sleep.isDone()).toBe(true);
     expect(await sleep.pending).toMatchObject(WOKE);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
   });
 
   it('[LW-09] a late timer orders only what is left', async () => {
@@ -204,7 +204,7 @@ describe('core/clock-long-wait', () => {
     const sleep = await started(sleeping(2 * LIMIT));
     await host.fireAt(LIMIT + 100);
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, LIMIT - 100]);
+    expect(host.delays()).toStrictEqual([LIMIT, LIMIT - 100]);
     await host.fireOnTime();
     expect(await sleep.pending).toMatchObject(WOKE);
   });
@@ -215,7 +215,7 @@ describe('core/clock-long-wait', () => {
     await host.fireAt(LIMIT + LATE);
     expect(deadline.isDone()).toBe(true);
     expectTimeout(await deadline.pending);
-    expect(host.delays()).toEqual([LIMIT]);
+    expect(host.delays()).toStrictEqual([LIMIT]);
   });
 
   it('[LW-10] an early timer does not end the wait early', async () => {
@@ -223,7 +223,7 @@ describe('core/clock-long-wait', () => {
     const sleep = await started(sleeping(LIMIT + 1));
     await host.fireAt(LIMIT - 0.5);
     expect(sleep.isDone()).toBe(false);
-    expect(host.delays()).toEqual([LIMIT, 2]);
+    expect(host.delays()).toStrictEqual([LIMIT, 2]);
     await host.fireOnTime();
     expect(await sleep.pending).toMatchObject(WOKE);
   });

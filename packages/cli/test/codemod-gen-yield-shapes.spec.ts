@@ -6,6 +6,7 @@ import {
   makeProject,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 
 afterAll(cleanupProjects);
@@ -41,26 +42,38 @@ async function convert(source: string): Promise<{ errors: readonly unknown[]; te
 }
 
 describe('codemod generator yield shapes', () => {
-  it('[T-1313] one Effect.fn body with all four yield shapes is converted in one run', async () => {
-    const { errors, text } = await convert(ROUTER);
-    expect(errors).toEqual([]);
-    expect(text).not.toContain('yield*');
-    expect(text).not.toContain('function*');
-    expect(text).toContain('select(await use(deps.discovery.activeItems), limit)');
-    expect(text).toContain('(deps.routerConfig).budgetMs - (now())');
-    expect(text).toContain('return fail(new Expired({ budget }))');
-  });
+  it(
+    '[T-1313] one Effect.fn body with all four yield shapes is converted in one run',
+    async () => {
+      const { errors, text } = await convert(ROUTER);
+      expect(errors).toStrictEqual([]);
+      expect(text).not.toContain('yield*');
+      expect(text).not.toContain('function*');
+      expect(text).toContain('select(await use(deps.discovery.activeItems), limit)');
+      expect(text).toContain('(deps.routerConfig).budgetMs - (now())');
+      expect(text).toContain('return fail(new Expired({ budget }))');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1313] a failure written as a call argument is not converted and the generator stays', async () => {
-    const { errors, text } = await convert(CALLED_FAILURE);
-    expect(errors).toEqual([]);
-    expect(text).toContain('foo(yield* new Expired())');
-    expect(text).toContain('function*');
-  });
+  it(
+    '[T-1313] a failure written as a call argument is not converted and the generator stays',
+    async () => {
+      const { errors, text } = await convert(CALLED_FAILURE);
+      expect(errors).toStrictEqual([]);
+      expect(text).toContain('foo(yield* new Expired())');
+      expect(text).toContain('function*');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1313] a file with no generator is left alone (exceptional)', async () => {
-    const { errors, text } = await convert(PLAIN);
-    expect(errors).toEqual([]);
-    expect(text).toBe(PLAIN);
-  });
+  it(
+    '[T-1313] a file with no generator is left alone (exceptional)',
+    async () => {
+      const { errors, text } = await convert(PLAIN);
+      expect(errors).toStrictEqual([]);
+      expect(text).toBe(PLAIN);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

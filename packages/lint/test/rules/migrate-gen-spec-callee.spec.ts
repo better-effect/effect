@@ -14,14 +14,12 @@ const q = (name: string): string => `ReturnType<typeof ${name}>`;
 const derived = (name: string): string =>
   `<{ errors: ErrorOf<${q(name)}>; deps: Deps<${q(name)}> }>`;
 
-/** A handler generator that reads `callee(body)` and returns the result. */
 const handler = (callee: string): string[] => [
   'export const handleFeedbackPost = Effect.gen(function* () {',
   `  const feedback = yield* ${callee}(body);`,
   '  return feedback;',
   '});',
 ];
-/** The same handler rewritten to an op with the given spec text. */
 const migrated = (callee: string, spec: string): string[] => [
   `export const handleFeedbackPost = op${spec}('handleFeedbackPost')(async ({ use }) => {`,
   `  const feedback = await use(${callee}(body));`,

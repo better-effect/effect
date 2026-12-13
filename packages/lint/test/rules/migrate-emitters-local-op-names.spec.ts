@@ -5,7 +5,6 @@ import { migrateConcurrencyRule } from '../../src/rules/migrate-concurrency.ts';
 import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling.ts';
 import { migrateResourcesRule } from '../../src/rules/migrate-resources.ts';
 
-// Imports are not edited by the rules (D-YE-06): the header is identical in code and output.
 const HEADER = "import { Cause, Effect, Fiber } from 'effect';\n";
 const withHeader = (code: string): string => `${HEADER}${code}`;
 const lines = (...rows: string[]): string => rows.join('\n');
@@ -33,7 +32,7 @@ const errorHandling: InvalidCase[] = [
         '  const o = await step(settle(write));',
         "  if (o.kind === 'ok') return o.value;",
         "  if (o.kind === 'aborted') throw o.reason;",
-        "  const error = o.kind === 'defect' ? o.defect : o.error;",
+        '  const error = causeOf(o);',
         '  return stop(new SeedFailed({ cause: error }));',
         '});',
       ),
@@ -61,7 +60,7 @@ const errorHandling: InvalidCase[] = [
         '    const o = await use2(settle(write));',
         "    if (o.kind === 'ok') return o.value;",
         "    if (o.kind === 'aborted') throw o.reason;",
-        "    return describe(o.kind === 'defect' ? o.defect : o.error);",
+        '    return describe(causeOf(o));',
         '  }));',
         '});',
       ),
@@ -84,7 +83,7 @@ const errorHandling: InvalidCase[] = [
         `  return await step(${SEED_SPEC}('sample_L3')(async ({ use, fail }) => {`,
         '    const o = await use(settle(write));',
         "    if (o.kind === 'ok') return o.value;",
-        "    return fail(new SeedFailed({ cause: (o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error) }));",
+        '    return fail(new SeedFailed({ cause: causeOf(o) }));',
         '  }));',
         '});',
       ),
@@ -107,7 +106,7 @@ const errorHandling: InvalidCase[] = [
         "  return await ctx.use(op('sample_L3')(async ({ use }) => {",
         '    const o = await use(settle(write));',
         "    if (o.kind === 'ok') return o.value;",
-        "    return describe(o.kind === 'aborted' ? o.reason : o.kind === 'defect' ? o.defect : o.error);",
+        '    return describe(causeOf(o));',
         '  }));',
         '});',
       ),

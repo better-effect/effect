@@ -448,7 +448,7 @@ Package fate: see package summary (`workflow/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `layerHttpApi` | const | `out-of-scope` | `const os = implement(orderApi); export const router = os.router({ run: os.run.handler(opHandler(({ input }) => runOrder(input), { deps: getDeps, failures: { OrderRejected: 'CONFLICT' } })), start: os.start.handler(opHandler(({ input }) => startOrder(input), { deps: getDeps })) })` | `startOrder` is an op: `airlock({ classify: (cause) => new WorkflowUnavailable({ cause }) })(() => deps.temporal.workflow.start(order, { taskQueue: 'main', workflowId: 'order/' + input.orderId, args: [input] }))`. Without the recipe helper: `os.start.handler(async ({ input }) => unwrap(await run(startOrder(input), deps)))`; recipe: airlocks/workflow.ts (not in recipes-plan §2; name open) (Q-P3-18 open: disposition word) |
+| `layerHttpApi` | const | `out-of-scope` | `const os = implement(orderApi); export const router = os.router({ run: os.run.handler(opHandler(({ input }) => runOrder(input), { deps: async () => unwrap(await run(app)), failures: { OrderRejected: 'CONFLICT' } })), start: os.start.handler(opHandler(({ input }) => startOrder(input), { deps: async () => unwrap(await run(app)) })) })` | `startOrder` is an op: `airlock({ classify: (cause) => new WorkflowUnavailable({ cause }) })(() => deps.temporal.workflow.start(order, { taskQueue: 'main', workflowId: 'order/' + input.orderId, args: [input] }))`. Without the recipe helper: `os.start.handler(async ({ input }) => unwrap(await run(startOrder(input), deps)))`; recipe: airlocks/workflow.ts (not in recipes-plan §2; name open) (Q-P3-18 open: disposition word) |
 | `layerRpcHandlers` | const | `out-of-scope` | `new RPCHandler(router)` from `@orpc/server/fetch` over the same `router` | One router, two transports; the optional tag prefix upstream is a key in the contract object here; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `RpcHandlers` | type | `not-needed` | `typeof router` | A union of handler service types; no handler services (CC-08) |
 
@@ -460,7 +460,7 @@ Package fate: see package summary (`workflow/index`)
 
 **Through a recipe** (`out-of-scope`, recipe (Q-P3-18), 2)
 
-- `WorkflowProxyServer.layerHttpApi` → `const os = implement(orderApi); export const router = os.router({ run: os.run.handler(opHandler(({ input }) => runOrder(input), { deps: getDeps, failures: { OrderRejected: 'CONFLICT' } })), start: os.start.handler(opHandler(({ input }) => startOrder(input), { deps: getDeps })) })`
+- `WorkflowProxyServer.layerHttpApi` → `const os = implement(orderApi); export const router = os.router({ run: os.run.handler(opHandler(({ input }) => runOrder(input), { deps: async () => unwrap(await run(app)), failures: { OrderRejected: 'CONFLICT' } })), start: os.start.handler(opHandler(({ input }) => startOrder(input), { deps: async () => unwrap(await run(app)) })) })`
 - `WorkflowProxyServer.layerRpcHandlers` → `new RPCHandler(router)` from `@orpc/server/fetch` over the same `router`
 
 ## Use these instead
