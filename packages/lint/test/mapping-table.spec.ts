@@ -89,6 +89,7 @@ const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
   'migrate-resources',
   'migrate-logging',
   'migrate-schema',
+  'migrate-cli',
 ]);
 
 const WAVE_A_CORE_NAMES: readonly string[] = [
@@ -117,7 +118,7 @@ const WAVE_A_CORE_NAMES: readonly string[] = [
   'timeout',
 ];
 
-const WAVE_B_CORE_NAMES: readonly string[] = ['causeOf', 'idempotent', 'panic', 'scope'];
+const WAVE_B_CORE_NAMES: readonly string[] = ['causeOf', 'idempotent', 'panic', 'runMain', 'scope'];
 
 const FIX_KINDS: ReadonlySet<string> = new Set(['auto', 'suggest', 'manual']);
 const CONTEXT_MEMBERS: ReadonlySet<string> = new Set([

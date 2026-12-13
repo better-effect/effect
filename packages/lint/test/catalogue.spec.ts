@@ -110,6 +110,7 @@ describe('catalogue rows', () => {
       'migrate-resources',
       'migrate-logging',
       'migrate-schema',
+      'migrate-cli',
       'migrate-imports',
       'migrate-pipe',
     ]) {

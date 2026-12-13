@@ -1,0 +1,248 @@
+import { runRuleCases } from '../harness.ts';
+import type { InvalidCase, ValidCase } from '../harness.ts';
+import { report, reportAt } from '../support/cases.ts';
+import { migrateCliRule } from '../../src/rules/migrate-cli.ts';
+
+const FILENAME = 'src/sample.ts';
+const CLI_IMPORT = "import { Argument, Command, Flag } from 'effect/cli';";
+const FLAG_IMPORT = "import { Command, Flag } from 'effect/cli';";
+const CITTY_IMPORT = "import { defineCommand } from 'citty';";
+
+const lines = (...rows: string[]): string => rows.join('\n');
+
+const valid: ValidCase[] = [
+  {
+    name: '[migrate-cli][MC-01] a string flag with no command around it is left to migrate-imports',
+    code: lines("import { Flag } from 'effect/cli';", "const token = Flag.String('token');"),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-01] a boolean flag with no command around it is left to migrate-imports',
+    code: lines("import { Flag } from 'effect/cli';", "const verbose = Flag.Boolean('verbose');"),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-01] a literals flag with no command around it is left to migrate-imports',
+    code: lines(
+      "import { Flag } from 'effect/cli';",
+      "const mode = Flag.Literals('mode', ['fast', 'safe']);",
+    ),
+    filename: FILENAME,
+  },
+  {
+    name: '[migrate-cli][MC-01] a string argument with no command around it is left to migrate-imports',
+    code: lines(
+      "import { Argument } from 'effect/cli';",
+      "const target = Argument.String('target');",
+    ),
+    filename: FILENAME,
+  },
+];
+
+const invalid: InvalidCase[] = [
+  {
+    name: '[migrate-cli][MC-01][MC-07] a leaf command with literal, boolean and positional flag consts is hoisted and written as defineCommand',
+    code: lines(
+      CLI_IMPORT,
+      "const env = Flag.Literals('env', ['staging', 'prod']);",
+      "const dryRun = Flag.Boolean('dry-run');",
+      "const target = Argument.String('target');",
+      "const deploy = Command.make('deploy', { env, dryRun, target }, ({ env, dryRun, target }) => { release(env, dryRun, target); });",
+    ),
+    filename: FILENAME,
+    errors: [reportAt('autoCliTree', 5, 16)],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      "const deployHandler = ({ env, dryRun, target }: { readonly env: 'staging' | 'prod'; readonly dryRun: boolean; readonly target: string }) => { release(env, dryRun, target); };",
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { env: { type: 'enum', options: ['staging', 'prod'], required: true }, 'dry-run': { type: 'boolean', default: false }, target: { type: 'positional', required: true } }, run: ({ args }) => runMain(deployHandler({ env: args.env, dryRun: args['dry-run'], target: args.target }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] a config key that differs from the flag const keeps the key in the handler call and the flag name in args',
+    code: lines(
+      FLAG_IMPORT,
+      "const environment = Flag.String('env');",
+      "const deploy = Command.make('deploy', { stage: environment }, ({ stage }) => { release(stage); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ stage }: { readonly stage: string }) => { release(stage); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { env: { type: 'string', required: true } }, run: ({ args }) => runMain(deployHandler({ stage: args.env }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] a handler parameter that already has a type keeps it',
+    code: lines(
+      FLAG_IMPORT,
+      "const verbose = Flag.Boolean('verbose');",
+      "const build = Command.make('build', { verbose }, ({ verbose }: Options) => { compile(verbose); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const buildHandler = ({ verbose }: Options) => { compile(verbose); };',
+      "const build = (deps: Deps<ReturnType<typeof buildHandler>>) => defineCommand({ meta: { name: 'build' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(buildHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] a handler given as an identifier is not hoisted and the deps type reads its type',
+    code: lines(
+      FLAG_IMPORT,
+      "const verbose = Flag.Boolean('verbose');",
+      "const build = Command.make('build', { verbose }, compile);",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      "const build = (deps: Deps<ReturnType<typeof compile>>) => defineCommand({ meta: { name: 'build' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(compile({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-01] a flag written inside the config is converted like a flag const, and a taken handler name gets a number',
+    code: lines(
+      FLAG_IMPORT,
+      'const deployHandler = 1;',
+      "const deploy = Command.make('deploy', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { ship(verbose); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = 1;',
+      'const deployHandler2 = ({ verbose }: { readonly verbose: boolean }) => { ship(verbose); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler2>>) => defineCommand({ meta: { name: 'deploy' }, args: { verbose: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler2({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-02] description, alias and literal default fields are written in a fixed order and a default drops required',
+    code: lines(
+      CLI_IMPORT,
+      "const token = Flag.String('token');",
+      "const note = Flag.String('note').pipe(Flag.withDescription('Free text'), Flag.withAlias('n'), Flag.withDefault('none'));",
+      "const color = Flag.withDefault(Flag.Boolean('color'), true);",
+      "const mode = Flag.Literals('mode', ['fast', 'safe']).pipe(Flag.withDefault('safe'));",
+      "const target = Argument.String('target').pipe(Argument.withDescription('Where to ship'));",
+      "const login = Command.make('login', { token, note, color, mode, target }, (config) => { auth(config); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      CLI_IMPORT,
+      CITTY_IMPORT,
+      "const loginHandler = (config: { readonly token: string; readonly note: string; readonly color: boolean; readonly mode: 'fast' | 'safe'; readonly target: string }) => { auth(config); };",
+      "const login = (deps: Deps<ReturnType<typeof loginHandler>>) => defineCommand({ meta: { name: 'login' }, args: { token: { type: 'string', required: true }, note: { type: 'string', default: 'none', description: 'Free text', alias: 'n' }, color: { type: 'boolean', default: true }, mode: { type: 'enum', options: ['fast', 'safe'], default: 'safe' }, target: { type: 'positional', required: true, description: 'Where to ship' } }, run: ({ args }) => runMain(loginHandler({ token: args.token, note: args.note, color: args.color, mode: args.mode, target: args.target }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-02] a data-first alias on a flag gives the alias field',
+    code: lines(
+      FLAG_IMPORT,
+      "const verbose = Flag.withAlias(Flag.Boolean('verbose'), 'v');",
+      "const build = Command.make('build', { verbose }, ({ verbose }) => { compile(verbose); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const buildHandler = ({ verbose }: { readonly verbose: boolean }) => { compile(verbose); };',
+      "const build = (deps: Deps<ReturnType<typeof buildHandler>>) => defineCommand({ meta: { name: 'build' }, args: { verbose: { type: 'boolean', default: false, alias: 'v' } }, run: ({ args }) => runMain(buildHandler({ verbose: args.verbose }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-03] a description and an alias given through pipe go to meta in that order',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); }).pipe(Command.withDescription('Ship the build'), Command.withAlias('d'));",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy', description: 'Ship the build', alias: 'd' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-03] a data-first description and alias go to meta',
+    code: lines(
+      FLAG_IMPORT,
+      "const rollback = Command.withAlias(Command.withDescription(Command.make('rollback', { dry: Flag.Boolean('dry') }, ({ dry }) => { undo(dry); }), 'Undo it'), 'r');",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const rollbackHandler = ({ dry }: { readonly dry: boolean }) => { undo(dry); };',
+      "const rollback = (deps: Deps<ReturnType<typeof rollbackHandler>>) => defineCommand({ meta: { name: 'rollback', description: 'Undo it', alias: 'r' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(rollbackHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-04] a root with subcommands takes its deps from its children and keys them by the child name',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); });",
+      "const rollback = Command.make('db-migrate', { dry: Flag.Boolean('dry') }, ({ dry }) => { undo(dry); });",
+      "const app = Command.make('app').pipe(Command.withSubcommands([deploy, rollback]));",
+    ),
+    filename: FILENAME,
+    errors: [reportAt('autoCliTree', 2, 16)],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+      'const rollbackHandler = ({ dry }: { readonly dry: boolean }) => { undo(dry); };',
+      "const rollback = (deps: Deps<ReturnType<typeof rollbackHandler>>) => defineCommand({ meta: { name: 'db-migrate' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(rollbackHandler({ dry: args.dry }), { deps }) });",
+      "const app = (deps: Parameters<typeof deploy>[0] & Parameters<typeof rollback>[0]) => defineCommand({ meta: { name: 'app' }, subCommands: { deploy: deploy(deps), 'db-migrate': rollback(deps) } });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-04] a root with its own handler adds its deps type first and gets a run field',
+    code: lines(
+      FLAG_IMPORT,
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { ship(dry); });",
+      "const app = Command.make('app', { quiet: Flag.Boolean('quiet') }, ({ quiet }) => { greet(quiet); }).pipe(Command.withSubcommands([deploy]));",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { ship(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+      'const appHandler = ({ quiet }: { readonly quiet: boolean }) => { greet(quiet); };',
+      "const app = (deps: Deps<ReturnType<typeof appHandler>> & Parameters<typeof deploy>[0]) => defineCommand({ meta: { name: 'app' }, args: { quiet: { type: 'boolean', default: false } }, subCommands: { deploy: deploy(deps) }, run: ({ args }) => runMain(appHandler({ quiet: args.quiet }), { deps }) });",
+    ),
+  },
+  {
+    name: '[migrate-cli][MC-07] the citty import goes after the last import declaration and is the only import added',
+    code: lines(
+      FLAG_IMPORT,
+      "import { release } from './release.ts';",
+      "const deploy = Command.make('deploy', { dry: Flag.Boolean('dry') }, ({ dry }) => { release(dry); });",
+    ),
+    filename: FILENAME,
+    errors: [report('autoCliTree')],
+    output: lines(
+      FLAG_IMPORT,
+      "import { release } from './release.ts';",
+      CITTY_IMPORT,
+      'const deployHandler = ({ dry }: { readonly dry: boolean }) => { release(dry); };',
+      "const deploy = (deps: Deps<ReturnType<typeof deployHandler>>) => defineCommand({ meta: { name: 'deploy' }, args: { dry: { type: 'boolean', default: false } }, run: ({ args }) => runMain(deployHandler({ dry: args.dry }), { deps }) });",
+    ),
+  },
+];
+
+runRuleCases('migrate-cli', migrateCliRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

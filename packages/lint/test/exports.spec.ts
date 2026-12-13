@@ -63,6 +63,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'loop-checks-signal': true,
   'max-wrapper-depth': true,
   'migrate-cache': true,
+  'migrate-cli': true,
   'migrate-combinators': true,
   'migrate-concurrency': true,
   'migrate-error-handling': true,

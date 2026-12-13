@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
+import { lookup } from '../src/mapping.ts';
+import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 import { presets } from '../src/presets.ts';
 import {
   FAILURE_NAME_IDS,
@@ -99,6 +101,29 @@ describe('catalogue H7 texts', () => {
       fix: 'Create it once at module level and read it in the op; if it needs a value of the op, build it in a `wire` factory by hand; see `#cache-memo`',
     });
     expect(row?.fix).toBe('fix');
+  });
+
+  it('[migrate-cli][MC-13] migrate-cli is a fix row of migrate-from-effect with two messages of one action each, a mapping row and two site keys', () => {
+    const row = rowOf('migrate-cli');
+    expect(row?.fix).toBe('fix');
+    expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
+      'autoCliTree',
+      'fallbackCliTree',
+    ]);
+    for (const message of Object.values(row?.messages ?? {})) {
+      expect(message.what.length).toBeGreaterThan(0);
+      expect(message.fix.length).toBeGreaterThan(0);
+    }
+    expect(presets['migrate-from-effect']['migrate-cli']).toBe('error');
+    expect(lookup('Command', 'make')).toMatchObject({
+      rule: 'migrate-cli',
+      fix: 'auto',
+      group: 'OS-07',
+      source: 'docs/conversion/C14-effect-cli-01.md',
+    });
+    const keys = new Map(Object.entries(MESSAGE_KEYS));
+    expect(keys.get('migrate-cli/autoCliTree')).toBe('Command.make');
+    expect(keys.get('migrate-cli/fallbackCliTree')).toBe('Command.make');
   });
 
   it('[SP-17][T-1177] migrate-schedule has the idempotent-mark message, its other ids stay', () => {

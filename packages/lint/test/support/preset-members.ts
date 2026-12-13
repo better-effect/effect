@@ -94,6 +94,7 @@ export const STRICT_EXTRA: readonly string[] = [
 
 export const MIGRATE_EXTRA: readonly string[] = [
   'migrate-cache',
+  'migrate-cli',
   'migrate-combinators',
   'migrate-concurrency',
   'migrate-error-handling',

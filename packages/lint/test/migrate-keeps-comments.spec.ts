@@ -42,6 +42,10 @@ const FIXTURES: readonly Fixture[] = [
     code: "import { Cache, Duration, Effect, Exit } from 'effect';\nCache.get(cache, 'active');",
   },
   {
+    rule: 'migrate-cli',
+    code: "import { Command, Flag } from 'effect/cli';\nconst app = Command.make('app', { verbose: Flag.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
+  },
+  {
     rule: 'migrate-combinators',
     code: "import { Effect } from 'effect';\nrun(Effect.succeed(1));",
   },
