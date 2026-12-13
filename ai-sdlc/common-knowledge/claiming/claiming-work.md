@@ -9,7 +9,7 @@
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
 - Post the claim marker only after the create of the claim succeeded. When you posted a claim marker and the create was refused, delete your marker with <action>tracker:delete-comment</action>. Do not edit it and post no <fact>tracker.markers:released</fact> marker: a released marker ends the claim of the agent that holds the ref. Then take the next line of the pick list.
 - The lease: <fact>limits:lease</fact>
-- A beat edits the one "claim" comment with <action>tracker:edit-comment</action>. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
+- A beat edits the one "claim" comment with <action>tracker:edit-comment</action>. It sets the new end of the lease, the step that you are in and your last pushed commit. The step is the name of the responsibility file that you work in, without `.md`, as the <fact>tracker.markers:claim</fact> marker says. A new claim names the first step that its route sends you to. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
 - Beat after each step of your work, and as <fact>limits:beat</fact> says.
 - Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.

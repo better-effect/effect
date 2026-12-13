@@ -25,6 +25,7 @@
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -F sub_issue_id="$(gh api repos/$R/issues/<new issue number> --jq .id)"` The value is the REST id of the new issue, not its number. It must go with `-F`: GitHub refuses a `-f` value with HTTP 422 "not of type integer".
 - `edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
+- `mark-pr-ready`: `gh pr ready <pr> -R $R` It turns a draft PR into a PR that is ready for review.
 - `edit-pr-body`: `gh pr edit <pr> -R $R --body-file <file>` Read the body first with `gh pr view <pr> -R $R --json body -q .body > <file>`. `gh pr edit` takes no `--jq`.
 - `list-new-traces`: `gh api --paginate "repos/$R/issues/comments?since=<UTC time>&per_page=100" --jq '.[] | select(.created_at > "<UTC time>" and (.body | startswith("TRACE"))) | "\(.html_url)\n\(.body)"'` It covers the comments of issues and of PRs. `since` filters on the time of the last edit, so the `created_at` filter is necessary.
 - `list-recent-markers`: `gh api "repos/$R/issues/comments?since=<UTC time>&per_page=100" --paginate --jq '.[] | select(.body|startswith("<MARKER WORD>")) | {issue: .issue_url, url: .html_url, created_at, body}'`
