@@ -14,6 +14,7 @@
 - Run the test-scope check. Keep its result for the PR body.
 - These checks belong to this step, also when the plan names no command for them. The knowledge files below give the commands. Do not go on to the hand-off until each one ran and passed. A RED READY without them leaves the work to red review, which returns it.
 - Mark a case that passes already as a regression case.
+- A change that the plan lists for RED can make existing cases fail on a stub, for example a test support file that switches its import to the stubbed module. Make the change at RED as planned. Those cases are expected failures: GREEN makes them pass. List them in the hand-off as "passed before, fails on the stub". Do not move the change to GREEN: GREEN cannot change a frozen test file. A RED run kept the old import and moved the switch to GREEN (#1158, 13 Dec).
 - Tests from an earlier RED READY: change them only where the plan changed them. With no change, the hand-off posts RED READY again with the next round and the same sha. No new commit is needed.
 
 </do>
