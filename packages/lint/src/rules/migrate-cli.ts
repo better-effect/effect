@@ -1,6 +1,11 @@
 import { notImplemented } from '@better-effect/kernel';
+import type { VisitorWithHooks } from '@oxlint/plugins';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
+
+function createVisitors(): VisitorWithHooks {
+  return notImplemented();
+}
 
 export const migrateCliRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -13,10 +18,6 @@ export const migrateCliRule: YagniRule = Object.freeze(
       messages: { autoCliTree: 'autoCliTree', fallbackCliTree: '{{use}}' },
     },
     defaultOptions: [],
-    createOnce: () => ({
-      'Program:exit'(): void {
-        return notImplemented();
-      },
-    }),
+    createOnce: createVisitors,
   }),
 );
