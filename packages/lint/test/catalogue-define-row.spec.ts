@@ -134,7 +134,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     expect(text).toMatch(/import \{ deepFreeze \} from '\.\/internal-settings\.ts'/);
     expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\.\/catalogue\.ts'/);
     expect(text).toMatch(
-      /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*deepFreeze<readonly CatalogueRow\[\]>\(\[/,
+      /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*Object\.freeze\(deepFreeze<readonly CatalogueRow\[\]>\(\[/,
     );
   });
 
@@ -227,7 +227,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       typeof scripts === 'object' && scripts !== null
         ? Reflect.get(scripts, 'gen:catalogue')
         : undefined;
-    expect(command).toBe('node src/catalogue/gen-catalogue.ts');
+    expect(command).toBe('node scripts/catalogue/gen-catalogue.ts');
   });
 
   it('[CDR-16][regression] the catalogue lists the legacy rows in their order and messagesOf, presets and the docs table read them unchanged', () => {
