@@ -11,7 +11,7 @@
 <do>
 
 - Post the <fact>tracker.markers:dispute</fact> marker. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
-- Push your work in progress.
+- Push your work in progress. When the pre-push hook refuses the push for the test that the dispute names, push nothing. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. Never skip the hook.
 - Move the issue back to red. Release the claim.
 
 </do>
