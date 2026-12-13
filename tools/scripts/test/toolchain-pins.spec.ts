@@ -350,4 +350,11 @@ describe('toolchain.md toolchain pins', () => {
       'Node: engines.node is missing',
     ]);
   });
+
+  it('[TPIN-04] the pin entries end at the next heading of any level', () => {
+    for (const heading of ['## The shell', '###### Deep']) {
+      const agents = agentsText(BASE.entries).replace('# Other', heading);
+      expect(problemsWith({}, agents)).toStrictEqual([]);
+    }
+  });
 });
