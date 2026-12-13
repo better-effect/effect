@@ -5,6 +5,7 @@
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
 - Readers: the files that read a changed file: importers, specs that name its exports, project and compiler config entries, generated files. Each one is in the file list, or one line says why it stays green.
+- Test ids: give each planned case an id that `ai-sdlc/common-knowledge/commands/spec-files.md` allows. A `[B-<id>]` id needs a row in the behaviour ledger, or the behaviour-coverage gate fails. A spec with no ledger rows takes its own prefix.
 - Hostile input: for each read of an object that a caller passes, what happens with a proxy, a getter that throws, and a value that changes between two reads (PC-053).
 - Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.

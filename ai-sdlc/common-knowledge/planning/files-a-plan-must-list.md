@@ -9,6 +9,8 @@
 - A new lint rule in a preset: the pinned preset sizes in `packages/lint/test/presets-members.spec.ts`, `presets-oxlint.spec.ts`, `borrowed-typescript-rules.spec.ts` and `eval-ban-presets.spec.ts`; the lists in `packages/lint/test/support/preset-members.ts`; the counts in `packages/cli/test/check-presets.spec.ts`; the generated oxlint presets and `.oxlintrc.json`; the migration guide and `docs/agent-guide/llms-migration.txt`. To find more, add the row in a throwaway GREEN and run the lint and cli tests.
 - A change to the message of a lint rule: its row in `packages/lint/test/support/catalogue-message-contracts-a.ts` or `-b.ts`. The spec that reads these rows is `packages/lint/test/catalogue-contracts.spec.ts`, not `catalogue.spec.ts`.
 - A change to a public declaration in the tests: the API report, a changeset, the doc pages of the package and the API map files. All four go in RED, because their gates (`doc-pages-current.spec`, `api-map-check.spec`) fail once `src` exports the new declaration. Regenerate them as `ai-sdlc/common-knowledge/commands/generators.md` says.
+- A new or removed export of a package that `packages/kit` re-exports: the generated `packages/kit/src/<package>.ts`.
+- A change to `tools/scripts/check-pr-frozen.ts` or to a file that it imports: the generated `tools/gates/check-pr-frozen.mjs`.
 - A dogfood child that converts a source file: the changed-lint list, as an implementation file, with the path to add.
 - A dogfood child that converts only test files: nothing more.
 
