@@ -13,6 +13,7 @@ export const BE_PACKAGES: readonly string[] = Object.freeze([
   'schema',
   'config',
   'otel',
+  'opentelemetry',
   'test',
 ]);
 
