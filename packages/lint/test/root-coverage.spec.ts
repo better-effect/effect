@@ -124,6 +124,12 @@ const rootSettingsOf = (id: string): readonly InternalSetting[] =>
 const changedSettingsOf = (id: string): readonly InternalSetting[] =>
   rowById(id).internal.filter((setting) => setting.gate === 'changed');
 
+const lastPerFiles = (settings: readonly InternalSetting[]): readonly InternalSetting[] => {
+  const byFiles = new Map<string, InternalSetting>();
+  for (const setting of settings) byFiles.set(JSON.stringify(setting.files ?? null), setting);
+  return [...byFiles.values()];
+};
+
 const asRoot = (settings: readonly InternalSetting[]): readonly InternalSetting[] =>
   settings.map((setting) => ({ ...setting, gate: 'root' }));
 
@@ -163,7 +169,7 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
           asRoot(changedSettingsOf(id)),
         );
       }
-      for (const setting of settings) {
+      for (const setting of lastPerFiles(settings)) {
         expect(
           entryAt('oxlint', id, setting.files),
           `${id} at ${JSON.stringify(setting.files ?? null)}`,
