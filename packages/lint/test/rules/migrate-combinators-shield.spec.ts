@@ -100,9 +100,11 @@ const converted: InvalidCase[] = [
   },
   {
     name: '[SH-06] a region returned from a flatMap callback is rewritten there too',
-    code: withHeader('const done = Effect.flatMap(load, (x) => Effect.uninterruptible(save(x)));'),
+    code: withHeader(
+      'const done = Effect.flatMap(load, (value) => Effect.uninterruptible(save(value)));',
+    ),
     errors: [report('pendingInner'), report('autoShield')],
-    output: withHeader('const done = Effect.flatMap(load, (x) => shield(save(x)));'),
+    output: withHeader('const done = Effect.flatMap(load, (value) => shield(save(value)));'),
     followUp: true,
   },
   {
