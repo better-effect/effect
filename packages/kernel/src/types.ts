@@ -1,10 +1,22 @@
-import type { Result } from './result.ts';
+import type { Err, Ok, Result } from './result.ts';
 
 export interface Clock {
   now(): number;
   sleep(ms: number, options?: SleepOptions): Promise<void>;
   monotonic?(): number;
 }
+
+export type HookFields = Omit<
+  RunContext,
+  'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'
+>;
+
+export type RunHook = <A, E, R>(
+  name: string,
+  deps: R,
+  ctx: RunContext,
+  next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>,
+) => Promise<Ok<A> | Err<E>>;
 
 export interface RunContext {
   readonly signal?: AbortSignal;
@@ -14,6 +26,7 @@ export interface RunContext {
   readonly waitUntil?: (work: Work) => void;
   readonly shutdown?: AbortSignal;
   readonly detachGraceMs?: number;
+  readonly runHook?: RunHook;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
