@@ -950,6 +950,13 @@ Severity: error. Autofix: none. Presets: none.
 - `await` or `for await` runs at module top level in a package we publish, which breaks `require()` of our ESM on Node 22.12 and later
   - Fix: move the `await` into a function that the caller awaits
 
+## no-traced-single-op
+
+Severity: warn. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- `withSpan` wraps one named op, which already makes its own span, so the trace shows the same work twice
+  - Fix: remove `withSpan`; the op name already gives you a span
+
 ## no-unannotated-factory
 
 Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
