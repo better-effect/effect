@@ -16,6 +16,8 @@ All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The b
 
 - <action>build:set-cache-directory</action>
 
+A spec file that times out in the preflight while the machine is under load: rerun only the files that timed out with <action>build:test-files-with-node</action>. They pass alone: the cause was the load. Name the files and the rerun in your hand-off. They fail alone: the failure is real. Fix it like any other failure. A rerun replaces no other part of the preflight.
+
 A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (epic #2592 and its per-tool issues) is the planned fix for the slowest tasks.
 
 - <action>build:build-lint-plugin</action>

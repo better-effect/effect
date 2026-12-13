@@ -1,6 +1,7 @@
 # Setup: the build tool
 
 - The build tool is Nx, run through pnpm. Repository checks are Node scripts.
+- The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `frozen-tests-check` runs a script, not a target.
 
 <actions>
 

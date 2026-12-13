@@ -2,6 +2,7 @@
 
 - A change to a public export, or to the lint mapping or catalogue: the API map files.
 - A new tool package: its package files, the test-group entry in `tools/project.json`, and the corresponding test in `tools/scripts/test/tools-test-groups.spec.ts`. Put the package files, its compiler config files and the lockfile in the `red-files` block.
+- A new repository gate: its target in `tools/project.json`, its step in `.github/workflows/ci.yml` and in `.github/workflows/merge-queue.yml`, and the specs under `tools/scripts/test/` that read those steps. Search the specs for the step name to find them. Sample: `check-red-scope-wiring.spec.ts`. Specs such as `generated-paths.spec.ts` and `pr-size-exceptions.spec.ts` read the step `Repository gates`: a gate added to that step changes them too.
 - A CLI generator: its source, tests for generated recipe count and module id union, and any registration files the tests name.
 - A naming decision: its row in `tools/scripts/vocabulary.json`, and the generated `docs/naming/vocabulary-table.md`. Regenerate it with <action>build:write-vocabulary-table</action>.
 - A change to a doc page line: the doc comment in the source. The pages `packages/*/docs/*.md` are generated from doc comments (see `.gitattributes`, generator `nx:doc-pages`). Only the `## Examples` section of a page is written by hand.
