@@ -18,6 +18,7 @@
 - Add a section that `ai-sdlc/common-knowledge/planning/plan-sections.md` now requires and the plan does not have.
 - For a conflict, write in the steps how RED or GREEN resolves each conflicting file. Do not merge the main branch or change code in plan.
 - Change a criterion or a test file only when the gap needs it.
+- A test file that the gap changes is frozen: GREEN never edits a frozen path, and the frozen check compares each frozen path between `RED-SHA` and the head. List the edit as a RED file. RED makes it in a RED commit, and the test review freezes the tests again. Write the exact new expected values in the plan. Measure them on the GREEN commit of the branch, in a throwaway worktree.
 
 </do>
 
