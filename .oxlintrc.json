@@ -71,6 +71,8 @@
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/no-zod-classic-in-mini": "error",
     "@better-effect/prefer-zod-mini": ["error", { "validator": "zod/mini" }],
+    "@better-effect/no-mixed-breakers": "error",
+    "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
     "oxc/no-accumulating-spread": "error",
@@ -130,24 +132,6 @@
       "files": ["packages/cli/src/**", "tools/scripts/**"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off"
-      }
-    },
-    {
-      "files": [
-        "packages/cli/src/bench/runtime.ts",
-        "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/polish.ts",
-        "packages/cli/src/polish/launchers.ts",
-        "packages/cli/src/worktree.ts",
-        "packages/core/src/resource.ts",
-        "packages/lint/src/catalogue.ts",
-        "packages/lint/src/catalogue/rows.ts",
-        "packages/lint/src/presets.ts",
-        "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts"
-      ],
-      "rules": {
-        "@better-effect/no-generic-error": "off"
       }
     },
     {

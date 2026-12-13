@@ -1,6 +1,7 @@
 # Setup: version control
 
 - Version control is Git.
+- The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
 
 <actions>
 
@@ -11,6 +12,7 @@
 - `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
+- `main-clone-root`: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` It prints the root of the main clone, also from inside a linked worktree.
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
@@ -21,6 +23,7 @@
 - `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
 - `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
 - `push-detached`: `git push origin HEAD:issue-<n>`
+- `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
@@ -33,6 +36,8 @@
 - `stash`: `git stash` Forbidden.
 - `reset`: `git reset` Forbidden, also with a path. To take one file out of the index, use `unstage`.
 - `unstage`: `git restore --staged -- <path>` It changes only the index entry of the path. The file keeps its changes.
+- `apply-throwaway-green`: `git diff <RED-SHA> <GREEN head> -- . ':!<frozen test paths>' | git apply -3` It applies the GREEN change to the work tree without a commit. `-3` stages the clean hunks and leaves conflict marks in the rest.
+- `discard-uncommitted`: `git reset --hard HEAD` It drops every uncommitted change of the worktree. Run it only in your own worktree, after the measure.
 - `amend`: `git commit --amend` Forbidden.
 - `stage-all`: `git add -A` Forbidden.
 - `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.

@@ -1,5 +1,6 @@
 import ts from 'typescript';
-import { isHidden } from '../lint-api-symbols.ts';
+import type { ApiEntry, PublicApi } from '../lint-api-model.ts';
+import { isHidden, publicEntryExports } from '../lint-api-symbols.ts';
 
 export type Direction = 'in' | 'out';
 
@@ -111,4 +112,35 @@ export function writtenType(
   if (declaration === undefined) return undefined;
   const found: unknown = Reflect.get(declaration, key);
   return isNodeValue(found) && ts.isTypeNode(found) ? found : undefined;
+}
+
+export interface PublicRoot {
+  readonly entry: ApiEntry;
+  readonly name: string;
+  readonly target: ts.Symbol;
+  readonly declaration: ts.Declaration | undefined;
+  readonly value: boolean;
+}
+
+function rootOf(entry: ApiEntry, name: string, target: ts.Symbol, value: boolean): PublicRoot {
+  return {
+    entry,
+    name,
+    target,
+    declaration: target.valueDeclaration ?? target.declarations?.[0],
+    value,
+  };
+}
+
+export function publicRoots(api: PublicApi): readonly PublicRoot[] {
+  const listed = publicEntryExports(api.program, api.entries);
+  const values = listed
+    .filter(
+      ({ exported }) => exported.value && (exported.target.flags & ts.SymbolFlags.Value) !== 0,
+    )
+    .map(({ entry, exported }) => rootOf(entry, exported.name, exported.target, true));
+  const types = listed
+    .filter(({ exported }) => (exported.target.flags & ts.SymbolFlags.Type) !== 0)
+    .map(({ entry, exported }) => rootOf(entry, exported.name, exported.target, false));
+  return [...values, ...types];
 }
