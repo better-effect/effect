@@ -119,7 +119,6 @@ export function guardedPorts(realRoot: string, ports: Ports, containment: Contai
     exec: refusingExec,
     fs: guardedFs(realRoot, ports.fs, containment),
     git: cleanGit,
-    clock: ports.clock,
     env: ports.env,
   };
 }

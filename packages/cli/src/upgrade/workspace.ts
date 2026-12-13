@@ -1,12 +1,14 @@
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { causeOf, NamedError, panic } from '@better-effect/core';
+import type { RunContext } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../airlocks/node.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';
 import type { Containment } from './guarded-ports.ts';
+import { wallNow } from './run.ts';
 
 export const PLAN_OUTSIDE_NOTE =
   'plan: the copy is in the system temp folder, so paths outside the project may not resolve';
@@ -128,12 +130,16 @@ async function fillCopy(
   return { realRoot: real.value, notes: await linkDependencies(project, root, fs) };
 }
 
-export async function acquirePlanWorkspace(cwd: string, ports: Ports): Promise<PlanWorkspace> {
-  const { fs, clock } = ports;
+export async function acquirePlanWorkspace(
+  cwd: string,
+  ports: Ports,
+  context?: RunContext,
+): Promise<PlanWorkspace> {
+  const { fs } = ports;
   const containment = containmentOf(fs);
   const make = folderMaker(fs);
   const project = resolve(cwd);
-  const claimed = await claimFolder(project, clock.nowMs(), make);
+  const claimed = await claimFolder(project, wallNow(context), make);
   const { root } = claimed;
   const filled = await attempt(async () => fillCopy(project, root, fs, containment));
   if (filled.kind !== 'ok') {
