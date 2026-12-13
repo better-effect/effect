@@ -47,6 +47,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unannotated-factory',
   'no-unbounded-repeat',
   'no-underscore-tag',
+  'no-wildcard-module-syntax',
   'no-unfiltered-retry',
   'no-undeclared-use',
   'no-unmapped-failure',
@@ -131,6 +132,13 @@ export const TYPES_ROWS: readonly string[] = [
   'no-undeclared-use',
   'no-unmapped-failure',
   'no-untyped-failure',
+];
+
+export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-undeclared-use',
+  'no-unmapped-failure',
 ];
 
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];

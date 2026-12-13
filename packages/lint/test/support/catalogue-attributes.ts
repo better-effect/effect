@@ -73,6 +73,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'no-wildcard-module-syntax': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'Imports and re-exports name what they take, with no wildcard form (DL-264)',
+  },
   'see-link-resolves': {
     severity: 'error',
     needs: 'syntax',
@@ -87,7 +96,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L2',
     status: 'built',
-    presets: ['strict', 'typed'],
+    presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
   'core-mcwa-only': {
@@ -161,7 +170,13 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L1+L3',
     status: 'backlog',
-    presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+    presets: [
+      'recommended',
+      'strict',
+      'migrate-from-effect',
+      'recommended-type-checked',
+      'strict-type-checked',
+    ],
   },
   'no-unused-deps': {
     severity: 'warn',

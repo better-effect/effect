@@ -6,19 +6,20 @@ const ROWS: readonly HostRow[] = [
   {
     id: 'LH-01',
     file: 'export-all.ts',
-    title: '[regression] export-star re-export is reported by oxlint and eslint',
+    title: 'export-star re-export is reported by oxlint and no longer by eslint',
+    owner: 'oxlint',
     rules: {
-      oxlint: 'local(no-export-all)',
+      oxlint: '@better-effect(no-wildcard-module-syntax)',
       eslint: 'no-restricted-syntax',
     },
   },
   {
     id: 'LH-02',
     file: 'namespace-import.ts',
-    title: 'namespace import is reported by its owning tool',
-    owner: 'eslint',
+    title: 'namespace import is reported by oxlint and no longer by eslint',
+    owner: 'oxlint',
     rules: {
-      oxlint: 'import(no-namespace)',
+      oxlint: '@better-effect(no-wildcard-module-syntax)',
       eslint: 'no-restricted-syntax',
     },
   },

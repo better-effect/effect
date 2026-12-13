@@ -50,6 +50,7 @@
     "@better-effect/no-detached-work": "error",
     "@better-effect/loop-checks-signal": "warn",
     "@better-effect/no-generic-error": "error",
+    "@better-effect/no-wildcard-module-syntax": "error",
     "@better-effect/no-catch-all-in-op": "error",
     "@better-effect/no-shared-op-state": "warn",
     "@better-effect/name-your-ops": "error",
@@ -70,7 +71,6 @@
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/no-raw-throw": "error",
     "import/no-cycle": ["error", { "ignoreTypes": true }],
-    "local/no-export-all": "error",
     "oxc/no-accumulating-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "import/default": "error",
@@ -128,24 +128,6 @@
       "files": ["packages/cli/src/**", "tools/scripts/**"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off"
-      }
-    },
-    {
-      "files": [
-        "packages/cli/src/bench/runtime.ts",
-        "packages/cli/src/bench/tests-read.ts",
-        "packages/cli/src/polish.ts",
-        "packages/cli/src/polish/launchers.ts",
-        "packages/cli/src/worktree.ts",
-        "packages/core/src/resource.ts",
-        "packages/lint/src/catalogue.ts",
-        "packages/lint/src/catalogue/rows.ts",
-        "packages/lint/src/presets.ts",
-        "packages/lint/src/rules/migrate-gen/sync.ts",
-        "packages/wire/src/wire.ts"
-      ],
-      "rules": {
-        "@better-effect/no-generic-error": "off"
       }
     },
     {

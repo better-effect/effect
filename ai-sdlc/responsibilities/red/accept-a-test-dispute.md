@@ -9,6 +9,7 @@
 
 <do>
 
+- Check that the plan lists each file that the repair changes for RED. When the repair needs a file that the approved plan does not list, red-scope refuses the push. Do not push it: report a plan gap as `ai-sdlc/responsibilities/green/report-a-plan-gap.md` says, and skip the rest of this list.
 - Push a new test commit that repairs the test.
 - Post the <fact>tracker.markers:dispute-accepted</fact> marker and the <fact>tracker.markers:tests-ready</fact> marker.
 - Move the issue to red review (<fact>tracker.labels:swap</fact>).

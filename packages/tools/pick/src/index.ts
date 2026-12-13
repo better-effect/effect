@@ -1,4 +1,15 @@
-export { COLOR_VARIABLES, gh, GH_OUTPUT_LIMIT, PickError } from './airlocks/gh.ts';
+export {
+  COLOR_VARIABLES,
+  gh,
+  GH_OUTPUT_LIMIT,
+  NO_TOKEN,
+  PickError,
+  readAuthToken,
+  tokenOf,
+} from './airlocks/gh.ts';
+export { CACHE_FOLDER_NAME, cacheFile, cacheFolder, fileStore } from './airlocks/store.ts';
+export { BOARD_MAX_AGE, LOCK_POLL, LOCK_STALE, LOCK_WAIT, openCache, statsLine } from './cache.ts';
+export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
 export {
   AUTHOR_STATES,
   byPickOrder,
@@ -36,8 +47,7 @@ export {
   NOTHING,
   parseOptions,
   run,
-  TRACKER,
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome, Sources } from './pick.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails } from './tracker.ts';
+export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';

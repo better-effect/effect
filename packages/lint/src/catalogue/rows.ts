@@ -1,8 +1,7 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
-  GENERIC_ERROR_REASON,
   THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -967,7 +966,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-generic-error',
-      internal: [rootOff(GENERIC_ERROR_DEBT, GENERIC_ERROR_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #39',
       goal: 'A created error carries a name to recover by (G1, DL-122)',
       severity: 'error',
@@ -1016,6 +1014,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         docShape: [
           'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
           'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'no-wildcard-module-syntax',
+      docRow: 'D1 DL-264',
+      goal: 'Imports and re-exports name what they take, with no wildcard form (DL-264)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        wildcardImport: [
+          "`{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses",
+          "Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`",
+        ],
+        wildcardReExport: [
+          "`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports",
+          "Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`",
         ],
       },
       status: 'built',

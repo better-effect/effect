@@ -32,6 +32,7 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
@@ -186,8 +187,10 @@ export interface BetterEffectLintPlugin {
   readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
-    readonly all: readonly BetterEffectConfigEntry[];
+    readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
     readonly strict: readonly BetterEffectConfigEntry[];
+    readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
     readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+    readonly adopt: readonly BetterEffectConfigEntry[];
   };
 }

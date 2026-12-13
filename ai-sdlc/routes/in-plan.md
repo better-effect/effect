@@ -1,5 +1,7 @@
 # Route: in plan, by the newest marker
 
+Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
+
 <switch>
 
 - When the issue is closed: go back to your task.

@@ -49,7 +49,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'configs',
   'default',
   'filterByCompilerFlags',
-  'plugin',
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
@@ -85,6 +84,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-ambient-deps': true,
   'no-catch-all-in-op': true,
   'no-comments': true,
+  'no-wildcard-module-syntax': true,
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
@@ -180,7 +180,8 @@ describe('lint public entry', () => {
 
   it('[exports] the entry keeps its existing exports', async () => {
     const entry = await loadEntry();
-    expect(entry['plugin']).toBeDefined();
+    expect(entry['default']).toBeDefined();
+    expect(entry['plugin']).toBeUndefined();
     expect(entry['presets']).toBeDefined();
     expect(entry['configs']).toBeDefined();
   });

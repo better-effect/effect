@@ -14,7 +14,19 @@ export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
 
 export const STATUSES: readonly string[] = ['built', 'backlog'];
 
-export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+export const PRESETS: readonly string[] = [
+  'recommended',
+  'recommended-type-checked',
+  'strict',
+  'strict-type-checked',
+  'migrate-from-effect',
+  'adopt',
+];
+
+export const TYPE_CHECKED_TIERS: readonly string[] = [
+  'recommended-type-checked',
+  'strict-type-checked',
+];
 
 export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
@@ -163,6 +175,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-catch-all-in-op': 'lint-and-tooling-plan §3.2 #40',
   'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
   'no-comments': 'D1 DL-216 and DL-217',
+  'no-wildcard-module-syntax': 'D1 DL-264',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
@@ -211,14 +224,22 @@ export type MessageTable = Readonly<
 
 export const registeredNames: readonly string[] = Object.keys(rules);
 
-export const PRESET_NAMES: readonly PresetName[] = [
+export const PRESET_NAMES: readonly string[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 
+const PRESET_NAME_SET: ReadonlySet<string> = new Set(PRESET_NAMES);
+
+function isCataloguePreset(value: string): value is PresetName {
+  return PRESET_NAME_SET.has(value);
+}
+
 export function membersOf(preset: string): readonly string[] {
-  const name = PRESET_NAMES.find((candidate) => candidate === preset);
-  return name === undefined ? [] : presetMembers(name);
+  if (!isCataloguePreset(preset)) return [];
+  return presetMembers(preset);
 }

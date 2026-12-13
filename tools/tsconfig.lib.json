@@ -26,6 +26,9 @@
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {
@@ -36,6 +39,9 @@
     },
     {
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/lint/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"

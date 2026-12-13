@@ -25,9 +25,11 @@ const DEFINE_ROW_URL = pathToFileURL(path.join(PACKAGE_ROOT, 'src/internal/defin
 const GEN_COMMAND = 'pnpm --filter @better-effect/lint gen:catalogue';
 const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 
 const scratchRoots: string[] = [];
@@ -92,19 +94,19 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
       kind: 'enforce',
       severity: 'error',
       engine: 'L1+L3',
-      presets: ['strict', 'typed'],
+      presets: ['strict', 'strict-type-checked'],
     });
     const id: 'alpha-rule' = defined.id;
     const kind: 'enforce' = defined.kind;
     const severity: 'error' = defined.severity;
     const engine: 'L1+L3' = defined.engine;
-    const presets: readonly ['strict', 'typed'] = defined.presets;
+    const presets: readonly ['strict', 'strict-type-checked'] = defined.presets;
     expect([id, kind, severity, engine, presets]).toStrictEqual([
       'alpha-rule',
       'enforce',
       'error',
       'L1+L3',
-      ['strict', 'typed'],
+      ['strict', 'strict-type-checked'],
     ]);
   });
 
