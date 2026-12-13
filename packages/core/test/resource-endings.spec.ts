@@ -16,7 +16,13 @@ import {
   throwNow,
   throwing,
 } from '../../kernel/test/support/ops.ts';
-import { recordingAny, settlingThen, thenableGetter, thenableWith } from './support/resource.ts';
+import {
+  rawAcquisition,
+  recordingAny,
+  settlingThen,
+  thenableGetter,
+  thenableWith,
+} from './support/resource.ts';
 import { start } from './support/started.ts';
 
 const LOST = 'lost-failure';
@@ -167,7 +173,7 @@ describe('resource/endings', () => {
       reads.push('then');
       return settlingThen();
     });
-    const outcome = await run(holding(resource(returning<unknown>(value), release.fn)));
+    const outcome = await run(holding(resource(rawAcquisition(value), release.fn)));
     expect(outcome.kind).toBe('defect');
     const defect = defectOf(outcome);
     expect(defect).toBeInstanceOf(ThenableResource);
@@ -182,7 +188,7 @@ describe('resource/endings', () => {
   it('[DL-357] a function value with a callable then is also refused', async () => {
     const release = recordingAny();
     const value = thenableWith(() => 1, settlingThen());
-    const outcome = await run(holding(resource(returning<unknown>(value), release.fn)));
+    const outcome = await run(holding(resource(rawAcquisition(value), release.fn)));
     expect(defectOf(outcome)).toBeInstanceOf(ThenableResource);
     expect(release.calls).toHaveLength(1);
   });
@@ -190,7 +196,7 @@ describe('resource/endings', () => {
   it('[DL-357] a thenable value whose release throws X ends as ThenableResource and lists X', async () => {
     const thrown = new Error('release-x');
     const value = thenableWith({}, settlingThen());
-    const outcome = await run(holding(resource(returning<unknown>(value), () => throwNow(thrown))));
+    const outcome = await run(holding(resource(rawAcquisition(value), () => throwNow(thrown))));
     expect(outcome.kind).toBe('defect');
     expect(defectOf(outcome)).toBeInstanceOf(ThenableResource);
     expect(outcome.kind === 'defect' ? outcome.errors : undefined).toStrictEqual([thrown]);
@@ -200,7 +206,7 @@ describe('resource/endings', () => {
     const thrown = new Error('getter-t');
     const release = recordingAny();
     const value = thenableGetter(() => throwNow(thrown));
-    const outcome = await run(holding(resource(returning<unknown>(value), release.fn)));
+    const outcome = await run(holding(resource(rawAcquisition(value), release.fn)));
     expect(outcome).toStrictEqual({ kind: 'defect', defect: thrown });
     expect(release.calls).toHaveLength(1);
   });

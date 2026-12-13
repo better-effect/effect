@@ -83,6 +83,13 @@ export function handleOf(id: string): Handle {
   return { id };
 }
 
+export function rawAcquisition<A>(value: A): Op<A> {
+  return async () => {
+    const result = await Promise.resolve({ kind: 'ok', value });
+    return result;
+  };
+}
+
 const THEN = ['th', 'en'].join('');
 
 export function recordingAny(): Spy<[unknown], undefined> {
