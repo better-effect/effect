@@ -11,7 +11,7 @@
 
 - Post the <fact>tracker.markers:answer</fact> marker on the work issue. Link the decision record.
 - Remove the wait on a person.
-- Move the issue to the state that the answer names.
+- Move the issue to the state that the answer names (<fact>tracker.labels:swap</fact>).
 
 </do>
 

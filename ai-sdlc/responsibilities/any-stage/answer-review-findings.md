@@ -11,6 +11,7 @@
 - Read the issue's comments and the PR's review threads; a finding may be attached to either one.
 - Fix each finding. Reply on its thread with the commit sha. Resolve the thread.
 - Or answer the finding once with a 5W1H counter-proposal. Leave the thread open for the next reviewer.
+- A failed check that passes in your local preflight: follow `ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`.
 
 </do>
 
@@ -31,5 +32,6 @@
 
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
+- `ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`
 
 </knowledge>

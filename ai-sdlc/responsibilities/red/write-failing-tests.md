@@ -10,7 +10,7 @@
 <do>
 
 - Set up your worktree on the work branch of the issue.
-- Read the plan. Change only the test files that it lists.
+- Read the RED section of the plan and the red-files block of its PLAN READY comment. Change only the files that they list.
 - Write the spec from the acceptance criteria.
 - Write one case for each behaviour. Give it a title in plain words, in our own words.
 - Cover the valid, the invalid and the exceptional paths.
