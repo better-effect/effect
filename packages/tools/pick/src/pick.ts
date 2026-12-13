@@ -2,7 +2,7 @@ import { causeOf } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { choose, DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
-import { DEFAULT_REPOSITORY, loadBoard, trackerDetails } from './tracker.ts';
+import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
 import type { SyncResult } from '@better-effect/kernel';
 import type { PickError } from './airlocks/gh.ts';
 
@@ -11,7 +11,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -19,22 +19,22 @@ export interface Options {
   readonly worker: Worker;
   readonly limit: number;
   readonly repository: string;
+  readonly fresh?: boolean;
 }
 
 export interface Sources {
-  readonly board: (repository: string) => SyncResult<Board, PickError>;
-  readonly details: (repository: string) => Details;
+  readonly board: (repository: string, fresh?: boolean) => SyncResult<Board, PickError>;
+  readonly details: (repository: string, fresh?: boolean) => Details;
+  readonly summary?: () => string;
 }
 
 export interface Outcome {
   readonly code: number;
   readonly lines: readonly string[];
+  readonly notes?: readonly string[];
 }
 
-export const TRACKER: Sources = Object.freeze({
-  board: (repository: string) => loadBoard(repository, Date.now()),
-  details: trackerDetails,
-});
+export const NO_CACHE_FLAG = 'no-cache';
 
 type Flags = ReadonlyMap<string, readonly string[]>;
 
@@ -43,6 +43,11 @@ function addFlag(
   name: string,
   words: readonly string[],
 ): boolean {
+  if (name === NO_CACHE_FLAG) {
+    if (words.length > 0) return false;
+    flags.set(name, words);
+    return true;
+  }
   if (words.length === 0 || (name !== 'states' && words.length > 1)) return false;
   flags.set(name, words);
   return true;
@@ -95,6 +100,7 @@ export function parseOptions(args: readonly string[]): Options | undefined {
     worker: { id, model, vendor: vendorOf(model), states },
     limit,
     repository: values.get('repo')?.[0] ?? DEFAULT_REPOSITORY,
+    fresh: values.has(NO_CACHE_FLAG),
   };
 }
 
@@ -104,25 +110,36 @@ export function lineOf(pick: Pick): string {
   return `#${String(pick.number)} ${pick.state} ${pick.priority} ${pull} ${pick.title.slice(0, TITLE_LENGTH)}${hint}`;
 }
 
-export function run(args: readonly string[], sources: Sources = TRACKER): Outcome {
+export function run(args: readonly string[], sources: Sources = trackerSources()): Outcome {
   const options = parseOptions(args);
   if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
-  const board = sources.board(options.repository);
+  const fresh = options.fresh === true;
+  const board = sources.board(options.repository, fresh);
+  const notes = sources.summary === undefined ? [] : [sources.summary()];
   if (board.kind !== 'ok') {
-    return { code: EXIT_FAILURE, lines: [`${LINE_PREFIX} ${errorMessage(causeOf(board))}`] };
+    return {
+      code: EXIT_FAILURE,
+      lines: [`${LINE_PREFIX} ${errorMessage(causeOf(board))}`],
+      notes,
+    };
   }
   const picks = choose(
     board.value,
     options.worker,
-    sources.details(options.repository),
+    sources.details(options.repository, fresh),
     options.limit,
   );
-  return { code: EXIT_PASS, lines: picks.length === 0 ? [NOTHING] : picks.map(lineOf) };
+  return {
+    code: EXIT_PASS,
+    lines: picks.length === 0 ? [NOTHING] : picks.map(lineOf),
+    notes: sources.summary === undefined ? [] : [sources.summary()],
+  };
 }
 
 export function main(args: readonly string[]): number {
   const outcome = run(args);
   const print = outcome.code === EXIT_PASS ? console.log : console.error;
   print(outcome.lines.join('\n'));
+  for (const note of outcome.notes ?? []) console.error(note);
   return outcome.code;
 }
