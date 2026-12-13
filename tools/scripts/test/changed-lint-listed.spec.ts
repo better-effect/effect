@@ -170,7 +170,7 @@ describe('[changed-lint] the listed files are linted on every run', () => {
 
       expect(
         result.lines.filter((line) =>
-          line.startsWith(`${LISTED}:1:1 local/no-export-all Use named`),
+          line.startsWith(`${LISTED}:1:1 @better-effect/no-wildcard-module-syntax`),
         ),
         explain(result),
       ).toHaveLength(1);
@@ -250,7 +250,9 @@ describe('[changed-lint] the listed files are linted on every run', () => {
       const result = run(fixture);
 
       expect(
-        result.lines.filter((line) => line.startsWith(`${LISTED}:1:1 local/no-export-all`)),
+        result.lines.filter((line) =>
+          line.startsWith(`${LISTED}:1:1 @better-effect/no-wildcard-module-syntax`),
+        ),
         explain(result),
       ).toHaveLength(1);
       expect(result.status, result.stderr).toBe(EXIT_FINDINGS);
