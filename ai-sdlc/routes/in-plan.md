@@ -12,6 +12,7 @@
 - When it is an `ANSWER` marker after a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - When it is an `ANSWER` marker after a `QUESTION` of RED or GREEN on an approved plan: amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is an `ANSWER` marker after an approved plan verdict: the person reopened the approved plan. Amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When it is an `ANSWER` marker that names an open issue that must close first: write no plan. Do the step "Blocked by another issue" of `ai-sdlc/responsibilities/work/release-a-claim.md`.
 - When it is an `ANSWER` marker after a `QUESTION`, plan with the answer. Read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - Otherwise: read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
