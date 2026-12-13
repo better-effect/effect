@@ -346,11 +346,15 @@ describe('core/resource', () => {
           await rm(dir, { recursive: true, force: true });
         },
       );
+      let received: unknown;
       const block = usingBlock(tempDir, async (dir) => {
+        received = dir;
         await rm(dir, { recursive: true, force: true });
         return 'done';
       });
-      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+      const outcome = await run(block);
+      expect(typeof received).toBe('string');
+      expect(outcome).toStrictEqual({ kind: 'ok', value: 'done' });
     });
   });
 
@@ -378,7 +382,9 @@ describe('core/resource', () => {
             readonly dir: string;
           }
         | undefined;
+      let receivedFile: unknown;
       const block = usingBlock(tempFile, async (held) => {
+        receivedFile = held.file;
         seen = {
           content: await readFile(held.file, 'utf8'),
           file: held.file,
@@ -386,7 +392,9 @@ describe('core/resource', () => {
         };
         return 'done';
       });
-      expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
+      const outcome = await run(block);
+      expect(typeof receivedFile).toBe('string');
+      expect(outcome).toStrictEqual({ kind: 'ok', value: 'done' });
       expect(seen?.content).toBe('content');
       expect(seen?.file.endsWith('.txt')).toBe(true);
       expect(await exists(seen?.file ?? '')).toBe(false);
