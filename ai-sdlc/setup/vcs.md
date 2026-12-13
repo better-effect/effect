@@ -12,6 +12,7 @@
 - `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
+- `main-clone-root`: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` It prints the root of the main clone, also from inside a linked worktree.
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
