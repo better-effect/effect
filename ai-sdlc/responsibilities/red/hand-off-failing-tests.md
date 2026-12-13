@@ -12,13 +12,14 @@
 
 - Check with <action>vcs:read-remote-head</action> that the remote branch holds your last commit. When it does not, push again. When the push fails on conflicts in files that only GREEN changes, post no marker; release the claim with the reason `blocked`. GREEN carries the commits ("carry a test repair").
 - Post the <fact>tracker.markers:tests-ready</fact> marker. On a system-change issue, add `no-verify=<gate>`. Its round is the count of the earlier tests ready markers on the item, plus one. A red review round between them does not change this count.
-- Move the issue to red review.
+- Move the issue to red review (<fact>tracker.labels:swap</fact>).
 - Release the claim. Keep the work branch.
 
 </do>
 
 <do-not>
 
+- Do not write or change the `RED-SHA` line of the PR body. Only the test review writes it. Until then the frozen check fails on the old `RED-SHA`: that failure is expected, and it is not yours to fix.
 - Do not write the implementation of an issue for which you wrote the tests.
 
 </do-not>
@@ -32,6 +33,7 @@
 
 <knowledge>
 
+- `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
