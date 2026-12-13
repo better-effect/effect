@@ -9,7 +9,7 @@
 <do>
 
 - Check each finding on the newest main branch before you answer it. A finding can be wrong, or main can have changed.
-- Answer each finding in a comment: done, or a 5W1H counter-proposal.
+- Answer each finding in a comment: done, or a 5W1H counter-proposal. The answer comment has no marker. Start it with the line `Plan round <n>: answers to the round <n-1> findings`, where `<n>` is the round of your next plan ready marker. The `ANSWER` marker is the owner's; do not use it.
 - A finding marked as a follow-up needs no change in this round. When its fix is small and inside the plan's scope, you may make it; name it in the answer as a follow-up that you took in.
 - When a separate prerequisite change blocks the plan, file a prerequisite issue, add it as a dependency of this issue with <action>tracker:add-dependency</action>, and give the prerequisite its own plan and PLAN READY marker.
 - Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker. When earlier rounds left "Round <n> changes" sections in the body, remove them: the answer comments keep that history.

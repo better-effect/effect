@@ -36,7 +36,8 @@
 
 - The claim is still yours: go back to your task.
 - The tracker refuses your write, or refuses a read of the beat with HTTP 403: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
-- Your claim ended: go back to your task. Start its list again.
+- Your claim ended after this run worked on the item (a beat, a push or a comment): write your trace note (`ai-sdlc/responsibilities/work/write-the-trace-note.md`) and end the run. Take no other item: `ai-sdlc/responsibilities/work/report-usage.md`.
+- Your claim ended before this run did any work on the item: go back to your task. Start its list again.
 
 </then>
 
