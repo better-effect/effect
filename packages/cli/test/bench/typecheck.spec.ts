@@ -51,8 +51,8 @@ describe('bench typecheck', () => {
       types: 17011,
       instantiations: 28812,
       memoryKb: 123456,
-      checkTimeMs: 1090,
-      totalTimeMs: 1710,
+      checkTime: 1090,
+      totalTime: 1710,
     });
   });
 

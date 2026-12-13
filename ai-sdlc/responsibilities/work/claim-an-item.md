@@ -8,7 +8,9 @@
 
 <do>
 
+- Read the newest claim or released marker immediately before creating the ref, even when the pick line says the ref is free.
 - Create the claim for the item and its state.
+- Read the newest marker again before posting your claim. If another worker has a live claim, delete only your ref, post no released marker, and start the pick list again.
 - Post the <fact>tracker.markers:claim</fact> marker. Assign the issue.
 
 </do>

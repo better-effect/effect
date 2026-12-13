@@ -11,6 +11,7 @@
 - Write each finding as a review comment on its line.
 - Give the rule or the criterion, and a 5W1H fix that the author can apply without a guess.
 - Submit the review as a comment review.
+- When no finding has a line (no finding, or only findings on the whole PR), submit no review. Put those findings in the verdict comment.
 
 </do>
 

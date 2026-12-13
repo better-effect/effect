@@ -10,6 +10,7 @@
 - `findings`: Stop after ten findings in one review.
 - `dispute-round`: From round 2, a finding that the author disputes, or that repeats, becomes a question for two models.
 - `intake`: At most 20 pickable issues in plan. At least 2 for each active planner. At most 5 new ones in one sweep.
+- `re-route`: At most five waiting questions re-routed in one sweep.
 - `naming`: At most ten new questions in one naming pass.
 - `sweep`: The sweep runs every 5 minutes.
 - `watch`: The watch runs every 30 minutes. The sweep note must be younger than 20 minutes.
