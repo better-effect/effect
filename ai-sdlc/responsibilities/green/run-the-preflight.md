@@ -8,6 +8,7 @@
 
 <do>
 
+- Commit the change with explicit paths first. The PR size gate reads only commits. Push only after every check passes.
 - Run the local preflight: the affected projects and the repository gates.
 - Run the stub check and the frozen-tests check.
 - Fix the code until every check passes.

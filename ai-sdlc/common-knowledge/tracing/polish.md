@@ -5,6 +5,7 @@
 - When no polish issue is open, file one like the newest closed one: label `kind:process-polish`, the same title, and a body that names the earlier issue and its PR.
 - The branch of a new process PR is `docs/polish-<YYYY-MM-DD>-<HHMM>` (UTC), in a worktree under `.worktrees/`.
 - One open process PR at a time. A person's merge approves the fixes.
+- The polish issue never gets a stage label or a priority label. Workers do not pick it. When it has one, remove it.
 
 <setup>
 
