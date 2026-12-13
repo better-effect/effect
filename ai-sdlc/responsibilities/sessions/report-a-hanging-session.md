@@ -16,7 +16,7 @@
 
 <do-not>
 
-- Do not start, wake, restart or stop a session. The list of slots starts the workers.
+- Do not start, wake, restart or stop a session. The list of slots starts the workers. Only `restart-a-stuck-slot.md` restarts a slot.
 - Do not free the claim. A worker takes it over.
 
 </do-not>
