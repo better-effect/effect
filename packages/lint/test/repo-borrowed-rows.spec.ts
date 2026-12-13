@@ -12,7 +12,6 @@ const REQUIRE_AWAIT = '@typescript-eslint/require-await';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
-const EXPORT_ALL = 'local/no-export-all';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
@@ -112,13 +111,12 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     ).toBe(false);
   });
 
-  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
-    const found = rowOf(EXPORT_ALL);
-    expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error' },
-      { gate: 'changed', level: 'error' },
-    ]);
+  it('[BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule', () => {
+    expect(rowOf('local/no-export-all')).toBeUndefined();
+    const oxlint = gateBlocks('oxlint', 'root', []).flatMap((block) => Object.entries(block.rules));
+    expect(oxlint.find(([name]) => name === '@better-effect/no-wildcard-module-syntax')?.[1]).toBe(
+      'error',
+    );
   });
 
   it('[BR-4] each of the nine borrowed rules has a changed setting at error with its options', () => {
