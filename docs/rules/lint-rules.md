@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 111 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 113 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -754,6 +754,20 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 - A promise is passed where a plain value or a synchronous callback is expected
   - Fix: Put `await` on the promise before the call
+
+## no-mixed-breakers
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules
+  - Fix: remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker
+
+## no-mixed-rate-limiters
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules
+  - Fix: remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter
 
 ## no-name-class-mismatch
 

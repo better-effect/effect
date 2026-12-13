@@ -27,6 +27,8 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-instant-network-retry',
   'no-leaked-secret',
   'no-manual-release',
+  'no-mixed-breakers',
+  'no-mixed-rate-limiters',
   'no-nested-run',
   'no-nonexhaustive-switch',
   'no-orphan-promise',

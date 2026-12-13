@@ -51,6 +51,8 @@ import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
+import { noMixedBreakersRule } from './no-mixed-breakers.ts';
+import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
@@ -144,6 +146,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
+  'no-mixed-breakers': noMixedBreakersRule,
+  'no-mixed-rate-limiters': noMixedRateLimitersRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
   'no-orphan-promise': noOrphanPromiseRule,
