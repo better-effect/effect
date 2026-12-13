@@ -9,6 +9,7 @@ import { mainTemplate } from './templates/main.ts';
 import { sqlTemplate } from './templates/sql.ts';
 import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
+import { hashRingTemplate } from './templates/hash-ring.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
@@ -31,6 +32,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/flip.ts': flipTemplate,
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
+  'src/migrated/hash-ring.ts': hashRingTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,

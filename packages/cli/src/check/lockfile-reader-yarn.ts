@@ -28,7 +28,7 @@ function yarnHeaderProblem(scope: YarnScope, body: string, line: number): string
   Object.assign(scope, { block: true, key: undefined, section: false, sub: false });
   const descriptors = yarnDescriptors(body);
   if (descriptors[0] === YARN_METADATA) return undefined;
-  const bare = descriptors.find((descriptor) => descriptor.indexOf('@', 1) < 0);
+  const bare = descriptors.find((descriptor) => !descriptor.includes('@', 1));
   return bare === undefined ? undefined : `block ${bare} is not a package descriptor (name@range)`;
 }
 

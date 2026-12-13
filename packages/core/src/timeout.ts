@@ -62,7 +62,7 @@ function endsWithDefect(
 interface Expired {
   readonly expiry: TimeoutLimitError;
   readonly caller: AbortSignal;
-  readonly options: TimeoutOptions<RunnableOp> | undefined;
+  readonly fallback: TimeoutOptions<RunnableOp> | undefined;
   readonly deps: unknown;
   readonly ctx: RunContext | undefined;
 }
@@ -71,7 +71,7 @@ async function afterDeadline(
   outcome: Outcome,
   expired: Expired,
 ): Promise<OpResult<unknown, unknown>> {
-  const { expiry, caller, options, deps, ctx } = expired;
+  const { expiry, caller, fallback, deps, ctx } = expired;
   if (outcome.kind !== 'ok' && surfaced(outcome, expiry)) {
     return endsWithDefect(ctx, outcome, expiry);
   }
@@ -79,17 +79,17 @@ async function afterDeadline(
     reportEnding(ctx, { kind: 'aborted', value: caller.reason, errors: [expiry] });
     caller.throwIfAborted();
   }
-  if (options === undefined) {
+  if (fallback === undefined) {
     return err(expiry);
   }
-  const { orElse } = options;
+  const { orElse } = fallback;
   return invoke(orElse(), deps, ctx);
 }
 
 async function runTimeout(
   target: RunnableOp,
   ms: number,
-  options: TimeoutOptions<RunnableOp> | undefined,
+  fallback: TimeoutOptions<RunnableOp> | undefined,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<OpResult<unknown, unknown>> {
@@ -121,7 +121,7 @@ async function runTimeout(
   if (!racing.expired) {
     return outcome.kind === 'ok' ? outcome : passThrough(ctx, outcome);
   }
-  return afterDeadline(outcome, { expiry, caller: caller.signal, options, deps, ctx });
+  return afterDeadline(outcome, { expiry, caller: caller.signal, fallback, deps, ctx });
 }
 
 export function timeout<A, E, R>(
@@ -142,7 +142,8 @@ export function timeout(
   ms: number,
   options?: TimeoutOptions<RunnableOp>,
 ): RunnableOp {
+  const fallback = options === undefined ? undefined : { orElse: options.orElse };
   const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
-    runTimeout(op, ms, options, deps, ctx);
+    runTimeout(op, ms, fallback, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }

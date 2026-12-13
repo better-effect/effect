@@ -260,6 +260,18 @@ const invalid: InvalidCase[] = [
     null,
     {},
   ),
+  invalid1(
+    'typed: [regression] a tuple whose second member is the failure is read like an op',
+    lines(
+      "interface PrivateFailure { readonly _tag: 'PrivateFailure'; readonly sql: string }",
+      'declare const descriptor: readonly [string, PrivateFailure];',
+      'declare function opRoute(op: unknown, options: { readonly failures: unknown }): void;',
+      'opRoute(descriptor, { failures: { PrivateFailure: 500 } });',
+    ),
+    [at('leakyFailureBody', 4, 35, 'PrivateFailure: 500', { tag: 'PrivateFailure', field: 'sql' })],
+    null,
+    {},
+  ),
 ];
 
 runRuleCases(NAME, noLeakyFailureBodyRule, { valid, invalid }, { hosts: ['eslint'], typed: true });

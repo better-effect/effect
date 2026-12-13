@@ -5,6 +5,10 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
 
+const SETUP_ACTION_FILE = '.github/actions/setup/action.yml';
+
+export const AGGREGATOR_JOB = 'ci';
+
 export const SYNC_COMMAND = 'pnpm nx sync:check';
 
 export const TOOLS_COMMAND =
@@ -13,12 +17,22 @@ export const TOOLS_COMMAND =
 export const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
-  'pnpm nx affected -t lint,typecheck,test,build,size,dist-scan,api-report --base=origin/main',
+  'pnpm nx affected -t lint,typecheck,build,size,dist-scan,api-report --base=origin/main',
+  'pnpm nx affected -t test --exclude=cli,tools --base=origin/main',
+  'pnpm nx run cli:test',
+  'pnpm nx run cli:e2e',
+  'pnpm nx run tools:test',
   TOOLS_COMMAND,
 ];
 
 const GATE_TARGETS =
-  /^pnpm nx (?:affected -t ([\w,:-]+) --base=origin\/main|run-many -t ([\w,:-]+) -p tools)$/;
+  /^pnpm nx (?:affected -t ([\w,:-]+)(?: --exclude=[\w,-]+)? --base=origin\/main|run-many -t ([\w,:-]+) -p tools)$/;
+
+const GUARDED_RUN =
+  /^affected="\$\(pnpm nx show projects --affected --base=origin\/main --json\)"\nif grep -q '"([\w-]+)"' <<< "\$affected"; then\npnpm nx run \1:([\w-]+) --output-style=static\nfi$/;
+
+const SHARDED_RUN =
+  /^affected="\$\(pnpm nx show projects --affected --base=origin\/main --json\)"\nif grep -q '"(tools)"' <<< "\$affected"; then\npnpm nx run-many -t "\$TARGETS" -p \1 --output-style=static\nfi$/;
 
 const CI_ONLY_FLAGS = /(?: --output-style=[\w-]+)+$/;
 
@@ -131,20 +145,48 @@ export function jobsOf(text: string): readonly string[] {
   return under(yamlLines(text), 'jobs');
 }
 
-export function stepsOf(text: string): readonly Step[] {
+export function stepsOf(text: string, skipJobs: readonly string[] = []): readonly Step[] {
   const jobs = jobsOf(text);
-  return ownKeys(jobs).flatMap((job) => {
-    const body = under(jobs, job);
-    const enforced = isUnconditional(body);
-    return stepChunks(under(body, 'steps')).map((lines) => toStep(lines, enforced));
-  });
+  return ownKeys(jobs)
+    .filter((job) => !skipJobs.includes(job))
+    .flatMap((job) => {
+      const body = under(jobs, job);
+      const enforced = isUnconditional(body);
+      return stepChunks(under(body, 'steps')).map((lines) => toStep(lines, enforced));
+    });
+}
+
+export const setupAction = (): string => readRepoFile(SETUP_ACTION_FILE);
+
+export function setupStepsOf(text: string): readonly Step[] {
+  const lines = yamlLines(text);
+  return stepChunks(under(under(lines, 'runs'), 'steps')).map((chunk) => toStep(chunk, true));
+}
+
+export const setupSteps = (): readonly Step[] => setupStepsOf(setupAction());
+
+function guardedOf(step: Step): readonly [string, string] | null {
+  const script = step.run
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+    .trim();
+  const single = GUARDED_RUN.exec(script);
+  if (single !== null) return [single[1] ?? '', single[2] ?? ''];
+  const sharded = SHARDED_RUN.exec(script);
+  return sharded === null ? null : [sharded[1] ?? '', 'test'];
 }
 
 export function gateScript(step: Step): string {
-  return step.enforced ? step.run.trim().replace(CI_ONLY_FLAGS, '') : '';
+  if (!step.enforced) return '';
+  const guarded = guardedOf(step);
+  if (guarded !== null) return `pnpm nx run ${guarded[0]}:${guarded[1]}`;
+  return step.run.trim().replace(CI_ONLY_FLAGS, '');
 }
 
 export function targetsOfStep(step: Step): readonly string[] {
+  const guarded = step.enforced ? guardedOf(step) : null;
+  if (guarded !== null) return [guarded[1]];
   const match = GATE_TARGETS.exec(gateScript(step));
   return (match?.[1] ?? match?.[2] ?? '').split(',').filter((target) => target !== '');
 }

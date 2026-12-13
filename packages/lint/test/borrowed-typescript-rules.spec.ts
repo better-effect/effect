@@ -24,11 +24,24 @@ const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
 const VALUE = ['error', OPTIONS];
+const FLOATING_VALUE = ['error', { ignoreVoid: false, ignoreIIFE: false }];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
+const TYPED_ERROR_RULES = {
+  '@typescript-eslint/await-thenable': 'error',
+  '@typescript-eslint/return-await': ['error', 'error-handling-correctness-only'],
+  '@typescript-eslint/only-throw-error': 'error',
+  '@typescript-eslint/prefer-promise-reject-errors': 'error',
+  '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
+  '@typescript-eslint/switch-exhaustiveness-check': [
+    'error',
+    { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: false },
+  ],
+  '@typescript-eslint/no-implied-eval': 'error',
+} as const;
 const OXLINT_PRESETS = [
-  ['recommended', 55],
-  ['migrate-from-effect', 69],
+  ['recommended', 58],
+  ['migrate-from-effect', 72],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;
@@ -97,7 +110,11 @@ function typeCheckedConfig(withProject: boolean, folder: string, name: string): 
       parser: tseslint.parser,
       ...(withProject
         ? {
-            parserOptions: { project: path.join(folder, 'tsconfig.json'), tsconfigRootDir: folder },
+            parserOptions: {
+              project: path.join(folder, 'tsconfig.json'),
+              tsconfigRootDir: folder,
+              disallowAutomaticSingleRunInference: true,
+            },
           }
         : {}),
     },
@@ -231,6 +248,65 @@ describe('DL-166 generated presets', () => {
     }
     expect((tiers['adopt'] ?? [])[1]?.rules).toEqual({ [FLAT_ID]: ['warn', OPTIONS] });
     expect(tiers['typed']).toBeUndefined();
+  });
+
+  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules', () => {
+    const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+    for (const name of ['recommended-type-checked', 'strict-type-checked'] as const) {
+      const entries = tiers[name] ?? [];
+      expect(entries, name).toHaveLength(4);
+      expect(entries[2]?.rules, name).toStrictEqual({ ...presets[name] });
+      const own = entries[3];
+      expect(own?.name, name).toBe(`@better-effect/${name}/typescript`);
+      expect(own?.files, name).toStrictEqual(TYPESCRIPT_FILES);
+      expect(own?.plugins['@better-effect'], name).toBe(plugin);
+      expect(own?.rules, name).toStrictEqual({
+        [FLOATING_ID]: FLOATING_VALUE,
+        [MISUSED_ID]: 'error',
+        ...TYPED_ERROR_RULES,
+      });
+    }
+  });
+
+  it('[TP-02] [regression] the own entry of each type-checked tier does not carry the type import rule', () => {
+    const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
+    for (const name of ['recommended-type-checked', 'strict-type-checked'] as const) {
+      const own = (tiers[name] ?? [])[3];
+      expect(Object.keys(own?.rules ?? {}), name).not.toContain(FLAT_ID);
+    }
+  });
+
+  it('[TP-03] [regression] recommended, strict and migrate-from-effect hold neither promise rule', () => {
+    for (const name of USER_PRESETS) {
+      const ruleIds = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
+      expect(ruleIds, name).not.toContain(FLOATING_ID);
+      expect(ruleIds, name).not.toContain(MISUSED_ID);
+    }
+  });
+
+  it('[TP-04] [regression] the catalogue rows of both promise rules keep their presets', () => {
+    for (const id of ['no-floating-promises', 'no-misused-promises']) {
+      expect(rowOf(id)).toMatchObject({
+        needs: 'types',
+        kind: 'borrowed',
+        status: 'built',
+        presets: [...USER_PRESETS, 'recommended-type-checked', 'strict-type-checked'],
+      });
+    }
+  });
+
+  it('[TP-05] [regression] the oxlint render of every preset names neither promise rule', () => {
+    for (const name of OXLINT_PRESETS.map(([name]) => name)) {
+      const rules = oxlintRulesOf(renderOxlintPreset(name));
+      expect(
+        Object.keys(rules).some((key) => key.includes('no-floating-promises')),
+        name,
+      ).toBe(false);
+      expect(
+        Object.keys(rules).some((key) => key.includes('no-misused-promises')),
+        name,
+      ).toBe(false);
+    }
   });
 
   it('[TP-06][regression] ESLint reports floating and misused promises in both type-checked tiers', () => {

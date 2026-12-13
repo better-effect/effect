@@ -74,7 +74,16 @@ describe('[preflight]', () => {
     expect(text).toContain('22.1.0');
   });
 
-  it('[preflight] --allow-node-mismatch records the mismatch instead', async () => {
+  it('[preflight] the Node refusal tells the user to use a matching Node and names no flag', async () => {
+    const result = await preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
+      nodeVersion: 'v22.1.0',
+    });
+    const text = result.problems.join('\n');
+    expect(text).toContain('does not satisfy engines.node ">=24"');
+    expect(text).not.toContain('--allow-node-mismatch');
+  });
+
+  it('[preflight] allowNodeMismatch records the mismatch instead', async () => {
     const result = await preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
       nodeVersion: 'v22.1.0',
       allowNodeMismatch: true,

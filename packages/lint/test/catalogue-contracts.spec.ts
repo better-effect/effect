@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
+import { presets } from '../src/presets.ts';
 import {
   FAILURE_NAME_IDS,
   fixOf,
@@ -73,11 +74,11 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(row?.messages['autoErrorTagRead']).toStrictEqual({
       what: 'A failure is told apart by `name`, not by the old `_tag` field',
-      fix: "Compare `e.name === 'Name'` or `switch (e.name)`; see `#tagged-errors`",
+      fix: "Compare `e.name === 'Name'` where the old code compared `_tag`, and write `switch (e.name)` for a switch; see `#tagged-errors`",
     });
     expect(row?.messages['noteErrorWire']).toStrictEqual({
       what: 'This failure is serialised as a whole, and the new failure has `name` where the old one had `_tag`',
-      fix: 'Check the wire format and write the encoder for the fields it needs by hand; see `#tagged-errors`',
+      fix: 'Write the encoder by hand so that it reads `name` where the old one read `_tag`; see `#tagged-errors`',
     });
     expect(row?.fix).toBe('fix');
     expect(row?.needs).toBe('syntax-subset');
@@ -114,11 +115,11 @@ describe('catalogue H7 texts', () => {
     ]);
     expect(row?.messages['autoRetryIdempotent']).toStrictEqual({
       what: 'A retry around a deadline needs the `idempotent` mark',
-      fix: 'Check that the call is safe to repeat, or remove the retry; see `#retry`',
+      fix: 'Add the `idempotent` mark to the call after you check that it is safe to repeat; see `#retry`',
     });
     expect(row?.messages['autoRetry']).toStrictEqual({
       what: "Effect's schedule options map to explicit `retry` options",
-      fix: 'Write `times`, `delay` or `policy`, and `retryOnError`; see `#retry`',
+      fix: 'Write `times`, `delay` and `retryOnError` in the retry options; see `#retry`',
     });
     expect(row?.fix).toBe('fix');
   });
@@ -131,15 +132,16 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain("op('chargeCard')");
   });
 
-  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock', () => {
+  it('[DL-54] no-unsafe-transient names unsafe retries and moves deadlocks to the transaction', () => {
     const row = rowOf('no-unsafe-transient');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
-      'transientNotLiteral',
-      'transientUnjustified',
+      'retryAll',
+      'retryDeadlock',
+      'retryNotTransient',
     ]);
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('`transient` flag');
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('one SQL statement');
-    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain('whole transaction');
+    expect(whatOf('no-unsafe-transient', 'retryNotTransient')).toContain('`transient = false`');
+    expect(whatOf('no-unsafe-transient', 'retryDeadlock')).toContain('one SQL statement');
+    expect(fixOf('no-unsafe-transient', 'retryDeadlock')).toContain('whole transaction');
   });
 
   it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
@@ -305,5 +307,54 @@ describe('no-comments row', () => {
     ]);
     expect(CATALOGUE.filter((row) => row.id === 'no-comments')).toHaveLength(1);
     expect(Object.keys(rules)).toContain('no-comments');
+  });
+});
+
+describe('see-link-resolves row', () => {
+  it('[SL-19] is one built enforce row with the two message ids, in the rules record', () => {
+    const found = rowOf('see-link-resolves');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual(['seeLinkMalformed', 'seeLinkDead']);
+    expect(CATALOGUE.filter((row) => row.id === 'see-link-resolves')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('see-link-resolves');
+  });
+});
+
+describe('no-untyped-failure row', () => {
+  it('[NUF-24] is one built enforce row on the eslint host with one message id, in the rules record', () => {
+    const found = rowOf('no-untyped-failure');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual(['untypedFailure']);
+    expect(CATALOGUE.filter((row) => row.id === 'no-untyped-failure')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-untyped-failure');
+  });
+});
+
+describe('no-wildcard-module-syntax row', () => {
+  it('[NWM-22] is one built enforce row on the oxlint host with two message ids, in the rules record and the three presets', () => {
+    const found = rowOf('no-wildcard-module-syntax');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual([
+      'wildcardImport',
+      'wildcardReExport',
+    ]);
+    expect(CATALOGUE.filter((row) => row.id === 'no-wildcard-module-syntax')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-wildcard-module-syntax');
+    expect(presets.recommended['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets.strict['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets['migrate-from-effect']['@better-effect/no-wildcard-module-syntax']).toBe(
+      'error',
+    );
+    expect(
+      presets['recommended-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
+    expect(
+      presets['strict-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
   });
 });

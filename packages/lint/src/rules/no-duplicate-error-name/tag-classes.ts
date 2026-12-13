@@ -1,8 +1,9 @@
 import type { Node } from '@oxlint/plugins';
-import { asRecord, childNodes, isRecord, stringTextOf } from '../../kit/ast.ts';
+import { asRecord, childNodes, isRecord, nameOrValueOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
 import { taggedHeritage } from '../../kit/failure-tag.ts';
+import { importDeclarations } from '../../kit/imports.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export interface TagUse {
@@ -33,5 +34,35 @@ export function tagUses(
     for (const child of childNodes(node)) visit(child);
   }
   visit(asRecord(program));
+  return found;
+}
+
+const NAMED_ERROR: BeName = Object.freeze({ pkg: 'core', name: 'NamedError' });
+
+function isValueImport(node: NodeRecord): boolean {
+  return node['importKind'] !== 'type';
+}
+
+function namedErrorLocals(declaration: NodeRecord): readonly string[] {
+  return listOf(declaration['specifiers']).flatMap((specifier) => {
+    if (!isRecord(specifier) || specifier['type'] !== 'ImportSpecifier') return [];
+    if (!isValueImport(specifier) || nameOrValueOf(specifier['imported']) !== NAMED_ERROR.name) {
+      return [];
+    }
+    const local = nameOrValueOf(specifier['local']);
+    return local === undefined ? [] : [local];
+  });
+}
+
+export function namedErrorImports(
+  program: Node,
+  isListed: (source: string) => boolean,
+): ReadonlyMap<string, BeName> {
+  const found = new Map<string, BeName>();
+  for (const declaration of importDeclarations(program)) {
+    const source = stringTextOf(declaration['source']);
+    if (source === undefined || !isValueImport(declaration) || !isListed(source)) continue;
+    for (const local of namedErrorLocals(declaration)) found.set(local, NAMED_ERROR);
+  }
   return found;
 }

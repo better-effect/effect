@@ -91,7 +91,6 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

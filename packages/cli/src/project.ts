@@ -1,4 +1,18 @@
 import { join, posix } from 'node:path';
+import {
+  ScriptTarget,
+  SyntaxKind,
+  createSourceFile,
+  forEachChild,
+  isCallExpression,
+  isExportDeclaration,
+  isExternalModuleReference,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isStringLiteralLike,
+} from 'typescript';
+import type { Node } from 'typescript';
 import { attempt } from './airlocks/attempt.ts';
 import { readEntries } from './bench/bundle.ts';
 import type { Ports } from './ports.ts';
@@ -15,8 +29,8 @@ export const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
 ]);
 
 const SOURCE_FILE = Object.freeze(/\.(?:ts|tsx|mts|cts)$/);
+const LINT_FILE = Object.freeze(/\.(?:[cm]?[jt]s|[jt]sx)$/);
 const DECLARATION_FILE = Object.freeze(/\.d\.(?:ts|mts|cts)$/);
-const MARKDOWN_FILE = Object.freeze(/\.md$/);
 
 export async function readPackageJson(
   cwd: string,
@@ -53,6 +67,10 @@ function isSourceFile(name: string): boolean {
   return SOURCE_FILE.test(name) && !DECLARATION_FILE.test(name);
 }
 
+function isLintFile(name: string): boolean {
+  return LINT_FILE.test(name) && !DECLARATION_FILE.test(name);
+}
+
 async function walk(
   dir: string,
   relative: string,
@@ -79,9 +97,15 @@ export async function listSourceFiles(cwd: string, ports: Ports): Promise<readon
   return found;
 }
 
+export async function listLintableFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
+  const found: string[] = [];
+  await walk(cwd, '', ports, isLintFile, found);
+  return found;
+}
+
 export async function listMarkdownFiles(cwd: string, ports: Ports): Promise<readonly string[]> {
   const found: string[] = [];
-  await walk(cwd, '', ports, (name) => MARKDOWN_FILE.test(name), found);
+  await walk(cwd, '', ports, (name) => name.endsWith('.md'), found);
   return found;
 }
 
@@ -110,4 +134,59 @@ export async function effectStillImported(
     }
   }
   return [...found].toSorted();
+}
+
+const EFFECT_SPECIFIER = Object.freeze(/^(?:effect(?:\/|$)|@effect\/[^/]+(?:\/|$))/u);
+
+function isEffectSpecifier(specifier: string): boolean {
+  return EFFECT_SPECIFIER.test(specifier);
+}
+
+function textOfModuleSpecifier(node: Node | undefined): string | undefined {
+  return node !== undefined && isStringLiteralLike(node) ? node.text : undefined;
+}
+
+function moduleSpecifierOf(node: Node): string | undefined {
+  if (isImportDeclaration(node) || isExportDeclaration(node)) {
+    return textOfModuleSpecifier(node.moduleSpecifier);
+  }
+  if (isImportEqualsDeclaration(node)) {
+    return isExternalModuleReference(node.moduleReference)
+      ? textOfModuleSpecifier(node.moduleReference.expression)
+      : undefined;
+  }
+  if (isCallExpression(node)) {
+    const isDynamicImport = node.expression.kind === SyntaxKind.ImportKeyword;
+    const isRequire = isIdentifier(node.expression) && node.expression.text === 'require';
+    return isDynamicImport || isRequire ? textOfModuleSpecifier(node.arguments[0]) : undefined;
+  }
+  return undefined;
+}
+
+function hasEffectReference(text: string, fileName: string): boolean {
+  const source = createSourceFile(fileName, text, ScriptTarget.Latest, true);
+  let found = false;
+  const visit = (node: Node): void => {
+    const specifier = moduleSpecifierOf(node);
+    if (specifier !== undefined && isEffectSpecifier(specifier)) {
+      found = true;
+      return;
+    }
+    forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+export async function filesImportingEffect(
+  cwd: string,
+  files: readonly string[],
+  ports: Ports,
+): Promise<readonly string[]> {
+  const found: string[] = [];
+  for (const file of files) {
+    const text = await readOrEmpty(ports, join(cwd, file));
+    if (text.includes('effect') && hasEffectReference(text, file)) found.push(file);
+  }
+  return found;
 }

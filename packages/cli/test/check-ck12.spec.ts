@@ -235,7 +235,6 @@ describe('check removed exports', () => {
           cwd: dir,
           install: false,
           bench: false,
-          gate: false,
           reportDir: REPORT_DIR,
           timeout: 'wait-for-cleanup',
           importStyle: 'packages',
@@ -263,7 +262,7 @@ describe('check removed exports', () => {
     async () => {
       const result = await checked({ 'src/old.ts': NAMESPACE_CALL });
       const batch = batchOf(result);
-      expect(batch.total).toBe(1);
+      expect(batch.total).toBe(2);
       expect(batch.text).toContain('src/old.ts:3: CK-12: ');
     },
     PIPELINE_TEST_TIMEOUT_MS,

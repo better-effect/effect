@@ -106,7 +106,8 @@ export declare function err<E>(error: E): Err<E>;
  *     queryFn: async ({ signal }) => unwrap(await run(loadUser(id), deps, { signal }))
  *
  * - `failure`: throws the failure itself when it is an `Error` (every `NamedError` instance is one);
- *   any other value is thrown as an `Error` whose `cause` is that value.
+ *   any other value is thrown as an `UnwrapError` with message `unwrap: typed failure` and the
+ *   failure as its `cause`.
  * - `defect`: throws the defect, same object. `aborted`: throws `reason`, same object.
  * - The thrown object is never modified; a result's `errors` list is not attached to it.
  * - Edges only: lint `unwrap-at-edges` (error) rejects it inside an op body, where `use` is the
@@ -468,27 +469,27 @@ export declare function airlock<C, const T extends readonly TransientClass[]>(
  * failures are told apart by the platform field `name`; there is no second discriminant field).
  * `stack` is captured at construction (⚑ D-61 / Q-B-coreother02-04; recommended, not decided).
  */
-export interface NamedError<Tag extends string> extends Error {
-  readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+  readonly name: Name;
   /**
    * Wire form: `{ name, ...fields }`. No `stack` and no `cause` unless `cause` is a declared field;
    * the W3C trace id travels instead (a dev-mode opt-in may add the stack locally, never in
    * production). Migrated apps keep `_tag` on the wire through a `@deprecated` mapping.
    * D-24 decided 1 Dec (DL-115, Q-MIG-21 / DL-96).
    */
-  toJSON(): { readonly name: Tag; readonly [field: string]: unknown };
+  toJSON(): { readonly name: Name; readonly [field: string]: unknown };
 }
 
 /**
- * Constructor returned by `NamedError(tag)`. The type argument is the fields object. It cannot
+ * Constructor returned by `NamedError(name)`. The type argument is the fields object. It cannot
  * declare a field called `name` (that is the discriminant): such a class cannot be constructed.
  */
-export interface NamedErrorConstructor<Tag extends string> {
+export interface NamedErrorConstructor<Name extends string> {
   new <Fields extends object = {}>(
     ...args: "name" extends keyof Fields
       ? [fieldsCannotDeclareName: never]
       : {} extends Fields ? [fields?: Fields] : [fields: Fields]
-  ): NamedError<Tag> & Readonly<Fields>;
+  ): NamedError<Name> & Readonly<Fields>;
 }
 
 /**
@@ -503,7 +504,7 @@ export interface NamedErrorConstructor<Tag extends string> {
  * - For failures only: data unions use `kind`; matching is `switch` + `satisfies never` (D-29, DL-118). No metadata such as
  *   exit codes or telemetry levels (⚑ D-35). The one flag core reads is `transient` (DL-54).
  */
-export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export declare function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 /**
  * The failure `timeout(op, ms)` adds when no `orElse` is given. `ms` is the configured
@@ -520,7 +521,8 @@ export declare class TimeoutError extends Error implements NamedError<"TimeoutEr
 }
 
 /**
- * Marks a branch that cannot happen, like Rust's `panic!`: throws a defect with the message.
+ * Marks a branch that cannot happen, like Rust's `panic!`: throws an `UnreachableError` defect
+ * with the message.
  * The lint `no-throw-in-op` (DL-122) bans `throw` in op bodies; this is the one sanctioned way.
  */
 export declare function unreachable(message?: string): never;
@@ -966,7 +968,8 @@ export declare const DEFAULT_RELEASE_DEADLINE_MS: 30000;
  *   only the value (⚑ D-39 / Q-U-P02-38). A throw or rejection from `release` is a defect.
  * - `acquire` and `release` are shielded from the caller's abort: an acquisition in
  *   flight finishes and is then released; the using code does not run (⚑ D-39 / Q-B-coreconc01-05).
- * - `release` is bounded by `releaseDeadline`; exceeding it is a defect.
+ * - `release` is bounded by `releaseDeadline`; exceeding it is a defect named
+ *   `ResourceReleaseTimeoutError`.
  */
 export declare function resource<T, E, R>(
   acquire: Op<T, E, R>,

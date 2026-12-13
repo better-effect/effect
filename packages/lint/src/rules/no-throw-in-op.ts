@@ -281,7 +281,6 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
       });
 
       const declarationOf = (
-        statement: NodeRecord,
         argument: NodeRecord,
         fn: NodeRecord,
         className: string,
@@ -290,7 +289,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
         if (declaration === undefined) return [];
         const callee = childOf(argument, 'callee');
         if (callee === undefined) return [];
-        return declarationEdits(context, { statement, callee, fn, declaration });
+        return declarationEdits(context, { callee, fn, declaration });
       };
 
       const suggestionsFor = (
@@ -310,7 +309,7 @@ export const noThrowInOpRule: YagniRule = Object.freeze(
             asRecord(node),
             fn,
             (access) => `return ${access}(${argumentText})${semicolon}`,
-            declarationOf(asRecord(node), argument, fn, className),
+            declarationOf(argument, fn, className),
           );
         }
         const canCallUnreachable =

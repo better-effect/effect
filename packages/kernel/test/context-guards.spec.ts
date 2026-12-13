@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { resolveContext } from '../src/internal/context.ts';
+import { ENDING_SINK, reportEnding } from '../src/internal/ending.ts';
+import type { EndingRecord } from '../src/internal/ending.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
 import type { RunContext, Work } from '../src/types.ts';
@@ -32,6 +34,14 @@ const NOT_JOINS: readonly Held[] = [
 ];
 
 const FOUR_NOT_JOINS: readonly Held[] = NOT_JOINS.slice(0, 4);
+
+const RECORD: EndingRecord = { kind: 'defect', value: 'boom', errors: [] };
+
+const BAD_SINKS: readonly Held[] = [
+  { label: 'a string', held: 'sink' },
+  { label: 'a number', held: 7 },
+  { label: 'an object', held: {} },
+];
 
 function withKey(key: symbol, held: unknown): RunContext {
   const ctx: RunContext = {};
@@ -121,5 +131,32 @@ describe('context guards', () => {
     expect(joinOf(inner.ctx)).toBe(joinOf(outer.ctx));
     await inner.drain();
     await drainedAfter(outer, () => sinkOf(present(outer.ctx)));
+  });
+
+  for (const { label, held } of BAD_SINKS) {
+    it(`[new] reportEnding ignores a context whose ending key holds ${label}`, () => {
+      const ctx = withKey(ENDING_SINK, held);
+      expect(() => {
+        reportEnding(ctx, RECORD);
+      }).not.toThrow();
+    });
+  }
+
+  it('[regression] reportEnding hands the record to the function under the ending key', () => {
+    const received: EndingRecord[] = [];
+    const ctx = withKey(ENDING_SINK, (record: EndingRecord): void => {
+      received.push(record);
+    });
+    reportEnding(ctx, RECORD);
+    expect(received).toEqual([RECORD]);
+  });
+
+  it('[regression] reportEnding does nothing without a context or without the key', () => {
+    expect(() => {
+      reportEnding(undefined, RECORD);
+    }).not.toThrow();
+    expect(() => {
+      reportEnding({}, RECORD);
+    }).not.toThrow();
   });
 });

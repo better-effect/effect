@@ -1,4 +1,4 @@
-import { ALL_ROWS } from './catalogue/rows.ts';
+import { ALL_ROWS } from './catalogue/generated.ts';
 
 export type PresetName =
   | 'recommended'

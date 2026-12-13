@@ -7,7 +7,7 @@ import { always, loader, succeed } from './support/ops.ts';
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' || typeof value === 'bigint';
 
-const asCount = (value: unknown): number => [value].filter(isCount)[0] ?? 0;
+const asCount = (value: unknown): number => [value].find(isCount) ?? 0;
 
 const BAD_CAPACITIES: readonly (readonly [string, unknown])[] = Object.freeze([
   ['0', 0],

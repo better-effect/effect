@@ -79,7 +79,7 @@ export function fakeWorld(options: FakeWorldOptions = {}): FakeWorld {
     headSha: async () => Promise.resolve(git.sha),
   };
   return {
-    ports: { exec, fs, git: gitPort, clock: { nowMs: () => 1_000 } },
+    ports: { exec, fs, git: gitPort },
     files,
     execCalls,
     writes,

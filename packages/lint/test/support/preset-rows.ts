@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rowOf } from '../../src/catalogue.ts';
-import type { CatalogueRow } from '../../src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../../src/catalogue.ts';
 import { isRecord } from '../../src/kit/ast.ts';
 import { PLUGIN_PREFIX } from '../../src/presets.ts';
 
-export const PRESET_NAMES: readonly string[] = [
+export const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
   'recommended-type-checked',
   'strict',

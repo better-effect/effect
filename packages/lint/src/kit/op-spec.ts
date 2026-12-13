@@ -213,7 +213,6 @@ export function reachesContextFail(
 }
 
 interface ThrownClass {
-  readonly statement: NodeRecord;
   readonly callee: NodeRecord;
   readonly fn: NodeRecord;
   readonly declaration: NodeRecord;

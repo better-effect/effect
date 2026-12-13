@@ -8,10 +8,12 @@ import {
   KERNEL,
   LIB,
   SPEC_FILES,
+  SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
   TOOL_SCRIPT_TESTS,
   TOOL_SCRIPTS,
+  TOOLS,
   TS,
   UNREACHABLE_SPEC,
 } from './globs.ts';
@@ -39,6 +41,7 @@ export interface BorrowedRow {
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
+const FILE_WIDE_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOLS]);
 const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowString: false,
   allowNumber: false,
@@ -58,6 +61,15 @@ const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
 const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
 const PARAM_NAMES_REASON = 'temporary until #2756';
+const PREFER_FOR_OF_DEBT: readonly string[] = Object.freeze([
+  'packages/lint/src/rules/no-weakmap-side-table.ts',
+]);
+const PREFER_FOR_OF_REASON = 'temporary until #2748';
+const PROBE_FILES: readonly string[] = Object.freeze([
+  'packages/tools/global-changes/src/global-changes-probe.ts',
+]);
+const PROBE_REASON =
+  'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -80,16 +92,7 @@ const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
 
-const EXPORT_ALL_SELECTOR = Object.freeze({
-  selector: 'ExportAllDeclaration',
-  message: 'Use named re-exports instead of "export *".',
-});
 const ESLINT_SELECTORS = Object.freeze([
-  EXPORT_ALL_SELECTOR,
-  Object.freeze({
-    selector: 'ImportNamespaceSpecifier',
-    message: 'Use named imports instead of "import * as".',
-  }),
   Object.freeze({
     selector: "ImportSpecifier[importKind='type']",
     message: 'Use a top-level "import type" statement.',
@@ -162,8 +165,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
           ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
           'temporary until #2286 (DL-384)',
         ),
-        rootOff(['packages/kernel/src/named-error.ts'], 'temporary until #2399 (DL-384)'),
-        rootOff(['packages/wire/src/wire.ts'], 'temporary until #2400 (DL-384)'),
       ],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
@@ -208,11 +209,6 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       id: '@typescript-eslint/class-literal-property-style',
       host: ESLINT,
       internal: [on(TS, ['fields'])],
-    },
-    {
-      id: 'local/no-export-all',
-      host: OXLINT,
-      internal: [on(TS), CHANGED_ON],
     },
     {
       id: 'local/no-guard-copy',
@@ -279,6 +275,22 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: ESLINT,
       internal: [on(TS), CHANGED_ON],
     },
+    plain('@typescript-eslint/prefer-includes', ESLINT),
+    plain('@typescript-eslint/prefer-string-starts-ends-with', ESLINT),
+    plain('@typescript-eslint/prefer-regexp-exec', ESLINT),
+    plain('@typescript-eslint/prefer-find', ESLINT),
+    plain('@typescript-eslint/prefer-function-type', ESLINT),
+    plain('@typescript-eslint/adjacent-overload-signatures', ESLINT),
+    plain('@typescript-eslint/default-param-last', ESLINT),
+    {
+      id: '@typescript-eslint/prefer-for-of',
+      host: ESLINT,
+      internal: [
+        on(TS),
+        rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON),
+        rootOff(PROBE_FILES, PROBE_REASON),
+      ],
+    },
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),
     plain('prefer-object-has-own', ESLINT),
@@ -304,6 +316,8 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [on(TS), testOff(TEMPLATE_TEXT_REASON)],
     },
     plain('oxc/no-accumulating-spread', OXLINT),
+    plain('unicorn/no-abusive-eslint-disable', OXLINT),
+    { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {

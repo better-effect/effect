@@ -21,8 +21,8 @@ import {
 } from '../kit/options.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import type { TypedServices } from '../kit/typed.ts';
-
-const ANY_OR_UNKNOWN_FLAGS = 3;
+import { isUnknownType, typeTestOf } from '../kit/type-flags.ts';
+import type { TypeTest } from '../kit/type-flags.ts';
 
 const VALUE_KEY = 'retryIf';
 
@@ -79,8 +79,8 @@ function channelsOf(checker: TypeChecker, call: CallExpression): Channels | unde
   return { valueCallback, errorCallback };
 }
 
-function isProvable(type: Type | undefined): type is Type {
-  return type !== undefined && (type.flags & ANY_OR_UNKNOWN_FLAGS) === 0;
+function isProvable(checker: TypeChecker, isAny: TypeTest, type: Type | undefined): type is Type {
+  return type !== undefined && !isAny(type) && !isUnknownType(checker, type);
 }
 
 function provesErrorChannel(
@@ -89,11 +89,19 @@ function provesErrorChannel(
   predicate: Type,
   at: TsNode,
 ): boolean {
+  const isAny = typeTestOf(checker, 'getAnyType');
+  if (isAny === undefined) return false;
   const { valueCallback, errorCallback } = channels;
   const taken = firstParameterType(checker, onlySignature(predicate), at);
   const value = firstParameterType(checker, onlySignature(valueCallback), at);
   const error = firstParameterType(checker, errorCallback.getCallSignatures()[0], at);
-  if (!isProvable(taken) || !isProvable(value) || !isProvable(error)) return false;
+  if (
+    !isProvable(checker, isAny, taken) ||
+    !isProvable(checker, isAny, value) ||
+    !isProvable(checker, isAny, error)
+  ) {
+    return false;
+  }
   return (
     checker.isTypeAssignableTo(taken, error) &&
     !checker.isTypeAssignableTo(taken, value) &&

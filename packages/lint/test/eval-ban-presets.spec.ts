@@ -22,7 +22,7 @@ const PRESET_KEYS: readonly string[] = [
 const presetMap: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>> = presets;
 const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const MIGRATE_OXLINT_ENTRIES = 69;
+const MIGRATE_OXLINT_ENTRIES = 72;
 const ROW_SHAPE = {
   kind: 'borrowed',
   status: 'built',

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { cwd } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../../src/catalogue.ts';
 import { configs } from '../../src/presets.ts';
 import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
+import type { RuleOptions } from '../../src/types.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -16,6 +18,12 @@ const FILENAME = 'src/sample.ts';
 
 const ALL: unknown[] = [{ platformNames: 'all' }];
 const ERRORS: unknown[] = [{ platformNames: 'errors' }];
+const REPO_MODULES: readonly string[] = [
+  '@better-effect/kernel',
+  'packages/kernel/src/named-error',
+];
+const REPO: unknown[] = [{ platformNames: 'all', namedErrorModules: REPO_MODULES }];
+const CORE_FILE = 'packages/core/src/resource.ts';
 
 const DOM_EXCEPTION_NAMES: readonly string[] = [
   'IndexSizeError',
@@ -93,9 +101,9 @@ const FREE_NAMES: readonly string[] = [
   'NoDataAllowedError',
 ];
 
-function source(names: readonly string[]): string {
+function source(names: readonly string[], from = '@better-effect/core'): string {
   return [
-    "import { NamedError } from '@better-effect/core';",
+    `import { NamedError } from '${from}';`,
     ...names.map(
       (name, index) => `export class C${String(index)} extends NamedError('${name}')<{}> {}`,
     ),
@@ -126,6 +134,31 @@ function reported(
   return { ...accepted(title, names, options), errors: reportsOf(names, other) };
 }
 
+function fromModule(title: string, filename: string, from: string, options: unknown[]): ValidCase {
+  return {
+    name: `[${RULE}] ${title}`,
+    code: source(['NotFoundError'], from),
+    filename,
+    options,
+  };
+}
+
+const ALIASED = [
+  "import { NamedError as Failure } from '@better-effect/kernel';",
+  "export class C0 extends Failure('NotFoundError')<{}> {}",
+].join('\n');
+
+const TYPE_ONLY = [
+  "import type { NamedError } from '@better-effect/kernel';",
+  "export class C0 extends NamedError('NotFoundError')<{}> {}",
+].join('\n');
+
+const DECLARING_MODULE = [
+  'declare function NamedError(tag: string): new () => Error;',
+  "const TimeoutBase = NamedError('TimeoutLimitError');",
+  'export class TimeoutLimitError extends TimeoutBase {}',
+].join('\n');
+
 const valid: ValidCase[] = [
   accepted(
     '[DEN-04] [regression] by default the broad-only platform names are free',
@@ -147,7 +180,55 @@ const valid: ValidCase[] = [
     filename: FILENAME,
     options: ALL,
   },
+  fromModule(
+    '[DEN-19] [regression] by default NamedError from the kernel package is not judged',
+    CORE_FILE,
+    '@better-effect/kernel',
+    ALL,
+  ),
+  {
+    name: `[${RULE}] [DEN-19] a type-only import of NamedError is not judged`,
+    code: TYPE_ONLY,
+    filename: CORE_FILE,
+    options: REPO,
+  },
+  fromModule(
+    '[DEN-19] a module with the same file name at another path is not judged',
+    FILENAME,
+    './named-error.ts',
+    REPO,
+  ),
+  fromModule(
+    '[DEN-19] a module with the same file name in another package is not judged',
+    'packages/core/src/scope.ts',
+    './named-error.ts',
+    REPO,
+  ),
+  fromModule(
+    '[DEN-19] a package whose name starts like a listed one is not judged',
+    CORE_FILE,
+    '@better-effect/kernel-extra',
+    REPO,
+  ),
+  {
+    name: `[${RULE}] [DEN-20] the declaring module owns its name`,
+    code: DECLARING_MODULE,
+    filename: 'packages/kernel/src/named-error.ts',
+    options: REPO,
+  },
 ];
+
+function fromModuleReport(
+  title: string,
+  filename: string,
+  from: string,
+  options: unknown[],
+): InvalidCase {
+  return {
+    ...fromModule(title, filename, from, options),
+    errors: reportsOf(['NotFoundError'], 'platform'),
+  };
+}
 
 const invalid: InvalidCase[] = [
   reported('[DEN-01] the full list reserves every Web IDL error name', DOM_EXCEPTION_NAMES, ALL),
@@ -169,10 +250,40 @@ const invalid: InvalidCase[] = [
     ALL,
     '@better-effect/core',
   ),
+  fromModuleReport(
+    '[DEN-16] the full list judges NamedError taken from the kernel package in a core file',
+    CORE_FILE,
+    '@better-effect/kernel',
+    REPO,
+  ),
+  fromModuleReport(
+    "[DEN-17] the full list judges NamedError taken from the kernel's own module",
+    'packages/kernel/src/scope.ts',
+    './named-error.ts',
+    REPO,
+  ),
+  fromModuleReport(
+    '[DEN-17] a parent-folder import of the kernel module is judged too',
+    'packages/kernel/src/internal/invoke.ts',
+    '../named-error.ts',
+    REPO,
+  ),
+  {
+    name: `[${RULE}] [DEN-18] an aliased NamedError of a listed module is judged`,
+    code: ALIASED,
+    filename: 'packages/core/src/resource.ts',
+    options: REPO,
+    errors: [reportAt('duplicateTag', 2, 33, { tag: 'NotFoundError', other: 'platform' })],
+  },
 ];
 
 describe('[no-duplicate-error-name] platform names', () => {
-  runRuleCases(RULE, noDuplicateErrorNameRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+  runRuleCases(
+    RULE,
+    noDuplicateErrorNameRule,
+    { valid, invalid },
+    { hosts: ['eslint', 'oxlint'], cwd: cwd() },
+  );
 });
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -222,7 +333,7 @@ function jsonFile(path: string): Readonly<Record<string, unknown>> {
   return isRecord(parsed) ? parsed : {};
 }
 
-const FULL_LIST_LEVEL = ['error', { platformNames: 'all' }];
+const FULL_LIST_LEVEL = ['error', { platformNames: 'all', namedErrorModules: REPO_MODULES }];
 
 describe('[no-duplicate-error-name] options, catalogue and configs', () => {
   it('[no-duplicate-error-name] [DEN-09] the schema accepts both platform name lists', () => {
@@ -237,6 +348,28 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
       acceptsOptions(RULE, noDuplicateErrorNameRule, [{ platformNames }]),
     );
     expect(accepts).toStrictEqual([false, false, false]);
+  });
+
+  it('[no-duplicate-error-name] [DEN-21] the schema accepts a list of non-empty module strings and nothing else', () => {
+    const accepts = [REPO_MODULES, [], 'x', [''], [3]].map((namedErrorModules) =>
+      acceptsOptions(RULE, noDuplicateErrorNameRule, [{ namedErrorModules }]),
+    );
+    expect(accepts).toStrictEqual([true, true, false, false, false]);
+    expect({
+      platformNames: 'all',
+      namedErrorModules: REPO_MODULES,
+    } satisfies RuleOptions['no-duplicate-error-name']).toStrictEqual(REPO[0]);
+  });
+
+  it('[no-duplicate-error-name] [DEN-22] the catalogue row sets the option on package sources only', () => {
+    expect(rowOf(RULE)?.internal.filter((setting) => setting.files !== undefined)).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'error',
+        files: [SOURCE_GLOB],
+        options: [{ platformNames: 'all', namedErrorModules: REPO_MODULES }],
+      },
+    ]);
   });
 
   it('[no-duplicate-error-name] [DEN-11] the catalogue goal names the platform name decision', () => {
@@ -264,12 +397,12 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     });
   }
 
-  it('[no-duplicate-error-name] [DEN-13] [regression] the repository oxlint config uses the full list on package sources only', () => {
+  it('[no-duplicate-error-name] [DEN-13] the repository oxlint config uses the full list on package sources only', () => {
     const config = jsonFile('.oxlintrc.json');
     expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });
 
-  it('[no-duplicate-error-name] [DEN-14] [regression] the repository oxlint config uses the full list on package sources only', () => {
+  it('[no-duplicate-error-name] [DEN-14] the repository oxlint config uses the full list on package sources only', () => {
     const config = jsonFile('.oxlintrc.json');
     expectOneSourceOnlyFullList(entriesOf(config['overrides']));
   });

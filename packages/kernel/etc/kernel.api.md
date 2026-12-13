@@ -169,6 +169,9 @@ export type Handlers<E> = {
 };
 
 // @public (undocumented)
+export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
+
+// @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
 
 // @public (undocumented)
@@ -208,24 +211,21 @@ export type MainSignal = 'SIGINT' | 'SIGTERM' | 'SIGHUP' | 'SIGQUIT' | 'SIGBREAK
 export type MemberOf<T> = T extends readonly AnyOp[] ? T[number] : T[keyof T];
 
 // @public (undocumented)
-export function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 
 // @public (undocumented)
-export interface NamedError<Tag extends string> extends Error {
+export interface NamedError<Name extends string> extends Error {
     // (undocumented)
-    readonly name: Tag;
+    readonly name: Name;
     // (undocumented)
     toJSON(): {
-        readonly name: Tag;
+        readonly name: Name;
         readonly [field: string]: unknown;
     };
 }
 
 // @public (undocumented)
-export interface NamedErrorConstructor<Tag extends string> {
-    // (undocumented)
-    new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [fieldsCannotDeclareName: never] : {} extends Fields ? [fields?: Fields] : [fields: Fields]) => NamedError<Name> & Readonly<Fields>;
 
 // @public (undocumented)
 export type NameOf<E> = E extends {
@@ -247,10 +247,7 @@ export interface Ok<A> {
 export function ok<A>(value: A): Ok<A>;
 
 // @public (undocumented)
-export interface Op<A, E = never, R = {}> {
-    // (undocumented)
-    (deps: R, ctx?: RunContext): Promise<Result<A, E>>;
-}
+export type Op<A, E = never, R = {}> = (deps: R, ctx?: RunContext) => Promise<Result<A, E>>;
 
 // @public (undocumented)
 export function op<Spec extends OpSpec = {}>(name: string): <A>(body: (ctx: OpContext<SpecErrors<Spec>, SpecDeps<Spec>>) => Promise<A>) => Op<A, SpecErrors<Spec>, SpecDeps<Spec>>;
@@ -356,6 +353,8 @@ export interface RunContext {
     // (undocumented)
     readonly random?: () => number;
     // (undocumented)
+    readonly runHook?: RunHook;
+    // (undocumented)
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
@@ -364,6 +363,9 @@ export interface RunContext {
     // (undocumented)
     readonly waitUntil?: (work: Work) => void;
 }
+
+// @public (undocumented)
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;

@@ -43,13 +43,20 @@ interface Run {
 
 const tempDirs: string[] = [];
 
-function runScript(args: readonly string[], cwd: string): Run {
+function runScript(
+  args: readonly string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Run {
+  const childEnv = { ...env };
+  if (childEnv['FORCE_COLOR']) delete childEnv['NO_COLOR'];
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, SCRIPT, ...args],
     {
       cwd,
       encoding: 'utf8',
+      env: childEnv,
     },
   );
   return { status, stdout, stderr };
@@ -174,7 +181,11 @@ describe('module-state-report', () => {
       'packages/gamma/src/three.ts': 'export const OTHER = [1];\n',
     };
     const root = temporaryTree(files);
-    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE);
+    const result = runScript(['--root', root, '--fix', FIRST, path.join(root, SECOND)], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     const lines = linesOf(result.stdout);
@@ -273,7 +284,11 @@ describe('module-state-report', () => {
         "export const NAMES = ['a', 'b'];\nexport const WORD = /a+/u;\nexport let depth = 0;\n",
     };
     const root = temporaryTree(files);
-    const result = report(root);
+    const result = runScript(['--root', root], WORKSPACE, {
+      ...process.env,
+      FORCE_COLOR: '1',
+      NO_COLOR: '1',
+    });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe('');
     expect(linesOf(result.stdout)).toStrictEqual([
@@ -289,7 +304,18 @@ describe('module-state-report', () => {
   it('[MR-13] a finding with no fix shows the hand repair, and --fix writes nothing', () => {
     const files = { [FIRST]: "export const NAMES = ['a'];\nNAMES.push('b');\n" };
     const root = temporaryTree(files);
-    for (const result of [report(root), runScript(['--root', root, '--fix'], WORKSPACE)]) {
+    for (const result of [
+      runScript(['--root', root], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+      runScript(['--root', root, '--fix'], WORKSPACE, {
+        ...process.env,
+        FORCE_COLOR: '1',
+        NO_COLOR: '1',
+      }),
+    ]) {
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toBe('');
       expect(linesOf(result.stdout)).toStrictEqual([

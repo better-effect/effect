@@ -1,4 +1,4 @@
-import type { Node } from '@oxlint/plugins';
+import type { Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { airlockWrappers, coreNames } from '../kit/core-ops.ts';
@@ -15,6 +15,13 @@ import { isAirlockCallee } from './forward-signal/airlock-callee.ts';
 import { importBindings, matchListed } from './forward-signal/matching.ts';
 import type { ImportBinding, SignalFunction, SignalTarget } from './forward-signal/matching.ts';
 import { isShadowed, placeFunction, signalPlace } from './forward-signal/place.ts';
+import type { ControllerSignal } from './forward-signal/controller-signal.ts';
+import {
+  controllerSignalAt,
+  DEFAULT_RUN_SIGNAL,
+  isLinked,
+  linkEdit,
+} from './forward-signal/controller-signal.ts';
 import { typedTarget } from './forward-signal/typed-callee.ts';
 
 export type { SignalFunction } from './forward-signal/matching.ts';
@@ -55,11 +62,28 @@ function suggestion(signal: Signal, insertion: FixInsertion) {
   };
 }
 
+function controllerFix(
+  found: ControllerSignal,
+  place: NodeRecord,
+  signal: Signal | undefined,
+  scope: Scope | null,
+  run: string,
+) {
+  if (signal === undefined || isShadowed(scope, place, signal.guardName, signal.adds)) return {};
+  return {
+    fix: (fixer: Parameters<typeof signal.edits>[0]) => [
+      linkEdit(found, run, fixer),
+      ...signal.edits(fixer),
+    ],
+  };
+}
+
 const createForwardSignalRule = (): YagniRule =>
   defineYagniRule({
     name: 'forward-signal',
     meta: {
       type: 'problem',
+      fixable: 'code',
       hasSuggestions: true,
       schema: [
         {
@@ -86,7 +110,7 @@ const createForwardSignalRule = (): YagniRule =>
       ],
       docs: {
         description:
-          'Require cancellable calls inside an op or airlock callback to receive the run signal.',
+          'Require cancellable calls inside an op or airlock callback to receive the run signal, and link a controller signal to it.',
       },
       messages: messagesOf('forward-signal'),
     },
@@ -142,6 +166,27 @@ const createForwardSignalRule = (): YagniRule =>
         return { suggest: [suggestion(signal, insertion)] };
       };
 
+      const checkController = (node: Node): void => {
+        const member = asRecord(node);
+        const scope = scopeAt(context.sourceCode, node);
+        const found = controllerSignalAt(member, scope);
+        if (found === undefined) return;
+        const place = placeFunction(member, names, wrappers, (candidate) =>
+          isAirlockCallee(context, names, candidate),
+        );
+        if (place === undefined) return;
+        const source = context.sourceCode.text;
+        const signal = signalPlace(place, names, source);
+        if (isLinked(found, signal?.adds === false ? signal.valueText : undefined, source)) return;
+        const run = signal?.valueText ?? DEFAULT_RUN_SIGNAL;
+        context.report({
+          node,
+          messageId: 'unlinkedControllerSignal',
+          data: { controller: found.controller, run },
+          ...controllerFix(found, place, signal, scope, run),
+        });
+      };
+
       return {
         before(): void {
           const [options] = readOptions<
@@ -156,6 +201,7 @@ const createForwardSignalRule = (): YagniRule =>
           imports = importBindings(listOf(body));
         },
         CallExpression: check,
+        MemberExpression: checkController,
       };
     },
   });

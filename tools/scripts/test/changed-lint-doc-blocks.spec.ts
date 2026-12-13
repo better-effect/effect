@@ -1,7 +1,8 @@
-import { afterAll, describe, it } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import { commitAll } from './support/isolated-git.ts';
 import {
   ANSWER,
+  DEAD_LINK,
   DOC_BLOCK,
   ENTRY_TEXT,
   FOREIGN_DOC,
@@ -13,7 +14,6 @@ import {
   createFixtures,
   expectFindings,
   expectLine,
-  expectPass,
 } from './support/changed-lint.ts';
 
 const { changed, cleanup, repository, run } = createFixtures();
@@ -22,13 +22,15 @@ afterAll(cleanup);
 
 describe('[changed-lint] the full rule set on the changed files', () => {
   it(
-    '[CL-17] a doc block on a declaration the kernel entry re-exports passes without a directive',
+    '[CL-17] a doc block on a declaration the kernel entry re-exports gets no no-comments finding, and its link is judged by see-link-resolves',
     () => {
       const fixture = changed({
         [KERNEL_ENTRY]: ENTRY_TEXT,
         [ANSWER]: `${DOC_BLOCK}export const answer = 42;\n`,
       });
-      expectPass(run(fixture), 'changed-lint: 2 files, 0 findings');
+      const findings = expectFindings(run(fixture), 2);
+      expectLine(findings, DEAD_LINK);
+      expect(findings).toHaveLength(1);
     },
     PROCESS_TIMEOUT_MS,
   );

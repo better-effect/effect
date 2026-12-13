@@ -22,12 +22,14 @@ interface Timer {
   readonly wake: () => void;
 }
 
-const immediate: unknown = Reflect.get(globalThis, 'setImmediate');
+declare const setImmediate: ((callback: () => void) => unknown) | undefined;
+
+const immediate = typeof setImmediate === 'function' ? setImmediate : undefined;
 
 function settle(): Promise<void> {
   return new Promise((resolve) => {
-    if (typeof immediate === 'function') {
-      Reflect.apply(immediate, globalThis, [resolve]);
+    if (immediate !== undefined) {
+      immediate(resolve);
     } else {
       setTimeout(resolve, 0);
     }

@@ -23,7 +23,7 @@ const SCRATCH_PROJECT: ScratchProject = {
 
 function exampleOf(page: string): string {
   const examples = page.split('\n## Examples')[1] ?? '';
-  const blocks = [...examples.matchAll(/```ts\n([\s\S]*?)```/gu)];
+  const blocks = [...examples.matchAll(/```ts[^\n]*\n([\s\S]*?)```/gu)];
   expect(blocks).toHaveLength(1);
   return blocks[0]?.[1] ?? '';
 }

@@ -1,5 +1,9 @@
 import {
+  ATX_HEADING,
+  SETEXT_UNDERLINE,
+  TABLE_ROW,
   TAB_WIDTH,
+  THEMATIC_BREAK,
   leadingColumns,
   opensComment,
   proseLines,
@@ -10,11 +14,7 @@ import type { Scope, Vocabulary, VocabularyEntry } from './vocabulary-model.ts';
 
 const G4_SECTION_END = /^ {0,3}#{1,3}(?:\s|$)/u;
 const HEADING_INDENT = /^ {0,3}(?=#)/u;
-const TABLE_ROW = /^ {0,3}\|/u;
-const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/u;
 const BLOCK_START = /^ {0,3}(?:>|\||#|[-+*]\s|\d{1,9}[.)]\s)/u;
-const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
-const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/u;
 type BlockState = 'none' | 'plain' | 'other';
 
 const TABLE_COLUMNS: readonly string[] = ['Meaning', 'Name', 'Banned', 'Where', 'Decision'];

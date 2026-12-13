@@ -19,7 +19,6 @@ const RETHROWING_SOURCES: readonly string[] = [
   'tools/scripts/staged-checks.ts',
   'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
 ];
-const DEAD_DEFECT_BRANCH = /kind === 'defect' \?/u;
 const DEAD_BRANCH_SOURCES: readonly string[] = [
   'tools/scripts/api-changeset.ts',
   'packages/tools/check-boundaries/src/check-boundaries.ts',
@@ -50,7 +49,9 @@ describe('[rethrow-sites] a defect or an abort is rethrown with its own value', 
   });
 
   it('[ACL-39] no source reads a settleSync result through a dead defect branch', () => {
-    const offenders = DEAD_BRANCH_SOURCES.filter((file) => DEAD_DEFECT_BRANCH.test(sourceOf(file)));
+    const offenders = DEAD_BRANCH_SOURCES.filter((file) =>
+      sourceOf(file).includes("kind === 'defect' ?"),
+    );
     expect(offenders).toEqual([]);
   });
 

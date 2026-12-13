@@ -1,0 +1,20 @@
+{
+  "name": "better-effect-website",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev"
+  },
+  "devDependencies": {
+    "@astrojs/check": "catalog:",
+    "@astrojs/starlight": "catalog:",
+    "@rstest/core": "catalog:",
+    "@types/node": "catalog:",
+    "astro": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

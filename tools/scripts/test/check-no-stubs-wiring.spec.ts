@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+import { expandInputs, watches } from './support/nx-input-coverage.ts';
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);
@@ -20,12 +21,30 @@ function lineStarting(file: string, start: string): string {
   return found;
 }
 
+const GATES_FILE = 'ai-sdlc/setup/build.md';
+const CHECK_OWNER = 'test-frozen-gates';
+const CHECK_FILTER = 'scripts/test/check-no-stubs';
+const WATCHED_FILES: readonly string[] = [
+  'packages/core/src/index.ts',
+  'ai-sdlc/setup/build.md',
+  'pnpm-lock.yaml',
+  '.changeset/example.md',
+  'tsconfig.base.json',
+];
+
+function namedInputs(): Readonly<Record<string, unknown>> {
+  return {
+    ...jsonAt(readRepoJson('nx.json')['namedInputs'], 'nx.json namedInputs'),
+    ...jsonAt(readRepoJson('tools/project.json')['namedInputs'], 'tools namedInputs'),
+  };
+}
+
 function gatesSection(): readonly string[] {
-  const lines = readRepo('docs/process.md').split('\n');
-  const start = lines.indexOf('## Gates');
-  if (start === -1) assert.fail('docs/process.md has no "## Gates" section');
+  const lines = readRepo(GATES_FILE).split('\n');
+  const start = lines.indexOf('# Setup: the build tool');
+  if (start === -1) assert.fail(`${GATES_FILE} has no title line`);
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('## '));
+  const end = rest.findIndex((line) => line.startsWith('# '));
   return end === -1 ? rest : rest.slice(0, end);
 }
 
@@ -54,14 +73,14 @@ describe('tools/check-no-stubs wiring', () => {
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('no-stubs');
     expect(check).not.toContain('STUBS');
     const gates = gatesSection();
-    const preflight = gates.find((line) => line.startsWith('pnpm nx affected -t'));
+    const preflight = gates.find((line) => line.startsWith('- `affected`'));
     expect(preflight).toBeDefined();
     expect(preflight).not.toContain('STUBS');
-    expect(gates.find((line) => line.startsWith('STUBS=error '))).toContain('tools:no-stubs');
-    expect(gates.find((line) => line.startsWith('| Merge queue'))).toContain(
+    expect(gates.find((line) => line.startsWith('- `no-stubs-check`'))).toContain('tools:no-stubs');
+    expect(gates.find((line) => line.startsWith('- `full-check`'))).toContain(
       'STUBS=error pnpm check',
     );
-    expect(lineStarting('docs/agent-guide/runbooks/green.md', '8. ')).toContain('STUBS=error');
+    expect(lineStarting(GATES_FILE, '- `no-stubs-check`')).toContain('STUBS=error');
     expect(readRepo('.github/workflows/ci.yml')).not.toContain('STUBS');
     expect(
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),
@@ -70,17 +89,11 @@ describe('tools/check-no-stubs wiring', () => {
     expect(listAt(shared, 'sharedGlobals')).not.toContain(
       '{workspaceRoot}/tools/scripts/not-implemented.d.ts',
     );
-    const inputs = listAt(jsonAt(tools['test'], 'targets.test')['inputs'], 'targets.test.inputs');
-    expect(inputs).toEqual(
-      expect.arrayContaining([
-        'default',
-        '^production',
-        '{workspaceRoot}/packages/**/*',
-        '{workspaceRoot}/docs/**/*',
-        '{workspaceRoot}/pnpm-lock.yaml',
-        '{workspaceRoot}/.changeset/**/*',
-        '{workspaceRoot}/**/tsconfig*.json',
-      ]),
+    const owner = jsonAt(tools[CHECK_OWNER], `targets.${CHECK_OWNER}`);
+    expect(textAt(jsonAt(owner['options'], 'owner options')['command'], 'owner command')).toContain(
+      CHECK_FILTER,
     );
+    const inputs = expandInputs(listAt(owner['inputs'], 'owner inputs'), namedInputs());
+    expect(WATCHED_FILES.filter((file) => !watches(inputs, file))).toStrictEqual([]);
   });
 });

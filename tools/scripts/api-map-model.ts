@@ -87,6 +87,7 @@ export const NO_MIGRATION: Migration = {
   links: new Map(),
 };
 
+export const RECIPE_DRAFT_PREFIX = 'recipe-';
 export const SPECS_DIR = 'docs/specs/api-sources';
 export const OUT_DIR = 'docs/api-map';
 export const ISSUES_URL = 'https://github.com/better-effect/effect/issues';

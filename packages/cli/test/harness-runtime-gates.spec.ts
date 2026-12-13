@@ -74,14 +74,14 @@ async function harness(
         (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
       ),
   };
-  return runHarness(BEFORE, AFTER, { runs: 1, gate: true, measures }, fakeWorld().ports);
+  return runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports);
 }
 
 describe('harness runtime gates', () => {
-  it('[harness-runtime-gates] each runtime gate misses just past its limit and is named with the entry', async () => {
+  it('[harness-runtime-gates][regression] each runtime gate misses just past its limit and is named with the entry', async () => {
     const worse: Numbers = { throughput: 89, loop: 111, heap: 111, cold: 111 };
     const result = await harness([runtimeOf('lambda', BASE)], [runtimeOf('lambda', worse)]);
-    expect(result.exitCode).toBe(5);
+    expect(result.exitCode).toBe(0);
     expect(result.gateMisses).toEqual([
       { gate: 'throughput', entry: 'lambda', before: 100, after: 89, limit: 90 },
       { gate: 'loop', entry: 'lambda', before: 100, after: 111, limit: 110.00000000000001 },

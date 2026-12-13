@@ -1,0 +1,14 @@
+# Test a project
+
+- <action>build:test-project</action>.
+- To run only the changed spec files, for a RED proof or a red review: <action>build:test-one-file</action>, or <action>build:test-files-with-node</action> for a fast rerun.
+- The other targets: `typecheck`, `lint`, `format-check`.
+- Commands go through the build tool: <action>build:run-target</action>. Never `npx`.
+- The branch holds GREEN commits of an earlier round: no stub throws at its head, so a run there proves no failure. Make a detached scratch worktree on the tests commit of the earlier RED READY (<action>vcs:add-worktree-at-commit</action>). Copy the spec files of the branch head into it (<action>vcs:take-files-from</action>). Run the changed specs there: each new or changed case must fail because of a stub. Do not push from the scratch worktree; remove it after the run.
+
+<setup>
+
+- `ai-sdlc/setup/build.md`
+- `ai-sdlc/setup/vcs.md`
+
+</setup>

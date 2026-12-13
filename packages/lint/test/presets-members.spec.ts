@@ -21,8 +21,8 @@ import { PRESET_NAMES, fullId, row } from './support/preset-rows.ts';
 const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
 
 describe('[presets] literal member lists (T-990 drift test)', () => {
-  it('[presets] recommended holds exactly the listed rules (53) with the listed warnings', () => {
-    expect(RECOMMENDED_IDS).toHaveLength(53);
+  it('[presets] recommended holds exactly the listed rules (56) with the listed warnings', () => {
+    expect(RECOMMENDED_IDS).toHaveLength(56);
     expect(plainIds(presets.recommended)).toStrictEqual(sorted(RECOMMENDED_IDS));
     for (const id of RECOMMENDED_IDS) {
       expect(presets.recommended[fullId(id)], id).toBe(
@@ -31,9 +31,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the six strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(59);
+    expect(Object.keys(presets.strict)).toHaveLength(63);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -42,13 +42,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     expect(plainIds(presets['migrate-from-effect'])).toStrictEqual(
       sorted([...RECOMMENDED_IDS, ...MIGRATE_EXTRA]),
     );
-    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(71);
+    expect(Object.keys(presets['migrate-from-effect'])).toHaveLength(74);
     expect(new Set(Object.values(presets['migrate-from-effect']))).toStrictEqual(
       new Set(['error']),
     );
   });
 
-  it('[presets] strict-type-checked holds the six needs-types rows and recommended-type-checked the four of letter R', () => {
+  it('[presets] strict-type-checked holds the seven needs-types rows and recommended-type-checked the four of letter R', () => {
     expect(plainIds(presetMap['strict-type-checked'] ?? {})).toStrictEqual(sorted(TYPES_ROWS));
     expect(plainIds(presetMap['recommended-type-checked'] ?? {})).toStrictEqual(
       sorted(RECOMMENDED_TYPES_ROWS),
@@ -64,6 +64,16 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
+  it('[NUF-25] no-untyped-failure is in strict at error and in strict-type-checked, and in neither recommended nor migrate-from-effect', () => {
+    expect(presets.strict[fullId('no-untyped-failure')]).toBe('error');
+    expect(Object.keys(presetMap['strict-type-checked'] ?? {})).toContain(
+      fullId('no-untyped-failure'),
+    );
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-untyped-failure'));
+    }
+  });
+
   it('[presets] no-unused-deps is registered, built, and in recommended (warn), strict and migrate-from-effect', () => {
     expect(row('no-unused-deps')?.status).toBe('built');
     expect(Object.keys(rules)).toContain('no-unused-deps');
@@ -75,13 +85,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158) and the repository-only rows', () => {
+  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presetMap[name] ?? {})));
     const left = CATALOGUE.filter(
       (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
     expect(sorted(left)).toStrictEqual(
-      sorted(['explicit-return-type', 'no-comments', ...INTERNAL_EXTRA]),
+      sorted(['explicit-return-type', 'no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
     );
   });
 

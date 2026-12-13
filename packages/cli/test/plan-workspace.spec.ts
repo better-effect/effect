@@ -2,6 +2,7 @@ import { lstat, readFile, readdir, realpath, symlink, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { NamedError } from '@better-effect/core';
+import { fakeClock } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { nodeFs } from '../src/airlocks/node.ts';
 import type { Fs, Ports } from '../src/ports.ts';
@@ -14,6 +15,8 @@ import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts, writeTree } from './support/project.ts';
 
 afterAll(cleanupProjects);
+
+const PINNED = { clock: fakeClock({ now: 1000 }) };
 
 const FILES: Readonly<Record<string, string>> = {
   'package.json': '{ "name": "sample" }\n',
@@ -96,7 +99,6 @@ function loggingPorts(log: RunLog): Ports {
         await nodeFs.writeText(path, content);
       },
     }),
-    clock: { nowMs: () => 1000 },
   };
 }
 
@@ -113,7 +115,7 @@ describe('plan workspace folder', () => {
       },
     });
 
-    await using workspace = await acquirePlanWorkspace(sample.dir, ports);
+    await using workspace = await acquirePlanWorkspace(sample.dir, ports, PINNED);
 
     expect(asked).toStrictEqual([sample.top, tmpdir()]);
     expect(dirname(workspace.root)).toBe(tmpdir());
@@ -131,7 +133,7 @@ describe('plan workspace folder', () => {
         Promise.reject(errno('EACCES', `EACCES: no folder in ${dirname(path)}`)),
     });
 
-    await expect(acquirePlanWorkspace(sample.dir, ports)).rejects.toThrow(
+    await expect(acquirePlanWorkspace(sample.dir, ports, PINNED)).rejects.toThrow(
       `EACCES: no folder in ${tmpdir()}`,
     );
     await expect(snapshotOf(sample.top)).resolves.toStrictEqual(before);
@@ -150,8 +152,8 @@ describe('plan workspace folder', () => {
     const right = emptyLog();
 
     const [first, second] = await Promise.all([
-      acquirePlanWorkspace(sample.dir, loggingPorts(left)),
-      acquirePlanWorkspace(sample.dir, loggingPorts(right)),
+      acquirePlanWorkspace(sample.dir, loggingPorts(left), PINNED),
+      acquirePlanWorkspace(sample.dir, loggingPorts(right), PINNED),
     ]);
     const together = await entriesOf(sample.top);
     await first[Symbol.asyncDispose]();
@@ -183,19 +185,16 @@ describe('plan workspace folder', () => {
   it('[UP-17] when every name is taken in both places, the failure says how to fix it', async () => {
     const sample = await sampleProject();
     const asked: string[] = [];
-    const ports: Ports = {
-      ...withFs({
-        createDir: async (path) => {
-          asked.push(path);
-          return Promise.resolve(false);
-        },
-      }),
-      clock: { nowMs: () => 7 },
-    };
+    const ports: Ports = withFs({
+      createDir: async (path) => {
+        asked.push(path);
+        return Promise.resolve(false);
+      },
+    });
 
-    await expect(acquirePlanWorkspace(sample.dir, ports)).rejects.toThrow(
-      `plan: no free folder name in ${tmpdir()}; remove old .be-plan-* folders`,
-    );
+    await expect(
+      acquirePlanWorkspace(sample.dir, ports, { clock: fakeClock({ now: 7 }) }),
+    ).rejects.toThrow(`plan: no free folder name in ${tmpdir()}; remove old .be-plan-* folders`);
     expect(asked[0]).toBe(join(sample.top, '.be-plan-7'));
     expect(new Set(asked).size).toBe(200);
     expect(asked.filter((path) => dirname(path) === sample.top)).toHaveLength(100);
@@ -242,7 +241,7 @@ describe('plan workspace copy', () => {
       },
     });
 
-    await using workspace = await acquirePlanWorkspace(sample.dir, ports);
+    await using workspace = await acquirePlanWorkspace(sample.dir, ports, PINNED);
 
     expect(dirname(workspace.root)).toBe(sample.top);
     expect(basename(workspace.root).startsWith('.be-plan-')).toBe(true);
@@ -261,7 +260,11 @@ describe('plan workspace copy', () => {
   it('[UP-11] a file system without link copies without the dependencies and says so', async () => {
     const sample = await sampleProject(WITH_DEPENDENCY);
 
-    await using workspace = await acquirePlanWorkspace(sample.dir, withFs({ link: undefined }));
+    await using workspace = await acquirePlanWorkspace(
+      sample.dir,
+      withFs({ link: undefined }),
+      PINNED,
+    );
 
     expect(workspace.notes).toStrictEqual([PLAN_UNLINKED_NOTE]);
     await expect(entriesOf(workspace.root)).resolves.toStrictEqual(['package.json', 'src']);
@@ -271,7 +274,7 @@ describe('plan workspace copy', () => {
     const sample = await sampleProject(WITH_DEPENDENCY);
     const ports = withFs({ link: async () => Promise.reject(errno('EPERM')) });
 
-    await using workspace = await acquirePlanWorkspace(sample.dir, ports);
+    await using workspace = await acquirePlanWorkspace(sample.dir, ports, PINNED);
 
     expect(workspace.notes).toStrictEqual([PLAN_UNLINKED_NOTE]);
     await expect(entriesOf(workspace.root)).resolves.toStrictEqual(['package.json', 'src']);
@@ -282,7 +285,7 @@ describe('plan workspace copy', () => {
     await symlink(sample.dir, join(sample.dir, 'src', 'back'), 'dir');
     await symlink(join(sample.dir, 'shared'), join(sample.dir, 'src', 'shared'), 'dir');
 
-    await using workspace = await acquirePlanWorkspace(sample.dir, realPorts);
+    await using workspace = await acquirePlanWorkspace(sample.dir, realPorts, PINNED);
 
     await expect(entriesOf(join(workspace.root, 'src'))).resolves.toStrictEqual([
       'index.ts',
@@ -316,7 +319,7 @@ describe('plan workspace capabilities and failures', () => {
     const before = await snapshotOf(sample.top);
 
     await expect(
-      acquirePlanWorkspace(sample.dir, withFs({ createDir: undefined })),
+      acquirePlanWorkspace(sample.dir, withFs({ createDir: undefined }), PINNED),
     ).rejects.toThrow('plan: cannot make the copy: the file system has no createDir');
     await expect(snapshotOf(sample.top)).resolves.toStrictEqual(before);
   });
@@ -336,7 +339,7 @@ describe('plan workspace capabilities and failures', () => {
         },
       });
 
-      await expect(acquirePlanWorkspace(sample.dir, ports)).rejects.toThrow(
+      await expect(acquirePlanWorkspace(sample.dir, ports, PINNED)).rejects.toThrow(
         `plan: cannot confirm containment: the file system has no ${name}`,
       );
       expect(asked).toStrictEqual([]);
@@ -351,7 +354,7 @@ describe('plan workspace capabilities and failures', () => {
         basename(path).startsWith('.be-plan-') ? Promise.reject(errno('EACCES')) : realpath(path),
     });
 
-    await expect(acquirePlanWorkspace(sample.dir, ports)).rejects.toThrow(
+    await expect(acquirePlanWorkspace(sample.dir, ports, PINNED)).rejects.toThrow(
       `plan: cannot confirm containment: ${join(sample.top, '.be-plan-')}`,
     );
     await expect(snapshotOf(sample.top)).resolves.toStrictEqual(before);
@@ -367,7 +370,9 @@ describe('plan workspace capabilities and failures', () => {
           : nodeFs.readText(path),
     });
 
-    await expect(acquirePlanWorkspace(sample.dir, ports)).rejects.toThrow('EIO: read failed');
+    await expect(acquirePlanWorkspace(sample.dir, ports, PINNED)).rejects.toThrow(
+      'EIO: read failed',
+    );
     await expect(snapshotOf(sample.top)).resolves.toStrictEqual(before);
   });
 });

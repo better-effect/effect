@@ -21,7 +21,7 @@ import { airlock, causeOf, NamedError, panic, run, unwrap } from '@better-effect
 import type { Op } from '@better-effect/core';
 import { incompleteFileError } from '../atomic-write.ts';
 import type { DistFs, EntryKind } from '../dist-scan.ts';
-import type { Clock, Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
+import type { Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
@@ -31,13 +31,17 @@ export class NodeFsError extends NamedError('NodeFsError')<{
   readonly path: string;
   readonly code: string | undefined;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 export class NodeProcessError extends NamedError('NodeProcessError')<{
   readonly message: string;
   readonly command: string;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 type NodeFailure = NodeFsError | NodeProcessError;
 
@@ -230,8 +234,6 @@ export const nodeGit: Git = Object.freeze<Git>({
   headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
 });
 
-export const nodeClock: Clock = Object.freeze<Clock>({ nowMs: () => Date.now() });
-
 async function askOnTerminal(question: string): Promise<string> {
   const lines = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -249,7 +251,6 @@ export function nodeIo(cwd: string): Io {
     exec: nodeExec,
     fs: nodeFs,
     git: nodeGit,
-    clock: nodeClock,
     env: process.env,
     interactive: process.stdin.isTTY && process.stdout.isTTY,
     ask: askOnTerminal,

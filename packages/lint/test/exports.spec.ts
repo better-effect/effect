@@ -48,7 +48,6 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'checkFixMessages',
   'configs',
   'default',
-  'plugin',
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
@@ -84,9 +83,11 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-ambient-deps': true,
   'no-catch-all-in-op': true,
   'no-comments': true,
+  'no-wildcard-module-syntax': true,
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
+  'no-traced-single-op': true,
   'no-effect-data-shape': true,
   'no-effect-import': true,
   'no-escaping-lease-value': true,
@@ -135,14 +136,17 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unlisted-secret': true,
   'no-undeclared-use': true,
   'no-unmapped-failure': true,
+  'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
   'race-semantics': true,
   'require-abandon-after': true,
   'require-using': true,
+  'see-link-resolves': true,
   'suggest-extract': true,
   'no-duplicate-error-name': true,
   'unwrap-at-edges': true,
+  'transient-flag': true,
 };
 
 describe('lint public entry', () => {
@@ -175,7 +179,8 @@ describe('lint public entry', () => {
 
   it('[exports] the entry keeps its existing exports', async () => {
     const entry = await loadEntry();
-    expect(entry['plugin']).toBeDefined();
+    expect(entry['default']).toBeDefined();
+    expect(entry['plugin']).toBeUndefined();
     expect(entry['presets']).toBeDefined();
     expect(entry['configs']).toBeDefined();
   });

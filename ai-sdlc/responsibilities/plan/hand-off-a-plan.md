@@ -1,0 +1,36 @@
+# Hand off a plan
+
+<when>
+
+- No template placeholder is left.
+- Each acceptance criterion maps to at least one test file, unless the plan lists none.
+- Each file has a 5W1H block.
+
+</when>
+
+<do>
+
+- Run <action>build:plan-base-check</action> on the issue. When it cannot run in your worktree (a missing package), run <action>vcs:changed-since</action> with the Base sha (the `Base:` line of the plan, `ai-sdlc/common-knowledge/planning/plan-sections.md`) and each file of the plan. When the plan has no `Base:` line, use the sha that its newest verdict or trial section names, and add the line. For each path that it prints: read the file on origin/main and update its block. Then set Base to the new sha.
+- Post the <fact>tracker.markers:plan-ready</fact> marker.
+- When RED needs files beyond the paths that `red-scope` allows by default (test files, `packages/*/src` files, top-level `tools/scripts/*.ts` files, changesets, generated files and one-line additions), start the comment with the marker, then put the `red-files` block in that same comment. The block is an HTML comment: the line `<!-- red-files`, then one path per line with no list dash, then the line `-->`. A later round repeats the whole block, also when the file list did not change: red-scope reads only the block of the PLAN READY that the approving verdict follows.
+- Move the issue to plan review (<fact>tracker.labels:swap</fact>).
+- Release the claim.
+
+</do>
+
+<then>
+
+- Next state: plan review.
+- Go back to your task.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/review/round-number.md`
+- `ai-sdlc/common-knowledge/tracker/labels.md`
+- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/pipeline/red-scope.md`
+
+</knowledge>

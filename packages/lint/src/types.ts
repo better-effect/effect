@@ -32,9 +32,11 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
+  | 'no-traced-single-op'
   | 'no-effect-data-shape'
   | 'no-effect-import'
   | 'no-escaping-lease-value'
@@ -83,14 +85,17 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'race-semantics'
   | 'require-abandon-after'
   | 'require-using'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
-  | 'unwrap-at-edges';
+  | 'unwrap-at-edges'
+  | 'transient-flag';
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
@@ -141,6 +146,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
     readonly platformNames?: 'errors' | 'all';
+    readonly namedErrorModules?: readonly string[];
   };
   'unwrap-at-edges': {
     readonly edgeDirs?: readonly string[];

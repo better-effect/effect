@@ -18,16 +18,14 @@ export type Factories<D, E = never> = {
 
 // @public (undocumented)
 export interface FactoryContext<E = never> {
+    // Warning: (ae-forgotten-export) The symbol "Bivariant" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly fail: {
-        bivariant(error: E): never;
-    }['bivariant'];
+    readonly fail: Bivariant<E>['fail'];
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    readonly use: {
-        bivariant<A>(sub: Op<A, E>): Promise<A>;
-    }['bivariant'];
+    readonly use: Bivariant<E>['use'];
 }
 
 // @public (undocumented)
@@ -45,7 +43,7 @@ export function wire<const F extends FactoryRecord>(factories: F, options?: Wire
 // @public (undocumented)
 export const WIRE_DEFAULTS: {
     readonly eager: false;
-    readonly retryFailedBuild: true;
+    readonly onBuildFailure: 'retry';
 };
 
 // @public (undocumented)
@@ -69,7 +67,7 @@ export interface WireOptions {
     // (undocumented)
     readonly eager?: boolean;
     // (undocumented)
-    readonly retryFailedBuild?: boolean;
+    readonly onBuildFailure?: 'retry' | 'keep';
     // (undocumented)
     readonly signal?: AbortSignal;
 }

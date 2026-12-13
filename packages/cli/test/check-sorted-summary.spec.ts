@@ -115,10 +115,11 @@ const isFinding = (value: unknown): value is CheckFinding =>
 
 function parseFindings(line: string | undefined): readonly CheckFinding[] {
   const parsed: unknown = JSON.parse(String(line));
-  if (!Array.isArray(parsed) || !parsed.every(isFinding)) {
-    return unreachable('the json output is not a list of findings');
+  const findings: unknown = Reflect.get(Object(parsed), 'findings');
+  if (!Array.isArray(findings) || !findings.every(isFinding)) {
+    return unreachable('the json output has no list of findings');
   }
-  return parsed;
+  return findings;
 }
 
 afterAll(cleanupProjects);
@@ -176,7 +177,7 @@ describe('check sorted output and summary', () => {
   );
 
   it(
-    '[CS-03] the summary names the fix command when a finding is autofixable',
+    '[CS-03] the summary names the fix command when a finding is autofixable and no file uses Effect',
     async () => {
       const dir = await makeProject({ 'src/tag.ts': TAG_SOURCE, 'package.json': CLEAN_PACKAGE });
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
@@ -185,7 +186,7 @@ describe('check sorted output and summary', () => {
       ]);
       const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
       expect(outcome.lines.slice(-2)).toStrictEqual([
-        `1 of ${String(result.progress.files)} files still use Effect`,
+        `0 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
       ]);
     },
@@ -199,7 +200,11 @@ describe('check sorted output and summary', () => {
       const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
       expect(outcome).toStrictEqual({
         exitCode: 0,
-        lines: ['0 of 1 files still use Effect', '0 errors, 0 warnings, 0 autofixable.'],
+        lines: [
+          'presets: strict',
+          '0 of 1 files still use Effect',
+          '0 errors, 0 warnings, 0 autofixable.',
+        ],
       });
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -306,7 +311,7 @@ describe('check sorted output and summary', () => {
       expect(result.clean).toBe(false);
       expect(result.exitCode).toBe(1);
       const report = textReport(result, NO_ROWS);
-      expect(report).toHaveLength(4);
+      expect(report).toHaveLength(5);
       expect(report.slice(-2)).toStrictEqual([
         `1 of ${String(result.progress.files)} files still use Effect`,
         '2 errors, 0 warnings, 0 autofixable.',

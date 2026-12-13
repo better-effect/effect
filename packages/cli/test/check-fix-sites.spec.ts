@@ -187,7 +187,7 @@ describe('check --fix: site lines and agent step', () => {
       );
       expect(batches.join('\n')).toMatch(/test\/a\.spec\.ts:14: /);
       const counts =
-        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+)$/.exec(
+        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+) presets=\S+$/.exec(
           outcome.lines.at(-1) ?? '',
         );
       const [findings, byTool, byAgent, left] = (counts?.slice(1) ?? []).map(Number);

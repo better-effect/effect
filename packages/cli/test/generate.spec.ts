@@ -296,7 +296,7 @@ describe('generate', () => {
       const packages = TEMPLATES[id].text(PACKAGES_STYLE);
       expect(kit).not.toMatch(/from '@better-effect\/(core|wire|cache|schedule|test)'/);
       expect(packages).not.toContain("'@better-effect/kit'");
-      if (/from '@better-effect\//.test(packages))
+      if (packages.includes("from '@better-effect/"))
         expect(kit).toContain("from '@better-effect/kit'");
     }
   });

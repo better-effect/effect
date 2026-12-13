@@ -180,7 +180,6 @@ describe('[presets] generated presets', () => {
     const typedRows = CATALOGUE.filter(
       (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
     );
-    expect(typedRows).toHaveLength(6);
     const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
     expect(inRecommended).toHaveLength(4);
     expect(Object.keys(presetOf('recommended-type-checked')).toSorted()).toStrictEqual(
@@ -189,6 +188,7 @@ describe('[presets] generated presets', () => {
     expect(Object.keys(presetOf('strict-type-checked')).toSorted()).toStrictEqual(
       typedRows.map((r) => fullId(r.id)).toSorted(),
     );
+    expect(typedRows).toHaveLength(7);
   });
 
   it('[presets] borrowed holds the recommended and typed lists only: the repository rules live in the catalogue rows', () => {

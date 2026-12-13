@@ -1,6 +1,7 @@
 import type { YagniRule } from '../kit/create-rule.ts';
 import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts';
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
+import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
@@ -29,6 +30,7 @@ import { noAmbientClockRule } from './no-ambient-clock.ts';
 import { noAmbientDepsRule } from './no-ambient-deps.ts';
 import { noCatchAllInOpRule } from './no-catch-all-in-op.ts';
 import { noCommentsRule } from './no-comments.ts';
+import { noWildcardModuleSyntaxRule } from './no-wildcard-module-syntax.ts';
 import { noDetachedWorkRule } from './no-detached-work.ts';
 import { noDurationStringRule } from './no-duration-string.ts';
 import { noDynamicSpanNameRule } from './no-dynamic-span-name.ts';
@@ -70,6 +72,7 @@ import { noTagOnDataRule } from './no-tag-on-data.ts';
 import { noThrowInOpRule } from './no-throw-in-op.ts';
 import { noThrowingParseRule } from './no-throwing-parse.ts';
 import { noTopLevelAwaitRule } from './no-top-level-await.ts';
+import { noTracedSingleOpRule } from './no-traced-single-op.ts';
 import { noUnannotatedFactoryRule } from './no-unannotated-factory.ts';
 import { noUnboundedCapacityRule } from './no-unbounded-capacity.ts';
 import { noUnboundedRepeatRule } from './no-unbounded-repeat.ts';
@@ -78,12 +81,14 @@ import { noUnfilteredRetryRule } from './no-unfiltered-retry.ts';
 import { noUndeclaredUseRule } from './no-undeclared-use.ts';
 import { noUnlistedSecretRule } from './no-unlisted-secret.ts';
 import { noUnmappedFailureRule } from './no-unmapped-failure.ts';
+import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { requireAbandonAfterRule } from './require-abandon-after.ts';
 import { requireUsingRule } from './require-using.ts';
+import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
 import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
@@ -118,6 +123,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-ambient-deps': noAmbientDepsRule,
   'no-catch-all-in-op': noCatchAllInOpRule,
   'no-comments': noCommentsRule,
+  'no-wildcard-module-syntax': noWildcardModuleSyntaxRule,
   'no-detached-work': noDetachedWorkRule,
   'no-duration-string': noDurationStringRule,
   'no-dynamic-span-name': noDynamicSpanNameRule,
@@ -159,6 +165,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-throw-in-op': noThrowInOpRule,
   'no-throwing-parse': noThrowingParseRule,
   'no-top-level-await': noTopLevelAwaitRule,
+  'no-traced-single-op': noTracedSingleOpRule,
   'no-unannotated-factory': noUnannotatedFactoryRule,
   'no-unbounded-capacity': noUnboundedCapacityRule,
   'no-unbounded-repeat': noUnboundedRepeatRule,
@@ -167,14 +174,17 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-undeclared-use': noUndeclaredUseRule,
   'no-unlisted-secret': noUnlistedSecretRule,
   'no-unmapped-failure': noUnmappedFailureRule,
+  'no-untyped-failure': noUntypedFailureRule,
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'require-abandon-after': requireAbandonAfterRule,
   'require-using': requireUsingRule,
+  'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,
+  'transient-flag': transientFlagRule,
   'unwrap-at-edges': unwrapAtEdgesRule,
 });
 

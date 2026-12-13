@@ -4,6 +4,12 @@ const FENCE_OPEN = /^([ \t]*)(`{3,}|~{3,})\s*([\w-]*)/u;
 const FENCE_CLOSE = /^([ \t]*)(`{3,}|~{3,})\s*$/u;
 const LIST_ITEM = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)\S/u;
 const COMMENT_OPEN = '<!--';
+export const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/u;
+export const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/u;
+export const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/u;
+export const TABLE_ROW = /^ {0,3}\|/u;
+const BLOCK_QUOTE = /^ {0,3}>/u;
+const LIST_MARKER = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+/u;
 const COMMENT_CLOSE = '-->';
 const EMPTY_COMMENT = '<!---->';
 const MAX_FENCE_INDENT = 3;
@@ -62,8 +68,34 @@ function listContentColumn(line: string, enclosing: number): number | undefined 
   return columnAfter(item[3] ?? '', marker + (item[2]?.length ?? 0));
 }
 
-function openLists(lists: readonly number[], line: string): readonly number[] {
+function interruptsParagraph(text: string): boolean {
+  return (
+    LIST_ITEM.test(text) ||
+    ATX_HEADING.test(text) ||
+    THEMATIC_BREAK.test(text) ||
+    FENCE_OPEN.test(text) ||
+    BLOCK_QUOTE.test(text) ||
+    text.startsWith(COMMENT_OPEN)
+  );
+}
+
+function opensParagraph(line: string, container: number, within: boolean): boolean {
+  if (line.trim() === '') return false;
+  const indent = leadingColumns(line);
+  if (indent - container >= TAB_WIDTH) return within;
+  const text = line.replace(LIST_MARKER, '').trimStart();
+  if (ATX_HEADING.test(text) || THEMATIC_BREAK.test(text) || TABLE_ROW.test(text)) return false;
+  if (text.startsWith(COMMENT_OPEN)) return false;
+  if (SETEXT_UNDERLINE.test(text)) return !(within && indent >= container);
+  return true;
+}
+
+function openLists(lists: readonly number[], line: string, paragraph: boolean): readonly number[] {
   if (line.trim() === '') return lists;
+  const lazy =
+    leadingColumns(line) - (lists.at(-1) ?? 0) >= TAB_WIDTH ||
+    !interruptsParagraph(line.trimStart());
+  if (paragraph && lazy) return lists;
   const indent = leadingColumns(line);
   const outer = lists.filter((column) => column <= indent);
   const content = listContentColumn(line, outer.at(-1) ?? 0);
@@ -117,12 +149,14 @@ function staysIn(block: OpenBlock | undefined, line: string): block is OpenBlock
 export function scanLines(lines: readonly string[], comments: boolean): readonly Step[] {
   let lists: readonly number[] = [];
   let open: OpenBlock | undefined;
+  let paragraph = false;
   return lines.map((line) => {
-    if (!staysIn(open, line)) lists = openLists(lists, line);
+    if (!staysIn(open, line)) lists = openLists(lists, line, paragraph);
     const step = staysIn(open, line)
       ? insideBlock(open, line)
       : outsideBlock(line, lists.at(-1) ?? 0, comments);
     open = step.open;
+    paragraph = step.role === 'text' && opensParagraph(line, step.container, paragraph);
     return step;
   });
 }

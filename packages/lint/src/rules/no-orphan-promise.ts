@@ -16,6 +16,7 @@ import {
   isImportedOpBody,
 } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
+import { floatingOwnedValue } from '../kit/owned-chain.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
@@ -104,7 +105,7 @@ export const noOrphanPromiseRule: YagniRule = Object.freeze(
         for (const value of values) {
           const owned =
             value['type'] === 'CallExpression' &&
-            floatingOwnedCall(context.sourceCode, value, names) !== undefined;
+            floatingOwnedValue(context.sourceCode, value, names) !== undefined;
           if (!owned && isThenable(services, asNode(value))) {
             context.report({ node: asNode(value), messageId: 'orphanPromise' });
           }

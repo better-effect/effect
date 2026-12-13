@@ -188,7 +188,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 const isSiteView = hasFields({
@@ -220,7 +219,6 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir,
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

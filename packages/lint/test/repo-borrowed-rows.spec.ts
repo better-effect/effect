@@ -12,12 +12,14 @@ const REQUIRE_AWAIT = '@typescript-eslint/require-await';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
-const EXPORT_ALL = 'local/no-export-all';
+const FILE_WIDE = 'local/no-file-wide-disable';
+const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
 const KERNEL: readonly string[] = ['packages/kernel/**'];
 const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
 const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
+const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -97,13 +99,12 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
-    const found = rowOf(EXPORT_ALL);
-    expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error' },
-      { gate: 'changed', level: 'error' },
-    ]);
+  it('[BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule', () => {
+    expect(rowOf('local/no-export-all')).toBeUndefined();
+    const oxlint = gateBlocks('oxlint', 'root', []).flatMap((block) => Object.entries(block.rules));
+    expect(oxlint.find(([name]) => name === '@better-effect/no-wildcard-module-syntax')?.[1]).toBe(
+      'error',
+    );
   });
 
   it('[BR-4] each of the nine borrowed rules has a changed setting at error with its options', () => {
@@ -127,7 +128,23 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-6] method-signature-style is off for exactly the four files of DL-384, each with its removal issue', () => {
+  it('[BR-8] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
+    const found = rowOf(FILE_WIDE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS] },
+    ]);
+    expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
+    const found = rowOf(ABUSIVE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+    expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
     const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
     expect(found).toMatchObject([
       { gate: 'root', level: 'error', options: ['property'] },
@@ -137,20 +154,8 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
         reason: 'temporary until #2286 (DL-384)',
       },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/kernel/src/named-error.ts'],
-        reason: 'temporary until #2399 (DL-384)',
-      },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/wire/src/wire.ts'],
-        reason: 'temporary until #2400 (DL-384)',
-      },
     ]);
-    expect(found).toHaveLength(4);
+    expect(found).toHaveLength(2);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {

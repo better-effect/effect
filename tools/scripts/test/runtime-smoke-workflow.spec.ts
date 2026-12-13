@@ -6,6 +6,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const WORKFLOW_FILE = '.github/workflows/ci.yml';
 const PROJECT_FILE = 'tools/project.json';
 const VERSIONS_FILE = '.tool-versions';
+const SMOKE_JOB = 'runtime-smoke';
 const SMOKE_COMMAND = 'pnpm nx run tools:runtime-smoke';
 const PINNED_ACTION = /^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/;
 const SMOKE_RUN = new RegExp(`^${SMOKE_COMMAND}( --output-style=static)?$`);
@@ -39,6 +40,15 @@ const keyOf = (lines: readonly string[], key: string): string => {
     .map((line) => line.trim())
     .join(' ')
     .trim();
+};
+
+const jobOf = (text: string, job: string): string => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line === `  ${job}:`);
+  if (start === -1) return '';
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^ {0,2}\S/.test(line));
+  return rest.slice(0, end === -1 ? rest.length : end).join('\n');
 };
 
 const stepsOf = (text: string): readonly Step[] => {
@@ -118,11 +128,11 @@ const fieldOf = (value: unknown, key: string): unknown =>
 
 describe('tools/runtime-smoke-workflow', () => {
   it('[RW-01] the CI job sets up pinned Bun and Deno and runs the smoke in a named step', () => {
-    expect(smokeProblems(readRepoFile(WORKFLOW_FILE))).toStrictEqual([]);
+    expect(smokeProblems(jobOf(readRepoFile(WORKFLOW_FILE), SMOKE_JOB))).toStrictEqual([]);
   });
 
   it('[RW-01] only the Deno setup step is tolerated and the smoke step runs after both setups', () => {
-    const steps = stepsOf(readRepoFile(WORKFLOW_FILE));
+    const steps = stepsOf(jobOf(readRepoFile(WORKFLOW_FILE), SMOKE_JOB));
     const index = (prefix: string): number =>
       steps.findIndex((step) => step.uses.startsWith(prefix) || step.run.startsWith(prefix));
     expect(index('oven-sh/setup-bun@')).toBeGreaterThan(-1);
