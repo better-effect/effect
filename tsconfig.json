@@ -24,6 +24,7 @@
     { "path": "./packages/tools/lint-api" },
     { "path": "./packages/tools/lint-parity" },
     { "path": "./packages/tools/pick" },
+    { "path": "./packages/tools/plan-base-check" },
     { "path": "./packages/tools/process-docs" },
     { "path": "./packages/tools/release-version" },
     { "path": "./packages/wire" },

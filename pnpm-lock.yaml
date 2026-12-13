@@ -601,6 +601,18 @@ importers:
         specifier: workspace:*
         version: link:../io
 
+  packages/tools/plan-base-check:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
+
   packages/tools/process-docs:
     dependencies:
       '@better-effect/kernel':
