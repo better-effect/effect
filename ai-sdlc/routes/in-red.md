@@ -4,6 +4,8 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 
 Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer than the newest "tests ready" marker (`RED READY`), as `ai-sdlc/common-knowledge/tracker/markers.md` says. Route by the marker before it. Claim, released and trace markers between them are skipped too, so a `CI RED` after a `RED READY` usually routes to the "tests ready" line.
 
+A verdict on the PR, as a review or as a comment, that is newer than the newest "tests ready" marker is the newest marker: route to the verdict line. The times of the labels do not count.
+
 <switch>
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
