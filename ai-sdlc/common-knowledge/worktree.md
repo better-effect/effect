@@ -8,6 +8,7 @@
 - A local branch `issue-<n>` holds commits that are not on the remote: another session made them. Do not use or delete that branch. Make a detached worktree on the remote branch with <action>vcs:add-worktree-detached</action>, and push with <action>vcs:push-detached</action>.
 - A local branch `issue-<n>` is behind the remote one and holds no commit of its own: make the worktree on it with <action>vcs:add-worktree</action>, then fast-forward it in the worktree with <action>vcs:fast-forward</action>.
 - A branch `issue-<n>` that holds no commit of its own and sits on an older main: fast-forward it to main in the worktree with <action>vcs:fast-forward</action>, with the branch `main`.
+- A worktree for the item already exists under `.worktrees/`. When a process runs in it, another run is alive: see `ai-sdlc/common-knowledge/claiming/claiming-work.md`. Otherwise an earlier run left it. When that run was yours and its claim is still yours, continue in it. Else do not use its uncommitted edits and do not remove it: make your own worktree with the name and the suffix `-2`, from the remote branch.
 - Before the first push from a worktree, install the hooks with <action>build:install-hooks</action>.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
 - Remove your worktree with <action>vcs:remove-worktree</action> when you finish.

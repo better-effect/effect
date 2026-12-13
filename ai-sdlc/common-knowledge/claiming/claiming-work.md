@@ -6,7 +6,7 @@
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
 - The lease: <fact>limits:lease</fact>
-- A beat edits the one "claim" comment with <action>tracker:edit-comment</action>. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment.
+- A beat edits the one "claim" comment with <action>tracker:edit-comment</action>. It sets the new end of the lease, the step that you are in and your last pushed commit. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
 - Beat after each step of your work, and as <fact>limits:beat</fact> says.
 - Run a long process in the background and beat while it runs. Examples: the preflight, the full check, the tests of a project.
 - A claim is live while the end of its lease is in the future, and no newer <fact>tracker.markers:released</fact> marker ended it.
