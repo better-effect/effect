@@ -9,7 +9,7 @@
 
 <do>
 
-- List your candidates in the states of your activities: planning is `plan`, plan review is `plan-review`, red review is `red-review`, code review is `code-review` and `merge`. From the first run, use the form of <action>pick:next</action> that takes `--states`, as the setup file says. Without the states, the list holds lines of other states.
+- List your candidates in the states of your activities: planning is `plan`, plan review is `plan-review`, red is `red`, red review is `red-review`, green is `green`, code review is `code-review` and `merge`. When the prompt names more than one activity, give one `--states` list with the states of all of them. From the first run, use the form of <action>pick:next</action> that takes `--states`, as the setup file says. Without the states, the list holds lines of other states.
 - Take the first line that you can claim.
 
 </do>
