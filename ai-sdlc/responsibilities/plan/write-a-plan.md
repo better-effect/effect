@@ -12,6 +12,7 @@
 - Read each architecture section that the issue names.
 - Read the code that the change touches.
 - Fill every section of the plan in the issue body. When the body is still the empty issue template, write the plan into the headings of that template. Keep each table of sources that the body already has.
+- Work that the plan leaves to a later issue (an `open` row, a deferred part): file it as a follow-up issue, as `ai-sdlc/common-knowledge/questions/follow-up-work.md` says, and name it in the plan.
 - When the issue is not needed, replace the plan with a short conclusion that gives the reason and the decision it rests on.
 - For each new public name, say in one line why an agent reads it correctly.
 - Plan a break of existing callers as a break. Add no shim.
@@ -41,5 +42,6 @@
 - `ai-sdlc/common-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/tracker/templates.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
+- `ai-sdlc/common-knowledge/questions/follow-up-work.md`
 
 </knowledge>
