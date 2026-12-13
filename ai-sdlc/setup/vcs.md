@@ -23,7 +23,8 @@
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `remove-worktree`: `git worktree remove <path>`
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
-- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree.
+- `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
+- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree. The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache.
 - `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
 - `diff-without-whitespace`: `git diff -w`
