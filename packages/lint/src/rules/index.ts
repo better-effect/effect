@@ -3,6 +3,7 @@ import { keepingComments, MIGRATION_RULE_PREFIX } from '../kit/keep-comments.ts'
 import { noUnsafeTransientRule } from './no-unsafe-transient.ts';
 import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
+import { disableNeedsReasonRule } from './disable-needs-reason.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
@@ -96,6 +97,7 @@ import { unwrapAtEdgesRule } from './unwrap-at-edges.ts';
 const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unsafe-transient': noUnsafeTransientRule,
   'core-mcwa-only': coreMcwaOnlyRule,
+  'disable-needs-reason': disableNeedsReasonRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
