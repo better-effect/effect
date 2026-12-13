@@ -8,7 +8,7 @@
 
 <do>
 
-- Delete the claim.
+- Delete the claim. When the claim ref is gone already, read the newest claim or released marker. When it is still your claim, skip the delete and post the released marker. When it is another agent's claim, post nothing.
 - Post the <fact>tracker.markers:released</fact> marker with its reason.
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
 - Remove your worktree.
