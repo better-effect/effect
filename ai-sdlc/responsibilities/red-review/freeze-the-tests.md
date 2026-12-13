@@ -8,8 +8,8 @@
 
 <do>
 
-- Write the "tests frozen" line with the commit in the PR body. Replace an older line.
-- Move the issue to green: swap `stage:red-review` to `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back.
+- Write the "tests frozen" line with the commit in the PR body with <action>tracker:edit-pr-body</action>. Replace an older line.
+- Move the issue to green: swap `stage:red-review` to `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back. When the issue holds `stage:red` in place of `stage:red-review` (the RED hand-off missed its swap), swap `stage:red` to `stage:green`.
 - Release the claim.
 
 </do>
