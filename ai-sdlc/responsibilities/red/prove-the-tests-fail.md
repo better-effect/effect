@@ -9,7 +9,7 @@
 
 <do>
 
-- Run the tests of the project. Each new case must fail because of a stub. When the branch holds GREEN commits of an earlier round, run them as `test-a-project.md` says for that case.
+- Run the tests of the project. Each new case must fail because of a stub. When the branch holds GREEN commits of an earlier round, run them as `test-a-project.md` says for that case. Cases that pass at the branch head because GREEN code is there are no stop: the run on the earlier tests commit is the proof, and the hand-off posts RED READY.
 - Check that the type check, the lint and the format check pass.
 - Run the test-scope check. Keep its result for the PR body.
 - These checks belong to this step, also when the plan names no command for them. The knowledge files below give the commands. Do not go on to the hand-off until each one ran and passed. A RED READY without them leaves the work to red review, which returns it.
