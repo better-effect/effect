@@ -11,6 +11,7 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 - When it is "conflict" or "failed check", and a verdict that requests changes came before it with no "plan ready" marker between: answer the findings and fix the break in one round. Take the conflict or the failed check as one more finding. Read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - When it is "conflict" or "failed check": the PR broke before code review. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is "plan gap": read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When the marker is `SETTLED` and it asks for a change of an approved plan, not for a step of `write-a-plan.md`: amend the plan with the text of the marker as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When the marker is `SETTLED`: follow the step it names in `ai-sdlc/responsibilities/plan/write-a-plan.md`.
 - When it is an `ANSWER` marker after a verdict that requests changes, also with a `QUESTION` or `NEEDS-HUMAN` marker between them: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - When it is an `ANSWER` marker after a `QUESTION` of RED or GREEN on an approved plan: amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
