@@ -43,7 +43,7 @@ export function wire<const F extends FactoryRecord>(factories: F, options?: Wire
 // @public (undocumented)
 export const WIRE_DEFAULTS: {
     readonly eager: false;
-    readonly retryFailedBuild: true;
+    readonly onBuildFailure: 'retry';
 };
 
 // @public (undocumented)
@@ -67,7 +67,7 @@ export interface WireOptions {
     // (undocumented)
     readonly eager?: boolean;
     // (undocumented)
-    readonly retryFailedBuild?: boolean;
+    readonly onBuildFailure?: 'retry' | 'keep';
     // (undocumented)
     readonly signal?: AbortSignal;
 }
