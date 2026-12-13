@@ -3,7 +3,7 @@ import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { rulesOf } from './harness.ts';
 
 interface Fixture {
