@@ -15,7 +15,7 @@ export const migrateCliRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: () => ({
       'Program:exit'(): void {
-        notImplemented();
+        return notImplemented();
       },
     }),
   }),
