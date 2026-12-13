@@ -9,6 +9,13 @@ export interface RulesPageMessage {
   readonly fix: string;
 }
 
+export interface RulesPageInternal {
+  readonly gate: string;
+  readonly level: string;
+  readonly files?: readonly string[];
+  readonly reason?: string;
+}
+
 export interface RulesPageRow {
   readonly id: string;
   readonly kind: string;
@@ -17,6 +24,12 @@ export interface RulesPageRow {
   readonly presets: readonly string[];
   readonly status: string;
   readonly messages: Readonly<Record<string, RulesPageMessage>>;
+  readonly internal: readonly RulesPageInternal[];
+}
+
+interface OffAtRoot {
+  readonly id: string;
+  readonly reason: string;
 }
 
 export type RulesPage =
@@ -36,6 +49,8 @@ const AUTOFIXES: ReadonlyMap<string, string> = new Map([
   ['suggestion', 'editor suggestion'],
 ]);
 const NO_AUTOFIX = 'none';
+const OFF_AT_ROOT_TITLE = '## Rules that are off at the repository root';
+const OFF_AT_ROOT_HEADER = ['| Rule | Reason |', '| --- | --- |'];
 const RUN_COMMANDS = [
   'eslint --max-warnings 0 .',
   'oxlint --max-warnings 0 .',
@@ -101,11 +116,31 @@ function byId(left: RulesPageRow, right: RulesPageRow): number {
   return left.id < right.id ? -1 : 1;
 }
 
+function offAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
+  const setting = row.internal.find(
+    (candidate) =>
+      candidate.gate === 'root' && candidate.level === 'off' && candidate.files === undefined,
+  );
+  return setting === undefined ? undefined : { id: row.id, reason: setting.reason ?? '' };
+}
+
+function offAtRootTable(entries: readonly OffAtRoot[]): string {
+  const lines = entries.map(
+    ({ id, reason }) => `| \`${id}\` | ${readable(reason).replaceAll('|', '\\|')} |`,
+  );
+  return [OFF_AT_ROOT_TITLE, ...OFF_AT_ROOT_HEADER, ...lines].join('\n');
+}
+
 export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byId);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const blocks = [introOf(built.length), ...built.map(sectionOf)];
+  const offAtRoot = built.flatMap((row) => {
+    const entry = offAtRootOf(row);
+    return entry === undefined ? [] : [entry];
+  });
+  const offBlocks = offAtRoot.length === 0 ? [] : [offAtRootTable(offAtRoot)];
+  const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
 }
 
@@ -113,16 +148,22 @@ function isMessage(value: unknown): boolean {
   return isRecord(value) && typeof value['what'] === 'string' && typeof value['fix'] === 'string';
 }
 
+function isInternal(value: unknown): boolean {
+  return isRecord(value) && typeof value['gate'] === 'string' && typeof value['level'] === 'string';
+}
+
 function isRow(value: unknown): value is RulesPageRow {
   if (!isRecord(value)) return false;
   const texts = ['id', 'kind', 'severity', 'fix', 'status'];
-  const { presets, messages } = value;
+  const { presets, messages, internal } = value;
   return (
     texts.every((key) => typeof value[key] === 'string') &&
     Array.isArray(presets) &&
     presets.every((preset) => typeof preset === 'string') &&
     isRecord(messages) &&
-    Object.values(messages).every(isMessage)
+    Object.values(messages).every(isMessage) &&
+    Array.isArray(internal) &&
+    internal.every(isInternal)
   );
 }
 
