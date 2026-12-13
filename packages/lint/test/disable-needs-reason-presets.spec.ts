@@ -1,11 +1,3 @@
-// `@better-effect/disable-needs-reason` in the presets, run by the real ESLint Linter.
-//
-// This BDD description is the source the unit tests are written from. Each case is one
-// criterion of issue #337 (DR-20 to DR-25). The rule is an error in `recommended`, `strict` and
-// `migrate-from-effect`, and in this repository's oxlint config. A bare disable is reported on
-// its own line; a disable with a rule and a reason is not reported; the rule cannot be silenced
-// on a line by a disable that has no reason.
-
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';

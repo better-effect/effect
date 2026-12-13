@@ -1,11 +1,3 @@
-// Behaviour of `@better-effect/disable-needs-reason`, under the ESLint and the oxlint RuleTester.
-//
-// This BDD description is the source the unit tests are written from. Each case below is one
-// criterion of issue #337 (DR-01 to DR-16). Valid: a disable with a rule name and a reason, an
-// enable comment, prose, a string and a doc comment are accepted. Invalid: a disable without a
-// rule name, without a reason, or with a dash that is no reason mark is reported.
-// Exceptional: dashes glued to text and three dashes are no reason mark.
-
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { disableNeedsReasonRule } from '../../src/rules/disable-needs-reason.ts';

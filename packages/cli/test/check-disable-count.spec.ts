@@ -1,10 +1,3 @@
-// `better-effect check` counts the lint disable comments of the files it lints (DL-249, #337).
-//
-// This BDD description is the source the unit tests are written from. Each case is one
-// criterion of issue #337 (DC-01 to DC-04). Valid: a disable with a rule and with no reason is
-// counted in every file; prose and strings are not counted; the count is printed on the progress
-// line. Invalid: a bare disable is two findings and does not mark the file as using Effect.
-
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import {
