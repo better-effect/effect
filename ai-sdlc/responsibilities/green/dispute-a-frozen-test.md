@@ -20,6 +20,7 @@
 <do-not>
 
 - Do not edit the test.
+- Do not commit or push a change to a frozen path, also not a regenerated fixture or a new digest that you measured. Put the new values, and the way you measured them, in the dispute marker. RED commits them. A GREEN run on #677 pushed a regenerated `changed-lint-baseline.json` with its dispute, and the next RED run stopped (13 Dec).
 
 </do-not>
 
