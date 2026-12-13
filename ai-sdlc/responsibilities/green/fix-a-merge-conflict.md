@@ -26,6 +26,7 @@
 
 - Next: `ai-sdlc/responsibilities/green/hand-off-an-implementation.md`.
 - A conflict inside a frozen path: abort the merge, then `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
+- The merge has no conflict, but a frozen test fails after it because main changed what the test reads, for example a fixture or a rule: `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`. Do not edit the frozen file.
 
 </then>
 
