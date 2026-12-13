@@ -20,6 +20,7 @@ const CHILD_TIMEOUT_MS = 30_000;
 const FLAT_ID = '@typescript-eslint/consistent-type-imports';
 const FLOATING_ID = '@typescript-eslint/no-floating-promises';
 const MISUSED_ID = '@typescript-eslint/no-misused-promises';
+const ASSERTION_ID = '@typescript-eslint/no-unsafe-type-assertion';
 const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
@@ -264,6 +265,7 @@ describe('DL-166 generated presets', () => {
         [FLOATING_ID]: FLOATING_VALUE,
         [MISUSED_ID]: 'error',
         ...TYPED_ERROR_RULES,
+        ...(name === 'strict-type-checked' ? { [ASSERTION_ID]: 'error' } : {}),
       });
     }
   });
