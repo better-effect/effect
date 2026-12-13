@@ -92,4 +92,5 @@ Rules of the migrate-from-effect preset:
 - race-semantics
 - require-abandon-after
 - require-using
+- transient-flag
 - unwrap-at-edges

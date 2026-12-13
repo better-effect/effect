@@ -59,6 +59,7 @@
     "@better-effect/max-wrapper-depth": "error",
     "@better-effect/no-platform-duplicate": "error",
     "@better-effect/no-unsafe-transient": "error",
+    "@better-effect/transient-flag": "error",
     "@better-effect/explicit-scope-exit": "error",
     "@better-effect/no-instant-network-retry": "warn",
     "@better-effect/no-duration-string": "error",

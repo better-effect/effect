@@ -180,6 +180,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
+  'transient-flag': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

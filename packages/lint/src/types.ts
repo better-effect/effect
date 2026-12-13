@@ -94,7 +94,8 @@ export type RuleName =
   | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
-  | 'unwrap-at-edges';
+  | 'unwrap-at-edges'
+  | 'transient-flag';
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 

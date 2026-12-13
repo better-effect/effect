@@ -5,7 +5,9 @@ import { airlock, airlockSync, err, NamedError, ok, run } from '@better-effect/c
 import type { Airlock, Result, SyncResult } from '@better-effect/core';
 import { errorMessage } from '@better-effect/kernel/guards';
 
-export class GitError extends NamedError('GitError')<{ readonly message: string }> {}
+export class GitError extends NamedError('GitError')<{ readonly message: string }> {
+  readonly transient = false;
+}
 
 export type WorktreeFile =
   | { readonly kind: 'symlink'; readonly target: string }

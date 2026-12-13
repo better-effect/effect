@@ -180,6 +180,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-foreign-fail': 'D1 DL-333',
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
+  'transient-flag': 'D1 DL-169',
 };
 
 export function textsOf(id: string): readonly string[] {
