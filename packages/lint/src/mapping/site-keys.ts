@@ -1,10 +1,5 @@
 import type { RuleId } from '../mapping.ts';
 
-/**
- * Mapping key of a report whose source location names no mapped member (the report sits on a class name, a type
- * annotation or a clock layer, not on `Module.member`). Keyed by `<rule>/<messageId>`; a rule message whose site key
- * can be read from the source text needs no entry here. Every value is the key of a MAPPING row.
- */
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',
   'migrate-imports/autoRemoveSpecifier': 'Imports.remove',
@@ -57,12 +52,6 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
 });
 
-/**
- * Message ids whose key is read from MESSAGE_KEYS even where the report sits on `Module.member` text that names another
- * mapped row. A data-first `Effect.provide(op, deps)` rewritten by `migrate-run` reports on text that names the manual
- * `Effect.provide` row of the import rule, which would file the applied rewrite as a fallback (T-1415). Keyed by
- * `<rule>/<messageId>`; every entry is also a key of {@link MESSAGE_KEYS}.
- */
 export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
   'migrate-run/autoRunProvide',
   'migrate-run/autoRunFactoryDeps',
