@@ -11,8 +11,12 @@ export interface CompatPiece {
   readonly decisions: readonly string[];
 }
 
-export const compatTable = (): readonly CompatPiece[] => notImplemented();
+export const compatTable = (): readonly CompatPiece[] => {
+  return notImplemented();
+};
 
-export const compatDeprecatedText = (): string => notImplemented();
+export const compatDeprecatedText = (): string => {
+  return notImplemented();
+};
 
 export const compatMarker: (id: string) => string | undefined = notImplemented;
