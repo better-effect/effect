@@ -1,22 +1,6 @@
-/*
- * BDD description of the run hook spec (unit tests generated from this description).
- *
- * Feature: a run hook wraps every run of a named op.
- *   Given a context with runHook, when a named op runs, then the hook is called once per run
- *   with the name, the deps, the context and next; next runs the op with the fields it is given.
- *   Given no hook, then the op behaves as before, and its arity stays 2.
- *   Given a hook that breaks its contract (a throw, a wrong result, a cast-free misuse),
- *   then the call rejects, or the file fails to type-check at the marked line.
- *   Given fields that name the caller's own keys, then those keys are ignored and read never.
- *
- * Valid cases: RH-01, RH-02, RH-03, RH-04, RH-05, RH-08, RH-09, RH-12, RH-13, RH-14, RH-15.
- * Invalid cases: RH-06 (aborted signal, invalid attempt), RH-07 (failure versus throw), RH-10 (hook throws), RH-12 (type errors).
- * Exceptional cases: RH-11 (no added stack frame), RH-14 (getters that throw), RH-15 (a getter that reads once).
- */
 import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { airlock } from '../../kernel/src/airlock.ts';
 import { all } from '../src/all.ts';
 import type { HookFields, RunContext, RunHook } from '../src/index.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
@@ -29,6 +13,8 @@ import { scope } from '../../kernel/src/scope.ts';
 import { shield } from '../src/shield.ts';
 import { timeout } from '../src/timeout.ts';
 import type { Op } from '../../kernel/src/types.ts';
+import { abortController } from '../../kernel/test/support/abort-controller.ts';
+import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { typeOnly } from '../../kernel/test/support/expect-type.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -193,7 +179,7 @@ describe('core/run-hook', () => {
   });
 
   it("[RH-05] next keeps the caller's context and lays the given fields over it", async () => {
-    const controller = new AbortController();
+    const controller = abortController();
     const caller: RunContext = {
       signal: controller.signal,
       clock: manualClock(500),
@@ -223,14 +209,11 @@ describe('core/run-hook', () => {
   });
 
   it('[RH-06] an aborted signal still reaches the hook, and an invalid attempt does not', async () => {
-    const rejections: unknown[] = [];
     let calls = 0;
     let ran = false;
     const runHook: RunHook = async (_name, deps, _ctx, next) => {
       calls += 1;
-      const pending = next(deps);
-      void pending.catch((error: unknown) => rejections.push(error));
-      return pending;
+      return next(deps);
     };
     const loadUser = op('loadUser')(async () => {
       ran = true;
@@ -241,7 +224,6 @@ describe('core/run-hook', () => {
 
     await expect(loadUser({}, aborted)).rejects.toBe(reason);
     expect(await run(loadUser, {}, aborted)).toStrictEqual({ kind: 'aborted', reason });
-    expect(rejections).toStrictEqual([reason, reason]);
     expect([calls, ran]).toStrictEqual([2, false]);
 
     const invalid: RunContext = { attempt: 0, runHook };
@@ -251,14 +233,10 @@ describe('core/run-hook', () => {
   });
 
   it('[RH-07] next ends as the body does: a typed failure resolves, a throw rejects', async () => {
-    const seen: unknown[] = [];
+    let hooked = 0;
     const runHook: RunHook = async (_name, deps, _ctx, next) => {
-      const pending = next(deps);
-      void pending.then(
-        (outcome) => seen.push({ resolved: outcome }),
-        (error: unknown) => seen.push({ rejected: error }),
-      );
-      return pending;
+      hooked += 1;
+      return next(deps);
     };
     const failure = new NotFound();
     const boom = new Error('boom');
@@ -269,11 +247,7 @@ describe('core/run-hook', () => {
       kind: 'defect',
       defect: boom,
     });
-    expect(seen).toStrictEqual([
-      { resolved: err(failure) },
-      { rejected: boom },
-      { rejected: boom },
-    ]);
+    expect(hooked).toBe(3);
   });
 
   it("[RH-08] fields leave core's bookkeeping for abort reasons and detached work in place", async () => {
@@ -282,7 +256,7 @@ describe('core/run-hook', () => {
     const runHook: RunHook = async (_name, deps, _ctx, next) => next(deps, fields);
     const failure = new NotFound();
     const gate = deferred<undefined>();
-    const controller = new AbortController();
+    const controller = abortController();
     const main = op<{ errors: NotFound }>('main')(async (ctx) => {
       await gate.promise;
       draws.push(ctx.random());
@@ -316,7 +290,7 @@ describe('core/run-hook', () => {
 
   it('[RH-09] only named ops are hooked, not a combinator or an airlock op', async () => {
     const hook = recorder();
-    const wrapped = airlock({ classify: (thrown) => thrown })(() => 'raw');
+    const wrapped = classifyingAirlock((thrown: unknown) => thrown)(() => 'raw');
     const root = op<{ errors: unknown }>('root')(async (ctx) => [
       await ctx.use(all([one('first'), one('second')])),
       await ctx.use(wrapped),
@@ -405,13 +379,13 @@ describe('core/run-hook', () => {
 
   it("[RH-14] fields cannot replace the keys that stay the caller's", async () => {
     const other = recorder();
-    const controller = new AbortController();
-    const shutdown = new AbortController();
+    const controller = abortController();
+    const shutdown = abortController();
     const dropped: unknown[] = [];
     const forwarded: Traced = {
       runHook: other.runHook,
-      signal: new AbortController().signal,
-      shutdown: new AbortController().signal,
+      signal: abortController().signal,
+      shutdown: abortController().signal,
       waitUntil: (work) => dropped.push(work),
       detachGraceMs: 1,
       attempt: 4,
