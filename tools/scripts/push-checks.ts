@@ -3,11 +3,17 @@ import type { Result } from '@better-effect/core';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
 import { DEFAULT_BASE, EXIT_SETUP } from './changed-lint-files.ts';
 import type { ScriptIoError } from './script-io-error.ts';
+import { ghAuthToken, issueOfRef, redCommitOfPush, redScopeEnvironment } from './push-red-scope.ts';
 
 export const REPORT_PREFIX = 'push-checks:';
 export const EXIT_CLEAN = 0;
 export const PACKAGE_RUNNER = 'pnpm';
 export const PUSH_TARGETS = 'lint,typecheck';
+export const NODE_RUNNER = 'node';
+export const RED_SCOPE_ARGS: readonly string[] = Object.freeze([
+  '--conditions=@better-effect/source',
+  'tools/scripts/check-red-scope.ts',
+]);
 export const FETCH_HINT = 'run: git fetch origin main';
 export const BRANCH_REF_PREFIX = 'refs/heads/';
 export const BASE_REF = `refs/remotes/${DEFAULT_BASE}`;
@@ -66,7 +72,9 @@ export interface Tools {
     command: string,
     args: readonly string[],
     cwd: string,
+    env?: Environment,
   ) => Promise<Result<number, ScriptIoError>>;
+  readonly ghToken?: () => Promise<string | undefined>;
 }
 
 export function parsePushedRefs(text: string): readonly PushedRef[] {
@@ -120,12 +128,37 @@ export async function resolveBase(root: string, env: Environment): Promise<BaseR
 
 export function defaultTools(): Tools {
   return {
-    run: async (command, args, cwd) => runInherited(command, args, { cwd }),
+    run: async (command, args, cwd, env) =>
+      runInherited(command, args, env === undefined ? { cwd } : { cwd, env }),
+    ghToken: async () => ghAuthToken(process.cwd()),
   };
 }
 
 function report(message: string): void {
   console.error(`${REPORT_PREFIX} ${message}`);
+}
+
+async function redScopeStep(
+  tools: Tools,
+  root: string,
+  env: Environment,
+  refs: readonly PushedRef[],
+): Promise<number> {
+  for (const ref of refs) {
+    const issue = issueOfRef(ref.remoteRef);
+    if (issue === undefined || skipsChecks(ref)) continue;
+    const red = await redCommitOfPush(root, env, ref);
+    if (red === undefined) continue;
+    const scoped = await redScopeEnvironment(root, env, issue, tools.ghToken);
+    const ended = await tools.run(NODE_RUNNER, [...RED_SCOPE_ARGS, red], root, scoped);
+    if (ended.kind !== 'ok') {
+      const detail = ended.kind === 'failure' ? ended.error.message : ended.kind;
+      report(`${NODE_RUNNER} cannot start: ${detail}`);
+      return EXIT_SETUP;
+    }
+    if (ended.value !== EXIT_CLEAN) return ended.value;
+  }
+  return EXIT_CLEAN;
 }
 
 async function step(tools: Tools, root: string, args: readonly string[]): Promise<number> {
@@ -143,7 +176,8 @@ export async function main(
   env: Environment,
   stdin: string,
 ): Promise<number> {
-  if (isNothingToCheck(parsePushedRefs(stdin))) {
+  const refs = parsePushedRefs(stdin);
+  if (isNothingToCheck(refs)) {
     console.log(`${REPORT_PREFIX} ${NOTHING_TO_CHECK}`);
     return EXIT_CLEAN;
   }
@@ -152,6 +186,8 @@ export async function main(
     report(resolved.reason);
     return EXIT_SETUP;
   }
+  const scoped = await redScopeStep(tools, root, env, refs);
+  if (scoped !== EXIT_CLEAN) return scoped;
   const built = await step(tools, root, BUILD_ARGS);
   if (built !== EXIT_CLEAN) return built;
   return step(tools, root, AFFECTED_ARGS);
