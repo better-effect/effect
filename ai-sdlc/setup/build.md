@@ -47,7 +47,7 @@
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
 - When a pre-push hook fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Do not skip the hook.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
-- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static` It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
+- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
 - `view-package`: `npm view <package>`
 
 </actions>
