@@ -15,6 +15,7 @@
 - A worktree for the item already exists under `.worktrees/`. When a process runs in it, another run is alive: see `ai-sdlc/common-knowledge/claiming/claiming-work.md`. Otherwise an earlier run left it. When that run was yours and its claim is still yours, continue in it. Else do not use its uncommitted edits and do not remove it: make your own worktree with your own name and the suffix `-2`, from the remote branch.
 - A new worktree has no `node_modules` and no build. Before the first test, commit or gate in it, set it up as step 2 of `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md` says: <action>build:install</action>, <action>build:build-lint-plugin</action>, <action>build:sync-website</action>.
 - Before the first push from a worktree, install the hooks with <action>build:install-hooks</action>.
+- Run each command that writes files, <action>vcs:take-files-from</action> too, in your own worktree, never in the main checkout. A copy of a spec file into the main checkout left an untracked file there (#677, 13 Dec). When it happened, remove only the files that your command wrote, and check that they are gone.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
 - Remove your worktree with <action>vcs:remove-worktree</action> when you finish.
 - The worktree uses the pinned versions of the toolchain setup file.
