@@ -7,7 +7,6 @@ export {
   claimRef,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
-  dependsOn,
   issueOfPull,
   LATE_ROUND,
   OWN_HINT,
@@ -19,6 +18,7 @@ export {
   WORK_STATES,
 } from './model.ts';
 export type {
+  Blocker,
   Board,
   Candidate,
   Comment,

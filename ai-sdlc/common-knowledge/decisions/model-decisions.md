@@ -6,7 +6,7 @@
 - Two agents pick. Each one runs on another vendor than the asker, and the two run on different vendors.
 - A pick is one <fact>tracker.markers:pick</fact> marker. The agent posts it before it reads the comments of the issue. Then it adds the label of its vendor.
 - Two equal picks are an agreed decision. The second agent posts the <fact>tracker.markers:decided-by-models</fact> marker and moves the issue to the state "approval".
-- On each waiting item, the second agent replaces the "Depends on" entry with the line `Decided-by: #<decision issue>`. Edit the body with <action>tracker:edit-issue-body</action>.
+- On each waiting item, the second agent removes the decision issue as a dependency with <action>tracker:remove-dependency</action>, and adds the line `Decided-by: #<decision issue>` to the body with <action>tracker:edit-issue-body</action>.
 - Two different picks go to a person. So does a question that models never decide.
 - An agreed decision holds at once. The work goes on before a person approves it.
 - A person approves or rejects each agreed decision at the question desk. The issue stays open until then.

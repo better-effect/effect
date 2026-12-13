@@ -2,7 +2,7 @@
 
 <when>
 
-- The change needs a file that the plan does not list.
+- The change needs a file that the plan does not list. A frozen test that contradicts an approved criterion is such a file.
 - The move-only split and the generator output do not cover it.
 - A one-line addition under a written convention does not cover it.
 

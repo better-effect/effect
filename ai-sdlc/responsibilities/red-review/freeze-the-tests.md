@@ -9,7 +9,7 @@
 <do>
 
 - Write the "tests frozen" line with the commit in the PR body. Replace an older line.
-- Move the issue to green.
+- Move the issue to green: swap `stage:red-review` to `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back.
 - Release the claim.
 
 </do>
