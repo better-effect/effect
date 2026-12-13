@@ -649,7 +649,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-floating-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
   - Fix: Put `await` in front of the promise, and start a program with `runMain` from `@better-effect/core`
@@ -759,7 +759,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-misused-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is passed where a plain value or a synchronous callback is expected
   - Fix: Put `await` on the promise before the call
@@ -795,7 +795,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## no-namespace
 
-Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect. A configured third-party rule.
+Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
 
 - A namespace is declared, but only erasable syntax is allowed
   - Fix: Replace the `namespace` with a module
