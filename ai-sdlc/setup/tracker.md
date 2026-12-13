@@ -55,6 +55,7 @@
 - `update-branch`: `gh api -X PUT repos/$R/pulls/<n>/update-branch`
 - `review-decision`: `gh pr view <pr> --json reviewDecision --jq .reviewDecision`
 - `unresolved-threads`: `gh api graphql --paginate -f query='query($endCursor:String){repository(owner:"better-effect",name:"<repo>"){pullRequest(number:<pr>){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}' --jq '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|.id'`
+- `enqueue-pr`: `gh pr merge <pr> -R $R --disable-auto && gh api graphql -f query='mutation{enqueuePullRequest(input:{pullRequestId:"<PR node id>",expectedHeadOid:"<head sha>"}){mergeQueueEntry{state}}}'` The PR node id is `gh pr view <pr> -R $R --json id -q .id`. It prints the state of the new queue entry.
 - `queue-state`: `gh api graphql -f query='query{repository(owner:"better-effect",name:"<repo>"){pullRequest(number:<pr>){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}'`
 - `list-old-change-requests`: `gh api --paginate repos/$R/pulls/<pr>/reviews --jq '.[] | select(.state == "CHANGES_REQUESTED" and .commit_id != "<head sha>") | .id'`
 - `dismiss-review`: `gh api -X PUT repos/$R/pulls/<pr>/reviews/<review id>/dismissals -f event=DISMISS -f message="superseded by VERDICT: APPROVED ROUND <n> at <sha>"`
