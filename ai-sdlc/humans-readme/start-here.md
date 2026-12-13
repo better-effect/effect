@@ -27,9 +27,9 @@ Use a different `<slot>` for every session on the same machine, because worker i
 
 ## 4. Your part while it runs
 
-- **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the view in #730 (owner merges at the top). Decide with your Claude chat. It records decisions on Drive. An owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
-- **Merge the owner-merge exceptions** (only those named in `docs/process.md`, "Checks and merge-ready"). These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in #730). Add each to the merge queue (row P07, `gh pr merge <pr> --squash --auto`). There is no merge lock.
-- **Read the supervisor log** #731 for open PRs, stage counts, freed claims and recommendations.
+- **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the open issue with the label `kind:question-queue` (owner merges at the top). Decide with your Claude chat. It records decisions on Drive. An owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
+- **Merge the owner-merge exceptions** (only those named in `docs/process.md`, "Checks and merge-ready"). These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in the question queue). Add each to the merge queue (row P07, `gh pr merge <pr> --squash --auto`). There is no merge lock.
+- **Read the sweep log**, the open issue with the label `kind:sweep-log`, for open PRs, stage counts, freed claims and recommendations.
 - **Edit Drive, not the mirror.** Spec changes go to Drive. The sync activity brings them in.
 
 ## 5. Stop the team
