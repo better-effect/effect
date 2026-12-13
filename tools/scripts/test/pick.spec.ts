@@ -6,6 +6,7 @@ import {
   EXIT_USAGE,
   NOTHING,
   OWN_HINT,
+  parseOptions,
   run,
   USAGE,
   vendorOf,
@@ -219,5 +220,39 @@ describe('pick', () => {
       issue(3, ['stage:plan', 'priority:hotfix'], '2026-12-10'),
     ];
     expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([3, 2, 1]);
+  });
+  it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
+    const base = ['--worker', 'worker-1', '--model', 'claude-sonnet-5-5'];
+    const listed = [issue(1, ['stage:red']), issue(2, ['stage:green']), issue(3, ['stage:plan'])];
+    const sources: Sources = { board: () => ok(board(listed)), details: () => details() };
+    const numbersOf = (lines: readonly string[]): readonly string[] =>
+      lines.map((line) => line.split(' ')[0] ?? '').toSorted();
+    expect(parseOptions([...base, '--states', 'red,green'])?.worker.states).toStrictEqual([
+      'red',
+      'green',
+    ]);
+    expect(parseOptions([...base, '--states', 'red', 'green'])?.worker.states).toStrictEqual([
+      'red',
+      'green',
+    ]);
+    expect(parseOptions([...base, '--states', 'red', 'green,merge'])?.worker.states).toStrictEqual([
+      'red',
+      'green',
+      'merge',
+    ]);
+    expect(numbersOf(run([...base, '--states', 'red,green'], sources).lines)).toStrictEqual([
+      '#1',
+      '#2',
+    ]);
+    expect(numbersOf(run([...base, '--states', 'red', 'green'], sources).lines)).toStrictEqual([
+      '#1',
+      '#2',
+    ]);
+    expect(parseOptions([...base, '--states'])).toBeUndefined();
+    expect(parseOptions([...base, '--states', 'red', 'bogus'])).toBeUndefined();
+    expect(parseOptions([...base, '--states', 'red,'])).toBeUndefined();
+    expect(parseOptions(['--worker', 'a', 'b', '--model', 'claude-sonnet-5-5'])).toBeUndefined();
+    expect(parseOptions(['x', ...base])).toBeUndefined();
+    expect(run([...base, '--states'], sources)).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
   });
 });

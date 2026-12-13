@@ -37,15 +37,35 @@ export const TRACKER: Sources = Object.freeze({
   details: trackerDetails,
 });
 
-function pairs(args: readonly string[]): ReadonlyMap<string, string> | undefined {
-  const values = new Map<string, string>();
-  for (let index = 0; index < args.length; index += 2) {
-    const name = args[index];
-    const value = args[index + 1];
-    if (name?.startsWith('--') !== true || value === undefined) return undefined;
-    values.set(name.slice(2), value);
+type Flags = ReadonlyMap<string, readonly string[]>;
+
+function addFlag(
+  flags: Map<string, readonly string[]>,
+  name: string,
+  words: readonly string[],
+): boolean {
+  if (words.length === 0 || (name !== 'states' && words.length > 1)) return false;
+  flags.set(name, words);
+  return true;
+}
+
+function flagsOf(args: readonly string[]): Flags | undefined {
+  const flags = new Map<string, readonly string[]>();
+  let name: string | undefined;
+  let words: string[] = [];
+  for (const word of args) {
+    if (word.startsWith('--')) {
+      if (name !== undefined && !addFlag(flags, name, words)) return undefined;
+      name = word.slice(2);
+      words = [];
+    } else if (name === undefined) {
+      return undefined;
+    } else {
+      words.push(word);
+    }
   }
-  return values;
+  if (name !== undefined && !addFlag(flags, name, words)) return undefined;
+  return flags;
 }
 
 function validStates(states: readonly string[]): boolean {
@@ -54,20 +74,21 @@ function validStates(states: readonly string[]): boolean {
   );
 }
 
-function limitOf(values: ReadonlyMap<string, string>): number | undefined {
-  const limit = Number(values.get('limit') ?? DEFAULT_LIMIT);
+function limitOf(values: Flags): number | undefined {
+  const limit = Number(values.get('limit')?.[0] ?? DEFAULT_LIMIT);
   return Number.isSafeInteger(limit) && limit >= 1 ? limit : undefined;
 }
 
-function statesOf(values: ReadonlyMap<string, string>): readonly string[] | undefined {
-  const states = values.get('states')?.split(',') ?? WORK_STATES;
+function statesOf(values: Flags): readonly string[] | undefined {
+  const states = values.get('states')?.flatMap((word) => word.split(',')) ?? WORK_STATES;
   return validStates(states) ? states : undefined;
 }
 
 export function parseOptions(args: readonly string[]): Options | undefined {
-  const values = pairs(args) ?? new Map<string, string>();
-  const id = values.get('worker');
-  const model = values.get('model');
+  const values = flagsOf(args);
+  if (values === undefined) return undefined;
+  const id = values.get('worker')?.[0];
+  const model = values.get('model')?.[0];
   const states = statesOf(values);
   const limit = limitOf(values);
   if (id === undefined || model === undefined || states === undefined || limit === undefined) {
@@ -76,7 +97,7 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   return {
     worker: { id, model, vendor: vendorOf(model), states },
     limit,
-    repository: values.get('repo') ?? DEFAULT_REPOSITORY,
+    repository: values.get('repo')?.[0] ?? DEFAULT_REPOSITORY,
   };
 }
 
