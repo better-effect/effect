@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../../../lint-local/plugin.ts';
-import { publicExportsOf } from '@better-effect/lint/internal';
+import { publicExportsOf } from '../../changed-lint-public.ts';
 import { changedBlocks, changedSet } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
