@@ -1,8 +1,8 @@
 # List your candidates
 
 - Run <action>pick:next</action> with your agent id and your model. When the prompt names activities, add their states.
-- A line that ends with `(your claim: continue at its step)` is a claim of your slot. An earlier run of your slot can still be alive and hold it. Before you continue, run <action>vcs:list-worktree-processes</action> with the worktree of the claim, and read the newest beat of the claim comment.
-  - A process that this run did not start works in that worktree, or the newest beat is newer than the start of this run: the earlier run is alive. Do the step for a live run in `ai-sdlc/responsibilities/work/keep-your-claim-alive.md`.
+- A line that ends with `(your claim: continue at its step)` is a claim of your slot. An earlier run of your slot can still be alive and hold it. Before you continue, and before your first beat, run <action>vcs:list-worktree-processes</action> with each worktree of the issue, and read the newest beat of the claim comment. The claim comment names no worktree. The worktrees of the issue are the paths from <action>vcs:list-worktrees</action> whose folder name holds `-<n>` of the issue, for example `green-3059`, `green-3059-2` or `green-911-w17`. An earlier run can work in a second worktree.
+  - A process that this run did not start works in one of those worktrees, or the newest beat is newer than the start of this run: the earlier run is alive. Do the step for a live run in `ai-sdlc/responsibilities/work/keep-your-claim-alive.md`.
   - Neither: the earlier run is dead. Continue that item at the step of the claim, and claim nothing.
   - When you are not sure, end the run as for a live run. The lease ends in at most <fact>limits:lease</fact>, and a later run takes the claim over.
 - Otherwise take the first line. Claim its issue in the state that the line names.

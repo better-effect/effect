@@ -1,7 +1,8 @@
 # Polish
 
 - The <fact>tracker.markers:polish</fact> marker on the polish issue keeps the state. Nothing else does. Find the notes with <action>tracker:list-new-traces</action>, from the `until` time of the newest marker.
-- Two polish runs can work at the same time. Before the push, fetch the branch of the process PR and read the newest <fact>tracker.markers:polish</fact> marker again. When a newer marker came, merge its push, drop each of your fixes that it made, and drop each trace older than its `until`.
+- Two polish runs can work at the same time, and a push hook can run for more than 10 minutes, so the check before the push comes too late. Claim the polish issue before you read a trace: read its newest <fact>tracker.markers:claim</fact> and <fact>tracker.markers:released</fact> markers. A claim with `stage=polish` and a lease in the future means another polish run works: end the run. Otherwise post your claim marker with `stage=polish`, beat it as `ai-sdlc/responsibilities/work/keep-your-claim-alive.md` says, and post a <fact>tracker.markers:released</fact> marker after your <fact>tracker.markers:polish</fact> marker.
+- Before the push, fetch the branch of the process PR and read the newest <fact>tracker.markers:polish</fact> marker again. When a newer marker came, merge its push, drop each of your fixes that it made, and drop each trace older than its `until`.
 - A cause in code or tools is not a process fix. File an issue for it. Give it the <fact>tracker.labels:priority-p2</fact> label and no stage label (<fact>tracker.labels:backlog</fact>). The sweep takes it in.
 - When no polish issue is open, file one like the newest closed one: label `kind:process-polish`, the same title, and a body that names the earlier issue and its PR.
 - The branch of a new process PR is `docs/polish-<YYYY-MM-DD>-<HHMM>` (UTC), in a worktree under `.worktrees/`.
