@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
@@ -36,7 +36,6 @@ const PROBES: readonly {
 ];
 
 const OFF_RULE = '@better-effect/no-generic-error';
-const GLOB_CHARACTERS: readonly string[] = ['*', '?', '[', '{'];
 
 const asList = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
@@ -53,9 +52,6 @@ const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
 
 const offBlocks = (blocks: readonly unknown[]): Record<string, unknown>[] =>
   blocks.filter(isRecord).filter((block) => rulesOf(block)[OFF_RULE] === 'off');
-
-const filesOfOnlyBlock = (blocks: readonly Record<string, unknown>[]): readonly unknown[] =>
-  blocks.length === 1 && blocks[0] !== undefined ? asList(blocks[0]['files']) : [];
 
 const loadFlatConfig = async (file: string): Promise<readonly unknown[]> => {
   const loaded: unknown = await import(pathToFileURL(path.join(repoRoot, file)).href);
@@ -85,22 +81,13 @@ describe('lint hosts load the recommended preset', () => {
     });
   }
 
-  it('[YP-03] only the oxlint root config switches no-generic-error off with one block for exact files (until #609)', async () => {
+  it('[YP-03] no root config switches no-generic-error off for any file', async () => {
     const eslintBlocks = offBlocks(await loadFlatConfig('eslint.config.ts'));
     const oxlintConfig: unknown = await parsePayload(
       readFileSync(path.join(repoRoot, '.oxlintrc.json'), 'utf8'),
     );
     const oxlintBlocks = offBlocks(isRecord(oxlintConfig) ? asList(oxlintConfig['overrides']) : []);
-    expect([eslintBlocks.length, oxlintBlocks.length]).toEqual([0, 1]);
-    const listed = filesOfOnlyBlock(oxlintBlocks);
-    expect(listed.length).toBeGreaterThan(0);
-    const notExactFiles = listed.filter(
-      (entry) =>
-        typeof entry !== 'string' ||
-        GLOB_CHARACTERS.some((character) => entry.includes(character)) ||
-        statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() !== true,
-    );
-    expect(notExactFiles).toEqual([]);
+    expect([eslintBlocks.length, oxlintBlocks.length]).toEqual([0, 0]);
   });
 
   it('[YP-02] clean fixtures stay clean with the preset enabled', () => {

@@ -1,7 +1,6 @@
 import type { CatalogueRow } from '../catalogue.ts';
 import {
   ERROR_REPORTING_FIELDS_DEBT,
-  GENERIC_ERROR_DEBT,
   KERNEL,
   NAME_CLASS_EXEMPT,
   SRC,
@@ -11,7 +10,6 @@ import {
 import {
   CHANGED_ON,
   ERROR_REPORTING_FIELDS_REASON,
-  GENERIC_ERROR_REASON,
   THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -1001,7 +999,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-generic-error',
-      internal: [rootOff(GENERIC_ERROR_DEBT, GENERIC_ERROR_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #39',
       goal: 'A created error carries a name to recover by (G1, DL-122)',
       severity: 'error',

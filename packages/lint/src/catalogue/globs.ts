@@ -49,19 +49,6 @@ export const CONFIG_FILES: readonly string[] = Object.freeze([
   'packages/lint/src/index.ts',
   'tools/lint-local/plugin.ts',
 ]);
-export const GENERIC_ERROR_DEBT: readonly string[] = Object.freeze([
-  'packages/cli/src/bench/runtime.ts',
-  'packages/cli/src/bench/tests-read.ts',
-  'packages/cli/src/polish.ts',
-  'packages/cli/src/polish/launchers.ts',
-  'packages/cli/src/worktree.ts',
-  'packages/core/src/resource.ts',
-  'packages/lint/src/catalogue.ts',
-  'packages/lint/src/catalogue/rows.ts',
-  'packages/lint/src/presets.ts',
-  'packages/lint/src/rules/migrate-gen/sync.ts',
-  'packages/wire/src/wire.ts',
-]);
 export const TOOL_SCRIPTS: readonly string[] = Object.freeze(['tools/scripts/**/*.ts']);
 export const TOOL_SCRIPT_TESTS: readonly string[] = Object.freeze(['tools/scripts/test/**']);
 export const STRICT_BOOLEAN_SCOPE: readonly string[] = Object.freeze([
