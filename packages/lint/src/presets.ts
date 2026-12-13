@@ -287,12 +287,18 @@ const PRESET_RULE_OPTIONS: Readonly<Record<string, readonly unknown[]>> = Object
   [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze([Object.freeze({ validator: 'zod/mini' })]),
 });
 
+function entryOf(level: RuleLevel, options: readonly unknown[] | undefined): RuleEntry {
+  if (options === undefined) return level;
+  const entry: readonly [RuleLevel, ...unknown[]] = [level, ...options];
+  return Object.freeze(entry);
+}
+
 function withRuleOptions(rules: PresetRules): Readonly<Record<string, RuleEntry>> {
   return Object.fromEntries(
-    Object.entries(rules).map(([id, level]): readonly [string, RuleEntry] => {
-      const options = PRESET_RULE_OPTIONS[id];
-      return [id, options === undefined ? level : Object.freeze([level, ...options])];
-    }),
+    Object.entries(rules).map(([id, level]): readonly [string, RuleEntry] => [
+      id,
+      entryOf(level, PRESET_RULE_OPTIONS[id]),
+    ]),
   );
 }
 
