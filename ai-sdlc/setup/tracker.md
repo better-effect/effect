@@ -15,6 +15,8 @@
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
 - `link-pr`: use the session tool's `link_pull_request` action with the PR URL after opening or taking over the PR.
+- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link.
+- `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -f sub_issue_id=<new issue number>`
@@ -37,6 +39,7 @@
 - `list-claims`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref'`
 - `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"`
+- `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
 - `queue-pr`: `gh pr merge <pr> -R $R --auto --match-head-commit <head sha>` The queue refuses `--squash`.
