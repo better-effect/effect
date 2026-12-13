@@ -3,6 +3,7 @@
 <switch>
 
 - When the issue waits on a person: go back to your task.
+- When the newest marker is a <fact>tracker.markers:question</fact> marker with no `ANSWER` after it: the asker missed the label. Add the label <fact>tracker.labels:waiting-on-a-person</fact> with <action>tracker:add-label</action>, release the claim with the reason `blocked`, do not work the item, and go back to your task.
 - When the issue is in decide: read `ai-sdlc/responsibilities/decide/pick-an-option.md`.
 - When the issue is in plan: read `ai-sdlc/routes/in-plan.md`.
 - When the issue is in plan review: read `ai-sdlc/routes/in-plan-review.md`.
