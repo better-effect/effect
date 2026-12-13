@@ -16,7 +16,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 0 | 4 |
 | [codemod](codemod.md) |  | no package yet | 0 | 35 | 0 | 0 |
 | [config](config.md) |  | no package yet | 0 | 19 | 0 | 0 |
-| [core](core.md) | `@better-effect/core` `.` | compared | 72 | 11 | 0 | 30 |
+| [core](core.md) | `@better-effect/core` `.` | compared | 72 | 11 | 0 | 27 |
 | [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 | 0 |
 | [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 23 | 4 | 0 | 0 |
 | [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 0 | 45 |
@@ -32,13 +32,13 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [recipe-orpc](recipe-orpc.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 21 | 0 |
 | [recipe-sql-common](recipe-sql-common.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 15 | 0 |
 | [recipe-workers](recipe-workers.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 10 | 0 |
-| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 | 0 |
+| [schedule](schedule.md) | `@better-effect/schedule` `.` | compared | 6 | 25 | 0 | 1 |
 | [schema](schema.md) | `@better-effect/schema` `.` | compared | 15 | 7 | 0 | 6 |
 | [stream](stream.md) |  | no package yet | 0 | 37 | 0 | 0 |
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 0 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 0 | 1 |
-| **total** | | | 128 | 196 | 171 | 87 |
+| **total** | | | 128 | 196 | 171 | 85 |
 
 Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
