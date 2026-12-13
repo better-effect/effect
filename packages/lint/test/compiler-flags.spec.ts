@@ -233,6 +233,7 @@ describe('compiler flag filter', () => {
     );
     expect(onSource?.level).toBe('error');
     expect(settings).toContainEqual(rootOff(TS, 'DL-379'));
+    expect(settings).toContainEqual({ gate: 'changed', level: 'error' });
     expect(settings.some((setting) => setting.gate === 'changed' && setting.level === 'off')).toBe(
       false,
     );
