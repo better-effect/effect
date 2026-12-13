@@ -96,7 +96,7 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     fix: 'none',
     engine: 'L2',
     status: 'built',
-    presets: ['strict', 'typed'],
+    presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
   'core-mcwa-only': {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow } from '../src/catalogue.ts';
+import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {
   OXLINT_PRESET_FILES,
@@ -35,7 +36,11 @@ const RECOMMENDED_TYPE_ROWS: readonly string[] = [
   'no-undeclared-use',
   'no-unmapped-failure',
 ];
-const STRICT_ONLY_TYPE_ROWS: readonly string[] = ['no-leaky-failure-body', 'no-tag-on-data'];
+const STRICT_ONLY_TYPE_ROWS: readonly string[] = [
+  'no-leaky-failure-body',
+  'no-tag-on-data',
+  'no-untyped-failure',
+];
 
 const BASE_ROW: CatalogueRow = {
   id: 'no-pipe-chains',
@@ -79,6 +84,20 @@ function rowWith(id: string, names: readonly string[]): CatalogueRow {
   return Object.assign({}, BASE_ROW, { id, presets: names });
 }
 
+function warnOf(entry: RuleEntry): RuleEntry {
+  return typeof entry === 'string' ? 'warn' : ['warn', ...entry.slice(1)];
+}
+
+function warnLevelRules(
+  rules: Readonly<Record<string, RuleEntry>>,
+): Readonly<Record<string, RuleEntry>> {
+  return Object.fromEntries(Object.entries(rules).map(([id, entry]) => [id, warnOf(entry)]));
+}
+
+function rulesAt(tier: string, index: number): Readonly<Record<string, RuleEntry>> {
+  return (configMap[tier] ?? [])[index]?.rules ?? {};
+}
+
 describe('user preset tiers', () => {
   it('[TN-01] configs holds the six tiers and no typed', () => {
     expect(Object.keys(configs).toSorted()).toEqual(TIERS);
@@ -99,7 +118,7 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-04] strict-type-checked repeats every strict rule and holds the six type rows at error', () => {
+  it('[TN-04] strict-type-checked repeats every strict rule and holds the seven type rows at error', () => {
     const tier = folded('strict-type-checked');
     const base = folded('strict');
     expect(Object.keys(base).length).toBeGreaterThan(0);
@@ -121,14 +140,23 @@ describe('user preset tiers', () => {
   });
 
   it('[TN-06] adopt holds every strict rule at warn and nothing else', () => {
-    const adopt = folded('adopt');
-    const strict = folded('strict');
-    expect(Object.keys(strict).length).toBeGreaterThan(0);
-    expect(Object.keys(adopt).toSorted()).toStrictEqual(Object.keys(strict).toSorted());
-    for (const [id, entry] of Object.entries(strict)) {
-      const expected: RuleEntry = typeof entry === 'string' ? 'warn' : ['warn', ...entry.slice(1)];
-      expect(adopt[id], id).toStrictEqual(expected);
-    }
+    const adoptRows = presetMap['adopt'] ?? {};
+    const strictRows = presetMap['strict'] ?? {};
+    expect(Object.keys(strictRows).length).toBeGreaterThan(0);
+    expect(Object.keys(adoptRows).toSorted()).toStrictEqual(Object.keys(strictRows).toSorted());
+    expect(adoptRows, 'plugin rows').toStrictEqual(warnLevelRules(strictRows));
+    const adoptRules = rulesAt('adopt', 0);
+    const strictRules = rulesAt('strict', 0);
+    expect(Object.keys(adoptRules).toSorted()).toStrictEqual(Object.keys(strictRules).toSorted());
+    expect(adoptRules, 'core entries').toStrictEqual(warnLevelRules(strictRules));
+    const adoptTypescript = rulesAt('adopt', 1);
+    const strictTypescript = rulesAt('strict', 1);
+    expect(Object.keys(adoptTypescript).toSorted()).toStrictEqual(
+      Object.keys(strictTypescript).toSorted(),
+    );
+    expect(adoptTypescript, 'TypeScript-only entry').toStrictEqual(
+      warnLevelRules(strictTypescript),
+    );
   });
 
   it('[TN-07] a row that lists adopt is in adopt at warn', () => {
@@ -145,7 +173,7 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-09] no-leaky-failure-body and no-tag-on-data are in strict-type-checked and not in recommended-type-checked', () => {
+  it('[TN-09] no-leaky-failure-body, no-tag-on-data and no-untyped-failure are in strict-type-checked and not in recommended-type-checked', () => {
     for (const id of STRICT_ONLY_TYPE_ROWS) {
       expect(Object.keys(folded('strict-type-checked')), id).toContain(full(id));
       expect(Object.keys(folded('recommended-type-checked')), id).not.toContain(full(id));
@@ -203,5 +231,17 @@ describe('user preset tiers', () => {
         expect(typedEntry?.rules[rule.id], `${name}: ${rule.id}`).toStrictEqual(expected);
       }
     }
+  });
+
+  it('[TN-15][regression] a T row that needs types is in both type-checked tiers and no type-free tier', () => {
+    const row = plan({
+      id: 'typed-t-row',
+      goal: 'a synthetic T row for the tier guard',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      letter: 'T',
+    });
+    expect(row.presets).toStrictEqual(['recommended-type-checked', 'strict-type-checked']);
   });
 });

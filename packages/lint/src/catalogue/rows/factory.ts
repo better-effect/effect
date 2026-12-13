@@ -51,6 +51,7 @@ const TYPE_CHECKED_OF: Readonly<Record<Letter, readonly PresetName[]>> = Object.
   R: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
   RS: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
   S: Object.freeze<PresetName[]>(['strict-type-checked']),
+  T: Object.freeze<PresetName[]>(['recommended-type-checked', 'strict-type-checked']),
   M: Object.freeze<PresetName[]>([]),
   flag: Object.freeze<PresetName[]>([]),
   none: Object.freeze<PresetName[]>([]),

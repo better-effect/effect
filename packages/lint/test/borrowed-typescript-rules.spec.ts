@@ -296,7 +296,7 @@ describe('DL-166 generated presets', () => {
   });
 
   it('[TP-05] [regression] the oxlint render of every preset names neither promise rule', () => {
-    for (const name of OXLINT_PRESETS.map(([name]) => name)) {
+    for (const [name] of OXLINT_PRESETS) {
       const rules = oxlintRulesOf(renderOxlintPreset(name));
       expect(
         Object.keys(rules).some((key) => key.includes('no-floating-promises')),
