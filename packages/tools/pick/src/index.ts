@@ -47,8 +47,7 @@ export {
   NOTHING,
   parseOptions,
   run,
-  TRACKER,
   USAGE,
 } from './pick.ts';
 export type { Options, Outcome, Sources } from './pick.ts';
-export { DEFAULT_REPOSITORY, loadBoard, trackerDetails } from './tracker.ts';
+export { DEFAULT_REPOSITORY, loadBoard, trackerDetails, trackerSources } from './tracker.ts';
