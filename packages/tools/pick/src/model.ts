@@ -47,7 +47,7 @@ const CLOSES_PATTERN: Readonly<RegExp> = Object.freeze(/^(?:closes|fixes|resolve
 const BRANCH_PATTERN: Readonly<RegExp> = Object.freeze(/^issue-(\d+)$/u);
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
 const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
-  /^(PLAN READY|RED READY|GREEN READY|CLAIM|RELEASED)\b/u,
+  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED)\b/u,
 );
 const VERDICT_PREFIX = 'VERDICT:';
 export interface Issue {
@@ -310,7 +310,11 @@ function reviewDone(candidate: Candidate, markers: readonly Marker[]): boolean {
   const author = AUTHOR_MARKERS.get(candidate.state);
   const ready = author === undefined ? undefined : newest(markers, author[0]);
   const verdict = newest(markers, 'VERDICT');
-  return ready !== undefined && verdict !== undefined && verdict.createdAt > ready.createdAt;
+  if (ready === undefined || verdict === undefined || verdict.createdAt <= ready.createdAt) {
+    return false;
+  }
+  const withdrawn = newest(markers, 'MERGE WITHDRAWN');
+  return withdrawn === undefined || withdrawn.createdAt <= verdict.createdAt;
 }
 
 function testsRefused(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
