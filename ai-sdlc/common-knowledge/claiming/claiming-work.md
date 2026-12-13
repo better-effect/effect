@@ -22,7 +22,7 @@
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item. When it is not your own claim, your claim ended: stop and push nothing.
 - When that newest marker is a claim of another agent for another state, delete your own claim ref. For the same state, the ref has the same name (`claim/<state>-<n>`) and can be the ref of the other agent: do not delete it. That agent reads its ref back and creates it again. In both cases post no <fact>tracker.markers:released</fact> marker. A released marker newer than that claim would end it.
 - If your claim ends while you have local unpushed commits, keep the branch, push nothing, and remove only your worktree.
-- To release: delete the claim, and post the <fact>tracker.markers:released</fact> marker with the reason `handoff`, `blocked` or `stopped`.
+- To release: delete the claim, and post the <fact>tracker.markers:released</fact> marker with the reason `handoff`, `waiting`, `blocked` or `stopped`. `handoff` follows a ready marker or a verdict; `waiting` is for an answer of a person or a merge, with no such marker.
 
 <setup>
 

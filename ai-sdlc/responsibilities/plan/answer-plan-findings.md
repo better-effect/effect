@@ -14,7 +14,7 @@
 - Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker.
 - A finding or a fix can touch a rule that a decision set (a public name, a return shape, a dependency). Search the decision log for it before you answer. When no decision settles it, say so in the answer, so that plan review can ask a person.
 - Measure each line anchor of the plan again on the newest main branch. Main can move between rounds. Fix each anchor that moved.
-- For a code measurement, use a detached scratch worktree on `origin/main`, install and build there, run the needed gates, then remove the worktree without pushing it. A read of the code (show a file, search the text, list a folder) is not a code measurement and needs no worktree: read `origin/main` from the main checkout.
+- For a code measurement, use a detached scratch worktree on `origin/main`, install and build there, run the needed gates, then remove the worktree without pushing it. Measure on the uncommitted tree. A commit there runs the hooks, and `--no-verify` is forbidden also for a throwaway commit. A read of the code (show a file, search the text, list a folder) is not a code measurement and needs no worktree: read `origin/main` from the main checkout.
 
 </do>
 
