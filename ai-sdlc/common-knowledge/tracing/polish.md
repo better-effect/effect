@@ -5,6 +5,7 @@
 - Before the push, fetch the branch of the process PR and read the newest <fact>tracker.markers:polish</fact> marker again. When a newer marker came, merge its push, drop each of your fixes that it made, and drop each trace older than its `until`.
 - A trace can name a gap that the open process PR already fixes: the run read main, which does not hold the fix yet. Its kind is `dropped`, with "fixed in PR #<n>, not on main yet". It is not `watch`.
 - A cause in code or tools is not a process fix. File an issue for it. Give it the <fact>tracker.labels:priority-p2</fact> label and no stage label (<fact>tracker.labels:backlog</fact>). The sweep takes it in.
+- When the polish issue has <fact>limits:log-rotation</fact> comments, rotate it as `ai-sdlc/common-knowledge/tracker/tracking-issues.md` says.
 - When no polish issue is open, file one like the newest closed one: label `kind:process-polish`, the same title, and a body that names the earlier issue and its PR.
 - The branch of a new process PR is `docs/polish-<YYYY-MM-DD>-<HHMM>` (UTC), in a worktree under `.worktrees/`.
 - One open process PR at a time. A person's merge approves the fixes.
