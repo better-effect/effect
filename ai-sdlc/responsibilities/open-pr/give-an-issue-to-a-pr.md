@@ -12,7 +12,7 @@
 - Create the issue, or attach one.
 - Put the closing line in the PR body.
 - Post the <fact>tracker.markers:adopted-pr</fact> marker.
-- Move the issue to plan.
+- Move the issue to plan (<fact>tracker.labels:swap</fact>).
 
 </do>
 
