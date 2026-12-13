@@ -111,6 +111,16 @@ const invalid: InvalidCase[] = [
     ),
   ),
   unsupported(
+    '[migrate-cli][MC-09] two unsupported uses in one file report only the first in source order',
+    'Flag.Boolean',
+    lines(
+      CLI_IMPORT,
+      "const verbose = Flag.Boolean('verbose');",
+      'log(verbose);',
+      "const other = Command.make('other', { verbose: Flag.Boolean('verbose') });",
+    ),
+  ),
+  unsupported(
     '[migrate-cli][MC-09] a command that is not a file-level const stays',
     'Command.make',
     lines(

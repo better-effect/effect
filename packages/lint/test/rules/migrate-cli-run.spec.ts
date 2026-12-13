@@ -127,6 +127,14 @@ const importForms: readonly {
     app: APP_IN,
   },
   {
+    name: 'named imports of the per-module subpaths',
+    imports: [
+      "import { Command } from 'effect/unstable/cli/Command';",
+      "import { Flag } from 'effect/unstable/cli/Flag';",
+    ],
+    app: APP_IN,
+  },
+  {
     name: 'renamed named imports',
     imports: ["import { Command as Cmd, Flag as Fl } from 'effect/cli';"],
     app: "const app = Cmd.make('app', { verbose: Fl.Boolean('verbose') }, ({ verbose }) => { start(verbose); });",
