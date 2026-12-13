@@ -35,7 +35,11 @@ describe('tools/doc-pages-current', () => {
     expect(empty).toEqual([]);
   });
 
-  it('[DP-25] the lint package has a page for every export and no page has an empty signature', () => {
+  it('[DP-25] the lint entry has no alias and no page name shared by two exports', () => {
+    expect(planPages(REPOSITORY, ['lint']).map((plan) => plan.problems)).toEqual([[]]);
+  });
+
+  it('[DP-26] the lint package has a page for every export and no page has an empty signature', () => {
     const docs = path.join(REPOSITORY, 'packages', 'lint', 'docs');
     expect(hasDocs('lint')).toBe(true);
     expect(checkPages(REPOSITORY, ['lint'])).toEqual([]);
