@@ -16,6 +16,8 @@ All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The b
 
 - <action>build:set-cache-directory</action>
 
+A spec file that times out in the preflight while the machine is under load: rerun only the files that timed out with <action>build:test-files-with-node</action>. They pass alone: the cause was the load. Name the files and the rerun in your hand-off. They fail alone: the failure is real. Fix it like any other failure. A rerun replaces no other part of the preflight.
+
 A task that the cache wrongly hides is a bug in that task's inputs. File it as its own issue and do not bypass the cache. The split of the `tools` tests into packages (epic #2592 and its per-tool issues) is the planned fix for the slowest tasks.
 
 - <action>build:build-lint-plugin</action>
@@ -23,7 +25,7 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 - <action>build:repository-gates</action> (clean-room must print "0 shared lines")
 - <action>build:no-stubs-check</action> (GREEN and later (Q97))
 - <action>build:red-scope-check</action> (RED and RED review)
-- <action>build:frozen-tests-check</action> (GREEN and later (no RED files: the base sha of "open the pr without tests"))
+- <action>build:frozen-tests-check</action> (GREEN and later. The commit of the tests is the `RED-SHA` line of the PR body (`ai-sdlc/common-knowledge/tracker/pr-body-lines.md`), not a RED commit that you find in the log or in the issue. No RED files: the base sha of "open the pr without tests")
 
 <setup>
 

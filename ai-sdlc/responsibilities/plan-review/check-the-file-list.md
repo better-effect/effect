@@ -11,7 +11,7 @@
 - Check that the list is complete for the criteria.
 - Check that each file has a full 5W1H block.
 - Check that test files and implementation files are separate.
-- Check that no file is in the spec mirror.
+- Check that no file is in the spec mirror (`docs/architecture/**`, see `ai-sdlc/common-knowledge/sync/files.md`).
 - Check that the test side adds only declarations and stubs to source files. Report planned real logic there.
 - When the approved plan uses a `red-files` block, run the RED-scope check on the RED head and confirm the block accounts for each extra path.
 - A test repair: check that it plans a failing commit and then a fix commit, or names its evidence.
