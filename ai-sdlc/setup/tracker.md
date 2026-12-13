@@ -55,6 +55,7 @@
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"` `<old>` and `<new>` must differ. With the same label in both, `gh` removes it, and the issue loses its stage.
 - `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | grep -v '^$' | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
+- `close-as-completed`: `gh issue close <n> -R $R --reason completed --comment "Verified: <verdict link>"`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
 - `queue-pr`: `gh pr merge <pr> -R $R --auto --match-head-commit <head sha>` The queue refuses `--squash`.
 - `pr-merge-state`: `gh pr view <pr> -R $R --json mergeStateStatus` `DIRTY` means a conflict with the main branch.

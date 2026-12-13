@@ -14,7 +14,7 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 - When the marker is `SETTLED` and it asks for a change of an approved plan, not for a step of `write-a-plan.md`: amend the plan with the text of the marker as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When the marker is `SETTLED`: follow the step it names in `ai-sdlc/responsibilities/plan/write-a-plan.md`.
 - When it is an `ANSWER` marker after a verdict that requests changes, also with a `QUESTION` or `NEEDS-HUMAN` marker between them: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
-- When it is an `ANSWER` marker after a `QUESTION` of RED or GREEN on an approved plan: amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When it is an `ANSWER` marker after a `QUESTION` or a `NEEDS-HUMAN` marker of RED or GREEN on an approved plan, also when the issue moved back to plan: amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is an `ANSWER` marker after an approved plan verdict: the person reopened the approved plan. Amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is an `ANSWER` marker that names an open issue that must close first: write no plan. Do the step "Blocked by another issue" of `ai-sdlc/responsibilities/work/release-a-claim.md`.
 - When it is an `ANSWER` marker after a `QUESTION`, plan with the answer. Read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
