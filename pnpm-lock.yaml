@@ -550,6 +550,18 @@ importers:
         specifier: 'catalog:'
         version: 5.4.3
 
+  packages/tools/dependencies-migration:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
+
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':
@@ -579,6 +591,15 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+
+  packages/tools/pick:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
 
   packages/tools/process-docs:
     dependencies:
