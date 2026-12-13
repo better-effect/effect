@@ -15,6 +15,7 @@ const PRE_PUSH_LINE =
 const BUILD_COMMAND = 'pnpm nx run-many -t build -p lint --output-style=static';
 const AFFECTED_COMMAND =
   'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
+const CHANGED_LINT_COMMAND = 'pnpm nx run tools:changed-lint --output-style=static';
 const FETCH_HINT = 'run: git fetch origin main';
 const EXIT_CLEAN = 0;
 const EXIT_SETUP = 2;
@@ -182,13 +183,13 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
   );
 
   it(
-    '[PK-06] a branch push runs the lint plugin build and then the affected command, in that order',
+    '[PK-06] a branch push runs the lint plugin build, the affected command and changed-lint, in that order',
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, CHANGED_LINT_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
@@ -218,6 +219,18 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
   );
 
   it(
+    '[PK-15] a failing changed-lint step returns its status after the build and the affected command',
+    async () => {
+      const source = remote();
+      const { tools, commands } = recorder({ [CHANGED_LINT_COMMAND]: 1 });
+      const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
+      expect(status).toBe(1);
+      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, CHANGED_LINT_COMMAND]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
     '[PK-09] in a linked worktree the base resolves',
     async () => {
       const source = remote();
@@ -233,7 +246,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
   );
 
   it(
-    '[PK-10] the two commands are exactly the strings of the acceptance criteria',
+    '[PK-10] the three commands are exactly the strings of the acceptance criteria',
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
@@ -241,6 +254,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       expect(commands).toEqual([
         'pnpm nx run-many -t build -p lint --output-style=static',
         'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static',
+        'pnpm nx run tools:changed-lint --output-style=static',
       ]);
     },
     GIT_TIMEOUT_MS,
@@ -253,7 +267,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const { tools, commands } = recorder();
       const status = await main([], clone(source), tools, source.environment, '');
       expect(status).toBe(EXIT_CLEAN);
-      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
+      expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND, CHANGED_LINT_COMMAND]);
     },
     GIT_TIMEOUT_MS,
   );
