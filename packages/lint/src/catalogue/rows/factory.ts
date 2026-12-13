@@ -25,6 +25,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'forward-signal',
     'migrate-concurrency',
     'migrate-gen',
+    'migrate-option',
     'migrate-promise-interop',
     'no-floating-op',
     'no-leaky-failure-body',

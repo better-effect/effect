@@ -106,6 +106,23 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'retry',
       source: 'C11:845',
     }),
+    build('Option', 'Option', {
+      replacement: 'T | undefined, or the some/none union when T may be undefined',
+      target: 'platform',
+      fix: 'auto',
+      rule: 'migrate-option',
+      anchor: 'rule-migrate-option',
+      source: 'docs/architecture/plans/migration-automatic.md',
+      type: true,
+    }),
+    ...many('Option', ['some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'], {
+      replacement: 'a value, `undefined`, or a `kind` test, with a conditional or `??`',
+      target: 'platform',
+      fix: 'auto',
+      rule: 'migrate-option',
+      anchor: 'rule-migrate-option',
+      source: 'docs/architecture/plans/migration-automatic.md',
+    }),
     ...many('Cache', ['make', 'makeWith', 'get'], {
       replacement: 'memo(factory, { key, ttl }) and the memoised function',
       target: '@better-effect/cache',

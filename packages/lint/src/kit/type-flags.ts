@@ -46,3 +46,7 @@ export function typeArgumentsOf(checker: TypeChecker, type: Type): readonly Type
 export function aliasTargetOf(checker: TypeChecker, symbol: TsSymbol): TsSymbol | undefined {
   return checker.getDeclaredTypeOfSymbol(symbol).getSymbol();
 }
+
+export function sharesFlags(type: Type, known: Type): boolean {
+  return (type.flags & known.flags) !== 0;
+}

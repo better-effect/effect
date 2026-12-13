@@ -16,6 +16,7 @@ import { migrateErrorHandlingRule } from './migrate-error-handling.ts';
 import { migrateGenRule } from './migrate-gen.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
 import { migrateLoggingRule } from './migrate-logging.ts';
+import { migrateOptionRule } from './migrate-option.ts';
 import { migratePipeRule } from './migrate-pipe.ts';
 import { migratePromiseInteropRule } from './migrate-promise-interop.ts';
 import { migrateResourcesRule } from './migrate-resources.ts';
@@ -109,6 +110,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'migrate-gen': migrateGenRule,
   'migrate-imports': migrateImportsRule,
   'migrate-logging': migrateLoggingRule,
+  'migrate-option': migrateOptionRule,
   'migrate-pipe': migratePipeRule,
   'migrate-promise-interop': migratePromiseInteropRule,
   'migrate-resources': migrateResourcesRule,

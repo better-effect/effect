@@ -1,13 +1,10 @@
-import type { VisitorWithHooks } from '@oxlint/plugins';
-import { notImplemented } from '@better-effect/kernel';
+import type { Fixer, Node } from '@oxlint/plugins';
+import { asNode } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 import { guideUrl } from '../mapping.ts';
-
-function createVisitors(): VisitorWithHooks {
-  return notImplemented();
-}
+import { collectFindings } from './migrate-option/collect.ts';
 
 export const migrateOptionRule: YagniRule = defineYagniRule({
   name: 'migrate-option',
@@ -22,5 +19,20 @@ export const migrateOptionRule: YagniRule = defineYagniRule({
     messages: messagesOf('migrate-option'),
   },
   defaultOptions: [],
-  createOnce: createVisitors,
+  createOnce: (context) => ({
+    'Program:exit'(program: Node): void {
+      for (const finding of collectFindings(context, program)) {
+        const edit = finding.edit;
+        context.report({
+          node: asNode(finding.node),
+          messageId: finding.messageId,
+          ...(edit === undefined
+            ? {}
+            : {
+                fix: (fixer: Fixer) => fixer.replaceTextRange([edit.start, edit.end], edit.text),
+              }),
+        });
+      }
+    },
+  }),
 });

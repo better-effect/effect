@@ -208,6 +208,46 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
     }),
   ),
   Object.freeze(
+    migrate('migrate-option', 'Effect Option becomes T | undefined, or a some/none union', 'fix', {
+      autoType: [
+        'An Option type has a direct form as `T | undefined` when `T` excludes undefined, and as a some/none union when it may be undefined',
+        'Write `T | undefined` when `T` excludes undefined, and the union `{ kind: "some"; value: T } | { kind: "none" }` when it may be undefined; see `#option`',
+      ],
+      autoConstruct: [
+        'Option.some and Option.none build a value that the new type expresses directly',
+        'Write the bare value, such as `1`, when the type is plain, and the tagged object, such as `{ kind: "some" }`, when the type is a union; see `#option`',
+      ],
+      autoTest: [
+        'Option.isSome and Option.isNone test presence with a comparison on undefined, and with a read of `kind` on the union',
+        'Compare with `undefined` when the type is plain, and read `kind` when the type is a union; see `#option`',
+      ],
+      autoMatch: [
+        'Option.match takes two handlers that the new form expresses as a conditional',
+        'Write the conditional on `undefined` when the type is plain, and on `kind` when the type is a union; see `#option`',
+      ],
+      autoGetOrElse: [
+        'Option.getOrElse with a plain fallback has a direct form',
+        'Write `?? fallback` for a plain value that cannot be null, and a conditional on `undefined` for a nullable one; see `#option`',
+      ],
+      fallbackShape: [
+        'This use of Option has no automatic rewrite',
+        'Rewrite this use by hand as a plain conditional on `undefined` and on `kind`; see `#option`',
+      ],
+      fallbackRepresentation: [
+        'No representation of the new type can be picked from this use',
+        'Give the value an explicit type such as `Option.Option<number>`, then rewrite it by hand; see `#option`',
+      ],
+      fallbackTruthiness: [
+        'A truthiness test on an Option value changes its meaning: an empty string or 0 is a present value that is falsy',
+        'Check presence with `Option.isSome` before the rewrite, and compare with `undefined` by hand; see `#option`',
+      ],
+      needsTypes: [
+        'This rewrite needs the type of the Option value, and the rule runs without types here',
+        'Run the rule with a typed project such as `tsconfig.json`, so that the type argument can be read; see `#option`',
+      ],
+    }),
+  ),
+  Object.freeze(
     migrate('migrate-pipe', 'pipe chains become nested data-first calls', 'fix', {
       autoPipe: [
         'A pipe chain has a direct form as nested data-first calls',
