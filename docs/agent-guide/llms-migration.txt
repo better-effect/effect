@@ -15,6 +15,7 @@ Exit codes:
 
 Rules of the migrate-from-effect preset:
 - consistent-type-imports
+- disable-needs-reason
 - explicit-return-type
 - explicit-scope-exit
 - forward-signal

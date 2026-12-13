@@ -370,6 +370,7 @@ The built rules of the preset migrate-from-effect.
 | Rule | What | Fix | Severity | Presets |
 |---|---|---|---|---|
 | `consistent-type-imports` | A name used only as a type is imported as a value, so the import is not erased | Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files | error | recommended, strict, migrate-from-effect |
+| `disable-needs-reason` | This lint disable comment names no rule, so it silences every rule on that code<br>This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off | Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`<br>Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout` | error | recommended, strict, migrate-from-effect |
 | `explicit-return-type` | An exported function has no declared return type<br>The return type is inferred only | Write the return type after the parameter list of this exported function, as in `function f(): T`<br>Add the inferred return type after the parameter list, as in `function f(): T` | warn | recommended, strict, migrate-from-effect |
 | `explicit-scope-exit` | A `scope(...)` call does not state how it ends its children, so that is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `scope(fn, { onExit: 'abort' })`, which aborts the children still running, then waits for them<br>State `scope(fn, { onExit: 'abort' })`<br>State `scope(fn, { onExit: 'join' })` | error | recommended, strict, migrate-from-effect |
 | `forward-signal` | This call can be cancelled but the run signal is not passed, so cancelling will not stop it<br>The run signal is not passed<br>`{{controller}}.signal` is not linked to the run signal, so cancelling the op does not stop this work | Add `{ signal }` to the call options (options go last)<br>Pass `signal` in the call options, as in `{ signal }`<br>Replace `{{controller}}.signal` with `AbortSignal.any([{{run}}, {{controller}}.signal])` | error | recommended, strict, migrate-from-effect |
@@ -1119,6 +1120,10 @@ An airlock repeats a call by default when the failure is transient, and a class 
 Borrowed: a type-only name comes from import type (DL-166). Severity: error. Fix: Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files.
 
 The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plugin registered for those files, and rslint runs the rule only when the config lists `plugins: ['@typescript-eslint']`. The oxlint presets use the built-in `typescript/consistent-type-imports`.
+
+### rule-disable-needs-reason
+
+Every inline lint disable names the rule and says why after `--` (QG-00, DL-249). Severity: error. Fix: Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`.
 
 ### rule-explicit-return-type
 

@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 111 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 112 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -52,6 +52,15 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: replace `{{name}}` with the listed web API
 - `{{source}}` is a Node module, which core must not import
   - Fix: replace `{{source}}` with a web API
+
+## disable-needs-reason
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This lint disable comment names no rule, so it silences every rule on that code
+  - Fix: Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`
+- This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off
+  - Fix: Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`
 
 ## explicit-return-type
 
