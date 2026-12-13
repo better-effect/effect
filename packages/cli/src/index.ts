@@ -1,7 +1,7 @@
 export { COMMANDS, USAGE, main } from './main.ts';
 export { EXIT_PRIORITY, ExitCode } from './exit-codes.ts';
-export { nodeClock, nodeExec, nodeFs, nodeGit, nodeIo } from './airlocks/node.ts';
-export type { Clock, Exec, ExecResult, Fs, Git, Io } from './ports.ts';
+export { nodeExec, nodeFs, nodeGit, nodeIo } from './airlocks/node.ts';
+export type { Exec, ExecResult, Fs, Git, Io } from './ports.ts';
 export { DEFAULT_MAX_PASSES, runCodemod } from './codemod.ts';
 export type { CodemodOptions, CodemodResult, CodemodWriteError } from './codemod.ts';
 export { TEMPLATES, generateModules } from './generate.ts';
@@ -83,7 +83,7 @@ export { measureTypecheck, parseExtendedDiagnostics } from './bench/typecheck.ts
 export type { TypecheckSeries, TypecheckStats } from './bench/typecheck.ts';
 export { runInvocations } from './bench/driver.ts';
 export type { DrivePlan, DriveResult, Invoke } from './bench/driver.ts';
-export { UPSTREAM_LATENCY_MS, startFakeUpstreams } from './bench/fakes-http.ts';
+export { UPSTREAM_LATENCY, startFakeUpstreams } from './bench/fakes-http.ts';
 export type { FakeUpstreams } from './bench/fakes-http.ts';
 export { RUNTIME_DEFAULTS, coldStart, measureRuntime } from './bench/runtime.ts';
 export type {

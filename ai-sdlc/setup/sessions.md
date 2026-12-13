@@ -2,22 +2,20 @@
 
 - The session tool is T3 Code.
 - A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
-- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread and starts a fresh session each time. Their ids live only in the session tool, never in the repository.
+- Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread. A Claude or Grok slot starts a fresh session each time. A Codex slot keeps its session, because a Codex turn often ends after a few minutes: each run continues where the last one stopped. Their ids live only in the session tool, never in the repository.
 - The main clone is not updated by itself. So each prompt starts with `git fetch origin && git checkout --detach origin/main`.
 - The brief of a worker: "First run: git fetch origin && git checkout --detach origin/main. Then: you are worker <agent id>, model <model id>. Read AGENTS.md again from the disk. Work unattended."
+- The brief of a Codex worker: "You are worker <agent id>, model <model id>. Continue your work from the step where you stopped. Do not start over and do not repeat steps that are done. When you hold no item and your last item ended with a trace note, start the next one: git fetch origin && git checkout --detach origin/main, read AGENTS.md again from the disk, and work unattended."
 
 The slots:
 
-- `worker-1`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
-- `worker-2`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes.
-- `worker-3`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
-- `worker-4`: model `claude-sonnet-5-5`, vendor Anthropic, provider Claude, every 5 minutes.
-- `worker-5`: model `grok-4.6`, vendor xAI, provider Grok, every 5 minutes.
-- `sweep`: model `gpt-6-luna`, vendor OpenAI, provider Codex, every 5 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
-- `polish`: model `claude-opus-5-5`, vendor Anthropic, provider Claude, every 15 minutes. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
-- `heal`: model `gpt-6-luna`, vendor OpenAI, provider Codex, daily at 06:00. Its prompt: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
+- The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
+- Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it.
+- The brief of the sweep: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
+- The brief of the polish slot: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
+- The brief of the heal slot: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
 
-- The provider OpenCode cannot bind a scheduled task to its thread. So the team has no DeepSeek slot yet.
+- To start an OpenCode slot: create its scheduled task unbound, run it once, stop that first run, and set the model of the new thread to the OpenCode model. Later runs use that thread and model.
 
 <actions>
 

@@ -10,7 +10,8 @@
 
 - Post one verdict comment for this review, with its round.
 - Put the findings that are not critical into one follow-up issue.
-- Release the claim.
+- When you approve: swap `stage:plan-review` to `stage:red` with <action>tracker:swap-state-label</action>, and read the labels back. The reviewer swaps the label, not the planner. Then release the claim.
+- When you do not approve: keep the claim. The next route moves the label and releases it.
 
 </do>
 
