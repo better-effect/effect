@@ -1,0 +1,20 @@
+[
+  {
+    "rule": "@better-effect/no-wildcard-module-syntax",
+    "file": "src/wildcard-module.ts",
+    "line": 1,
+    "col": 1
+  },
+  {
+    "rule": "@better-effect/no-wildcard-module-syntax",
+    "file": "src/wildcard-module.ts",
+    "line": 2,
+    "col": 1
+  },
+  {
+    "rule": "@better-effect/no-wildcard-module-syntax",
+    "file": "src/wildcard-module.ts",
+    "line": 3,
+    "col": 1
+  }
+]
