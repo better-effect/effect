@@ -102,7 +102,7 @@ const NE10_BODY = [
 ];
 
 const NE10_CLASS =
-  "class Mixed extends NamedError('Mixed')<{ local: unknown; same: unknown; top: Top; boxLocal: unknown; boxTop: Box<Top>; asUnion: string; made: unknown; arrLocal: unknown; objLocal: unknown; inner: unknown; boxCtor: typeof Box; maker: unknown; nothing: null; emptyArr: unknown; big: bigint; roArr: readonly number[]; constTup: unknown; either: string | number; }> {}";
+  "class Mixed extends NamedError('Mixed')<{ local: unknown; same: unknown; top: Top; boxLocal: unknown; boxTop: Box<Top>; asUnion: string; made: unknown; arrLocal: unknown; objLocal: unknown; inner: unknown; boxCtor: typeof Box; maker: unknown; nothing: null; emptyArr: unknown; big: bigint; roArr: readonly number[]; constTup: unknown; either: string | number }> {}";
 
 const NE10_SOURCE = [...NE10_HEAD, ...NE10_BODY].join('\n');
 
@@ -122,9 +122,9 @@ const NE11_SOURCE = [
   '',
 ].join('\n');
 
-const NE11_TEXT = NE11_SOURCE.replace(
-  OP_IMPORT,
-  `${NAMED_ERROR_IMPORT}\nclass Generic extends NamedError('Generic')<{ v: unknown }> {}\n`,
+const NE11_TEXT = NE11_SOURCE.replace(OP_IMPORT, NAMED_ERROR_IMPORT).replace(
+  'export const generic',
+  "class Generic extends NamedError('Generic')<{ v: unknown }> {}\n\nexport const generic",
 );
 
 const TSX_SOURCE = [
@@ -203,7 +203,7 @@ describe(
         generate: async ({ read }: FixContext): Promise<readonly FileEdit[]> => {
           const text = await read('src/find.ts');
           if (text === undefined) return [];
-          return [{ file: 'src/find.ts', text: text.replace('user-1', '42') }];
+          return [{ file: 'src/find.ts', text: text.replace("'user-1'", '42') }];
         },
       };
       const outcome = await runCheckCommand(

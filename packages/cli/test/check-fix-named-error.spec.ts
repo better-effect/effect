@@ -98,6 +98,7 @@ const TWO_USES_SOURCE = [
   '});',
   '',
   "export const b = op<{ errors: NotFound | Expired }>('b')(async (c) => {",
+  '  if (Date.now() < 0) return c.fail(new Expired({ at: 1 }));',
   "  return c.fail(new NotFound({ id: 'y', at: 1 }));",
   '});',
   '',
@@ -293,8 +294,8 @@ const ALIASED_NAMED_ERROR_SOURCE = goneBody([
 
 const ALIASED_NAMED_ERROR_TEXT = ALIASED_NAMED_ERROR_SOURCE.replace(
   "import { NamedError as Base, op } from '@better-effect/core';",
-  `import { NamedError, NamedError as Base, op } from '@better-effect/core';\nclass Gone extends NamedError('Gone') {}\n`,
-);
+  "import { NamedError, NamedError as Base, op } from '@better-effect/core';",
+).replace('export const find', "class Gone extends NamedError('Gone') {}\n\nexport const find");
 
 async function expectOneEdit(dir: string, file: string, text: string): Promise<void> {
   const texts = await generate(dir);
