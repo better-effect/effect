@@ -1,0 +1,19 @@
+# The sections of a plan
+
+- Acceptance criteria: Given, When, Then. One spec case can test each one.
+- The criteria include "callers that did not change still work" and "the full check passes".
+- How: the complete list of files, test files first. Each file has a 5W1H block.
+- Standards and patterns: each standards row that applies, and how.
+- Always name the rows ST-21, ST-22, ST-46, EA-01 and PC-121.
+- A deviation states its reason and its end condition.
+- Code review: the riskiest part of this issue.
+- Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. The body names the spec and decision ids. The tracker shows the issues that this one blocks.
+- A system change: the gate that its tests break.
+- Name a process rule by its file under `ai-sdlc/`. Old ids, such as a row of the process PR, a section of `AGENTS.md` or `docs/process.md`, no longer lead anywhere.
+- A finished plan has no template placeholder left.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>
