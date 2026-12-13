@@ -8,7 +8,7 @@
 
 <do>
 
-- Write one note in the sweep log, inside <fact>limits:sweep-note-lines</fact>.
+- Write one note in the sweep log, inside <fact>limits:sweep-note-lines</fact>. When the log has 2000 comments, file the next log first, as `ai-sdlc/common-knowledge/tracker/tracking-issues.md` says.
 - Give the time, the open PRs with their movers, and the counts for each state.
 - Give each hanging session and what you changed.
 - Give the issues taken in, the new questions and your recommendations.
