@@ -6,6 +6,8 @@ import { reportEnding } from './internal/ending.ts';
 import { FailSignal, isFailSignal } from './internal/fail-signal.ts';
 import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
+import { DIRECT, throughHook } from './internal/run-hook.ts';
+import type { HookEntry } from './internal/run-hook.ts';
 import { settle } from './outcome.ts';
 import { panic } from './panic.ts';
 import { ResourceOutsideOp } from './resource-outside-op.ts';
@@ -134,8 +136,14 @@ export function op<Spec extends OpSpec = {}>(
   type E = SpecErrors<Spec>;
   type R = SpecDeps<Spec>;
   return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> => {
-    const run = async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
+    const run = async (
+      deps: R,
+      ctx?: RunContext,
+      entry: HookEntry = DIRECT,
+    ): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);
+      const hooked = throughHook(run, deps, ctx, resolved, entry);
+      if (hooked !== undefined) return hooked;
       if (resolved.signal.aborted) {
         return panic(resolved.signal.reason);
       }

@@ -65,7 +65,7 @@ class SourceParseError extends NamedError('SourceParseError')<{ readonly message
 export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
   const loaded: unknown = await import('@better-effect/lint');
   if (isRecord(loaded)) {
-    for (const candidate of [loaded['plugin'], loaded['default'], loaded]) {
+    for (const candidate of [loaded['default'], loaded]) {
       if (isPlugin(candidate)) return candidate;
     }
   }

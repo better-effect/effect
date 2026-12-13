@@ -171,6 +171,7 @@
         "{projectRoot}/scripts/generated-paths*.ts",
         "{projectRoot}/scripts/pr-size-claims.ts",
         "{projectRoot}/scripts/red-scope-history.ts",
+        "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/clean-room-allow.json",
         "{projectRoot}/scripts/test/check-pr-frozen*",
@@ -210,6 +211,7 @@
         "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/run-queue-verdict.ts",
         "{projectRoot}/scripts/push-checks.ts",
+        "{projectRoot}/scripts/push-red-scope.ts",
         "{projectRoot}/scripts/run-push-checks.ts",
         "{projectRoot}/scripts/staged-checks.ts",
         "{projectRoot}/scripts/staged-files.ts",
@@ -232,6 +234,7 @@
         "{projectRoot}/scripts/test/process-trace*",
         "{projectRoot}/scripts/test/pick*",
         "{projectRoot}/scripts/test/dependencies-migration*",
+        "{projectRoot}/scripts/test/plan-base-check*",
         "{projectRoot}/scripts/test/preflight-model*",
         "{projectRoot}/scripts/test/tools-test-groups*",
         "{projectRoot}/scripts/test/tools-test-shards*",
@@ -242,7 +245,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/dependencies-migration scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },

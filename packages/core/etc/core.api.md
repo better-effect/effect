@@ -36,6 +36,7 @@ import { ErrorOf } from '@better-effect/kernel';
 import { FailureClass } from '@better-effect/kernel';
 import { HandlerReturn } from '@better-effect/kernel';
 import { Handlers } from '@better-effect/kernel';
+import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
@@ -64,6 +65,7 @@ import { ReturnedValue } from '@better-effect/kernel';
 import { run } from '@better-effect/kernel';
 import { RunArgs } from '@better-effect/kernel';
 import { RunContext } from '@better-effect/kernel';
+import { RunHook } from '@better-effect/kernel';
 import { runMain } from '@better-effect/kernel';
 import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
@@ -174,6 +176,8 @@ export { HandlerReturn }
 
 export { Handlers }
 
+export { HookFields }
+
 // @public (undocumented)
 export interface Idempotent {
     // (undocumented)
@@ -266,6 +270,8 @@ export { run }
 export { RunArgs }
 
 export { RunContext }
+
+export { RunHook }
 
 export { runMain }
 
