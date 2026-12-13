@@ -11,7 +11,8 @@
 <do>
 
 - Read the files of the <fact>tracker.markers:plan-gap</fact> marker and why the change needs them.
-- Recheck the plan's file anchors against the newest `origin/main`; update any that moved.
+- When the PR has failed checks, read the log of each failed job (<action>tracker:list-pr-checks</action>), and run each failed spec on the PR head. Each failure with a cause outside the plan is one more gap of this round.
+- Recheck the plan's file anchors against the newest `origin/main`; update any that moved. Set the `Base:` line to the sha of `origin/main` that you measured on. When the plan has no `Base:` line, add it.
 - Add each file to the plan, with its 5W1H block.
 - Search the other files of the plan for the same cause as the gap, for example the same stale pin or count. Fix each one that you find in this round.
 - Add a section that `ai-sdlc/common-knowledge/planning/plan-sections.md` now requires and the plan does not have.
