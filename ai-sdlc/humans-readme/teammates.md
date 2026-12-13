@@ -82,7 +82,7 @@ You are worker <login>/<machine>/<prefix>-red-review-1, model gpt-6-luna (reason
 You are worker <login>/<machine>/<prefix>-code-review-1, model gpt-6-luna (reasoning effort high). Activity: code-review. Read AGENTS.md and docs/agent-guide/runbooks/code-review.md in better-effect/effect and run passes until you print IDLE.
 ```
 
-Start one or two sessions first. Add more only when their stage has pickable work (the supervisor log #731 shows the counts).
+Start one or two sessions first. Add more only when their stage has pickable work (the sweep log, label `kind:sweep-log`, shows the counts).
 
 ## 6. Stop
 
