@@ -1403,6 +1403,12 @@ Retries skip permanent failures (G1). Severity: warn. Fix: Add `retryOnError` wi
 
 Every failure tag has a mapping entry (G1). Severity: error. Fix: remove the `as any` cast and add the missing tag entry to `failures`.
 
+### rule-no-error-reporting-fields
+
+Errors carry no reporting policy (DL-135). Severity: warn. Fix: remove the field and add the error to the `exitCode` map of process-main, kept complete with `satisfies`.
+
+How an error is reported (its severity, exit code, log level or ignore flag) is decided at the edge: the `exitCode` map of process-main and the expected-errors option of `traced`. The `transient` flag is not reporting policy and stays on the class.
+
 ### rule-no-unused-deps
 
 An op declares only the deps its body reads (G2). Severity: warn. Fix: remove the dep from the `deps` of the spec.

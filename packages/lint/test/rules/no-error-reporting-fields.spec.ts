@@ -184,7 +184,14 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-runRuleCases(NAME, noErrorReportingFieldsRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'no-error-reporting-fields',
+  noErrorReportingFieldsRule,
+  { valid, invalid },
+  {
+    hosts: ['eslint', 'oxlint'],
+  },
+);
 
 describe('no-error-reporting-fields options', () => {
   it('[RF-10] [regression] ESLint refuses options of the wrong shape with a schema error', () => {
