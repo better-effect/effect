@@ -291,4 +291,16 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
     ],
   },
+  'no-mixed-breakers': {
+    mixedBreakers: [
+      'This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules',
+      'remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker',
+    ],
+  },
+  'no-mixed-rate-limiters': {
+    mixedRateLimiters: [
+      'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
+      'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
+    ],
+  },
 };
