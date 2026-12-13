@@ -150,6 +150,7 @@ export interface CheckResult {
     readonly progress: {
         readonly files: number;
         readonly filesWithEffect: number;
+        readonly disables?: number;
     };
     // (undocumented)
     readonly warnings: readonly CheckFinding[];

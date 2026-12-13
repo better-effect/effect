@@ -169,7 +169,7 @@ describe('check sorted output and summary', () => {
       const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
       const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
       expect(outcome.lines.slice(-2)).toStrictEqual([
-        `1 of ${String(result.progress.files)} files still use Effect`,
+        `1 of ${String(result.progress.files)} files still use Effect, 0 lint disables`,
         '1 errors, 0 warnings, 0 autofixable.',
       ]);
     },
@@ -186,7 +186,7 @@ describe('check sorted output and summary', () => {
       ]);
       const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
       expect(outcome.lines.slice(-2)).toStrictEqual([
-        `0 of ${String(result.progress.files)} files still use Effect`,
+        `0 of ${String(result.progress.files)} files still use Effect, 0 lint disables`,
         '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
       ]);
     },
@@ -202,7 +202,7 @@ describe('check sorted output and summary', () => {
         exitCode: 0,
         lines: [
           'presets: strict',
-          '0 of 1 files still use Effect',
+          '0 of 1 files still use Effect, 0 lint disables',
           '0 errors, 0 warnings, 0 autofixable.',
         ],
       });
@@ -313,7 +313,7 @@ describe('check sorted output and summary', () => {
       const report = textReport(result, NO_ROWS);
       expect(report).toHaveLength(5);
       expect(report.slice(-2)).toStrictEqual([
-        `1 of ${String(result.progress.files)} files still use Effect`,
+        `1 of ${String(result.progress.files)} files still use Effect, 0 lint disables`,
         '2 errors, 0 warnings, 0 autofixable.',
       ]);
     },

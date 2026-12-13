@@ -297,7 +297,7 @@ describe('check notes', () => {
       expect(outcome.lines[0]).toContain('src/late.ts:1: ');
       expect(outcome.lines[1]).toContain('warning: package-lock.json: CK-03: ');
       expect(outcome.lines[2]).toBe('presets: migrate-from-effect, strict');
-      expect(outcome.lines[3]).toBe('1 of 1 files still use Effect');
+      expect(outcome.lines[3]).toBe('1 of 1 files still use Effect, 0 lint disables');
       expect(outcome.lines[4]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
@@ -314,7 +314,7 @@ describe('check notes', () => {
       expect(infos[0]).toContain('info: README.md:1: CK-08: ');
       expect(infos[1]).toContain('info: src/a.ts:4: CK-07: ');
       expect(outcome.lines[4]).toBe('presets: migrate-from-effect, strict');
-      expect(outcome.lines[5]).toBe('1 of 2 files still use Effect');
+      expect(outcome.lines[5]).toBe('1 of 2 files still use Effect, 0 lint disables');
       expect(outcome.lines[6]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },

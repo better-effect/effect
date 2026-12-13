@@ -97,6 +97,10 @@ export interface CheckResult {
   readonly notes?: readonly CheckFinding[];
   readonly presets?: readonly CheckPreset[];
   readonly clean: boolean;
-  readonly progress: { readonly files: number; readonly filesWithEffect: number };
+  readonly progress: {
+    readonly files: number;
+    readonly filesWithEffect: number;
+    readonly disables?: number;
+  };
   readonly exitCode: 0 | 1;
 }

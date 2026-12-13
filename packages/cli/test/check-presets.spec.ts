@@ -397,7 +397,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 56 shared plugin rules, none with different levels, seven strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 57 shared plugin rules, none with different levels, seven strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -414,7 +414,7 @@ describe('check: presets by Effect in scope', () => {
     const migrateRuns = asRuns(migrate);
     const strictRuns = asRuns(strict);
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
-    expect(shared).toHaveLength(56);
+    expect(shared).toHaveLength(57);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
       'no-effect-import',
@@ -429,7 +429,7 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(65);
+    expect(asRuns(both)).toHaveLength(66);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
@@ -475,7 +475,7 @@ describe('check: presets by Effect in scope', () => {
       expect(outcome.lines.filter((line) => line.startsWith('presets: '))).toStrictEqual([
         'presets: migrate-from-effect, strict',
       ]);
-      expect(outcome.lines[at + 1]).toMatch(/^1 of \d+ files still use Effect$/);
+      expect(outcome.lines[at + 1]).toMatch(/^1 of \d+ files still use Effect, \d+ lint disables$/);
       expect(outcome.lines.slice(at + 2)).toHaveLength(1);
       const plain = await makeProject({ 'package.json': PLAIN_PACKAGE, 'src/ok.ts': CLEAN_SOURCE });
       const clean = await runCheckCommand([], await projectInfo(plain), realPorts);
@@ -543,9 +543,9 @@ describe('check: presets by Effect in scope', () => {
     async () => {
       const plain = await inProject({ 'src/span.ts': SPAN_SOURCE });
       expect(plain.findings).toHaveLength(1);
-      expect(plain.progress).toStrictEqual({ files: 1, filesWithEffect: 0 });
+      expect(plain.progress).toStrictEqual({ files: 1, filesWithEffect: 0, disables: 0 });
       const mixed = await inProject({ 'src/span.ts': SPAN_SOURCE, 'src/late.ts': EFFECT_SOURCE });
-      expect(mixed.progress).toStrictEqual({ files: 2, filesWithEffect: 1 });
+      expect(mixed.progress).toStrictEqual({ files: 2, filesWithEffect: 1, disables: 0 });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
