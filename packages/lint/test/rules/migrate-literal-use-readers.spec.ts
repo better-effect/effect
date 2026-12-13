@@ -263,7 +263,7 @@ const runCases: InvalidCase[] = [
     code: "export const main = op('main')(async ({ use: step }) => step(provide(job, { store: () => impl })));",
     filename: 'src/sample.ts',
     errors: [report('autoRunFactoryDeps')],
-    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use: step }) => step(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false })))))));`,
+    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use: step }) => step(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' })))))));`,
   },
   {
     name: '[migrate-run][T-1413] the outer use inside a nested op that renamed its own does not extend the nested spec',
@@ -278,7 +278,7 @@ const runCases: InvalidCase[] = [
     output: lines(
       "export const main = op('main')(async ({ use }) => use(op('inner')(async ({ use: use2 }) => {",
       '  await use2(other);',
-      `  return use(${WRAPPER_SPEC}('sample_L3')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false }))))));`,
+      `  return use(${WRAPPER_SPEC}('sample_L3')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' }))))));`,
       '})));',
     ),
   },
@@ -287,7 +287,7 @@ const runCases: InvalidCase[] = [
     code: "export const main = op('main')(async ({ use }) => use(provide(job, { store: () => impl })));",
     filename: 'src/sample.ts',
     errors: [report('autoRunFactoryDeps')],
-    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use }) => use(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false })))))));`,
+    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use }) => use(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' })))))));`,
   },
 ];
 

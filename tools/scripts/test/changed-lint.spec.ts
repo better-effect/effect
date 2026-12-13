@@ -19,6 +19,8 @@ import {
   pathsOf,
 } from './support/changed-lint.ts';
 
+const APP_SOURCE = 'apps/website/src/x.ts';
+const COMMENTED = '// a note\nexport const answer = 42;\n';
 const BRACKET_READ = [
   'export function read(record: { readonly known: number }, key: string): number {',
   "  return record['known'] + (Object.hasOwn(record, key) ? 1 : 0);",
@@ -47,6 +49,15 @@ describe('[changed-lint] the full rule set on the changed files', () => {
       const fixture = repository({ 'packages/cache/src/old.ts': FINDING });
       commitAll(fixture.root, { [MEMO]: CLEAN }, fixture.environment);
       expectPass(run(fixture), 'changed-lint: 1 files, 0 findings');
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-APP] a comment in a source file of an app is reported',
+    () => {
+      const findings = expectFindings(run(changed({ [APP_SOURCE]: COMMENTED })), 1);
+      expectLine(findings, /^apps\/website\/src\/x\.ts:1:1 @better-effect\/no-comments /);
     },
     PROCESS_TIMEOUT_MS,
   );

@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/core';
+import { fakeClock } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { readEntries } from '../src/bench/bundle.ts';
@@ -9,7 +10,6 @@ import { coldStart, measureRuntime } from '../src/bench/runtime.ts';
 import type { RuntimeEntry, RuntimeOptions } from '../src/bench/runtime.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
-import type { Clock } from '../src/ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
 
@@ -24,9 +24,8 @@ const SMALL: RuntimeOptions = {
   loopIterations: 5,
   coldStartRuns: 0,
   memory: false,
-  latencyMs: 1,
+  latency: 1,
 };
-const ZERO_CLOCK: Clock = { nowMs: () => 0 };
 
 describe('cli/bench-failure-paths', () => {
   it('[regression] a bench error has an error shape with its name, message, code and exit code', () => {
@@ -45,11 +44,11 @@ describe('cli/bench-failure-paths', () => {
       invoke,
       {},
       { total: 10, warmup: 0, concurrency: 3 },
-      ZERO_CLOCK,
+      { clock: fakeClock() },
     );
     expect(result.failures).toBe(10);
     expect(result.completed).toBe(0);
-    expect(result.latenciesMs).toStrictEqual([]);
+    expect(result.latencies).toStrictEqual([]);
     expect(result.maxInFlight).toBeGreaterThanOrEqual(1);
     expect(result.maxInFlight).toBeLessThanOrEqual(3);
   });
@@ -77,7 +76,7 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] a cold-start child that prints JSON without the start time rejects and names the entry', async () => {
     const world = fakeWorld({ exec: () => ({ code: 0, stdout: '{"other":1}\n', stderr: '' }) });
     await expect(coldStart(COLD_ENTRY, {}, 1, world.ports)).rejects.toThrow(
-      'cold start of `lambda` printed no coldStartMs: {"other":1}',
+      'cold start of `lambda` printed no coldStart: {"other":1}',
     );
   });
 

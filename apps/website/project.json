@@ -1,0 +1,49 @@
+{
+  "name": "website",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/website/src",
+  "tags": ["scope:app", "type:app"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "astro build",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "sync": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/.astro"],
+      "options": {
+        "command": "astro sync",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "astro check",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}/src {projectRoot}/test {projectRoot}/astro.config.ts {projectRoot}/rstest.config.ts"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}
