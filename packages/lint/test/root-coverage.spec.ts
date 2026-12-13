@@ -94,8 +94,10 @@ const rowById = (id: string): CatalogueRow => {
   return found;
 };
 
-const entryOf = (setting: InternalSetting): unknown =>
-  (setting.options ?? []).length === 0 ? setting.level : [setting.level, ...setting.options];
+const entryOf = (setting: InternalSetting): unknown => {
+  const options = setting.options ?? [];
+  return options.length === 0 ? setting.level : [setting.level, ...options];
+};
 
 const blockWithFiles = (
   blocks: readonly HostBlock[],
@@ -127,22 +129,25 @@ const asRoot = (settings: readonly InternalSetting[]): readonly InternalSetting[
 
 type ProbeFields = Partial<Omit<CatalogueRow, 'id'>> & { readonly id: string };
 
-const probeRow = (fields: ProbeFields): CatalogueRow => ({
-  id: fields.id,
-  kind: 'enforce',
-  goal: 'probe row for the coverage helper',
-  severity: 'error',
-  needs: 'syntax',
-  fix: 'none',
-  engine: 'L1',
-  presets: [],
-  host: ['oxlint'],
-  internal: [],
-  messages: {},
-  status: 'built',
-  docRow: 'probe',
-  ...fields,
-});
+const probeRow = (fields: ProbeFields): CatalogueRow => {
+  const { id, ...overrides } = fields;
+  return {
+    id,
+    kind: 'enforce',
+    goal: 'probe row for the coverage helper',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    presets: [],
+    host: ['oxlint'],
+    internal: [],
+    messages: {},
+    status: 'built',
+    docRow: 'probe',
+    ...overrides,
+  };
+};
 
 describe('[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table', () => {
   it('[RCV-01] no built rule with a host is left uncovered by the coverage helper', () => {
