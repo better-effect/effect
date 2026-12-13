@@ -6,7 +6,7 @@
 - No agent holds a live claim for that state.
 - The tracker shows no open issue that blocks it: <action>tracker:list-dependencies</action>. The author states (plan, red, green) ignore an open decision issue that blocks it. Review states never ignore it.
 - For code review: the PR is ready and its checks have finished.
-- Only these conditions count. A <fact>tracker.markers:released</fact> marker with the reason `blocked`, or a <fact>tracker.markers:settled</fact> marker that names another issue, does not make an issue unpickable. The blocker must be on the "Depends on" line.
+- Only these conditions count. A <fact>tracker.markers:released</fact> marker with the reason `blocked`, or a <fact>tracker.markers:settled</fact> marker that names another issue, does not make an issue unpickable. The blocker must be a dependency in the tracker. A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with <action>tracker:add-dependency</action>, then take the next line of the pick list.
 
 The order is the same for every agent:
 
