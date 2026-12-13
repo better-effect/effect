@@ -3,6 +3,8 @@
 - All agents can share one account of the tracker. So an assignee and a comment are not locks.
 - Your agent id is the id that your brief names, as it is written there. Use it in each marker. Do not add a prefix and do not take one from your memory notes.
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
+- A refused claim with no live claim marker behind it: another agent is between its ref and its marker, or the ref is an orphan. You cannot tell which. Take the next line of the pick list. Do not delete that ref.
+- Read your claim ref back after you post your claim marker. When the ref is gone and your marker is still the newest claim or released marker, create the ref again. When that create is refused, another agent claimed after you: read the markers again and follow the newest one.
 - The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
 - After a successful claim: post the <fact>tracker.markers:claim</fact> marker with <action>tracker:post-comment</action>, and assign the issue with <action>tracker:assign-issue</action>.
 - The lease: <fact>limits:lease</fact>

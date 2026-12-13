@@ -3,6 +3,7 @@
 <when>
 
 - You hold a claim and have no worktree for the item.
+- Your run changes a file or runs a gate. A run that only reads the tracker and the PR needs no worktree, for example a merge-state run that finds the PR queued or merged.
 
 </when>
 
