@@ -11,6 +11,7 @@ export interface RunContext {
     readonly waitUntil?: (work: Work) => void;
     readonly shutdown?: AbortSignal;
     readonly detachGraceMs?: number;
+    readonly runHook?: RunHook;
 }
 ```
 
