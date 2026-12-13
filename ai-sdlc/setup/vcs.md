@@ -35,6 +35,8 @@
 - `stash`: `git stash` Forbidden.
 - `reset`: `git reset` Forbidden, also with a path. To take one file out of the index, use `unstage`.
 - `unstage`: `git restore --staged -- <path>` It changes only the index entry of the path. The file keeps its changes.
+- `apply-throwaway-green`: `git diff <RED-SHA> <GREEN head> -- . ':!<frozen test paths>' | git apply -3` It applies the GREEN change to the work tree without a commit. `-3` stages the clean hunks and leaves conflict marks in the rest.
+- `discard-uncommitted`: `git reset --hard HEAD` It drops every uncommitted change of the worktree. Run it only in your own worktree, after the measure.
 - `amend`: `git commit --amend` Forbidden.
 - `stage-all`: `git add -A` Forbidden.
 - `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.

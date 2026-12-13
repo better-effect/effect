@@ -11,6 +11,7 @@
 
 - Read the newest "claim" and <fact>tracker.markers:released</fact> markers again.
 - When the claim is live now: stop.
+- When the newest marker is a <fact>tracker.markers:released</fact> marker with the reason `lease-expired` for that claim, and this run did not post it, another agent is taking over: stop, take the next line of the pick list, and delete no ref. Two runs can take over the same claim within seconds.
 - When no newer <fact>tracker.markers:released</fact> marker exists: post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`. Its `worker=` and `lease-until=` are those of the old claim, not yours.
 - Read the markers once more just before you delete the old claim. When a claim marker is newer than the expired one, the claim ref is that agent's: stop.
 - Delete the old claim. Create your own claim.

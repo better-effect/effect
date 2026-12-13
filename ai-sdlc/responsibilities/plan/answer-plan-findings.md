@@ -10,8 +10,9 @@
 
 - Check each finding on the newest main branch before you answer it. A finding can be wrong, or main can have changed.
 - Answer each finding in a comment: done, or a 5W1H counter-proposal.
+- A finding marked as a follow-up needs no change in this round. When its fix is small and inside the plan's scope, you may make it; name it in the answer as a follow-up that you took in.
 - When a separate prerequisite change blocks the plan, file a prerequisite issue, add it as a dependency of this issue with <action>tracker:add-dependency</action>, and give the prerequisite its own plan and PLAN READY marker.
-- Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker.
+- Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker. When earlier rounds left "Round <n> changes" sections in the body, remove them: the answer comments keep that history.
 - A finding or a fix can touch a rule that a decision set (a public name, a return shape, a dependency). Search the decision log for it before you answer. When no decision settles it, say so in the answer, so that plan review can ask a person.
 - Measure each line anchor of the plan again on the newest main branch. Main can move between rounds. Fix each anchor that moved.
 - For a code measurement, use a detached scratch worktree on `origin/main`, install and build there, run the needed gates, then remove the worktree without pushing it. Measure on the uncommitted tree. A commit there runs the hooks, and `--no-verify` is forbidden also for a throwaway commit. A read of the code (show a file, search the text, list a folder) is not a code measurement and needs no worktree: read `origin/main` from the main checkout.
