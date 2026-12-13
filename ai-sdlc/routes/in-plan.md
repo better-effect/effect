@@ -3,10 +3,17 @@
 <switch>
 
 - When the issue is closed: go back to your task.
+- When it is an approved plan verdict: the review missed its label swap. Write no plan. Read `ai-sdlc/responsibilities/plan-review/write-the-plan-verdict.md`.
+- When it is "plan ready": the hand-off missed its label swap. Write no plan. Do the steps "Move the issue to plan review" and "Release the claim" of `ai-sdlc/responsibilities/plan/hand-off-a-plan.md`.
 - When it is "lint plan gap": read `ai-sdlc/responsibilities/plan/add-files-for-a-plan-gap.md`.
+- When it is "conflict" or "failed check": the PR broke before code review. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When it is "plan gap": read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - When the marker is `SETTLED`: follow the step it names in `ai-sdlc/responsibilities/plan/write-a-plan.md`.
 - When it is an `ANSWER` marker after a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
+- When it is an `ANSWER` marker after a `QUESTION` of RED or GREEN on an approved plan: amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When it is an `ANSWER` marker after an approved plan verdict: the person reopened the approved plan. Amend the plan with the answer as the gap. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When it is an `ANSWER` marker that names an open issue that must close first: write no plan. Do the step "Blocked by another issue" of `ai-sdlc/responsibilities/work/release-a-claim.md`.
+- When it is an `ANSWER` marker after a `QUESTION`, plan with the answer. Read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - Otherwise: read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 
