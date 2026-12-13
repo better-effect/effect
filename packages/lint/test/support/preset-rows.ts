@@ -7,9 +7,11 @@ import { PLUGIN_PREFIX } from '../../src/presets.ts';
 
 export const PRESET_NAMES: readonly PresetName[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 export const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..', '..');
 

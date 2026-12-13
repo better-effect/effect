@@ -9,6 +9,7 @@
 <do>
 
 - Check that the PR closes its issue and that the titles match. The PR gets the issue title when it opens. A PR title with other words still matches when it names the same change. Report a title that names another change, or a change that is larger or smaller than the issue.
+- The diff that you review goes from the commit that <action>vcs:merge-base</action> prints to the head. A merge of main into the branch brings changes of main, for example process docs or tools. They are not changes of the PR: do not review them and do not report them as unplanned files.
 - Check the size. Check that the PR has one concern.
 - Check that no frozen path changed after the tests were frozen.
 - Check that nothing is in the spec mirror (`docs/architecture/**`, see `ai-sdlc/common-knowledge/sync/files.md`).
