@@ -145,6 +145,16 @@ const valid: readonly ValidCase[] = [
     'an import type mini constructor is not a schema',
     lines("import type { string as text } from 'zod/mini';", 'export const name = text().min(1);'),
   ),
+  allowed(
+    '47',
+    'a type-only mini namespace beside a classic value import is silent',
+    lines("import type { z } from 'zod/mini';", "import { string } from 'zod';"),
+  ),
+  allowed(
+    '48',
+    'a type-only mini specifier beside a classic value import is silent',
+    lines("import { type z } from 'zod/mini';", "import { string } from 'zod';"),
+  ),
 ];
 
 const invalid: readonly InvalidCase[] = [

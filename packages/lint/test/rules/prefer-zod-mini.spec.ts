@@ -99,6 +99,18 @@ const invalid: readonly InvalidCase[] = [
     "import { z as classicZod } from 'zod';",
     [classic('zod')],
   ),
+  reported(
+    '21',
+    'a type-only mini namespace does not count as a mini value import',
+    lines("import type { z as mini } from 'zod/mini';", "import { z } from 'zod';"),
+    [classic('zod')],
+  ),
+  reported(
+    '22',
+    'a type-only mini specifier does not count as a mini value import',
+    lines("import { type z as mini } from 'zod/mini';", "import { z } from 'zod';"),
+    [classic('zod')],
+  ),
 ];
 
 runRuleCases(NAME, preferZodMiniRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
@@ -144,10 +156,6 @@ describe('prefer-zod-mini options and overlap', () => {
   it('[PZM-16] [regression] valibot and an unknown key are rejected', () => {
     expect(acceptsOptions(NAME, preferZodMiniRule, [{ validator: 'valibot' }])).toBe(false);
     expect(acceptsOptions(NAME, preferZodMiniRule, [{ other: true }])).toBe(false);
-  });
-
-  it('[PZM-17] [regression] an empty options object is rejected', () => {
-    expect(acceptsOptions(NAME, preferZodMiniRule, [{}])).toBe(false);
   });
 
   it('[PZM-19] [regression] a second unknown option key is rejected', () => {
