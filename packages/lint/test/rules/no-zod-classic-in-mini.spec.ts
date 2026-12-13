@@ -346,7 +346,12 @@ const invalid: readonly InvalidCase[] = [
   ),
 ];
 
-runRuleCases(NAME, noZodClassicInMiniRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'no-zod-classic-in-mini',
+  noZodClassicInMiniRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 describe('no-zod-classic-in-mini options', () => {
   it('[NZC-46] [regression] any option is rejected', () => {

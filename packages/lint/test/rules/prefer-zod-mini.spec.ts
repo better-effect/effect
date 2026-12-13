@@ -113,7 +113,12 @@ const invalid: readonly InvalidCase[] = [
   ),
 ];
 
-runRuleCases(NAME, preferZodMiniRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+runRuleCases(
+  'prefer-zod-mini',
+  preferZodMiniRule,
+  { valid, invalid },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 function isRuleTable(value: unknown): value is Record<string, Rule.RuleModule> {
   return typeof value === 'object' && value !== null;
