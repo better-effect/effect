@@ -5,10 +5,11 @@
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
 - Readers: the files that read a changed file: importers, specs that name its exports, project and compiler config entries, generated files. Each one is in the file list, or one line says why it stays green.
+- Test ids: give each planned case an id that `ai-sdlc/common-knowledge/commands/spec-files.md` allows. A `[B-<id>]` id needs a row in the behaviour ledger, or the behaviour-coverage gate fails. A spec with no ledger rows takes its own prefix.
 - Hostile input: for each read of an object that a caller passes, what happens with a proxy, a getter that throws, and a value that changes between two reads (PC-053).
 - Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.
-- Always name the rows ST-21, ST-22, ST-46, EA-01 and PC-121.
+- Always name the rows ST-21 (Issues: one issue, one concern, one PR), ST-22 (Conventional Commits), ST-46 (Banned languages and frameworks: clean room), EA-01 (order of precedence) and PC-121 (meaningful names). `docs/architecture/arc42/G0.md` gives the ST rows and EA-01; `docs/architecture/arc42/G8-platform-conventions.md` gives the EA and PC rows.
 - A deviation states its reason and its end condition.
 - Code review: the riskiest part of this issue.
 - Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. The body names the spec and decision ids. The tracker shows the issues that this one blocks.
