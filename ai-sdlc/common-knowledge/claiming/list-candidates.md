@@ -9,6 +9,7 @@
 - Otherwise take the first line. Claim its issue in the state that the line names.
 - When the claim is refused, take the next line.
 - The pick tool runs for minutes, so a line can be old. Before the claim, read the stage label of the issue and run <action>tracker:read-newest-claim-marker</action>. When the label is not the state that the line names, or the marker is a live claim of another worker, take the next line. Do not run the tool again for one old line.
+- A line in plan review, red review or code review: before the claim, read the newest author marker of the item (`PLAN READY`, `RED READY` or `GREEN READY`) and its worker and model. When you wrote it, or its model runs on your vendor, take the next line (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`). The pick tool can list such a line.
 - A line that ends with `(free claim ref: delete it, then claim)` has an old claim ref. Delete the ref, then claim. When the ref is already gone (another worker or the sweep deleted it), claim at once.
 - When the tool prints that no item is free, or every claim is refused, there is no item.
 - Do not list issues by hand. Do not wait for an agent or a person to give you an item.
