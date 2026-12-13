@@ -104,7 +104,9 @@ const quickPorts: Ports = {
   ...realPorts,
   exec: {
     run: async (command, args, cwd) =>
-      args[0]?.endsWith('run-jscpd.js') ? NO_DUPLICATE_SCAN : nodeExec.run(command, args, cwd),
+      args[0]?.endsWith('run-jscpd.js') === true
+        ? NO_DUPLICATE_SCAN
+        : nodeExec.run(command, args, cwd),
   },
 };
 
