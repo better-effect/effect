@@ -262,4 +262,18 @@ describe('no-error-reporting-fields catalogue row', () => {
     expect(rules[NAME]).toBe(noErrorReportingFieldsRule);
     expect(noErrorReportingFieldsRule.meta?.messages).toEqual(messagesOf(NAME));
   });
+
+  it('[RF-12] the row carries the default gates and the internal settings', () => {
+    expect(rowOf(NAME)?.internal).toStrictEqual([
+      { gate: 'root', level: 'warn' },
+      { gate: 'changed', level: 'error' },
+      { gate: 'root', level: 'error', files: ['packages/*/src/**/*.ts'] },
+      {
+        gate: 'root',
+        level: 'off',
+        files: ['packages/cli/src/bench/types.ts'],
+        reason: 'until BenchError loses its exitCode field (DL-135)',
+      },
+    ]);
+  });
 });
