@@ -42,6 +42,19 @@ export function scopeAt(sourceCode: SourceCode, node: unknown): Scope | null {
   return isHostNode(node) ? sourceCode.getScope(node) : null;
 }
 
+export function visibleVariable(
+  scope: Scope | null,
+  name: string,
+): Scope['variables'][number] | undefined {
+  let current = scope;
+  while (current !== null) {
+    const variable = current.set.get(name);
+    if (variable !== undefined) return variable;
+    current = current.upper;
+  }
+  return undefined;
+}
+
 export function declaredVariablesAt(sourceCode: SourceCode, node: unknown): readonly Variable[] {
   return isHostNode(node) ? sourceCode.getDeclaredVariables(node) : NO_VARIABLES;
 }
