@@ -10,6 +10,7 @@ export const LIVE_STATUSES: readonly string[] = Object.freeze([
 ]);
 export const BROKEN_STATUSES: readonly string[] = Object.freeze(['failed', 'interrupted']);
 export const DONE_STATUS = 'completed';
+export const CUT_MARK = '…';
 
 function isLimited(runs: SlotRuns, now: number): boolean {
   if ((runs.snoozedUntil ?? 0) > now) return true;
@@ -79,6 +80,7 @@ export function loopOf(session: SessionTelemetry, limits: DiagnosisLimits): Verd
   const [first] = tools;
   if (first === undefined || tools.length < limits.looping) return undefined;
   if (session.counts.toolCalls < limits.loopingCalls) return undefined;
+  if (first.detail === '' || first.detail.endsWith(CUT_MARK)) return undefined;
   const same = tools.every((tool) => tool.name === first.name && tool.detail === first.detail);
   return same ? { kind: 'looping', tool: first.name, repeats: tools.length } : undefined;
 }
