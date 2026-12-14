@@ -80,6 +80,19 @@ export function inspectWorktree(listed: ListedWorktree): SyncResult<Worktree, Wo
   return airlockSync(() => inspect(listed), failureOf);
 }
 
+function tracked(clone: string): Worktree {
+  const changed = git(clone, ['status', '--porcelain', '--untracked-files=no'])
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => line.slice(3));
+  const unpushed = Number(git(clone, ['rev-list', '--count', 'HEAD', '--not', '--remotes']).trim());
+  return { path: clone, branch: undefined, changed, unpushed, broken: undefined };
+}
+
+export function inspectMainClone(clone: string): SyncResult<Worktree, WorkerReportError> {
+  return airlockSync(() => tracked(clone), failureOf);
+}
+
 export function topLevel(directory: string): SyncResult<string, WorkerReportError> {
   return airlockSync(() => git(directory, ['rev-parse', '--show-toplevel']).trim(), failureOf);
 }

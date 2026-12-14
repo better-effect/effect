@@ -457,7 +457,7 @@ describe('what the stages and the harness see', () => {
       applied: [
         {
           rule: 'migrate-run',
-          messageId: 'direct',
+          messageID: 'direct',
           file: 'src/index.ts',
           line: 2,
           column: 20,
