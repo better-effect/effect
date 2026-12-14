@@ -181,6 +181,7 @@ describe('catalogue and the registered rules', () => {
       'no-new-func',
       'no-promise-executor-return',
       'no-unsafe-finally',
+      'no-unsafe-type-assertion',
       'only-throw-error',
       'prefer-promise-reject-errors',
       'preserve-caught-error',
