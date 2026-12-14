@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
 import {
   choose,
   CODE_QUEUE_LIMIT,
@@ -16,9 +17,13 @@ import {
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
 import { isConflicted, MERGE_CONFLICT_STATE } from '../../../packages/tools/pick/src/model.ts';
+import { trackerDetails } from '../../../packages/tools/pick/src/tracker.ts';
+import { BOARD_MAX_AGE } from '../../../packages/tools/pick/src/cache.ts';
+import { PickError } from '../../../packages/tools/pick/src/airlocks/gh.ts';
 import type {
   Blocker,
   Board,
+  Cache,
   Comment,
   Details,
   Issue,
@@ -389,6 +394,45 @@ describe('pick', () => {
     for (const state of ['clean', 'unknown', 'blocked', 'behind', 'unstable', 'draft', '']) {
       expect(isConflicted(state)).toBe(false);
     }
+  });
+
+  it('[PK-31] reads the merge state of a pull through the cache under its head, and reads dirty as a conflict and a failed read as none', () => {
+    function mergeStateCache(result: SyncResult<string, PickError>): {
+      cache: Cache;
+      call: { key?: string; maxAge?: number | undefined; handedLoader?: boolean };
+    } {
+      const call: { key?: string; maxAge?: number | undefined; handedLoader?: boolean } = {};
+      const cache: Cache = {
+        remember: (key, maxAge, load) => {
+          call.key = key;
+          call.maxAge = maxAge;
+          call.handedLoader = typeof load === 'function';
+          return result;
+        },
+        stats: () => ({ hits: 0, calls: 1 }),
+      };
+      return { cache, call };
+    }
+    const pullOfIssue = pull(20, 2);
+    const cachedKey = 'better-effect/effect/merge-state-20-sha-20';
+    const empty = board([]);
+    const conflictedOf = (cache: Cache): ((pull: PullRequest) => boolean) | undefined =>
+      trackerDetails('better-effect/effect', cache, 'token', empty).conflicted;
+    const dirty = mergeStateCache(ok('dirty'));
+    const dirtyOf = conflictedOf(dirty.cache);
+    expect(dirtyOf).toBeTypeOf('function');
+    expect(dirtyOf?.(pullOfIssue)).toBe(true);
+    expect(dirty.call.key).toBe(cachedKey);
+    expect(dirty.call.maxAge).toBe(BOARD_MAX_AGE);
+    expect(dirty.call.handedLoader).toBe(true);
+    const clean = mergeStateCache(ok('clean'));
+    expect(conflictedOf(clean.cache)?.(pullOfIssue)).toBe(false);
+    expect(clean.call.key).toBe(cachedKey);
+    const failed = mergeStateCache(
+      err(new PickError({ message: 'gh api repos/better-effect/effect/pulls/20: failed' })),
+    );
+    expect(conflictedOf(failed.cache)?.(pullOfIssue)).toBe(false);
+    expect(failed.call.key).toBe(cachedKey);
   });
 
   it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
