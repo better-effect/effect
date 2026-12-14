@@ -9,18 +9,20 @@ function createVisitors(): VisitorWithHooks {
   return notImplemented();
 }
 
-export const migrateOptionRule: YagniRule = defineYagniRule({
-  name: 'migrate-option',
-  meta: {
-    type: 'problem',
-    fixable: 'code',
-    schema: [],
-    docs: {
-      description: 'Replace Effect Option with T | undefined, or with a some/none data union.',
-      url: guideUrl('rule-migrate-option'),
+export const migrateOptionRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'migrate-option',
+    meta: {
+      type: 'problem',
+      fixable: 'code',
+      schema: [],
+      docs: {
+        description: 'Replace Effect Option with T | undefined, or with a some/none data union.',
+        url: guideUrl('rule-migrate-option'),
+      },
+      messages: messagesOf('migrate-option'),
     },
-    messages: messagesOf('migrate-option'),
-  },
-  defaultOptions: [],
-  createOnce: createVisitors,
-});
+    defaultOptions: [],
+    createOnce: createVisitors,
+  }),
+);

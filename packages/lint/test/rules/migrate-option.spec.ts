@@ -71,10 +71,14 @@ const shapeCase = (name: string, declaration: Declaration, body: string): Invali
   followUp: true,
 });
 
-const noFixCase = (name: string, code: string, messageIds: readonly string[]): InvalidCase => ({
+const noFixCase = (
+  name: string,
+  code: string,
+  expectedMessages: readonly string[],
+): InvalidCase => ({
   name,
   code: withHeader(code),
-  errors: messageIds.map((messageId) => report(messageId)),
+  errors: expectedMessages.map((message) => report(message)),
   output: null,
 });
 
