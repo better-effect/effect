@@ -180,8 +180,8 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(entry?.options).toEqual(NAMING_OPTIONS);
     expect((entry?.note ?? '').length).toBeGreaterThan(20);
     for (const tier of TYPE_CHECKED_TIERS) {
-      const entry = entriesOf(tier).at(-1);
-      expect(entry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
+      const tierEntry = entriesOf(tier).at(-1);
+      expect(tierEntry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
       expect(typescriptRules(tier)[RULE_ID], tier).toEqual(['error', ...NAMING_OPTIONS]);
     }
   });
