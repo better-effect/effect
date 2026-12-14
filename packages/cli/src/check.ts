@@ -174,10 +174,18 @@ export async function checkWithLookup(
     ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
     clean: findings.length === 0,
     presets,
-    progress: { files: source.files, filesWithEffect: effectFiles.length },
+    progress: {
+      files: source.files,
+      filesWithEffect: effectFiles.length,
+      disables: source.disables,
+    },
     exitCode: findings.length === 0 ? 0 : 1,
   };
   return withCatalogueCheck(assembled, source, lookup);
+}
+
+function disablesNote(disables: number | undefined): string {
+  return disables === undefined ? '' : `, ${String(disables)} lint disables`;
 }
 
 export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
@@ -200,7 +208,7 @@ export function textReport(
   lookup: CatalogueLookup,
   failure?: string,
 ): readonly string[] {
-  const { files, filesWithEffect } = result.progress;
+  const { files, filesWithEffect, disables } = result.progress;
   const autofixable = autofixableCount([...result.findings, ...result.warnings], lookup);
   const { lines, note } = capOutput(
     outputEntries(sortedResult(result)),
@@ -213,7 +221,7 @@ export function textReport(
     ...(result.notes ?? []).map((info) => `info: ${formatFinding(info)}`),
     ...presetsLine(result.presets),
     ...writeWarningLines(failure),
-    `${String(filesWithEffect)} of ${String(files)} files still use Effect`,
+    `${String(filesWithEffect)} of ${String(files)} files still use Effect${disablesNote(disables)}`,
     summaryLine(result.findings.length, result.warnings.length, autofixable),
   ];
 }

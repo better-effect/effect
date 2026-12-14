@@ -372,6 +372,7 @@ The built rules of the preset migrate-from-effect.
 | `bound-hard-deadlines` | A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it<br>Bound the wait of this scope | Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does<br>Add `abandonAfter` with the suggested milliseconds to the scope options | error | recommended, strict, migrate-from-effect |
 | `check-signal-in-loops` | A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it<br>Check the run signal at the start of each pass | Add `signal.throwIfAborted()` in the loop body<br>Add `<signal>.throwIfAborted();` as the first statement of the loop body | warn | recommended, strict, migrate-from-effect |
 | `consistent-type-imports` | A name used only as a type is imported as a value, so the import is not erased | Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files | error | recommended, strict, migrate-from-effect |
+| `disable-needs-reason` | This lint disable comment names no rule, so it silences every rule on that code<br>This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off | Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`<br>Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout` | error | recommended, strict, migrate-from-effect |
 | `explicit-scope-exit` | A `scope(...)` call does not state how it ends its children, so that is a silent default<br>This scope aborts the children still running when its body returns, then waits for them<br>This scope waits for the children still running when its body returns | Pass `scope(fn, { onExit: 'abort' })`, which aborts the children still running, then waits for them<br>State `scope(fn, { onExit: 'abort' })`<br>State `scope(fn, { onExit: 'join' })` | error | recommended, strict, migrate-from-effect |
 | `forward-signal` | This call can be cancelled but the run signal is not passed, so cancelling will not stop it<br>The run signal is not passed<br>`{{controller}}.signal` is not linked to the run signal, so cancelling the op does not stop this work | Add `{ signal }` to the call options (options go last)<br>Pass `signal` in the call options, as in `{ signal }`<br>Replace `{{controller}}.signal` with `AbortSignal.any([{{run}}, {{controller}}.signal])` | error | recommended, strict, migrate-from-effect |
 | `max-wrapper-depth` | Wrappers are nested {{depth}} deep, more than the limit of {{max}}<br>The inner wrappers can be a constant of their own | name the inner step as a `const`, then wrap that `const`<br>move them into `const {{name}}` and wrap that constant | error | recommended, strict, migrate-from-effect |
@@ -1117,6 +1118,10 @@ An airlock repeats a call by default when the failure is transient, and a class 
 Borrowed: a type-only name comes from import type (DL-166). Severity: error. Fix: Write a top-level `import type { Name }` statement; with ESLint, register the typescript-eslint plugin for `.ts` files.
 
 The flat configs apply it to `.ts` files. ESLint needs the typescript-eslint plugin registered for those files, and rslint runs the rule only when the config lists `plugins: ['@typescript-eslint']`. The oxlint presets use the built-in `typescript/consistent-type-imports`.
+
+### rule-disable-needs-reason
+
+Every inline lint disable names the rule and says why after `--` (QG-00, DL-249). Severity: error. Fix: Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`.
 
 ### rule-explicit-return-type
 

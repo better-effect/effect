@@ -60,6 +60,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
+  'disable-needs-reason',
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [

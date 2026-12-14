@@ -66,6 +66,7 @@
     "@better-effect/no-detached-work": "error",
     "@better-effect/check-signal-in-loops": "warn",
     "@better-effect/no-generic-error": "error",
+    "@better-effect/disable-needs-reason": "error",
     "@better-effect/no-comments": "off",
     "@better-effect/no-wildcard-module-syntax": "error",
     "@better-effect/see-link-resolves": "error",

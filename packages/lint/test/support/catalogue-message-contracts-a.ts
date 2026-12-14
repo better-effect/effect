@@ -49,6 +49,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'rename one of the deps in its `deps` object so each name has one type',
     ],
   },
+  'disable-needs-reason': {
+    needsRule: [
+      'This lint disable comment names no rule, so it silences every rule on that code',
+      'Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+    ],
+    needsReason: [
+      'This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off',
+      'Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+    ],
+  },
   'core-mcwa-only': {
     nonMcwaGlobal: [
       '`{{name}}` is a global that is not in the WinterTC Minimum Common Web API, so core would fail on runtimes that lack it',

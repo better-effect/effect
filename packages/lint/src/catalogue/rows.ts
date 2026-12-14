@@ -1000,6 +1000,28 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'disable-needs-reason',
+      docRow: 'lint-and-tooling-plan §2.3; D1 DL-249',
+      goal: 'Every inline lint disable names the rule and says why after `--` (QG-00, DL-249)',
+      severity: 'error',
+      needs: 'syntax',
+      fix: 'none',
+      letter: 'R',
+      messages: {
+        needsRule: [
+          'This lint disable comment names no rule, so it silences every rule on that code',
+          'Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+        ],
+        needsReason: [
+          'This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off',
+          'Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-comments',
       internal: [rootOffForRepo('111 findings in 20 files on main; turns on in #3127')],
       docRow: 'D1 DL-216 and DL-217',

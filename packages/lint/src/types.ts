@@ -5,6 +5,7 @@ export type { RuleNeeds };
 export type RuleName =
   | 'no-unsafe-transient'
   | 'core-mcwa-only'
+  | 'disable-needs-reason'
   | 'explicit-return-type'
   | 'explicit-scope-exit'
   | 'forward-signal'

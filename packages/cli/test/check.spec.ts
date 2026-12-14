@@ -229,7 +229,9 @@ describe('check', () => {
       expect(result.exitCode).toBe(0);
       expect(result.warnings).toHaveLength(1);
       expect(result.warnings[0]?.rule).toBe('CK-03');
-      expect(result.warnings[0]?.message).toContain('@effect/platform');
+      expect(result.warnings[0]?.message).toBe(
+        'Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -246,7 +248,9 @@ describe('check', () => {
       expect(result.exitCode).toBe(1);
       const ck03 = result.findings.filter((f) => f.rule === 'CK-03');
       expect(ck03).toHaveLength(1);
-      expect(ck03[0]?.message).toContain('some-lib@1.0.0 > @effect/platform@0.1.0');
+      expect(ck03[0]?.message).toBe(
+        'Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
+      );
       expect(result.warnings).toStrictEqual([]);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -410,7 +414,7 @@ describe('check', () => {
         ...result.findings.map(formatFinding),
         'warning: pnpm-lock.yaml: CK-03: Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
         'presets: migrate-from-effect, strict',
-        `1 of ${String(result.progress.files)} files still use Effect`,
+        `1 of ${String(result.progress.files)} files still use Effect, 0 lint disables`,
         '1 errors, 1 warnings, 0 autofixable.',
       ]);
       expect(outcome.lines[0]?.startsWith('src/late.ts:')).toBe(true);

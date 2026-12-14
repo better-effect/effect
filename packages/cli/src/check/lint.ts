@@ -1,6 +1,6 @@
 import { relative, resolve, sep } from 'node:path';
 import { ESLint } from 'eslint';
-import type { Linter } from 'eslint';
+import type { Linter, Rule } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
@@ -8,6 +8,14 @@ import type { CheckFinding, CheckPreset } from '../types.ts';
 import { detectPresets, mergedLevels } from './presets.ts';
 
 const NAMESPACE = 'be';
+
+const COUNTER_NAMESPACE = 'be-check';
+
+const COUNTER_RULE = 'count-disables';
+
+const DISABLE_DIRECTIVE: RegExp = Object.freeze(
+  /^(?:eslint|oxlint|rslint)-disable(?:-next-line|-line)?(?=\s|$)/,
+);
 
 export const FINDING_PREFIX = '@better-effect/';
 
@@ -36,6 +44,11 @@ export interface LintOutcome {
   readonly warnings: readonly CheckFinding[];
   readonly files: number;
   readonly filesWithEffect: number;
+  readonly disables: number;
+}
+
+interface DisableTally {
+  count: number;
 }
 
 function toRelative(cwd: string, absolute: string): string {
@@ -80,14 +93,31 @@ function ruleFinding(file: string, message: Linter.LintMessage, ruleId: string):
   return { rule: `${FINDING_PREFIX}${name}`, file, line: message.line, message: message.message };
 }
 
+function disableCounter(tally: DisableTally): ESLint.Plugin {
+  const rule: Rule.RuleModule = {
+    meta: { type: 'problem', schema: [] },
+    create: (context) => ({
+      Program(): void {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (DISABLE_DIRECTIVE.test(comment.value.trim())) tally.count += 1;
+        }
+      },
+    }),
+  };
+  return { rules: { [COUNTER_RULE]: rule } };
+}
+
 async function sourceLinter(
   cwd: string,
   fix: boolean,
   scoped: boolean,
   presets: readonly CheckPreset[],
+  tally?: DisableTally,
 ): Promise<ESLint> {
   const plugin = await loadDefaultPlugin();
   const rules = sourceRules(plugin, presets);
+  const counted: Linter.RulesRecord =
+    tally === undefined ? {} : { [`${COUNTER_NAMESPACE}/${COUNTER_RULE}`]: 'error' };
   return new ESLint({
     cwd,
     overrideConfigFile: true,
@@ -97,8 +127,11 @@ async function sourceLinter(
       { ignores: [...IGNORED] },
       {
         files: [SOURCE_GLOB],
-        plugins: { [NAMESPACE]: plugin },
-        rules,
+        plugins: {
+          [NAMESPACE]: plugin,
+          ...(tally === undefined ? {} : { [COUNTER_NAMESPACE]: disableCounter(tally) }),
+        },
+        rules: { ...rules, ...counted },
         languageOptions: {
           parser,
           parserOptions: { projectService: true, tsconfigRootDir: cwd },
@@ -159,7 +192,8 @@ export async function lintSources(
   cwd: string,
   presets: readonly CheckPreset[],
 ): Promise<LintOutcome> {
-  const eslint = await sourceLinter(cwd, false, false, presets);
+  const tally: DisableTally = { count: 0 };
+  const eslint = await sourceLinter(cwd, false, false, presets, tally);
   const results = await eslint.lintFiles([resolve(cwd)]);
   const findings: CheckFinding[] = [];
   const warnings: CheckFinding[] = [];
@@ -177,5 +211,11 @@ export async function lintSources(
       findings.push(ruleFinding(file, message, message.ruleId));
     }
   }
-  return { findings, warnings, files: results.length, filesWithEffect: withEffect.size };
+  return {
+    findings,
+    warnings,
+    files: results.length,
+    filesWithEffect: withEffect.size,
+    disables: tally.count,
+  };
 }

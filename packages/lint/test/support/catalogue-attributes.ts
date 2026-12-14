@@ -99,6 +99,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     presets: ['strict', 'strict-type-checked'],
     goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
   },
+  'disable-needs-reason': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'Every inline lint disable names the rule and says why after `--` (QG-00, DL-249)',
+  },
   'core-mcwa-only': {
     severity: 'error',
     needs: 'syntax',

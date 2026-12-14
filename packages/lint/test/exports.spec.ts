@@ -57,6 +57,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
 const REGISTERED: Readonly<Record<string, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
+  'disable-needs-reason': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
   'forward-signal': true,

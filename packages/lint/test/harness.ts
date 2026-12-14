@@ -37,6 +37,7 @@ export interface InvalidCase extends ValidCase {
   readonly errors: readonly {
     readonly messageId: string;
     readonly data?: Record<string, unknown>;
+    readonly line?: number;
   }[];
   readonly output?: string | null;
   readonly followUp?: boolean;
@@ -164,6 +165,7 @@ interface HostInvalid extends HostValid {
   readonly errors: {
     readonly messageId: string;
     readonly data?: Record<string, PlaceholderValue>;
+    readonly line?: number;
   }[];
   readonly output?: string | null;
 }

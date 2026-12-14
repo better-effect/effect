@@ -78,6 +78,7 @@ export const IMPERATIVE_VERBS: readonly string[] = [
 ];
 
 export const PLAN_IDS: readonly string[] = [
+  'disable-needs-reason',
   'no-floating-op',
   'forward-signal',
   'no-nonexhaustive-switch',
@@ -176,6 +177,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-generic-error': 'lint-and-tooling-plan §3.2 #39',
   'no-comments': 'D1 DL-216 and DL-217',
   'no-wildcard-module-syntax': 'D1 DL-264',
+  'disable-needs-reason': 'lint-and-tooling-plan §2.3; D1 DL-249',
   'see-link-resolves': 'D1 DL-217',
   'no-untyped-failure': 'D1 DL-452',
   'name-your-ops': 'lint-and-tooling-plan §3.2 #42',
