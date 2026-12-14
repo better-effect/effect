@@ -542,6 +542,143 @@ const truthinessCases: InvalidCase[] = [
   },
 ];
 
+const parentCases: InvalidCase[] = [
+  siteCase(
+    '[OP-22] an awaited getOrElse keeps the await on the whole replacement',
+    PLAIN,
+    "export const r = async () => await Option.getOrElse(a, () => 'x');",
+    "export const r = async () => await (a ?? 'x');",
+    'autoGetOrElse',
+  ),
+  siteCase(
+    '[OP-22] an awaited match keeps the await on the whole ternary',
+    PLAIN,
+    lines(
+      LOAD,
+      'export const r = async () => await Option.match(a, { onNone: () => load(), onSome: (v) => v.toUpperCase() });',
+    ),
+    lines(LOAD, 'export const r = async () => await (a === undefined ? load() : a.toUpperCase());'),
+    'autoMatch',
+  ),
+  siteCase(
+    '[OP-22] an isSome that is cast to boolean keeps the cast on the comparison',
+    PLAIN,
+    'export const r = Option.isSome(a) as boolean;',
+    'export const r = (a !== undefined) as boolean;',
+    'autoTest',
+  ),
+  siteCase(
+    '[OP-22] a getOrElse that is cast to string keeps the cast on the coalescing',
+    PLAIN,
+    "export const r = Option.getOrElse(a, () => 'x') as string;",
+    "export const r = (a ?? 'x') as string;",
+    'autoGetOrElse',
+  ),
+  siteCase(
+    '[OP-22] an isNone with a satisfies clause keeps the clause on the comparison',
+    PLAIN,
+    'export const r = Option.isNone(a) satisfies boolean;',
+    'export const r = (a === undefined) satisfies boolean;',
+    'autoTest',
+  ),
+  siteCase(
+    '[OP-22] a getOrElse with a non-null assertion keeps the assertion on the coalescing',
+    PLAIN,
+    "export const r = Option.getOrElse(a, () => 'x')!;",
+    "export const r = (a ?? 'x')!;",
+    'autoGetOrElse',
+  ),
+  siteCase(
+    '[OP-22] an isSome behind an angle-bracket assertion keeps the assertion on the comparison',
+    PLAIN,
+    'export const r = <boolean>Option.isSome(a);',
+    'export const r = <boolean>(a !== undefined);',
+    'autoTest',
+  ),
+  siteCase(
+    '[OP-22] [regression] a getOrElse as a call argument needs no parentheses',
+    PLAIN,
+    lines('declare function use(v: string): void;', "use(Option.getOrElse(a, () => 'x'));"),
+    lines('declare function use(v: string): void;', "use(a ?? 'x');"),
+    'autoGetOrElse',
+  ),
+];
+
+const typeMeaningCases: InvalidCase[] = [
+  typeCase(
+    '[OP-23] a conditional type argument is wrapped before undefined joins it',
+    "declare function f<A>(a: Option.Option<A extends string ? 'x' : 'y'>): void;",
+    "declare function f<A>(a: (A extends string ? 'x' : 'y') | undefined): void;",
+  ),
+  typeCase(
+    '[OP-23] a conditional type with an unconstrained branch gives the union',
+    'declare function f<A, X>(a: Option.Option<A extends string ? X : never>): void;',
+    `declare function f<A, X>(a: ${unionOf('A extends string ? X : never')}): void;`,
+  ),
+  typeCase(
+    '[OP-23] an indexed access on an option keeps the union in parentheses',
+    "declare const k: Option.Option<string>['x'];",
+    "declare const k: (string | undefined)['x'];",
+  ),
+  typeCase(
+    '[OP-23] a keyof operator on an option keeps the union in parentheses',
+    'declare const k: keyof Option.Option<{ a: 1 }>;',
+    'declare const k: keyof ({ a: 1 } | undefined);',
+  ),
+  typeCase(
+    '[OP-23] an optional tuple element keeps the union in parentheses',
+    'declare const t: [Option.Option<string>?];',
+    'declare const t: [(string | undefined)?];',
+  ),
+  typeCase(
+    '[OP-23] [regression] an infer type argument gives the union as it is',
+    'type Inner<T> = T extends Option.Option<infer X> ? X : never;',
+    `type Inner<T> = T extends ${unionOf('infer X')} ? X : never;`,
+  ),
+];
+
+const sequenceCases: InvalidCase[] = [
+  siteCase(
+    '[OP-24] a match whose onSome body is a sequence expression keeps it in parentheses',
+    PLAIN,
+    "export const r = Option.match(a, { onNone: () => 'n', onSome: (v) => (v, 1) });",
+    "export const r = a === undefined ? 'n' : (a, 1);",
+    'autoMatch',
+  ),
+  siteCase(
+    '[OP-24] a match whose onNone body is a sequence expression keeps it in parentheses',
+    PLAIN,
+    'export const r = Option.match(a, { onNone: () => (1, 2), onSome: (v) => v });',
+    'export const r = a === undefined ? (1, 2) : a;',
+    'autoMatch',
+  ),
+  siteCase(
+    '[OP-24] a union match whose onSome body is a sequence expression keeps it in parentheses',
+    UNION,
+    "export const r = Option.match(u, { onNone: () => 'n', onSome: (v) => (v, 1) });",
+    "export const r = u.kind === 'none' ? 'n' : (u.value, 1);",
+    'autoMatch',
+  ),
+  siteCase(
+    '[OP-24] [regression] a logical body of a match branch needs no parentheses',
+    PLAIN,
+    "export const r = Option.match(a, { onNone: () => 'n', onSome: (v) => v || 'z' });",
+    "export const r = a === undefined ? 'n' : a || 'z';",
+    'autoMatch',
+  ),
+  siteCase(
+    '[OP-24] [regression] a getOrElse thunk that is a sequence expression keeps its parentheses',
+    PLAIN,
+    lines(
+      'declare const y: string;',
+      'declare const z: string;',
+      'export const r = Option.getOrElse(a, () => (y, z));',
+    ),
+    lines('declare const y: string;', 'declare const z: string;', 'export const r = a ?? (y, z);'),
+    'autoGetOrElse',
+  ),
+];
+
 const typedInvalid: InvalidCase[] = [
   ...typeCases,
   ...constructCases,
@@ -552,6 +689,9 @@ const typedInvalid: InvalidCase[] = [
   ...getOrElseCases,
   ...memberCases,
   ...truthinessCases,
+  ...parentCases,
+  ...typeMeaningCases,
+  ...sequenceCases,
 ];
 
 runRuleCases(
@@ -609,6 +749,45 @@ const needsTypesCases: InvalidCase[] = [
   },
 ];
 
+const untypedTruthinessCases: InvalidCase[] = [
+  {
+    name: '[OP-25] without types an if on a declared option value blocks every fix',
+    code: withHeader(lines(PLAIN[0], 'declare function run(): number;', 'if (a) run();')),
+    errors: [report('autoType'), report('fallbackTruthiness')],
+    output: null,
+  },
+  {
+    name: '[OP-25] without types a negation of a parameter option value blocks every fix',
+    code: withHeader('export function f(a: Option.Option<string>) { return !a; }'),
+    errors: [report('autoType'), report('fallbackTruthiness')],
+    output: null,
+  },
+  {
+    name: '[OP-25] without types a conditional on a namespace option value blocks every fix',
+    code: `${NAMESPACE_HEADER}${lines('declare const a: O.Option<string>;', 'export const r = a ? 1 : 2;')}`,
+    errors: [report('autoType'), report('fallbackTruthiness')],
+    output: null,
+  },
+  noFixCase(
+    '[OP-25] without types an if on an option value with a named type argument needs types and blocks every fix',
+    lines('declare const a: Option.Option<Name>;', 'if (a) {}'),
+    ['needsTypes', 'fallbackTruthiness'],
+  ),
+  {
+    name: '[OP-25] [regression] without types an if on isSome is no truthiness test',
+    code: withHeader(lines(PLAIN[0], 'if (Option.isSome(a)) {}')),
+    errors: [report('autoType'), report('needsTypes')],
+    output: withHeader(lines(PLAIN[1], 'if (Option.isSome(a)) {}')),
+    followUp: true,
+  },
+  {
+    name: '[OP-25] [regression] without types an if on a plain string is no truthiness test',
+    code: withHeader(lines(PLAIN[0], 'declare const s: string;', 'if (s) {}')),
+    errors: [report('autoType')],
+    output: withHeader(lines(PLAIN[1], 'declare const s: string;', 'if (s) {}')),
+  },
+];
+
 const untypedValid: ValidCase[] = [
   {
     name: '[OP-17] a local Option object is left alone',
@@ -637,7 +816,10 @@ const untypedValid: ValidCase[] = [
 runRuleCases(
   'migrate-option',
   migrateOptionRule,
-  { valid: untypedValid, invalid: [...keywordCases, ...needsTypesCases] },
+  {
+    valid: untypedValid,
+    invalid: [...keywordCases, ...needsTypesCases, ...untypedTruthinessCases],
+  },
   { hosts: ['eslint', 'oxlint'] },
 );
 

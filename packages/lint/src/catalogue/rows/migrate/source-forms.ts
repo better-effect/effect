@@ -208,51 +208,6 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
     }),
   ),
   Object.freeze(
-    migrate(
-      'migrate-option',
-      'Effect Option values become undefined or a tagged data union',
-      'fix',
-      {
-        autoType: [
-          'Effect Option has a representation as an optional value or a tagged union',
-          "Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`",
-        ],
-        autoConstruct: [
-          'This Option constructor has a direct representation',
-          "Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`",
-        ],
-        autoTest: [
-          'This Option test has a direct representation',
-          "Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`",
-        ],
-        autoMatch: [
-          'This Option match has a direct conditional form',
-          'Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`',
-        ],
-        autoGetOrElse: [
-          'This Option fallback has a direct value form',
-          'Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`',
-        ],
-        fallbackShape: [
-          'This Option use has a shape without a safe automatic rewrite',
-          'Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`',
-        ],
-        fallbackRepresentation: [
-          'The type does not establish which Option representation is safe',
-          "Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`",
-        ],
-        fallbackTruthiness: [
-          'Option truthiness also treats present falsy values as absent',
-          "Compare a plain value with `undefined` and a tagged union with `kind === 'some'`; see `#rule-migrate-option`",
-        ],
-        needsTypes: [
-          'Type information is needed to choose an Option representation',
-          'Run type-aware linting for `migrate-option` before applying this rewrite; see `#rule-migrate-option`',
-        ],
-      },
-    ),
-  ),
-  Object.freeze(
     migrate('migrate-pipe', 'pipe chains become nested data-first calls', 'fix', {
       autoPipe: [
         'A pipe chain has a direct form as nested data-first calls',
