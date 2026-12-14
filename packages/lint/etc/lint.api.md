@@ -116,7 +116,7 @@ export interface CatalogueRow {
 export const CHECK_DEFAULTS: CheckDefaults;
 
 // @public (undocumented)
-export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
+export const checkFixMessages: (plugin: FixMessagePlugin) => readonly FixMessageFinding[];
 
 // @public (undocumented)
 export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
@@ -157,7 +157,7 @@ export interface FixMessageFinding {
     // (undocumented)
     readonly message: string;
     // (undocumented)
-    readonly messageId: string;
+    readonly messageID: string;
     // (undocumented)
     readonly rule: string;
 }

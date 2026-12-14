@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { ALL_ROWS } from './catalogue/generated.ts';
 
 export type PresetName =
@@ -110,28 +111,9 @@ export interface FixMessagePlugin {
 export interface FixMessageFinding {
   readonly id: typeof FIX_MESSAGE_MISSING;
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly message: string;
 }
 
-function hasFixPart(text: unknown): boolean {
-  if (typeof text !== 'string') return false;
-  const at = text.indexOf('Fix:');
-  return at >= 0 && /[\p{L}\p{N}]/u.test(text.slice(at + 4));
-}
-
-export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
-  const found: FixMessageFinding[] = [];
-  for (const [rule, definition] of Object.entries(plugin.rules)) {
-    for (const [messageId, text] of Object.entries(definition.meta?.messages ?? {})) {
-      if (hasFixPart(text)) continue;
-      found.push({
-        id: FIX_MESSAGE_MISSING,
-        rule,
-        messageId,
-        message: typeof text === 'string' ? text : String(text),
-      });
-    }
-  }
-  return found;
-}
+export const checkFixMessages: (plugin: FixMessagePlugin) => readonly FixMessageFinding[] =
+  notImplemented;

@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { MappingTable } from './mapping-table.ts';
 import type { MappingRow, SiteInput } from './report.ts';
 import type { SiteDraft } from './types.ts';
@@ -52,12 +53,7 @@ const LEFT_IN_PLACE: SiteInput['to'] = Object.freeze({ kind: 'byo-package' });
 
 const NO_REASON = 'no message';
 
-const NO_KEY = 'unmapped/unknown';
-
-function unmappedKey(draft: SiteDraft): string {
-  if (draft.key !== undefined && draft.key !== '') return draft.key;
-  return draft.rule === '' && draft.messageId === '' ? NO_KEY : `${draft.rule}/${draft.messageId}`;
-}
+const unmappedKey: (draft: SiteDraft) => string = notImplemented;
 
 function unmappedRow(key: string, draft: SiteDraft, fate: DraftFate): MappingRow {
   return {

@@ -11,7 +11,6 @@ import {
   hintEntries,
   isPlugin,
   isRecord,
-  offsetOf,
   quotedToken,
   readFactoryHints,
   readHints,
@@ -26,6 +25,7 @@ import type { Ports } from './ports.ts';
 import { formatFiles, mergeImports } from './tidy.ts';
 import type { FormatOutcome, FormatterName } from './tidy.ts';
 import type { IdempotentMark, SiteDraft } from './types.ts';
+import { notImplemented } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export { DEFAULT_MAX_PASSES, hintRuleOptions } from './codemod-rules.ts';
@@ -175,27 +175,8 @@ async function readOrEmpty(run: CodemodRun, file: string): Promise<string> {
   return textOrEmpty(resolve(run.cwd, file), run.ports);
 }
 
-function coveredText(text: string, message: Linter.LintMessage): string {
-  const start = offsetOf(text, message.line, message.column);
-  const lineEnd = text.indexOf('\n', start);
-  const lineStop = lineEnd < 0 ? text.length : lineEnd;
-  const end =
-    message.endLine === undefined || message.endColumn === undefined
-      ? lineStop
-      : offsetOf(text, message.endLine, message.endColumn);
-  return text.slice(start, Math.max(start, end));
-}
-
-function identityOf(draft: SiteDraft, text: string, message: Linter.LintMessage): string {
-  const parts = [
-    draft.file,
-    draft.rule,
-    draft.messageId,
-    draft.key ?? '',
-    coveredText(text, message),
-  ];
-  return parts.join('\u0000');
-}
+const identityOf: (draft: SiteDraft, text: string, message: Linter.LintMessage) => string =
+  notImplemented;
 
 async function probeApplied(
   run: CodemodRun,
