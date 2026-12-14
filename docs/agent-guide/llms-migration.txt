@@ -17,7 +17,6 @@ Rules of the migrate-from-effect preset:
 - bound-hard-deadlines
 - check-signal-in-loops
 - consistent-type-imports
-- explicit-return-type
 - explicit-scope-exit
 - forward-signal
 - max-wrapper-depth
