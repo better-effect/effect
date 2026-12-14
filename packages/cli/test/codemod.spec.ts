@@ -195,7 +195,7 @@ describe('codemod', () => {
       expect(result.residual).toStrictEqual([
         draftWith({
           rule: 'migrate-imports',
-          messageId: 'fallbackModule',
+          messageID: 'fallbackModule',
           file: 'src/a.ts',
           line: 1,
           column: 10,
