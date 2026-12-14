@@ -44,9 +44,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ],
   },
   'no-conflicting-dep-names': {
-    inconsistentDepName: [
-      'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-      'Use one name in `deps` for the dependency in every op',
+    conflictingDepName: [
+      'The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name',
+      'rename one of the deps in its `deps` object so each name has one type',
     ],
   },
   'core-mcwa-only': {

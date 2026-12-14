@@ -77,6 +77,23 @@ describe('consistent dep names', () => {
   );
 
   it(
+    '[SP-57] the finding message is the row text of no-conflicting-dep-names, with the name and the places filled',
+    async () => {
+      const files = { 'src/a.ts': opWith('a', QUERY), 'src/b.ts': opWith('b', FIND) };
+      const found = await run(files);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.message).toBe(
+        'The dep `db` is declared with different types in one package: ' +
+          '`{ query(sql: string): number; }` at src/a.ts:2, ' +
+          '`{ find(id: string): string; }` at src/b.ts:2, ' +
+          'so one `wire` map cannot serve all of them and a reader cannot trust the name. ' +
+          'Fix: rename one of the deps in its `deps` object so each name has one type',
+      );
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
+
+  it(
     '[SP-56] three ops with two distinct types still give one finding for the name',
     async () => {
       const found = await run({
