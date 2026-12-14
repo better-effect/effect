@@ -125,12 +125,12 @@ export async function projectInfo(
   const read = await attempt(async (): Promise<unknown> =>
     JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')),
   );
-  const packageJson: Readonly<Record<string, unknown>> =
+  const packageJSON: Readonly<Record<string, unknown>> =
     read.kind === 'ok' && isRecord(read.value) ? read.value : {};
   return {
     cwd: dir,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJSON,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',

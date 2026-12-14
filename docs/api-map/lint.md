@@ -84,12 +84,12 @@ Built 12, missing 1, extra 47.
 | CompilerFlags | type |  | type [compiler-flags.ts](../../packages/lint/src/compiler-flags.ts) |  |  |  |  |
 | Confidence | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | CoreCallee | type |  | type [core-callee.ts](../../packages/lint/src/kit/core-callee.ts) |  |  |  |  |
-| GeneratedModuleId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| GroupId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| GeneratedModuleID | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| GroupID | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | GuideAnchor | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | NodeRecord | type |  | type [ast.ts](../../packages/lint/src/kit/ast.ts) |  |  |  |  |
 | PresetRules | type |  | type [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
-| RuleId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| RuleID | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | RuleLevel | type |  | type [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | SiteOutcome | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | TargetPackage | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |

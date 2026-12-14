@@ -14,11 +14,11 @@ async function gitDown(): Promise<never> {
   return await Promise.reject(new GitDown({ message: 'git is down' }));
 }
 
-function project(packageJson: Readonly<Record<string, unknown>>): ProjectInfo {
+function project(packageJSON: Readonly<Record<string, unknown>>): ProjectInfo {
   return {
     cwd: CWD,
     tsconfig: 'tsconfig.json',
-    packageJson,
+    packageJSON,
     bundlerEntries: [],
     importStyle: 'packages',
     extension: '.ts',

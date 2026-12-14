@@ -15,7 +15,7 @@ const HELPER = 'packages/kernel/test/support/classifying-airlock.ts';
 const PROJECT: ProjectInfo = {
   cwd: ROOT,
   tsconfig: 'tsconfig.json',
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',

@@ -40,8 +40,8 @@ describe('fenceCheck', () => {
       dir,
     );
     expect(report.testsRewritten).toEqual([
-      { file: 'm.spec.ts', testId: 'm.spec.ts', reason },
-      { file: 'n.spec.ts', testId: 'n.spec.ts', reason },
+      { file: 'm.spec.ts', testID: 'm.spec.ts', reason },
+      { file: 'n.spec.ts', testID: 'n.spec.ts', reason },
     ]);
     expect(report.violations).toEqual(['o.spec.ts: assertion removed or changed']);
   });

@@ -125,7 +125,7 @@ describe('loadProject', () => {
     await expect(loadProject(ROOT, 'packages', ports, ['src/index.ts'])).resolves.toStrictEqual({
       cwd: ROOT,
       tsconfig: 'tsconfig.json',
-      packageJson: { name: 'x' },
+      packageJSON: { name: 'x' },
       bundlerEntries: ['src/index.ts'],
       importStyle: 'packages',
       extension: '.ts',

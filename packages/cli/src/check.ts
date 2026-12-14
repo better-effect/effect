@@ -140,7 +140,7 @@ export async function checkWithLookup(
   const source = await lintSources(project.cwd, presets);
   const files = await listSourceFiles(project.cwd, ports);
   const imported = new Set(await effectStillImported(project.cwd, files, ports));
-  const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
+  const manifest = checkPackageJson(project.packageJSON, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);
   const airlocks = await checkAirlocks(project, ports);

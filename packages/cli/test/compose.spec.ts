@@ -113,7 +113,7 @@ describe('compose', () => {
   it('[compose] findEntries lists each source entry once with its origins and skips compiled paths', async () => {
     const dir = await makeProject({});
     const project = await projectInfo(dir, {
-      packageJson: {
+      packageJSON: {
         main: 'src/index.ts',
         bin: { be: './src/cli.ts' },
         exports: { '.': { import: './dist/index.js', '@better-effect/source': './src/index.ts' } },

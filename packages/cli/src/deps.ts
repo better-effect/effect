@@ -93,7 +93,7 @@ function planRemovals(
   const changes: DependencyChange[] = [];
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
-    for (const [name, spec] of entriesOf(project.packageJson, field)) {
+    for (const [name, spec] of entriesOf(project.packageJSON, field)) {
       if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
@@ -182,7 +182,7 @@ function planZod(
   const zodImports = usedImports.filter((used) => isZodSpecifier(used.specifier));
   if (zodImports.length === 0) return { changes: [], notes: [] };
   const existing = ZOD_DECLARING_FIELDS.flatMap((field) =>
-    entriesOf(project.packageJson, field).filter(([name]) => name === 'zod'),
+    entriesOf(project.packageJSON, field).filter(([name]) => name === 'zod'),
   );
   const first = existing[0];
   if (first !== undefined) {
@@ -205,8 +205,8 @@ function packageAdditions(
   production: ReadonlyMap<string, boolean>,
 ): DependencyChange[] {
   const current = {
-    dependencies: new Map(entriesOf(project.packageJson, 'dependencies')),
-    devDependencies: new Map(entriesOf(project.packageJson, 'devDependencies')),
+    dependencies: new Map(entriesOf(project.packageJSON, 'dependencies')),
+    devDependencies: new Map(entriesOf(project.packageJSON, 'devDependencies')),
   };
   return [...production.keys()].toSorted().flatMap((name) => {
     const field = production.get(name) === true ? 'dependencies' : 'devDependencies';
@@ -231,7 +231,7 @@ export function planDependencies(
   changes.push(...zod.changes);
   const cleanup = planToolingCleanup(project, changes);
   return {
-    packageJsonPath: PACKAGE_JSON,
+    packageJSONPath: PACKAGE_JSON,
     changes,
     install: options?.install ?? true,
     ...(kept.size === 0 ? {} : { kept: [...kept].toSorted() }),
@@ -255,7 +255,7 @@ function planToolingCleanup(
   ].toSorted();
   if (removedTooling.length === 0) return {};
   const binaries = removedTooling.flatMap((name) => TOOLING_BINARIES[name] ?? []);
-  const scripts = project.packageJson['scripts'];
+  const scripts = project.packageJSON['scripts'];
   const edits: ScriptEdit[] = [];
   const tooling: ToolingChange[] = [];
   const names = removedTooling.join(', ');
@@ -285,12 +285,12 @@ export async function applyDependencies(
   plan: DependencyPlan,
   ports: Ports,
 ): Promise<DependencyOutcome> {
-  const path = join(project.cwd, plan.packageJsonPath);
+  const path = join(project.cwd, plan.packageJSONPath);
   const text = await ports.fs.readText(path);
   const parsed: unknown = JSON.parse(text);
   if (!isRecord(parsed)) {
     return panic(
-      new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
+      new ManifestShapeError({ message: `${plan.packageJSONPath} is not a JSON object` }),
     );
   }
   await writeManifest(path, text, parsed, plan, ports);

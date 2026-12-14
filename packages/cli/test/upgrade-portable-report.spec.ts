@@ -87,7 +87,7 @@ function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
       choices.generateError === undefined
         ? Promise.resolve([])
         : Promise.reject(new Error(choices.generateError)),
-    planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+    planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
     applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,

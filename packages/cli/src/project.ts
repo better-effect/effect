@@ -56,7 +56,7 @@ export async function loadProject(
   return {
     cwd,
     tsconfig: 'tsconfig.json',
-    packageJson: await readPackageJson(cwd, ports),
+    packageJSON: await readPackageJson(cwd, ports),
     bundlerEntries,
     importStyle,
     extension: '.ts',

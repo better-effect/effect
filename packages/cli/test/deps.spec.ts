@@ -125,7 +125,7 @@ async function applyToArrayManifest(): Promise<{
   const project = await projectInfo(dir);
   await writeTree(dir, { 'package.json': '[]' });
   const { exec, calls } = recordingExec(0, '');
-  const plan = { packageJsonPath: 'package.json', changes: [], install: true };
+  const plan = { packageJSONPath: 'package.json', changes: [], install: true };
   const failure = await rejectionOf(applyDependencies(project, plan, portsWith(exec)));
   return { failure, calls, text: await readFileText(dir, 'package.json') };
 }
