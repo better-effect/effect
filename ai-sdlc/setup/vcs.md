@@ -6,6 +6,7 @@
 <actions>
 
 - `fetch`: `git fetch origin`
+- `fetch-pr-head`: `git fetch origin pull/<pr>/head` It fetches each commit of the head of PR <pr>, also a commit that a push to the branch removed later.
 - `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
 - `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
