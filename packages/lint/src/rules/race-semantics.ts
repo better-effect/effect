@@ -5,31 +5,29 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 
-export const raceSemanticsRule: YagniRule = Object.freeze(
-  defineYagniRule({
-    name: 'race-semantics',
-    meta: {
-      type: 'suggestion',
-      schema: [],
-      docs: {
-        description:
-          'Report core `race`, which means first to settle, where Effect code meant first success.',
-      },
-      messages: messagesOf('race-semantics'),
+export const raceSemanticsRule: YagniRule = defineYagniRule({
+  name: 'race-semantics',
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    docs: {
+      description:
+        'Report core `race`, which means first to settle, where Effect code meant first success.',
     },
-    defaultOptions: [],
-    createOnce: (context) => {
-      const core = createCoreImports(context);
+    messages: messagesOf('race-semantics'),
+  },
+  defaultOptions: [],
+  createOnce: (context) => {
+    const core = createCoreImports(context);
 
-      return {
-        Program(program: Node): void {
-          core.read(program);
-        },
-        CallExpression(node: Node): void {
-          if (!core.isImported(asRecord(node)['callee'], 'race')) return;
-          context.report({ node, messageId: 'raceSemantics' });
-        },
-      };
-    },
-  }),
-);
+    return {
+      Program(program: Node): void {
+        core.read(program);
+      },
+      CallExpression(node: Node): void {
+        if (!core.isImported(asRecord(node)['callee'], 'race')) return;
+        context.report({ node, messageId: 'raceSemantics' });
+      },
+    };
+  },
+});
