@@ -20,7 +20,7 @@
 <do-not>
 
 - Do not push to the branch.
-- Do not review code from a model of your own vendor, except under the reviewer fallback.
+- Do not review code that you may not review. Check it again on a new read of the item before you post the verdict.
 - Do not fix the code yourself.
 
 </do-not>
@@ -36,7 +36,9 @@
 - `ai-sdlc/common-knowledge/review/reviews.md`
 - `ai-sdlc/common-knowledge/review/code-review-rules.md`
 - `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/commands/pr-state.md`
 - `ai-sdlc/common-knowledge/claiming/pickable.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

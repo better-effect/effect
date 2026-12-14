@@ -9,11 +9,10 @@ import {
 import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { coreCalleeOf, visibleVariable } from '../kit/core-callee.ts';
+import { coreCalleeOf } from '../kit/core-callee.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import {
-  airlockWrappers,
   coreExportOf,
   coreNames,
   isAirlockCallback,
@@ -28,6 +27,7 @@ import { exportCallees } from '../kit/export-calls.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { isTestFile } from '../kit/test-file.ts';
 import { messagesOf } from '../catalogue.ts';
+import { visibleVariable } from '../kit/node-guards.ts';
 import { DEFAULT_AIRLOCK_DIRS } from './airlock-at-edges.ts';
 
 export interface UnwrapAtEdgesOptions {
@@ -168,7 +168,6 @@ function unwrapAtEdges(): YagniRule {
     createOnce: (context) => {
       let options = DEFAULT_UNWRAP_AT_EDGES_OPTIONS;
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let exempt = false;
       let isUnwrap: (callee: unknown) => boolean = () => false;
       let border: Border | undefined;
@@ -178,7 +177,7 @@ function unwrapAtEdges(): YagniRule {
         while (isRecord(current)) {
           if (
             isFunctionNode(current) &&
-            (isOpBody(current, names) || isAirlockCallback(current, names, wrappers))
+            (isOpBody(current, names) || isAirlockCallback(context.sourceCode, current, names))
           ) {
             return true;
           }
@@ -272,7 +271,6 @@ function unwrapAtEdges(): YagniRule {
         },
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
           isUnwrap = options.anywhere
             ? exportCallees(context, program, { name: 'unwrap', modules: options.unwrapModules })
             : (callee) =>

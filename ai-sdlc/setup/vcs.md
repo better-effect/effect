@@ -19,6 +19,7 @@
 - `merge-main-no-commit`: `git merge --no-commit --no-ff origin/main` Run it in a scratch worktree. It merges main into the tree and the index and makes no commit. With a conflict it stops with the conflict markers in the files.
 - `list-merge-conflicts`: `git merge-tree --write-tree --name-only origin/main origin/issue-<n>` Run `fetch` first. It changes no file. Exit code 0: no conflict. Exit code 1: the lines after the first line and before the first empty line are the conflicting files, relative to the current folder.
 - `main-clone-root`: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` It prints the root of the main clone, also from inside a linked worktree.
+- Run each `add-worktree` action from the root of the main clone (<action>vcs:main-clone-root</action>). The path `.worktrees/<name>` is relative: from inside `.worktrees/` it makes `.worktrees/.worktrees/<name>`, and the build tool then sees each project twice and cannot read its project graph (#914, 14 Dec).
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
@@ -34,6 +35,8 @@
 - `push-detached-to`: `git push origin HEAD:refs/heads/<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
 - `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
+- `mark-worktree-run`: `printf '%s\n' "<run id>" > "$(git -C <worktree path> rev-parse --git-path run-id)"` It writes the run id into the admin folder of the worktree, outside the tree.
+- `read-worktree-run`: `cat "$(git -C <worktree path> rev-parse --git-path run-id)" 2>/dev/null` It prints the run id of the run that owns the worktree. No output: no run marked it.
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
 - `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand (#352, 13 Dec).

@@ -21,7 +21,7 @@
 
 <do-not>
 
-- Do not review a plan from a model of your own vendor, except under the reviewer fallback.
+- Do not review a plan that you may not review. Check it again on a new read of the item before you post the verdict.
 - Do not trust a citation. Read what it cites.
 
 </do-not>
@@ -36,9 +36,11 @@
 
 - `ai-sdlc/common-knowledge/review/reviews.md`
 - `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/review/findings.md`
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
