@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -5,7 +6,14 @@ import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling
 import { migrateLoggingRule } from '../../src/rules/migrate-logging.ts';
 import { migrateRunRule } from '../../src/rules/migrate-run.ts';
 import { migrateTimeRule } from '../../src/rules/migrate-time.ts';
-import { requireUsingRule } from '../../src/rules/require-using.ts';
+import { rules } from '../../src/rules/index.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const USING_RULE_ID = 'no-undisposed-handle';
+const usingRule: YagniRule | undefined = rules[USING_RULE_ID];
+if (usingRule === undefined) {
+  panic(new Error(`${USING_RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -293,7 +301,7 @@ const runCases: InvalidCase[] = [
 
 const usingCases: InvalidCase[] = [
   {
-    name: '[require-using][T-1413] a resource acquired through an aliased use must be bound with await using',
+    name: '[no-undisposed-handle][T-1413] a resource acquired through an aliased use must be bound with await using',
     code: lines(
       RES,
       'op()(async ({ use: step }) => {',
@@ -309,7 +317,7 @@ const usingCases: InvalidCase[] = [
     ),
   },
   {
-    name: '[require-using][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition',
+    name: '[no-undisposed-handle][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition',
     code: lines(
       RES,
       'op()(async ({ use }) => use(op()(async ({ use: use2 }) => {',
@@ -327,7 +335,7 @@ const usingCases: InvalidCase[] = [
     ),
   },
   {
-    name: '[require-using][T-1413] an unaliased use is unchanged',
+    name: '[no-undisposed-handle][T-1413] an unaliased use is unchanged',
     code: lines(
       RES,
       'op()(async ({ use }) => {',
@@ -354,4 +362,4 @@ runRuleCases(
   both,
 );
 runRuleCases('migrate-run', migrateRunRule, { valid: [], invalid: runCases }, both);
-runRuleCases('require-using', requireUsingRule, { valid: [], invalid: usingCases }, both);
+runRuleCases(USING_RULE_ID, usingRule, { valid: [], invalid: usingCases }, both);
