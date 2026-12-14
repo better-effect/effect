@@ -87,16 +87,19 @@ const ruleNames = (blocks: readonly { readonly rules: Readonly<Record<string, un
   new Set(blocks.flatMap((block) => Object.keys(block.rules)));
 
 describe('repository lint rule hosts', () => {
-  it('[RH-01] each catalogue row names one known tool', () => {
+  it('[RH-01] each catalogue row names one known tool; an L3 row names none', () => {
     const invalid = entries.filter((row) => {
       const hosts = hostNames(row.host);
+      if ('engine' in row && row.engine === 'L3') return hosts.length !== 0;
       return hosts.length !== 1 || !KNOWN_HOSTS.some((host) => host === hosts[0]);
     });
     expect(invalid.map((row) => row.id)).toEqual([]);
   });
 
   it('[RH-02] each repository rule goes to the tool named by its type needs', () => {
-    const rows = CATALOGUE.filter((row) => row.kind !== 'borrowed' && row.status === 'built');
+    const rows = CATALOGUE.filter(
+      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
+    );
     const mismatches = rows.filter((row) => {
       const typed =
         row.needs === 'types' || moduleGraphUsesTypedKit(`packages/lint/src/rules/${row.id}.ts`);

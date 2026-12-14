@@ -111,8 +111,10 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
-    expect(row('no-conflicting-dep-names')?.presets).toContain('recommended');
+  it('[presets] no-conflicting-dep-names is a built L3 row, so it is registered nowhere and in no preset (exceptional)', () => {
+    expect(row('no-conflicting-dep-names')?.presets).toStrictEqual([]);
+    expect(row('no-conflicting-dep-names')?.engine).toBe('L3');
+    expect(row('no-conflicting-dep-names')?.status).toBe('built');
     expect(row('no-conflicting-dep-names')?.severity).toBe('error');
     expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
     for (const name of PRESET_NAMES) {
