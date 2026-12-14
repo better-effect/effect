@@ -246,7 +246,7 @@ describe('codemod', () => {
       const applied = result.applied ?? [];
       const read = applied.find(
         (draft) =>
-          draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
+          draft.rule === 'migrate-cache' && draft.messageID === 'autoMemo' && draft.line === 5,
       );
       expect(read).toStrictEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
       expect(
