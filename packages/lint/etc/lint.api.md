@@ -39,7 +39,7 @@ export interface BorrowedRule {
     // (undocumented)
     readonly id: string;
     // (undocumented)
-    readonly level: RuleLevel;
+    readonly level: Severity;
     // (undocumented)
     readonly note: string;
     // (undocumented)
@@ -157,7 +157,7 @@ export interface FixMessageFinding {
     // (undocumented)
     readonly message: string;
     // (undocumented)
-    readonly messageId: string;
+    readonly messageID: string;
     // (undocumented)
     readonly rule: string;
 }
@@ -312,7 +312,7 @@ export const PLUGIN_PREFIX = "@better-effect";
 export function presetRowIds(name: PresetName): readonly string[];
 
 // @public (undocumented)
-export type PresetRules = Readonly<Record<string, RuleLevel>>;
+export type PresetRules = Readonly<Record<string, Severity>>;
 
 // @public (undocumented)
 export const presets: Presets;
@@ -336,9 +336,6 @@ export interface RuleHints {
 
 // @public (undocumented)
 export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
-
-// @public (undocumented)
-export type RuleLevel = 'error' | 'warn' | 'off';
 
 // @public (undocumented)
 export interface RuleMeta {
@@ -446,7 +443,7 @@ export interface RuleOptions {
 }
 
 // @public (undocumented)
-export type Severity = RuleLevel;
+export type Severity = 'error' | 'warn' | 'off';
 
 // @public (undocumented)
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
@@ -476,7 +473,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:91:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:90:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
