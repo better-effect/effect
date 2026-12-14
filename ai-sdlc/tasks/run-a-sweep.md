@@ -7,7 +7,7 @@
 3. `ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md`
 4. `ai-sdlc/responsibilities/merge/withdraw-a-merge-after-a-new-commit.md`
 5. `ai-sdlc/responsibilities/merge/withdraw-a-merge-that-is-not-ready.md`
-6. `ai-sdlc/responsibilities/open-pr/close-a-second-process-pr.md`
+6. `ai-sdlc/responsibilities/open-pr/note-a-second-process-pr.md`
 7. `ai-sdlc/responsibilities/open-pr/reopen-a-waiting-process-pr.md`
 8. `ai-sdlc/responsibilities/open-pr/name-the-mover-of-a-pr.md`
 9. `ai-sdlc/responsibilities/open-pr/update-a-branch-that-is-behind.md`
