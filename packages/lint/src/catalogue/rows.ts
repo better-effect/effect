@@ -955,7 +955,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'loop-checks-signal',
+      id: 'check-signal-in-loops',
+      renamedFrom: 'loop-checks-signal',
       goal: 'Long loops can be cancelled (G5)',
       severity: 'warn',
       needs: 'syntax',
@@ -1715,25 +1716,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
       },
       status: 'built',
-    }),
-  ),
-  Object.freeze(
-    plan({
-      id: 'no-conflicting-dep-names',
-      renamedFrom: 'consistent-dep-names',
-      goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
-      severity: 'error',
-      needs: 'types',
-      fix: 'none',
-      engine: 'L1+L3',
-      letter: 'R',
-      docRow: 'D1 DL-47',
-      messages: {
-        inconsistentDepName: [
-          'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-          'Use one name in `deps` for the dependency in every op',
-        ],
-      },
     }),
   ),
   Object.freeze(
