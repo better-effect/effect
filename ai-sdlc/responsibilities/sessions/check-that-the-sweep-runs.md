@@ -32,5 +32,6 @@
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>

@@ -25,7 +25,8 @@ A path that the files do not give:
 
 An unknown state:
 
-- An open issue has no state, or two states.
+- An open issue whose stage record gives a stage, and whose stage label is missing or names another stage. An open issue with no stage label and no stage marker is in the backlog: it is no sign.
+- An open issue holds two or more stage labels.
 - A state lacks the marker that the state needs.
 - An open PR has no issue.
 - A closed issue has an open PR.

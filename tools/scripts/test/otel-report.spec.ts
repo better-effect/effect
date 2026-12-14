@@ -1,0 +1,416 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import {
+  DEFAULT_LIMITS,
+  EXIT_FAILURE,
+  EXIT_PASS,
+  EXIT_USAGE,
+  logRecordsOf,
+  main,
+  parseOptions,
+  processFilesIn,
+  report,
+  sessionEventOf,
+  slotOf,
+  tableOf,
+  textOf,
+} from '../../../packages/tools/otel-report/src/index.ts';
+import type { Options, SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+
+const NOW = Date.parse('2026-12-14T10:00:00Z');
+const MINUTE = 60_000;
+const NANOS = 1_000_000n;
+const WINDOW = 240 * MINUTE;
+const CLAUDE = 'claude-code';
+const CODEX = 'codex-app-server';
+const BRIEF = 'First run: git fetch. Then: you are worker worker-13, model m. Work unattended.';
+
+type Value = string | number | boolean;
+
+function attributesOf(values: Readonly<Record<string, Value>>): readonly unknown[] {
+  return Object.entries(values).map(([key, value]) => {
+    if (typeof value === 'number') return { key, value: { intValue: String(value) } };
+    if (typeof value === 'boolean') return { key, value: { boolValue: value } };
+    return { key, value: { stringValue: value } };
+  });
+}
+
+function record(minutesAgo: number, values: Readonly<Record<string, Value>>): unknown {
+  return {
+    timeUnixNano: String(BigInt(NOW - minutesAgo * MINUTE) * NANOS),
+    body: { stringValue: 'event' },
+    attributes: attributesOf(values),
+  };
+}
+
+function line(service: string, records: readonly unknown[]): string {
+  return JSON.stringify({
+    resourceLogs: [
+      {
+        resource: { attributes: attributesOf({ 'service.name': service }) },
+        scopeLogs: [{ logRecords: records }],
+      },
+    ],
+  });
+}
+
+function claude(session: string, minutesAgo: number, name: string, more = {}): unknown {
+  return record(minutesAgo, { 'session.id': session, 'event.name': name, ...more });
+}
+
+function codex(conversation: string, minutesAgo: number, name: string, more = {}): unknown {
+  return record(minutesAgo, { 'conversation.id': conversation, 'event.name': name, ...more });
+}
+
+function toolStart(
+  session: string,
+  minutesAgo: number,
+  tool: string,
+  id: string,
+  input = {},
+): unknown {
+  return claude(session, minutesAgo, 'tool_decision', {
+    decision: 'accept',
+    tool_name: tool,
+    tool_use_id: id,
+    tool_parameters: JSON.stringify(input),
+  });
+}
+
+function toolEnd(
+  session: string,
+  minutesAgo: number,
+  tool: string,
+  id: string,
+  input = {},
+): unknown {
+  return claude(session, minutesAgo, 'tool_result', {
+    tool_name: tool,
+    tool_use_id: id,
+    success: 'true',
+    duration_ms: '40000',
+    tool_input: JSON.stringify(input),
+  });
+}
+
+describe('otel-report', () => {
+  let directory = '';
+
+  beforeEach(() => {
+    directory = mkdtempSync(path.join(tmpdir(), 'otel-report-'));
+  });
+
+  afterEach(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  function options(more: Partial<Options> = {}): Options {
+    return {
+      directory,
+      window: WINDOW,
+      limits: DEFAULT_LIMITS,
+      slot: undefined,
+      session: undefined,
+      all: false,
+      json: false,
+      ...more,
+    };
+  }
+
+  function write(lines: readonly string[], name = 'logs.jsonl'): void {
+    writeFileSync(path.join(directory, name), `${lines.join('\n')}\n`);
+  }
+
+  function sessionsOf(lines: readonly string[]): readonly SessionTelemetry[] {
+    write(lines);
+    const result = report(options(), NOW);
+    expect(result.kind).toBe('ok');
+    return result.kind === 'ok' ? result.value.sessions : [];
+  }
+
+  it('[OTR-01] reads the records of one OTLP line with their service, time and attributes', () => {
+    const parsed: unknown = JSON.parse(
+      line(CLAUDE, [
+        claude('s1', 5, 'user_prompt', { prompt: BRIEF, prompt_length: 80, ok: true }),
+      ]),
+    );
+    const records = logRecordsOf(parsed);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.service).toBe(CLAUDE);
+    expect(records[0]?.time).toBe(NOW - 5 * MINUTE);
+    expect(records[0]?.attributes['prompt_length']).toBe(80);
+    expect(records[0]?.attributes['ok']).toBe(true);
+    expect(logRecordsOf('not an object')).toEqual([]);
+  });
+
+  it('[OTR-02] names the slot of a session from its brief', () => {
+    expect(slotOf(BRIEF)).toBe('worker-13');
+    expect(slotOf('Read AGENTS.md again from the disk. Run a sweep.')).toBe('sweep');
+    expect(slotOf('Read AGENTS.md again from the disk. Watch the team.')).toBe('watch');
+    expect(slotOf('Polish the process from the traces.')).toBe('polish');
+    expect(slotOf('Heal the process.')).toBe('heal');
+    expect(slotOf('Reply with the word ok.')).toBeUndefined();
+  });
+
+  it('[OTR-03] a tool decision with no result for 20 minutes gives HUNG-TOOL with the tool name', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 30, 'user_prompt', { prompt: BRIEF }),
+        claude('s1', 29, 'api_request', {
+          model: 'm',
+          input_tokens: 10,
+          output_tokens: 20,
+          cost_usd: 0.5,
+          duration_ms: 3000,
+          ttft_ms: 900,
+        }),
+        toolStart('s1', 25, 'Bash', 't1', { bash_command: 'pnpm nx test cli' }),
+      ]),
+    ]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]?.slot).toBe('worker-13');
+    expect(sessions[0]?.state).toMatchObject({ kind: 'tool', name: 'Bash' });
+    expect(sessions[0]?.verdict).toEqual({ kind: 'hung-tool', tool: 'Bash', age: 25 * MINUTE });
+    expect(sessions[0]?.counts).toMatchObject({
+      modelCalls: 1,
+      tokensIn: 10,
+      tokensOut: 20,
+      cost: 0.5,
+    });
+  });
+
+  it('[OTR-04] a tool that got its result is not hung, and the session waits for the model', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 9, 'user_prompt', { prompt: BRIEF }),
+        toolStart('s1', 8, 'Bash', 't1'),
+        toolEnd('s1', 7, 'Bash', 't1'),
+      ]),
+    ]);
+    expect(sessions[0]?.state).toEqual({ kind: 'model', since: NOW - 7 * MINUTE });
+    expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
+    expect(sessions[0]?.counts.toolCalls).toBe(1);
+    expect(sessions[0]?.slow.tools).toBe(40_000);
+  });
+
+  it('[OTR-05] no event after a tool result for longer than the limit gives HUNG-MODEL', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 40, 'user_prompt', { prompt: BRIEF }),
+        toolStart('s1', 39, 'Read', 't1'),
+        toolEnd('s1', 38, 'Read', 't1'),
+      ]),
+    ]);
+    expect(sessions[0]?.verdict).toEqual({ kind: 'hung-model', age: 38 * MINUTE });
+  });
+
+  it('[OTR-06] three API errors in a row give PROVIDER-ERRORS with the status code', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 6, 'user_prompt', { prompt: BRIEF }),
+        claude('s1', 5, 'api_error', { status_code: '529' }),
+        claude('s1', 4, 'api_error', { status_code: '529' }),
+        claude('s1', 3, 'api_error', { status_code: '529' }),
+      ]),
+    ]);
+    expect(sessions[0]?.verdict).toEqual({ kind: 'provider-errors', status: '529', count: 3 });
+    expect(sessions[0]?.counts.apiErrors).toBe(3);
+  });
+
+  it('[OTR-07] a session that ended its turn with a response is idle and OK', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 50, 'user_prompt', { prompt: BRIEF }),
+        claude('s1', 49, 'api_request', { model: 'm' }),
+        claude('s1', 49, 'assistant_response', {}),
+      ]),
+    ]);
+    expect(sessions[0]?.state.kind).toBe('idle');
+    expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
+  });
+
+  it('[OTR-08] lists the process files that a Claude session read, in order, with read and shell apart', () => {
+    const sessions = sessionsOf([
+      line(CLAUDE, [
+        claude('s1', 9, 'user_prompt', { prompt: `${BRIEF} Read AGENTS.md again.` }),
+        toolStart('s1', 8, 'Read', 't1'),
+        toolEnd('s1', 8, 'Read', 't1', { file_path: '/repo/AGENTS.md' }),
+        toolStart('s1', 7, 'Read', 't2'),
+        toolEnd('s1', 7, 'Read', 't2', { file_path: '/repo/ai-sdlc/tasks/run-the-team.md' }),
+        toolStart('s1', 6, 'Bash', 't3', {
+          bash_command: 'cat ai-sdlc/common-knowledge/limits.md ai-sdlc/routes/in-green.md',
+        }),
+        toolEnd('s1', 5, 'Bash', 't3', {
+          command: 'cat ai-sdlc/common-knowledge/limits.md ai-sdlc/routes/in-green.md',
+        }),
+      ]),
+    ]);
+    expect(sessions[0]?.reads.map((read) => `${read.how} ${read.path}`)).toEqual([
+      'read AGENTS.md',
+      'read ai-sdlc/tasks/run-the-team.md',
+      'shell ai-sdlc/common-knowledge/limits.md',
+      'shell ai-sdlc/routes/in-green.md',
+    ]);
+  });
+
+  it('[OTR-09] reads a Codex session by its conversation id, and cuts the read list at a new brief', () => {
+    const sessions = sessionsOf([
+      line(CODEX, [
+        codex('c1', 30, 'codex.user_prompt', {
+          prompt: 'You are worker worker-7, model x. Continue your work.',
+        }),
+        codex('c1', 29, 'codex.tool_result', {
+          tool_name: 'shell',
+          call_id: 'k1',
+          success: 'true',
+          duration_ms: '10',
+          arguments: '{"command":["cat","ai-sdlc/tasks/old.md"]}',
+        }),
+        codex('c1', 10, 'codex.user_prompt', {
+          prompt: 'You are worker worker-7, model x. Continue your work.',
+        }),
+        codex('c1', 9, 'codex.tool_result', {
+          tool_name: 'shell',
+          call_id: 'k2',
+          success: 'true',
+          duration_ms: '10',
+          arguments: '{"command":["cat","ai-sdlc/tasks/new.md"]}',
+        }),
+        codex('c1', 8, 'codex.sse_event', {
+          'event.kind': 'response.completed',
+          input_token_count: '7',
+          output_token_count: '3',
+        }),
+        codex('c1', 8, 'codex.api_request', { 'http.response.status_code': 503 }),
+      ]),
+    ]);
+    expect(sessions[0]?.key).toEqual({ harness: 'codex', sessionID: 'c1' });
+    expect(sessions[0]?.slot).toBe('worker-7');
+    expect(sessions[0]?.reads.map((read) => read.path)).toEqual(['ai-sdlc/tasks/new.md']);
+    expect(sessions[0]?.counts).toMatchObject({
+      modelCalls: 1,
+      tokensIn: 7,
+      tokensOut: 3,
+      apiErrors: 1,
+    });
+  });
+
+  it('[OTR-10] skips a record of an unknown service or with no session id', () => {
+    const [unknown] = logRecordsOf(JSON.parse(line('t3code-server', [claude('s1', 1, 'x')])));
+    const [noSession] = logRecordsOf(JSON.parse(line(CLAUDE, [record(1, { 'event.name': 'x' })])));
+    expect(unknown === undefined ? undefined : sessionEventOf(unknown)).toBeUndefined();
+    expect(noSession === undefined ? undefined : sessionEventOf(noSession)).toBeUndefined();
+  });
+
+  it('[OTR-11] reads only the files that changed in the window, and drops records before it', () => {
+    write([
+      line(CLAUDE, [
+        claude('old', 500, 'user_prompt', { prompt: BRIEF }),
+        claude('new', 5, 'user_prompt', { prompt: BRIEF }),
+      ]),
+    ]);
+    write(['not json', ''], 'logs-2026-12-14T09-00-00.000.jsonl');
+    writeFileSync(path.join(directory, 'traces.jsonl'), 'x\n');
+    const result = report(options(), NOW);
+    expect(
+      result.kind === 'ok' ? result.value.sessions.map((session) => session.key.sessionID) : [],
+    ).toEqual(['new']);
+    expect(result.kind === 'ok' ? result.value.files.length : 0).toBe(2);
+  });
+
+  it('[OTR-12] fails with a typed error when no log file can be read', () => {
+    const empty = report(options(), NOW);
+    expect(empty.kind).toBe('failure');
+    const missing = report(options({ directory: path.join(directory, 'none') }), NOW);
+    expect(missing.kind).toBe('failure');
+    expect(main(['--dir', path.join(directory, 'none')], {}, NOW)).toBe(EXIT_FAILURE);
+  });
+
+  it('[OTR-13] parses the options and refuses an unknown flag or a bad number', () => {
+    const parsed = parseOptions(
+      ['--window', '30', '--hung-tool', '5', '--slot', 'worker-13', '--json'],
+      { BE_OTEL_HOME: '/otel' },
+    );
+    expect(parsed).toMatchObject({
+      directory: '/otel',
+      window: 30 * MINUTE,
+      slot: 'worker-13',
+      json: true,
+    });
+    expect(parsed?.limits.hungTool).toBe(5 * MINUTE);
+    expect(parseOptions(['--window', 'x'], {})).toBeUndefined();
+    expect(parseOptions(['--nope'], {})).toBeUndefined();
+    expect(main(['--nope'], {}, NOW)).toBe(EXIT_USAGE);
+  });
+
+  it('[OTR-14] prints a table, the detail of one slot, and the same data as JSON', () => {
+    write([
+      line(CLAUDE, [
+        claude('s1aaaaaaaaaa', 30, 'user_prompt', { prompt: BRIEF }),
+        toolStart('s1aaaaaaaaaa', 25, 'Bash', 't1', { bash_command: 'cat ai-sdlc/setup/build.md' }),
+      ]),
+    ]);
+    const all = report(options(), NOW);
+    expect(all.kind).toBe('ok');
+    if (all.kind !== 'ok') return;
+    const table = tableOf(all.value.sessions, NOW);
+    expect(table.split('\n')[1]).toMatch(
+      /^worker-13 +claude +s1aaaaaa +25m +tool Bash 25m +HUNG-TOOL Bash 25m/u,
+    );
+    const detail = textOf(all.value, options({ slot: 'worker-13' }));
+    expect(detail).toContain('process files read: 1');
+    expect(detail).toContain('shell  ai-sdlc/setup/build.md');
+    const json: unknown = JSON.parse(textOf(all.value, options({ json: true })));
+    expect(json).toMatchObject({ now: NOW, sessions: [{ slot: 'worker-13' }] });
+    expect(main(['--dir', directory, '--window', '240'], {}, NOW)).toBe(EXIT_PASS);
+  });
+
+  it('[OTR-16] a Codex session with one model call and no tool is a one-shot call, not a hung run', () => {
+    const sessions = sessionsOf([
+      line(CODEX, [
+        codex('c1', 40, 'codex.sse_event', {
+          'event.kind': 'response.completed',
+          input_token_count: '2',
+          output_token_count: '0',
+        }),
+        codex('c1', 40, 'codex.user_prompt', { prompt: 'Write a title.' }),
+      ]),
+    ]);
+    expect(sessions[0]?.state.kind).toBe('idle');
+    expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
+  });
+
+  it('[OTR-17] the table shows the newest session of each slot and each session that is not idle or not OK; --all shows every session', () => {
+    write([
+      line(CLAUDE, [
+        claude('older', 50, 'user_prompt', { prompt: BRIEF }),
+        claude('older', 49, 'assistant_response', {}),
+        claude('newer', 20, 'user_prompt', { prompt: BRIEF }),
+        claude('newer', 19, 'assistant_response', {}),
+        claude('probe', 18, 'mcp_server_connection', {}),
+        claude('busy', 2, 'user_prompt', { prompt: 'no brief' }),
+      ]),
+    ]);
+    const all = report(options(), NOW);
+    expect(all.kind).toBe('ok');
+    if (all.kind !== 'ok') return;
+    const shown = textOf(all.value, options());
+    expect(shown).toContain('newer');
+    expect(shown).toContain('busy');
+    expect(shown).not.toContain('older');
+    expect(shown).not.toContain('probe');
+    expect(shown).toContain('2 more idle sessions (--all)');
+    const every = textOf(all.value, options({ all: true }));
+    expect(every).toContain('older');
+    expect(every).toContain('probe');
+  });
+
+  it('[OTR-15] finds each process file once in a text', () => {
+    expect(processFilesIn('cat ai-sdlc/a/b.md AGENTS.md ai-sdlc/a/b.md README.md')).toEqual([
+      'ai-sdlc/a/b.md',
+      'AGENTS.md',
+    ]);
+  });
+});
