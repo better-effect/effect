@@ -35,6 +35,7 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-time/autoNow': 'Clock.currentTimeMillis',
   'migrate-time/autoDuration': 'Duration.millis',
   'migrate-combinators/autoFlip': 'Effect.flip',
+  'migrate-combinators/autoShield': 'Effect.uninterruptible',
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
