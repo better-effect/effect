@@ -10,6 +10,8 @@ The text of the approved plan wins over the tests on the branch. When the plan s
 
 A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. When the approved plan tells RED to merge main, do that merge first as `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md` says, then go on at the step of the verdict line. A RED run on #337 had to guess which marker won (14 Dec, 04:33).
 
+A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off. A RED run on #3165 matched two lines and had to guess (14 Dec).
+
 A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work. Three RED runs on #337 found no line for this case and released it with no decision (14 Dec, 01:37-01:52).
 
 <switch>

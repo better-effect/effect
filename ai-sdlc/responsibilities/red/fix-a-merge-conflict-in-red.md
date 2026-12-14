@@ -27,6 +27,7 @@
 <then>
 
 - No test of the issue is on the branch yet: `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
+- Each test of the approved plan is on the branch already, for example from an earlier RED READY: write no tests again. Prove them on the merged branch: `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`. A RED run on #337 did not know whether to write the tests again or to hand off at once (14 Dec).
 - Otherwise: `ai-sdlc/routes/in-red-by-kind-of-plan.md`, to finish the tests on the merged branch.
 
 </then>
