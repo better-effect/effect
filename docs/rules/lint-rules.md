@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 115 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 116 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -522,6 +522,13 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: name it where it is defined, `op<Spec>('chargeCard')(async ({ use, fail, deps, signal }) => ...)`; use `traced('name', x)` only for an extra span
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
+
+## naming-convention
+
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
+
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
 
 ## no-ambient-clock
 
