@@ -835,13 +835,16 @@ describe('[upgrade args]', () => {
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
     const parsed = parseUpgradeArgs(['--frobnicate']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--frobnicate');
+    if (!parsed.ok)
+      expect(parsed.message).toBe(
+        'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
+      );
   });
 
   it('[upgrade args] a missing value is a usage error', () => {
     const parsed = parseUpgradeArgs(['--only']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--only');
+    if (!parsed.ok) expect(parsed.message).toBe('Option --only needs a value.');
   });
 });
 

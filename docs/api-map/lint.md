@@ -7,20 +7,19 @@ Built 12, missing 1, extra 47.
 
 | Kind | Exports | Built | Missing | Extra |
 | --- | --- | --- | --- | --- |
-| [Functions](#functions) | 7 | 0 | 0 | 7 |
-| [Constants](#constants) | 16 | 2 | 1 | 13 |
+| [Functions](#functions) | 6 | 0 | 0 | 6 |
+| [Constants](#constants) | 17 | 2 | 1 | 14 |
 | [Interfaces](#interfaces) | 18 | 5 | 0 | 13 |
 | [Types](#types) | 19 | 5 | 0 | 14 |
 
 ## Functions
 
-7 exports: built 0, missing 0, extra 7.
+6 exports: built 0, missing 0, extra 6.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | buildPresets | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | callSpecOf | function |  | function [call-spec.ts](../../packages/lint/src/rules/migrate-combinators/call-spec.ts) |  |  |  |  |
-| checkFixMessages | function |  | function [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | filterByCompilerFlags | function |  | function [compiler-flags.ts](../../packages/lint/src/compiler-flags.ts) |  |  |  |  |
 | presetRowIds | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | renderOxlintPreset | function |  | function [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
@@ -28,7 +27,7 @@ Built 12, missing 1, extra 47.
 
 ## Constants
 
-16 exports: built 2, missing 1, extra 13.
+17 exports: built 2, missing 1, extra 14.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -44,6 +43,7 @@ Built 12, missing 1, extra 47.
 | OXLINT_PRESET_FILES | const |  | const [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | PLUGIN_PREFIX | const |  | const [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | borrowed | const |  | const [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
+| checkFixMessages | const |  | const [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | configs | const |  | const [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | presets | const |  | const [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | CHECK_DEFAULTS | const | [lint.d.ts:99](../specs/api-sources/lint.d.ts#L99) | const [check-defaults.ts](../../packages/lint/src/check-defaults.ts) |  | [#321](https://github.com/better-effect/effect/issues/321) | [DL-49](https://docs.google.com/document/d/17JLkA0CWELn2H83713Wbs3KVkKnvlEu0vpHNP6aAgXI/edit) (offset 10514, line 48) |  |
