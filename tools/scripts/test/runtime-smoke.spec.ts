@@ -237,10 +237,16 @@ describe('tools/runtime-smoke', () => {
   });
 
   it('[RS-13] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
-    const binOnly = packageOf('binonly', logged('binonly'), {
-      exports: { './package.json': './package.json' },
-      bin: { 'better-effect': './dist/main.js' },
-    });
+    // The bin target is dist/main.js: the logged source must sit there, not in dist/index.js.
+    const binOnly = packageOf(
+      'binonly',
+      logged('binonly'),
+      {
+        exports: { './package.json': './package.json' },
+        bin: { 'better-effect': './dist/main.js' },
+      },
+      { 'dist/main.js': logged('binonly') },
+    );
     const report = smoke(makeRoot([coreWith(), binOnly]));
     expect(report.exitCode).toBe(0);
     expect(

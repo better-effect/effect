@@ -164,7 +164,10 @@ describe('PC-056 importing an entry changes no global', () => {
 
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', async () => {
     const found = valueOf(await entriesOf(packages)).map((url) => relativeTo(root, url));
-    const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
+    // The CLI publishes no root entry (DL-268), so it has no source entry to find.
+    const expected = SOURCE_PACKAGES.filter((name) => name !== 'cli').map(
+      (name) => `packages/${name}/src/index.ts`,
+    );
     expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
     expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });
