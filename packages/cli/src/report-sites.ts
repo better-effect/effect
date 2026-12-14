@@ -56,7 +56,7 @@ const NO_KEY = 'unmapped/unknown';
 
 function unmappedKey(draft: SiteDraft): string {
   if (draft.key !== undefined && draft.key !== '') return draft.key;
-  return draft.rule === '' && draft.messageId === '' ? NO_KEY : `${draft.rule}/${draft.messageId}`;
+  return draft.rule === '' && draft.messageID === '' ? NO_KEY : `${draft.rule}/${draft.messageID}`;
 }
 
 function unmappedRow(key: string, draft: SiteDraft, fate: DraftFate): MappingRow {
