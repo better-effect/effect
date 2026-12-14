@@ -9,6 +9,11 @@ import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
+const COLOR_VARIABLES: ReadonlySet<string> = new Set(['FORCE_COLOR', 'NO_COLOR']);
+
+function withoutColorVariables(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !COLOR_VARIABLES.has(name)));
+}
 
 function runRejectingCheck(env: NodeJS.ProcessEnv): { status: number | null; stderr: string } {
   const dir = mkdtempSync(join(tmpdir(), 'run-main-bin-'));
@@ -17,7 +22,7 @@ function runRejectingCheck(env: NodeJS.ProcessEnv): { status: number | null; std
     const child = spawnSync(process.execPath, [SOURCE_CONDITION, MAIN_PATH, 'check'], {
       encoding: 'utf8',
       cwd: dir,
-      env,
+      env: withoutColorVariables(env),
     });
     return { status: child.status, stderr: child.stderr };
   } finally {
