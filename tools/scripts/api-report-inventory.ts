@@ -51,7 +51,7 @@ export async function reportedPackages(root: string): Checked<readonly string[]>
   for (const folder of candidates) {
     const manifest = await manifestOf(root, folder);
     if (manifest.kind !== 'ok') return manifest;
-    if (field(manifest.value, 'private') !== true || hasRootEntry(manifest.value)) {
+    if (hasRootEntry(manifest.value)) {
       reportable.push(folder);
     }
   }

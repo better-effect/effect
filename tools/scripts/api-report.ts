@@ -103,6 +103,13 @@ function typesOf(exportsField: unknown): string | undefined {
   return typeof types === 'string' ? types : undefined;
 }
 
+function hasRootExport(manifest: unknown): boolean {
+  const published = field(field(manifest, 'publishConfig'), 'exports');
+  return (
+    field(field(manifest, 'exports'), '.') !== undefined || field(published, '.') !== undefined
+  );
+}
+
 async function subjectOf(
   root: string,
   project: string,
@@ -306,11 +313,51 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
     : panic(causeOf(diff));
 }
 
+async function rootlessCliReport(
+  root: string,
+  project: string,
+  mode: Mode,
+): Promise<Result<ReportResult, ApiReportUsageError> | undefined> {
+  if (project !== 'cli') return undefined;
+  const manifestPath = posix('packages', project, MANIFEST_FILE);
+  const manifestFile = path.join(root, manifestPath);
+  if (!existsSync(manifestFile)) return undefined;
+  const manifest = await readJsonFile(manifestFile, manifestPath);
+  if (manifest.kind !== 'ok') return manifest;
+  if (hasRootExport(manifest.value)) return undefined;
+  const name = field(manifest.value, 'name');
+  if (typeof name !== 'string') return undefined;
+  const reportPath = reportPathOf(project, name);
+  const committedFile = path.join(root, reportPath);
+  const subject: Subject = {
+    root,
+    project,
+    packageName: name,
+    entry: reportPath,
+    reportPath,
+  };
+  if (mode === 'write') {
+    const present = existsSync(committedFile);
+    rmSync(committedFile, { force: true });
+    return ok(reportResult(subject, present ? 'written' : 'unchanged'));
+  }
+  if (!existsSync(committedFile)) return ok(reportResult(subject, 'unchanged'));
+  return ok(
+    reportResult(subject, 'failed', {
+      messages: [
+        `${reportPath} is stale for ${name}: run pnpm nx run ${project}:${WRITE_TARGET} to remove it`,
+      ],
+    }),
+  );
+}
+
 export async function checkApiReport(
   root: string,
   project: string,
   mode: Mode,
 ): Promise<Result<ReportResult, ApiReportUsageError>> {
+  const rootless = await rootlessCliReport(root, project, mode);
+  if (rootless !== undefined) return rootless;
   const subject = await subjectOf(root, project);
   if (subject.kind !== 'ok') return subject;
   const { tempReport, failures } = await analyse(subject.value);
