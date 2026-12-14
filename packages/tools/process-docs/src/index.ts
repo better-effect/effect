@@ -6,8 +6,11 @@ export {
   linksIn,
   liveFiles,
   responsibilityProblems,
+  ROUTES,
+  section,
   switchProblems,
   taskProblems,
+  TASKS,
 } from './model.ts';
 export type { Check, ProcessDocs } from './model.ts';
 export {
