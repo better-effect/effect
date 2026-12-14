@@ -138,6 +138,7 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
     [
       'op',
       'run',
+      'runMain',
       'airlock',
       'NamedError',
       'TimeoutLimitError',

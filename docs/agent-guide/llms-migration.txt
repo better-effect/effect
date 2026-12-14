@@ -21,6 +21,7 @@ Rules of the migrate-from-effect preset:
 - loop-checks-signal
 - max-wrapper-depth
 - migrate-cache
+- migrate-cli
 - migrate-combinators
 - migrate-concurrency
 - migrate-error-handling

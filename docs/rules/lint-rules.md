@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 113 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 114 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -137,6 +137,15 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Call `invalidate(key)`, then call the memoised function again; see `#cache-memo`
 - This cache construction has a shape without an automatic rewrite
   - Fix: Write `memo(factory, { key, ttl, capacity })` by hand; see `#cache-memo`
+
+## migrate-cli
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- This command tree has a citty form
+  - Fix: Write each command as a function of its deps that returns `defineCommand({ … })`, and call `await runCli(app(deps))` at the entry; see `#rule-migrate-cli`
+- `{{use}}` has no automatic citty rewrite yet, so this file keeps its command tree
+  - Fix: Rewrite each command by hand as `defineCommand({ … })` from citty; see `#rule-migrate-cli`
 
 ## migrate-combinators
 

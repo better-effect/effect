@@ -16,6 +16,7 @@ import { plan } from './rows/factory.ts';
 import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
+import { CLI_ROWS } from './rows/migrate/cli.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 
 const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
@@ -2000,5 +2001,6 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...COMPOSITION_ROWS,
   ...SOURCE_FORM_ROWS,
   ...SCHEMA_ROWS,
+  ...CLI_ROWS,
   ...ENFORCE_ROWS,
 ]);
