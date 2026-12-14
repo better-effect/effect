@@ -326,9 +326,11 @@ export function renderOxlintPreset(name: PresetName): string;
 // @public (undocumented)
 export function rowOf(id: string): CatalogueRow | undefined;
 
-// @public
+// @public (undocumented)
 export interface RuleHints {
+    // (undocumented)
     readonly memoExports: readonly string[];
+    // (undocumented)
     readonly providedDepsExports: readonly string[];
 }
 

@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process, { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { publicExportsOf } from '@better-effect/lint/internal';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../../../lint-local/plugin.ts';
-import { publicExportsOf } from '../../changed-lint-public.ts';
 import { changedBlocks, changedSet } from '../../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');

@@ -1001,7 +1001,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-comments',
-      internal: [rootOffForRepo('111 findings in 20 files on main; turns on in #3127')],
+      internal: [
+        rootOffForRepo('111 findings in 20 files on main; turns on in #3127'),
+        { gate: 'root', level: 'error', files: SRC },
+      ],
       docRow: 'D1 DL-216 and DL-217',
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',

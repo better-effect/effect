@@ -60,7 +60,10 @@ export const NO_MERGE_BASE =
 export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
-export const KERNEL: Readonly<Record<string, string>> = { 'packages/kernel/package.json': '{}\n' };
+export const KERNEL: Readonly<Record<string, string>> = {
+  'packages/kernel/package.json':
+    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
+};
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
 

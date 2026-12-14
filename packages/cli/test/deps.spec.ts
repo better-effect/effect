@@ -79,6 +79,22 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function withoutPublicExports(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withoutPublicExports);
+  }
+  if (isRecord(value)) {
+    const rest: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key !== 'publicExports') {
+        rest[key] = withoutPublicExports(item);
+      }
+    }
+    return rest;
+  }
+  return value;
+}
+
 async function parsed(dir: string): Promise<Readonly<Record<string, unknown>>> {
   return objectOf(JSON.parse(await readFileText(dir, 'package.json')));
 }
@@ -275,12 +291,16 @@ describe('deps', () => {
 
   it('[deps] [regression] the source file has no rule exceptions', async () => {
     const root = join(import.meta.dirname, '..', '..', '..');
-    const configPaths = [
-      '.oxlintrc.json',
-      'packages/lint/src/catalogue/globs.ts',
-      'eslint.config.ts',
-    ];
-    for (const path of configPaths) {
+    const oxlintrc: unknown = JSON.parse(await readFile(join(root, '.oxlintrc.json'), 'utf8'));
+    const stripped = withoutPublicExports(oxlintrc);
+    expect(JSON.stringify(stripped)).not.toContain('packages/cli/src/deps.ts');
+    const overrides =
+      isRecord(stripped) && Array.isArray(stripped['overrides']) ? stripped['overrides'] : [];
+    for (const override of overrides) {
+      const files = isRecord(override) ? override['files'] : undefined;
+      expect(isStringArray(files) ? files : []).not.toContain('packages/cli/src/deps.ts');
+    }
+    for (const path of ['packages/lint/src/catalogue/globs.ts', 'eslint.config.ts']) {
       expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
     }
   });

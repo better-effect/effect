@@ -13,7 +13,6 @@ import {
 import { narrowByName } from './no-catch-all-in-op/suggest.ts';
 import { messagesOf } from '../catalogue.ts';
 
-/** The `catch` member name of `<expr>.catch(...)` with exactly one argument, or undefined. */
 function catchProperty(call: NodeRecord): NodeRecord | undefined {
   const callee = call['callee'];
   if (!isRecord(callee) || callee['type'] !== 'MemberExpression') return undefined;
@@ -24,7 +23,6 @@ function catchProperty(call: NodeRecord): NodeRecord | undefined {
   return Array.isArray(call['arguments']) && call['arguments'].length === 1 ? property : undefined;
 }
 
-/** The function-expression callback passed to a one-argument call, or undefined. */
 function catchCallback(call: NodeRecord): NodeRecord | undefined {
   const args: unknown = call['arguments'];
   const callback: unknown = Array.isArray(args) ? args[0] : undefined;
@@ -34,7 +32,6 @@ function catchCallback(call: NodeRecord): NodeRecord | undefined {
   return isFunction ? callback : undefined;
 }
 
-/** The `fail` access of the op body that directly encloses `node`, or undefined. */
 function failAccessAt(node: NodeRecord, names: CoreNames): ReturnType<typeof contextAccessOf> {
   const body = opBodyAt(node, names);
   return body === undefined || enclosingFunction(node) !== body
@@ -62,58 +59,59 @@ export function reportedCatchCall(call: NodeRecord, names: CoreNames): boolean {
   return !narrowsCaught(callback['body'], nameOfParam(first));
 }
 
-/** Reports a catch inside an op body that turns every caught error into `return fail(...)`; suggests narrowing by `name`. */
-export const noCatchAllInOpRule: YagniRule = defineYagniRule({
-  name: 'no-catch-all-in-op',
-  meta: {
-    type: 'problem',
-    hasSuggestions: true,
-    schema: [],
-    docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
-    messages: messagesOf('no-catch-all-in-op'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    let names: CoreNames = new Map();
+export const noCatchAllInOpRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-catch-all-in-op',
+    meta: {
+      type: 'problem',
+      hasSuggestions: true,
+      schema: [],
+      docs: { description: 'Report a catch-all that turns defects into typed failures in an op.' },
+      messages: messagesOf('no-catch-all-in-op'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      let names: CoreNames = new Map();
 
-    return {
-      Program(program: Node): void {
-        names = coreNames(program);
-      },
-      CatchClause(node: Node): void {
-        const clause = asRecord(node);
-        if (!reportedCatchClause(clause, names)) return;
-        const param = clause['param'] === null ? undefined : clause['param'];
-        const suggestion = narrowByName(context.sourceCode, {
-          block: clause['body'],
-          param,
-          ...(param === undefined ? { keyword: rangeOf(clause)[0] } : {}),
-        });
-        context.report({
-          node,
-          messageId: 'catchAllToFailure',
-          ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
-        });
-      },
-      CallExpression(node: Node): void {
-        const call = asRecord(node);
-        const property = catchProperty(call);
-        const callback = catchCallback(call);
-        if (property === undefined || callback === undefined || !reportedCatchCall(call, names)) {
-          return;
-        }
-        const params = callback['params'];
-        const first: unknown = Array.isArray(params) ? params[0] : undefined;
-        const suggestion =
-          first === undefined
-            ? undefined
-            : narrowByName(context.sourceCode, { block: callback['body'], param: first });
-        context.report({
-          node: asNode(property),
-          messageId: 'catchAllToFailure',
-          ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
-        });
-      },
-    };
-  },
-});
+      return {
+        Program(program: Node): void {
+          names = coreNames(program);
+        },
+        CatchClause(node: Node): void {
+          const clause = asRecord(node);
+          if (!reportedCatchClause(clause, names)) return;
+          const param = clause['param'] === null ? undefined : clause['param'];
+          const suggestion = narrowByName(context.sourceCode, {
+            block: clause['body'],
+            param,
+            ...(param === undefined ? { keyword: rangeOf(clause)[0] } : {}),
+          });
+          context.report({
+            node,
+            messageId: 'catchAllToFailure',
+            ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
+          });
+        },
+        CallExpression(node: Node): void {
+          const call = asRecord(node);
+          const property = catchProperty(call);
+          const callback = catchCallback(call);
+          if (property === undefined || callback === undefined || !reportedCatchCall(call, names)) {
+            return;
+          }
+          const params = callback['params'];
+          const first: unknown = Array.isArray(params) ? params[0] : undefined;
+          const suggestion =
+            first === undefined
+              ? undefined
+              : narrowByName(context.sourceCode, { block: callback['body'], param: first });
+          context.report({
+            node: asNode(property),
+            messageId: 'catchAllToFailure',
+            ...(suggestion === undefined ? {} : { suggest: [suggestion] }),
+          });
+        },
+      };
+    },
+  }),
+);

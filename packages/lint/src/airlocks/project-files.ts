@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { airlockSync, NamedError } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -11,6 +11,14 @@ export class BorderConfigError extends NamedError('BorderConfigError')<{
 function configError(file: string, problem: string, thrown: unknown): BorderConfigError {
   const detail = errorMessage(thrown);
   return new BorderConfigError({ file, message: `${problem} (${detail})` });
+}
+
+export function listProjectFolders(dir: string): readonly string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .toSorted();
 }
 
 export function hasEntry(file: string): boolean {

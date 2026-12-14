@@ -8,6 +8,7 @@ import { borrowedRuleId } from '../src/repo/host-ids.ts';
 import { rootBlocks, gateBlocks } from '../src/repo/repo-configs.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
 import { sameFiles } from '../src/repo/rule-blocks.ts';
+import { publicExportsOf } from '../src/repo/public-exports.ts';
 import { PLUGIN_PREFIX } from '../src/presets.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -48,6 +49,9 @@ const REMOVED_BORROWED = [
   'no-unused-expressions',
   'no-dupe-class-members',
 ] as const;
+const NO_COMMENTS = `${PLUGIN_PREFIX}/no-comments`;
+const SEE_LINK_RESOLVES = `${PLUGIN_PREFIX}/see-link-resolves`;
+const SOURCE_GLOB = 'packages/*/src/**/*.ts';
 const RENAMED_ESLINT_IDS = new Set([
   'consistent-type-imports',
   'consistent-type-assertions',
@@ -140,14 +144,28 @@ describe('repository lint rule hosts', () => {
     const overrides = Array.isArray(record['overrides']) ? record['overrides'] : [];
     const jsPlugins = Array.isArray(record['jsPlugins']) ? record['jsPlugins'] : [];
     const blocks = rootBlocks('oxlint');
-    const expectedRules = Object.fromEntries(
-      blocks
-        .filter(({ files }) => files === undefined || sameFiles(files, TS))
-        .flatMap(({ rules: blockRules }) => Object.entries(blockRules)),
+    const publicExports = publicExportsOf(ROOT);
+    const levelOf = (setting: unknown): unknown => (Array.isArray(setting) ? setting[0] : setting);
+    const takesOption = (id: string): boolean => id === NO_COMMENTS || id === SEE_LINK_RESOLVES;
+    const withPublicExports = (blockRules: Readonly<Record<string, unknown>>) =>
+      Object.fromEntries(
+        Object.entries(blockRules).map(([id, setting]) => [
+          id,
+          takesOption(id) && (levelOf(setting) === 'error' || levelOf(setting) === 'warn')
+            ? [levelOf(setting), { publicExports }]
+            : setting,
+        ]),
+      );
+    const expectedRules = withPublicExports(
+      Object.fromEntries(
+        blocks
+          .filter(({ files }) => files === undefined || sameFiles(files, TS))
+          .flatMap(({ rules: blockRules }) => Object.entries(blockRules)),
+      ),
     );
     const expectedOverrides = blocks
       .filter(({ files }) => files !== undefined && !sameFiles(files, TS))
-      .map(({ files, rules: blockRules }) => ({ files, rules: blockRules }));
+      .map(({ files, rules: blockRules }) => ({ files, rules: withPublicExports(blockRules) }));
     expect({
       correctness: isRecord(record['categories']) ? record['categories']['correctness'] : undefined,
       extends: record['extends'],
@@ -160,6 +178,37 @@ describe('repository lint rule hosts', () => {
     }).toEqual({ correctness: 'off', extends: undefined, plugin: true });
     expect(rules).toStrictEqual(expectedRules);
     expect(overrides).toStrictEqual(expectedOverrides);
+  });
+
+  it('[RH-16] the generated oxlint config has one override for the package sources that sets no-comments to error with the public exports', () => {
+    const config: unknown = JSON.parse(renderOxlintrc());
+    const overrides =
+      isRecord(config) && Array.isArray(config['overrides']) ? config['overrides'] : [];
+    const matching = overrides.filter(
+      (override): override is Readonly<Record<string, unknown>> =>
+        isRecord(override) &&
+        Array.isArray(override['files']) &&
+        override['files'].length === 1 &&
+        override['files'][0] === SOURCE_GLOB &&
+        isRecord(override['rules']) &&
+        NO_COMMENTS in override['rules'],
+    );
+    expect(matching).toHaveLength(1);
+    const rules: unknown = matching[0] === undefined ? undefined : matching[0]['rules'];
+    const setting: unknown = isRecord(rules) ? rules[NO_COMMENTS] : undefined;
+    expect(Array.isArray(setting) ? setting[0] : undefined).toBe('error');
+    const options: unknown = Array.isArray(setting) ? setting[1] : undefined;
+    const exported: unknown = isRecord(options) ? options['publicExports'] : undefined;
+    expect(isRecord(exported) ? Object.keys(exported).length : 0).toBeGreaterThan(0);
+  });
+
+  it('[RH-17] the root blocks turn no-comments on for the package sources only', () => {
+    const levelOf = (setting: unknown): unknown => (Array.isArray(setting) ? setting[0] : setting);
+    const onBlocks = rootBlocks('oxlint').filter((block) => {
+      const level = levelOf(block.rules[NO_COMMENTS]);
+      return level === 'error' || level === 'warn';
+    });
+    expect(onBlocks.map((block) => block.files)).toStrictEqual([[SOURCE_GLOB]]);
   });
 
   it('[RH-06] [regression] the changed ESLint gate keeps every rule with a changed setting', () => {

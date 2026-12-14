@@ -2,8 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
-import type { PublicExports } from '../changed-lint-public.ts';
+import type { PublicExports } from '@better-effect/lint/internal';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
 import { gateBlocks } from '../../../packages/lint/src/repo/repo-configs.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
@@ -238,7 +237,7 @@ describe('[changed-lint-rules] the full rule set', () => {
     expect(severity((await rulesAt(KERNEL_FILE, sources))[`${OURS}/documented`])).toBe(OFF);
     for (const given of [
       { ...SOURCES, blocks },
-      { ...SOURCES, blocks, publicExports: NO_PUBLIC_EXPORTS },
+      { ...SOURCES, blocks, publicExports: {} },
     ]) {
       const plainRules = await rulesAt(CORE_FILE, given);
       expect(options(plainRules[`${OURS}/documented`])).toStrictEqual([border]);
