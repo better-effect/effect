@@ -72,7 +72,7 @@ backup() {
   [ -f "$file" ] || return 0
   mkdir -p "$BACKUPS"
   local name
-  name="$(printf '%s' "$file" | sed "s|^$HOME/||; s|/|__|g")"
+  name="$(printf '%s' "$file" | sed "s|^$HOME/||; s|^\.||; s|/|__|g")"
   # The first backup is the file as it was before this script ever touched it.
   [ -f "$BACKUPS/$name.orig" ] || cp -p "$file" "$BACKUPS/$name.orig"
   cp -p "$file" "$BACKUPS/$name.$(stamp)"
@@ -178,7 +178,7 @@ merge_json() {
   if [ "$(merge "$op" "$file" "$arg")" = "changed" ]; then
     if [ -s "$tmpcopy" ]; then
       mkdir -p "$BACKUPS"
-      local name; name="$(printf '%s' "$file" | sed "s|^$HOME/||; s|/|__|g")"
+      local name; name="$(printf '%s' "$file" | sed "s|^$HOME/||; s|^\.||; s|/|__|g")"
       [ -f "$BACKUPS/$name.orig" ] || cp -p "$tmpcopy" "$BACKUPS/$name.orig"
       cp -p "$tmpcopy" "$BACKUPS/$name.$(stamp)"
     fi
@@ -269,9 +269,6 @@ receivers:
         endpoint: $GRPC
       http:
         endpoint: $HTTP
-processors:
-  batch:
-    timeout: 1s
 exporters:
   file/logs:
     path: $BASE/logs.jsonl
@@ -290,9 +287,9 @@ service:
     metrics:
       level: none
   pipelines:
-    logs: { receivers: [otlp], processors: [batch], exporters: [file/logs] }
-    metrics: { receivers: [otlp], processors: [batch], exporters: [file/metrics] }
-    traces: { receivers: [otlp], processors: [batch], exporters: [file/traces] }
+    logs: { receivers: [otlp], exporters: [file/logs] }
+    metrics: { receivers: [otlp], exporters: [file/metrics] }
+    traces: { receivers: [otlp], exporters: [file/traces] }
 YAML
 }
 
