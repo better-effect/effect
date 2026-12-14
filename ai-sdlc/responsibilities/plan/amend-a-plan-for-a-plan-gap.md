@@ -11,8 +11,8 @@
 <do>
 
 - Read the files of the <fact>tracker.markers:plan-gap</fact> marker and why the change needs them.
-- When the PR has failed checks, read the log of each failed job (<action>tracker:list-pr-checks</action>), and run each failed spec on the PR head. Each failure with a cause outside the plan is one more gap of this round.
-- Recheck the plan's file anchors against the newest `origin/main`; update any that moved. Set the `Base:` line to the sha of `origin/main` that you measured on. When the plan has no `Base:` line, add it.
+- When the PR has failed checks, read the log of each failed job (<action>tracker:list-pr-checks</action>), and run each failed spec on the PR head. Each failure with a cause outside the plan is one more gap of this round. Compare each failure with the list of failures that the plan already expects. When the plan already answers every failure, the return gives no gap, also when the sweep returned the PR against the rule of the file return-a-broken-pr-before-code-review.md. Make a round with a new `Base:` line, no new file block and a note in the Caveats that names the marker and why the plan already answers it. Then hand off (#3060, #255, 14 Dec).
+- Recheck the plan's file anchors against the newest `origin/main`; update any that moved. Set the `Base:` line to the sha of `origin/main` that you measured on. When the plan has no `Base:` line, add it. Measure again each literal value that the plan pins, for example the count of a test or of a preset: main can move it after the Base. Correct each moved value in the plan (#1824, 14 Dec: main moved three counts).
 - Add each file to the plan, with its 5W1H block.
 - Search the other files of the plan for the same cause as the gap, for example the same stale pin or count. Fix each one that you find in this round.
 - Add a section that `ai-sdlc/common-knowledge/planning/plan-sections.md` now requires and the plan does not have.

@@ -9,7 +9,7 @@
 - In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
 - `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`. `ai-sdlc/responsibilities/work/release-a-claim.md` gives the reason for each case.
-- `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
+- `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`. It has no `sha=` or `origin-main=` field: the `Base:` line of the plan holds the sha of main. Some older markers hold these fields. Do not copy them (#1824, 14 Dec).
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - The round `<r>` of each marker and verdict: `ai-sdlc/common-knowledge/review/round-number.md`.
