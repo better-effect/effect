@@ -24,8 +24,9 @@ describe('lint:api/casing classes', () => {
       expect(
         findings.map(({ rule, file, line, name }) => ({ rule, file, line, name })),
       ).toStrictEqual([{ rule: 'casing', file: ENTRY, line: 1, name: 'toJsonSchema' }]);
-      expect(findings[0]?.message).toContain('write toJSONSchema');
-      expect(findings[0]?.message).toContain('PC-063');
+      expect(findings[0]?.message).toBe(
+        'breaks platform casing: write toJSONSchema (initialisms in capitals, except at the start of a camelCase name; PC-063)',
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -168,6 +169,52 @@ describe('lint:api/casing classes', () => {
           'Keys.packageJsonPath -> packageJSONPath',
           'Keys.httpUrl -> httpURL',
           'Keys.Id -> id',
+        ]),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-20] a function-valued DEFAULT_* const is a constant, also as a renamed export (valid) [DL-356]',
+    () => {
+      const root = rootOf(
+        'export const DEFAULT_RANDOM = (): number => 1;',
+        'export const DEFAULT_RETRY_AFTER = (): number => 2;',
+        'const defaultPick = (): number => 3;',
+        'export { defaultPick as DEFAULT_PICK };',
+        'export const fooBar = (): number => 4;',
+      );
+      expect(findingsOf(root)).toStrictEqual([]);
+      expect(namesOf(root)).toStrictEqual(
+        byRow(['DEFAULT_RANDOM', 'DEFAULT_RETRY_AFTER', 'DEFAULT_PICK', 'fooBar']),
+      );
+    },
+    CHECK_TIMEOUT_MS,
+  );
+
+  it(
+    '[CA-21] a function-valued name outside the DEFAULT_* convention is still a function (invalid) [PC-063] [regression]',
+    () => {
+      const root = rootOf(
+        'export let DEFAULT_LET = (): number => 1;',
+        'export function DEFAULT_FN(): void {}',
+        'export const DEFAULT_ = (): number => 2;',
+        'export const DEFAULT_lower = (): number => 3;',
+        'export const DEFAULTS_X = (): number => 4;',
+        'export const foobar_x = (): number => 5;',
+        'export const READ_ALL = (): number => 6;',
+        'export const fooBar = (): number => 7;',
+      );
+      expect(fixesOf(findingsOf(root))).toStrictEqual(
+        byRow([
+          'DEFAULT_LET -> defaultLet',
+          'DEFAULT_FN -> defaultFn',
+          'DEFAULT_ -> default',
+          'DEFAULT_lower -> defaultLower',
+          'DEFAULTS_X -> defaultsX',
+          'foobar_x -> foobarX',
+          'READ_ALL -> readAll',
         ]),
       );
     },
