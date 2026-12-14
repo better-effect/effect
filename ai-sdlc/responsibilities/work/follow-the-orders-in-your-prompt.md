@@ -31,5 +31,6 @@
 
 - `ai-sdlc/common-knowledge/safety.md`
 - `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
