@@ -13,6 +13,7 @@
 - Run the stub check and the frozen-tests check.
 - Fix the code until every check passes.
 - When a known flake fails, or a spec fails under load: run that spec file alone (<action>build:test-files-with-node</action>) before you report it.
+- When a spec that your change does not touch fails, also alone, do not guess that the cause is the environment. Run the same spec on `origin/main` in a scratch worktree. When it fails there too, do `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`. When it passes there, your branch breaks it: fix it. A GREEN run on #372 called 6 failing e2e specs environmental and did not run them on main (14 Dec).
 - When you cannot run the preflight, do not hand off. Green CI on the PR is not the local preflight. Release the claim with the reason `blocked` and say what stopped the preflight.
 
 </do>

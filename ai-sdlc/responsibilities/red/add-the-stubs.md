@@ -9,7 +9,8 @@
 <do>
 
 - Add only type declarations and stubs, in the source files that the plan lists.
-- When a declaration changes a public API: commit the generated API report and a changeset.
+- When a declaration changes a public API: commit the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes.
+- Check the stubs with the `typecheck` and `lint` targets of each changed project (<action>build:run-targets</action>). The `typecheck` target builds the source and the spec files of the project. The `lint` target reports unused declarations and imports. A RED run looked for other commands for both (#3165, 14 Dec).
 - When the test-scope check refuses a file that the plan lists: report a plan gap, and ask for the file in the red-files block of the plan.
 
 </do>
