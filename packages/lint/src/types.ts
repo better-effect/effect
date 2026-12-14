@@ -45,6 +45,7 @@ export type RuleName =
   | 'no-floating-spawn'
   | 'no-generator-ops'
   | 'no-generic-error'
+  | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
   | 'no-ignored-outcome'
   | 'no-instanceof-failure'
