@@ -11,6 +11,7 @@
 - Merge the main branch into your work branch. When an earlier run of yours left a merge in progress in your worktree, continue that merge: compare each file with both sides before you accept it.
 - Resolve the conflict.
 - Run the preflight. Push.
+- An approved code review before the conflict does not carry over: the merge brings new code. Hand off to code review as for each other push, with the round that `ai-sdlc/common-knowledge/review/round-number.md` gives. A GREEN run on #839 had to guess between code review and merge (14 Dec).
 
 </do>
 
