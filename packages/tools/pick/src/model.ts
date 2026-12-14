@@ -28,6 +28,7 @@ export const URGENT_PRIORITIES: readonly string[] = Object.freeze([
   'priority:P0',
 ]);
 export const PLAN_REVIEW_LIMIT = 15;
+export const MERGE_CONFLICT_STATE = 'dirty';
 export const CODE_QUEUE_LIMIT = 10;
 const STAGES_AFTER_PLAN: readonly string[] = Object.freeze(['plan-review']);
 const STAGES_AFTER_RED: readonly string[] = Object.freeze([
@@ -118,6 +119,7 @@ export interface Details {
   ) => readonly Comment[];
   readonly checksDone: (sha: string) => boolean;
   readonly blockers: (issue: number) => readonly Blocker[];
+  readonly conflicted?: (pull: PullRequest) => boolean;
 }
 
 export interface Worker {
@@ -150,6 +152,21 @@ interface Marker {
   readonly createdAt: string;
   readonly fields: ReadonlyMap<string, string>;
   readonly round: number | undefined;
+}
+
+export function isConflicted(mergeState: string): boolean {
+  return mergeState.trim() === MERGE_CONFLICT_STATE;
+}
+
+function conflictFirst(listed: readonly Candidate[], details: Details): readonly Candidate[] {
+  const conflicted = details.conflicted;
+  if (conflicted === undefined) return listed;
+  const first = listed.filter(
+    (candidate) =>
+      candidate.pull !== undefined && !candidate.pull.draft && conflicted(candidate.pull),
+  );
+  const firstSet = new Set(first);
+  return [...first, ...listed.filter((candidate) => !firstSet.has(candidate))];
 }
 
 export function vendorOf(model: string): string {
@@ -439,7 +456,7 @@ export function choose(
   details: Details,
   limit: number = DEFAULT_LIMIT,
 ): readonly Pick[] {
-  const listed = candidates(board, worker);
+  const listed = conflictFirst(candidates(board, worker), details);
   const found = new Map<number, Pick | undefined>();
   const pickFor = (candidate: Candidate): Pick | undefined => {
     if (!found.has(candidate.issue.number)) {
