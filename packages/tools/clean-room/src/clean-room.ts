@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
 import {
@@ -122,76 +124,78 @@ function skippedGlobs(directory: string): readonly string[] {
   return SKIPPED_DIRECTORIES.map((name) => `${anchor}/**/${name}/**`);
 }
 
-async function scanClones(
+const scanClones = (
   scan: Scan,
   extraIgnore: readonly string[],
-): Promise<readonly CrossClone[] | undefined> {
-  const shared = readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
-  if (shared.kind !== 'ok') {
-    console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
-    return undefined;
-  }
-  const configFile = path.join(scan.dir, 'config.json');
-  const reportFile = path.join(scan.dir, REPORT_FILE);
-  const removed = removePath(reportFile);
-  if (removed.kind !== 'ok') {
-    console.error(`jscpd failed: ${outcomeMessage(removed)}`);
-    return undefined;
-  }
-  const written = writeFile(
-    configFile,
-    JSON.stringify({
-      ...(isRecord(shared.value) ? shared.value : {}),
-      format: CLEAN_ROOM_FORMATS,
-      minTokens: scan.size.minTokens,
-      minLines: scan.size.minLines,
-      output: scan.dir,
-      ignore: [
-        ...[scan.upstream, ...scan.roots].flatMap(skippedGlobs),
-        ...scan.ignore,
-        ...extraIgnore,
-      ],
-    }),
-  );
-  if (written.kind !== 'ok') {
-    console.error(`jscpd failed: ${outcomeMessage(written)}`);
-    return undefined;
-  }
-  const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
-  if (ran.kind !== 'ok') {
-    console.error(`jscpd failed: ${outcomeMessage(ran)}`);
-    return undefined;
-  }
-  const { status, stderr } = ran.value;
-  if ((status !== 0 && status !== 1) || !pathExists(reportFile)) {
-    console.error(`jscpd failed: ${stderr}`);
-    return undefined;
-  }
-  const clones = parseReport(reportFile);
-  if (clones === undefined) {
-    console.error('jscpd report cannot be read');
-    return undefined;
-  }
-  return clones.flatMap((clone) => crossClone(clone, scan.upstream, scan.roots) ?? []);
-}
+): Op<readonly CrossClone[] | undefined> =>
+  op('scanClones')(async () => {
+    const shared = readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
+    if (shared.kind !== 'ok') {
+      console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
+      return undefined;
+    }
+    const configFile = path.join(scan.dir, 'config.json');
+    const reportFile = path.join(scan.dir, REPORT_FILE);
+    const removed = removePath(reportFile);
+    if (removed.kind !== 'ok') {
+      console.error(`jscpd failed: ${outcomeMessage(removed)}`);
+      return undefined;
+    }
+    const written = writeFile(
+      configFile,
+      JSON.stringify({
+        ...(isRecord(shared.value) ? shared.value : {}),
+        format: CLEAN_ROOM_FORMATS,
+        minTokens: scan.size.minTokens,
+        minLines: scan.size.minLines,
+        output: scan.dir,
+        ignore: [
+          ...[scan.upstream, ...scan.roots].flatMap(skippedGlobs),
+          ...scan.ignore,
+          ...extraIgnore,
+        ],
+      }),
+    );
+    if (written.kind !== 'ok') {
+      console.error(`jscpd failed: ${outcomeMessage(written)}`);
+      return undefined;
+    }
+    const ran = await runJscpd(['--config', configFile, scan.upstream, ...scan.roots], scan.cwd);
+    if (ran.kind !== 'ok') {
+      console.error(`jscpd failed: ${outcomeMessage(ran)}`);
+      return undefined;
+    }
+    const { status, stderr } = ran.value;
+    if ((status !== 0 && status !== 1) || !pathExists(reportFile)) {
+      console.error(`jscpd failed: ${stderr}`);
+      return undefined;
+    }
+    const clones = parseReport(reportFile);
+    if (clones === undefined) {
+      console.error('jscpd report cannot be read');
+      return undefined;
+    }
+    return clones.flatMap((clone) => crossClone(clone, scan.upstream, scan.roots) ?? []);
+  });
 
-async function findClones(
+const findClones = (
   scan: Scan,
   allowed: readonly AllowEntry[],
-): Promise<readonly CrossClone[] | undefined> {
-  const isAllowed = (clone: CrossClone): boolean => {
-    const ours = path.relative(scan.cwd, clone.ours.name).split(path.sep).join('/');
-    const theirs = path.relative(scan.upstream, clone.theirs.name).split(path.sep).join('/');
-    return allowed.some((entry) => entry.ours === ours && entry.upstream === theirs);
-  };
-  const first = await scanClones(scan, []);
-  if (first === undefined) return undefined;
-  const hidden = first.filter(isAllowed).map((clone) => clone.ours.name);
-  if (hidden.length === 0) return first;
-  const again = await scanClones(scan, hidden);
-  if (again === undefined) return undefined;
-  return [...first, ...again].filter((clone) => !isAllowed(clone));
-}
+): Op<readonly CrossClone[] | undefined> =>
+  op('findClones')(async (ctx) => {
+    const isAllowed = (clone: CrossClone): boolean => {
+      const ours = path.relative(scan.cwd, clone.ours.name).split(path.sep).join('/');
+      const theirs = path.relative(scan.upstream, clone.theirs.name).split(path.sep).join('/');
+      return allowed.some((entry) => entry.ours === ours && entry.upstream === theirs);
+    };
+    const first = await ctx.use(scanClones(scan, []));
+    if (first === undefined) return undefined;
+    const hidden = first.filter(isAllowed).map((clone) => clone.ours.name);
+    if (hidden.length === 0) return first;
+    const again = await ctx.use(scanClones(scan, hidden));
+    if (again === undefined) return undefined;
+    return [...first, ...again].filter((clone) => !isAllowed(clone));
+  });
 
 function cloneKey(clone: CrossClone): string {
   return `${clone.ours.name}:${String(clone.ours.start)}>${clone.theirs.name}:${String(clone.theirs.start)}`;
@@ -222,7 +226,7 @@ function resolveRoots(options: Options, cwd: string): readonly string[] | string
   return resolved.flatMap((entry) => (entry.kind === 'ok' ? [entry.value] : []));
 }
 
-async function scanInTemp(
+const scanInTemp = (
   dir: string,
   size: Size,
   options: Options,
@@ -230,63 +234,68 @@ async function scanInTemp(
   allowed: readonly AllowEntry[],
   cwd: string,
   upstreamDir: string,
-): Promise<number> {
-  const realCwd = realPath(cwd);
-  const realUpstream = realPath(upstreamDir);
-  if (realCwd.kind !== 'ok') {
-    console.error(outcomeMessage(realCwd));
-    return 2;
-  }
-  if (realUpstream.kind !== 'ok') {
-    console.error(outcomeMessage(realUpstream));
-    return 2;
-  }
-  const clones = await findClones(
-    {
-      dir,
-      size,
-      cwd: realCwd.value,
-      upstream: realUpstream.value,
-      roots,
-      ignore: [...SKIPPED_PATHS, ...options.skips],
-    },
-    allowed,
-  );
-  if (clones === undefined) return 2;
-  return report(clones) > 0 ? 1 : 0;
-}
+): Op<number> =>
+  op('scanInTemp')(async (ctx) => {
+    const realCwd = realPath(cwd);
+    const realUpstream = realPath(upstreamDir);
+    if (realCwd.kind !== 'ok') {
+      console.error(outcomeMessage(realCwd));
+      return 2;
+    }
+    if (realUpstream.kind !== 'ok') {
+      console.error(outcomeMessage(realUpstream));
+      return 2;
+    }
+    const clones = await ctx.use(
+      findClones(
+        {
+          dir,
+          size,
+          cwd: realCwd.value,
+          upstream: realUpstream.value,
+          roots,
+          ignore: [...SKIPPED_PATHS, ...options.skips],
+        },
+        allowed,
+      ),
+    );
+    if (clones === undefined) return 2;
+    return report(clones) > 0 ? 1 : 0;
+  });
 
-export async function main(args: readonly string[], cwd: string): Promise<number> {
-  const options = parseArgs(args);
-  if (typeof options === 'string') {
-    console.error(options);
+export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
+  op('main')(async (ctx) => {
+    const options = parseArgs(args);
+    if (typeof options === 'string') {
+      console.error(options);
+      return 2;
+    }
+    const allowed = loadAllowed(path.resolve(cwd, options.allow));
+    if (typeof allowed === 'string') {
+      console.error(`invalid allow file: ${allowed}`);
+      return 2;
+    }
+    const roots = resolveRoots(options, cwd);
+    if (typeof roots === 'string') {
+      console.error(roots);
+      return 2;
+    }
+    const upstreamDir = path.resolve(cwd, options.upstream);
+    if (!pathExists(upstreamDir)) {
+      console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
+      return 0;
+    }
+    const size = loadSize();
+    if (typeof size === 'string') {
+      console.error(size);
+      return 2;
+    }
+    const outcome = await withTempDirectory(
+      TEMP_PREFIX,
+      async (dir) =>
+        await ctx.use(scanInTemp(dir, size, options, roots, allowed, cwd, upstreamDir)),
+    );
+    if (outcome.kind === 'ok') return outcome.value;
+    console.error(outcomeMessage(outcome));
     return 2;
-  }
-  const allowed = loadAllowed(path.resolve(cwd, options.allow));
-  if (typeof allowed === 'string') {
-    console.error(`invalid allow file: ${allowed}`);
-    return 2;
-  }
-  const roots = resolveRoots(options, cwd);
-  if (typeof roots === 'string') {
-    console.error(roots);
-    return 2;
-  }
-  const upstreamDir = path.resolve(cwd, options.upstream);
-  if (!pathExists(upstreamDir)) {
-    console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
-    return 0;
-  }
-  const size = loadSize();
-  if (typeof size === 'string') {
-    console.error(size);
-    return 2;
-  }
-  const outcome = await withTempDirectory(
-    TEMP_PREFIX,
-    async (dir) => await scanInTemp(dir, size, options, roots, allowed, cwd, upstreamDir),
-  );
-  if (outcome.kind === 'ok') return outcome.value;
-  console.error(outcomeMessage(outcome));
-  return 2;
-}
+  });
