@@ -102,8 +102,6 @@ export interface CatalogueRow {
     readonly presets: readonly PresetName[];
     // (undocumented)
     readonly renamedFrom?: string;
-    // Warning: (ae-forgotten-export) The symbol "CompilerFlagNeed" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly requires?: readonly CompilerFlagNeed[];
     // (undocumented)
@@ -121,6 +119,20 @@ export const CHECK_DEFAULTS: CheckDefaults;
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
 
 // @public (undocumented)
+export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
+
+// @public (undocumented)
+export interface CompilerFlagNeed {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly value: boolean;
+}
+
+// @public (undocumented)
+export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
+
+// @public (undocumented)
 export type Confidence = 'high' | 'medium' | 'low';
 
 // @public (undocumented)
@@ -128,6 +140,9 @@ export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
 // @public (undocumented)
 export type CoreCallee = (callee: unknown) => string | undefined;
+
+// @public (undocumented)
+export function filterByCompilerFlags(entries: readonly FlatConfigEntry[], flags: CompilerFlags, rows?: readonly CatalogueRow[]): FlagFilteredEntries;
 
 // @public (undocumented)
 export const FIX_MESSAGE_MISSING = "better-effect/fix-message-missing";
@@ -155,6 +170,14 @@ export interface FixMessagePlugin {
             readonly messages?: Readonly<Record<string, unknown>>;
         };
     }>>;
+}
+
+// @public (undocumented)
+export interface FlagFilteredEntries {
+    // (undocumented)
+    readonly entries: readonly FlatConfigEntry[];
+    // (undocumented)
+    readonly leftOut: readonly LeftOutRule[];
 }
 
 // @public (undocumented)
@@ -204,6 +227,16 @@ export interface KnownName {
     readonly name: string;
     // (undocumented)
     readonly typeOnly: boolean;
+}
+
+// @public (undocumented)
+export interface LeftOutRule {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly line: string;
+    // (undocumented)
+    readonly rule: string;
 }
 
 // @public (undocumented)

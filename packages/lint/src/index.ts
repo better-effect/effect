@@ -11,8 +11,16 @@ export {
 } from './presets.ts';
 export type { BorrowedRule, FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
 export { plugin as default } from './presets.ts';
+export { filterByCompilerFlags } from './compiler-flags.ts';
+export type { CompilerFlags, FlagFilteredEntries, LeftOutRule } from './compiler-flags.ts';
 export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';
-export type { CatalogueRow, FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
+export type {
+  CatalogueRow,
+  CompilerFlag,
+  CompilerFlagNeed,
+  FixMessageFinding,
+  FixMessagePlugin,
+} from './catalogue.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';

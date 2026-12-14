@@ -63,8 +63,6 @@ const TYPE_CHECKED_TIERS: readonly PresetName[] = Object.freeze<PresetName[]>([
   'strict-type-checked',
 ]);
 
-const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
-
 function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
@@ -85,9 +83,7 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
     'migrate-from-effect': {},
     adopt: {},
   };
-  const shipped = catalogue.filter(
-    (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
-  );
+  const shipped = catalogue.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
   for (const row of shipped) {
     for (const name of row.presets.filter(isPresetName)) {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
