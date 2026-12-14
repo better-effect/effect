@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
+import { SPEC_FILES } from '../src/catalogue/globs.ts';
 import { gateBlocks } from '../src/repo/repo-configs.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
 import { effectiveRules } from './support/effective-rules.ts';
@@ -13,6 +14,7 @@ const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
+const EXACT_MESSAGE = 'local/exact-message-assertion';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
@@ -146,6 +148,19 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       { gate: 'root', level: 'error', files: [...SRC, ...TOOLS] },
     ]);
     expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-10] local/exact-message-assertion is an oxlint-only row with one changed setting for the spec files and no root setting', () => {
+    const found = rowOf(EXACT_MESSAGE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+    expect(found?.internal).toHaveLength(1);
+    const oxlintRoot = gateBlocks('oxlint', 'root', []).flatMap((block) =>
+      Object.keys(block.rules),
+    );
+    expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
   });
 
   it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
