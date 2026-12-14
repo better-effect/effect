@@ -83,19 +83,34 @@ function updateEvents(line: UnknownRecord, fallback: string): readonly SessionEv
   return [base];
 }
 
+function endOf(start: SessionEvent, end: SessionEvent): SessionEvent {
+  return {
+    ...end,
+    name: start.name,
+    text: start.text,
+    duration: Math.max(0, end.time - start.time),
+  };
+}
+
+function closedAt(turn: SessionEvent, open: ReadonlyMap<string, SessionEvent>): SessionEvent[] {
+  return [...open.values()].map((start) =>
+    endOf(start, { ...turn, kind: 'tool-end', id: start.id, status: 'false', duration: 0 }),
+  );
+}
+
 function withDurations(events: readonly SessionEvent[]): readonly SessionEvent[] {
-  const starts = new Map<string, SessionEvent>();
-  return events.map((event) => {
-    if (event.kind === 'tool-start') starts.set(event.id, event);
-    if (event.kind !== 'tool-end') return event;
-    const start = starts.get(event.id);
-    if (start === undefined) return event;
-    return {
-      ...event,
-      name: start.name,
-      text: start.text,
-      duration: Math.max(0, event.time - start.time),
-    };
+  const open = new Map<string, SessionEvent>();
+  return events.flatMap((event) => {
+    if (event.kind === 'tool-start') open.set(event.id, event);
+    if (event.kind === 'model-end') {
+      const closed = closedAt(event, open);
+      open.clear();
+      return [...closed, event];
+    }
+    if (event.kind !== 'tool-end') return [event];
+    const start = open.get(event.id);
+    open.delete(event.id);
+    return [start === undefined ? event : endOf(start, event)];
   });
 }
 
