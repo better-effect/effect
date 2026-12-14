@@ -1,5 +1,7 @@
 export { OtelReportError } from './errors.ts';
 export { harnessOf, sessionEventOf } from './events.ts';
+export { parseFlags, textFlag } from './flags.ts';
+export type { FlagKinds, FlagValues } from './flags.ts';
 export type {
   EventKind,
   Harness,
