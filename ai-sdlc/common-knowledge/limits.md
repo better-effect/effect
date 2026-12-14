@@ -18,7 +18,9 @@
 - `queued-run`: A queued run is stuck when it waited more than 15 minutes and no run of its slot is active.
 - `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.
 - `stale-pr`: A PR is stale after 2 hours without activity.
-- `wip-plan`: A new plan is held while 15 or more issues are in plan review.
-- `wip-code`: A new RED is held while 10 or more issues are in red review, green, code review and merge together.
+- `wip-plan`: 15. The WIP limit of plan review.
+- `wip-code`: 10. The WIP limit of red review, green, code review and merge together.
 - `planning-bottleneck`: More than 15 pickable plan reviews, or more pickable plans than planners.
 - `watch-minimum`: The watch keeps at least 10 pickable P0 or P1 issues.
+- `retry`: The total attempts of one operation on one item, across all runs, the first attempt included: outage 4, rate-limited 4, ambiguous-write 3, stale 3, credentials-lost 2, unrecognized 2, ownership-lost 1, permission-denied 1, invalid-transition 1. A count of 1 is no retry. setup-named: the budget of the class that the response gets when the setup line is left out.
+- `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
