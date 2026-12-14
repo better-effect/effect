@@ -12,6 +12,7 @@ export {
   isOpenWork,
   issueOfWorktree,
   leftoverWorktrees,
+  newestClaimOf,
   nameOfWorktree,
   runVerdicts,
 } from './diagnose.ts';

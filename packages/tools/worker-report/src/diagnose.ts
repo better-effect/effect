@@ -16,7 +16,7 @@ export const NEXT_STEPS: Readonly<Record<string, string>> = Object.freeze({
   unpushed: 'push the commits to the issue branch',
   uncommitted: 'name the worktree and the files on the issue; the next worker continues there',
   'git-broken': 'repair the worktree before the next run',
-  'claim-without-worker': 'the lease runs out; a worker takes the claim over',
+  'claim-without-worker': 'the lease ran out; a worker takes the claim over',
   'queued-behind-failed-run': 'stop the queued run and start the slot again',
   'failed-at-start': 'read the first lines of the failed run; the provider refused it',
 });
@@ -108,6 +108,15 @@ function rowOf(
   };
 }
 
+export function newestClaimOf(
+  worker: string | undefined,
+  claims: readonly Claim[],
+): Claim | undefined {
+  return claims
+    .filter((claim) => claim.worker === worker)
+    .toSorted((first, second) => second.leaseUntil - first.leaseUntil)[0];
+}
+
 function isDead(
   session: SessionTelemetry,
   alive: boolean | undefined,
@@ -134,7 +143,7 @@ function attendedVerdicts(worktree: Worktree | undefined, unattended: boolean): 
 }
 
 function sessionRow(session: SessionTelemetry, facts: Facts, limits: DiagnosisLimits): WorkerRow {
-  const claim = facts.claims?.find((candidate) => candidate.worker === session.slot);
+  const claim = newestClaimOf(session.slot, facts.claims ?? []);
   const worktree = claim === undefined ? undefined : worktreeOfClaim(claim, facts.worktrees ?? []);
   const alive = isAlive(session, facts.directories.get(session.key.sessionID), facts.processes);
   const died = isDead(session, alive, claim, facts.now);
@@ -164,10 +173,11 @@ function newestOfEachSlot(sessions: readonly SessionTelemetry[]): readonly Sessi
   });
 }
 
-function claimRows(facts: Facts, workers: ReadonlySet<string>): readonly WorkerRow[] {
+function claimRows(facts: Facts, attached: ReadonlySet<number>): readonly WorkerRow[] {
   const local = new Set((facts.runs ?? []).map((runs) => runs.slot));
   return (facts.claims ?? [])
-    .filter((claim) => !workers.has(claim.worker) && local.has(claim.worker))
+    .filter((claim) => local.has(claim.worker) && claim.leaseUntil < facts.now)
+    .filter((claim) => !attached.has(claim.issue))
     .map((claim) => {
       const worktree = worktreeOfClaim(claim, facts.worktrees ?? []);
       return rowOf(
@@ -246,7 +256,8 @@ export function diagnose(
   const workers = new Set(
     sessions.flatMap((row) => (row.worker === undefined ? [] : [row.worker])),
   );
-  const claims = claimRows(facts, workers);
+  const attached = new Set(sessions.flatMap((row) => (row.issue === undefined ? [] : [row.issue])));
+  const claims = claimRows(facts, attached);
   const used = new Set(
     [...sessions, ...claims].flatMap((row) => (row.worktree === undefined ? [] : [row.worktree])),
   );
