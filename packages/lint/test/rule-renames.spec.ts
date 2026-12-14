@@ -23,6 +23,7 @@ const BUILT_RENAMES: readonly (readonly [string, string])[] = [
   ['no-tag-class-mismatch', 'no-name-class-mismatch'],
   ['airlock-transient-safe', 'no-unsafe-transient'],
   ['no-throw-failure', 'no-throw-in-op'],
+  ['require-abandon-after', 'bound-hard-deadlines'],
   ['no-raw-throwing-call', 'no-raw-library-call'],
 ];
 const ALL_RENAMES: readonly (readonly [string, string])[] = [
@@ -41,7 +42,7 @@ describe('DL-95 rule renames', () => {
     });
   }
 
-  it('[RN-01] the six built new ids are registered and the six old ids are not', () => {
+  it('[RN-01] the seven built new ids are registered and the seven old ids are not', () => {
     const registered = Object.keys(rules);
     for (const [oldId, newId] of BUILT_RENAMES) {
       expect(registered).toContain(newId);
@@ -90,7 +91,7 @@ describe('Q23 no aliases for renamed rules', () => {
 
   it('[RN-05] exceptional: a config that names an old built id finds no rule', () => {
     const dl95Ids = BUILT_RENAMES.map(([id]) => id).filter((id) => id !== 'no-throw-failure');
-    expect(dl95Ids).toHaveLength(5);
+    expect(dl95Ids).toHaveLength(6);
     for (const oldId of dl95Ids) {
       const linter = new Linter({ cwd: process.cwd() });
       const config: Linter.Config[] = [

@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
-import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
@@ -54,7 +53,7 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<RuleName, true>> = {
+const REGISTERED: Readonly<Record<string, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
@@ -142,7 +141,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
   'race-semantics': true,
-  'require-abandon-after': true,
+  'bound-hard-deadlines': true,
   'require-using': true,
   'see-link-resolves': true,
   'suggest-extract': true,
@@ -217,6 +216,15 @@ describe('lint public entry', () => {
 
   it('[names] RuleName is the union of the registered rule names', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+  });
+
+  it('[names] the RuleName union in the type source lists exactly the registered names', async () => {
+    const source = await readFile(new URL('../src/types.ts', import.meta.url), 'utf8');
+    const start = source.indexOf('export type RuleName =');
+    const union = source.slice(start, source.indexOf(';', start));
+    const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
