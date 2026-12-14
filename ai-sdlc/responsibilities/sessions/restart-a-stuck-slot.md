@@ -9,13 +9,17 @@
 <do>
 
 - List the slots and the runs of each with <action>sessions:list-slots</action>. A sweep looks at the watch slot only.
-- A slot is stuck when its newest run is queued past <fact>limits:queued-run</fact>, or its active run is stuck past <fact>limits:active-run</fact>.
+- Read the verdicts of the slots with <action>telemetry:workers</action>.
+- A slot is stuck when its row holds `HUNG-TOOL`, `HUNG-MODEL` or `DIED`.
+- When the row of a slot is missing, or the last line names telemetry or processes as `no-data`: the slot is stuck when its active run has no new item for <fact>limits:silent-run</fact>.
+- `PROVIDER-ERRORS` is never a restart. Name the vendor and the status in the watch note.
+- A slot is also stuck when its newest run is queued past <fact>limits:queued-run</fact>, or its active run is stuck past <fact>limits:active-run</fact>.
 - A slot is also stuck when its task is enabled and its newest run failed, and no run of it started for two intervals of its schedule.
 - For a stuck active run: stop it with <action>sessions:stop-run</action>. Its claim stays. Its lease runs out, and the next run of the slot takes it over.
 - For a stuck queued run: stop it with <action>sessions:stop-run</action> too.
 - Then start the slot with <action>sessions:run-now</action>. Its run starts in a fresh session.
 - Restart one slot at most once in one watch. When the same slot was restarted in each of the last three watch notes, do not restart it again: name it in the watch note as a slot that stays stuck.
-- Log each restart in the watch note: the slot, the run, its state, its age.
+- Log each restart in the watch note: the slot, the run, its state, its age, and the verdict that led to it.
 
 </do>
 
@@ -43,3 +47,10 @@
 - `ai-sdlc/common-knowledge/limits.md`
 
 </knowledge>
+
+<setup>
+
+- `ai-sdlc/setup/telemetry.md`
+- `ai-sdlc/setup/sessions.md`
+
+</setup>

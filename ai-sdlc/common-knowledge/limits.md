@@ -17,6 +17,9 @@
 - `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.
 - `queued-run`: A queued run is stuck when it waited more than 15 minutes and no run of its slot is active.
 - `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.
+- `hung-tool`: A run is hung in a tool when a tool call has no result for 20 minutes. The report tool applies it.
+- `hung-model`: A run is hung at the model when no event follows a prompt or a tool result for 10 minutes. The report tool applies it.
+- `silent-run`: The fallback when the report gives `no-data`: a run is stuck when its thread has no new item for 30 minutes.
 - `stale-pr`: A PR is stale after 2 hours without activity.
 - `wip-plan`: A new plan is held while 15 or more issues are in plan review.
 - `wip-code`: A new RED is held while 10 or more issues are in red review, green, code review and merge together.
