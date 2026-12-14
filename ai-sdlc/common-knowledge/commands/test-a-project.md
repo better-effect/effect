@@ -2,6 +2,7 @@
 
 - <action>build:test-project</action>.
 - To run only the changed spec files, for a RED proof or a red review: <action>build:test-one-file</action>, or <action>build:test-files-with-node</action> for a fast rerun. The changed spec files are the `.spec.ts` files that <action>vcs:files-changed-on-branch</action> prints. A red review on #2277 found no line that named this set (14 Dec).
+- In a new worktree, a scratch worktree too, run <action>build:build-core</action> before the first spec run. A spec that imports a built package fails at its first case on a missing module. When a spec still fails on a missing `dist` of another package, build that package with <action>build:run-target</action>, then run the spec again (#2170).
 - A spec file whose name ends in `.e2e.spec.ts` runs only in the `e2e` target, which has its own test config. The `test` target and <action>build:test-files-with-node</action> without that config find no test in it. Run it with <action>build:run-target</action> and the target `e2e`, or with <action>build:test-files-with-node</action> and the flag `--config rstest.e2e.config.ts`. A plan run of a CLI e2e spec found no tests without the config (#337, 14 Dec).
 - The other targets: `typecheck`, `lint`, `format-check`.
 - Commands go through the build tool: <action>build:run-target</action>. Never `npx`.
