@@ -5,7 +5,7 @@
 
 <actions>
 
-- `fetch`: `git fetch origin`
+- `fetch`: `git fetch origin` Merge a fetched branch by its remote name, `origin/<branch>`, never by `FETCH_HEAD`: each worktree has its own `FETCH_HEAD`, and the next fetch overwrites it. A run fetched the branch, then main, and its merge of `FETCH_HEAD` merged main (#358, 14 Dec).
 - `fetch-pr-head`: `git fetch origin pull/<pr>/head` It fetches each commit of the head of PR <pr>, also a commit that a push to the branch removed later.
 - `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
@@ -25,6 +25,7 @@
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
 - `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
 - `revert-green-source`: `git rev-list --no-merges <first GREEN commit>~1..HEAD --not origin/main | git revert --no-commit --stdin; git checkout HEAD -- ':(glob)**/test/**'` Run it in a detached scratch worktree on the head of the branch. It takes out only the changes of the branch's own commits, so the merges of main stay in the tree, and it keeps the spec files of the head. It commits nothing. A conflict can stay in a generated file: copy that file from main (`take-files-from`). A diff from the first GREEN commit to the head also reverses the merges of main: a red review on #318 got unrelated failures from it (14 Dec).
+- `list-own-commits`: `git fetch origin main issue-<n> && git log --reverse --no-merges --format='%h %s' origin/main..origin/issue-<n>` It prints each commit of the branch that is not on main and not a merge, oldest first, with its subject.
 - `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.
 - `commit-merge`: `git commit --no-edit` It commits a merge after you resolved its conflicts, with the message that the merge wrote. A commit without `--no-edit` opens an editor, and a headless run fails (#3118, 14 Dec).
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
