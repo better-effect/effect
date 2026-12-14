@@ -164,6 +164,23 @@ function moduleEntries(): readonly MappingEntry[] {
       anchor: 'tagged-errors',
       source: 'C08:1994-1995',
     }),
+    build('Option', 'Option', {
+      replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
+      target: 'platform',
+      fix: 'auto',
+      rule: 'migrate-option',
+      anchor: 'rule-migrate-option',
+      type: true,
+      source: 'docs/architecture/plans/migration-automatic.md',
+    }),
+    ...many('Option', ['some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'], {
+      replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
+      target: 'platform',
+      fix: 'auto',
+      rule: 'migrate-option',
+      anchor: 'rule-migrate-option',
+      source: 'docs/architecture/plans/migration-automatic.md',
+    }),
     build('Context', 'Service', {
       replacement: 'an interface plus a key in the deps type',
       fix: 'auto',
