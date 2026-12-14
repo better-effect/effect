@@ -2,7 +2,7 @@
 
 Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
 
-A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. A GREEN run had to search for this (#833, 13 Dec).
+A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. A GREEN run had to search for this (#833, 13 Dec). The red review verdicts are comments on the PR, not on the issue and not formal reviews of the tracker: read the comments of both, on all pages, with <action>tracker:read-issue</action> and <action>tracker:read-pr</action>, and route by the newest marker of the two. A comment `VERDICT: APPROVED` on the PR is the approval. Two GREEN runs guessed this on #3165 and #1158 (14 Dec).
 
 Green starts only after an approval of the tests. When no verdict that approves came after the newest RED READY marker, and no GREEN READY marker came after it, the green label is wrong: do not start green, and do not route. Move the issue to the state that its newest marker asks for (<fact>tracker.labels:swap</fact>): red review when the newest marker is RED READY, red when it is a verdict that requests changes or a `SETTLED` marker that waits for the RED author. Name the marker in a comment, and release the claim with the reason `handoff`. Three runs took #914 in green with no approval of its tests: one stopped, one skipped it, and one claimed it to implement (14 Dec).
 
