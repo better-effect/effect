@@ -10,7 +10,7 @@
 
 - Rerun the stated command at the stated commit.
 - For a delivered issue: check each acceptance criterion at that commit.
-- When you agree: post an approved verdict. Remove the stage label. The issue is closed as completed.
+- When you agree: post an approved verdict. Remove the stage label. Close the issue with <action>tracker:close-as-completed</action>. No workflow closes it for you (#2600, 13 Dec).
 - When you disagree: request changes.
 
 </do>
