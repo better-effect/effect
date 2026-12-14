@@ -44,6 +44,10 @@
 - `gate-bundle`: `pnpm nx run tools:gate-bundle` It rebuilds `tools/gates/check-pr-frozen.mjs` from its sources. `gate-bundle.spec` fails while the committed bundle differs.
 - `write-vocabulary-table`: `node tools/scripts/vocabulary-check.ts --write` It regenerates `docs/naming/vocabulary-table.md` from `tools/scripts/vocabulary.json`.
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
+- `lint-presets`: `pnpm --filter @better-effect/lint run gen:presets` It writes the generated oxlint presets of the lint package.
+- `lint-repo-config`: `pnpm --filter @better-effect/lint run gen:repo-config` It writes `.oxlintrc.json`.
+- `lint-catalogue`: `pnpm --filter @better-effect/lint run gen:catalogue` It writes the generated catalogue files of the lint package.
+- `migration-guide`: `pnpm nx run tools:migration-guide` It writes the migration guide and `docs/agent-guide/llms-migration.txt`.
 - `render-rules-page-check`: `node tools/scripts/render-rules-page.ts --check` The script needs `--check` or `--write`. Without one, it prints its usage and fails.
 - `pr-frozen-check`: `PR_BODY="$(gh pr view <pr> -R better-effect/effect --json body -q .body)" PR_DRAFT=false BASE_SHA="$(git rev-parse origin/main)" node tools/gates/check-pr-frozen.mjs` The same check as the frozen-tests job of CI. It reads the `RED-SHA` line of the PR body. Without the three variables it refuses to run. Fetch main first. A run had to guess the variables (#685, 14 Dec).
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.

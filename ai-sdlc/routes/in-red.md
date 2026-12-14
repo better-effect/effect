@@ -8,11 +8,14 @@ A verdict on the PR, as a review or as a comment, that is newer than the newest 
 
 The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. Two RED runs had to guess which line won (13 Dec, 20:10-20:20).
 
+A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work. Three RED runs on #337 found no line for this case and released it with no decision (14 Dec, 01:37-01:52).
+
 <switch>
 
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
 - When it is a verdict that requests changes, as an issue comment or as a review on the PR: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - When it is a plan verdict that approves, and the plan says that RED starts again or that no earlier `RED-SHA` carries: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
+- When it is a plan verdict that approves, no `RED READY` marker exists, and the branch holds commits of GREEN: write no tests. Which commit is the RED head, and whether the GREEN commits stay, is a decision. File it, add it as a dependency, and release the claim as `blocked`, as the step "Blocked by a question that no open issue tracks" says. Read `ai-sdlc/responsibilities/work/release-a-claim.md`.
 - When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 - When it is "conflict": read `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md`.
 - When it is "plan gap": the move back to plan was missed. Write no tests. Do the step "Move the issue back to plan. Release the claim." of `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
