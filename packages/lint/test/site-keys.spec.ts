@@ -14,6 +14,7 @@ const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
   ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
   ['migrate-cache/autoMemo', 'Cache.makeWith'],
   ['migrate-combinators/autoFlip', 'Effect.flip'],
+  ['migrate-combinators/autoShield', 'Effect.uninterruptible'],
   ['migrate-error-handling/autoMapError', 'Effect.mapError'],
   ['migrate-error-handling/autoSettleBody', 'Effect.catchCause'],
   ['migrate-error-handling/fallbackExitUsage', 'Effect.exit'],
