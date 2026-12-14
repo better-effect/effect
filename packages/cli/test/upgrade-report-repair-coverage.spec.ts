@@ -70,7 +70,7 @@ async function project(files: Record<string, string>): Promise<string> {
 
 const draft = (file: string, line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file,
   line,
   column: 1,
