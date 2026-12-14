@@ -173,12 +173,12 @@ describe('check notes', () => {
       const notes = notesOf(result, 'CK-07');
       expect(placesOf(notes)).toStrictEqual(['src/a.ts:4', 'src/a.ts:9']);
       expect(result.notes).toHaveLength(2);
-      expect(notes[0]?.message).toContain('F1');
-      expect(notes[0]?.message).toContain(REASON_RACE);
-      expect(notes[0]?.message).toMatch(/review/i);
-      expect(notes[1]?.message).toContain('F2');
-      expect(notes[1]?.message).toContain(REASON_SCOPE);
-      expect(notes[1]?.message).toMatch(/review/i);
+      expect(notes[0]?.message).toBe(
+        'The last upgrade used a fallback here (F1: the loser is not interrupted). Review the site and rewrite it by hand if the behaviour differs.',
+      );
+      expect(notes[1]?.message).toBe(
+        'The last upgrade used a fallback here (F2: the scope has no direct form). Review the site and rewrite it by hand if the behaviour differs.',
+      );
       expectUntouched(result);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -214,8 +214,12 @@ describe('check notes', () => {
       const result = await checked({ ...MENTIONS, 'docs/names.md': NO_MENTIONS });
       const notes = notesOf(result, 'CK-08');
       expect(placesOf(notes)).toStrictEqual(['docs/guide.md:1', 'README.md:3']);
-      expect(notes[0]?.message).toContain('Effect.gen');
-      expect(notes[1]?.message).toContain('Effect.tryPromise');
+      expect(notes[0]?.message).toBe(
+        '`Effect.gen` is a retired Effect API. Update this text to the better-effect replacement.',
+      );
+      expect(notes[1]?.message).toBe(
+        '`Effect.tryPromise` is a retired Effect API. Update this text to the better-effect replacement.',
+      );
       expectUntouched(result);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -229,7 +233,9 @@ describe('check notes', () => {
       const result = await checked({ 'NOTES.md': 'Replace Function.pipe by hand.\n' });
       const notes = notesOf(result, 'CK-08');
       expect(placesOf(notes)).toStrictEqual(['NOTES.md:1']);
-      expect(notes[0]?.message).toContain('Function.pipe');
+      expect(notes[0]?.message).toBe(
+        '`Function.pipe` is a retired Effect API. Update this text to the better-effect replacement.',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

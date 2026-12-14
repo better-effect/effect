@@ -264,9 +264,9 @@ describe('check sorted output and summary', () => {
       `${MISSING_RULE} @better-effect/made-up-too`,
     ]);
     for (const found of missing) {
-      expect(found.message).toContain(found.file);
-      expect(found.message).toMatch(/add a row/i);
-      expect(found.message).toMatch(/catalogue/i);
+      expect(found.message).toBe(
+        `Rule ${found.file} has no row in the catalogue of @better-effect/lint, so it has no agreed message. Add a row for it to the catalogue.`,
+      );
     }
   });
 

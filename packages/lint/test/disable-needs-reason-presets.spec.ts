@@ -45,8 +45,12 @@ describe('disable-needs-reason in the presets', () => {
         const findings = ruleFindings(lintWith(name, '/* eslint-disable */'));
         expect(findings.map((finding) => finding.severity)).toStrictEqual([2, 2]);
         expect(findings.map((finding) => finding.line)).toStrictEqual([1, 1]);
-        expect(findings[0]?.message).toContain('names no rule');
-        expect(findings[1]?.message).toContain('no reason after `--`');
+        expect(findings[0]?.message).toBe(
+          'This lint disable comment names no rule, so it silences every rule on that code. Fix: Name the rule and give the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+        );
+        expect(findings[1]?.message).toBe(
+          'This lint disable comment gives no reason after `--`, so a reader cannot tell why the rule is off. Fix: Add the reason after `--`, as in `// eslint-disable-next-line no-console -- the CLI prints to stdout`',
+        );
       });
 
       it(`[DR-21 ${name}] a bare same-line disable is an error twice`, () => {
@@ -87,7 +91,7 @@ describe('disable-needs-reason in the presets', () => {
     const parsed: unknown = JSON.parse(renderOxlintrc());
     const rules = isRecord(parsed) ? parsed['rules'] : undefined;
     expect(isRecord(rules) ? rules[RULE_ID] : undefined).toBe('error');
-    const eslintRuleIds = repoConfigs.eslint.flatMap((entry) => Object.keys(entry.rules));
-    expect(eslintRuleIds.some((id) => id.includes(RULE))).toBe(false);
+    const eslintRuleNames = repoConfigs.eslint.flatMap((entry) => Object.keys(entry.rules));
+    expect(eslintRuleNames.some((id) => id.includes(RULE))).toBe(false);
   });
 });
