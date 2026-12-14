@@ -92,7 +92,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-signal-swallow',
   'no-promise-all-in-op',
   'no-ambient-clock',
-  'require-using',
+  'no-undisposed-handle',
   'no-suspicious-duration',
   'no-escaping-lease-value',
   'no-unannotated-factory',

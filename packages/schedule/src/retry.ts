@@ -1,4 +1,5 @@
 import { op, panic } from '@better-effect/core';
+import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -15,7 +16,6 @@ import type {
   OpContext,
   Result,
   RunContext,
-  NameOf,
   ValueOf,
 } from '@better-effect/core';
 
@@ -23,22 +23,6 @@ const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number
 const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
 const INVALID_POLICY_RESULT_MESSAGE =
   'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
-
-export interface PolicyInfo<E = unknown, A = unknown> {
-  readonly attempt: number;
-  readonly elapsed: number;
-  readonly startedAt: number;
-  readonly error?: E;
-  readonly value?: A;
-  random: () => number;
-}
-
-export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
-
-export type RetryOnError<E> =
-  | NameOf<E>
-  | readonly NameOf<E>[]
-  | ((error: E) => boolean | Promise<boolean>);
 
 type RetryAfter<E> = false | ((error: E) => number | undefined);
 
@@ -76,7 +60,7 @@ const readEnvironment = Object.freeze(
   }),
 );
 
-function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
+function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | PromiseLike<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
   const seen = propertyOf(error, 'name', isString);

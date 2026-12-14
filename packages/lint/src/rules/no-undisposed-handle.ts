@@ -3,17 +3,10 @@ import { asRecord, isRecord, nodesOf, parentOf, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import {
-  LEASE_METHODS,
-  PERMIT_METHODS,
-  RESOURCE_FACTORIES,
-  createHandleMatcher,
-} from '../kit/handles.ts';
+import { createHandleMatcher } from '../kit/handles.ts';
 import type { HandleMatcher } from '../kit/handles.ts';
 import { declaredVariablesAt } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
-
-export { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES };
 
 type Keyword = 'await using' | 'using';
 
@@ -50,15 +43,15 @@ function escapes(identifier: NodeRecord): boolean {
   return false;
 }
 
-export const requireUsingRule: YagniRule = Object.freeze(
+export const noUndisposedHandleRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: 'require-using',
+    name: 'no-undisposed-handle',
     meta: {
       type: 'problem',
       fixable: 'code',
       schema: [],
       docs: { description: 'Require `using` / `await using` for resources, leases and permits.' },
-      messages: messagesOf('require-using'),
+      messages: messagesOf('no-undisposed-handle'),
     },
     defaultOptions: [],
     createOnce: (context) => {

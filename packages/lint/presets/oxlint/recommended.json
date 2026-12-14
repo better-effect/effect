@@ -20,7 +20,7 @@
     "@better-effect/no-signal-swallow": "warn",
     "@better-effect/no-promise-all-in-op": "warn",
     "@better-effect/no-ambient-clock": "warn",
-    "@better-effect/require-using": "error",
+    "@better-effect/no-undisposed-handle": "error",
     "@better-effect/no-suspicious-duration": "warn",
     "@better-effect/no-escaping-lease-value": "warn",
     "@better-effect/no-unannotated-factory": "error",
