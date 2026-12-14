@@ -224,7 +224,6 @@
         "{projectRoot}/scripts/test/push-checks*",
         "{projectRoot}/scripts/test/staged-checks*",
         "{projectRoot}/scripts/test/github-io*",
-        "{projectRoot}/scripts/test/merge-queue-workflow*",
         "{projectRoot}/scripts/test/ci-workflow*",
         "{projectRoot}/scripts/test/runtime-smoke-workflow*",
         "{projectRoot}/scripts/test/husky-hooks*",
@@ -247,7 +246,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },

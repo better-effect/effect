@@ -371,4 +371,39 @@ describe('queue-verdict', () => {
       expect(reports).toEqual([]);
     });
   }
+  const PULL_ENVIRONMENT: Readonly<Record<string, string | undefined>> = {
+    GITHUB_REPOSITORY: REPOSITORY,
+    GITHUB_TOKEN: TOKEN,
+    QUEUE_BASE_SHA: '',
+    QUEUE_HEAD_SHA: '',
+    VERDICT_PR_NUMBER: String(PULL_A),
+  };
+
+  it('[QV-28] on a pull request the one pull request is judged without a queue range', async () => {
+    const table = new Map([[PULL_A, { head: HEAD_A, statuses: [statusOf(SUCCESS)] }]]);
+    const passed = await run(tableSources([], table), PULL_ENVIRONMENT);
+    expect(passed.code).toBe(EXIT_PASS);
+    expect(passed.lines).toHaveLength(1);
+    expect(passed.lines[0]).toContain(`#${String(PULL_A)}`);
+    const missing = await run(
+      tableSources([], new Map([[PULL_A, { head: HEAD_A, statuses: [] }]])),
+      PULL_ENVIRONMENT,
+    );
+    expect(missing.code).toBe(EXIT_MISSING);
+    expect(missing.lines[0]).toContain('found: none');
+  });
+
+  it('[QV-29] on a pull request a malformed number is unreadable, and the queue shas are not needed', async () => {
+    const table = new Map([[PULL_A, { head: HEAD_A, statuses: [statusOf(SUCCESS)] }]]);
+    const bad = await run(tableSources([], table), {
+      ...PULL_ENVIRONMENT,
+      VERDICT_PR_NUMBER: '11a',
+    });
+    expect(bad.code).toBe(EXIT_UNREADABLE);
+    expect(bad.lines).toStrictEqual(['queue-verdict: VERDICT_PR_NUMBER is missing or malformed']);
+    const subjects = [subjectOf(PULL_B)];
+    const judged = await run(tableSources(subjects, table), PULL_ENVIRONMENT);
+    expect(judged.code).toBe(EXIT_PASS);
+    expect(judged.lines[0]).toContain(`#${String(PULL_A)}`);
+  });
 });

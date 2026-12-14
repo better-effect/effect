@@ -218,7 +218,7 @@ const RENAME_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/test/lint-tools.spec.ts',
   'tools/scripts/test/llms.spec.ts',
   'tools/scripts/test/lowered-using.spec.ts',
-  'tools/scripts/test/merge-queue-workflow.spec.ts',
+  'tools/scripts/test/ci-workflow-verdict.spec.ts',
   'tools/scripts/test/migration-guide.spec.ts',
   'tools/scripts/test/no-guard-copy.spec.ts',
   'tools/scripts/test/no-module-state.spec.ts',
