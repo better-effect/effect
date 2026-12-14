@@ -15,7 +15,6 @@ import {
 } from './compose/importers.ts';
 import type { Ports } from './ports.ts';
 import type { SiteDraft } from './types.ts';
-import { notImplemented } from '@better-effect/kernel';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
 export const DEFAULT_MAX_PASSES = 10;
@@ -217,8 +216,17 @@ function ruleName(ruleId: string): string {
   return ruleId.startsWith(prefix) ? ruleId.slice(prefix.length) : ruleId;
 }
 
-export const draftOf: (file: string, message: Linter.LintMessage, key?: string) => SiteDraft =
-  notImplemented;
+export function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteDraft {
+  return {
+    rule: ruleName(message.ruleId ?? ''),
+    messageID: message.messageId ?? '',
+    file,
+    line: message.line,
+    column: message.column,
+    key,
+    message: message.message,
+  };
+}
 
 const DEFAULT_RULE_OPTIONS: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   Object.freeze({
