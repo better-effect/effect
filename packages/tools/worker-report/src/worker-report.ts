@@ -9,13 +9,19 @@ import {
 } from '@better-effect/tools-otel-report';
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
 import { DEFAULT_REPOSITORY } from '@better-effect/tools-pick';
-import { inspectWorktree, listWorktrees, mainClone, topLevel } from './airlocks/git.ts';
+import {
+  inspectWorktree,
+  listWorktrees,
+  mainClone,
+  remoteBranches,
+  topLevel,
+} from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
-import { diagnose, isFault, nameOfWorktree } from './diagnose.ts';
-import type { Facts, SlotRuns, Worktree } from './model.ts';
+import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
+import type { Claim, Facts, SlotRuns, Worktree } from './model.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
 
 export const EXIT_PASS = 0;
@@ -101,17 +107,50 @@ function selfCheck(environment: Environment): Outcome {
   return { code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) };
 }
 
-function itemWorktrees(cwd: string): readonly Worktree[] | undefined {
-  const clone = mainClone(cwd);
-  if (clone.kind !== 'ok') return undefined;
-  const listed = listWorktrees(clone.value);
+interface GitFacts {
+  readonly worktrees: readonly Worktree[] | undefined;
+  readonly remoteBranches: ReadonlySet<string> | undefined;
+}
+
+function inspected(
+  clone: string,
+  branches: ReadonlySet<string> | undefined,
+  wanted: ReadonlySet<number>,
+): readonly Worktree[] | undefined {
+  const listed = listWorktrees(clone);
   if (listed.kind !== 'ok') return undefined;
   return listed.value
-    .filter((worktree) => nameOfWorktree(worktree.path) !== undefined)
+    .filter((worktree) => {
+      const issue = nameOfWorktree(worktree.path)?.issue;
+      if (issue === undefined) return false;
+      return branches === undefined || wanted.has(issue) || branches.has(`issue-${String(issue)}`);
+    })
     .flatMap((worktree) => {
-      const inspected = inspectWorktree(worktree);
-      return inspected.kind === 'ok' ? [inspected.value] : [];
+      const read = inspectWorktree(worktree);
+      return read.kind === 'ok' ? [read.value] : [];
     });
+}
+
+function gitFacts(cwd: string, wanted: ReadonlySet<number>): GitFacts {
+  const clone = mainClone(cwd);
+  if (clone.kind !== 'ok') return { worktrees: undefined, remoteBranches: undefined };
+  const branches = remoteBranches(clone.value);
+  const known = branches.kind === 'ok' ? branches.value : undefined;
+  return { worktrees: inspected(clone.value, known, wanted), remoteBranches: known };
+}
+
+interface TrackerFacts {
+  readonly claims: readonly Claim[] | undefined;
+  readonly pulls: ReadonlyMap<number, number>;
+}
+
+function trackerFacts(options: Options): TrackerFacts {
+  if (!options.tracker) return { claims: undefined, pulls: new Map() };
+  const claimed = claims(options.repository);
+  return {
+    claims: claimed.kind === 'ok' ? claimed.value : undefined,
+    pulls: pullsByIssue(options.repository),
+  };
 }
 
 function directoriesOf(
@@ -146,7 +185,10 @@ function runsOf(
     : { runs: undefined, source: 'no-data' };
 }
 
-export function gatherFacts(options: Options, environment: Environment): Facts {
+function sessionsOf(
+  options: Options,
+  environment: Environment,
+): readonly SessionTelemetry[] | undefined {
   const telemetry = report(
     {
       directory: options.directory ?? defaultDirectory(environment.env),
@@ -159,18 +201,25 @@ export function gatherFacts(options: Options, environment: Environment): Facts {
     },
     environment.now,
   );
-  const sessions = telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
+  return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
+}
+
+export function gatherFacts(options: Options, environment: Environment): Facts {
+  const sessions = sessionsOf(options, environment);
   const processes = harnessProcesses();
-  const claimed = options.tracker ? claims(options.repository) : undefined;
+  const tracker = trackerFacts(options);
+  const wanted = new Set([
+    ...(tracker.claims ?? []).map((claim) => claim.issue),
+    ...tracker.pulls.keys(),
+  ]);
   const runs = runsOf(options, environment);
   return {
     now: environment.now,
     sessions,
     directories: directoriesOf(sessions ?? [], environment.now),
     processes: processes.kind === 'ok' ? processes.value : undefined,
-    worktrees: itemWorktrees(environment.cwd),
-    claims: claimed?.kind === 'ok' ? claimed.value : undefined,
-    pulls: options.tracker ? pullsByIssue(options.repository) : new Map(),
+    ...gitFacts(environment.cwd, wanted),
+    ...tracker,
     runs: runs.runs,
     runsSource: runs.source,
   };
@@ -205,9 +254,13 @@ export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Op
   }
   const shown = options.all ? chosen : chosen.filter((row) => isShownRow(row));
   const faults = chosen.filter((row) => isFault(row)).length;
+  const leftover = leftoverWorktrees(facts).length;
   return [
     tableOfRows(shown, facts.now),
     `${String(faults)} rows with a fault, ${String(chosen.length)} rows in all (--all)`,
+    ...(leftover === 0
+      ? []
+      : [`${String(leftover)} changed worktrees of work with no open branch or PR are not listed`]),
     sourcesLine(facts),
   ].join('\n');
 }

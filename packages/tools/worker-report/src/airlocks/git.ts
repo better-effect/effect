@@ -94,3 +94,20 @@ export function mainClone(directory: string): SyncResult<string, WorkerReportErr
     return join(common, '..');
   }, failureOf);
 }
+
+export function remoteBranches(
+  repository: string,
+): SyncResult<ReadonlySet<string>, WorkerReportError> {
+  return airlockSync(
+    () =>
+      new Set(
+        git(repository, ['ls-remote', '--heads', 'origin'])
+          .split('\n')
+          .flatMap((line) => {
+            const ref = line.split('\t')[1];
+            return ref?.startsWith(BRANCH_PREFIX) === true ? [ref.slice(BRANCH_PREFIX.length)] : [];
+          }),
+      ),
+    failureOf,
+  );
+}

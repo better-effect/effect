@@ -9,7 +9,9 @@ export {
   diagnose,
   isAlive,
   isFault,
+  isOpenWork,
   issueOfWorktree,
+  leftoverWorktrees,
   nameOfWorktree,
   runVerdicts,
 } from './diagnose.ts';

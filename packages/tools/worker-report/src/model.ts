@@ -40,6 +40,7 @@ export interface Facts {
   readonly worktrees: readonly Worktree[] | undefined;
   readonly claims: readonly Claim[] | undefined;
   readonly pulls: ReadonlyMap<number, number>;
+  readonly remoteBranches: ReadonlySet<string> | undefined;
   readonly runs: readonly SlotRuns[] | undefined;
   readonly runsSource: string;
 }

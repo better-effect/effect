@@ -1,6 +1,5 @@
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, settleSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { isArray } from '@better-effect/kernel/guards';
 import { gh } from '@better-effect/tools-pick';
 import { WorkerReportError } from '../errors.ts';
 import type { Claim } from '../model.ts';
@@ -34,15 +33,17 @@ export function claimOf(
 }
 
 function bodiesOf(text: string): readonly string[] {
-  const parsed: unknown = JSON.parse(text);
-  return isArray(parsed) ? parsed.filter((body) => typeof body === 'string') : [];
+  return lines(text).flatMap((line) => {
+    const parsed = settleSync((): unknown => JSON.parse(line));
+    return parsed.kind === 'ok' && typeof parsed.value === 'string' ? [parsed.value] : [];
+  });
 }
 
 export function claims(repository: string): SyncResult<readonly Claim[], WorkerReportError> {
   const refs = gh([
     'api',
     '--paginate',
-    `repos/${repository}/git/matching-refs/heads/claim/`,
+    `repos/${repository}/git/matching-refs/heads/claim`,
     '--jq',
     '.[].ref',
   ]);
@@ -56,10 +57,9 @@ export function claims(repository: string): SyncResult<readonly Claim[], WorkerR
     const comments = gh([
       'api',
       '--paginate',
-      '--slurp',
       `repos/${repository}/issues/${String(issue)}/comments?per_page=100`,
       '--jq',
-      '[.[][] | .body | select(startswith("CLAIM "))]',
+      '.[] | .body | select(startswith("CLAIM ")) | @json',
     ]);
     if (comments.kind !== 'ok') continue;
     const claim = claimOf(issue, groups['stage'] ?? '', bodiesOf(comments.value));

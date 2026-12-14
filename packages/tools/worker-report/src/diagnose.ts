@@ -165,8 +165,9 @@ function newestOfEachSlot(sessions: readonly SessionTelemetry[]): readonly Sessi
 }
 
 function claimRows(facts: Facts, workers: ReadonlySet<string>): readonly WorkerRow[] {
+  const local = new Set((facts.runs ?? []).map((runs) => runs.slot));
   return (facts.claims ?? [])
-    .filter((claim) => !workers.has(claim.worker))
+    .filter((claim) => !workers.has(claim.worker) && local.has(claim.worker))
     .map((claim) => {
       const worktree = worktreeOfClaim(claim, facts.worktrees ?? []);
       return rowOf(
@@ -177,7 +178,12 @@ function claimRows(facts: Facts, workers: ReadonlySet<string>): readonly WorkerR
     });
 }
 
-function orphanRows(facts: Facts, used: ReadonlySet<string>): readonly WorkerRow[] {
+export function isOpenWork(issue: number | undefined, facts: Facts): boolean {
+  if (issue === undefined) return false;
+  return facts.pulls.has(issue) || facts.remoteBranches?.has(`issue-${String(issue)}`) === true;
+}
+
+function unclaimed(facts: Facts, used: ReadonlySet<string>): readonly Worktree[] {
   return (facts.worktrees ?? [])
     .filter((worktree) => !used.has(worktree.path) && worktreeVerdicts(worktree).length > 0)
     .filter((worktree) => {
@@ -188,7 +194,12 @@ function orphanRows(facts: Facts, used: ReadonlySet<string>): readonly WorkerRow
           (claim) => claim.issue === name.issue && claim.stage === name.stage,
         )
       );
-    })
+    });
+}
+
+function orphanRows(facts: Facts, used: ReadonlySet<string>): readonly WorkerRow[] {
+  return unclaimed(facts, used)
+    .filter((worktree) => isOpenWork(issueOfWorktree(worktree), facts))
     .map((worktree) =>
       rowOf(
         {
@@ -201,6 +212,12 @@ function orphanRows(facts: Facts, used: ReadonlySet<string>): readonly WorkerRow
         facts,
       ),
     );
+}
+
+export function leftoverWorktrees(facts: Facts): readonly Worktree[] {
+  return unclaimed(facts, new Set()).filter(
+    (worktree) => !isOpenWork(issueOfWorktree(worktree), facts),
+  );
 }
 
 function runRows(
