@@ -10,7 +10,16 @@
 # to ~/.better-effect/otel/. The script never prints, stores or passes a token.
 set -euo pipefail
 
-OTELCOL_VERSION="0.163.2"
+OTELCOL_VERSION="0.167.0"
+# sha256 of each release tarball, from its <tarball>.sha256 asset and the GitHub asset digest (14 Dec 2026).
+otelcol_sha256() {
+  case "$1" in
+    darwin_arm64) echo "0b4da1f3a069c99d4c065ddead9247c8a10a85c10879b439231ff4057db1b798" ;;
+    darwin_amd64) echo "9178fbdcd8ea5a1cad80bb5bfa9d5c979304967e5a76444bb540e439a562e788" ;;
+    linux_arm64) echo "2d5c09d39b8bfb3d5d86c6d5646388ffbd59c08262129e1efa0e24a969ee14ad" ;;
+    linux_amd64) echo "d18d46290e760f6bdd3bed1a5d867e3431609532f429976d70082f37418872b8" ;;
+  esac
+}
 BASE="${BE_OTEL_HOME:-$HOME/.better-effect/otel}"
 BIN_DIR="$BASE/bin"
 BIN="$BIN_DIR/otelcol-contrib"
@@ -369,15 +378,13 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1" | awk '{print
 
 install_binary() {
   if [ -x "$BIN" ] && "$BIN" --version 2>/dev/null | grep -q "$OTELCOL_VERSION"; then return 0; fi
-  local tmp asset url sums want got
+  local tmp asset url want got
   tmp="$(mktemp -d -t setup-otel-dl.XXXXXX)"
   asset="otelcol-contrib_${OTELCOL_VERSION}_${OS_NAME}_${ARCH}.tar.gz"
   url="https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v${OTELCOL_VERSION}"
-  sums="opentelemetry-collector-releases_otelcol-contrib_checksums.txt"
   say "downloading $asset"
   curl -fsSL -o "$tmp/$asset" "$url/$asset"
-  curl -fsSL -o "$tmp/$sums" "$url/$sums"
-  want="$(awk -v a="$asset" '$2 == a {print $1}' "$tmp/$sums")"
+  want="$(otelcol_sha256 "${OS_NAME}_${ARCH}")"
   got="$(sha256 "$tmp/$asset")"
   if [ -z "$want" ] || [ "$want" != "$got" ]; then
     rm -rf "$tmp"; echo "checksum mismatch for $asset (want ${want:-none}, got $got)" >&2; exit 1
