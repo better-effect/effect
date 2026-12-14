@@ -125,9 +125,30 @@ function isRuleTable(value: unknown): value is Record<string, Rule.RuleModule> {
 }
 
 describe('prefer-zod-mini options and overlap', () => {
-  it('[PZM-14] both validator values are accepted', () => {
-    expect(acceptsOptions(NAME, preferZodMiniRule, [...CLASSIC])).toBe(true);
-    expect(acceptsOptions(NAME, preferZodMiniRule, [...MINI])).toBe(true);
+  it('[PZM-14] both validator values run the rule on a classic import', () => {
+    const plugin = eslintCompatPlugin({
+      meta: { name: 'prefer-zod-mini-validators' },
+      rules: { 'prefer-zod-mini': preferZodMiniRule },
+    });
+    const loaded: unknown = plugin.rules;
+    const rules = isRuleTable(loaded) ? loaded : {};
+    const run = (options: Record<string, unknown>) =>
+      new Linter().verify(
+        "import { z } from 'zod';",
+        [
+          {
+            files: ['**/*.ts'],
+            languageOptions: { parser: tseslint.parser },
+            plugins: { h: { rules } },
+            rules: { 'h/prefer-zod-mini': ['error', options] },
+          },
+        ],
+        'sample.ts',
+      );
+    expect(run({ validator: 'zod' }).map((message) => message.ruleId)).toStrictEqual([]);
+    expect(run({ validator: 'zod/mini' }).map((message) => message.ruleId)).toStrictEqual([
+      'h/prefer-zod-mini',
+    ]);
   });
 
   it('[PZM-15] both rules on a mixed file report only the classic-in-mini rule', () => {
