@@ -41,21 +41,30 @@ export function harnessOf(service: string): Harness | undefined {
   return undefined;
 }
 
-function blank(harness: Harness, sessionID: string, record: LogRecord): SessionEvent {
+export function baseEvent(harness: Harness, sessionID: string, time: number): SessionEvent {
   return {
     key: { harness, sessionID },
-    time: record.time,
+    time,
     kind: 'other',
-    name: text(record.attributes, 'tool_name'),
+    name: '',
     id: '',
     text: '',
-    model: text(record.attributes, 'model'),
+    model: '',
     status: '',
-    duration: amount(record.attributes, 'duration_ms'),
+    duration: 0,
     firstToken: 0,
     tokensIn: 0,
     tokensOut: 0,
     cost: 0,
+  };
+}
+
+function blank(harness: Harness, sessionID: string, record: LogRecord): SessionEvent {
+  return {
+    ...baseEvent(harness, sessionID, record.time),
+    name: text(record.attributes, 'tool_name'),
+    model: text(record.attributes, 'model'),
+    duration: amount(record.attributes, 'duration_ms'),
   };
 }
 

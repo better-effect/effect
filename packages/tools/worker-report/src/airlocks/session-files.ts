@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
@@ -53,15 +54,48 @@ function codexFile(home: string, session: string, now: number): string | undefin
     .find((file) => file.endsWith(`${session}.jsonl`));
 }
 
+export const SESSION_NAME = Object.freeze(/^[\w-]+$/u);
+
+function opencodeDirectory(home: string, session: string): string | undefined {
+  const file = join(home, '.local', 'share', 'opencode', 'opencode.db');
+  if (!existsSync(file) || !SESSION_NAME.test(session)) return undefined;
+  const found = execFileSync(
+    'sqlite3',
+    ['-readonly', file, `select directory from session_v2 where id = '${session}'`],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  ).trim();
+  return found === '' ? undefined : found;
+}
+
+function grokDirectory(home: string, session: string): string | undefined {
+  const root = join(home, '.grok', 'sessions');
+  if (!existsSync(root)) return undefined;
+  const folder = readdirSync(root).find((name) => existsSync(join(root, name, session)));
+  return folder === undefined ? undefined : decodeURIComponent(folder);
+}
+
+function fileDirectory(file: string | undefined): string | undefined {
+  return file === undefined ? undefined : directoryIn(headOf(file));
+}
+
+function directoryOf(
+  home: string,
+  harness: string,
+  session: string,
+  now: number,
+): string | undefined {
+  if (harness === 'opencode') return opencodeDirectory(home, session);
+  if (harness === 'grok') return grokDirectory(home, session);
+  if (harness === 'claude') return fileDirectory(claudeFile(home, session));
+  return fileDirectory(codexFile(home, session, now));
+}
+
 export function sessionDirectory(
   home: string,
   harness: string,
   session: string,
   now: number,
 ): string | undefined {
-  const read = airlockSync(() => {
-    const file = harness === 'claude' ? claudeFile(home, session) : codexFile(home, session, now);
-    return file === undefined ? undefined : directoryIn(headOf(file));
-  }, failureOf);
+  const read = airlockSync(() => directoryOf(home, harness, session, now), failureOf);
   return read.kind === 'ok' ? read.value : undefined;
 }
