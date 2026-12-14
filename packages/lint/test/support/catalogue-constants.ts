@@ -10,7 +10,7 @@ export const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 
 export const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 
-export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
+export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3', 'L3'];
 
 export const STATUSES: readonly string[] = ['built', 'backlog'];
 
