@@ -559,6 +559,13 @@
       "banned": ["require-abandon-after"],
       "context": "The rule was renamed from require-abandon-after with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
       "decision": "DL-78, DL-467"
+    },
+    {
+      "meaning": "a lint rule that asks each long loop in an op to check the run signal",
+      "name": "check-signal-in-loops",
+      "banned": ["loop-checks-signal"],
+      "context": "The rule was renamed from loop-checks-signal with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
+      "decision": "DL-78, DL-467"
     }
   ]
 }
