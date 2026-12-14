@@ -613,7 +613,7 @@ describe('[upgrade real mapping]', () => {
 
 const DRAFT_BASE = {
   rule: 'migrate-run',
-  messageID: 'direct',
+  messageId: 'direct',
   file: 'src/index.ts',
   line: 2,
   column: 20,
@@ -651,7 +651,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
         {
           ...DRAFT_BASE,
           rule: 'migrate-pipe',
-          messageID: 'pipe',
+          messageId: 'pipe',
           line: 3,
           key: 'Function.pipe',
           message: 'see `#pipe`',
@@ -717,7 +717,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       maxPassesReached: false,
       errors: [],
       residual: [
-        { rule: '', messageID: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
+        { rule: '', messageId: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
       ],
     };
     const f = fakes({ codemod });
@@ -835,10 +835,11 @@ describe('[upgrade args]', () => {
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
     const parsed = parseUpgradeArgs(['--frobnicate']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok)
+    if (!parsed.ok) {
       expect(parsed.message).toBe(
         'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
       );
+    }
   });
 
   it('[upgrade args] a missing value is a usage error', () => {

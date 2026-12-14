@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { API_RULES, formatFinding } from '../lint-api.ts';
 import { casing, checkCasing } from '../lint-api/casing.ts';
+import { readExceptions } from '../lint-api-casing-allow.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -12,6 +13,7 @@ import {
 } from './support/lint-api-casing.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
 const LIST = 'tools/scripts/lint-api-casing-allow.json';
@@ -161,5 +163,12 @@ describe('lint:api/casing allow list', () => {
   it('[CA-17] the rule is registered with the API check (valid)', () => {
     expect(API_RULES).toContain(casing);
     expect(casing.id).toBe('casing');
+  });
+
+  it('[CA-22] the repository allow list holds no DEFAULT_* entry (valid) [DL-356]', () => {
+    const defaults = valueOf(readExceptions(REPO_ROOT)).filter(({ name }) =>
+      name.startsWith('DEFAULT_'),
+    );
+    expect(defaults).toStrictEqual([]);
   });
 });
