@@ -26,7 +26,7 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
-- **Other vendor:** A reviewer runs on a model from another vendor than the author of the work it reviews. When none is available, use the fallback of section "Reviews and verdicts".
+- **Other vendor:** A reviewer runs on a model from another vendor than the author of the work it reviews. When none is available, `ai-sdlc/common-knowledge/claiming/what-you-may-work.md` sets the order of the allowed levels.
 - **GPT models:** `gpt-6-luna` with reasoning effort `high` is the only GPT model for any activity, subagents included (#1843). Never start or wake another GPT model.
 - **Two workers:** The test writer and the implementer of one issue are different workers.
 - **Combining roles:** One session may hold several roles only if none of them reviews work that another of them writes.
