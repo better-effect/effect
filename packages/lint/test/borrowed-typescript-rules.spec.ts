@@ -21,6 +21,7 @@ const FLAT_ID = '@typescript-eslint/consistent-type-imports';
 const NAMESPACE_ID = '@typescript-eslint/no-namespace';
 const FLOATING_ID = '@typescript-eslint/no-floating-promises';
 const MISUSED_ID = '@typescript-eslint/no-misused-promises';
+const NAMING_ID = '@typescript-eslint/naming-convention';
 const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
@@ -284,6 +285,10 @@ describe('DL-166 generated presets', () => {
         [FLOATING_ID]: FLOATING_VALUE,
         [MISUSED_ID]: 'error',
         ...TYPED_ERROR_RULES,
+        [NAMING_ID]: [
+          'error',
+          ...(borrowed.typed.find((rule) => rule.id === NAMING_ID)?.options ?? []),
+        ],
       });
     }
   });

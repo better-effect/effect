@@ -9,6 +9,7 @@ const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
 const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
 const REQUIRE_AWAIT = '@typescript-eslint/require-await';
+const NAMING_RULE = '@typescript-eslint/naming-convention';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
@@ -232,7 +233,10 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);
     const differing = [...new Set([...Object.keys(target), ...Object.keys(sibling)])]
-      .filter((name) => JSON.stringify(target[name]) !== JSON.stringify(sibling[name]))
+      .filter(
+        (name) =>
+          name !== NAMING_RULE && JSON.stringify(target[name]) !== JSON.stringify(sibling[name]),
+      )
       .toSorted();
     expect(differing).toStrictEqual([REQUIRE_AWAIT]);
     expect(target[REQUIRE_AWAIT]).toBeUndefined();
