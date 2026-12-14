@@ -110,7 +110,7 @@ export interface FixMessagePlugin {
 export interface FixMessageFinding {
   readonly id: typeof FIX_MESSAGE_MISSING;
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly message: string;
 }
 
@@ -123,12 +123,12 @@ function hasFixPart(text: unknown): boolean {
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
   const found: FixMessageFinding[] = [];
   for (const [rule, definition] of Object.entries(plugin.rules)) {
-    for (const [messageId, text] of Object.entries(definition.meta?.messages ?? {})) {
+    for (const [messageID, text] of Object.entries(definition.meta?.messages ?? {})) {
       if (hasFixPart(text)) continue;
       found.push({
         id: FIX_MESSAGE_MISSING,
         rule,
-        messageId,
+        messageID,
         message: typeof text === 'string' ? text : String(text),
       });
     }
