@@ -16,7 +16,7 @@
 - `verified`: `VERIFIED sha=<main sha> files=<n> command="<cmd>" findings=0`. For a delivered issue, add `delivered-by=#<PR>`.
 - `verdict-approved`: `VERDICT: APPROVED`, then the line `ROUND: <n>`.
 - `verdict-changes-requested`: `VERDICT: CHANGES_REQUESTED`, then the line `ROUND: <n>`.
-- `review-grant`: `REVIEW GRANT stage=<plan-review|red-review|code-review> head=<head sha, or plan-round=<r>> reviewer=<worker id> model=<model id> by=<person or worker id>`, then the body: why no reviewer of a better level can take the review.
+- `review-grant`: `REVIEW GRANT stage=<plan-review|red-review|code-review> head=<head sha, or plan-r<r> for a plan> reviewer=<worker id> model=<model id> by=<person or worker id>`, then the body: why no reviewer of a better level can take the review.
 - `finding-fix`: `[fix]`. A tag at the start of a finding.
 - `finding-decision`: `[decision]`. A tag at the start of a finding.
 - `finding-follow-up`: `[follow-up #<n>]`. A tag at the start of a finding.

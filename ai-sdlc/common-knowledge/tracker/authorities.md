@@ -4,11 +4,11 @@
 - Every other place that shows the fact is a copy. A copy helps you find or check the fact. It never holds the fact.
 - When the authority does not hold the fact, the fact is missing. A copy that holds it does not fill the gap.
 - A list of authorities that names two authorities or two writers for one fact is wrong. Do not choose one of them. Report the list as a process defect, and work by this file until a person fixes it.
-- When the authority and a copy disagree, the authority wins. Repair the copy from the authority.
+- When the authority and a copy disagree, the authority wins. Repair the copy from the authority. The stage label is the one exception: see the stage line below.
 
 The authority of each fact:
 
-- Stage: the stage record in the history of the item, `ai-sdlc/common-knowledge/tracker/stage-record.md`. The writer is the agent that posts the hand-off marker or the verdict. The stage label is a copy: a pick reads it, and the same agent moves it in the same step.
+- Stage: the stage record in the history of the item, `ai-sdlc/common-knowledge/tracker/stage-record.md`. The writer is the agent that posts the hand-off marker or the verdict. The stage label is a copy: a pick and a route read it, and the same agent moves it in the same step. Only the heal pass proposes a repair of the label from the record.
 - Ownership: the claim ref, together with the newest claim or released marker, as `ai-sdlc/common-knowledge/claiming/claiming-work.md` says. The writer is the agent that claims. The assignee of the issue is a copy.
 - Plan: the plan sections of the issue body, as the newest <fact>tracker.markers:plan-ready</fact> marker hands them off. The writer is the planner.
 - Code and tests: the commits of the work branch. The head sha is the `headRefOid` that <action>tracker:read-pr</action> prints. The writer is the author of the state. The `head=` field of a claim marker is a copy. The `sha=` field of a ready marker records which commit the author handed off: it is no copy of the current head.
