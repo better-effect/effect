@@ -162,6 +162,27 @@ describe('otel-report harness readers', () => {
     ]);
   });
 
+  it('[OTH-11] an OpenCode assistant message with no end is a model call in flight: the session waits for the model, and it is hung past the limit', () => {
+    const waiting = opencodeEvents(
+      [
+        userRow('ses_1', 9, BRIEF),
+        assistantRow('ses_1', 9, 8),
+        assistantRow('ses_1', 5, undefined),
+      ],
+      [toolRow('m1:0', 'read', 7, 'completed', { path: 'a.md' })],
+    );
+    const [session] = sessionsOf(waiting);
+    expect(session?.state).toEqual({ kind: 'model', since: at(5) });
+    expect(session?.verdict).toEqual({ kind: 'ok' });
+    expect(session?.brief).toContain('you are worker worker-8');
+    expect(session?.counts.modelCalls).toBe(1);
+    const hung = opencodeEvents(
+      [userRow('ses_1', 40, BRIEF), assistantRow('ses_1', 30, undefined)],
+      [],
+    );
+    expect(sessionsOf(hung)[0]?.verdict).toEqual({ kind: 'hung-model', age: 30 * MINUTE });
+  });
+
   it('[OTH-03] an OpenCode tool part with the status error is a finished call; a row with no session or no time gives no event', () => {
     const events = opencodeEvents(
       [userRow('', 5, BRIEF), { session: 'ses_1', type: 'user', created: null, text: BRIEF }, 'x'],
@@ -255,6 +276,32 @@ describe('otel-report harness readers', () => {
     expect(timeOfUpdate({ timestamp: 3 })).toBe(3000);
     expect(grokEvents([{ params: { update: {} } }], '')).toEqual([]);
     expect(grokEvents([{ timestamp: 3, params: { update: {} } }], 'f')[0]?.key.sessionID).toBe('f');
+  });
+
+  it('[OTH-12] a Grok tool call that is still open when its turn ends is closed at the end of the turn, so it is not hung', () => {
+    const events = grokEvents(
+      [
+        update(50, 'user_message_chunk', { content: { text: BRIEF } }),
+        update(49, 'tool_call', {
+          [CALL_KEY]: 'call-1',
+          rawInput: { command: 'sleep 600' },
+          _meta: toolMeta('run_terminal_command', 'execute'),
+        }),
+        update(48, 'turn_completed', { usage: { inputTokens: 1, outputTokens: 1 } }),
+      ],
+      'fallback',
+    );
+    expect(events.map((event) => [event.kind, event.id, event.status])).toEqual([
+      ['prompt', '', ''],
+      ['tool-start', 'call-1', ''],
+      ['tool-end', 'call-1', 'false'],
+      ['model-end', '', ''],
+      ['response', '', ''],
+    ]);
+    const [session] = sessionsOf(events);
+    expect(session?.state.kind).toBe('idle');
+    expect(session?.verdict).toEqual({ kind: 'ok' });
+    expect(session?.slow.tools).toBe(MINUTE);
   });
 
   it('[OTH-07] the Grok source reads the updates file of each session folder that changed in the window', () => {
