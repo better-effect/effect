@@ -28,7 +28,6 @@ Rules of the migrate-from-effect preset:
 - migrate-gen
 - migrate-imports
 - migrate-logging
-- migrate-option
 - migrate-pipe
 - migrate-promise-interop
 - migrate-resources

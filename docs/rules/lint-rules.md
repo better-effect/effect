@@ -291,29 +291,6 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
 
-## migrate-option
-
-Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
-
-- An Option type has a direct form as `T | undefined` when `T` excludes undefined, and as a some/none union when it may be undefined
-  - Fix: Write `T | undefined` when `T` excludes undefined, and the union `{ kind: "some"; value: T } | { kind: "none" }` when it may be undefined; see `#option`
-- Option.some and Option.none build a value that the new type expresses directly
-  - Fix: Write the bare value, such as `1`, when the type is plain, and the tagged object, such as `{ kind: "some" }`, when the type is a union; see `#option`
-- Option.isSome and Option.isNone test presence with a comparison on undefined, and with a read of `kind` on the union
-  - Fix: Compare with `undefined` when the type is plain, and read `kind` when the type is a union; see `#option`
-- Option.match takes two handlers that the new form expresses as a conditional
-  - Fix: Write the conditional on `undefined` when the type is plain, and on `kind` when the type is a union; see `#option`
-- Option.getOrElse with a plain fallback has a direct form
-  - Fix: Write `?? fallback` for a plain value that cannot be null, and a conditional on `undefined` for a nullable one; see `#option`
-- This use of Option has no automatic rewrite
-  - Fix: Rewrite this use by hand as a plain conditional on `undefined` and on `kind`; see `#option`
-- No representation of the new type can be picked from this use
-  - Fix: Give the value an explicit type such as `Option.Option<number>`, then rewrite it by hand; see `#option`
-- A truthiness test on an Option value changes its meaning: an empty string or 0 is a present value that is falsy
-  - Fix: Check presence with `Option.isSome` before the rewrite, and compare with `undefined` by hand; see `#option`
-- This rewrite needs the type of the Option value, and the rule runs without types here
-  - Fix: Run the rule with a typed project such as `tsconfig.json`, so that the type argument can be read; see `#option`
-
 ## migrate-pipe
 
 Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.

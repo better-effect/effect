@@ -88,7 +88,6 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
       deviations: ['DV-12', 'DV-13'],
       semantics: ['SP-08'],
     },
-    'migrate-option': { ...CORE, outcome: 'inferred', semantics: ['SP-07'] },
     'migrate-pipe': { ...CORE, deviations: ['DV-13'] },
     'migrate-combinators': CORE,
     'migrate-error-handling': {
