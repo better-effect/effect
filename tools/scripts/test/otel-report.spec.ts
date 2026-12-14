@@ -113,6 +113,7 @@ describe('otel-report', () => {
       limits: DEFAULT_LIMITS,
       slot: undefined,
       session: undefined,
+      all: false,
       json: false,
       ...more,
     };
@@ -364,6 +365,46 @@ describe('otel-report', () => {
     const json: unknown = JSON.parse(textOf(all.value, options({ json: true })));
     expect(json).toMatchObject({ now: NOW, sessions: [{ slot: 'worker-13' }] });
     expect(main(['--dir', directory, '--window', '240'], {}, NOW)).toBe(EXIT_PASS);
+  });
+
+  it('[OTR-16] a Codex session with one model call and no tool is a one-shot call, not a hung run', () => {
+    const sessions = sessionsOf([
+      line(CODEX, [
+        codex('c1', 40, 'codex.sse_event', {
+          'event.kind': 'response.completed',
+          input_token_count: '2',
+          output_token_count: '0',
+        }),
+        codex('c1', 40, 'codex.user_prompt', { prompt: 'Write a title.' }),
+      ]),
+    ]);
+    expect(sessions[0]?.state.kind).toBe('idle');
+    expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
+  });
+
+  it('[OTR-17] the table shows the newest session of each slot and each session that is not idle or not OK; --all shows every session', () => {
+    write([
+      line(CLAUDE, [
+        claude('older', 50, 'user_prompt', { prompt: BRIEF }),
+        claude('older', 49, 'assistant_response', {}),
+        claude('newer', 20, 'user_prompt', { prompt: BRIEF }),
+        claude('newer', 19, 'assistant_response', {}),
+        claude('probe', 18, 'mcp_server_connection', {}),
+        claude('busy', 2, 'user_prompt', { prompt: 'no brief' }),
+      ]),
+    ]);
+    const all = report(options(), NOW);
+    expect(all.kind).toBe('ok');
+    if (all.kind !== 'ok') return;
+    const shown = textOf(all.value, options());
+    expect(shown).toContain('newer');
+    expect(shown).toContain('busy');
+    expect(shown).not.toContain('older');
+    expect(shown).not.toContain('probe');
+    expect(shown).toContain('2 more idle sessions (--all)');
+    const every = textOf(all.value, options({ all: true }));
+    expect(every).toContain('older');
+    expect(every).toContain('probe');
   });
 
   it('[OTR-15] finds each process file once in a text', () => {
