@@ -232,4 +232,5 @@ export const RENAMES: readonly (readonly [string, string])[] = [
   ['no-signal-swallow', 'no-swallowed-abort'],
   ['no-empty', 'no-empty-catch'],
   ['bound-hard-deadlines', 'require-abandon-after'],
+  ['check-signal-in-loops', 'loop-checks-signal'],
 ];
