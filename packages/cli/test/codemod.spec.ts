@@ -133,7 +133,9 @@ describe('codemod', () => {
       expect(await listDir(dir, 'src')).toStrictEqual(['a.ts', 'b.ts']);
       expect(result.changedFiles).toStrictEqual(['src/a.ts']);
       expect(result.errors.map((e) => e.file)).toStrictEqual(['src/b.ts']);
-      expect(result.errors[0]?.message).toContain('disk full');
+      expect(result.errors[0]?.message).toMatch(
+        /^disk full: .*src\/b\.ts\.be-tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -186,7 +188,7 @@ describe('codemod', () => {
       expect(result.residual).toStrictEqual([
         draftWith({
           rule: 'migrate-imports',
-          messageId: 'fallbackModule',
+          messageID: 'fallbackModule',
           file: 'src/a.ts',
           line: 1,
           column: 10,
@@ -236,7 +238,7 @@ describe('codemod', () => {
       const applied = result.applied ?? [];
       const read = applied.find(
         (draft) =>
-          draft.rule === 'migrate-cache' && draft.messageId === 'autoMemo' && draft.line === 5,
+          draft.rule === 'migrate-cache' && draft.messageID === 'autoMemo' && draft.line === 5,
       );
       expect(read).toStrictEqual(draftWith({ file: 'src/m.ts', key: 'Cache.makeWith' }));
       expect(
