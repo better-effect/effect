@@ -1,3 +1,5 @@
+import { notImplemented } from '@better-effect/kernel';
+
 export const WORK_STATES: readonly string[] = Object.freeze([
   'plan',
   'plan-review',
@@ -154,9 +156,7 @@ interface Marker {
   readonly round: number | undefined;
 }
 
-export function isConflicted(mergeState: string): boolean {
-  return mergeState.trim() === MERGE_CONFLICT_STATE;
-}
+export const isConflicted: (mergeState: string) => boolean = notImplemented;
 
 function conflictFirst(listed: readonly Candidate[], details: Details): readonly Candidate[] {
   const conflicted = details.conflicted;

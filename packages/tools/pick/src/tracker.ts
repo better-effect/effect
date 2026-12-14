@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { err, notImplemented, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
@@ -7,7 +7,6 @@ import { gh, PickError, readAuthToken, tokenOf } from './airlocks/gh.ts';
 import { cacheFolder, fileStore } from './airlocks/store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
-import { isConflicted } from './model.ts';
 import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
 import type { Sources } from './pick.ts';
 
@@ -208,17 +207,8 @@ export function trackerDetails(
       ...commentsOf(issue, fresh),
       ...(pull === undefined ? [] : commentsOf(pull, fresh)),
     ],
-    conflicted: (pull) => {
-      const found = cache.remember(
-        `${repository}/merge-state-${String(pull.number)}-${pull.headSha}`,
-        BOARD_MAX_AGE,
-        () =>
-          gh(
-            ['api', `repos/${repository}/pulls/${String(pull.number)}`, '--jq', MERGE_STATE_FIELD],
-            token,
-          ),
-      );
-      return found.kind === 'ok' && isConflicted(found.value);
+    conflicted: () => {
+      return notImplemented();
     },
     checksDone: (sha) =>
       cache.remember(`${repository}/checks-done-${sha}`, undefined, () => {
