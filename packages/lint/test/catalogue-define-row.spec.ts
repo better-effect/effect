@@ -134,7 +134,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     const root = makeRoot({ 'alpha-rule': rowSource('alpha-rule') });
     const text = await generateCatalogue({ root, ruleFolders: ['alpha-rule'] });
     expect(text).toMatch(/import \{ deepFreeze \} from '\.\/internal-settings\.ts'/);
-    expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\.\/catalogue\.ts'/);
+    expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\/row-types\.ts'/);
     expect(text).toMatch(
       /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*Object\.freeze\(deepFreeze<readonly CatalogueRow\[\]>\(\[/,
     );
