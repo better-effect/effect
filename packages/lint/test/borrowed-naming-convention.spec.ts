@@ -151,13 +151,21 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(settings.filter((setting) => setting.gate === 'changed')).toHaveLength(0);
   });
 
-  it('[NCB-4] the root ESLint blocks carry the rule once under its ESLint spelling at error with the options; the changed ESLint blocks and the oxlint root blocks carry no entry for it', () => {
+  it('[NCB-4] the root ESLint blocks carry the rule in two blocks under its ESLint spelling, at error with the options on the TypeScript files and at off on the debt files; the changed ESLint blocks and the oxlint root blocks carry no entry for it', () => {
     const root = gateBlocks('eslint', 'root', []);
     const named = root.filter((block) => Object.keys(block.rules).includes(RULE_ID));
-    expect(named).toHaveLength(1);
-    expect(named[0]?.files).toEqual(TYPESCRIPT_FILES);
-    expect(named[0]?.rules[RULE_ID]).toEqual(['error', ...NAMING_OPTIONS]);
-    expect(ruleNamesOf(root).filter((name) => name.endsWith('naming-convention'))).toHaveLength(1);
+    expect(named).toHaveLength(2);
+    const errorBlock = named.find((block) => block.rules[RULE_ID] !== 'off');
+    const offBlock = named.find((block) => block.rules[RULE_ID] === 'off');
+    const offSetting = (rowOf(ROW_ID)?.internal ?? []).find(
+      (setting) => setting.gate === 'root' && setting.level === 'off',
+    );
+    expect(errorBlock?.files).toEqual(TYPESCRIPT_FILES);
+    expect(errorBlock?.rules[RULE_ID]).toEqual(['error', ...NAMING_OPTIONS]);
+    expect(offSetting?.files?.length).toBeGreaterThan(0);
+    expect(offBlock?.files).toEqual(offSetting?.files);
+    expect(offBlock?.rules[RULE_ID]).toBe('off');
+    expect(ruleNamesOf(root).filter((name) => name.endsWith('naming-convention'))).toHaveLength(2);
     expect(
       ruleNamesOf(gateBlocks('eslint', 'changed', [])).filter((name) =>
         name.endsWith('naming-convention'),
