@@ -38,6 +38,13 @@ export { casing, checkCasing } from './lint-api/casing.ts';
 export { factoryNaming } from './lint-api/factory-naming.ts';
 export { mirroredDeclarations, mirrorsTag } from './lint-api/mirrors-tag.ts';
 export type { MirroredDeclaration } from './lint-api/mirrors-tag.ts';
+export {
+  DATE_OBJECT_MESSAGE,
+  NO_DATE_OBJECT_RULE,
+  UNRESOLVED_TYPE_MESSAGE,
+  noDateObject,
+  publicTypePositions,
+} from './lint-api/no-date-object.ts';
 export { noNegativeOption, optionMembers } from './lint-api/no-negative-option.ts';
 export { signalInOptions } from './lint-api/signal-in-options.ts';
 export { publicCallables, syncTwinNaming } from './lint-api/sync-twin-naming.ts';

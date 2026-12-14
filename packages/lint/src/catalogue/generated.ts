@@ -1,5 +1,8 @@
 import type { CatalogueRow } from '../catalogue.ts';
 import { ALL_ROWS as LEGACY_ROWS } from './rows.ts';
 import { deepFreeze } from './internal-settings.ts';
+import { row as noConflictingDepNamesRow } from '../rules/no-conflicting-dep-names/row.ts';
+import { row as noMixedBreakersRow } from '../rules/no-mixed-breakers/row.ts';
+import { row as noMixedRateLimitersRow } from '../rules/no-mixed-rate-limiters/row.ts';
 
-export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS]));
+export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze(deepFreeze<readonly CatalogueRow[]>([...LEGACY_ROWS, noConflictingDepNamesRow, noMixedBreakersRow, noMixedRateLimitersRow]));

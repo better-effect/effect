@@ -48,7 +48,7 @@ const REMOVED_IMPORTS = lines(
 const NAMESPACE_CALL = lines(
   "import * as core from '@better-effect/core';",
   'export const keep = core.run;',
-  'export const old = (task: Parameters<typeof core.run>[0]) => core.runOrThrow(task);',
+  'export const old = (task: Parameters<typeof core.run>[0]): unknown => core.runOrThrow(task);',
 );
 
 const REMOVED_PACKAGES = lines(
@@ -148,12 +148,15 @@ describe('check removed exports', () => {
       const result = await checked({ 'src/old.ts': REMOVED_IMPORTS });
       const found = removed(result.findings);
       expect(placesOf(found)).toStrictEqual(['src/old.ts:1', 'src/old.ts:2', 'src/old.ts:3']);
-      expect(found[0]?.message).toContain('runOrThrow');
-      expect(found[0]?.message).toContain('unwrap(await run(');
-      expect(found[1]?.message).toContain('deferred');
-      expect(found[1]?.message).toMatch(/promise/i);
-      expect(found[2]?.message).toContain('fromPromise');
-      expect(found[2]?.message).toContain('airlock');
+      expect(found[0]?.message).toBe(
+        '`runOrThrow` was removed. Write `unwrap(await run(op))` instead.',
+      );
+      expect(found[1]?.message).toBe(
+        '`deferred` was removed. Use a plain promise instead (`Promise.withResolvers()`).',
+      );
+      expect(found[2]?.message).toBe(
+        '`fromPromise` was removed. Wrap the promise call in an airlock instead.',
+      );
       expect(result.clean).toBe(false);
       expect(result.exitCode).toBe(1);
     },
@@ -184,7 +187,9 @@ describe('check removed exports', () => {
       const result = await checked({ 'src/space.ts': NAMESPACE_CALL });
       const found = removed(result.findings);
       expect(placesOf(found)).toStrictEqual(['src/space.ts:3']);
-      expect(found[0]?.message).toContain('runOrThrow');
+      expect(found[0]?.message).toBe(
+        '`runOrThrow` was removed. Write `unwrap(await run(op))` instead.',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -195,8 +200,12 @@ describe('check removed exports', () => {
       const result = await checked({ 'src/gone.ts': REMOVED_PACKAGES });
       const found = removed(result.findings);
       expect(placesOf(found)).toStrictEqual(['src/gone.ts:1', 'src/gone.ts:2']);
-      expect(found[0]?.message).toContain('@better-effect/codemod');
-      expect(found[1]?.message).toContain('@better-effect/adapter-hono');
+      expect(found[0]?.message).toBe(
+        '`@better-effect/codemod` was removed. Delete the import and use the replacement named in the migration guide.',
+      );
+      expect(found[1]?.message).toBe(
+        '`@better-effect/adapter-hono` was removed. Delete the import and use the replacement named in the migration guide.',
+      );
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

@@ -10,8 +10,8 @@
 <do>
 
 - List your candidates in every state.
-- Before claiming a candidate, read its newest claim or released marker. Skip it when another worker still holds a live claim, even when the pick tool listed it.
-- Before taking a review, check the vendor of the author of the current artifact; an earlier round by you does not make a later round yours.
+- Before claiming a candidate, read its stage label and its newest claim or released marker. The pick tool runs for minutes, so its line can be old. Skip the line when the label is not the state that the line names, or when another worker still holds a live claim, even when the pick tool listed it.
+- Before taking a line, read every marker and verdict of the item on all pages, and check that you may work it. A plan review of #3165 took round 7 after it wrote rounds 1 and 4 (14 Dec).
 - Take the first line that you can claim.
 
 </do>
@@ -36,5 +36,6 @@
 
 - `ai-sdlc/common-knowledge/claiming/list-candidates.md`
 - `ai-sdlc/common-knowledge/claiming/finish-before-start.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 
 </knowledge>

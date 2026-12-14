@@ -3,16 +3,16 @@
 <when>
 
 - The change is pushed. Or an adopted PR already does what the plan says.
-- All spec cases pass. No stub is left. The preflight passes.
-- No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Every finding has an answer.
+- All spec cases pass. No stub is left. The preflight passes on the head that you hand off. When you pushed nothing in this round, for example because the head is a merge of main that the tracker made, or the findings needed no commit, run the full preflight on that head before the marker. A few gates that you chose are not the preflight (#833, 13 Dec).
+- No frozen path differs from the frozen commit. The PR is within <fact>limits:pr-size</fact>. Every critical finding has an answer. A non-critical finding marked `[follow-up #<n>]` in the verdict needs none: its follow-up issue holds it (`ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`).
 
 </when>
 
 <do>
 
 - Post the <fact>tracker.markers:implementation-ready</fact> marker.
+- Release the claim before the label swap, with the reason `handoff`. Remove the worktree. A reviewer can claim a few seconds after the swap. A released marker after its claim reads as the end of its claim.
 - Move the issue to code review (<fact>tracker.labels:swap</fact>).
-- Release the claim. Remove the worktree.
 
 </do>
 

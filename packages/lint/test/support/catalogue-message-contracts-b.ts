@@ -196,7 +196,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
-  'require-abandon-after': {
+  'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
       'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
@@ -289,6 +289,18 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     transientUndeclared: [
       '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+    ],
+  },
+  'no-mixed-breakers': {
+    mixedBreakers: [
+      'This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules',
+      'remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker',
+    ],
+  },
+  'no-mixed-rate-limiters': {
+    mixedRateLimiters: [
+      'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
+      'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
     ],
   },
 };

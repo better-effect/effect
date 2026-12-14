@@ -7,7 +7,7 @@ import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { kernelBoundaryRule } from './kernel-boundary.ts';
-import { loopChecksSignalRule } from './loop-checks-signal.ts';
+import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
 import { maxWrapperDepthRule } from './max-wrapper-depth.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
@@ -51,6 +51,8 @@ import { noLeakedSecretRule } from './no-leaked-secret.ts';
 import { noLeakyFailureBodyRule } from './no-leaky-failure-body.ts';
 import { noMagicOptionValuesRule } from './no-magic-option-values.ts';
 import { noManualReleaseRule } from './no-manual-release.ts';
+import { noMixedBreakersRule } from './no-mixed-breakers.ts';
+import { noMixedRateLimitersRule } from './no-mixed-rate-limiters.ts';
 import { noNestedRunRule } from './no-nested-run.ts';
 import { noNonexhaustiveSwitchRule } from './no-nonexhaustive-switch.ts';
 import { noOrphanPromiseRule } from './no-orphan-promise.ts';
@@ -86,8 +88,8 @@ import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
-import { requireAbandonAfterRule } from './require-abandon-after.ts';
-import { requireUsingRule } from './require-using.ts';
+import { boundHardDeadlinesRule } from './bound-hard-deadlines.ts';
+import { noUndisposedHandleRule } from './no-undisposed-handle.ts';
 import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
@@ -100,7 +102,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
   'kernel-boundary': kernelBoundaryRule,
-  'loop-checks-signal': loopChecksSignalRule,
+  'check-signal-in-loops': checkSignalInLoopsRule,
   'max-wrapper-depth': maxWrapperDepthRule,
   'migrate-cache': migrateCacheRule,
   'migrate-combinators': migrateCombinatorsRule,
@@ -144,6 +146,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-leaky-failure-body': noLeakyFailureBodyRule,
   'no-magic-option-values': noMagicOptionValuesRule,
   'no-manual-release': noManualReleaseRule,
+  'no-mixed-breakers': noMixedBreakersRule,
+  'no-mixed-rate-limiters': noMixedRateLimitersRule,
   'no-nested-run': noNestedRunRule,
   'no-nonexhaustive-switch': noNonexhaustiveSwitchRule,
   'no-orphan-promise': noOrphanPromiseRule,
@@ -179,8 +183,8 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
-  'require-abandon-after': requireAbandonAfterRule,
-  'require-using': requireUsingRule,
+  'bound-hard-deadlines': boundHardDeadlinesRule,
+  'no-undisposed-handle': noUndisposedHandleRule,
   'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,

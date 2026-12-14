@@ -1,6 +1,7 @@
 # The sections of a plan
 
-- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>. Write the line as `Base: <sha>`, or `**Base:** <sha>`: the sha comes right after the colon. The plan-base check reads only this form. `Base: origin/main <sha>` gives "no Base line".
+- The plan is the body of the issue. It holds the sections below and the 5W1H block of each file. A `PLAN READY` marker only sums up its round. A code review on #1851 searched for the approved plan (14 Dec).
+- Base: the `origin/main` sha that the plan was measured on, from <action>vcs:read-main-sha</action>. Write the line as `Base: <sha>`, or `**Base:** <sha>`: the sha comes right after the colon. The plan-base check reads only this form. `Base: origin/main <sha>` gives "no Base line". The line starts the line of the body, or follows a list dash. A `>` quote before it, or other words before `Base:`, also give "no Base line".
 - Acceptance criteria: Given, When, Then. One spec case can test each one.
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.

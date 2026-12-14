@@ -76,7 +76,7 @@ const valid: ValidCase[] = [
     '  await work(read)',
     '})',
   ]),
-  valid1('a handle bound with const is left to require-using', [
+  valid1('a handle bound with const is left to no-undisposed-handle', [
     'let saved',
     'op()(async ({ use }) => {',
     '  const conn = await use(resource(openConn, closeConn))',

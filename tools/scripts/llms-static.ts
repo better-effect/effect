@@ -4,16 +4,16 @@ import type { ApiEntry } from '@better-effect/tools-lint-api';
 import { isArray } from '@better-effect/kernel/guards';
 import { WRITE_TRAPS } from './llms-model.ts';
 import type { ExportKind, ManifestEntry, ManifestExport } from './llms-model.ts';
-type JsonValue =
+type JSONValue =
   | null
   | boolean
   | number
   | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+  | readonly JSONValue[]
+  | { readonly [key: string]: JSONValue };
 
 const NOT_STATIC: unique symbol = Symbol('not static');
-type Static = JsonValue | typeof NOT_STATIC;
+type Static = JSONValue | typeof NOT_STATIC;
 
 export interface Context {
   readonly program: ts.Program;
@@ -26,12 +26,12 @@ export function compareText(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
-// oxlint-disable-next-line local/no-guard-copy -- narrows a JsonValue to a JSON object type
-function isJsonObject(value: JsonValue): value is Readonly<Record<string, JsonValue>> {
+// oxlint-disable-next-line local/no-guard-copy -- narrows a JSONValue to a JSON object type
+function isJSONObject(value: JSONValue): value is Readonly<Record<string, JSONValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonArray(value: JsonValue): value is readonly JsonValue[] {
+function isJSONArray(value: JSONValue): value is readonly JSONValue[] {
   return isArray(value);
 }
 
@@ -93,13 +93,13 @@ function readLiteral(node: ts.Expression): Static {
 }
 
 function readElements(context: Context, elements: readonly ts.Expression[]): Static {
-  const items: JsonValue[] = [];
+  const items: JSONValue[] = [];
   for (const element of elements) {
     const spread = ts.isSpreadElement(element);
     const value = readStatic(context, spread ? element.expression : element);
     if (value === NOT_STATIC) return NOT_STATIC;
     if (!spread) items.push(value);
-    else if (isJsonArray(value)) items.push(...value);
+    else if (isJSONArray(value)) items.push(...value);
     else return NOT_STATIC;
   }
   return items;
@@ -122,7 +122,7 @@ function readMember(context: Context, member: ts.ObjectLiteralElementLike): Stat
 }
 
 function readObject(context: Context, node: ts.ObjectLiteralExpression): Static {
-  const entries: [string, JsonValue][] = [];
+  const entries: [string, JSONValue][] = [];
   for (const member of node.properties) {
     const key = ts.isSpreadAssignment(member) ? undefined : propertyName(member.name);
     const value = key === undefined ? NOT_STATIC : readMember(context, member);
@@ -147,7 +147,7 @@ function readDeclaration(context: Context, symbol: ts.Symbol | undefined): Stati
 
 function readProperty(context: Context, node: ts.PropertyAccessExpression): Static {
   const owner = readStatic(context, node.expression);
-  if (owner === NOT_STATIC || !isJsonObject(owner)) return NOT_STATIC;
+  if (owner === NOT_STATIC || !isJSONObject(owner)) return NOT_STATIC;
   const found = Object.entries(owner).find(([key]) => key === node.name.text);
   return found === undefined ? NOT_STATIC : found[1];
 }

@@ -28,13 +28,13 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
   return parsed;
 }
 
 function tagsOf(root: string): readonly string[] {
-  const project = readJson(`${root}/project.json`);
+  const project = readJSON(`${root}/project.json`);
   const tags = isRecord(project) ? project['tags'] : undefined;
   return Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === 'string') : [];
 }
@@ -55,7 +55,7 @@ function loadProjects(): ReadonlyMap<string, ProjectNode> {
 }
 
 const PROJECTS = loadProjects();
-const RULES = valueOf(parseRules(readJson('tools/scripts/boundaries.json')));
+const RULES = valueOf(parseRules(readJSON('tools/scripts/boundaries.json')));
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
   const graph: WorkspaceGraph = {

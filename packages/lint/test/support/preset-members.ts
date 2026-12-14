@@ -5,7 +5,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
   'forward-signal',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'max-wrapper-depth',
   'name-your-ops',
   'no-ambient-clock',
@@ -27,6 +27,8 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-instant-network-retry',
   'no-leaked-secret',
   'no-manual-release',
+  'no-mixed-breakers',
+  'no-mixed-rate-limiters',
   'no-nested-run',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
@@ -53,15 +55,15 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unmapped-failure',
   'no-unused-deps',
   'no-use-in-stream-callback',
-  'require-abandon-after',
-  'require-using',
+  'bound-hard-deadlines',
+  'no-undisposed-handle',
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',
@@ -83,6 +85,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
@@ -134,7 +137,14 @@ export const TYPES_ROWS: readonly string[] = [
   'no-untyped-failure',
 ];
 
-export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
+export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-undeclared-use',
+  'no-unmapped-failure',
+];
+
+export const BACKLOG_IDS: readonly string[] = [];
 
 export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();

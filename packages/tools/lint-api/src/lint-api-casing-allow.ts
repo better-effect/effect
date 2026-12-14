@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFile } from './airlocks/casing-allow-io.ts';
+import { readJSONFile } from './airlocks/casing-allow-io.ts';
 import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
@@ -66,7 +66,7 @@ function appendEntry(
 export function readExceptions(root: string): Result<readonly CasingException[], CasingAllowError> {
   const file = path.join(root, CASING_ALLOW_FILE);
   if (!existsSync(file)) return ok([]);
-  const list = readJsonFile(file);
+  const list = readJSONFile(file);
   if (list.kind !== 'ok') return list;
   if (!Array.isArray(list.value)) {
     return err(new CasingAllowError({ message: `${CASING_ALLOW_FILE} holds no array` }));

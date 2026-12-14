@@ -23,6 +23,7 @@ const TYPE_FLAGS = ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFl
 const MEMBERED_VALUE_FLAGS =
   ts.SymbolFlags.Class | ts.SymbolFlags.Variable | ts.SymbolFlags.Function;
 const LITERAL_FLAGS = ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral;
+const DEFAULTS_NAME = /^DEFAULT_[A-Z0-9]+(?:_[A-Z0-9]+)*$/u;
 
 interface Reader {
   readonly root: string;
@@ -70,7 +71,7 @@ function isConstant(declaration: ts.Declaration | undefined): boolean {
   return (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0;
 }
 
-function exportCasing(checker: ts.TypeChecker, target: ts.Symbol): Casing {
+function exportCasing(checker: ts.TypeChecker, target: ts.Symbol, name: string): Casing {
   if ((target.flags & TYPE_FLAGS) !== 0) {
     return { style: 'pascal', constant: false, constructible: false };
   }
@@ -78,9 +79,10 @@ function exportCasing(checker: ts.TypeChecker, target: ts.Symbol): Casing {
     return { style: 'camel', constant: false, constructible: false };
   }
   const type = typeOf(checker, target);
+  const isFunctionValue = type.getCallSignatures().length > 0;
   return {
     style: 'camel',
-    constant: isConstant(target.valueDeclaration) && type.getCallSignatures().length === 0,
+    constant: isConstant(target.valueDeclaration) && (!isFunctionValue || DEFAULTS_NAME.test(name)),
     constructible: type.getConstructSignatures().length > 0,
   };
 }
@@ -119,7 +121,7 @@ function exportName(
   if (declaration === undefined) return [];
   const alias = renamed ? introducingAlias(reader.checker, exported) : undefined;
   const { name } = exported;
-  const casing = exportCasing(reader.checker, target);
+  const casing = exportCasing(reader.checker, target, name);
   const named = { ...binding, name, written: name, casing };
   return [listedAt(reader, declaration, alias ?? declaration, named)];
 }

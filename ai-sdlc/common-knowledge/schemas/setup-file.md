@@ -10,3 +10,4 @@
 - No task, route, responsibility or knowledge file names a product or a model. Only a setup file does.
 - When the team changes a tool or a model, only setup files change.
 - A setup file names no other process file.
+- A workaround for a fault of a tool is in the command of its action or in the tool. No other process file holds shell guidance: `ai-sdlc/common-knowledge/healing/rule-changes.md`.

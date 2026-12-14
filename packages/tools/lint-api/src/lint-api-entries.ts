@@ -4,7 +4,7 @@ import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { compareText } from './lint-api-order.ts';
 import { failed, isRecord, METADATA_EXPORT, SOURCE_CONDITION } from './lint-api-model.ts';
-import type { ApiCheckError, ApiEntry, Json } from './lint-api-model.ts';
+import type { ApiCheckError, ApiEntry, JSONRecord } from './lint-api-model.ts';
 import { relativeFile } from './lint-api-symbols.ts';
 
 type EntryScope = 'published' | 'all';
@@ -25,13 +25,13 @@ function packageFolders(root: string): readonly string[] {
     .filter((folder) => existsSync(path.join(folder, 'package.json')));
 }
 
-function shippedMap(manifest: Json): Json {
+function shippedMap(manifest: JSONRecord): JSONRecord {
   const publish = manifest['publishConfig'];
   const map = (isRecord(publish) ? publish['exports'] : undefined) ?? manifest['exports'];
   return isRecord(map) ? map : {};
 }
 
-function sourceOf(manifest: Json, subpath: string): string | undefined {
+function sourceOf(manifest: JSONRecord, subpath: string): string | undefined {
   const workspace = manifest['exports'];
   const target = isRecord(workspace) ? workspace[subpath] : undefined;
   const source = isRecord(target) ? target[SOURCE_CONDITION] : undefined;
@@ -45,7 +45,7 @@ export function subjectOf(root: string, folder: string, subpath: string): string
 function toEntry(
   root: string,
   folder: string,
-  manifest: Json,
+  manifest: JSONRecord,
   subpath: string,
 ): Result<ApiEntry, ApiCheckError> {
   const subject = subjectOf(root, folder, subpath);

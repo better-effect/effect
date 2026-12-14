@@ -10,11 +10,23 @@ export const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 
 export const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 
-export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
+export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3', 'L3'];
 
 export const STATUSES: readonly string[] = ['built', 'backlog'];
 
-export const PRESETS: readonly string[] = ['recommended', 'strict', 'migrate-from-effect', 'typed'];
+export const PRESETS: readonly string[] = [
+  'recommended',
+  'recommended-type-checked',
+  'strict',
+  'strict-type-checked',
+  'migrate-from-effect',
+  'adopt',
+];
+
+export const TYPE_CHECKED_TIERS: readonly string[] = [
+  'recommended-type-checked',
+  'strict-type-checked',
+];
 
 export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
@@ -80,7 +92,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-signal-swallow',
   'no-promise-all-in-op',
   'no-ambient-clock',
-  'require-using',
+  'no-undisposed-handle',
   'no-suspicious-duration',
   'no-escaping-lease-value',
   'no-unannotated-factory',
@@ -99,11 +111,11 @@ export const PLAN_IDS: readonly string[] = [
   'no-leaky-failure-body',
   'no-ambient-deps',
   'no-orphan-promise',
-  'require-abandon-after',
+  'bound-hard-deadlines',
   'no-manual-release',
   'no-floating-spawn',
   'no-detached-work',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-empty',
   'no-catch-all-in-op',
   'no-shared-op-state',
@@ -181,6 +193,8 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-magic-option-values': 'lint-and-tooling-plan §3.2 #65',
   'no-weakmap-side-table': 'D1 DL-226',
   'transient-flag': 'D1 DL-169',
+  'no-mixed-breakers': 'lint-and-tooling-plan §3.2d #62',
+  'no-mixed-rate-limiters': 'lint-and-tooling-plan §3.2d #63',
 };
 
 export function textsOf(id: string): readonly string[] {
@@ -212,14 +226,22 @@ export type MessageTable = Readonly<
 
 export const registeredNames: readonly string[] = Object.keys(rules);
 
-export const PRESET_NAMES: readonly PresetName[] = [
+export const PRESET_NAMES: readonly string[] = [
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ];
 
+const PRESET_NAME_SET: ReadonlySet<string> = new Set(PRESET_NAMES);
+
+function isCataloguePreset(value: string): value is PresetName {
+  return PRESET_NAME_SET.has(value);
+}
+
 export function membersOf(preset: string): readonly string[] {
-  const name = PRESET_NAMES.find((candidate) => candidate === preset);
-  return name === undefined ? [] : presetMembers(name);
+  if (!isCataloguePreset(preset)) return [];
+  return presetMembers(preset);
 }
