@@ -3,6 +3,7 @@ import { Linter } from 'eslint';
 import { runRuleCases } from './harness.ts';
 import type { InvalidCase, ValidCase } from './harness.ts';
 import { reportAt, reportWithSuggestions } from './support/cases.ts';
+import type { ExpectedReport } from './support/cases.ts';
 import { configs } from '../src/presets.ts';
 import { maxWrapperDepthRule } from '../src/rules/max-wrapper-depth.ts';
 import { noNameClassMismatchRule } from '../src/rules/no-name-class-mismatch.ts';
@@ -43,6 +44,21 @@ const multipleCatchValid: ValidCase[] = [
   },
 ];
 
+const threeNestedRecover: ExpectedReport = {
+  ...reportAt('wrapperTooDeep', 3, 18, { depth: 3, max: 2 }),
+  suggestions: [
+    {
+      messageId: 'extractInner',
+      output: lines(
+        "import { recover } from '@better-effect/core';",
+        'declare const job: () => Promise<number>;',
+        'const rInner = recover(job, { A: () => 1 });',
+        'export const r = recover(recover(rInner, { B: () => 2 }), { C: () => 3 });',
+      ),
+    },
+  ],
+};
+
 const multipleCatchInvalid: InvalidCase[] = [
   {
     name: '[ETS-02] [regression] multipleCatchTag, invalid: three nested recover calls are reported',
@@ -51,22 +67,7 @@ const multipleCatchInvalid: InvalidCase[] = [
       'declare const job: () => Promise<number>;',
       'export const r = recover(recover(recover(job, { A: () => 1 }), { B: () => 2 }), { C: () => 3 });',
     ),
-    errors: [
-      {
-        ...reportAt('wrapperTooDeep', 3, 18, { depth: 3, max: 2 }),
-        suggestions: [
-          {
-            messageId: 'extractInner',
-            output: lines(
-              "import { recover } from '@better-effect/core';",
-              'declare const job: () => Promise<number>;',
-              'const rInner = recover(job, { A: () => 1 });',
-              'export const r = recover(recover(rInner, { B: () => 2 }), { C: () => 3 });',
-            ),
-          },
-        ],
-      },
-    ],
+    errors: [threeNestedRecover],
   },
 ];
 
