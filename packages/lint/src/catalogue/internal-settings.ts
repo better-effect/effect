@@ -46,3 +46,18 @@ export const RUNTIME_SOURCES_ONLY: readonly InternalSetting[] = Object.freeze([
   ...SOURCES_ONLY,
   OFF_IN_TOOLING,
 ]);
+
+export function asRoot(settings: readonly InternalSetting[]): readonly InternalSetting[] {
+  return Object.freeze(settings.map((setting) => Object.freeze({ ...setting, gate: 'root' })));
+}
+
+export function bothGates(settings: readonly InternalSetting[]): readonly InternalSetting[] {
+  return Object.freeze([...settings, ...asRoot([CHANGED_ON, ...settings])]);
+}
+
+export const ROOT_ERROR: InternalSetting = Object.freeze({ gate: 'root', level: 'error' });
+export const ROOT_WARN: InternalSetting = Object.freeze({ gate: 'root', level: 'warn' });
+
+export function rootOffForRepo(reason: string): InternalSetting {
+  return Object.freeze({ gate: 'root', level: 'off', reason });
+}
