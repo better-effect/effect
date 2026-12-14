@@ -14,6 +14,28 @@ export const REVIEW_STATES: readonly string[] = Object.freeze([
   'merge',
 ]);
 export const AUTHOR_STATES: readonly string[] = Object.freeze(['plan', 'red', 'green']);
+export const STAGE_ORDER: readonly string[] = Object.freeze([
+  'merge',
+  'code-review',
+  'green',
+  'red-review',
+  'red',
+  'plan-review',
+  'plan',
+]);
+export const URGENT_PRIORITIES: readonly string[] = Object.freeze([
+  'priority:hotfix',
+  'priority:P0',
+]);
+export const PLAN_REVIEW_LIMIT = 15;
+export const CODE_QUEUE_LIMIT = 10;
+const STAGES_AFTER_PLAN: readonly string[] = Object.freeze(['plan-review']);
+const STAGES_AFTER_RED: readonly string[] = Object.freeze([
+  'red-review',
+  'green',
+  'code-review',
+  'merge',
+]);
 export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
@@ -111,6 +133,7 @@ export interface Candidate {
   readonly priority: string;
   readonly pull: PullRequest | undefined;
   readonly dependents: number;
+  readonly held: boolean;
 }
 
 export interface Pick {
@@ -183,29 +206,55 @@ function takes(issue: Issue, state: string | undefined, worker: Worker): state i
   );
 }
 
+function counts(issue: Issue): boolean {
+  return (
+    !issue.labels.includes(WAIT_LABEL) && !issue.labels.some((name) => SKIPPED_KINDS.includes(name))
+  );
+}
+
+function waitingIn(board: Board, states: readonly string[]): number {
+  return board.issues.filter((issue) => counts(issue) && states.includes(stateOf(issue) ?? ''))
+    .length;
+}
+
+function heldStates(board: Board): readonly string[] {
+  const held: string[] = [];
+  if (waitingIn(board, STAGES_AFTER_PLAN) >= PLAN_REVIEW_LIMIT) held.push('plan');
+  if (waitingIn(board, STAGES_AFTER_RED) >= CODE_QUEUE_LIMIT) held.push('red');
+  return held;
+}
+
 export function candidates(board: Board, worker: Worker): readonly Candidate[] {
   const pulls = pullsByIssue(board);
+  const full = heldStates(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);
     if (!takes(issue, state, worker)) continue;
     if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
+    const priority = priorityOf(issue);
+    const pull = pulls.get(issue.number);
     found.push({
       issue,
       state,
-      priority: priorityOf(issue),
-      pull: pulls.get(issue.number),
+      priority,
+      pull,
       dependents: issue.blocking,
+      held: pull === undefined && full.includes(state) && !URGENT_PRIORITIES.includes(priority),
     });
   }
   return found.toSorted(byPickOrder);
 }
 
 export function byPickOrder(left: Candidate, right: Candidate): number {
-  const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
-  if (priority !== 0) return priority;
   const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
   if (withPull !== 0) return withPull;
+  const held = Number(left.held) - Number(right.held);
+  if (held !== 0) return held;
+  const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
+  if (priority !== 0) return priority;
+  const stage = STAGE_ORDER.indexOf(left.state) - STAGE_ORDER.indexOf(right.state);
+  if (stage !== 0) return stage;
   if (left.dependents !== right.dependents) return right.dependents - left.dependents;
   return left.issue.createdAt.localeCompare(right.issue.createdAt);
 }
