@@ -1,6 +1,7 @@
 import type { Err, Ok } from '../result.ts';
 import type { HookFields, RunContext } from '../types.ts';
 import type { ResolvedContext } from './context.ts';
+import { CLEANUPS } from './cleanups.ts';
 import { ENDING_SINK } from './ending.ts';
 import { JOIN_LIST } from './join.ts';
 
@@ -22,6 +23,7 @@ const CALLER_KEYS: ReadonlySet<PropertyKey> = new Set([
   'shutdown',
   'waitUntil',
   'detachGraceMs',
+  CLEANUPS,
   JOIN_LIST,
   ENDING_SINK,
 ]);
