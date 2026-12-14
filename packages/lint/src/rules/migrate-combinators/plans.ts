@@ -20,7 +20,7 @@ export interface FailureInfo {
 
 export type Plan =
   | { readonly kind: 'fallback' }
-  | { readonly kind: 'rename'; readonly member: string }
+  | { readonly kind: 'rename'; readonly member: string; readonly messageId: string }
   | {
       readonly kind: 'report';
       readonly messageId: string;
@@ -62,7 +62,13 @@ function unary(build: (code: SourceCode, arg: NodeRecord) => Plan): Planner {
 }
 
 function planRename({ member, args }: PlanInput): Plan | undefined {
-  return args.length === 2 ? { kind: 'rename', member } : undefined;
+  return args.length === 2 ? { kind: 'rename', member, messageId: 'autoCombinator' } : undefined;
+}
+
+function planShield({ args }: PlanInput): Plan {
+  return args.length === 1
+    ? { kind: 'rename', member: 'shield', messageId: 'autoShield' }
+    : FALLBACK;
 }
 
 function planAs({ code, args }: PlanInput): Plan | undefined {
@@ -159,6 +165,7 @@ function planFilterOrFail({ code, args }: PlanInput): Plan | undefined {
 const PLANNERS: ReadonlyMap<string, Planner> = new Map<string, Planner>([
   ['map', planRename],
   ['tap', planRename],
+  ['uninterruptible', planShield],
   ['as', planAs],
   ['asVoid', planAsVoid],
   ['provideService', planProvideService],
