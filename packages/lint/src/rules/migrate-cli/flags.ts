@@ -5,6 +5,7 @@ import {
   isRecord,
   nameOrValueOf,
   nodesOf,
+  parentOf,
   rangeOf,
 } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
@@ -23,6 +24,16 @@ export interface FlagModel {
   readonly alias?: string;
   readonly declaration?: NodeRecord;
   readonly reference?: string;
+}
+
+export function variableDeclarationsOf(program: NodeRecord): Map<string, NodeRecord> {
+  const found = new Map<string, NodeRecord>();
+  for (const node of descendantsInOrder(program)) {
+    if (node['type'] !== 'VariableDeclarator') continue;
+    const name = identifierName(node['id']);
+    if (name !== undefined) found.set(name, node);
+  }
+  return found;
 }
 
 interface ParsedFlag {
@@ -268,7 +279,7 @@ export function externalFlagReadFallback(
   return undefined;
 }
 
-function hasExternalRead(
+export function hasExternalRead(
   program: NodeRecord,
   declaration: NodeRecord,
   name: string,
@@ -279,14 +290,27 @@ function hasExternalRead(
       node['type'] === 'Identifier' &&
       identifierName(node) === name &&
       node !== declaration['id'] &&
-      !commandStatements.some((statement) => within(node, statement)),
+      !isTypeParameterName(node) &&
+      !commandStatements.some((statement) => {
+        const [start, end] = rangeOf(node);
+        const [statementStart, statementEnd] = rangeOf(statement);
+        return statementStart <= start && end <= statementEnd;
+      }),
   );
 }
 
-function within(node: NodeRecord, outer: NodeRecord): boolean {
-  const [start, end] = rangeOf(node);
-  const [outerStart, outerEnd] = rangeOf(outer);
-  return outerStart <= start && end <= outerEnd;
+export function isTypeParameterName(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  return (
+    isRecord(parent) &&
+    [
+      'TSFunctionType',
+      'TSCallSignatureDeclaration',
+      'TSConstructSignatureDeclaration',
+      'TSMethodSignature',
+    ].includes(String(parent['type'])) &&
+    nodesOf(parent['params']).includes(node)
+  );
 }
 
 interface ResolvedFlagExpression {

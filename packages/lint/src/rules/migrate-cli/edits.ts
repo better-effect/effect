@@ -10,7 +10,9 @@ import {
 import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsInOrder } from '../../kit/ast.ts';
 import type { CommandModel } from './commands.ts';
-import { runCallText } from './emit.ts';
+import { runText } from './emit.ts';
+import { externalFlagReadFallback, hasExternalRead, variableDeclarationsOf } from './flags.ts';
+import type { CliBindings } from './bindings.ts';
 import type { RunSite } from './run-site.ts';
 
 interface Edit {
@@ -35,44 +37,42 @@ function withLineEnding(source: string, node: NodeRecord, text: string): string 
 function flagDeclarations(commands: readonly CommandModel[]): readonly NodeRecord[] {
   const found = new Set<NodeRecord>();
   for (const command of commands) {
-    for (const flag of command.flags)
+    for (const flag of command.flagSpecs)
       if (flag.declaration !== undefined) found.add(flag.declaration);
   }
   return [...found];
 }
 
-function onlyUsedByCommands(
-  program: NodeRecord,
-  declaration: NodeRecord,
-  commands: readonly CommandModel[],
-  name: string,
-): boolean {
-  const allowed = commands.map((command) => command.statement);
-  for (const node of descendantsInOrder(program)) {
-    if (node['type'] !== 'Identifier' || identifierName(node) !== name) continue;
-    if (node === declaration['id']) continue;
-    if (!allowed.some((statement) => within(node, statement))) return false;
-  }
-  return true;
-}
-
 export function flagReferenceFallback(
+  context: Context,
   program: NodeRecord,
+  bindings: CliBindings,
   commands: readonly CommandModel[],
 ): NodeRecord | undefined {
+  const fallbacks: NodeRecord[] = [];
+  const statements = commands.map((command) => command.statement);
   for (const declaration of flagDeclarations(commands)) {
     const name = identifierName(declaration['id']);
     if (name === undefined) continue;
     const users = commands.filter((command) =>
-      command.flags.some((flag) => flag.declaration === declaration),
+      command.flagSpecs.some((flag) => flag.declaration === declaration),
     );
-    if (users.length <= 1 && onlyUsedByCommands(program, declaration, commands, name)) continue;
+    if (users.length <= 1 && !hasExternalRead(program, declaration, name, statements)) continue;
     const init = declaration['init'];
-    if (isRecord(init) && isRecord(init['callee'])) return init['callee'];
+    if (isRecord(init) && isRecord(init['callee'])) fallbacks.push(init['callee']);
     const command = users[0];
-    if (command !== undefined) return command.callCallee;
+    if (command !== undefined) fallbacks.push(command.callCallee);
   }
-  return undefined;
+  const outsideRead = externalFlagReadFallback(
+    context,
+    program,
+    bindings,
+    variableDeclarationsOf(program),
+    statements,
+    commands[0]?.callCallee,
+  );
+  if (outsideRead !== undefined) fallbacks.push(outsideRead);
+  return fallbacks.toSorted((left, right) => rangeOf(left)[0] - rangeOf(right)[0])[0];
 }
 
 function within(node: NodeRecord, outer: NodeRecord): boolean {
@@ -186,10 +186,11 @@ function flagEdits(
   commands: readonly CommandModel[],
 ): Edit[] | undefined {
   const edits: Edit[] = [];
+  const statements = commands.map((command) => command.statement);
   for (const declaration of flagDeclarations(commands)) {
     const id = declaration['id'];
     const name = identifierName(id);
-    if (name === undefined || !onlyUsedByCommands(program, declaration, commands, name))
+    if (name === undefined || hasExternalRead(program, declaration, name, statements))
       return undefined;
     const statement = declaration['parent'];
     if (isRecord(statement) && statement['type'] === 'VariableDeclaration') {
@@ -203,6 +204,6 @@ function flagEdits(
 function runEdit(source: string, run: RunSite): Edit {
   return {
     range: lineRange(source, run.statement),
-    text: withLineEnding(source, run.statement, runCallText(run)),
+    text: withLineEnding(source, run.statement, runText(run)),
   };
 }

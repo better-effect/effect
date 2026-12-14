@@ -7,9 +7,9 @@ import type { CliBindings } from './bindings.ts';
 import {
   configKey,
   configProperties,
-  externalFlagReadFallback,
   flagOf,
   unsupportedFlagNode,
+  variableDeclarationsOf,
 } from './flags.ts';
 import type { FlagModel } from './flags.ts';
 
@@ -20,7 +20,7 @@ export interface CommandModel {
   readonly declarator: NodeRecord;
   readonly call: NodeRecord;
   readonly callCallee: NodeRecord;
-  readonly flags: readonly FlagModel[];
+  readonly flagSpecs: readonly FlagModel[];
   readonly handler?: NodeRecord;
   readonly handlerName?: string;
   readonly description?: string;
@@ -61,8 +61,8 @@ function configFlags(
   bindings: CliBindings,
   config: NodeRecord | undefined,
   declarations: ReadonlyMap<string, NodeRecord>,
-): { readonly flags: readonly FlagModel[]; readonly fallback?: NodeRecord } | undefined {
-  if (config === undefined) return { flags: [] };
+): { readonly items: readonly FlagModel[]; readonly fallback?: NodeRecord } | undefined {
+  if (config === undefined) return { items: [] };
   const properties = configProperties(config);
   if (properties === undefined) return undefined;
   const flags: FlagModel[] = [];
@@ -73,11 +73,11 @@ function configFlags(
     const flag = flagOf(context, bindings, value, key, declarations);
     if (flag === undefined) {
       const fallback = unsupportedFlagNode(context, bindings, value, declarations);
-      return fallback === undefined ? undefined : { flags, fallback };
+      return fallback === undefined ? undefined : { items: flags, fallback };
     }
     flags.push(flag);
   }
-  return { flags };
+  return { items: flags };
 }
 
 function chainCalls(init: NodeRecord): readonly NodeRecord[] {
@@ -221,7 +221,7 @@ function commandModel(
     unsupported.push(parsedFlags.fallback);
     return undefined;
   }
-  return modelWithChain(context, bindings, statement, declarator, init, base, parsedFlags.flags);
+  return modelWithChain(context, bindings, statement, declarator, init, base, parsedFlags.items);
 }
 
 function modelWithChain(
@@ -251,7 +251,7 @@ function modelWithChain(
     declarator,
     call: base.call,
     callCallee: callee,
-    flags,
+    flagSpecs: flags,
     ...(base.handler === undefined ? {} : { handler: base.handler }),
     ...(foundHandlerName === undefined ? {} : { handlerName: foundHandlerName }),
     ...(chain.description === undefined ? {} : { description: chain.description }),
@@ -280,22 +280,13 @@ export function commandsOf(
   program: NodeRecord,
   bindings: CliBindings,
 ): CommandScan {
-  const declarations = declarationMap(program);
+  const declarations = variableDeclarationsOf(program);
   const parsed = parseTopLevel(context, program, bindings, declarations);
   const fallbacks = [
     ...parsed.fallbacks,
     ...unparsedMakeFallbacks(context, program, bindings, parsed.parsedCalls),
     ...commandShapeFallbacks(parsed.commands),
   ];
-  const flagFallback = externalFlagReadFallback(
-    context,
-    program,
-    bindings,
-    declarations,
-    parsed.commands.map((command) => command.statement),
-    parsed.commands[0]?.callCallee,
-  );
-  if (flagFallback !== undefined) fallbacks.push(flagFallback);
   const cittyImport = nodesOf(program['body']).some(
     (statement) =>
       statement['type'] === 'ImportDeclaration' &&
@@ -307,16 +298,6 @@ export function commandsOf(
   }
   const fallback = firstFallback(fallbacks);
   return { commands: parsed.commands, ...(fallback === undefined ? {} : { fallback }) };
-}
-
-function declarationMap(program: NodeRecord): Map<string, NodeRecord> {
-  const declarations = new Map<string, NodeRecord>();
-  for (const node of descendantsInOrder(program)) {
-    if (node['type'] !== 'VariableDeclarator') continue;
-    const local = identifierName(node['id']);
-    if (local !== undefined) declarations.set(local, node);
-  }
-  return declarations;
 }
 
 interface ParsedCommands {

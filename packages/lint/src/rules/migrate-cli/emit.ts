@@ -3,6 +3,7 @@ import { asNode, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import { declaredNames, emittedName } from '../../kit/emitted-names.ts';
 import type { CommandModel } from './commands.ts';
 import { flagArgsText, handlerArgs, handlerParameterType } from './flags.ts';
+import type { FlagModel } from './flags.ts';
 import type { RunSite } from './run-site.ts';
 
 function quote(text: string): string {
@@ -21,7 +22,11 @@ function handlerName(sourceCode: SourceCode, command: CommandModel): string | un
   }
 }
 
-function handlerDeclaration(
+export function argsText(flags: readonly FlagModel[]): string {
+  return flagArgsText(flags);
+}
+
+export function handlerText(
   sourceCode: SourceCode,
   command: CommandModel,
   name: string | undefined,
@@ -36,7 +41,7 @@ function handlerDeclaration(
     const [handlerStart] = rangeOf(handler);
     const [, parameterEnd] = rangeOf(parameter);
     const offset = parameterEnd - handlerStart;
-    const type = handlerParameterType(command.flags);
+    const type = handlerParameterType(command.flagSpecs);
     text = `${text.slice(0, offset)}: ${type}${text.slice(offset)}`;
   }
   return `const ${name} = ${text};`;
@@ -81,7 +86,7 @@ function depsType(
   return parts.length === 0 ? undefined : parts.join(' & ');
 }
 
-function commandDeclaration(
+export function commandText(
   command: CommandModel,
   commands: ReadonlyMap<string, CommandModel>,
   run: RunSite | undefined,
@@ -90,11 +95,13 @@ function commandDeclaration(
   const deps = depsType(command, commands, handler);
   if (deps === undefined) return undefined;
   const fields = [`meta: ${metaText(command, run)}`];
-  if (command.flags.length > 0) fields.push(`args: { ${flagArgsText(command.flags)} }`);
+  if (command.flagSpecs.length > 0) fields.push(`args: { ${argsText(command.flagSpecs)} }`);
   const children = subcommandText(command, commands);
   if (children !== undefined) fields.push(`subCommands: ${children}`);
   if (handler !== undefined) {
-    fields.push(`run: ({ args }) => runMain(${handler}(${handlerArgs(command.flags)}), { deps })`);
+    fields.push(
+      `run: ({ args }) => runMain(${handler}(${handlerArgs(command.flagSpecs)}), { deps })`,
+    );
   }
   return `const ${command.local} = (deps: ${deps}) => defineCommand({ ${fields.join(', ')} });`;
 }
@@ -108,16 +115,16 @@ export function emitCommands(
   const result: string[] = [];
   for (const command of commands) {
     const name = handlerName(context.sourceCode, command);
-    const declaration = handlerDeclaration(context.sourceCode, command, name);
+    const declaration = handlerText(context.sourceCode, command, name);
     if (declaration !== undefined) result.push(declaration);
-    const generated = commandDeclaration(command, lookup, run, name);
+    const generated = commandText(command, lookup, run, name);
     if (generated === undefined) return undefined;
     result.push(generated);
   }
   return result;
 }
 
-export function runCallText(run: RunSite): string {
+export function runText(run: RunSite): string {
   const deps = run.depsText ?? '{}';
   return `await runCli(${run.rootName}(${deps}));`;
 }

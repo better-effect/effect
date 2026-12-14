@@ -36,7 +36,7 @@ function visitProgram(context: Context, node: Node): void {
   const commands = commandsOf(context, program, bindings);
   const runScan = runSiteOf(context, program, bindings);
   const run = runScan.run;
-  const fallback = firstFallback(program, commands, runScan.fallback, run);
+  const fallback = firstFallback(context, program, bindings, commands, runScan.fallback, run);
   if (fallback !== undefined) {
     reportFallback(context, fallback);
     return;
@@ -45,7 +45,9 @@ function visitProgram(context: Context, node: Node): void {
 }
 
 function firstFallback(
+  context: Context,
   program: NodeRecord,
+  bindings: ReturnType<typeof cliBindingsOf>,
   commands: ReturnType<typeof commandsOf>,
   runFallback: NodeRecord | undefined,
   run: ReturnType<typeof runSiteOf>['run'],
@@ -53,7 +55,7 @@ function firstFallback(
   const fallbacks = [
     runFallback,
     commands.fallback,
-    flagReferenceFallback(program, commands.commands),
+    flagReferenceFallback(context, program, bindings, commands.commands),
   ];
   if (run !== undefined && !commands.commands.some((command) => command.local === run.rootName)) {
     fallbacks.push(run.statement);
