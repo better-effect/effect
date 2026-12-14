@@ -15,7 +15,7 @@ Compare two lines key by key, in this order. The first key in which they differ 
 1. Open PR: a line whose issue has an open PR comes before a line without one.
 2. Held: a line that is not held comes before a held line. A line is held when it is new work and the stages after it are full. New work is a plan or a RED with no open PR and an effective priority below P0. A new plan is held while plan review holds as many issues as <fact>limits:wip-plan</fact> or more. A new RED is held while the four code stages hold as many issues as <fact>limits:wip-code</fact> or more. The WIP limits file says how to count. A hotfix or a P0 line is never held. A held line is still listed when no other line is free.
 3. Effective priority: the higher priority comes first.
-4. Stage: the stage closest to done comes first. The order is merge, code review, green, red review, red, plan review, plan.
+4. Stage: the stage closest to done comes first. The order is decide, merge, code review, green, red review, red, plan review, plan.
 5. Blocking: the issue that blocks more issues in the tracker comes first.
 6. Age: the issue with the earlier creation time comes first.
 
