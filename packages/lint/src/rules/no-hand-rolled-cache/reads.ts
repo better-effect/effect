@@ -1,5 +1,6 @@
 import { descendantNodes, isRecord, parentOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { isFunctionNode } from '../../kit/core-ops.ts';
 import { listOf } from '../../kit/node-guards.ts';
 
 export interface MemberRead {
@@ -62,6 +63,21 @@ function isCallee(node: NodeRecord): boolean {
 export function memberReadsIn(root: NodeRecord): readonly MemberRead[] {
   return [root, ...descendantNodes(root)]
     .filter((node) => !isCallee(node))
+    .flatMap((node) => memberRead(node) ?? []);
+}
+
+function isInsideNestedFunction(node: NodeRecord, root: NodeRecord): boolean {
+  if (node === root) return false;
+  for (let current = parentOf(node); current !== undefined; current = parentOf(current)) {
+    if (current === root) return isFunctionNode(root);
+    if (isFunctionNode(current)) return true;
+  }
+  return false;
+}
+
+export function memberReadsOutsideFunctions(root: NodeRecord): readonly MemberRead[] {
+  return [root, ...descendantNodes(root)]
+    .filter((node) => !isCallee(node) && !isInsideNestedFunction(node, root))
     .flatMap((node) => memberRead(node) ?? []);
 }
 

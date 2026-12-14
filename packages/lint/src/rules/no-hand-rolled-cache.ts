@@ -7,7 +7,11 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
-import { containsClockRead, memberReadsIn } from './no-hand-rolled-cache/reads.ts';
+import {
+  containsClockRead,
+  memberReadsIn,
+  memberReadsOutsideFunctions,
+} from './no-hand-rolled-cache/reads.ts';
 import type { MemberRead } from './no-hand-rolled-cache/reads.ts';
 
 const RULE_NAME = 'no-hand-rolled-cache';
@@ -44,7 +48,10 @@ function cacheRead(node: NodeRecord, names: CoreNames): MemberRead | undefined {
   if (fn === undefined || opBodyAt(node, names) === undefined) return undefined;
   const operands = [node['left'], node['right']].filter(isRecord);
   if (!operands.some(containsClockRead)) return undefined;
-  return pairedRead(operands.flatMap(memberReadsIn), returnedValues(fn).flatMap(memberReadsIn));
+  return pairedRead(
+    operands.flatMap(memberReadsIn),
+    returnedValues(fn).flatMap(memberReadsOutsideFunctions),
+  );
 }
 
 function check(context: Context, node: NodeRecord, names: CoreNames): void {

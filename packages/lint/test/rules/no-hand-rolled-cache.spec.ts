@@ -305,6 +305,30 @@ const valid: ValidCase[] = [
   valid1('HRC-24 now(1) has an argument and is not a clock read', [
     "const read = op('read')(async () => entry.expires < now(1) ? entry.value : undefined);",
   ]),
+  valid1(
+    'HRC-26 a compare whose op returns a callback that reads the other member is not a cache',
+    [
+      "const read = op('read')(async () => {",
+      '  const hit = cache.get(key);',
+      '  if (hit !== undefined && Date.now() - hit.at < TTL) return () => hit.value;',
+      '  return undefined;',
+      '});',
+    ],
+  ),
+  valid1(
+    'HRC-27 a block-bodied callback returned by the op that reads the other member is not a cache',
+    [
+      "const read = op('read')(async () => {",
+      '  const hit = cache.get(key);',
+      '  if (hit !== undefined && Date.now() - hit.at < TTL) {',
+      '    return () => {',
+      '      return hit.value;',
+      '    };',
+      '  }',
+      '  return undefined;',
+      '});',
+    ],
+  ),
 ];
 
 runRuleCases(ID, noHandRolledCacheRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
