@@ -12,11 +12,12 @@
 - Read the newest "claim" and <fact>tracker.markers:released</fact> markers again.
 - When the claim is live now: stop.
 - When the newest marker is a <fact>tracker.markers:released</fact> marker with the reason `lease-expired` for that claim, and this run did not post it, another agent is taking over: stop, take the next line of the pick list, and delete no ref. Two runs can take over the same claim within seconds.
-- Read the newest marker of any kind and the stage label of the issue now, not from the pick run. A pick run takes minutes, and the old claim's run can hand off in that time. When a hand-off marker of that worker (for example `GREEN READY`) is newer than its last beat, or the stage label is not the state of the pick line, the item moved on: stop, post nothing, delete no ref, and start the list again (#609, 13 Dec).
-- When no newer <fact>tracker.markers:released</fact> marker exists: post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`. Its `worker=` and `lease-until=` are those of the old claim, not yours.
+- Read the newest marker of any kind and the stage label of the issue now, not from the pick run. A pick run takes minutes, and the old claim's run can hand off in that time. When a hand-off marker of that worker (for example `GREEN READY`) is newer than its last beat, or the stage label is not the state of the pick line, the item moved on: stop, post nothing, delete no ref, and start the list again (#609, 13 Dec). One exception: the hand-off marker is newer than the last beat, but the stage label is still the state of the pick line. The old run missed its label swap. Take over the claim as the next lines say, then do the missed swap as the route of the state says, for example `ai-sdlc/routes/in-plan.md` for a plan ready marker. A run on #1503 had to choose between this line and that route (14 Dec).
+- When no newer <fact>tracker.markers:released</fact> marker exists: post the <fact>tracker.markers:released</fact> marker with the reason `lease-expired`. Its `worker=`, `lease-until=` and `run=` are those of the old claim, not yours.
 - Read the markers once more just before you delete the old claim. When a claim marker is newer than the expired one, the claim ref is that agent's: stop.
 - Delete the old claim. Create your own claim.
 - Post your <fact>tracker.markers:claim</fact> marker. Assign the issue.
+- Two runs can take over the same claim within seconds, and both can post a claim marker. The newest claim marker holds the item. At your first beat, read the claim markers again. When the claim marker of another worker is newer than yours, stop: post no <fact>tracker.markers:released</fact> marker, delete no ref, and push nothing (#318, 13 Dec).
 
 </do>
 

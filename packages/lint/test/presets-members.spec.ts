@@ -31,9 +31,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] strict holds recommended plus the seven strict rows, all at error', () => {
+  it('[presets] strict holds recommended plus the eight strict rows, all at error', () => {
     expect(plainIds(presets.strict)).toStrictEqual(sorted([...RECOMMENDED_IDS, ...STRICT_EXTRA]));
-    expect(Object.keys(presets.strict)).toHaveLength(65);
+    expect(Object.keys(presets.strict)).toHaveLength(66);
     expect(new Set(Object.values(presets.strict))).toStrictEqual(new Set(['error']));
   });
 
@@ -85,13 +85,17 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     );
   });
 
-  it('[presets] no built plugin row is left out of every preset except explicit-return-type (PT-15), the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
+  it('[presets] no built plugin row is left out of every preset except the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presetMap[name] ?? {})));
     const left = CATALOGUE.filter(
-      (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
+      (r) =>
+        r.status === 'built' &&
+        r.kind !== 'borrowed' &&
+        r.engine !== 'L3' &&
+        !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
     expect(sorted(left)).toStrictEqual(
-      sorted(['explicit-return-type', 'no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
+      sorted(['no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
     );
   });
 
@@ -111,8 +115,10 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] no-conflicting-dep-names is letter R but stays backlog, so it is registered nowhere and in no preset (exceptional)', () => {
-    expect(row('no-conflicting-dep-names')?.presets).toContain('recommended');
+  it('[presets] no-conflicting-dep-names is a built L3 row, so it is registered nowhere and in no preset (exceptional)', () => {
+    expect(row('no-conflicting-dep-names')?.presets).toStrictEqual([]);
+    expect(row('no-conflicting-dep-names')?.engine).toBe('L3');
+    expect(row('no-conflicting-dep-names')?.status).toBe('built');
     expect(row('no-conflicting-dep-names')?.severity).toBe('error');
     expect(Object.keys(rules)).not.toContain('no-conflicting-dep-names');
     for (const name of PRESET_NAMES) {
@@ -132,9 +138,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
     }
   });
 
-  it('[presets] explicit-return-type is registered and in no preset (PT-15)', () => {
+  it('[presets] explicit-return-type is registered and in strict and adopt only (DL-338)', () => {
     expect(Object.keys(rules)).toContain('explicit-return-type');
-    for (const name of PRESET_NAMES) {
+    expect(presets.strict[fullId('explicit-return-type')]).toBe('error');
+    expect(presets.adopt[fullId('explicit-return-type')]).toBe('warn');
+    for (const name of PRESET_NAMES.filter((tier) => tier !== 'strict' && tier !== 'adopt')) {
       expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(
         fullId('explicit-return-type'),
       );
@@ -142,9 +150,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
-    const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
-      (r) => r.id,
-    );
+    const built = CATALOGUE.filter(
+      (r) => r.status === 'built' && r.kind !== 'borrowed' && r.engine !== 'L3',
+    ).map((r) => r.id);
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toStrictEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);

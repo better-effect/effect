@@ -41,7 +41,8 @@
     "DL-381": "A Sync suffix is allowed only on the synchronous twin of a callable that the same entry exports under the base name (owner decision Q295).",
     "DL-452": "New lint rule no-untyped-failure reports an op whose declared failure type is unknown or any (owner decision Q381).",
     "DL-78": "Lint rule ids name the purpose in a verb phrase; rules are renamed with no alias before v1.",
-    "DL-467": "Q400 A: the rename hold is lifted; #677, #678 and #679 each add their vocabulary row."
+    "DL-467": "Q400 A: the rename hold is lifted; #677, #678 and #679 each add their vocabulary row.",
+    "DL-65": "Lint rule bans start with no- and name the bug; no require- prefix (Q-P3-04)."
   },
   "entries": [
     {
@@ -559,6 +560,20 @@
       "banned": ["require-abandon-after"],
       "context": "The rule was renamed from require-abandon-after with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
       "decision": "DL-78, DL-467"
+    },
+    {
+      "meaning": "a lint rule that asks each long loop in an op to check the run signal",
+      "name": "check-signal-in-loops",
+      "banned": ["loop-checks-signal"],
+      "context": "The rule was renamed from loop-checks-signal with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
+      "decision": "DL-78, DL-467"
+    },
+    {
+      "meaning": "a lint rule that reports a resource, lease or permit bound without using",
+      "name": "no-undisposed-handle",
+      "banned": ["require-using"],
+      "context": "The rule was renamed from require-using with no alias before v1 (Q23). The catalogue row keeps renamedFrom as history only.",
+      "decision": "DL-65, DL-467"
     }
   ]
 }

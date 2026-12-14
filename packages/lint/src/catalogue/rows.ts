@@ -21,6 +21,7 @@ import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
+import { NAMING_ROWS } from './rows/naming.ts';
 
 const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
 
@@ -83,7 +84,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax',
       fix: 'suggestion',
-      letter: 'R',
+      letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
       messages: {
@@ -464,13 +465,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'require-using',
+      id: 'no-undisposed-handle',
       goal: 'Resources, leases and permits are released (G4)',
       severity: 'error',
       needs: 'syntax',
       fix: 'fix',
       letter: 'R',
-      renamedFrom: 'no-undisposed-handle',
+      renamedFrom: 'require-using',
       status: 'built',
       messages: {
         requireUsing: [
@@ -955,7 +956,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'loop-checks-signal',
+      id: 'check-signal-in-loops',
+      renamedFrom: 'loop-checks-signal',
       goal: 'Long loops can be cancelled (G5)',
       severity: 'warn',
       needs: 'syntax',
@@ -1719,25 +1721,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'no-conflicting-dep-names',
-      renamedFrom: 'consistent-dep-names',
-      goal: 'One dependency has one name in every op (DL-47, whole-program, L3 pass reserved T-993)',
-      severity: 'error',
-      needs: 'types',
-      fix: 'none',
-      engine: 'L1+L3',
-      letter: 'R',
-      docRow: 'D1 DL-47',
-      messages: {
-        inconsistentDepName: [
-          'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-          'Use one name in `deps` for the dependency in every op',
-        ],
-      },
-    }),
-  ),
-  Object.freeze(
-    plan({
       id: 'no-floating-promises',
       internal: [
         {
@@ -2037,4 +2020,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SOURCE_FORM_ROWS,
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
+  ...NAMING_ROWS,
 ]);

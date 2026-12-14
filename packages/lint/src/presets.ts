@@ -1,6 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
+import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { rules } from './rules/index.ts';
 
@@ -64,8 +65,6 @@ const TYPE_CHECKED_TIERS: readonly PresetName[] = Object.freeze<PresetName[]>([
   'strict-type-checked',
 ]);
 
-const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
-
 function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
@@ -86,9 +85,7 @@ export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
     'migrate-from-effect': {},
     adopt: {},
   };
-  const shipped = catalogue.filter(
-    (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
-  );
+  const shipped = catalogue.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
   for (const row of shipped) {
     for (const name of row.presets.filter(isPresetName)) {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
@@ -236,6 +233,12 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/naming-convention',
+      level: 'error',
+      options: NAMING_OPTIONS,
+      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-unsafe-type-assertion',
