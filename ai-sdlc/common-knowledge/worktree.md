@@ -18,7 +18,7 @@
 - Before the first push from a worktree, install the hooks with <action>build:install-hooks</action>.
 - Run each command that writes files, <action>vcs:take-files-from</action> too, in your own worktree, never in the main checkout. A copy of a spec file into the main checkout left an untracked file there (#677, 13 Dec). When it happened, remove only the files that your command wrote, and check that they are gone.
 - Never make a second clone, a copy of the repository, or a worktree outside the main clone.
-- Remove your worktree with <action>vcs:remove-worktree</action> when you finish.
+- Remove your worktree with <action>vcs:remove-worktree</action> when the outcome of your run removes it. The outcomes and the checks before a removal are in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`.
 - The worktree uses the pinned versions of the toolchain setup file.
 - A read-only task (a question, a report) needs no worktree.
 - A step that only posts comments or changes labels needs no worktree: for example a missed hand-off, or a PR returned for a failed check. The release then has no worktree to remove.
