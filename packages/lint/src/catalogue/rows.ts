@@ -83,7 +83,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax',
       fix: 'suggestion',
-      letter: 'R',
+      letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
       messages: {
@@ -955,7 +955,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'loop-checks-signal',
+      id: 'check-signal-in-loops',
+      renamedFrom: 'loop-checks-signal',
       goal: 'Long loops can be cancelled (G5)',
       severity: 'warn',
       needs: 'syntax',

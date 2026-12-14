@@ -47,6 +47,15 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 - Bound the wait of this scope
   - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
 
+## check-signal-in-loops
+
+Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
+  - Fix: Add `signal.throwIfAborted()` in the loop body
+- Check the run signal at the start of each pass
+  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
+
 ## consistent-type-assertions
 
 Severity: error. Autofix: none. Presets: none. A configured third-party rule.
@@ -72,7 +81,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+Severity: warn. Autofix: editor suggestion. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`
@@ -117,15 +126,6 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
-
-## loop-checks-signal
-
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
-  - Fix: Add `signal.throwIfAborted()` in the loop body
-- Check the run signal at the start of each pass
-  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
 ## max-wrapper-depth
 

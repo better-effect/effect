@@ -5,7 +5,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
   'forward-signal',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'max-wrapper-depth',
   'name-your-ops',
   'no-ambient-clock',
@@ -63,7 +63,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',
@@ -85,6 +85,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
