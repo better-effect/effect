@@ -11,6 +11,7 @@
 - Read the issue and its epic.
 - Read each architecture section that the issue names.
 - Read the code that the change touches.
+- Run each command on the code, a measurement too, in a worktree of your claim, never in the session folder or the main checkout (`ai-sdlc/common-knowledge/worktree.md`). A planner measured in its session worktree (#3200, 13 Dec).
 - Fill every section of the plan in the issue body. When the body is still the empty issue template, write the plan into the headings of that template. Keep each table of sources that the body already has.
 - Work that the plan leaves to a later issue (an `open` row, a deferred part): file it as a follow-up issue, as `ai-sdlc/common-knowledge/questions/follow-up-work.md` says, and name it in the plan.
 - When the issue holds a draft table that says which rule or code covers each case, check each row against the code. Run the rule on the case in a throwaway spec, then remove the spec. Correct each wrong row in the plan, and name the change for plan review.
@@ -44,5 +45,6 @@
 - `ai-sdlc/common-knowledge/tracker/templates.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 - `ai-sdlc/common-knowledge/questions/follow-up-work.md`
+- `ai-sdlc/common-knowledge/worktree.md`
 
 </knowledge>
