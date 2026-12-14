@@ -39,5 +39,6 @@
 - `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/commands/pr-state.md`
 - `ai-sdlc/common-knowledge/claiming/pickable.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
