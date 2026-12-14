@@ -8,7 +8,7 @@ import type {
   RuleEngine,
   RuleFix,
   RuleNeeds,
-} from '../../catalogue.ts';
+} from '../row-types.ts';
 
 import { ROOT_ERROR, deepFreeze } from '../internal-settings.ts';
 

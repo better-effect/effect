@@ -7,7 +7,7 @@ import type {
   RuleId,
   SiteOutcome,
   TargetPackage,
-} from '../mapping.ts';
+} from './entry-types.ts';
 
 export interface EffectRow {
   readonly member: string;

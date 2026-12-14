@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import type { SourceCode } from '@oxlint/plugins';
-import type { GeneratedModuleId } from '../mapping.ts';
+import type { GeneratedModuleId } from '../mapping/entry-types.ts';
 
 export type ImportExtensionStyle = '.ts' | '.js' | '';
 

@@ -1,5 +1,5 @@
 import { CATALOGUE } from './catalogue.ts';
-import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from './catalogue.ts';
+import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from './catalogue/row-types.ts';
 import type { FlatConfigEntry, RuleEntry } from './presets.ts';
 
 export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;

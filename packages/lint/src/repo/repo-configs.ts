@@ -1,5 +1,5 @@
 import { CATALOGUE } from '../catalogue.ts';
-import type { InternalGate, LintHost } from '../catalogue.ts';
+import type { InternalGate, LintHost } from '../catalogue/row-types.ts';
 import { BORROWED_ROWS } from '../catalogue/borrowed.ts';
 import { deepFreeze } from '../catalogue/internal-settings.ts';
 import { PLUGIN_PREFIX, plugin } from '../presets.ts';

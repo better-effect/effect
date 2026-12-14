@@ -1,5 +1,5 @@
-import type { LintHost } from '../catalogue.ts';
-import type { BorrowedRow, PresetSource } from './borrowed.ts';
+import type { LintHost } from './row-types.ts';
+import type { BorrowedRow, PresetSource } from './row-types.ts';
 import { TS } from './globs.ts';
 import { deepFreeze } from './internal-settings.ts';
 

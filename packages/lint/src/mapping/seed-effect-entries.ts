@@ -1,4 +1,4 @@
-import type { MappingEntry } from '../mapping.ts';
+import type { MappingEntry } from './entry-types.ts';
 import { E, build, many } from './seed-build.ts';
 
 function effectEntries(): readonly MappingEntry[] {

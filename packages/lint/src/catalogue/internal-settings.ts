@@ -1,4 +1,4 @@
-import type { InternalSetting } from '../catalogue.ts';
+import type { InternalSetting } from './row-types.ts';
 import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './globs.ts';
 
 export const TEST_SHAPES_REASON =

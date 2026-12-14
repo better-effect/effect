@@ -8,18 +8,9 @@ import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { importRemoval } from './no-platform-duplicate/edits.ts';
+import type { PlatformPair } from './no-platform-duplicate/pairs.ts';
 import { DEFAULT_PAIRS, FIX_ARITY, OP_ONLY_PAIRS, pairKey } from './no-platform-duplicate/pairs.ts';
 import { messagesOf } from '../catalogue.ts';
-
-export interface PlatformPair {
-  readonly module: string;
-
-  readonly name: string;
-
-  readonly platform: string;
-
-  readonly fixable: boolean;
-}
 
 export const DEFAULT_EXTRA_PAIRS: readonly PlatformPair[] = Object.freeze([]);
 

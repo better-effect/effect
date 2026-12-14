@@ -1,4 +1,4 @@
-import type { RuleId } from '../mapping.ts';
+import type { RuleId } from './entry-types.ts';
 
 export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Object.freeze({
   'migrate-imports/autoAddImport': 'Imports.add',

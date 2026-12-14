@@ -13,7 +13,7 @@ import {
   SCHEMA_NAMES,
   RETIRED_NAMES,
 } from '../../mapping.ts';
-import type { GeneratedName, KnownName } from '../../mapping.ts';
+import type { GeneratedName, KnownName } from '../../mapping/entry-types.ts';
 
 export const PACKAGE_ORDER: readonly string[] = Object.freeze([
   '@better-effect/core',

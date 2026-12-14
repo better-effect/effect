@@ -4,7 +4,7 @@ import type {
   InternalGate,
   InternalSetting as CatalogueSetting,
   LintHost,
-} from '../catalogue.ts';
+} from '../catalogue/row-types.ts';
 import { GLOB_ORDER } from '../catalogue/globs.ts';
 import { PLUGIN_PREFIX } from '../presets.ts';
 import type { RuleEntry } from '../presets.ts';
@@ -16,7 +16,7 @@ export type {
   InternalGate,
   InternalLevel,
   LintHost,
-} from '../catalogue.ts';
+} from '../catalogue/row-types.ts';
 
 export interface InternalSetting extends Omit<CatalogueSetting, 'hosts'> {
   readonly hosts?: readonly string[];

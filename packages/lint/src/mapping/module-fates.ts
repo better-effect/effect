@@ -1,4 +1,4 @@
-import type { ModuleFate } from '../mapping.ts';
+import type { ModuleFate } from './entry-types.ts';
 import { BUNDLE_C08_FATES } from './module-fates/bundle-c08.ts';
 import { BUNDLE_C09_FATES } from './module-fates/bundle-c09.ts';
 import { BUNDLE_C10_FATES } from './module-fates/bundle-c10.ts';

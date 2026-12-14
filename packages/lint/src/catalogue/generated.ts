@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { ALL_ROWS as LEGACY_ROWS } from './rows.ts';
 import { deepFreeze } from './internal-settings.ts';
 import { row as noConflictingDepNamesRow } from '../rules/no-conflicting-dep-names/row.ts';
