@@ -32,6 +32,7 @@ const SEVEN: readonly (readonly [string, readonly unknown[]])[] = [
 ];
 const SEVEN_IDS = SEVEN.map(([name]) => `${PREFIX}${name}`);
 const NAMING_ID = `${PREFIX}naming-convention`;
+const ASSERTION_ID = `${PREFIX}no-unsafe-type-assertion`;
 
 const SWITCH_HEAD =
   "type Kind = 'a' | 'b';\n\nexport function size(kind: Kind): number {\n  switch (kind) {\n    case 'a':\n      return 1;\n";
@@ -187,9 +188,9 @@ function byFile(found: Found): Found {
 }
 
 describe('typed error rules', () => {
-  it('[TE-01] borrowed.typed lists the seven rules after the two promise rules, with levels, options and a note that gives the library reason', () => {
+  it('[TE-01] borrowed.typed lists the seven rules after the two promise rules, then no-unsafe-type-assertion, with levels, options and a note that gives the library reason', () => {
     const ids = borrowed.typed.map((rule) => rule.id);
-    expect(ids).toStrictEqual([...PROMISE_IDS, ...SEVEN_IDS, NAMING_ID]);
+    expect(ids).toStrictEqual([...PROMISE_IDS, ...SEVEN_IDS, NAMING_ID, ASSERTION_ID]);
     for (const [name, options] of SEVEN) {
       const entry = borrowed.typed.find((rule) => rule.id === `${PREFIX}${name}`);
       expect(entry?.level, name).toBe('error');
@@ -206,7 +207,10 @@ describe('typed error rules', () => {
       expect(entry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
       expect(entry?.files, tier).toStrictEqual(TYPESCRIPT_FILES);
       const rules = typescriptRules(tier);
-      const keys = Object.keys(rules).filter((id) => id !== NAMING_ID);
+      const allKeys = Object.keys(rules);
+      expect(allKeys.includes(ASSERTION_ID), tier).toBe(tier === 'strict-type-checked');
+      if (tier === 'strict-type-checked') expect(allKeys.at(-1), tier).toBe(ASSERTION_ID);
+      const keys = allKeys.filter((key) => key !== NAMING_ID && key !== ASSERTION_ID);
       expect(keys, tier).toHaveLength(PROMISE_IDS.length + SEVEN_IDS.length);
       expect(keys.slice(-SEVEN_IDS.length), tier).toStrictEqual(SEVEN_IDS);
       for (const id of PROMISE_IDS) {

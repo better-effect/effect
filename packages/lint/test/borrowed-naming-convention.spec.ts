@@ -170,11 +170,15 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     ).toStrictEqual([]);
   });
 
-  it('[NCB-5] borrowed.typed ends with the rule at error with the options and a note; each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {
-    const last = borrowed.typed.at(-1);
-    expect(last).toMatchObject({ id: RULE_ID, level: 'error' });
-    expect(last?.options).toEqual(NAMING_OPTIONS);
-    expect((last?.note ?? '').length).toBeGreaterThan(20);
+  it('[NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {
+    const ids = borrowed.typed.map((rule) => rule.id);
+    const index = ids.indexOf(RULE_ID);
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(ids[index + 1]).toBe('@typescript-eslint/no-unsafe-type-assertion');
+    const entry = borrowed.typed[index];
+    expect(entry).toMatchObject({ id: RULE_ID, level: 'error' });
+    expect(entry?.options).toEqual(NAMING_OPTIONS);
+    expect((entry?.note ?? '').length).toBeGreaterThan(20);
     for (const tier of TYPE_CHECKED_TIERS) {
       const entry = entriesOf(tier).at(-1);
       expect(entry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
