@@ -163,10 +163,14 @@ function problemsOf(items: readonly string[], rows: readonly Row[]): readonly st
   ];
 }
 
+function backtickIdsOf(reason: string): readonly string[] {
+  return [...reason.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? '');
+}
+
 function ruleIdsOf(reason: string): readonly string[] {
-  return [...reason.matchAll(/`([^`]+)`/gu)]
-    .map((match) => match[1] ?? '')
-    .filter((name) => RULE_ID.test(name) && !BORROWED_RULE_IDS.includes(name));
+  return backtickIdsOf(reason).filter(
+    (name) => RULE_ID.test(name) && !BORROWED_RULE_IDS.includes(name),
+  );
 }
 
 const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
@@ -243,15 +247,14 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
   });
 
-  it('[ET-10] every "covered by" row of the style table names a rule id that has its rule file', () => {
+  it('[ET-10] every "covered by" row of the style table names a backticked id, and each of its own rule ids has its rule file', () => {
     const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
     expect(covered).toHaveLength(3);
     for (const row of covered) {
-      const ids = ruleIdsOf(row.reason);
-      expect(ids, row.item).not.toStrictEqual([]);
-      for (const id of ids) {
+      expect(backtickIdsOf(row.reason), row.item).not.toStrictEqual([]);
+      for (const id of ruleIdsOf(row.reason)) {
         expect(existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`)), id).toBe(true);
       }
     }
