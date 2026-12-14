@@ -41,5 +41,6 @@
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
 - `ai-sdlc/common-knowledge/tracker/stage-record.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
