@@ -16,7 +16,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@better-effect/kernel": "workspace:*"
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-process-docs": "workspace:*"
   },
   "engines": {
     "node": ">=24"
