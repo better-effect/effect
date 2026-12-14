@@ -379,6 +379,29 @@ describe('worker-report, the T3 data and the remaining verdicts', () => {
     ).toBeUndefined();
   });
 
+  it('[WRV-06] five slow calls that wait on purpose are not a loop: a sleep tool, a sleep command, a wait tool', () => {
+    const slow = session().slow;
+    const five = (call: { name: string; duration: number; detail: string }) =>
+      loopOf(session({ slow: { ...slow, slowestTools: [call, call, call, call, call] } }), LIMITS);
+    expect(five({ name: 'sleep', duration: 300_000, detail: '{"seconds":300}' })).toBeUndefined();
+    expect(
+      five({ name: 'Bash', duration: 300_000, detail: '{"command":"sleep 300"}' }),
+    ).toBeUndefined();
+    expect(
+      five({ name: 'exec_command', duration: 300_000, detail: '{"cmd":["sleep","240"]}' }),
+    ).toBeUndefined();
+    expect(
+      five({ name: 't3_thread_wait', duration: 45_000, detail: '{"threadId":"t"}' }),
+    ).toBeUndefined();
+    expect(
+      five({ name: 'Bash', duration: 9000, detail: '{"command":"pnpm nx test cli"}' }),
+    ).toEqual({
+      kind: 'looping',
+      tool: 'Bash',
+      repeats: 5,
+    });
+  });
+
   it('[WRV-03] tracked changes or local commits in the main clone give wrong-place', () => {
     const clone = worktree({ path: CLONE, branch: undefined });
     expect(wrongPlace(clone)).toBeUndefined();
