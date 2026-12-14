@@ -39,6 +39,7 @@ const OXLINT_BORROWED = new Set([
   'unicorn/no-abusive-eslint-disable',
   'local/no-guard-copy',
   'local/no-file-wide-disable',
+  'local/exact-message-assertion',
 ]);
 const REMOVED_BORROWED = [
   'local/no-export-all',
