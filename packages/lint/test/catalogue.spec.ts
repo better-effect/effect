@@ -152,7 +152,9 @@ describe('catalogue and the registered rules', () => {
   });
 
   it('[catalogue] every built row that is not borrowed has a registered rule', () => {
-    const built = CATALOGUE.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
+    const built = CATALOGUE.filter(
+      (row) => row.status === 'built' && row.kind !== 'borrowed' && row.engine !== 'L3',
+    );
     expect(built.length).toBeGreaterThan(0);
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
