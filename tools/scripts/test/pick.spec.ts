@@ -16,7 +16,7 @@ import {
   USAGE,
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
-import { isConflicted, MERGE_CONFLICT_STATE } from '../../../packages/tools/pick/src/model.ts';
+import { isConflicted } from '../../../packages/tools/pick/src/model.ts';
 import { trackerDetails } from '../../../packages/tools/pick/src/tracker.ts';
 import { BOARD_MAX_AGE } from '../../../packages/tools/pick/src/cache.ts';
 import { PickError } from '../../../packages/tools/pick/src/airlocks/gh.ts';
@@ -389,7 +389,7 @@ describe('pick', () => {
   });
 
   it('[PK-30] reads only the merge state dirty as a conflict', () => {
-    expect(isConflicted(MERGE_CONFLICT_STATE)).toBe(true);
+    expect(isConflicted('dirty')).toBe(true);
     expect(isConflicted('dirty\n')).toBe(true);
     for (const state of ['clean', 'unknown', 'blocked', 'behind', 'unstable', 'draft', '']) {
       expect(isConflicted(state)).toBe(false);
