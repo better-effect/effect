@@ -146,6 +146,10 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         '`flip` has no core counterpart',
         'Import the generated `flip` helper; see `#flip`',
       ],
+      autoShield: [
+        '`Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts',
+        'Keep `shield`: after the region the caller ends aborted, and a typed failure inside is dropped (D-38); see `#combinators`',
+      ],
       fallbackCombinator: [
         'This combinator has a shape without an automatic rewrite',
         'Write an op body with `use` by hand; see `#combinators`',

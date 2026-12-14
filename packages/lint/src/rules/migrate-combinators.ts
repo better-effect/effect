@@ -8,6 +8,9 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { importLineEdit } from '../kit/edits.ts';
 import { bindingsOfProgram } from '../kit/global-bindings.ts';
+import { visibleVariable } from '../kit/core-callee.ts';
+import type { ScopeVariable } from '../kit/core-callee.ts';
+import { scopeOf } from '../kit/imports.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import {
@@ -24,6 +27,30 @@ import { messagesOf } from '../catalogue.ts';
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
 const GENERATOR_LEAVES: ReadonlySet<string> = new Set(['succeed', 'sync', 'fail']);
+
+const CALLBACK_RETURN_MEMBERS: ReadonlySet<string> = new Set(['uninterruptible']);
+
+const POSITION_SENSITIVE_COMMENT: RegExp = Object.freeze(
+  /^\s*(?:@ts-|(?:eslint|oxlint|rslint|biome|prettier|oxfmt)-)/,
+);
+
+const LINE_TERMINATOR: RegExp = Object.freeze(/[\n\r\u2028\u2029]/);
+
+const NAME_CHARACTER: RegExp = Object.freeze(/[\p{ID_Continue}$]/u);
+
+const isValueImport = (variable: ScopeVariable): boolean => {
+  const definition: unknown = variable.defs[0];
+  if (!isRecord(definition) || definition['type'] !== 'ImportBinding') return false;
+  const specifier = definition['node'];
+  const declaration = definition['parent'];
+  return (
+    !(isRecord(specifier) && specifier['importKind'] === 'type') &&
+    !(isRecord(declaration) && declaration['importKind'] === 'type')
+  );
+};
+
+const joinsToken = (before: string, after: string): boolean =>
+  (NAME_CHARACTER.test(before) && NAME_CHARACTER.test(after)) || (before === '/' && after === '/');
 
 export const migrateCombinatorsRule: YagniRule = Object.freeze(
   defineYagniRule({
@@ -100,7 +127,9 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
       };
 
       const isSkipped = (node: Node, call: NodeRecord, member: string): boolean => {
-        if (isOwnedCallbackReturn(node, bindings)) return true;
+        if (!CALLBACK_RETURN_MEMBERS.has(member) && isOwnedCallbackReturn(node, bindings)) {
+          return true;
+        }
         const parent = parentOf(call);
         if (member === 'fail' && memberOfCall(parent) === 'andThen') return true;
         if (member === 'flip' && insideRunner(call)) return true;
@@ -132,20 +161,53 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
         }
       };
 
-      const reportRename = (node: Node, callee: NodeRecord, member: string): void => {
+      const shadowed = (node: Node, name: string): boolean => {
+        const variable = visibleVariable(scopeOf(context, asRecord(node)), name);
+        return variable !== undefined && variable.defs.length > 0 && !isValueImport(variable);
+      };
+
+      const calleeComments = (start: number, end: number): readonly string[] | undefined => {
+        const texts: string[] = [];
+        for (const comment of sourceCode().getAllComments()) {
+          if (comment.range[0] < start || comment.range[1] > end) continue;
+          const sensitive =
+            comment.type === 'Line' ||
+            LINE_TERMINATOR.test(comment.value) ||
+            POSITION_SENSITIVE_COMMENT.test(comment.value);
+          if (sensitive) return undefined;
+          texts.push(sourceCode().text.slice(comment.range[0], comment.range[1]));
+        }
+        return texts;
+      };
+
+      const renamedCallee = (name: string, start: number, end: number): string | undefined => {
+        const comments = calleeComments(start, end);
+        if (comments === undefined) return undefined;
+        const text = [...comments.map((comment) => `${comment} `), name].join('');
+        const before = sourceCode().text.charAt(start - 1);
+        return joinsToken(before, text.charAt(0)) ? ` ${text}` : text;
+      };
+
+      const reportRename = (
+        node: Node,
+        callee: NodeRecord,
+        plan: Extract<Plan, { readonly kind: 'rename' }>,
+      ): void => {
         if (hasPendingInnerUse(node, bindings)) {
           context.report({ node, messageId: 'pendingInner' });
           return;
         }
         const [calleeStart, calleeEnd] = rangeOf(callee);
+        const name = emittedName(context.sourceCode, plan.member);
+        const text = shadowed(node, name) ? undefined : renamedCallee(name, calleeStart, calleeEnd);
+        if (text === undefined) {
+          context.report({ node, messageId: 'fallbackCombinator' });
+          return;
+        }
         context.report({
           node,
-          messageId: 'autoCombinator',
-          fix: (fixer) =>
-            fixer.replaceTextRange(
-              [calleeStart, calleeEnd],
-              emittedName(context.sourceCode, member),
-            ),
+          messageId: plan.messageId,
+          fix: (fixer) => fixer.replaceTextRange([calleeStart, calleeEnd], text),
         });
       };
 
@@ -163,7 +225,7 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
         });
         if (plan === undefined) return;
         if (plan.kind === 'fallback') context.report({ node, messageId: 'fallbackCombinator' });
-        else if (plan.kind === 'rename') reportRename(node, callee, plan.member);
+        else if (plan.kind === 'rename') reportRename(node, callee, plan);
         else reportPlanned(node, call, plan);
       };
 
