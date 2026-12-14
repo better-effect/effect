@@ -8,6 +8,7 @@ import {
   EXIT_USAGE,
   faultText,
   isAlive,
+  leftoverWorktrees,
   issueOfWorktree,
   nameOfWorktree,
   parseOptions,
@@ -77,6 +78,7 @@ function facts(more: Partial<Facts> = {}): Facts {
     worktrees: [worktree()],
     claims: [claim()],
     pulls: new Map([[3165, 3213]]),
+    remoteBranches: new Set(['issue-3165', 'issue-700']),
     runs: [],
     runsSource: 'file',
     ...more,
@@ -153,19 +155,45 @@ describe('worker-report', () => {
     ]);
   });
 
-  it('[WR-08] a claim with no session gets a row, and a changed worktree with no claim gets a row', () => {
-    const orphan = worktree({
+  it('[WR-08] a claim of a slot of this machine with no session gets a row; a claim of another machine gets none', () => {
+    const local = { slot: 'worker-13', runs: [] };
+    const rows = diagnose(
+      facts({
+        sessions: [],
+        worktrees: [worktree({ unpushed: 1 })],
+        claims: [claim(), claim({ issue: 2281, worker: 'vl-luna-6' })],
+        runs: [local],
+      }),
+    );
+    expect(
+      rows.map((row) => [row.worker, row.issue, row.verdicts.map((verdict) => verdict.kind)]),
+    ).toEqual([['worker-13', 3165, ['claim-without-worker', 'unpushed']]]);
+    expect(diagnose(facts({ sessions: [], runs: undefined }))).toEqual([]);
+  });
+
+  it('[WR-16] a changed worktree with no claim gets a row when its branch or PR is open; else it is a leftover', () => {
+    const open = worktree({
       path: `${HOME}/work/effect/.worktrees/red-700`,
       branch: 'issue-700',
       changed: ['x.ts'],
     });
-    const rows = diagnose(facts({ sessions: [], worktrees: [worktree({ unpushed: 1 }), orphan] }));
+    const closed = worktree({
+      path: `${HOME}/work/effect/.worktrees/green-12`,
+      branch: 'issue-12',
+      unpushed: 54,
+    });
+    const given = facts({ sessions: [], claims: [], worktrees: [open, closed] });
     expect(
-      rows.map((row) => [row.worker, row.issue, row.verdicts.map((verdict) => verdict.kind)]),
-    ).toEqual([
-      ['worker-13', 3165, ['claim-without-worker', 'unpushed']],
-      [undefined, 700, ['uncommitted']],
-    ]);
+      diagnose(given).map((row) => [row.issue, row.verdicts.map((verdict) => verdict.kind)]),
+    ).toEqual([[700, ['uncommitted']]]);
+    const options = parseOptions([]);
+    expect(options === undefined ? '' : textOfRows(diagnose(given), given, options)).toContain(
+      '1 changed worktrees of work with no open branch or PR are not listed',
+    );
+    expect(leftoverWorktrees(given).map((leftover) => leftover.path)).toEqual([closed.path]);
+    expect(
+      leftoverWorktrees(facts({ ...given, remoteBranches: undefined, pulls: new Map() })),
+    ).toHaveLength(2);
   });
 
   it('[WR-09] only the newest session of a slot gets a row; a session with no slot gets one when it is not OK', () => {
