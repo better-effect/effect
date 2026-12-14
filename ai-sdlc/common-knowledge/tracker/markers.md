@@ -21,9 +21,9 @@
 - `finding-follow-up`: `[follow-up #<n>]`. A tag at the start of a finding.
 - `criterion-reworded`: `AC REWORD`.
 - `tests-frozen-a-line-in-the-pr-body`: Tests frozen, a line in the PR body. `RED-SHA: <sha>`.
-- `dispute`: `DISPUTE`.
-- `dispute-accepted`: `DISPUTE ACCEPTED`.
-- `dispute-rejected`: `DISPUTE REJECTED`.
+- `dispute`: `DISPUTE round=<r> worker=<id> model=<model> head=<pushed sha, or the local branch and commit>`, then the body: each test that the dispute names, why it is wrong, and a 5W1H block for the change to the test.
+- `dispute-accepted`: `DISPUTE ACCEPTED round=<r> worker=<id> model=<model> sha=<sha of the repair commit>`, then the body: each repaired test, and where the new values come from (a throwaway GREEN, the branch with its GREEN commits, or the spec output). Two RED runs on #318 and #328 found no fields for this marker and copied the fields of the `DISPUTE` marker (14 Dec).
+- `dispute-rejected`: `DISPUTE REJECTED round=<r> worker=<id> model=<model>`, then the body: why the test is right.
 - `tests-carried`: `RED CARRIED sha=<sha> model=<model of the test author>`.
 - `plan-gap`: `PLAN GAP: <files> — <why the change needs them>`.
 - `lint-plan-gap`: `PLAN GAP (lint): <files>`.
