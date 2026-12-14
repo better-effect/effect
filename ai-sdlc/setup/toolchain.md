@@ -4,5 +4,5 @@ pnpm 12.6.0 · Node 24 or newer · TypeScript 7.0.2 (the typecheck gate, package
 
 ## The shell
 
-- The machine is macOS, and the shell is zsh with the BSD tools. There is no `timeout` command. `sed -i` needs an empty suffix: `sed -i '' <script> <file>`.
+- The machine is macOS, and the shell is zsh with the BSD tools. There is no `timeout` command. zsh reads `?`, `*` and `[` in a word without quotes as a file pattern, and stops with `no matches found`: put quotes around each URL with a query and each `--jq` filter (#318, 13 Dec). `sed -i` needs an empty suffix: `sed -i '' <script> <file>`.
 - The session tool can block a foreground `sleep`. Start the long command in the background and wait for its notification.

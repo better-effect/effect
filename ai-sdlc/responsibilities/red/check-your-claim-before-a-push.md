@@ -10,7 +10,7 @@
 
 - Read the issue again.
 - When the newest <fact>tracker.markers:claim</fact> marker is not yours: stop. Push nothing.
-- When the push is refused, or the branch has a commit that you did not make: stop. Push nothing.
+- When the push is refused, or the branch has a commit that you did not make: stop. Push nothing. A commit that only merges main is not a stop: do as `ai-sdlc/common-knowledge/claiming/write-fence-for-issue-n.md` says.
 
 </do>
 
