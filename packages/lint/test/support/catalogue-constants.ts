@@ -115,7 +115,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-manual-release',
   'no-floating-spawn',
   'no-detached-work',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-empty',
   'no-catch-all-in-op',
   'no-shared-op-state',

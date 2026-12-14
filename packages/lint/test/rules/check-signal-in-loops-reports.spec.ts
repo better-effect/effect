@@ -1,8 +1,16 @@
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport, ExpectedSuggestion } from '../support/cases.ts';
-import { loopChecksSignalRule } from '../../src/rules/loop-checks-signal.ts';
+import { rules } from '../../src/rules/index.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const RULE_ID = 'check-signal-in-loops';
+const registered: YagniRule | undefined = rules[RULE_ID];
+if (registered === undefined) {
+  panic(new Error(`${RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -13,7 +21,7 @@ const suggest = (
 
 const invalid: InvalidCase[] = [
   {
-    name: '[loop-checks-signal] a `while` loop with no await and no signal read is reported and offered the check',
+    name: '[check-signal-in-loops] a `while` loop with no await and no signal read is reported and offered the check',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(i: number): number;',
@@ -49,7 +57,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] a body on one line gets the check inline after the brace',
+    name: '[check-signal-in-loops] a body on one line gets the check inline after the brace',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(i: number): number;',
@@ -78,7 +86,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] a braceless `for (;;)` body becomes a block holding the check',
+    name: '[check-signal-in-loops] a braceless `for (;;)` body becomes a block holding the check',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function step(): void;',
@@ -106,7 +114,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] a `do...while` loop with the signal under an alias uses the alias',
+    name: '[check-signal-in-loops] a `do...while` loop with the signal under an alias uses the alias',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function poll(): boolean;',
@@ -138,7 +146,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] a C-style `for` loop through the context identifier gives `ctx.signal`',
+    name: '[check-signal-in-loops] a C-style `for` loop through the context identifier gives `ctx.signal`',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function crunch(i: number): void;',
@@ -170,7 +178,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] exceptional: an op body without a signal binding is reported, no suggestion',
+    name: '[check-signal-in-loops] exceptional: an op body without a signal binding is reported, no suggestion',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function next(q: number[]): void;',
@@ -186,7 +194,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] exceptional: two nested unchecked loops give two reports',
+    name: '[check-signal-in-loops] exceptional: two nested unchecked loops give two reports',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function cell(a: number, b: number): void;',
@@ -246,7 +254,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] option `includeForOf: true` reports `for...of` and `for...in` loops',
+    name: '[check-signal-in-loops] option `includeForOf: true` reports `for...of` and `for...in` loops',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(x: number): number;',
@@ -307,7 +315,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[loop-checks-signal] same output in all hosts',
+    name: '[check-signal-in-loops] same output in all hosts',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function bump(): number;',
@@ -342,9 +350,4 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-runRuleCases(
-  'loop-checks-signal',
-  loopChecksSignalRule,
-  { valid: [], invalid },
-  { hosts: ['eslint', 'oxlint'] },
-);
+runRuleCases(RULE_ID, registered, { valid: [], invalid }, { hosts: ['eslint', 'oxlint'] });

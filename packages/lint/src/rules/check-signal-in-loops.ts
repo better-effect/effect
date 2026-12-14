@@ -9,19 +9,19 @@ import { someOutsideFunctions } from '../kit/scan.ts';
 import { messagesOf } from '../catalogue.ts';
 import { childOf, listOf } from '../kit/node-guards.ts';
 
-export interface LoopChecksSignalOptions {
+export interface CheckSignalInLoopsOptions {
   readonly includeForOf: boolean;
 }
 
 export const DEFAULT_INCLUDE_FOR_OF = false;
 
-export const DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS: LoopChecksSignalOptions = Object.freeze({
+export const DEFAULT_CHECK_SIGNAL_IN_LOOPS_OPTIONS: CheckSignalInLoopsOptions = Object.freeze({
   includeForOf: DEFAULT_INCLUDE_FOR_OF,
 });
 
-export const loopChecksSignalRule: YagniRule = Object.freeze(
+export const checkSignalInLoopsRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: 'loop-checks-signal',
+    name: 'check-signal-in-loops',
     meta: {
       type: 'suggestion',
       hasSuggestions: true,
@@ -33,9 +33,9 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report a loop in an op that cannot be interrupted by a cancel.' },
-      messages: messagesOf('loop-checks-signal'),
+      messages: messagesOf('check-signal-in-loops'),
     },
-    defaultOptions: [DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS],
+    defaultOptions: [DEFAULT_CHECK_SIGNAL_IN_LOOPS_OPTIONS],
     createOnce: (context) => {
       let names: CoreNames = new Map();
       let includeForOf = DEFAULT_INCLUDE_FOR_OF;
@@ -115,8 +115,8 @@ export const loopChecksSignalRule: YagniRule = Object.freeze(
 
       return {
         before(): void {
-          const [options] = readOptions<readonly [LoopChecksSignalOptions]>(context, [
-            DEFAULT_LOOP_CHECKS_SIGNAL_OPTIONS,
+          const [options] = readOptions<readonly [CheckSignalInLoopsOptions]>(context, [
+            DEFAULT_CHECK_SIGNAL_IN_LOOPS_OPTIONS,
           ]);
           includeForOf = options.includeForOf;
         },

@@ -63,7 +63,7 @@ const REGISTERED: Readonly<Record<Exclude<RuleName, (typeof ZOD_RULE_IDS)[number
   'explicit-return-type': true,
   'explicit-scope-exit': true,
   'forward-signal': true,
-  'loop-checks-signal': true,
+  'check-signal-in-loops': true,
   'max-wrapper-depth': true,
   'migrate-cache': true,
   'migrate-combinators': true,

@@ -7,7 +7,7 @@ import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { kernelBoundaryRule } from './kernel-boundary.ts';
-import { loopChecksSignalRule } from './loop-checks-signal.ts';
+import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
 import { maxWrapperDepthRule } from './max-wrapper-depth.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
@@ -104,7 +104,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'explicit-scope-exit': explicitScopeExitRule,
   'forward-signal': forwardSignalRule,
   'kernel-boundary': kernelBoundaryRule,
-  'loop-checks-signal': loopChecksSignalRule,
+  'check-signal-in-loops': checkSignalInLoopsRule,
   'max-wrapper-depth': maxWrapperDepthRule,
   'migrate-cache': migrateCacheRule,
   'migrate-combinators': migrateCombinatorsRule,
