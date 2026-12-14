@@ -34,7 +34,7 @@
 <then>
 
 - The claim is still yours: go back to your task.
-- The tracker refuses your write, or refuses a read of the beat with HTTP 403: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
+- A write or a read of the beat does not succeed, or the breaker of its scope is open: `ai-sdlc/responsibilities/work/handle-a-refused-write.md`.
 - Your claim ended after this run worked on the item (a beat, a push or a comment): the outcome is `ownership-lost`. Write your trace note (`ai-sdlc/responsibilities/work/write-the-trace-note.md`) and end the run. Take no other item: `ai-sdlc/responsibilities/work/report-usage.md`.
 - Your claim ended before this run did any work on the item: go back to your task. Start its list again.
 
