@@ -2,7 +2,6 @@ import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord, nodesOf, parentOf, span } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
-  airlockWrappers,
   contextAccessOf,
   coreNames,
   isAirlockCallback,
@@ -58,7 +57,6 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
 
       const isShadowed = (node: NodeRecord): boolean => {
         let current = scopeOf(context, node);
@@ -75,7 +73,7 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
         while (current !== undefined) {
           if (isFunctionNode(current)) {
             if (isOpBody(current, names)) return current;
-            if (isAirlockCallback(current, names, wrappers)) return undefined;
+            if (isAirlockCallback(context.sourceCode, current, names)) return undefined;
           }
           current = parentOf(current);
         }
@@ -138,7 +136,6 @@ export const noPromiseAllInOpRule: YagniRule = Object.freeze(
       return {
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
         },
         CallExpression(node: Node): void {
           const call = asRecord(node);
