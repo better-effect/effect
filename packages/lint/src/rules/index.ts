@@ -43,6 +43,7 @@ import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
+import { noHandRolledRetryRule } from './no-hand-rolled-retry.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
 import { noIgnoredOutcomeRule } from './no-ignored-outcome.ts';
 import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
@@ -138,6 +139,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
+  'no-hand-rolled-retry': noHandRolledRetryRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
   'no-ignored-outcome': noIgnoredOutcomeRule,
   'no-instanceof-failure': noInstanceofFailureRule,

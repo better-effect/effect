@@ -42,8 +42,8 @@ const TYPED_ERROR_RULES = {
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
 const OXLINT_PRESETS = [
-  ['recommended', 61],
-  ['migrate-from-effect', 74],
+  ['recommended', 62],
+  ['migrate-from-effect', 75],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

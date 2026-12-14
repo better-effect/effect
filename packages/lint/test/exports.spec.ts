@@ -96,6 +96,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-floating-spawn': true,
   'no-generator-ops': true,
   'no-generic-error': true,
+  'no-hand-rolled-retry': true,
   'no-handle-in-op-body': true,
   'no-ignored-outcome': true,
   'no-instanceof-failure': true,

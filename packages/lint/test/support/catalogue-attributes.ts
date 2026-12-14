@@ -195,6 +195,15 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
+  'no-hand-rolled-retry': {
+    kind: 'enforce',
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
   'no-mixed-breakers': {
     kind: 'enforce',
     severity: 'error',
