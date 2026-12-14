@@ -577,6 +577,12 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/otel-report:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/pick:
     dependencies:
       '@better-effect/kernel':
@@ -615,6 +621,18 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+
+  packages/tools/worker-report:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/tools-otel-report':
+        specifier: workspace:*
+        version: link:../otel-report
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
 
   packages/wire:
     devDependencies:
