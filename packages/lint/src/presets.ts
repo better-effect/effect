@@ -329,6 +329,25 @@ function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry
   return TYPE_CHECKED_TIERS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
 }
 
+const PRESET_RULE_OPTIONS: Readonly<Record<string, readonly unknown[]>> = Object.freeze({
+  [`${PLUGIN_PREFIX}/prefer-zod-mini`]: Object.freeze([Object.freeze({ validator: 'zod/mini' })]),
+});
+
+function entryOf(level: RuleLevel, options: readonly unknown[] | undefined): RuleEntry {
+  if (options === undefined) return level;
+  const entry: readonly [RuleLevel, ...unknown[]] = [level, ...options];
+  return Object.freeze(entry);
+}
+
+function withRuleOptions(levels: PresetRules): Readonly<Record<string, RuleEntry>> {
+  return Object.fromEntries(
+    Object.entries(levels).map(([id, level]): readonly [string, RuleEntry] => [
+      id,
+      entryOf(level, PRESET_RULE_OPTIONS[id]),
+    ]),
+  );
+}
+
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
   const typescriptRules = {
     ...typescriptBorrowedRules(name),
@@ -352,7 +371,7 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
     Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
-      rules: Object.freeze({ ...presets[name], ...coreBorrowedRules(name) }),
+      rules: Object.freeze({ ...withRuleOptions(presets[name]), ...coreBorrowedRules(name) }),
     }),
     ...typescriptEntries(name),
   ];
@@ -367,11 +386,13 @@ export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> =
   adopt: Object.freeze(flatConfigs('adopt')),
 });
 
-function oxlintRules(name: PresetName): PresetRules {
+function oxlintRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
   const typed = new Set(
     CATALOGUE.filter((row) => row.needs === 'types').map((row) => `${PLUGIN_PREFIX}/${row.id}`),
   );
-  return Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id)));
+  return withRuleOptions(
+    Object.fromEntries(Object.entries(presets[name]).filter(([id]) => !typed.has(id))),
+  );
 }
 
 function oxlintTypescriptRules(name: PresetName): Readonly<Record<string, RuleEntry>> {

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
+import type { RuleName } from '../src/index.ts';
 import plugin from '../src/index.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
@@ -54,7 +55,9 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<string, true>> = {
+const ZOD_RULE_IDS = ['no-zod-classic-in-mini', 'prefer-zod-mini'] as const;
+
+const REGISTERED: Readonly<Record<Exclude<RuleName, (typeof ZOD_RULE_IDS)[number]>, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
@@ -216,7 +219,9 @@ describe('lint public entry', () => {
   });
 
   it('[names] RuleName is the union of the registered rule names', () => {
-    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+    expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(
+      [...Object.keys(REGISTERED), ...ZOD_RULE_IDS].toSorted(),
+    );
   });
 
   it('[names] the RuleName union in the type source lists exactly the registered names', async () => {
@@ -225,7 +230,9 @@ describe('lint public entry', () => {
     const union = source.slice(start, source.indexOf(';', start));
     const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
     expect(names.length).toBeGreaterThan(0);
-    expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+    expect(names.toSorted()).toStrictEqual(
+      [...Object.keys(REGISTERED), ...ZOD_RULE_IDS].toSorted(),
+    );
   });
 
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {

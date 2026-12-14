@@ -7,7 +7,13 @@ import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';
 import type { PresetRules } from '../src/presets.ts';
-import { MIGRATE_EXTRA, RECOMMENDED_IDS, TYPES_ROWS, sorted } from './support/preset-members.ts';
+import {
+  MIGRATE_EXTRA,
+  RECOMMENDED_IDS,
+  RECOMMENDED_NOT_MIGRATE,
+  TYPES_ROWS,
+  sorted,
+} from './support/preset-members.ts';
 import { PACKAGE_ROOT, PRESET_NAMES, fullId, oxlintJson } from './support/preset-rows.ts';
 
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -152,8 +158,14 @@ describe('[presets] generated presets', () => {
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
       for (const [id, level] of Object.entries(generated)) {
-        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+        let expected: unknown = level;
+        if (id === fullId('prefer-zod-mini')) expected = [level, { validator: 'zod/mini' }];
+        else if (typed.has(id)) expected = undefined;
+        expect(json[id], `${name}: ${id}`).toStrictEqual(expected);
       }
+      expect(json[fullId('prefer-zod-mini')], `${name}: prefer-zod-mini`).toStrictEqual(
+        name === 'recommended' ? ['warn', { validator: 'zod/mini' }] : undefined,
+      );
     }
   });
 });
@@ -162,7 +174,13 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] the oxlint JSON presets hold the preset minus the needs-types rows, with the preset levels', () => {
     const cases: readonly (readonly [PresetName, readonly string[]])[] = [
       ['recommended', RECOMMENDED_IDS],
-      ['migrate-from-effect', [...RECOMMENDED_IDS, ...MIGRATE_EXTRA]],
+      [
+        'migrate-from-effect',
+        [
+          ...RECOMMENDED_IDS.filter((id) => !RECOMMENDED_NOT_MIGRATE.includes(id)),
+          ...MIGRATE_EXTRA,
+        ],
+      ],
     ];
     for (const [name, ids] of cases) {
       const expected = sorted(ids.filter((id) => !TYPES_ROWS.includes(id)));
@@ -176,11 +194,20 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
         name,
       ).toStrictEqual(expected);
       expect(json['no-empty'], name).toStrictEqual(['error', { allowEmptyCatch: false }]);
-      for (const id of expected)
-        expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
+      for (const id of expected) {
+        const entry = json[fullId(id)];
+        if (id === 'prefer-zod-mini') {
+          expect(entry, `${name}: ${id}`).toStrictEqual([
+            presets[name][fullId(id)],
+            { validator: 'zod/mini' },
+          ]);
+        } else {
+          expect(entry, `${name}: ${id}`).toBe(presets[name][fullId(id)]);
+        }
+      }
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(61);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(74);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(63);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(75);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',

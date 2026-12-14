@@ -207,6 +207,24 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
+  'no-zod-classic-in-mini': {
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+    goal: 'A file that uses `zod/mini` uses no classic zod import and no classic zod method (DL-104)',
+  },
+  'prefer-zod-mini': {
+    severity: 'warn',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: ['recommended', 'strict'],
+    goal: 'A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

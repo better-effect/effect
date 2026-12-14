@@ -444,6 +444,7 @@ The built rules of the preset migrate-from-effect.
 | `no-unused-deps` | The spec of this op declares a dep that its body never reads, so every caller has to provide something the op does not use | remove the dep from the `deps` of the spec | warn | recommended, strict, migrate-from-effect |
 | `no-use-in-stream-callback` | `use(...)` inside a stream element callback ties the element to the body and loses the per-element signal | return the op instead of calling `use` | warn | recommended, strict, migrate-from-effect |
 | `no-wildcard-module-syntax` | `{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses<br>`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports | Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`<br>Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'` | error | recommended, strict, migrate-from-effect |
+| `no-zod-classic-in-mini` | This file imports `{{source}}` next to `zod/mini`, so classic zod and the mini form are both bundled<br>`.{{method}}()` is a method of classic zod, and a `zod/mini` schema does not have it | import `z` only from `zod/mini` and write each schema in the function form; see `#rule-no-zod-classic-in-mini`<br>write the function form `{{form}}`; see `#rule-no-zod-classic-in-mini` | error | recommended, strict, migrate-from-effect |
 | `race-semantics` | `race` here means the first to settle; in code that came from Effect it meant the first to succeed | Use `any` for the first success; keep `race` only where the first to settle is meant | warn | migrate-from-effect |
 | `transient-flag` | `{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated | Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false` | error | recommended, strict, migrate-from-effect |
 | `unwrap-at-edges` | `unwrap(...)` is called inside an op body; it throws the failure, and a throw inside an op is a defect, so the typed failure is lost<br>`unwrap(...)` is called outside the border folders (`{{borders}}`), so a typed failure becomes a throw away from the border<br>`unwrap(...)` cannot be judged here: the border folder of this project is unknown because `{{config}}` {{reason}}<br>This `unwrap` wraps `await run(...)` inside an op | write `await use(sub)` inside an op; keep `unwrap(await run(op, deps, { signal }))` for edges: a route handler, a fetch function, a script main function, a test<br>move the call into a file under `{{borders}}` and export that function from there<br>make `{{config}}` valid JSON; comments are allowed in it<br>write `await use(sub)` instead | error | recommended, strict, migrate-from-effect |
@@ -1419,6 +1420,14 @@ Stream callbacks return ops (G3). Severity: warn. Fix: return the op instead of 
 ### rule-no-wildcard-module-syntax
 
 Imports and re-exports name what they take (DL-264). Severity: error. Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`.
+
+### rule-no-zod-classic-in-mini
+
+A file that uses `zod/mini` uses no classic zod import and no classic zod method (DL-104). Severity: error. Fix: Import `z` only from `zod/mini` and write each schema in the function form; see `#rule-no-zod-classic-in-mini`.
+
+### rule-prefer-zod-mini
+
+A project that says it uses `zod/mini` imports zod only from `zod/mini` (DL-104). A project that keeps classic zod sets `validator: 'zod'` in the rule option, or turns the rule off. Severity: warn. Fix: Import `z` from `zod/mini` and write each schema in the function form; see `#rule-prefer-zod-mini`.
 
 ### rule-race-semantics
 

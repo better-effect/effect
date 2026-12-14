@@ -274,8 +274,14 @@ describe('[presets] generated presets', () => {
         CATALOGUE.filter((candidate) => candidate.needs === 'types').map((r) => fullId(r.id)),
       );
       for (const [id, level] of Object.entries(generated)) {
-        expect(json[id], `${name}: ${id}`).toBe(typed.has(id) ? undefined : level);
+        let expected: unknown = level;
+        if (id === fullId('prefer-zod-mini')) expected = [level, { validator: 'zod/mini' }];
+        else if (typed.has(id)) expected = undefined;
+        expect(json[id], `${name}: ${id}`).toStrictEqual(expected);
       }
+      expect(json[fullId('prefer-zod-mini')], `${name}: prefer-zod-mini`).toStrictEqual(
+        name === 'recommended' ? ['warn', { validator: 'zod/mini' }] : undefined,
+      );
     }
   });
 
