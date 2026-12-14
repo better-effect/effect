@@ -10,6 +10,7 @@ import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
 import { maxWrapperDepthRule } from './max-wrapper-depth.ts';
 import { migrateCacheRule } from './migrate-cache.ts';
+import { migrateCliRule } from './migrate-cli.ts';
 import { migrateCombinatorsRule } from './migrate-combinators.ts';
 import { migrateConcurrencyRule } from './migrate-concurrency.ts';
 import { migrateErrorHandlingRule } from './migrate-error-handling.ts';
@@ -105,6 +106,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'check-signal-in-loops': checkSignalInLoopsRule,
   'max-wrapper-depth': maxWrapperDepthRule,
   'migrate-cache': migrateCacheRule,
+  'migrate-cli': migrateCliRule,
   'migrate-combinators': migrateCombinatorsRule,
   'migrate-concurrency': migrateConcurrencyRule,
   'migrate-error-handling': migrateErrorHandlingRule,

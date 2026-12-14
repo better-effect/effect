@@ -154,6 +154,12 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
       confidence: 'medium',
       decisions: ['DL-104', 'DL-106', 'D-32'],
     },
+    'migrate-cli': {
+      group: 'OS-07',
+      outcome: 'inferred',
+      confidence: 'medium',
+      decisions: ['DL-440', 'DL-05'],
+    },
     'migrate-logging': {
       group: 'MG-16',
       outcome: 'defaulted',

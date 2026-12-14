@@ -39,6 +39,8 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-cache/autoMemo': 'Cache.makeWith',
   'migrate-cache/autoCacheGet': 'Cache.get',
   'migrate-cache/autoCacheMember': 'Cache.invalidate',
+  'migrate-cli/autoCliTree': 'Command.make',
+  'migrate-cli/fallbackCliTree': 'Command.make',
   'migrate-schema/autoAnnotate': 'Schema.annotate',
   'migrate-schema/autoMissingKey': 'Schema.annotateKey',
   'migrate-schema/autoSchemaType': 'Schema.Type',
@@ -52,10 +54,12 @@ export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>> = Obj
   'migrate-schema/fallbackFilterThrows': 'Checks.canThrow',
 });
 
-export const MESSAGE_KEY_WINS: ReadonlySet<string> = new Set([
-  'migrate-run/autoRunProvide',
-  'migrate-run/autoRunFactoryDeps',
-  'migrate-schema/autoFilterThrows',
-  'migrate-schema/autoFilterCheckThrows',
-  'migrate-schema/fallbackFilterThrows',
-]);
+export const MESSAGE_KEY_WINS: ReadonlySet<string> = Object.freeze(
+  new Set([
+    'migrate-run/autoRunProvide',
+    'migrate-run/autoRunFactoryDeps',
+    'migrate-schema/autoFilterThrows',
+    'migrate-schema/autoFilterCheckThrows',
+    'migrate-schema/fallbackFilterThrows',
+  ]),
+);
