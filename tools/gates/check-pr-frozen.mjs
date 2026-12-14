@@ -70,15 +70,6 @@ function causeOf(result) {
   }
 }
 
-// packages/kernel/src/settle-sync.ts
-function settleSync(call) {
-  try {
-    return ok(call());
-  } catch (error) {
-    return { kind: "defect", defect: error };
-  }
-}
-
 // packages/kernel/src/guards.ts
 function errorMessage(thrown) {
   return thrown instanceof Error ? thrown.message : String(thrown);
@@ -89,6 +80,15 @@ function errorCode(thrown) {
 function outcomeMessage(outcome) {
   if (outcome.kind === "ok") return "";
   return outcome.kind === "failure" ? outcome.error.message : errorMessage(causeOf(outcome));
+}
+
+// packages/kernel/src/settle-sync.ts
+function settleSync(call) {
+  try {
+    return ok(call());
+  } catch (error) {
+    return { kind: "defect", defect: error };
+  }
 }
 
 // packages/kernel/src/airlock-sync.ts
