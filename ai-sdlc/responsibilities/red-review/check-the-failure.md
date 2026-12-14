@@ -9,6 +9,7 @@
 <do>
 
 - Run the spec. This step is an explicit request to run the tests. A verdict on the failure needs the output of a run, not only a read of the code.
+- Keep the whole output of the run in a file, and read the result of each case from it. Do not cut the output to its last lines: the result of a case can fall outside that end. In an agent session the test runner prints a JSON report: the failed cases are under `failedTests`, each with its `fullName`. A red review on #358 kept the last 80 lines and could not verify the cases (14 Dec).
 - Check that each new case fails because a stub throws. When the branch holds GREEN commits of an earlier round, run the spec as `test-a-project.md` says for that case.
 - Report a failure from a typo, a wrong import, or an assertion that can never pass.
 - An expected value that only the GREEN code gives, for example a count, a list of blocks or a digest, needs a measure. Measure it on a throwaway GREEN in a scratch worktree: write the GREEN edits of the plan, run the case, and discard the edits, as `ai-sdlc/responsibilities/red/accept-a-test-dispute.md` says for a new baseline. A value that differs is a critical finding. A red review on #1158 found no rule and measured by hand with a script (14 Dec).
