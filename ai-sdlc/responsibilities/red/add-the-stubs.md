@@ -9,7 +9,7 @@
 <do>
 
 - Add only type declarations and stubs, in the source files that the plan lists.
-- When a declaration changes a public API: commit the generated API report and a changeset.
+- When a declaration changes a public API: commit the generated API report and a changeset. Write the report with <action>build:api-report-write</action> for each package whose public API changes.
 - When the test-scope check refuses a file that the plan lists: report a plan gap, and ask for the file in the red-files block of the plan.
 
 </do>
