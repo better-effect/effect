@@ -3,13 +3,13 @@
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
 - A comment that does not start with a marker word is no marker, also when it names a round or a verdict. A route skips it.
 - A route names a marker by its key, with spaces for the dashes. For example "failed check" is the `failed-check` marker, `CI RED <check>`, and "tests ready" is `RED READY`. The list below gives the text of each key.
-- The verdicts of red review and code review are on the PR, not on the issue. Read the comments of the issue, and the comments and the reviews of the PR. The newest marker is the newest of these lists, by time.
+- The verdicts of red review and code review are on the PR, not on the issue. The author markers (`plan-ready`, `tests-ready` and `implementation-ready`) and the claim markers are on the issue, in every state. Two runs looked for `RED READY` and `GREEN READY` on the PR and found them on #2789 and #773 (14 Dec). Read the comments of the issue, and the comments and the reviews of the PR. The newest marker is the newest of these lists, by time.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - A route also skips a marker that is about another issue: its text names the plan, the PR, the files or the question of another issue, for example a `SETTLED` answer for the pick cache of #3108 that was posted on #352 (13 Dec). Route by the newest marker before it. Name the misfiled marker and its issue in your next comment, so that the sweep moves it. Do not edit or delete it.
 - In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
-- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment.
+- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none>`. A beat edits this comment. When a route ends the work with no responsibility file, for example `routes/in-merge.md` for a PR that is already queued or merged, the step is the name of the route file without `.md`, for example `in-merge`. Three runs guessed the step of a merge claim on #677 and #372 (14 Dec, 03:00-03:12).
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<handoff|waiting|blocked|stopped|lease-expired>`. `ai-sdlc/responsibilities/work/release-a-claim.md` gives the reason for each case.
-- `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.
+- `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`. It has no `sha=` or `origin-main=` field: the `Base:` line of the plan holds the sha of main. Some older markers hold these fields. Do not copy them (#1824, 14 Dec).
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
 - `implementation-ready`: `GREEN READY round=<r> worker=<id> model=<model> sha=<sha>`.
 - The round `<r>` of each marker and verdict: `ai-sdlc/common-knowledge/review/round-number.md`.
@@ -21,9 +21,9 @@
 - `finding-follow-up`: `[follow-up #<n>]`. A tag at the start of a finding.
 - `criterion-reworded`: `AC REWORD`.
 - `tests-frozen-a-line-in-the-pr-body`: Tests frozen, a line in the PR body. `RED-SHA: <sha>`.
-- `dispute`: `DISPUTE`.
-- `dispute-accepted`: `DISPUTE ACCEPTED`.
-- `dispute-rejected`: `DISPUTE REJECTED`.
+- `dispute`: `DISPUTE round=<r> worker=<id> model=<model> head=<pushed sha, or the local branch and commit>`, then the body: each test that the dispute names, why it is wrong, and a 5W1H block for the change to the test.
+- `dispute-accepted`: `DISPUTE ACCEPTED round=<r> worker=<id> model=<model> sha=<sha of the repair commit>`, then the body: each repaired test, and where the new values come from (a throwaway GREEN, the branch with its GREEN commits, or the spec output). Two RED runs on #318 and #328 found no fields for this marker and copied the fields of the `DISPUTE` marker (14 Dec).
+- `dispute-rejected`: `DISPUTE REJECTED round=<r> worker=<id> model=<model>`, then the body: why the test is right.
 - `tests-carried`: `RED CARRIED sha=<sha> model=<model of the test author>`.
 - `plan-gap`: `PLAN GAP: <files> — <why the change needs them>`.
 - `lint-plan-gap`: `PLAN GAP (lint): <files>`.

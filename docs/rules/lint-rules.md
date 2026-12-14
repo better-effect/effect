@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 115 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 117 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -46,6 +46,15 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
 - Bound the wait of this scope
   - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
+
+## check-signal-in-loops
+
+Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
+  - Fix: Add `signal.throwIfAborted()` in the loop body
+- Check the run signal at the start of each pass
+  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
 ## consistent-type-assertions
 
@@ -126,15 +135,6 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
-
-## loop-checks-signal
-
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
-  - Fix: Add `signal.throwIfAborted()` in the loop body
-- Check the run signal at the start of each pass
-  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
 ## max-wrapper-depth
 
@@ -532,6 +532,13 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
+## naming-convention
+
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
+
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
+
 ## no-ambient-clock
 
 Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -580,6 +587,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
 - This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
   - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+
+## no-conflicting-dep-names
+
+Severity: error. Autofix: none. Presets: none.
+
+- The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name
+  - Fix: rename one of the deps in its `deps` object so each name has one type
 
 ## no-detached-work
 
@@ -1040,6 +1054,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - This reads `_tag`
   - Fix: read `name` instead
 
+## no-undisposed-handle
+
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- A resource, lease or permit is bound with `const`, so it is never released
+  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
+
 ## no-unfiltered-retry
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1154,13 +1175,6 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
-
-## require-using
-
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- A resource, lease or permit is bound with `const`, so it is never released
-  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
 
 ## return-await
 

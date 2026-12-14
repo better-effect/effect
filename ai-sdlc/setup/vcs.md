@@ -6,28 +6,38 @@
 <actions>
 
 - `fetch`: `git fetch origin`
+- `fetch-pr-head`: `git fetch origin pull/<pr>/head` It fetches each commit of the head of PR <pr>, also a commit that a push to the branch removed later.
 - `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
 - `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
 - `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
+- `files-changed-on-branch`: `git diff --name-only origin/main...origin/issue-<n>` Run `fetch` first. It prints each file that the branch changes against the point where it left main.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
+- `foreign-commits-not-main`: `git fetch origin main <branch> && git rev-list --no-merges HEAD..origin/<branch> --not origin/main` It prints each commit of the remote branch that is not yours, not on main, and not a merge. An empty output says that the new commits of the remote branch only merge main.
+- `take-main-side`: `git checkout --theirs -- <paths> && git add <paths>` Run it during a merge of main into your branch. In that merge, `--theirs` is the side of main and `--ours` is the side of your branch. A RED run on #337 took `--ours` first and had to redo the merge (14 Dec).
+- `merge-main-no-commit`: `git merge --no-commit --no-ff origin/main` Run it in a scratch worktree. It merges main into the tree and the index and makes no commit. With a conflict it stops with the conflict markers in the files.
+- `list-merge-conflicts`: `git merge-tree --write-tree --name-only origin/main origin/issue-<n>` Run `fetch` first. It changes no file. Exit code 0: no conflict. Exit code 1: the lines after the first line and before the first empty line are the conflicting files, relative to the current folder.
 - `main-clone-root`: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` It prints the root of the main clone, also from inside a linked worktree.
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
 - `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
+- `revert-green-source`: `git rev-list --no-merges <first GREEN commit>~1..HEAD --not origin/main | git revert --no-commit --stdin; git checkout HEAD -- ':(glob)**/test/**'` Run it in a detached scratch worktree on the head of the branch. It takes out only the changes of the branch's own commits, so the merges of main stay in the tree, and it keeps the spec files of the head. It commits nothing. A conflict can stay in a generated file: copy that file from main (`take-files-from`). A diff from the first GREEN commit to the head also reverses the merges of main: a red review on #318 got unrelated failures from it (14 Dec).
 - `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.
+- `commit-merge`: `git commit --no-edit` It commits a merge after you resolved its conflicts, with the message that the merge wrote. A commit without `--no-edit` opens an editor, and a headless run fails (#3118, 14 Dec).
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
 - `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
 - `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
 - `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
-- `push-detached`: `git push origin HEAD:issue-<n>`
-- `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
+- `push-detached`: `git push origin HEAD:refs/heads/issue-<n>` The full ref name is necessary for the first push: with `HEAD:issue-<n>` and no branch on the remote yet, the push fails with "You must fully qualify the ref" (#3168, 14 Dec).
+- `push-detached-to`: `git push origin HEAD:refs/heads/<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
+- `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
-- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree. The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
+- `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand (#352, 13 Dec).
+- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to the folder `.nx/cache` of your own worktree, as an absolute path. The shared cache of the main clone fails again (#3118, 14 Dec). The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
 - `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
 - `diff-without-whitespace`: `git diff -w`

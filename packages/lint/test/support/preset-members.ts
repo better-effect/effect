@@ -5,7 +5,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
   'forward-signal',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'max-wrapper-depth',
   'name-your-ops',
   'no-ambient-clock',
@@ -56,7 +56,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unused-deps',
   'no-use-in-stream-callback',
   'bound-hard-deadlines',
-  'require-using',
+  'no-undisposed-handle',
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
@@ -64,7 +64,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',
@@ -145,7 +145,7 @@ export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
-export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
+export const BACKLOG_IDS: readonly string[] = [];
 
 export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();

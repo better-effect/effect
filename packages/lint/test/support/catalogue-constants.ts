@@ -10,7 +10,7 @@ export const NEEDS: readonly string[] = ['syntax', 'syntax-subset', 'types'];
 
 export const FIXES: readonly string[] = ['fix', 'suggestion', 'none'];
 
-export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3'];
+export const ENGINES: readonly string[] = ['L1', 'L2', 'L1+L3', 'L3'];
 
 export const STATUSES: readonly string[] = ['built', 'backlog'];
 
@@ -93,7 +93,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-signal-swallow',
   'no-promise-all-in-op',
   'no-ambient-clock',
-  'require-using',
+  'no-undisposed-handle',
   'no-suspicious-duration',
   'no-escaping-lease-value',
   'no-unannotated-factory',
@@ -116,7 +116,7 @@ export const PLAN_IDS: readonly string[] = [
   'no-manual-release',
   'no-floating-spawn',
   'no-detached-work',
-  'loop-checks-signal',
+  'check-signal-in-loops',
   'no-empty',
   'no-catch-all-in-op',
   'no-shared-op-state',

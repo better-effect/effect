@@ -1,8 +1,10 @@
 # The test-scope check
 
 - <action>build:red-scope-check</action>. Give it the newest RED commit.
+- Run it from a worktree on the newest main, or on a branch that holds the newest main. The rules of the check are in its script, and a script from an old commit checks with old rules. A RED run on #2632 ran it from a checkout of an old commit and reported a false plan gap (14 Dec).
 - It checks the files that changed from the fork point with main up to that commit. The word "since" in its output names that commit, as you gave it: `HEAD` gives `since HEAD`, and that is a full check.
 - The newest RED commit can be a merge of main into the branch, with GREEN commits of an earlier round below it, for example the `sha=` of a RED READY marker after a repair. Give that merge commit as it is. The check reads every commit from the fork point up to it and skips the merge commits. Do not run it again on the parents of the merge: one run on the marker sha is the check.
+- The check reads the commit from your clone. When it refuses with `unknown commit <sha>`, the clone does not hold it, for example a RED READY sha that the issue branch no longer holds. Fetch the head of the PR with <action>vcs:fetch-pr-head</action>, then run the check again on the same sha. Do not give `HEAD` in its place: your `HEAD` can hold other commits. A red review on #770 had to guess (14 Dec).
 - Never give the merge base or a commit of main. The fork point is then that commit, no file changed, and the check passes with nothing checked.
 - The pass: the line `RED scope (Q42, Q43): all files changed since <sha> are in scope`, and exit code 0.
 - It lists each file that is out of scope. It must list none.
@@ -16,5 +18,6 @@
 
 - `ai-sdlc/setup/build.md`
 - `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/vcs.md`
 
 </setup>
