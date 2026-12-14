@@ -36,7 +36,7 @@
 - `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
 - `push-detached`: `git push origin HEAD:refs/heads/issue-<n>` The full ref name is necessary for the first push: with `HEAD:issue-<n>` and no branch on the remote yet, the push fails with "You must fully qualify the ref" (#3168, 14 Dec).
 - `push-detached-to`: `git push origin HEAD:refs/heads/<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
-- `remove-worktree`: `git worktree remove <path>`
+- `remove-worktree`: `git worktree remove <path>` Run it, and each command after it, from the main clone. A shell whose current folder is the removed worktree cannot start the next command (#770).
 - `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
 - `mark-worktree-run`: `printf '%s\n' "<run id>" > "$(git -C <worktree path> rev-parse --git-path run-id)"` It writes the run id into the admin folder of the worktree, outside the tree.
 - `read-worktree-run`: `cat "$(git -C <worktree path> rev-parse --git-path run-id)" 2>/dev/null` It prints the run id of the run that owns the worktree. No output: no run marked it.
