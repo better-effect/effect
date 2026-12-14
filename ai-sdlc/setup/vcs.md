@@ -23,7 +23,7 @@
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
 - `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
-- `revert-green-source`: `git diff <first GREEN commit>~1 HEAD -- . ':!*/test/*' | git apply -R --3way` Run it in a detached scratch worktree on the head of the branch. It takes the GREEN source change out of the work tree and keeps the spec files of the head. It commits nothing.
+- `revert-green-source`: `git rev-list --no-merges <first GREEN commit>~1..HEAD --not origin/main | git revert --no-commit --stdin; git checkout HEAD -- ':(glob)**/test/**'` Run it in a detached scratch worktree on the head of the branch. It takes out only the changes of the branch's own commits, so the merges of main stay in the tree, and it keeps the spec files of the head. It commits nothing. A conflict can stay in a generated file: copy that file from main (`take-files-from`). A diff from the first GREEN commit to the head also reverses the merges of main: a red review on #318 got unrelated failures from it (14 Dec).
 - `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
 - `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
