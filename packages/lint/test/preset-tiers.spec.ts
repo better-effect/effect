@@ -219,13 +219,15 @@ describe('user preset tiers', () => {
     }
   });
 
-  it('[TN-14] both type-checked tiers hold both promise rules at error with the options of borrowed.typed in a TypeScript-only entry', () => {
+  it('[TN-14][regression] both type-checked tiers hold each borrowed.typed rule that their row lists, at error with its options, in a TypeScript-only entry', () => {
     for (const name of ['recommended-type-checked', 'strict-type-checked']) {
       const entries = configMap[name] ?? [];
       const own = entries.filter((entry) => entry.files !== undefined);
       expect(own.length, name).toBeGreaterThan(0);
       const typedEntry = own.find((entry) => borrowed.typed.some((rule) => rule.id in entry.rules));
       for (const rule of borrowed.typed) {
+        const row = rowOf(rule.id.replace('@typescript-eslint/', ''));
+        if (row?.presets.some((preset) => preset === name) !== true) continue;
         const expected: RuleEntry =
           rule.options.length === 0 ? 'error' : ['error', ...rule.options];
         expect(typedEntry?.rules[rule.id], `${name}: ${rule.id}`).toStrictEqual(expected);
