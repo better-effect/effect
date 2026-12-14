@@ -70,7 +70,9 @@ describe('lint:api/casing allow list', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       const late = checkCasing(api, '2030-05-06');
       expect(late.map((finding) => finding.name)).toEqual(['AiFailure']);
-      expect(late[0]?.message).toContain('expired on 2030-05-05');
+      expect(late[0]?.message).toBe(
+        'breaks platform casing: write AIFailure (initialisms in capitals, except at the start of a camelCase name; PC-063); its exception expired on 2030-05-05',
+      );
       const past = findingsOf(rootWithEntries(sample('2000-01-01')));
       expect(past.map((finding) => finding.name)).toEqual(['AiFailure']);
       expect(checkCasing(apiOf(rootWithEntries(sample('2028-02-29'))), '2028-02-29')).toEqual([]);
@@ -94,7 +96,9 @@ describe('lint:api/casing allow list', () => {
         [LIST, 1, 'Gone'],
         [LIST, 1, 'AiFailure'],
       ]);
-      expect(findings[0]?.message).toContain('remove it');
+      expect(findings[0]?.message).toBe(
+        'no public name in packages/demo/src/index.ts needs this exception: remove it (DL-152)',
+      );
     },
     CHECK_TIMEOUT_MS,
   );
@@ -133,13 +137,15 @@ describe('lint:api/casing allow list', () => {
       const findings = checkCasing(api, '2030-01-01');
       expect(findings).toHaveLength(1);
       expect(findings[0]).toMatchObject({ rule: 'casing', file: LIST, line: 1 });
-      expect(findings[0]?.message).toMatch(/^casing allow list cannot be read: .+/u);
+      expect(findings[0]?.message).toBe(
+        'casing allow list cannot be read: tools/scripts/lint-api-casing-allow.json cannot be read as JSON',
+      );
     },
     CHECK_TIMEOUT_MS,
   );
 
   it(
-    '[CA-16] the repository passes with its exception list, and not on an empty input (valid)',
+    '[CA-16] [regression] the repository passes with its exception list, and not on an empty input (valid)',
     () => {
       silenceWarnings();
       expect(reportOk(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
