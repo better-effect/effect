@@ -1,0 +1,37 @@
+export { OtelReportError } from './errors.ts';
+export { harnessOf, sessionEventOf } from './events.ts';
+export type {
+  EventKind,
+  Harness,
+  Limits,
+  ProcessFileRead,
+  ReadHow,
+  SessionCounts,
+  SessionEvent,
+  SessionKey,
+  SessionState,
+  SessionTelemetry,
+  SlowSplit,
+  SlowTool,
+  Verdict,
+  WorkerRow,
+} from './model.ts';
+export { attributesOf, logRecordsOf } from './otlp.ts';
+export type { Attributes, LogRecord } from './otlp.ts';
+export {
+  DEFAULT_WINDOW,
+  EXIT_FAILURE,
+  EXIT_PASS,
+  EXIT_USAGE,
+  USAGE,
+  defaultDirectory,
+  main,
+  parseOptions,
+  report,
+  textOf,
+} from './otel-report.ts';
+export type { Options, Report } from './otel-report.ts';
+export { processFilesIn, readsOf } from './reads.ts';
+export { ageText, detailOf, slowText, stateText, tableOf, verdictText } from './render.ts';
+export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
+export type { SessionFolder } from './sessions.ts';
