@@ -72,5 +72,7 @@
 - `queue-state`: `gh api graphql -f query='query{repository(owner:"better-effect",name:"<repo>"){pullRequest(number:<pr>){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}'`
 - `list-old-change-requests`: `gh api --paginate repos/$R/pulls/<pr>/reviews --jq '.[] | select(.state == "CHANGES_REQUESTED" and .commit_id != "<head sha>") | .id'`
 - `dismiss-review`: `gh api -X PUT repos/$R/pulls/<pr>/reviews/<review id>/dismissals -f event=DISMISS -f message="superseded by VERDICT: APPROVED ROUND <n> at <sha>"`
+- `read-newest-decision-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(QUESTION|ANSWER|MODELS DISAGREE|DECIDED BY MODELS)")) | "\(.created_at) \(.body | split("\n")[0] | split(" ")[0:2] | join(" "))"' | grep -v '^$' | sort | tail -1` It prints the time and the first two words of the newest question, answer, disagreement or agreement marker of issue <n>. It prints no option and no reason of a pick. No output means that the issue has none.
+- `read-issue-without-comments`: `gh issue view <n> -R $R --json number,title,body,labels,state` It returns no comment.
 
 </actions>
