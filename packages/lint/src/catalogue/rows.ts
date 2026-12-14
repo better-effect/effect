@@ -464,13 +464,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'require-using',
+      id: 'no-undisposed-handle',
       goal: 'Resources, leases and permits are released (G4)',
       severity: 'error',
       needs: 'syntax',
       fix: 'fix',
       letter: 'R',
-      renamedFrom: 'no-undisposed-handle',
+      renamedFrom: 'require-using',
       status: 'built',
       messages: {
         requireUsing: [
