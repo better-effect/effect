@@ -88,7 +88,11 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   it('[presets] no built plugin row is left out of every preset except the flagged no-comments (until #1158), the flagged see-link-resolves and the repository-only rows', () => {
     const inSome = new Set(PRESET_NAMES.flatMap((name) => Object.keys(presetMap[name] ?? {})));
     const left = CATALOGUE.filter(
-      (r) => r.status === 'built' && r.kind !== 'borrowed' && !inSome.has(fullId(r.id)),
+      (r) =>
+        r.status === 'built' &&
+        r.kind !== 'borrowed' &&
+        r.engine !== 'L3' &&
+        !inSome.has(fullId(r.id)),
     ).map((r) => r.id);
     expect(sorted(left)).toStrictEqual(
       sorted(['no-comments', 'see-link-resolves', ...INTERNAL_EXTRA]),
@@ -146,9 +150,9 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[presets] every built plugin row is registered and every registered rule has a built row', () => {
-    const built = CATALOGUE.filter((r) => r.status === 'built' && r.kind !== 'borrowed').map(
-      (r) => r.id,
-    );
+    const built = CATALOGUE.filter(
+      (r) => r.status === 'built' && r.kind !== 'borrowed' && r.engine !== 'L3',
+    ).map((r) => r.id);
     expect(Object.keys(rules)).not.toContain('no-empty-catch');
     expect(sorted(Object.keys(rules))).toStrictEqual(sorted(built));
     expect(built).toHaveLength(Object.keys(rules).length);

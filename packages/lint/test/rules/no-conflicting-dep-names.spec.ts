@@ -2,12 +2,12 @@ import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import ts from 'typescript';
 import type { SourceFile, TypeChecker, VariableDeclaration } from 'typescript';
-import { ALL_ROWS } from '../src/catalogue/generated.ts';
-import { buildPresets } from '../src/presets.ts';
-import { rules } from '../src/rules/index.ts';
-import { findConflictingDepNames } from '../src/rules/no-conflicting-dep-names/conflicts.ts';
-import type { DepDeclaration } from '../src/rules/no-conflicting-dep-names/conflicts.ts';
-import { coreProgram } from './support/core-program.ts';
+import { ALL_ROWS } from '../../src/catalogue/generated.ts';
+import { buildPresets } from '../../src/presets.ts';
+import { rules } from '../../src/rules/index.ts';
+import { findConflictingDepNames } from '../../src/rules/no-conflicting-dep-names/conflicts.ts';
+import type { DepDeclaration } from '../../src/rules/no-conflicting-dep-names/conflicts.ts';
+import { coreProgram } from '../support/core-program.ts';
 
 const RULE_ID = 'no-conflicting-dep-names';
 const PLUGIN_ID = `@better-effect/${RULE_ID}`;
@@ -156,8 +156,14 @@ describe('[no-conflicting-dep-names][DL-427] findConflictingDepNames compares de
     ]);
     const [conflict] = insidePackage;
     expect(insidePackage).toHaveLength(1);
-    expect(conflict?.message).toContain('packages/app/src/a.ts:4');
-    expect(conflict?.message).toContain('packages/app/src/b.ts:6');
+    const message = row?.messages['conflictingDepName'];
+    const places = [
+      '`{ query(sql: string): number; }` at packages/app/src/a.ts:4',
+      '`{ find(id: string): string; }` at packages/app/src/b.ts:6',
+    ].join(', ');
+    expect(conflict?.message).toBe(
+      `${fill(message?.what ?? '', { name: 'db', places })}. Fix: ${message?.fix ?? ''}`,
+    );
     expect(conflict?.message).not.toContain('packages/other/src/c.ts');
   });
 

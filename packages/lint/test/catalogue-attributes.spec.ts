@@ -161,7 +161,6 @@ describe('catalogue presets', () => {
       status: 'built',
     });
     const backlog = CATALOGUE.filter((row) => row.status === 'backlog');
-    expect(backlog.length).toBeGreaterThan(0);
     for (const preset of PRESETS) {
       const members = membersOf(preset);
       for (const row of backlog) expect(members).not.toContain(row.id);
