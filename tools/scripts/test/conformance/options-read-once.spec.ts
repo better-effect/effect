@@ -108,7 +108,7 @@ describe('[conformance] an options object is read once at the call (PC-019)', ()
     const options = { releaseDeadline: 1000 };
     const target = resource(quick, () => undefined, options);
     Reflect.set(options, 'releaseDeadline', Number.NaN);
-    const outcome = await run(target);
+    const outcome = await run(op('held')(async (ctx) => ctx.use(target)));
     expect(outcome.kind).toBe('ok');
   });
 

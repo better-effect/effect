@@ -32,6 +32,7 @@ const CALLER_KEYS: readonly PropertyKey[] = [
   'detachGraceMs',
   Symbol.for('@better-effect/core/join'),
   Symbol.for('@better-effect/core/ending'),
+  Symbol.for('@better-effect/core/cleanups'),
 ];
 
 describe('core/run-hook', () => {
