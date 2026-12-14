@@ -1,6 +1,7 @@
 # Setup: the build tool
 
 - The build tool is Nx, run through pnpm. Repository checks are Node scripts.
+- The host has no `timeout` command (`ai-sdlc/setup/toolchain.md`). Do not wrap an action in it: the wrapped run exits 127. Start a long action in the background and use the time limit of your session tool. Two runs wrapped a gate and the plan base check in it (#678, #3119, 14 Dec).
 - The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `frozen-tests-check` runs a script, not a target.
 
 <actions>

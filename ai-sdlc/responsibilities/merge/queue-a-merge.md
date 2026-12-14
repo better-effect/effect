@@ -10,7 +10,7 @@
 <do>
 
 - Add the PR to the merge queue for the approved head commit.
-- Post the <fact>tracker.markers:queued</fact> marker.
+- Post the <fact>tracker.markers:queued</fact> marker on the issue, as each marker of the route. A run had to guess between the issue and the PR (#678, 14 Dec).
 - Release the claim with the reason `waiting`: the queue does the merge, and `QUEUED` is no ready marker or verdict. A run had to guess the reason (#839, 14 Dec).
 
 </do>
