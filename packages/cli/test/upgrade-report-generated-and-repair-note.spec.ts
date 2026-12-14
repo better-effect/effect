@@ -56,7 +56,7 @@ async function project(source: string, extra: Record<string, string> = {}): Prom
 
 const draft = (line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file: 'src/index.ts',
   line,
   column: 1,
