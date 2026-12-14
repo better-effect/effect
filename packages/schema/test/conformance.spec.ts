@@ -306,9 +306,11 @@ describe('the Valibot family', () => {
           extends: '../../../../tsconfig.base.json',
           compilerOptions: {
             noEmit: true,
+            types: ['node'],
             composite: false,
             declaration: false,
             declarationMap: false,
+            emitDeclarationOnly: false,
             isolatedDeclarations: false,
             rootDir: '../../../..',
           },
