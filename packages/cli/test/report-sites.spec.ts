@@ -11,7 +11,7 @@ import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const DRAFT: SiteDraft = {
   rule: 'migrate-run',
-  messageId: 'direct',
+  messageID: 'direct',
   file: 'src/a.ts',
   line: 3,
   column: 7,
@@ -125,7 +125,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   it('[report-sites] a malformed draft never throws and yields a valid unmapped site (exceptional)', () => {
     const draft: SiteDraft = {
       rule: '',
-      messageId: '',
+      messageID: '',
       file: 'src/a.ts',
       line: 0,
       column: 0,

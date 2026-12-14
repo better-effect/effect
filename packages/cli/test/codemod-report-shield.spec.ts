@@ -147,7 +147,7 @@ describe('the report of an uninterruptible region rewrite', () => {
     for (const file of REGION_FILES) {
       const sites = applied.filter((site) => site.file === file);
       expect(
-        sites.map((site) => [site.rule, site.messageId, site.key]),
+        sites.map((site) => [site.rule, site.messageID, site.key]),
         file,
       ).toStrictEqual([['migrate-combinators', 'autoShield', REGION_KEY]]);
     }

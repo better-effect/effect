@@ -166,7 +166,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     const { dir, text, result } = await migrate('src/unnameable.ts', UNNAMEABLE);
     expect(text).toContain("Cache.make({ lookup: loads['a'], capacity: 4 })");
     expect(text).not.toContain('memo(');
-    const residual = result.residual.map((site) => `${site.rule}:${site.messageId}`);
+    const residual = result.residual.map((site) => `${site.rule}:${site.messageID}`);
     expect(residual).toContain('migrate-cache:fallbackCacheShape');
     await expectStable(dir, 'src/unnameable.ts', text);
   }, 120_000);

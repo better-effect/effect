@@ -92,7 +92,7 @@ async function migrate(secrets: string): Promise<{
   return {
     first,
     second: await readFileText(dir, 'src/cli/aws-secrets.ts'),
-    residual: one.residual.map((site) => `${site.rule}:${site.messageId}`),
+    residual: one.residual.map((site) => `${site.rule}:${site.messageID}`),
   };
 }
 

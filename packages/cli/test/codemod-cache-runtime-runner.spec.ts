@@ -100,7 +100,7 @@ async function expectStable(dir: string, file: string, text: string): Promise<vo
 
 function cacheShapeSites(result: CodemodResult): number {
   return result.residual.filter(
-    (site) => site.rule === 'migrate-cache' && site.messageId === 'fallbackCacheShape',
+    (site) => site.rule === 'migrate-cache' && site.messageID === 'fallbackCacheShape',
   ).length;
 }
 

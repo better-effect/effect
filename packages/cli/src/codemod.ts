@@ -196,7 +196,7 @@ function identityOf(draft: SiteDraft, text: string, message: Linter.LintMessage)
   const parts = [
     draft.file,
     draft.rule,
-    draft.messageId,
+    draft.messageID,
     draft.key ?? '',
     coveredText(text, message),
   ];

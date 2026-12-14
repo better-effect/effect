@@ -155,7 +155,7 @@ function expectNoPipe(text: string): void {
 }
 
 function residualOf(result: CodemodResult): string[] {
-  return result.residual.map((site) => `${site.rule}:${site.messageId}`);
+  return result.residual.map((site) => `${site.rule}:${site.messageID}`);
 }
 
 describe('codemod over generators that yield a pipeline (T-1403)', () => {

@@ -635,7 +635,7 @@ describe('[upgrade real mapping]', () => {
 
 const DRAFT_BASE = {
   rule: 'migrate-run',
-  messageId: 'direct',
+  messageID: 'direct',
   file: 'src/index.ts',
   line: 2,
   column: 20,
@@ -673,7 +673,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
         {
           ...DRAFT_BASE,
           rule: 'migrate-pipe',
-          messageId: 'pipe',
+          messageID: 'pipe',
           line: 3,
           key: 'Function.pipe',
           message: 'see `#pipe`',
@@ -739,7 +739,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       maxPassesReached: false,
       errors: [],
       residual: [
-        { rule: '', messageId: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
+        { rule: '', messageID: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
       ],
     };
     const f = fakes({ codemod });

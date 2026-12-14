@@ -188,7 +188,7 @@ describe('codemod', () => {
       expect(text).toContain("e.name === 'NotFound'");
       expect(text).toContain("x._tag === 'NotFound'");
       const read = (result.applied ?? []).find(
-        (draft) => draft.rule === 'migrate-tagged-error' && draft.messageId === 'autoErrorTagRead',
+        (draft) => draft.rule === 'migrate-tagged-error' && draft.messageID === 'autoErrorTagRead',
       );
       expect(read).toStrictEqual(draftWith({ file: 'src/t.ts', key: 'Data.TaggedError' }));
       const known = new Set(MAPPING.map((entry) => entry.key));
@@ -215,7 +215,7 @@ describe('codemod', () => {
       expect(text).not.toContain('Layer.effect');
       const known = new Set(MAPPING.map((entry) => entry.key));
       const fake = (first.applied ?? []).find(
-        (draft) => draft.rule === 'migrate-time' && draft.messageId === 'autoFakeClock',
+        (draft) => draft.rule === 'migrate-time' && draft.messageID === 'autoFakeClock',
       );
       expect(fake?.key !== undefined && known.has(fake.key)).toBe(true);
       const second = await promiseOfOp(
@@ -259,7 +259,7 @@ describe('codemod', () => {
       expect(result.residual).toStrictEqual([
         draftWith({
           rule: 'migrate-malformed',
-          messageId: '',
+          messageID: '',
           key: undefined,
         }),
       ]);

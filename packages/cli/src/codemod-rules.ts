@@ -220,7 +220,7 @@ function ruleName(ruleId: string): string {
 export function draftOf(file: string, message: Linter.LintMessage, key?: string): SiteDraft {
   return {
     rule: ruleName(message.ruleId ?? ''),
-    messageId: message.messageId ?? '',
+    messageID: message.messageId ?? '',
     file,
     line: message.line,
     column: message.column,

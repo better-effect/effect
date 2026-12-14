@@ -161,7 +161,7 @@ export function legacy(value: string): string {
     expect(result.errors).toStrictEqual([]);
     expect(await readFileText(dir, 'src/legacy.ts')).toBe(legacy);
     expect(
-      result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageId),
+      result.residual.filter((site) => site.file === 'src/legacy.ts').map((site) => site.messageID),
     ).toStrictEqual(['fallbackRunSync']);
   }, 90_000);
 
