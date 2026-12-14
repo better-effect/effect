@@ -14,7 +14,7 @@ A deadlock:
 
 - Two items wait on each other.
 - One item goes between the same two states four times.
-- A claim is extended for two hours, with no new commit and no new comment.
+- A claim is extended for two hours, with no new commit and no new comment. The run that beats it is stuck.
 - An item waits on a person, and no question is open on it.
 
 A path that the files do not give:
