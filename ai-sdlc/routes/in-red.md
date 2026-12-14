@@ -6,7 +6,7 @@ Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer t
 
 A verdict on the PR, as a review or as a comment, that is newer than the newest "tests ready" marker is the newest marker: route to the verdict line. The times of the labels do not count.
 
-The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. Two RED runs had to guess which line won (13 Dec, 20:10-20:20).
+The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. Two RED runs had to guess which line won (13 Dec, 20:10-20:20). When the approved plan does not say whether RED starts again, the tests of the earlier RED READY carry: prove them against the plan, and change only the cases that the plan changed, for example a renamed name. Two RED runs had to guess this case, and one wrote all the tests again (#1851, #1158, 14 Dec).
 
 A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. When the approved plan tells RED to merge main, do that merge first as `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md` says, then go on at the step of the verdict line. A RED run on #337 had to guess which marker won (14 Dec, 04:33).
 
