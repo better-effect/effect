@@ -5,6 +5,8 @@ import {
   CODE_QUEUE_LIMIT,
   EXIT_PASS,
   EXIT_USAGE,
+  isConflicted,
+  MERGE_CONFLICT_STATE,
   NO_TOKEN,
   NOTHING,
   OWN_HINT,
@@ -359,6 +361,35 @@ describe('pick', () => {
     const planOnly: Worker = { ...LUNA, states: ['plan'] };
     const issues = [issue(1, ['stage:plan', 'priority:P2']), ...reviews];
     expect(numbers(choose(board(issues), planOnly, details()))).toStrictEqual([1]);
+  });
+
+  it('[PK-29] lists a ready PR that conflicts with main before every other line, but not a draft', () => {
+    const issues = [
+      issue(1, ['stage:green', 'priority:hotfix'], '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P3'], '2026-11-02'),
+      issue(3, ['stage:green', 'priority:P2'], '2026-11-03'),
+      issue(4, ['stage:plan', 'priority:hotfix'], '2026-11-04'),
+    ];
+    const pulls = [pull(10, 1), pull(20, 2), pull(30, 3, true)];
+    const conflicts = new Set([20, 30]);
+    const found: Details = {
+      ...details(),
+      conflicted: (item) => conflicts.has(item.number),
+    };
+    expect(numbers(choose(board(issues, pulls), LUNA, found, EVERY_LINE))).toStrictEqual([
+      2, 1, 3, 4,
+    ]);
+    expect(numbers(choose(board(issues, pulls), LUNA, details(), EVERY_LINE))).toStrictEqual([
+      1, 3, 2, 4,
+    ]);
+  });
+
+  it('[PK-30] reads only the merge state dirty as a conflict', () => {
+    expect(isConflicted(MERGE_CONFLICT_STATE)).toBe(true);
+    expect(isConflicted('dirty\n')).toBe(true);
+    for (const state of ['clean', 'unknown', 'blocked', 'behind', 'unstable', 'draft', '']) {
+      expect(isConflicted(state)).toBe(false);
+    }
   });
 
   it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
