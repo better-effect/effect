@@ -9,7 +9,7 @@
 
 <do>
 
-- Run <action>build:plan-base-check</action> on the issue first. Each listed file that changed on main since the `Base:` line is a critical `[fix]` finding: the planner measures again on the newest main and sets a new `Base:` line. A `How` line that says the branch is 0 commits behind main while main moved is part of the same finding. A run found the action only by a search of `ai-sdlc/` (#337, 14 Dec).
+- Run <action>build:plan-base-check</action> on the issue first. Each listed file that changed on main since the `Base:` line is a critical `[fix]` finding: the planner measures again on the newest main and sets a new `Base:` line. A `How` line that says the branch is 0 commits behind main while main moved is part of the same finding. A run found the action only by a search of `ai-sdlc/` (#337, 14 Dec). When main moved but no listed file changed, the plan is not stale: review it against the newest main, and a drift of main alone is no finding (#2066, 14 Dec).
 - In a re-review, read the earlier plan-review verdicts and the answers of the planner first. They are comments on the issue and on its PR: <action>tracker:read-issue</action> and <action>tracker:read-pr</action> return all of them. `ai-sdlc/common-knowledge/review/round-number.md` says which comments are plan-review verdicts. Check that each earlier finding is fixed in the plan or answered. A re-review of #3165 had to search for them (14 Dec).
 - Do these checks in order: the spec match, the criteria, the file list, the standards, the shape.
 - When a plan relies on a measurable gate or prototype result, rerun the named check in a scratch worktree and compare its output with the plan.
