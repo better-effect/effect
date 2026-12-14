@@ -1038,6 +1038,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - This reads `_tag`
   - Fix: read `name` instead
 
+## no-undisposed-handle
+
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- A resource, lease or permit is bound with `const`, so it is never released
+  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
+
 ## no-unfiltered-retry
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1152,13 +1159,6 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
-
-## require-using
-
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- A resource, lease or permit is bound with `const`, so it is never released
-  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
 
 ## return-await
 
