@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Take the first line that is true. Read only the file that it names.
+Take the first line that is true. Read only the file that it names. The same holds for each switch of a route: when two lines are true, the first one wins.
 
-Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says.
+Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-knowledge/codes.md` says. The part before the colon is a file, and each dot in it is a folder. For example, <fact>limits:beat</fact> is the line of the key `beat` in `ai-sdlc/common-knowledge/limits.md`. Two runs searched the tree for that file (#355, #772, 14 Dec).
 
 <switch>
 
