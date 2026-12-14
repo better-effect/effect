@@ -206,6 +206,15 @@ describe('mapping table', () => {
     }
   });
 
+  it('[OP-19] Option.Option and its six members have a MAPPING row for migrate-option', () => {
+    const members = ['Option', 'some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'];
+    expect(members).toHaveLength(7);
+    for (const member of members) {
+      const entry = lookup('Option', member);
+      expect(entry?.rule, `Option.${member}`).toBe('migrate-option');
+    }
+  });
+
   it('[mapping] keys are unique and equal module.member', () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     const seen = new Set<string>();
