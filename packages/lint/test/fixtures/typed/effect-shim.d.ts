@@ -27,6 +27,7 @@ declare module 'effect' {
     readonly _A: (_: never) => A;
   }
   export namespace Option {
+    // eslint-disable-next-line @better-effect/no-tag-on-data -- mirrors Effect's Option, whose _tag union the migration reads
     type Option<A> = None<A> | Some<A>;
     function some<A>(value: A): Option<A>;
     function none<A = never>(): Option<A>;
