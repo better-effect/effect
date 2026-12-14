@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';

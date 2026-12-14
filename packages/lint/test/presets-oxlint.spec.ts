@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { PresetName } from '../src/catalogue.ts';
+import type { PresetName } from '../src/catalogue/row-types.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { rules } from '../src/rules/index.ts';
 import { PLUGIN_PREFIX, presets } from '../src/presets.ts';

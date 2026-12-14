@@ -10,7 +10,7 @@ import {
   guideUrl,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping.ts';
+import type { RuleId } from '../src/mapping/entry-types.ts';
 import { BUNDLES, BUNDLES_DIR, REPO_ROOT } from './support/mapping-fixtures.ts';
 
 const SPECS_DIR = resolve(REPO_ROOT, 'docs/specs');

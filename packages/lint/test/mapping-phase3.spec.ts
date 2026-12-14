@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { GENERATED_NAMES, KNOWN_NAMES, MAPPING, generatedModuleOf } from '../src/mapping.ts';
-import type { GeneratedModuleId, MappingEntry } from '../src/mapping.ts';
+import type { GeneratedModuleId, MappingEntry } from '../src/mapping/entry-types.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
 const GROUP_IDS: ReadonlySet<string> = new Set([

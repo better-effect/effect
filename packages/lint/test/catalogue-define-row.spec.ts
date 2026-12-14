@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, presetMembers, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../src/catalogue/row-types.ts';
 import { generateCatalogue, ruleFoldersWithRow } from '../src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../src/catalogue/rows.ts';
 import { defineRow } from '../src/internal/index.ts';

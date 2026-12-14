@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
-import type { CatalogueRow, InternalSetting, LintHost } from '../src/catalogue.ts';
+import type { CatalogueRow, InternalSetting, LintHost } from '../src/catalogue/row-types.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
 import { rootBlocks } from '../src/repo/repo-configs.ts';
 import type { HostBlock } from '../src/repo/rule-blocks.ts';
