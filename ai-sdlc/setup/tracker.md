@@ -12,6 +12,7 @@
 
 - `filter-file`: `jq <filter> <file>` Examples: `jq length <file>` counts. `jq -c '.[] | {number, title}' <file>` prints one short line for each item.
 - `list-open-prs`: `gh pr list -R $R --state open --limit 100 --json number,title,headRefName,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,updatedAt,labels`
+- `list-open-process-prs`: `gh pr list -R $R --state open --limit 100 --json number,title,files --jq '.[] | select(any(.files[].path; startswith("ai-sdlc/") or . == "AGENTS.md")) | "\(.number) \(.title)"'` It prints each open PR that changes `AGENTS.md` or a file under `ai-sdlc/`. No output: no process PR is open.
 - `list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
 - `list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
 - `read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments` It returns all comments. A REST call to `issues/<n>/comments` without `--paginate` returns only the first 30.
