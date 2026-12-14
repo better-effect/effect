@@ -15,18 +15,18 @@ const MIRROR_TYPES = [
   'StandardJSONSchema',
 ];
 
-type Json = Readonly<Record<string, unknown>>;
+type ParsedRecord = Readonly<Record<string, unknown>>;
 
-const isRecord = (value: unknown): value is Json =>
+const isRecord = (value: unknown): value is ParsedRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const overridesOf = (): readonly Json[] => {
+const overridesOf = (): readonly ParsedRecord[] => {
   const config: unknown = JSON.parse(readFileSync(path.join(REPOSITORY, '.oxlintrc.json'), 'utf8'));
   const overrides: unknown = isRecord(config) ? config['overrides'] : undefined;
   return Array.isArray(overrides) ? overrides.filter(isRecord) : [];
 };
 
-const settingOf = (override: Json): unknown =>
+const settingOf = (override: ParsedRecord): unknown =>
   isRecord(override['rules']) ? override['rules'][NO_COMMENTS] : undefined;
 
 describe('[changed-lint-public] the public exports that both gates read', () => {

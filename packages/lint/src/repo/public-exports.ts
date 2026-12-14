@@ -36,7 +36,7 @@ function unwrap<A>(result: SyncResult<A, BorderConfigError>, relative: string): 
   return panic(new PackageFileError({ message: `${relative}: ${reason}` }));
 }
 
-function readJsonAt(root: string, relative: string): unknown {
+function readConfigAt(root: string, relative: string): unknown {
   const text = unwrap(readProjectFile(path.join(root, relative)), relative);
   if (text === undefined) return undefined;
   return unwrap(parseJsonText(text, relative), relative);
@@ -81,7 +81,7 @@ function isTypeScriptTarget(target: string): boolean {
 
 function entriesOfPackage(root: string, folder: string): readonly string[] {
   const manifestPath = path.posix.join(PACKAGES_FOLDER, folder, 'package.json');
-  const manifest = readJsonAt(root, manifestPath);
+  const manifest = readConfigAt(root, manifestPath);
   if (!isRecord(manifest)) return [];
   return targetsOf(manifest['exports'])
     .filter(isTypeScriptTarget)
