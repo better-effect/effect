@@ -59,7 +59,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'replace `{{source}}` with a web API',
     ],
   },
-  'loop-checks-signal': {
+  'check-signal-in-loops': {
     loopIgnoresSignal: [
       'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
       'Add `signal.throwIfAborted()` in the loop body',
