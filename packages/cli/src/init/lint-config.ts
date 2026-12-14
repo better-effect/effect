@@ -1,12 +1,11 @@
-import type { CatalogueRow, LeftOutRule } from '@better-effect/lint';
+import { notImplemented } from '@better-effect/kernel';
+import type { LeftOutRule } from '@better-effect/lint';
 
-export interface LintConfigPlan {
-  readonly tier: string;
+export interface StrictLintConfigPlan {
+  readonly tier: 'strict';
   readonly text: string;
   readonly evidence: readonly string[];
   readonly leftOut: readonly LeftOutRule[];
 }
 
-export function planLintConfig(directory: string, rows?: readonly CatalogueRow[]): LintConfigPlan {
-  throw notImplemented(directory, rows);
-}
+export const planStrictLintConfig: (directory: string) => StrictLintConfigPlan = notImplemented;

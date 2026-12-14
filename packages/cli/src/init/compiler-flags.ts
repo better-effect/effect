@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { CompilerFlags } from '@better-effect/lint';
 
 export type CompilerFlagsRead =
@@ -5,6 +6,4 @@ export type CompilerFlagsRead =
   | { readonly kind: 'missing' }
   | { readonly kind: 'unreadable'; readonly file: string; readonly message: string };
 
-export function readCompilerFlags(directory: string): CompilerFlagsRead {
-  throw notImplemented(directory);
-}
+export const readCompilerFlags: (directory: string) => CompilerFlagsRead = notImplemented;

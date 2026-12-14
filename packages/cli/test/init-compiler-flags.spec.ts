@@ -97,4 +97,15 @@ describe('[init-compiler-flags] the effective compiler flags of a project folder
     const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ target: 'es2023' }) });
     expect(flagsOf(readCompilerFlags(dir))['strictNullChecks']).toBe(false);
   });
+
+  it('[IF-11] the found state names the tsconfig file that was read', async () => {
+    const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
+    const read = readCompilerFlags(dir);
+    expect(read.kind === 'found' ? read.file : '').toBe(join(dir, TSCONFIG));
+  });
+
+  it('[IF-12] reading the same folder twice gives the same result', async () => {
+    const dir = await makeProject({ ...SOURCE, [TSCONFIG]: config({ strict: true }) });
+    expect(readCompilerFlags(dir)).toEqual(readCompilerFlags(dir));
+  });
 });
