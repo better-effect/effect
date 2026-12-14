@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 114 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 115 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -695,6 +695,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: Declare a named class, `class X extends NamedError('X')<{ ... }> {}`, and `fail(new X(...))`; `new TypeError(...)` / `new AggregateError(...)` stay allowed, and tests are exempt
 - `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
   - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
+
+## no-hand-rolled-cache
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)
+  - Fix: move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op
 
 ## no-handle-in-op-body
 
