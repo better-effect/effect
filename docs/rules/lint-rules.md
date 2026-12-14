@@ -167,6 +167,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
+- `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
+  - Fix: Keep `shield`: after the region the caller ends aborted, and a typed failure inside is dropped (D-38); see `#combinators`
 - This combinator has a shape without an automatic rewrite
   - Fix: Write an op body with `use` by hand; see `#combinators`
 - An argument still holds an Effect call that another migration rule rewrites first
