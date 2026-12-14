@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { PLUGIN_PREFIX, plugin, presets } from '../src/presets.ts';
-import type { RuleLevel } from '../src/presets.ts';
+import type { Severity } from '../src/types.ts';
 import type { PresetName } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
@@ -13,7 +13,7 @@ const RULE = 'disable-needs-reason';
 const RULE_ID = `${PLUGIN_PREFIX}/${RULE}`;
 const PRESET_NAMES: readonly PresetName[] = ['recommended', 'strict', 'migrate-from-effect'];
 
-function levelOf(name: PresetName): RuleLevel {
+function levelOf(name: PresetName): Severity {
   return presets[name][RULE_ID] ?? 'off';
 }
 
