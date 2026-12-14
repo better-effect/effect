@@ -3591,12 +3591,12 @@
  },
  "lint": {
   "RuleName": {
-   "issues": [677, 678],
+   "issues": [677, 678, 679],
    "decisions": [],
    "notes": ""
   },
   "QualifiedRuleName": {
-   "issues": [677, 678],
+   "issues": [677, 678, 679],
    "decisions": [],
    "notes": ""
   },
