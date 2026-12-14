@@ -3,7 +3,7 @@
 No summary yet.
 
 ```dts
-export declare const checkFixMessages: (plugin: FixMessagePlugin) => readonly FixMessageFinding[];
+export declare function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
 ```
 
 ## Examples
