@@ -74,5 +74,7 @@
 - `dismiss-review`: `gh api -X PUT repos/$R/pulls/<pr>/reviews/<review id>/dismissals -f event=DISMISS -f message="superseded by VERDICT: APPROVED ROUND <n> at <sha>"`
 - `read-newest-decision-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(QUESTION|ANSWER|MODELS DISAGREE|DECIDED BY MODELS)")) | "\(.created_at) \(.body | split("\n")[0] | split(" ")[0:2] | join(" "))"' | grep -v '^$' | sort | tail -1` It prints the time and the first two words of the newest question, answer, disagreement or agreement marker of issue <n>. It prints no option and no reason of a pick. No output means that the issue has none.
 - `read-issue-without-comments`: `gh issue view <n> -R $R --json number,title,body,labels,state` It returns no comment.
+- `list-claim-markers`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.created_at) \(.id) \(.html_url) \(.updated_at) \(.body | split("\n")[0])"' | grep -v '^$' | sort -k1,1 -k2,2n` It prints every claim and released marker of issue <n>, oldest first, in any state.
+- `find-own-pick`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select((.body | startswith("PICK ")) and (.body | split("\n")[0] | contains("run=<run id>"))) | .id'` It prints the id of each pick of your run on issue <n>, and nothing of any other comment. No output: your pick is not there.
 
 </actions>

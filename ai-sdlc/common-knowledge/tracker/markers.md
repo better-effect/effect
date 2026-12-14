@@ -39,8 +39,8 @@
 - `queue-ejected`: `QUEUE EJECTED <job>`.
 - `merge-check-failed`: `MERGE CHECK FAILED <target>`.
 - `merge-withdrawn`: `MERGE WITHDRAWN: <reason>`.
-- `pick`: `PICK option=<letter> vendor=<vendor> model=<model id>: <reason>`.
-- `decided-by-models`: `DECIDED BY MODELS option=<letter>`.
+- `pick`: `PICK option=<id> vendor=<vendor> model=<model id> run=<run id> order=<ids in the shown order, with commas> confidence=<low|medium|high>: <reason>`, then the lists `Evidence:` and `Assumptions:`. The decision policy file says how to read an older pick, which names a letter or a text.
+- `decided-by-models`: `DECIDED BY MODELS option=<id>`.
 - `models-disagree`: `MODELS DISAGREE: <option and reason> | <option and reason>`.
 - `approved-by-a-person`: `APPROVED BY A PERSON <decision id>`.
 - `rejected-by-a-person`: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.

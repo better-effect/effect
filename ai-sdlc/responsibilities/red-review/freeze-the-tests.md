@@ -3,6 +3,7 @@
 <when>
 
 - You approved the tests, or the newest stage marker is a <fact>tracker.markers:frozen-line-missing</fact> marker.
+- The newest stage marker is a test verdict that approves the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker, and the issue is still in red review. Take the commit of that verdict, and post no second verdict.
 
 </when>
 
