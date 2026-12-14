@@ -18,6 +18,7 @@
 - Delete the claim. When the claim ref is gone already, read the newest claim or released marker. When it is still your claim, skip the delete and post the released marker. When it is another agent's claim, post nothing.
 - Post the <fact>tracker.markers:released</fact> marker with its reason, as a new comment. Do not edit your claim comment: only a beat edits it. An edit with the released text overwrote the claim marker of #2277 (14 Dec).
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
+- Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question (Q409 on #2205, for #1538, 14 Dec).
 - Blocked by a question that no open issue tracks, for example which base a branch needs: first file the decision as the route `routes/when-you-need-a-decision.md` under `ai-sdlc/` says. Then add the decision issue as a dependency of the item. A `blocked` release with no dependency leaves the item in the pick, and the next worker hits the same cause: #318 in red was released as blocked twice with no issue for its cause, and a third worker claimed it (14 Dec, 00:52-01:14).
 - Remove your worktree, when you made one.
 
