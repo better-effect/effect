@@ -8,7 +8,7 @@
 
 <do>
 
-- Read the newest claim or released marker immediately before creating the ref, even when the pick line says the ref is free.
+- Read the newest claim or released marker immediately before creating the ref, even when the pick line says the ref is free. Read it with <action>tracker:read-newest-claim-marker</action>, here and in the read before the post. Its output is one `CLAIM` or `RELEASED` line, or nothing. Any other output, for example the status of a PR, is a failed read: read again as that action says, and post no claim until a read gives a marker line or nothing (#770).
 - Create the claim for the item and its state. Only a create that succeeds makes the ref yours. After HTTP 422 the ref is another worker's: you hold no ref, so delete none. Do not delete a ref that your create call did not make.
 - Read the stage label after the create succeeded. When it is not the state of your claim, give the claim back as `ai-sdlc/common-knowledge/claiming/claiming-work.md` says: one issue holds claims of one state only.
 - Read the newest marker again before posting your claim. A live claim with another run id is the claim of another worker, also when it has your agent id. If another worker has a live claim, delete only your ref, post no released marker, and start the pick list again.
