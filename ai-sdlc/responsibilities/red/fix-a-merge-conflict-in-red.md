@@ -11,6 +11,7 @@
 - Merge the main branch into the RED branch. When an earlier run left a merge in progress in the worktree, continue that merge: compare each file with both sides before you accept it.
 - Resolve the conflict. Keep the tests and stubs that the approved plan names. A test file that main changed under you is yours to merge: in red, no path is frozen yet.
 - A conflict in a value that a test of the issue pins, for example a count of presets or rules: take the value of main, then add the change of the approved plan to it. Do not keep the value of the branch as it is: main can have changed the count since the branch started. A run took the branch side of two counts with no rule to follow (#318, 14 Dec). Run the spec, and check that it fails only for the reason the plan names.
+- A conflict in a fixture, a digest or a snapshot that a RED test of the issue pins with a value that only the GREEN code produces: do not take the side of main. The side of main holds the value that main computes now, and the RED test then passes. A RED run on #882 took the side of main and lost 13 intended failures (14 Dec). Measure the value again on a throwaway GREEN, as `ai-sdlc/responsibilities/red/accept-a-test-dispute.md` says, and commit the printed value. Run the spec, and check that it fails only for the reason the plan names.
 - Commit the merge and push. Write no new tests in this step.
 
 </do>
