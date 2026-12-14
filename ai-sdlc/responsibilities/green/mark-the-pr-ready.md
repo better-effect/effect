@@ -8,8 +8,8 @@
 
 <do>
 
-- Mark the draft PR ready.
-- Put the new preflight results in the PR body.
+- Mark the draft PR ready with <action>tracker:mark-pr-ready</action>.
+- Put the new preflight results in the PR body with <action>tracker:edit-pr-body</action>.
 
 </do>
 
