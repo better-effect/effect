@@ -11,6 +11,7 @@
 - Run the spec. This step is an explicit request to run the tests. A verdict on the failure needs the output of a run, not only a read of the code.
 - Check that each new case fails because a stub throws. When the branch holds GREEN commits of an earlier round, run the spec as `test-a-project.md` says for that case.
 - Report a failure from a typo, a wrong import, or an assertion that can never pass.
+- An expected value that only the GREEN code gives, for example a count, a list of blocks or a digest, needs a measure. Measure it on a throwaway GREEN in a scratch worktree: write the GREEN edits of the plan, run the case, and discard the edits, as `ai-sdlc/responsibilities/red/accept-a-test-dispute.md` says for a new baseline. A value that differs is a critical finding. A red review on #1158 found no rule and measured by hand with a script (14 Dec).
 - Report a case that a wrong implementation also passes: a partial match on a message, one example that meets two rules at once, or a criterion with no case.
 - An existing case that fails on a stub because of a change that the plan lists for RED is an expected failure. Report a planned RED change to a test file that the branch does not hold: GREEN cannot make it.
 - Report a case that passes already, unless it is marked as a regression case, guards behaviour that the change can break, and each new behaviour still has a failing case.

@@ -12,6 +12,8 @@ A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFL
 
 A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off. A RED run on #3165 matched two lines and had to guess (14 Dec).
 
+A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `add-the-stubs.md`. Then prove the tests fail and hand off. A RED run on #358 found no line for a `SETTLED` marker and had to guess (14 Dec).
+
 A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work. Three RED runs on #337 found no line for this case and released it with no decision (14 Dec, 01:37-01:52).
 
 <switch>
@@ -21,6 +23,8 @@ A branch with GREEN commits and no `RED READY` marker needs a decision before RE
 - When it is a plan verdict that approves, and the plan says that RED starts again or that no earlier `RED-SHA` carries: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
 - When it is a plan verdict that approves, no `RED READY` marker exists, and the branch holds commits of GREEN: write no tests. Which commit is the RED head, and whether the GREEN commits stay, is a decision. File it, add it as a dependency, and release the claim as `blocked`, as the step "Blocked by a question that no open issue tracks" says. Read `ai-sdlc/responsibilities/work/release-a-claim.md`.
 - When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
+- When it is `SETTLED` and the step that it names changes the approved plan: do the step "Move the issue back to plan. Release the claim." of `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
+- When it is `SETTLED`: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
 - When it is "conflict": read `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md`.
 - When it is "plan gap": the move back to plan was missed. Write no tests. Do the step "Move the issue back to plan. Release the claim." of `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
 - When it is "tests ready": the hand-off missed its label swap. Read `ai-sdlc/responsibilities/red/finish-a-missed-hand-off.md`.

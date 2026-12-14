@@ -13,6 +13,7 @@
 - `files-changed-on-branch`: `git diff --name-only origin/main...origin/issue-<n>` Run `fetch` first. It prints each file that the branch changes against the point where it left main.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
+- `foreign-commits-not-main`: `git fetch origin main <branch> && git rev-list --no-merges HEAD..origin/<branch> --not origin/main` It prints each commit of the remote branch that is not yours, not on main, and not a merge. An empty output says that the new commits of the remote branch only merge main.
 - `take-main-side`: `git checkout --theirs -- <paths> && git add <paths>` Run it during a merge of main into your branch. In that merge, `--theirs` is the side of main and `--ours` is the side of your branch. A RED run on #337 took `--ours` first and had to redo the merge (14 Dec).
 - `merge-main-no-commit`: `git merge --no-commit --no-ff origin/main` Run it in a scratch worktree. It merges main into the tree and the index and makes no commit. With a conflict it stops with the conflict markers in the files.
 - `list-merge-conflicts`: `git merge-tree --write-tree --name-only origin/main origin/issue-<n>` Run `fetch` first. It changes no file. Exit code 0: no conflict. Exit code 1: the lines after the first line and before the first empty line are the conflicting files, relative to the current folder.
