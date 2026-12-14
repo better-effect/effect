@@ -38,13 +38,13 @@ A second run changes nothing when all is in place.
 
 ## Settings that the script changes
 
-| Harness | File | What |
-| --- | --- | --- |
-| Claude Code | `~/.claude/settings.json` | `env`: `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_*` to `127.0.0.1:4317` |
-| Codex | `~/.codex/config.toml` | one `[otel]` table to `127.0.0.1:4318/v1/logs` |
-| OpenCode | `~/.config/opencode/opencode.jsonc` | `experimental.openTelemetry: true` |
-| OpenCode, Grok | `~/.t3/userdata/settings.json` | `providerInstances.<id>.environment`: the `OTEL_*` variables (and `GROK_EXTERNAL_OTEL=1`) |
-| T3 Code server | `~/.t3/userdata/settings.json` | `observability`: the three OTLP URLs |
+| Harness        | File                                | What                                                                                      |
+| -------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| Claude Code    | `~/.claude/settings.json`           | `env`: `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_*` to `127.0.0.1:4317`                       |
+| Codex          | `~/.codex/config.toml`              | one `[otel]` table to `127.0.0.1:4318/v1/logs`                                            |
+| OpenCode       | `~/.config/opencode/opencode.jsonc` | `experimental.openTelemetry: true`                                                        |
+| OpenCode, Grok | `~/.t3/userdata/settings.json`      | `providerInstances.<id>.environment`: the `OTEL_*` variables (and `GROK_EXTERNAL_OTEL=1`) |
+| T3 Code server | `~/.t3/userdata/settings.json`      | `observability`: the three OTLP URLs                                                      |
 
 Backups are in `~/.better-effect/otel/backups/`. The file `<name>.orig` is the file before the first install.
 
