@@ -32,7 +32,9 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracing/polish.md`
+- `ai-sdlc/common-knowledge/healing/rule-changes.md`
 - `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
 - `ai-sdlc/common-knowledge/commands/process-docs-check.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
