@@ -173,6 +173,7 @@ describe('catalogue and the registered rules', () => {
       'await-thenable',
       'consistent-type-assertions',
       'consistent-type-imports',
+      'naming-convention',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
