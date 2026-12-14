@@ -14,6 +14,7 @@
 
 - A run works one item. When the item reaches its outcome, the run ends. It takes no second item, also when another line of the pick list is free. The next run of the slot takes the next item.
 - A rejected candidate is no item. It does not use up the run: take the next line of the pick list. A rejected candidate is a pick line that a check before the claim skips, a refused claim create, a claim that the stage check after the create gives back, and a claim that you release with the reason `stopped` before you did any work on the item.
+- Your prompt can forbid a command that a step needs, for example the tests. A pick line whose next step needs that command is a rejected candidate: skip it before the claim. When you find it after the claim, release with the reason `stopped`, and name the forbidden command in the trace note. The cause is in your run, not outside the item, so the outcome is never `blocked` (#2235, #1158).
 
 ## The outcomes
 
