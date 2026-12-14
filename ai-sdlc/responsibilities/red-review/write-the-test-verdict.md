@@ -8,7 +8,7 @@
 
 <do>
 
-- Post one verdict comment on the PR for this review, with the commit of the tests.
+- Post one verdict comment on the PR for this review, with the commit of the tests. The commit of the tests is the `sha=` of the newest RED READY marker. A merge of main that came after that marker is not the commit of the tests. A run on #773 guessed this (14 Dec).
 - Put the findings that are not critical into one follow-up issue.
 
 </do>
