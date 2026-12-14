@@ -8,7 +8,7 @@
 
 <do>
 
-- Write down the UTC time now: it is the start of this run. Make your run id from it, and write both in a file in the scratchpad directory of your session (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`). Do it once, when the task starts. A kept session makes a new run id at each start: the run id of an earlier start is not yours.
+- Write down the UTC time now: it is the start of this run. Make your run id from it, and write it to the file `run-id` in the scratchpad directory of your session, as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. Do it once, when the task starts. A kept session makes a new run id at each start: the run id of an earlier start is not yours.
 - The scratchpad directory is the folder for temporary files that your session tool names in its prompt. When your session names none, make the folder `<agent id>-<run start>` in the temporary folder of the system, outside every worktree. Two runs searched for this place (#664, #3165, 14 Dec).
 - Fetch the main branch. Stand on its newest commit.
 - When the fetch fails with `cannot lock ref 'refs/remotes/origin/…'`, a branch moved during the fetch. Most often it is a claim ref, but it can be any branch, for example a docs branch. Run the fetch again. When it fails again on the same ref, run the fetch once more, then stand on the newest `origin/main` when that ref was fetched.
