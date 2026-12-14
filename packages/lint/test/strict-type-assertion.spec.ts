@@ -227,4 +227,10 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
     expect(Object.keys(typescriptRules('strict-type-checked'))).toContain(RULE_ID);
     expect(rowOf(RULE_NAME)?.presets).not.toContain('recommended-type-checked');
   });
+
+  it('[UA-10] [regression] unsafeEffectTypeAssertion: a narrowing as on an unknown input is reported by strict-type-checked', () => {
+    expect(
+      eslintFound('strict-type-checked', { 'narrowing-assertion.ts': NARROWING }),
+    ).toStrictEqual([['narrowing-assertion.ts', 3, 21]]);
+  });
 });
