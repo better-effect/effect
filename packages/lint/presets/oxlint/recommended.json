@@ -36,7 +36,7 @@
     "@better-effect/no-manual-release": "warn",
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
-    "@better-effect/loop-checks-signal": "warn",
+    "@better-effect/check-signal-in-loops": "warn",
     "@better-effect/no-generic-error": "error",
     "@better-effect/no-wildcard-module-syntax": "error",
     "@better-effect/no-catch-all-in-op": "error",
