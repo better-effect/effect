@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { err, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import { err, ok, op } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import {
   execProbe,
   listPackageDirectories,
@@ -86,48 +86,57 @@ function probeFailure(moduleUrl: string, timeoutMs: number, cause: unknown): Glo
   return new GlobalProbeError(`cannot probe ${moduleUrl}\n${String(details['stderr'])}`, { cause });
 }
 
-function runProbe(
+const runProbe = (
   moduleUrl: string,
   { timeoutMs, conditions, env }: ProbeSettings,
-): Probed<string> {
-  return execProbe(
-    process.execPath,
-    [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleUrl],
-    {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: timeoutMs,
-      killSignal: 'SIGKILL',
-      env,
-    },
-    (thrown) => probeFailure(moduleUrl, timeoutMs, thrown),
+): Op<Probed<string>> =>
+  op('runProbe')(async () =>
+    Promise.resolve(
+      execProbe(
+        process.execPath,
+        [...conditions.map((name) => `--conditions=${name}`), PROBE_FILE, moduleUrl],
+        {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+          timeout: timeoutMs,
+          killSignal: 'SIGKILL',
+          env,
+        },
+        (thrown) => probeFailure(moduleUrl, timeoutMs, thrown),
+      ),
+    ),
   );
-}
 
 function isLines(value: unknown): value is readonly string[] {
   return isArray(value) && value.every((line) => typeof line === 'string');
 }
 
-function parseLines(moduleUrl: string, output: string): Probed<readonly string[]> {
-  const message = `cannot probe ${moduleUrl}: bad probe output`;
-  const parsed = parseJsonText(output, (cause) => new GlobalProbeError(message, { cause }));
-  if (parsed.kind !== 'ok') return parsed;
-  return isLines(parsed.value) ? ok(parsed.value) : err(new GlobalProbeError(message));
-}
+const parseLines = (moduleUrl: string, output: string): Op<Probed<readonly string[]>> =>
+  op('parseLines')(async () => {
+    const message = `cannot probe ${moduleUrl}: bad probe output`;
+    const parsed = parseJsonText(output, (cause) => new GlobalProbeError(message, { cause }));
+    if (parsed.kind !== 'ok') return Promise.resolve(parsed);
+    return Promise.resolve(
+      isLines(parsed.value) ? ok(parsed.value) : err(new GlobalProbeError(message)),
+    );
+  });
 
-export function globalChanges(
+export const globalChanges: (
   moduleUrl: string,
   options?: GlobalChangesOptions,
-): Probed<readonly string[]> {
-  const timeoutMs = probeBound(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
-  if (timeoutMs.kind !== 'ok') return timeoutMs;
-  const output = runProbe(moduleUrl, {
-    timeoutMs: timeoutMs.value,
-    conditions: options?.conditions ?? PROBE_CONDITIONS,
-    env: options?.env ?? process.env,
+) => Op<Probed<readonly string[]>> = (moduleUrl, options) =>
+  op('globalChanges')(async (ctx) => {
+    const timeoutMs = probeBound(moduleUrl, options?.timeoutMs ?? PROBE_TIMEOUT_MS);
+    if (timeoutMs.kind !== 'ok') return timeoutMs;
+    const output = await ctx.use(
+      runProbe(moduleUrl, {
+        timeoutMs: timeoutMs.value,
+        conditions: options?.conditions ?? PROBE_CONDITIONS,
+        env: options?.env ?? process.env,
+      }),
+    );
+    return output.kind === 'ok' ? await ctx.use(parseLines(moduleUrl, output.value)) : output;
   });
-  return output.kind === 'ok' ? parseLines(moduleUrl, output.value) : output;
-}
 
 function targetOf(value: unknown): string | undefined {
   if (typeof value === 'string') return value;
@@ -208,46 +217,50 @@ function exportsOf(manifest: unknown, published: boolean): unknown {
   return shipped ?? manifest['exports'];
 }
 
-function entriesOfPackage(
+const entriesOfPackage = (
   packagesDir: string,
   directory: string,
   published: boolean,
-): Probed<readonly string[]> {
-  const manifest = readJsonFile(
-    join(packagesDir, directory, MANIFEST_FILE),
-    (cause) =>
-      new GlobalProbeError(`${directory}: ${MANIFEST_FILE} cannot be read as JSON`, { cause }),
-  );
-  if (manifest.kind !== 'ok') return manifest;
-  const exported = exportsOf(manifest.value, published);
-  if (!isRecord(exported)) return err(new GlobalProbeError(`${directory}: no exports map`));
-  const urls: string[] = [];
-  for (const entry of Object.entries(exported)) {
-    const file = entryFile(directory, entry, published);
-    if (file.kind !== 'ok') return file;
-    if (file.value !== undefined) {
-      urls.push(pathToFileURL(join(packagesDir, directory, file.value)).href);
+): Op<Probed<readonly string[]>> =>
+  op('entriesOfPackage')(async () => {
+    const manifest = readJsonFile(
+      join(packagesDir, directory, MANIFEST_FILE),
+      (cause) =>
+        new GlobalProbeError(`${directory}: ${MANIFEST_FILE} cannot be read as JSON`, { cause }),
+    );
+    if (manifest.kind !== 'ok') return Promise.resolve(manifest);
+    const exported = exportsOf(manifest.value, published);
+    if (!isRecord(exported)) {
+      return Promise.resolve(err(new GlobalProbeError(`${directory}: no exports map`)));
     }
-  }
-  return ok(urls);
-}
+    const urls: string[] = [];
+    for (const entry of Object.entries(exported)) {
+      const file = entryFile(directory, entry, published);
+      if (file.kind !== 'ok') return Promise.resolve(file);
+      if (file.value !== undefined) {
+        urls.push(pathToFileURL(join(packagesDir, directory, file.value)).href);
+      }
+    }
+    return Promise.resolve(ok(urls));
+  });
 
-export function packageEntries(
+export const packageEntries: (
   packagesDir: string,
   options?: PackageEntriesOptions,
-): Probed<readonly string[]> {
-  const published = options?.published ?? false;
-  const directories = listPackageDirectories(
-    packagesDir,
-    ['.', ...(published ? [] : ['tools'])],
-    MANIFEST_FILE,
-  );
-  if (directories.kind !== 'ok') return directories;
-  const urls: string[] = [];
-  for (const directory of directories.value) {
-    const found = entriesOfPackage(packagesDir, directory, published);
-    if (found.kind !== 'ok') return found;
-    urls.push(...found.value);
-  }
-  return ok(urls.toSorted());
-}
+) => Op<Probed<readonly string[]>> = (packagesDir, options) =>
+  op('packageEntries')(async (ctx) => {
+    const published = options?.published ?? false;
+    const directories = listPackageDirectories(
+      packagesDir,
+      ['.', ...(published ? [] : ['tools'])],
+      MANIFEST_FILE,
+    );
+    if (directories.kind !== 'ok') return directories;
+    const urls: string[] = [];
+    for (const directory of directories.value) {
+      const found = await ctx.use(entriesOfPackage(packagesDir, directory, published));
+      if (found.kind !== 'ok') return found;
+      urls.push(...found.value);
+    }
+    return ok(urls.toSorted());
+  });
