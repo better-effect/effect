@@ -13,7 +13,7 @@ interface Tracker {
   names: () => ReadonlyMap<string, string>;
   memberOf: (callee: unknown) => string | undefined;
   isImported: (callee: unknown, member: string) => boolean;
-  isLocalAirlock: (callee: NodeRecord, constants: ReadonlySet<string>) => boolean;
+  isLocalAirlock: (callee: NodeRecord, ...rest: never[]) => boolean;
 }
 
 const programOf = (parsed: Parsed): Node => parsed.program;
@@ -53,14 +53,26 @@ const OTHERS = [
 
 const AIRLOCKS = [
   "import { airlock } from '@better-effect/core';",
+  'const wrap = airlock({ times: 0 });',
+  'function held() {',
+  '  const inner = airlock({ times: 0 });',
+  '  inner(fifth);',
+  '}',
   'airlock({ times: 0 })(first);',
   'other({})(second);',
   'wrap(third);',
   'tools.wrap(fourth);',
 ].join('\n');
 
-const NONE: ReadonlySet<string> = new Set();
-const WRAP: ReadonlySet<string> = new Set(['wrap']);
+const PLAIN = [
+  "import { airlock } from '@better-effect/core';",
+  'declare function make(): (callback: unknown) => unknown;',
+  'const wrap = make();',
+  'let kept = airlock({ times: 0 });',
+  'wrap(third);',
+  'kept(sixth);',
+  'ghost(seventh);',
+].join('\n');
 
 describe('createCoreImports', () => {
   it('[CI-01] a bare alias and a namespace member are named and resolve to their import', () => {
@@ -107,22 +119,30 @@ describe('createCoreImports', () => {
     expect(answers(bare)).toEqual(unknown);
   });
 
-  it('[CI-04] an airlock applied directly or named in the constants is a local airlock', () => {
+  it('[CI-04] an airlock applied directly or named by a const in scope is a local airlock', () => {
     const { core, parsed } = readerOf(AIRLOCKS);
-    expect(core.isLocalAirlock(calleeOf(parsed, 'airlock({ times: 0 })(first)'), NONE)).toBe(true);
-    expect(core.isLocalAirlock(calleeOf(parsed, 'wrap(third)'), WRAP)).toBe(true);
+    expect([
+      core.isLocalAirlock(calleeOf(parsed, 'airlock({ times: 0 })(first)')),
+      core.isLocalAirlock(calleeOf(parsed, 'wrap(third)')),
+      core.isLocalAirlock(calleeOf(parsed, 'inner(fifth)')),
+    ]).toEqual([true, true, true]);
   });
 
   it('[CI-05] other callees are no local airlock (invalid)', () => {
     const { core, parsed } = readerOf(AIRLOCKS);
-    expect(core.isLocalAirlock(calleeOf(parsed, 'other({})(second)'), WRAP)).toBe(false);
-    expect(core.isLocalAirlock(calleeOf(parsed, 'wrap(third)'), NONE)).toBe(false);
-    expect(core.isLocalAirlock(calleeOf(parsed, 'tools.wrap(fourth)'), WRAP)).toBe(false);
+    const plain = readerOf(PLAIN);
+    expect([
+      core.isLocalAirlock(calleeOf(parsed, 'other({})(second)')),
+      core.isLocalAirlock(calleeOf(parsed, 'tools.wrap(fourth)')),
+      plain.core.isLocalAirlock(calleeOf(plain.parsed, 'wrap(third)')),
+      plain.core.isLocalAirlock(calleeOf(plain.parsed, 'kept(sixth)')),
+      plain.core.isLocalAirlock(calleeOf(plain.parsed, 'ghost(seventh)')),
+    ]).toEqual([false, false, false, false, false]);
   });
 
   it('[CI-06] a malformed callee is no local airlock (exceptional)', () => {
     const { core } = readerOf(AIRLOCKS);
-    expect(core.isLocalAirlock({}, WRAP)).toBe(false);
-    expect(core.isLocalAirlock({ type: 'Identifier', name: 5 }, WRAP)).toBe(false);
+    expect(core.isLocalAirlock({})).toBe(false);
+    expect(core.isLocalAirlock({ type: 'Identifier', name: 5 })).toBe(false);
   });
 });

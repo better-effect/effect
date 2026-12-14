@@ -8,7 +8,7 @@ import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { emittedName } from '../kit/emitted-names.ts';
 import { importLineEdit } from '../kit/edits.ts';
 import { bindingsOfProgram } from '../kit/global-bindings.ts';
-import { visibleVariable } from '../kit/core-callee.ts';
+import { visibleVariable } from '../kit/node-guards.ts';
 import type { ScopeVariable } from '../kit/core-callee.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
