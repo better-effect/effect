@@ -2,6 +2,8 @@ import { relative, resolve, sep } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import {
   scanClockRuntimeFactories,
@@ -111,39 +113,37 @@ function withGenOpImports(
   return entries;
 }
 
-async function readListedTexts(
-  cwd: string,
-  files: readonly string[],
-  ports: Ports,
-): Promise<Map<string, string>> {
-  const texts = new Map<string, string>();
-  for (const file of files) {
-    const absolute = resolve(cwd, file);
-    const read = await attempt(async () => ports.fs.readText(absolute));
-    if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
-  }
-  return texts;
-}
+const readListedTexts = (cwd: string, files: readonly string[], ports: Ports) =>
+  op('readListedTexts')(async (): Promise<Map<string, string>> => {
+    const texts = new Map<string, string>();
+    for (const file of files) {
+      const absolute = resolve(cwd, file);
+      const read = await attempt(async () => ports.fs.readText(absolute));
+      if (read.kind === 'ok') texts.set(absolute.split(sep).join('/'), read.value);
+    }
+    return texts;
+  });
 
-export async function readFactoryHints(
+export const readFactoryHints = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
   base: ReadonlyMap<string, FileHintOptions> = new Map(),
-): Promise<ReadonlyMap<string, FileHintOptions>> {
-  const texts = await readListedTexts(cwd, files, ports);
-  const found = new Map<string, Record<string, readonly string[]>>();
-  const add = (absolute: string, key: string, names: readonly string[]): void => {
-    const file = toRelative(cwd, absolute);
-    found.set(file, { ...found.get(file), [key]: names });
-  };
-  for (const [absolute, names] of scanFactoryMapImports(texts))
-    add(absolute, 'factoryMapImports', names);
-  const ops = scanOpImports(texts);
-  const genOps = scanGenOpImports(texts);
-  for (const [absolute, names] of ops) add(absolute, 'opImports', names);
-  return withGenOpImports(cwd, [...texts.keys()], found, genOps, base);
-}
+): Op<ReadonlyMap<string, FileHintOptions>> =>
+  op('readFactoryHints')(async (ctx): Promise<ReadonlyMap<string, FileHintOptions>> => {
+    const texts = await ctx.use(readListedTexts(cwd, files, ports));
+    const found = new Map<string, Record<string, readonly string[]>>();
+    const add = (absolute: string, key: string, names: readonly string[]): void => {
+      const file = toRelative(cwd, absolute);
+      found.set(file, { ...found.get(file), [key]: names });
+    };
+    for (const [absolute, names] of scanFactoryMapImports(texts))
+      add(absolute, 'factoryMapImports', names);
+    const ops = scanOpImports(texts);
+    const genOps = scanGenOpImports(texts);
+    for (const [absolute, names] of ops) add(absolute, 'opImports', names);
+    return withGenOpImports(cwd, [...texts.keys()], found, genOps, base);
+  });
 
 export interface CodemodWriteError {
   readonly file: string;
@@ -156,10 +156,11 @@ export function isPlugin(value: unknown): value is ESLint.Plugin {
 
 const EFFECT_SPECIFIER = Object.freeze(/['"](?:effect|effect\/[^'"]*|@effect\/[^'"]*)['"]/u);
 
-export async function usesEffect(path: string, ports: Ports): Promise<boolean> {
-  const read = await attempt(async () => ports.fs.readText(path));
-  return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
-}
+export const usesEffect = (path: string, ports: Ports): Op<boolean> =>
+  op('usesEffect')(async (): Promise<boolean> => {
+    const read = await attempt(async () => ports.fs.readText(path));
+    return read.kind === 'ok' && EFFECT_SPECIFIER.test(read.value);
+  });
 
 export function toRelative(cwd: string, absolute: string): string {
   return relative(cwd, absolute).split(sep).join('/');
@@ -305,17 +306,18 @@ export function createEslint(
   });
 }
 
-export async function readHints(
+export const readHints = (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<ReadonlyMap<string, FileHintOptions>> {
-  const texts = await readListedTexts(cwd, files, ports);
-  const hints = new Map<string, FileHintOptions>();
-  for (const [absolute, options] of hintRuleOptions(texts)) {
-    hints.set(toRelative(cwd, absolute), options);
-  }
-  return hints;
-}
+): Op<ReadonlyMap<string, FileHintOptions>> =>
+  op('readHints')(async (ctx): Promise<ReadonlyMap<string, FileHintOptions>> => {
+    const texts = await ctx.use(readListedTexts(cwd, files, ports));
+    const hints = new Map<string, FileHintOptions>();
+    for (const [absolute, options] of hintRuleOptions(texts)) {
+      hints.set(toRelative(cwd, absolute), options);
+    }
+    return hints;
+  });
 
 export { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';

@@ -1159,7 +1159,7 @@ export interface ResolvedSite {
 }
 
 // @public (undocumented)
-export const resolveHarness: (choice: 'off' | 'auto' | HarnessName, ports: Ports, env: DetectEnv) => Op<HarnessChoice>;
+export const resolveHarness: (choice: "off" | "auto" | HarnessName, ports: Ports, env: DetectEnv) => Op<HarnessChoice>;
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
 //
@@ -1495,7 +1495,7 @@ export const UNKNOWN_GROUP = "unknown";
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
-export const upgrade: (options: UpgradeOptions, ports: Ports, context?: RunContext) => Promise<ExitCode>;
+export function upgrade(options: UpgradeOptions, ports: Ports, context?: RunContext): Promise<ExitCode>;
 
 // @public (undocumented)
 export interface UpgradeOptions {

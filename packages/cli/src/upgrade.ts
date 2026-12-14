@@ -1,26 +1,27 @@
-import { notImplemented } from '@better-effect/kernel';
-
+import { causeOf } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
-
+import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp, promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
-import type { runCodemod } from './codemod.ts';
-import type { compose } from './compose.ts';
-import type { applyDependencies } from './deps.ts';
-import { planDependencies } from './deps.ts';
+import { runCodemod } from './codemod.ts';
+import { compose } from './compose.ts';
+import { applyDependencies, planDependencies } from './deps.ts';
 import type { ExitCode } from './exit-codes.ts';
 import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
-import type { runHarness } from './harness.ts';
+import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
-import type { preflight } from './preflight.ts';
-import type { writeReport } from './report.ts';
-import { buildReport } from './report.ts';
-import type { repairLoop } from './repair.ts';
+import { preflight } from './preflight.ts';
+import { buildReport, writeReport } from './report.ts';
+import { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
+import { failRun, runPipeline } from './upgrade/pipeline.ts';
+import { newRun } from './upgrade/run.ts';
+import { removeWorktree } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
@@ -47,19 +48,19 @@ export interface UpgradeStages {
 }
 
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
-  preflight: notImplemented,
+  preflight: Object.freeze(promisedOp(preflight)),
   init: runInit,
-  codemod: notImplemented,
-  compose: notImplemented,
+  codemod: Object.freeze(promisedOp(runCodemod)),
+  compose: Object.freeze(promisedOp(compose)),
   generate: generateModules,
   planDependencies,
-  applyDependencies: notImplemented,
-  repair: notImplemented,
+  applyDependencies: Object.freeze(promisedOp(applyDependencies)),
+  repair: Object.freeze(promisedOp(repairLoop)),
   check,
   polish: runPolish,
-  harness: notImplemented,
+  harness: Object.freeze(promisedOp(runHarness)),
   buildReport,
-  writeReport: notImplemented,
+  writeReport: Object.freeze(promisedOp(writeReport)),
 });
 
 export interface UpgradePolish {
@@ -114,8 +115,14 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export const upgrade: (
+export async function upgrade(
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-) => Promise<ExitCode> = notImplemented;
+): Promise<ExitCode> {
+  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+  const finished = await attempt(async () => runPipeline(run));
+  const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
+  if (run.before !== undefined) await promiseOfOp(removeWorktree(run.cwd, run.before.root, ports));
+  return code;
+}

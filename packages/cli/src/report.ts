@@ -1,10 +1,17 @@
+import { op, unreachable } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import { unreachable } from '@better-effect/core';
-
+import { join } from 'node:path';
+import { writeAtomic } from './atomic-write.ts';
 import { benchmarkLines } from './report-benchmark.ts';
 import type { Ports } from './ports.ts';
-import { CONFIDENCES, OUTCOMES, TARGETS, UNKNOWN_GROUP, compare } from './report-model.ts';
+import {
+  CONFIDENCES,
+  OUTCOMES,
+  REPORT_DIR,
+  TARGETS,
+  UNKNOWN_GROUP,
+  compare,
+} from './report-model.ts';
 import type {
   Confidence,
   FileRecord,
@@ -368,7 +375,10 @@ export function renderMarkdown(report: MigrationReport): string {
   ].join('\n');
 }
 
-export const writeReport: (
+const finish = (text: string, filter?: (text: string) => string): string =>
+  filter === undefined ? text : filter(text);
+
+export const writeReport = (
   dir: string,
   report: MigrationReport,
   ports: Ports,
@@ -376,4 +386,13 @@ export const writeReport: (
     readonly json: (text: string) => string;
     readonly markdown: (text: string) => string;
   },
-) => Op<{ readonly json: string; readonly markdown: string }> = notImplemented;
+): Op<{ readonly json: string; readonly markdown: string }> =>
+  op('writeReport')(async (ctx): Promise<{ readonly json: string; readonly markdown: string }> => {
+    const json = join(dir, REPORT_DIR, 'report.json');
+    const markdown = join(dir, REPORT_DIR, 'report.md');
+    await ctx.use(
+      writeAtomic(ports, json, finish(`${JSON.stringify(report, null, 2)}\n`, scrub?.json)),
+    );
+    await ctx.use(writeAtomic(ports, markdown, finish(renderMarkdown(report), scrub?.markdown)));
+    return { json, markdown };
+  });

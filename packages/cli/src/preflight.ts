@@ -1,8 +1,11 @@
+import { join } from 'node:path';
+import { op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-
+import { attempt } from './airlocks/attempt.ts';
+import { runtimeVersions } from './airlocks/process.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
+import { isString, propertyOf } from '@better-effect/kernel/guards';
 
 export const LOCKFILE_NAMES: readonly string[] = Object.freeze([
   'pnpm-lock.yaml',
@@ -163,8 +166,77 @@ export function satisfiesRange(version: string, range: string): boolean {
   return false;
 }
 
-export const preflight: (
+function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | undefined {
+  return propertyOf(packageJson['engines'], 'node', isString);
+}
+
+const gitState = (project: ProjectInfo, ports: Ports) =>
+  op('gitState')(async (): Promise<{ readonly clean: boolean; readonly gitSha: string }> => {
+    const tree = await attempt(async () => await ports.git.isClean(project.cwd));
+    const head = await attempt(async () => await ports.git.headSha(project.cwd));
+    return {
+      clean: tree.kind === 'ok' && tree.value,
+      gitSha: head.kind === 'ok' ? head.value : '',
+    };
+  });
+
+async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {
+  let found = false;
+  for (const name of LOCKFILE_NAMES) {
+    if (await ports.fs.exists(join(project.cwd, name))) found = true;
+  }
+  return found;
+}
+
+function nodeProblem(version: string, engines: string): string {
+  return `Node ${version.replace(/^v/, '')} does not satisfy engines.node "${engines}"; use a Node version that satisfies it.`;
+}
+
+function nodeStatus(
+  project: ProjectInfo,
+  version: string,
+  options: PreflightOptions | undefined,
+): PreflightResult['node'] & { readonly problem: string | undefined } {
+  const engines = enginesNode(project.packageJson);
+  const mismatch = engines !== undefined && !satisfiesRange(version, engines);
+  const allowed = mismatch && options?.allowNodeMismatch === true;
+  const problem =
+    engines !== undefined && mismatch && !allowed ? nodeProblem(version, engines) : undefined;
+  return { version, engines, mismatch, allowed, problem };
+}
+
+export const preflight = (
   project: ProjectInfo,
   ports: Ports,
   options?: PreflightOptions,
-) => Op<PreflightResult> = notImplemented;
+): Op<PreflightResult> =>
+  op('preflight')(async (ctx): Promise<PreflightResult> => {
+    const problems: string[] = [];
+    const version = options?.nodeVersion ?? runtimeVersions().node;
+
+    const { clean, gitSha } = await ctx.use(gitState(project, ports));
+    if (!clean)
+      problems.push('The git working tree is not clean; commit or revert your changes first.');
+
+    if (!(await ports.fs.exists(join(project.cwd, 'package.json')))) {
+      problems.push('package.json was not found in the project root.');
+    }
+
+    if (!(await findLockfile(project, ports))) {
+      problems.push(
+        `No lockfile found (looked for ${LOCKFILE_NAMES.join(', ')}); a frozen install needs one.`,
+      );
+    }
+
+    const { engines, mismatch, allowed, problem } = nodeStatus(project, version, options);
+    if (problem !== undefined) problems.push(problem);
+
+    const ok = problems.length === 0;
+    return {
+      ok,
+      problems,
+      gitSha,
+      node: { version, engines, mismatch, allowed },
+      exitCode: ok ? 0 : 6,
+    };
+  });
