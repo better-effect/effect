@@ -26,6 +26,8 @@ BIN="$BIN_DIR/otelcol-contrib"
 CONF="$BASE/config.yaml"
 BACKUPS="$BASE/backups"
 LABEL="dev.better-effect.otelcol"
+# A span shorter than this is dropped. The short spans of OpenCode and of the T3 server were most of 2 GB an hour.
+MIN_SPAN_NANOS="${BE_OTEL_MIN_SPAN_NANOS:-100000000}"
 GRPC="127.0.0.1:4317"
 HTTP="127.0.0.1:4318"
 
@@ -269,6 +271,12 @@ receivers:
         endpoint: $GRPC
       http:
         endpoint: $HTTP
+processors:
+  filter/short-spans:
+    error_mode: ignore
+    traces:
+      span:
+        - (end_time_unix_nano - start_time_unix_nano) < $MIN_SPAN_NANOS
 exporters:
   file/logs:
     path: $BASE/logs.jsonl
@@ -278,7 +286,7 @@ exporters:
     path: $BASE/metrics.jsonl
     flush_interval: 5s
     rotation: { max_megabytes: 100, max_days: 7, max_backups: 10 }
-  # Traces are the largest signal (about 2 GB an hour with OpenCode and the T3 server): up to 20 GB.
+  # Traces are the largest signal: up to 20 GB, after the filter of the short spans.
   file/traces:
     path: $BASE/traces.jsonl
     flush_interval: 1s
@@ -290,7 +298,7 @@ service:
   pipelines:
     logs: { receivers: [otlp], exporters: [file/logs] }
     metrics: { receivers: [otlp], exporters: [file/metrics] }
-    traces: { receivers: [otlp], exporters: [file/traces] }
+    traces: { receivers: [otlp], processors: [filter/short-spans], exporters: [file/traces] }
 YAML
 }
 
@@ -424,6 +432,20 @@ self_test() {
   bad "self-test: the record did not reach $BASE/logs.jsonl within 10 s (see $BASE/collector.log)"
 }
 
+# The collector checks a new config before the script installs it, so a bad config never stops the service.
+validate_config() {
+  local candidate
+  candidate="$(mktemp -t setup-otel-config.XXXXXX)"
+  collector_config >"$candidate"
+  if ! "$BIN" validate --config "$candidate" >"$candidate.log" 2>&1; then
+    echo "the collector refused the new config; the old config stays:" >&2
+    tail -5 "$candidate.log" >&2
+    rm -f "$candidate" "$candidate.log"
+    exit 1
+  fi
+  rm -f "$candidate" "$candidate.log"
+}
+
 # ---------------------------------------------------------------- install
 do_install() {
   mkdir -p "$BASE"
@@ -431,6 +453,7 @@ do_install() {
   install_binary
   local conf_changed=0 svc_changed=0
   if [ ! -f "$CONF" ] || [ "$(cat "$CONF")" != "$(collector_config)" ]; then conf_changed=1; fi
+  if [ "$conf_changed" = 1 ]; then validate_config; fi
   write_if_changed "$CONF" "$(collector_config)" "collector config"
   local svc; svc="$(service_path)"
   if [ ! -f "$svc" ] || [ "$(cat "$svc")" != "$(service_file)" ]; then svc_changed=1; fi
