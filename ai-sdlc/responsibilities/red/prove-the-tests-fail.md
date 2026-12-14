@@ -16,7 +16,7 @@
 - A count that the plan measured on an older base, for example of the rules of a preset: when main changed that count since, take the value of main now, and add the change of the plan to it. Do not pin the number of the plan as it is. The same holds for a digest that a spec prints: take the value that the spec prints on the merged tree with the stub. A RED run on #3119 had to guess both (14 Dec).
 - Mark a case that passes already as a regression case.
 - A change that the plan lists for RED can make existing cases fail on a stub, for example a test support file that switches its import to the stubbed module. Make the change at RED as planned. Those cases are expected failures: GREEN makes them pass. List them in the hand-off as "passed before, fails on the stub". Do not move the change to GREEN: GREEN cannot change a frozen test file. A RED run kept the old import and moved the switch to GREEN (#1158, 13 Dec).
-- Tests from an earlier RED READY: change them only where the plan changed them. With no change, the hand-off posts RED READY again with the next round and the same sha. No new commit is needed.
+- Tests from an earlier RED READY: change them only where the plan changed them. With no change, the hand-off posts RED READY again with the next round. No new commit is needed. Its `sha` is the remote head that <action>vcs:read-remote-head</action> prints, as `ai-sdlc/responsibilities/red/hand-off-failing-tests.md` says. When a merge of main came after the earlier marker, that head is the merge commit, not the sha of the earlier marker or of the plan. A run on #2235 had to choose between the two (14 Dec).
 
 </do>
 
