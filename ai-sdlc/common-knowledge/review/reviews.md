@@ -1,6 +1,6 @@
 # Reviews
 
-- Every artifact (plan, RED tests, GREEN code) is reviewed by a model from a different vendor than its author. When no such reviewer is available, a reviewer on a fallback model of the setup file reviews. As the last resort, the same model reviews. The verdict names the reviewer model. If your brief would have you review your own vendor's work without this fallback, stop and tell the sweep.
+- Every artifact (plan, RED tests, GREEN code) gets a review. Who may review it is in `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`. If your brief would have you review an artifact that this rule does not permit, stop and tell the sweep.
 - A review covers every modified file as a whole against G8 and the rows listed in the issue, not only the changed lines (boy scout rule).
 - Only a critical finding blocks approval; non-critical findings go to one follow-up issue and the review approves.
 - Every finding carries a proposed fix in 5W1H form. A finding without a fix is not valid, and the author may send it back.
