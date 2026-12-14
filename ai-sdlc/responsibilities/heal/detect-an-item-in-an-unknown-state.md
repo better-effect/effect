@@ -37,5 +37,6 @@
 - `ai-sdlc/common-knowledge/tracker/stage-record.md`
 - `ai-sdlc/common-knowledge/tracker/derived-views.md`
 - `ai-sdlc/common-knowledge/tracker/precedence-on-conflict.md`
+- `ai-sdlc/common-knowledge/states/dimensions-of-an-item.md`
 
 </knowledge>
