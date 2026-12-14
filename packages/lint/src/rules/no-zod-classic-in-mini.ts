@@ -42,11 +42,11 @@ export const CLASSIC_ZOD_METHOD_FORMS: Readonly<
     size: SIZE_FORM_MAX,
     unknown: UNKNOWN_FORM_MAX,
   }),
-  optional: sameFormForEveryKind('z.optional(schema)'),
-  nullable: sameFormForEveryKind('z.nullable(schema)'),
-  default: sameFormForEveryKind('z._default(schema, value)'),
-  refine: sameFormForEveryKind('schema.check(z.refine(predicate))'),
-  transform: sameFormForEveryKind('z.pipe(schema, z.transform(fn))'),
+  optional: Object.freeze(sameFormForEveryKind('z.optional(schema)')),
+  nullable: Object.freeze(sameFormForEveryKind('z.nullable(schema)')),
+  default: Object.freeze(sameFormForEveryKind('z._default(schema, value)')),
+  refine: Object.freeze(sameFormForEveryKind('schema.check(z.refine(predicate))')),
+  transform: Object.freeze(sameFormForEveryKind('z.pipe(schema, z.transform(fn))')),
 });
 
 function formOf(method: string, kind: SchemaKind): string | undefined {

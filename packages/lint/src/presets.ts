@@ -333,9 +333,9 @@ function entryOf(level: RuleLevel, options: readonly unknown[] | undefined): Rul
   return Object.freeze(entry);
 }
 
-function withRuleOptions(rules: PresetRules): Readonly<Record<string, RuleEntry>> {
+function withRuleOptions(levels: PresetRules): Readonly<Record<string, RuleEntry>> {
   return Object.fromEntries(
-    Object.entries(rules).map(([id, level]): readonly [string, RuleEntry] => [
+    Object.entries(levels).map(([id, level]): readonly [string, RuleEntry] => [
       id,
       entryOf(level, PRESET_RULE_OPTIONS[id]),
     ]),
