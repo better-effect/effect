@@ -405,6 +405,10 @@ export interface RuleOptions {
         readonly namedErrorModules?: readonly string[];
     };
     // (undocumented)
+    'no-error-reporting-fields': {
+        readonly fieldNames?: readonly string[];
+    };
+    // (undocumented)
     'no-handle-in-op-body': {
         readonly names?: readonly string[];
     };
@@ -474,7 +478,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:91:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:94:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 
