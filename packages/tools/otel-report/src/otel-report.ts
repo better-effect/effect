@@ -1,8 +1,12 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
+import { readProcessDocs } from '@better-effect/tools-process-docs';
 import type { SyncResult } from '@better-effect/kernel';
 import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
+import { defaultProcessRoot } from './airlocks/process-root.ts';
+import { withComparison } from './compare.ts';
+import { comparisonLines, comparisonSummary } from './compare-render.ts';
 import { OtelReportError } from './errors.ts';
 import { sessionEventOf } from './events.ts';
 import { parseFlags, textFlag } from './flags.ts';
@@ -20,7 +24,7 @@ export const DEFAULT_WINDOW = 120;
 export const MILLIS_IN_MINUTE = 60_000;
 export const OTEL_HOME_VARIABLE = 'BE_OTEL_HOME';
 export const USAGE =
-  'usage: otel-report [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--all] [--json]';
+  'usage: otel-report [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--json]';
 
 export interface Options {
   readonly directory: string;
@@ -30,6 +34,8 @@ export interface Options {
   readonly session: string | undefined;
   readonly all: boolean;
   readonly json: boolean;
+  readonly compare?: boolean;
+  readonly processRoot?: string;
 }
 
 export interface Report {
@@ -37,6 +43,7 @@ export interface Report {
   readonly window: number;
   readonly files: readonly string[];
   readonly sessions: readonly SessionTelemetry[];
+  readonly compareProblem?: string;
 }
 
 export function defaultDirectory(env: Readonly<Record<string, string | undefined>>): string {
@@ -49,6 +56,14 @@ function minutes(value: string | undefined, fallback: number): number | undefine
   return Number.isFinite(parsed) && parsed > 0 ? parsed * MILLIS_IN_MINUTE : undefined;
 }
 
+function compareOptions(
+  processRoot: string | undefined,
+  compare: boolean,
+): Pick<Options, 'compare' | 'processRoot'> {
+  if (!compare) return {};
+  return processRoot === undefined ? { compare } : { compare, processRoot };
+}
+
 const FLAGS: FlagKinds = Object.freeze({
   window: 'string',
   dir: 'string',
@@ -58,6 +73,8 @@ const FLAGS: FlagKinds = Object.freeze({
   'hung-model': 'string',
   all: 'boolean',
   json: 'boolean',
+  compare: 'boolean',
+  process: 'string',
 });
 
 export function parseOptions(
@@ -78,6 +95,7 @@ export function parseOptions(
     session: textFlag(parsed, 'session'),
     all: parsed['all'] === true,
     json: parsed['json'] === true,
+    ...compareOptions(textFlag(parsed, 'process'), parsed['compare'] === true),
   };
 }
 
@@ -98,6 +116,22 @@ function eventsOf(
     if (read.kind !== 'ok') return read;
   }
   return ok(events.toSorted((first, second) => first.time - second.time));
+}
+
+function compared(result: Report, options: Options): Report {
+  if (options.compare !== true) return result;
+  const root = options.processRoot ?? defaultProcessRoot();
+  const docs = readProcessDocs(root);
+  if (docs.kind !== 'ok') {
+    return { ...result, compareProblem: `the process files cannot be read under ${root}` };
+  }
+  return { ...result, sessions: withComparison(docs.value, result.sessions) };
+}
+
+function compareTail(result: Report, options: Options): readonly string[] {
+  if (options.compare !== true) return [];
+  if (result.compareProblem !== undefined) return [`compare: ${result.compareProblem}`];
+  return comparisonSummary(result.sessions);
 }
 
 export function report(options: Options, now: number): SyncResult<Report, OtelReportError> {
@@ -122,19 +156,29 @@ export function report(options: Options, now: number): SyncResult<Report, OtelRe
       (session) =>
         options.session === undefined || session.key.sessionID.startsWith(options.session),
     );
-  return ok({ now, window: options.window, files: files.value, sessions });
+  return ok(compared({ now, window: options.window, files: files.value, sessions }, options));
 }
 
 export function textOf(result: Report, options: Options): string {
   if (options.json) return JSON.stringify(result, undefined, 1);
   if (options.slot !== undefined || options.session !== undefined) {
-    return result.sessions.map((session) => detailOf(session, result.now)).join('\n\n');
+    return [
+      ...result.sessions.map((session) =>
+        [detailOf(session, result.now), ...comparisonLines(session.compare)].join('\n'),
+      ),
+      ...(result.compareProblem === undefined ? [] : compareTail(result, options)),
+    ].join('\n\n');
   }
-  if (options.all) return tableOf(result.sessions, result.now);
+  const tail = compareTail(result, options);
+  if (options.all) return [tableOf(result.sessions, result.now), ...tail].join('\n');
   const shown = shownSessions(result.sessions);
   const hidden = result.sessions.length - shown.length;
   const table = tableOf(shown, result.now);
-  return hidden === 0 ? table : `${table}\n${String(hidden)} more idle sessions (--all)`;
+  return [
+    table,
+    ...(hidden === 0 ? [] : [`${String(hidden)} more idle sessions (--all)`]),
+    ...tail,
+  ].join('\n');
 }
 
 export function main(
