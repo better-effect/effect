@@ -10,7 +10,7 @@ import type {
   RuleNeeds,
 } from '../../catalogue.ts';
 
-import { deepFreeze } from '../internal-settings.ts';
+import { ROOT_ERROR, deepFreeze } from '../internal-settings.ts';
 
 type Pair = readonly [what: string, fix: string];
 
@@ -153,6 +153,7 @@ export function migrate(
     messages,
     status: 'built',
     docRow: MIGRATION,
+    internal: [ROOT_ERROR],
     ...(renamedFrom === undefined ? {} : { renamedFrom }),
   };
   return toRow(input);
