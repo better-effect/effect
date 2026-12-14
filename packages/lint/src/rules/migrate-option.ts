@@ -1,12 +1,131 @@
-import type { VisitorWithHooks } from '@oxlint/plugins';
-import { notImplemented } from '@better-effect/kernel';
-import { defineYagniRule } from '../kit/create-rule.ts';
-import type { YagniRule } from '../kit/create-rule.ts';
+import type { Context, Fixer, Node } from '@oxlint/plugins';
+import { asNode, asRecord, descendantNodes, isRecord, nodesOf, parentOf } from '../kit/ast.ts';
+import type { NodeRecord } from '../kit/ast.ts';
+import { collectEffectBindings, resolveEffectMember } from '../kit/effect-bindings.ts';
+import type { EffectBinding } from '../kit/effect-bindings.ts';
+import { isProgramNode } from '../kit/node-guards.ts';
 import { messagesOf } from '../catalogue.ts';
 import { guideUrl } from '../mapping.ts';
+import { defineYagniRule } from '../kit/create-rule.ts';
+import type { YagniRule } from '../kit/create-rule.ts';
+import {
+  checkerOf,
+  isNestedInOptionReference,
+  isOptionLike,
+  isOptionTypeReference,
+  scanOf,
+  typeOfNode,
+  typeReferenceFinding,
+} from './migrate-option/representation.ts';
+import type { Finding, Scan } from './migrate-option/representation.ts';
+import { getOrElseFinding, matchFinding, valueCallFinding } from './migrate-option/rewrites.ts';
 
-function createVisitors(): VisitorWithHooks {
-  return notImplemented();
+type ValueMember = 'some' | 'none' | 'isSome' | 'isNone';
+type OptionMember = ValueMember | 'match' | 'getOrElse';
+
+const COMPARISONS: ReadonlySet<string> = new Set(['===', '!==', '==', '!=']);
+const LOGICAL: ReadonlySet<string> = new Set(['&&', '||']);
+
+function isValueMember(member: string): member is ValueMember {
+  return member === 'some' || member === 'none' || member === 'isSome' || member === 'isNone';
+}
+
+function isOptionMember(member: string): member is OptionMember {
+  return isValueMember(member) || member === 'match' || member === 'getOrElse';
+}
+
+function optionMemberOf(
+  bindings: ReadonlyMap<string, EffectBinding>,
+  node: unknown,
+): OptionMember | undefined {
+  if (!isRecord(node)) return undefined;
+  const used = resolveEffectMember(asNode(node), bindings);
+  return used?.module === 'Option' && isOptionMember(used.member) ? used.member : undefined;
+}
+
+function isCallee(node: NodeRecord): boolean {
+  const parent = parentOf(node);
+  return parent?.['type'] === 'CallExpression' && parent['callee'] === node;
+}
+
+function testOperands(node: NodeRecord): readonly NodeRecord[] {
+  const test = node['test'];
+  return isRecord(test) ? [test] : [];
+}
+
+function negatedOperands(node: NodeRecord): readonly NodeRecord[] {
+  const argument = node['argument'];
+  return node['operator'] === '!' && isRecord(argument) ? [argument] : [];
+}
+
+function operatorOperands(node: NodeRecord, operators: ReadonlySet<string>): readonly NodeRecord[] {
+  const operator = node['operator'];
+  return typeof operator === 'string' && operators.has(operator)
+    ? nodesOf([node['left'], node['right']])
+    : [];
+}
+
+function truthinessOperands(node: NodeRecord): readonly NodeRecord[] {
+  if (node['type'] === 'IfStatement' || node['type'] === 'ConditionalExpression') {
+    return testOperands(node);
+  }
+  if (node['type'] === 'UnaryExpression') return negatedOperands(node);
+  if (node['type'] === 'BinaryExpression') return operatorOperands(node, COMPARISONS);
+  if (node['type'] === 'LogicalExpression') return operatorOperands(node, LOGICAL);
+  return [];
+}
+
+function truthinessFinding(scan: Scan, node: NodeRecord): Finding | undefined {
+  const checker = checkerOf(scan);
+  if (checker === undefined) return undefined;
+  const operand = truthinessOperands(node).find((candidate) => {
+    const type = typeOfNode(scan, candidate);
+    return type !== undefined && isOptionLike(checker, type);
+  });
+  return operand === undefined
+    ? undefined
+    : { node: operand, messageId: 'fallbackTruthiness', truthiness: true };
+}
+
+function callFinding(scan: Scan, node: NodeRecord): Finding | undefined {
+  const member = optionMemberOf(scan.bindings, node['callee']);
+  if (member === undefined) return undefined;
+  if (member === 'match') return matchFinding(scan, node);
+  if (member === 'getOrElse') return getOrElseFinding(scan, node);
+  return valueCallFinding(scan, node, member);
+}
+
+function memberFinding(scan: Scan, node: NodeRecord): Finding | undefined {
+  if (isCallee(node) || optionMemberOf(scan.bindings, node) === undefined) return undefined;
+  return { node, messageId: 'fallbackShape' };
+}
+
+function expressionFinding(scan: Scan, node: NodeRecord): Finding | undefined {
+  if (node['type'] === 'CallExpression') return callFinding(scan, node);
+  if (node['type'] === 'MemberExpression') return memberFinding(scan, node);
+  const truthiness = truthinessFinding(scan, node);
+  return truthiness;
+}
+
+function findingsForNode(scan: Scan, node: NodeRecord): readonly Finding[] {
+  if (isOptionTypeReference(scan, node)) {
+    return isNestedInOptionReference(scan, node) ? [] : [typeReferenceFinding(scan, node)];
+  }
+  const finding = expressionFinding(scan, node);
+  return finding === undefined ? [] : [finding];
+}
+
+function collectFindings(context: Context, program: Node): readonly Finding[] {
+  if (!isProgramNode(program)) return [];
+  const nodes = descendantNodes(asRecord(program));
+  const scan = scanOf(context, collectEffectBindings(program));
+  const found = nodes.flatMap((node) => findingsForNode(scan, node));
+  if (!found.some((finding) => finding.truthiness === true)) return found;
+  return found.map((finding) =>
+    finding.truthiness === true
+      ? { node: finding.node, messageId: finding.messageId, truthiness: true }
+      : { node: finding.node, messageId: finding.messageId },
+  );
 }
 
 export const migrateOptionRule: YagniRule = Object.freeze(
@@ -23,6 +142,21 @@ export const migrateOptionRule: YagniRule = Object.freeze(
       messages: messagesOf('migrate-option'),
     },
     defaultOptions: [],
-    createOnce: createVisitors,
+    createOnce: (context) => ({
+      'Program:exit'(program: Node): void {
+        for (const finding of collectFindings(context, program)) {
+          const edit = finding.edit;
+          context.report({
+            node: asNode(finding.node),
+            messageId: finding.messageId,
+            ...(edit === undefined
+              ? {}
+              : {
+                  fix: (fixer: Fixer) => fixer.replaceTextRange([edit.start, edit.end], edit.text),
+                }),
+          });
+        }
+      },
+    }),
   }),
 );

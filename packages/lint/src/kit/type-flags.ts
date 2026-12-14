@@ -7,6 +7,10 @@ export type KnownTypeGetter = 'getAnyType' | 'getNeverType' | 'getNumberType';
 
 export type TypeTest = (type: Type) => boolean;
 
+export function sharesTypeFlags(type: Type, other: Type): boolean {
+  return (type.flags & other.flags) !== 0;
+}
+
 function isTypeReference(type: Type): type is TypeReference {
   return 'target' in type && isRecord(type.target);
 }
