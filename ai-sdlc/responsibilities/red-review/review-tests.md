@@ -21,7 +21,7 @@
 
 <do-not>
 
-- Do not review tests from a model of your own vendor, except under the reviewer fallback.
+- Do not review tests that you may not review. Check it again on a new read of the item before you post the verdict.
 
 </do-not>
 
@@ -35,6 +35,7 @@
 
 - `ai-sdlc/common-knowledge/review/reviews.md`
 - `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
+- `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/review/findings.md`
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
