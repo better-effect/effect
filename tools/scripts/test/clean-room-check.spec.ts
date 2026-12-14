@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { main } from '../../../packages/tools/clean-room/src/index.ts';
 import { parseJson } from '../airlocks/script-io.ts';
@@ -64,9 +65,13 @@ function outputText(): string {
 
 async function run(layout: Layout, extra: readonly string[] = []): Promise<Output> {
   clearOutput();
-  const code = await main(
-    ['--upstream', layout.upstream, '--root', layout.ours, '--allow', layout.allow, ...extra],
-    layout.tmp,
+  const code = valueOf(
+    await runOp(
+      main(
+        ['--upstream', layout.upstream, '--root', layout.ours, '--allow', layout.allow, ...extra],
+        layout.tmp,
+      ),
+    ),
   );
   return { code, text: outputText() };
 }

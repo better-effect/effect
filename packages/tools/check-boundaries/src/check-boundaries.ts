@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { isArray, isRecord, outcomeMessage } from '@better-effect/kernel/guards';
-import { causeOf, err, ok, op, panic, run } from '@better-effect/kernel';
+import { causeOf, err, ok, op, panic, settle } from '@better-effect/kernel';
 import type { Err, Op, Result } from '@better-effect/kernel';
 import { mapIoError, readJsonFile } from '@better-effect/tools-io';
 import { exportGraph } from './airlocks/boundaries-io.ts';
@@ -268,32 +268,38 @@ function parseArgs(args: readonly string[]): { graph?: string; rules: string } |
   return graph === undefined ? { rules } : { graph, rules };
 }
 
-async function loadGraph(
+const loadGraph = (
   file: string | undefined,
   cwd: string,
-): Promise<Result<WorkspaceGraph, BoundaryCheckError>> {
-  const json = await (file === undefined
-    ? exportGraph(cwd)
-    : readBoundaryJson(path.resolve(cwd, file)));
-  return json.kind === 'ok' ? parseGraph(json.value) : json;
-}
+): Op<Result<WorkspaceGraph, BoundaryCheckError>> =>
+  op('loadGraph')(async () => {
+    const json = await (file === undefined
+      ? exportGraph(cwd)
+      : readBoundaryJson(path.resolve(cwd, file)));
+    return json.kind === 'ok' ? parseGraph(json.value) : json;
+  });
 
-function loadRules(file: string, cwd: string): Result<readonly BoundaryRule[], BoundaryCheckError> {
-  const json = readBoundaryJson(path.resolve(cwd, file));
-  return json.kind === 'ok' ? parseRules(json.value) : json;
-}
+const loadRules = (
+  file: string,
+  cwd: string,
+): Op<Result<readonly BoundaryRule[], BoundaryCheckError>> =>
+  op('loadRules')(async () => {
+    const json = readBoundaryJson(path.resolve(cwd, file));
+    return Promise.resolve(json.kind === 'ok' ? parseRules(json.value) : json);
+  });
 
-function loadManifests(
+const loadManifests = (
   graph: WorkspaceGraph,
   cwd: string,
-): Result<ReadonlyMap<string, unknown>, BoundaryCheckError> {
-  const roots = libraryProjects(graph).map((project) => project.root);
-  const read = collect(
-    roots.map((root) => readBoundaryJson(path.resolve(cwd, root, 'package.json'))),
-  );
-  if (read.kind !== 'ok') return read;
-  return ok(new Map(roots.map((root, index) => [root, read.value[index]])));
-}
+): Op<Result<ReadonlyMap<string, unknown>, BoundaryCheckError>> =>
+  op('loadManifests')(async () => {
+    const roots = libraryProjects(graph).map((project) => project.root);
+    const read = collect(
+      roots.map((root) => readBoundaryJson(path.resolve(cwd, root, 'package.json'))),
+    );
+    if (read.kind !== 'ok') return Promise.resolve(read);
+    return Promise.resolve(ok(new Map(roots.map((root, index) => [root, read.value[index]]))));
+  });
 
 function report(violations: readonly string[]): number {
   for (const violation of violations) {
@@ -303,37 +309,36 @@ function report(violations: readonly string[]): number {
   return violations.length > 0 ? EXIT_VIOLATIONS : EXIT_OK;
 }
 
-async function execute(
-  args: readonly string[],
-  cwd: string,
-): Promise<Result<number, BoundaryCheckError>> {
-  const options = parseArgs(args);
-  if (typeof options === 'string') return failed(options);
-  const graph = await loadGraph(options.graph, cwd);
-  if (graph.kind !== 'ok') return graph;
-  const rules = loadRules(options.rules, cwd);
-  if (rules.kind !== 'ok') return rules;
-  const manifests = loadManifests(graph.value, cwd);
-  if (manifests.kind !== 'ok') return manifests;
-  return ok(
-    report([
-      ...checkTags(graph.value),
-      ...checkEdges(graph.value, rules.value),
-      ...checkRuntimeDependencies(graph.value, (root) => manifests.value.get(root)),
-    ]),
-  );
-}
+const execute = (args: readonly string[], cwd: string): Op<Result<number, BoundaryCheckError>> =>
+  op('execute')(async (ctx) => {
+    const options = parseArgs(args);
+    if (typeof options === 'string') return failed(options);
+    const graph = await ctx.use(loadGraph(options.graph, cwd));
+    if (graph.kind !== 'ok') return graph;
+    const rules = await ctx.use(loadRules(options.rules, cwd));
+    if (rules.kind !== 'ok') return rules;
+    const manifests = await ctx.use(loadManifests(graph.value, cwd));
+    if (manifests.kind !== 'ok') return manifests;
+    return ok(
+      report([
+        ...checkTags(graph.value),
+        ...checkEdges(graph.value, rules.value),
+        ...checkRuntimeDependencies(graph.value, (root) => manifests.value.get(root)),
+      ]),
+    );
+  });
 
 const program = (args: readonly string[], cwd: string): Op<number, BoundaryCheckError> =>
   op<{ errors: BoundaryCheckError }>('check-boundaries')(async (ctx) => {
-    const result = await execute(args, cwd);
+    const result = await ctx.use(execute(args, cwd));
     if (result.kind === 'ok') return result.value;
     return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
 
-export async function main(args: readonly string[], cwd: string): Promise<number> {
-  const outcome = await run(program(args, cwd));
-  if (outcome.kind === 'ok') return outcome.value;
-  console.error(outcomeMessage(outcome));
-  return EXIT_ENVIRONMENT;
-}
+export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
+  op('main')(async (ctx) => {
+    const outcome = await ctx.use(settle(program(args, cwd)));
+    if (outcome.kind === 'ok') return outcome.value;
+    console.error(outcomeMessage(outcome));
+    return EXIT_ENVIRONMENT;
+  });
