@@ -21,31 +21,33 @@ function atModuleLevel(node: NodeRecord): boolean {
   return true;
 }
 
-export const noTopLevelAwaitRule: YagniRule = defineYagniRule({
-  name: 'no-top-level-await',
-  meta: {
-    type: 'problem',
-    schema: [],
-    docs: { description: 'Report top-level await in a package we publish.' },
-    messages: messagesOf('no-top-level-await'),
-  },
-  defaultOptions: [],
-  createOnce: (context) => {
-    const check = (node: Node, offending: boolean): void => {
-      if (offending && atModuleLevel(asRecord(node))) {
-        context.report({ node, messageId: 'topLevelAwait' });
-      }
-    };
-    return {
-      AwaitExpression(node: Node): void {
-        check(node, true);
-      },
-      ForOfStatement(node: Node): void {
-        check(node, asRecord(node)['await'] === true);
-      },
-      VariableDeclaration(node: Node): void {
-        check(node, asRecord(node)['kind'] === 'await using');
-      },
-    };
-  },
-});
+export const noTopLevelAwaitRule: YagniRule = Object.freeze(
+  defineYagniRule({
+    name: 'no-top-level-await',
+    meta: {
+      type: 'problem',
+      schema: [],
+      docs: { description: 'Report top-level await in a package we publish.' },
+      messages: messagesOf('no-top-level-await'),
+    },
+    defaultOptions: [],
+    createOnce: (context) => {
+      const check = (node: Node, offending: boolean): void => {
+        if (offending && atModuleLevel(asRecord(node))) {
+          context.report({ node, messageId: 'topLevelAwait' });
+        }
+      };
+      return {
+        AwaitExpression(node: Node): void {
+          check(node, true);
+        },
+        ForOfStatement(node: Node): void {
+          check(node, asRecord(node)['await'] === true);
+        },
+        VariableDeclaration(node: Node): void {
+          check(node, asRecord(node)['kind'] === 'await using');
+        },
+      };
+    },
+  }),
+);
