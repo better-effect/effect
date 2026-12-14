@@ -5,7 +5,6 @@ import {
   CONFIG_FILES,
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
-  KERNEL,
   LIB,
   SPEC_FILES,
   SRC,
@@ -224,10 +223,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'local/no-module-state',
       host: ESLINT,
-      internal: [
-        { ...CHANGED_ON, files: CHANGED_SOURCES },
-        { gate: 'changed', level: 'off', files: KERNEL },
-      ],
+      internal: [on(CHANGED_SOURCES), { ...CHANGED_ON, files: CHANGED_SOURCES }],
     },
     {
       id: '@typescript-eslint/strict-boolean-expressions',
