@@ -1,6 +1,6 @@
 # Reviews and verdicts
 
-- A verdict is one comment (on the issue for plans, on the PR for RED and code):
+- A verdict is one comment (on the issue for plans, on the PR for RED and code). Post a RED or code verdict as a comment on the conversation of the PR, not on the issue and not as a formal review. Older verdicts on some PRs are formal reviews (`APPROVED`, `COMMENTED`) or issue comments. Read them as verdicts by their first line, and count their rounds as the file of the round number says. Do not copy their place: a run posted a code verdict on the issue #685 because an earlier one stood there, and another run guessed how a `COMMENTED` review counts on #839 (14 Dec).
 
   ```
   VERDICT: APPROVED | CHANGES_REQUESTED

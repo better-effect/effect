@@ -9,6 +9,7 @@
 
 <do>
 
+- Run <action>build:plan-base-check</action> on the issue first. Each listed file that changed on main since the `Base:` line is a critical `[fix]` finding: the planner measures again on the newest main and sets a new `Base:` line. A `How` line that says the branch is 0 commits behind main while main moved is part of the same finding. A run found the action only by a search of `ai-sdlc/` (#337, 14 Dec).
 - Do these checks in order: the spec match, the criteria, the file list, the standards, the shape.
 - When a plan relies on a measurable gate or prototype result, rerun the named check in a scratch worktree and compare its output with the plan.
 - A plan can cite a throwaway GREEN with no pushed ref. Rebuild it from the file list of the plan and rerun the check. A count that the GREEN change does not move, for example lines that already exist, you may count on `origin/main`. Say in the verdict which of the two you did. When you can do neither, that is a finding: the plan names the commands of its measurement (#1158, 13 Dec).
