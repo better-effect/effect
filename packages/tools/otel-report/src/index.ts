@@ -1,7 +1,8 @@
 export { OtelReportError } from './errors.ts';
-export { harnessOf, sessionEventOf } from './events.ts';
+export { baseEvent, harnessOf, sessionEventOf } from './events.ts';
 export { parseFlags, textFlag } from './flags.ts';
 export type { FlagKinds, FlagValues } from './flags.ts';
+export { grokEvents, timeOfUpdate } from './grok.ts';
 export type {
   EventKind,
   Harness,
@@ -18,6 +19,7 @@ export type {
   Verdict,
   WorkerRow,
 } from './model.ts';
+export { messagesQuery, opencodeEvents, partsQuery } from './opencode.ts';
 export { attributesOf, logRecordsOf } from './otlp.ts';
 export type { Attributes, LogRecord } from './otlp.ts';
 export {
@@ -46,3 +48,5 @@ export {
 } from './render.ts';
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
+export { grokSource, harnessSources, opencodeSource } from './sources.ts';
+export type { EventSource } from './sources.ts';
