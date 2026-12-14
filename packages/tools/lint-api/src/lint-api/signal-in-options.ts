@@ -1,6 +1,6 @@
 import { publicSignatureSites } from '../lint-api-signals.ts';
 import type { SignalParameter, SignatureSite } from '../lint-api-signals.ts';
-import type { ApiFinding, ApiRule } from '../lint-api.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const SIGNAL_IN_OPTIONS_RULE = 'signal-in-options';
 
@@ -11,9 +11,14 @@ export interface SignalSubject {
   readonly index: number;
 }
 
-export const SIGNAL_SUBJECTS: readonly SignalSubject[] = [
-  { packageName: '@better-effect/stream', subpath: '.', exportName: 'abortWhen', index: 0 },
-];
+export const SIGNAL_SUBJECTS: readonly SignalSubject[] = Object.freeze([
+  Object.freeze({
+    packageName: '@better-effect/stream',
+    subpath: '.',
+    exportName: 'abortWhen',
+    index: 0,
+  }),
+]);
 
 export const signalInOptionsMessage = (parameter: string): string =>
   `takes an AbortSignal as the parameter "${parameter}": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)`;
@@ -53,7 +58,7 @@ function findingsOf(site: SignatureSite): readonly ApiFinding[] {
     });
 }
 
-export const signalInOptions: ApiRule = {
+export const signalInOptions: ApiRule = Object.freeze({
   id: SIGNAL_IN_OPTIONS_RULE,
-  check: (api) => publicSignatureSites(api).flatMap(findingsOf),
-};
+  check: (api: PublicApi) => publicSignatureSites(api).flatMap(findingsOf),
+});

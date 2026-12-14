@@ -8,6 +8,7 @@
       "allowProjects": ["test"]
     },
     { "sourceTag": "type:testkit", "allowTags": ["type:core", "type:kernel"] },
+    { "sourceTag": "type:tool", "allowTags": ["type:kernel", "type:core", "type:tool"] },
     { "sourceTag": "type:plugin", "allowTags": ["scope:tooling", "type:kernel"] },
     {
       "sourceTag": "type:kit",

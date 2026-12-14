@@ -5,14 +5,16 @@ import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
-import { SOURCE_CONDITION } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
+import { SOURCE_CONDITION } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { apiOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const READER_URL = pathToFileURL(path.resolve(import.meta.dirname, '../lint-api.ts')).href;
+const READER_URL = pathToFileURL(
+  path.resolve(import.meta.dirname, '../../../packages/tools/lint-api/src/index.ts'),
+).href;
 const CHECK_TIMEOUT_MS = 60_000;
 const BUFFER_TYPE = /^Buffer\b/;
 const NODE_SOURCE = [

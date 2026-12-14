@@ -1,19 +1,20 @@
 import ts from 'typescript';
-import { isHidden, relativeFile } from '../lint-api-symbols.ts';
+import { isOurs } from '../lint-api-exports.ts';
+import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const NO_NEGATIVE_OPTION_RULE = 'no-negative-option';
-export const NEGATED_PREFIX = /^(?:no|disable)[A-Z]/u;
-export const UN_NEGATION = /^un[a-z]+(?:ed|able|ible)$/u;
+export const NEGATED_PREFIX: RegExp = Object.freeze(/^(?:no|disable)[A-Z]/u);
+export const UN_NEGATION: RegExp = Object.freeze(/^un[a-z]+(?:ed|able|ible)$/u);
 export const UN_ADJECTIVES: readonly string[] = Object.freeze(['safe']);
-export const IDENTIFIER_NAME = /^[A-Za-z_$][\w$]*$/u;
+export const IDENTIFIER_NAME: RegExp = Object.freeze(/^[A-Za-z_$][\w$]*$/u);
 export const OPTIONS_TYPE_SUFFIX = 'Options';
 
 const MESSAGE =
   "is a negated option name: name the option for what it turns on, or use a string union such as 'on' | 'off' for a two-way setting (PC-024)";
 const OPTIONS_PARAMETER = 'options';
 const UN_PREFIX = 'un';
-const CAMEL_BOUNDARY = /(?=[A-Z])/u;
+const CAMEL_BOUNDARY = Object.freeze(/(?=[A-Z])/u);
 const INTERNAL_NAME_PREFIX = '__';
 const ROOT_FLAGS = ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias;
 const DECLARED_FLAGS = ROOT_FLAGS | ts.SymbolFlags.Class;
@@ -53,21 +54,11 @@ interface Walk {
 }
 
 function bindingsOf(api: PublicApi, entry: ApiEntry): readonly Binding[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker.getExportsOfModule(moduleSymbol).map((exported) => ({
+  return entryExports(api.program, entry).map(({ name, target }) => ({
     entry,
-    exportName: exported.name,
-    symbol:
-      (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
+    exportName: name,
+    symbol: target,
   }));
-}
-
-function isOurs(program: ts.Program, node: ts.Node): boolean {
-  const source = node.getSourceFile();
-  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
 }
 
 function ownName(program: ts.Program, type: ts.Type): string | undefined {
@@ -232,7 +223,7 @@ function findingsOf(api: PublicApi, binding: Binding): readonly ApiFinding[] {
     }));
 }
 
-export const noNegativeOption: ApiRule = {
+export const noNegativeOption: ApiRule = Object.freeze({
   id: NO_NEGATIVE_OPTION_RULE,
-  check: (api) => publicBindings(api).flatMap((binding) => findingsOf(api, binding)),
-};
+  check: (api: PublicApi) => publicBindings(api).flatMap((binding) => findingsOf(api, binding)),
+});

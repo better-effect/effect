@@ -2,9 +2,12 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { createReusableSources, formatFinding } from '../lint-api.ts';
-import type { ReusableSources } from '../lint-api.ts';
-import { syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+import {
+  createReusableSources,
+  formatFinding,
+  syncTwinNaming,
+} from '@better-effect/tools-lint-api';
+import type { ReusableSources } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
 

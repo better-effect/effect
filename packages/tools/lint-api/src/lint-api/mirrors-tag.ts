@@ -1,13 +1,15 @@
 import ts from 'typescript';
-import { relativeFile } from '../lint-api-symbols.ts';
+import { isOurs } from '../lint-api-exports.ts';
+import { entryExports, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
 export const MIRRORS_TAG = 'mirrors';
 
-export const MIRRORS_TARGET =
-  /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/;
+export const MIRRORS_TARGET: RegExp = Object.freeze(
+  /^(?:@[a-z0-9~-][a-z0-9._~-]*\/[a-z0-9~-][a-z0-9._~-]*|[A-Za-z0-9][A-Za-z0-9._:/-]*)(?=\s|$)/,
+);
 
 const MESSAGE =
   'has a @mirrors tag without a target: write @mirrors <package or host>, or remove the tag (PC-107)';
@@ -46,30 +48,22 @@ function isTypeDeclaration(node: ts.Declaration): node is TypeDeclaration {
   );
 }
 
-function isOurs(program: ts.Program, node: ts.Node): boolean {
-  const source = node.getSourceFile();
-  return !program.isSourceFileDefaultLibrary(source) && !source.fileName.includes('/node_modules/');
-}
-
-function exportedType(api: PublicApi, entry: ApiEntry, exported: ts.Symbol): ExportedType {
-  const symbol =
-    (exported.flags & ts.SymbolFlags.Alias) === 0
-      ? exported
-      : api.program.getTypeChecker().getAliasedSymbol(exported);
+function exportedType(
+  api: PublicApi,
+  entry: ApiEntry,
+  exportName: string,
+  symbol: ts.Symbol,
+): ExportedType {
   const declarations = (symbol.declarations ?? [])
     .filter(isTypeDeclaration)
     .filter((node) => isOurs(api.program, node));
-  return { entry, exportName: exported.name, declarations };
+  return { entry, exportName, declarations };
 }
 
 function typesOfEntry(api: PublicApi, entry: ApiEntry): readonly ExportedType[] {
-  const checker = api.program.getTypeChecker();
-  const source = api.program.getSourceFile(entry.file);
-  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
-  if (moduleSymbol === undefined) return [];
-  return checker
-    .getExportsOfModule(moduleSymbol)
-    .map((exported) => exportedType(api, entry, exported));
+  return entryExports(api.program, entry).map(({ name, target }) =>
+    exportedType(api, entry, name, target),
+  );
 }
 
 function exportedTypes(api: PublicApi): readonly ExportedType[] {
@@ -172,4 +166,4 @@ export function isExempt(finding: ApiFinding, mirrored: readonly MirroredDeclara
   );
 }
 
-export const mirrorsTag: ApiRule = { id: MIRRORS_TAG_RULE, check: findingsOf };
+export const mirrorsTag: ApiRule = Object.freeze({ id: MIRRORS_TAG_RULE, check: findingsOf });

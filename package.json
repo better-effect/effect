@@ -23,6 +23,7 @@
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/lint": "workspace:*",
+    "@better-effect/tools-lint-api": "workspace:*",
     "@changesets/cli": "catalog:",
     "@microsoft/api-extractor": "catalog:",
     "@nx/js": "catalog:",

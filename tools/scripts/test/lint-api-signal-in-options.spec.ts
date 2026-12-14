@@ -1,11 +1,13 @@
 import { ok } from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { publicSignatureSites } from '../lint-api-signals.ts';
-import type { SignatureSite } from '../lint-api-signals.ts';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import type { ApiFinding } from '../lint-api.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
+import {
+  API_RULES,
+  formatFinding,
+  publicSignatureSites,
+  signalInOptions,
+} from '@better-effect/tools-lint-api';
+import type { ApiFinding, SignatureSite } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk, reportOk } from './support/lint-api-entries.ts';
@@ -89,7 +91,10 @@ describe('lint-api/signal-in-options', () => {
         expected(2, 'takeUntil', STREAM_FILE),
         expected(3, 'Feed.abortWhen', STREAM_FILE),
       ]);
-      for (const finding of others) expect(finding.message).toContain('"signal"');
+      expect(others.map((finding) => finding.message)).toStrictEqual([
+        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
+        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
+      ]);
       expect(siteOf(sitesOf(stream), 'abortWhen', 'callable').signals).toStrictEqual([
         { name: 'signal', index: 0, optional: false, last: true },
       ]);
@@ -99,7 +104,9 @@ describe('lint-api/signal-in-options', () => {
       });
       const shiftedFindings = findingsOf(shifted);
       expect(brief(shiftedFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
-      expect(only(shiftedFindings).message).toContain('"signal"');
+      expect(only(shiftedFindings).message).toBe(
+        'takes an AbortSignal as the parameter "signal": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
+      );
       expect(only(siteOf(sitesOf(shifted), 'abortWhen', 'callable').signals).index).toBe(1);
 
       const second = createFixtureRoot({
@@ -109,7 +116,9 @@ describe('lint-api/signal-in-options', () => {
       });
       const secondFindings = findingsOf(second);
       expect(brief(secondFindings)).toStrictEqual([expected(1, 'abortWhen', STREAM_FILE)]);
-      expect(only(secondFindings).message).toContain('"cancelCall"');
+      expect(only(secondFindings).message).toBe(
+        'takes an AbortSignal as the parameter "cancelCall": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
+      );
 
       const elsewhere = createFixtureRoot({
         demo: lines('export function abortWhen(signal: AbortSignal): void {}'),
@@ -132,7 +141,9 @@ describe('lint-api/signal-in-options', () => {
       });
       const entryFindings = findingsOf(entries);
       expect(brief(entryFindings)).toStrictEqual([expected(1, 'abortWhen', extraFile)]);
-      expect(only(entryFindings).message).toContain('"cancelCall"');
+      expect(only(entryFindings).message).toBe(
+        'takes an AbortSignal as the parameter "cancelCall": pass it as options.signal, in one options object that is the last parameter (PC-102, PC-029)',
+      );
       const extraSites = sitesOf(entries).filter((site) => site.file === extraFile);
       expect(siteOf(extraSites, 'abortWhen', 'callable').subpath).toBe('./extra');
     },

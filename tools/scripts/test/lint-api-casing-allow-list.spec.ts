@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { API_RULES, formatFinding } from '../lint-api.ts';
-import { casing, checkCasing } from '../lint-api/casing.ts';
-import { readExceptions } from '../lint-api-casing-allow.ts';
+import {
+  API_RULES,
+  casing,
+  checkCasing,
+  formatFinding,
+  readExceptions,
+} from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import {
   CHECK_TIMEOUT_MS,
@@ -16,7 +20,7 @@ import { reportOk } from './support/lint-api-entries.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
-const LIST = 'tools/scripts/lint-api-casing-allow.json';
+const LIST = 'packages/tools/lint-api/lint-api-casing-allow.json';
 const SAMPLE_SOURCE = 'export type AiFailure = string;\n';
 const SAMPLE_WARNING =
   'lint:api/casing warning: packages/demo/src/index.ts AiFailure is excepted until 9999-12-31: fixture reason';
@@ -140,7 +144,7 @@ describe('lint:api/casing allow list', () => {
       expect(findings).toHaveLength(1);
       expect(findings[0]).toMatchObject({ rule: 'casing', file: LIST, line: 1 });
       expect(findings[0]?.message).toBe(
-        'casing allow list cannot be read: tools/scripts/lint-api-casing-allow.json cannot be read as JSON',
+        `casing allow list cannot be read: ${LIST} cannot be read as JSON`,
       );
     },
     CHECK_TIMEOUT_MS,

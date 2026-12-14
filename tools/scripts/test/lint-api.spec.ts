@@ -1,8 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { formatFinding, publicEntries } from '../lint-api.ts';
-import type { PublicApi } from '../lint-api.ts';
-import { signalInOptions } from '../lint-api/signal-in-options.ts';
+import { formatFinding, publicEntries, signalInOptions } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import {
   CHECK_TIMEOUT_MS,
   INDEX_FILE,
@@ -338,7 +337,9 @@ describe('lint-api', () => {
       expect(result.kind).toBe('failure');
       const error = result.kind === 'failure' ? result.error : undefined;
       expect(error?.name).toBe('ApiCheckError');
-      expect(error?.message).toContain('no published package');
+      expect(error?.message).toBe(
+        'no published package under packages/ has a code export: the API check has nothing to check',
+      );
     },
     CHECK_TIMEOUT_MS,
   );

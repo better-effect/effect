@@ -150,7 +150,7 @@ function findingsOf(api: PublicApi): readonly ApiFinding[] {
   return [...bound.values()];
 }
 
-export const noEnum: ApiRule = {
+export const noEnum: ApiRule = Object.freeze({
   id: NO_ENUM_RULE,
   check: findingsOf,
-};
+});

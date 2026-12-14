@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import type { PublicApi } from '../lint-api.ts';
-import { publicCallables, syncTwinNaming } from '../lint-api/sync-twin-naming.ts';
+import { publicCallables, syncTwinNaming } from '@better-effect/tools-lint-api';
+import type { PublicApi } from '@better-effect/tools-lint-api';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { apiOk } from './support/lint-api-entries.ts';
