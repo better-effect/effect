@@ -15,6 +15,8 @@ export interface ExpectedPath {
   readonly allowed: ReadonlySet<string>;
 }
 
+export const READ_TARGET = 'read `(ai-sdlc/[^`\\s]*\\.md)`';
+
 export function kindOf(file: string): PathNodeKind {
   if (file.startsWith(`${TASKS}/`)) return 'task';
   if (file.startsWith(`${ROUTES}/`)) return 'route';
@@ -37,7 +39,7 @@ export function stepFiles(text: string): readonly string[] {
 
 export function branchFiles(text: string): readonly string[] {
   const found = lines(section(text, 'switch')).flatMap((line) => {
-    const target = linksIn(line).at(-1);
+    const target = [...line.matchAll(new RegExp(READ_TARGET, 'gu'))].at(-1)?.[1];
     return target === undefined ? [] : [target];
   });
   return [...new Set(found)];
@@ -65,9 +67,15 @@ function nodesFrom(docs: ProcessDocs, entry: string): ReadonlyMap<string, PathNo
   return nodes;
 }
 
+export function sharedFiles(docs: ProcessDocs): readonly string[] {
+  const text = docs.get(AGENTS) ?? '';
+  const routed = new Set(linksIn(section(text, 'switch') ?? ''));
+  return linksIn(text).filter((file) => !routed.has(file));
+}
+
 export function allowedFrom(docs: ProcessDocs, start: string): ReadonlySet<string> {
   const reached = new Set<string>([AGENTS]);
-  const queue = [start];
+  const queue = [start, ...sharedFiles(docs)];
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
     if (reached.has(file)) continue;
     reached.add(file);

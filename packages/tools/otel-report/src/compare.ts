@@ -80,9 +80,17 @@ function descendantsOf(walk: Walk, file: string): ReadonlySet<string> {
   return found;
 }
 
+function isTaskStep(walk: Walk, file: string): boolean {
+  return [...walk.expected.nodes.values()].some(
+    (node) => node.kind === 'task' && node.children.includes(file),
+  );
+}
+
 function ownBranches(walk: Walk, taken: readonly string[]): readonly string[] {
   return taken.filter(
-    (branch) => !taken.some((other) => other !== branch && descendantsOf(walk, other).has(branch)),
+    (branch) =>
+      !isTaskStep(walk, branch) &&
+      !taken.some((other) => other !== branch && descendantsOf(walk, other).has(branch)),
   );
 }
 

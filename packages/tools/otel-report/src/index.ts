@@ -56,6 +56,7 @@ export {
   expectedPath,
   kindOf,
   nextFiles,
+  sharedFiles,
   stepFiles,
 } from './expected-path.ts';
 export type { ExpectedPath, PathNode, PathNodeKind } from './expected-path.ts';
