@@ -49,6 +49,7 @@ const REMOVED_BORROWED = [
   'no-dupe-class-members',
 ] as const;
 const NO_COMMENTS = `${PLUGIN_PREFIX}/no-comments`;
+const SEE_LINK_RESOLVES = `${PLUGIN_PREFIX}/see-link-resolves`;
 const SOURCE_GLOB = 'packages/*/src/**/*.ts';
 const RENAMED_ESLINT_IDS = new Set([
   'consistent-type-imports',
@@ -140,11 +141,15 @@ describe('repository lint rule hosts', () => {
     const jsPlugins = Array.isArray(record['jsPlugins']) ? record['jsPlugins'] : [];
     const blocks = rootBlocks('oxlint');
     const publicExports = publicExportsOf(ROOT);
+    const levelOf = (setting: unknown): unknown => (Array.isArray(setting) ? setting[0] : setting);
+    const takesOption = (id: string): boolean => id === NO_COMMENTS || id === SEE_LINK_RESOLVES;
     const withPublicExports = (blockRules: Readonly<Record<string, unknown>>) =>
       Object.fromEntries(
         Object.entries(blockRules).map(([id, setting]) => [
           id,
-          id === NO_COMMENTS ? ['error', { publicExports }] : setting,
+          takesOption(id) && (levelOf(setting) === 'error' || levelOf(setting) === 'warn')
+            ? [levelOf(setting), { publicExports }]
+            : setting,
         ]),
       );
     const expectedRules = withPublicExports(
