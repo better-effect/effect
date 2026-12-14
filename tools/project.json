@@ -303,7 +303,6 @@
         "toolsRepo",
         "{projectRoot}/scripts/new-package*.ts",
         "{projectRoot}/scripts/pack-offline.ts",
-        "{projectRoot}/scripts/package-check*.ts",
         "{projectRoot}/scripts/runtime-smoke*.ts",
         "{projectRoot}/scripts/size-check*.ts",
         "{projectRoot}/scripts/size-budgets.json",
