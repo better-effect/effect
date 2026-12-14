@@ -1,5 +1,4 @@
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
-import type { RuleLevel } from './presets.ts';
 
 export type { RuleNeeds };
 
@@ -103,7 +102,7 @@ export type RuleName =
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-export type Severity = RuleLevel;
+export type Severity = 'error' | 'warn' | 'off';
 
 export interface RuleMeta {
   readonly id: RuleName;
