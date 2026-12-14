@@ -8,7 +8,7 @@ export type RuleName =
   | 'explicit-return-type'
   | 'explicit-scope-exit'
   | 'forward-signal'
-  | 'loop-checks-signal'
+  | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
   | 'migrate-combinators'
