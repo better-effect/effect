@@ -1,12 +1,9 @@
-import { argv } from 'node:process';
-import { op, runMain } from '@better-effect/kernel';
-import { main } from './clean-room.ts';
-import { CleanRoomExit } from './errors.ts';
+import { notImplemented, op, runMain } from '@better-effect/kernel';
+import type { CleanRoomExit } from './errors.ts';
 
 runMain(
-  op<{ errors: CleanRoomExit }>('clean-room')(async (context) => {
-    const code = await main(argv.slice(2), process.cwd());
-    return code === 0 ? undefined : context.fail(new CleanRoomExit({ code }));
+  op<{ errors: CleanRoomExit }>('clean-room')(() => {
+    return notImplemented();
   }),
   { exitCode: ({ code }) => code, report: false, signals: [] },
 );

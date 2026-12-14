@@ -3,8 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { run as runOp } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../../../packages/tools/global-changes/src/index.ts';
+import { valueOf } from './support/api-map-results.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 
@@ -115,8 +117,8 @@ afterEach(() => {
   removeFixtureRoots();
 });
 
-function gate(root: string, args: readonly string[] = []): Run {
-  const code = main(args, root);
+async function gate(root: string, args: readonly string[] = []): Promise<Run> {
+  const code = valueOf(await runOp(main(args, root)));
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
@@ -147,21 +149,21 @@ function targetList(command: string): readonly string[] {
 }
 
 describe('[check-built-globals][PC-056] importing a built entry changes no global', () => {
-  it('[BG-01] clean built entries pass (valid)', () => {
+  it('[BG-01] clean built entries pass (valid)', async () => {
     const root = createFixtureRoot({ alpha: built(CLEAN), beta: built(CLEAN) });
 
-    expect(gate(root)).toEqual({
+    expect(await gate(root)).toEqual({
       code: 0,
       out: 'built-globals: entries checked: 2, no global changed',
       err: '',
     });
   });
 
-  it('[BG-02] a change made only by the built file is reported (invalid)', () => {
+  it('[BG-02] a change made only by the built file is reported (invalid)', async () => {
     const patched = `${LEAK}Array.prototype.at = () => undefined;\n`;
     const root = createFixtureRoot({ alpha: built(patched), beta: built(CLEAN) });
 
-    expect(gate(root)).toEqual({
+    expect(await gate(root)).toEqual({
       code: 1,
       out: '',
       err: [
@@ -172,7 +174,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     });
   });
 
-  it('[BG-03] the published map decides what is probed (valid and invalid)', () => {
+  it('[BG-03] the published map decides what is probed (valid and invalid)', async () => {
     const root = createFixtureRoot({
       alpha: {
         exports: {
@@ -185,14 +187,14 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       },
     });
 
-    expect(gate(root)).toEqual({
+    expect(await gate(root)).toEqual({
       code: 1,
       out: '',
       err: [finding('dist/extra.js'), CLOSING].join('\n'),
     });
   });
 
-  it('[BG-04] a package without a published map is read without the source condition (invalid)', () => {
+  it('[BG-04] a package without a published map is read without the source condition (invalid)', async () => {
     const root = createFixtureRoot({
       alpha: {
         files: { 'src/index.ts': CLEAN, 'dist/index.js': LEAK },
@@ -204,13 +206,13 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       },
     });
 
-    expect(gate(root)).toMatchObject({
+    expect(await gate(root)).toMatchObject({
       code: 1,
       err: [finding('dist/index.js'), CLOSING].join('\n'),
     });
   });
 
-  it('[BG-05] the probe runs without the source condition and inherited Node options (invalid)', () => {
+  it('[BG-05] the probe runs without the source condition and inherited Node options (invalid)', async () => {
     const root = createFixtureRoot({
       alpha: {
         files: { 'dist/index.js': "import '#variant';\n", 'source.js': CLEAN, 'built.js': LEAK },
@@ -222,7 +224,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       },
     });
 
-    expect(gate(root)).toMatchObject({
+    expect(await gate(root)).toMatchObject({
       code: 1,
       err: [finding('dist/index.js'), CLOSING].join('\n'),
     });
@@ -235,7 +237,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     expect(child.stderr).toContain(finding('dist/index.js'));
   });
 
-  it('[BG-06] data exports are not entries (valid)', () => {
+  it('[BG-06] data exports are not entries (valid)', async () => {
     const root = createFixtureRoot({
       alpha: publishing(
         {
@@ -251,17 +253,17 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       ),
     });
 
-    expect(gate(root)).toMatchObject({
+    expect(await gate(root)).toMatchObject({
       code: 0,
       out: 'built-globals: entries checked: 1, no global changed',
     });
   });
 
-  it('[BG-07] a missing build is reported for every file before anything is probed (exceptional)', () => {
+  it('[BG-07] a missing build is reported for every file before anything is probed (exceptional)', async () => {
     const unbuilt: FixturePackage = { files: { 'src/index.ts': CLEAN } };
     const root = createFixtureRoot({ alpha: unbuilt, beta: unbuilt, gamma: built(LEAK) });
 
-    const result = gate(root);
+    const result = await gate(root);
 
     expect(result).toMatchObject({ code: 2, out: '' });
     expect(result.err).toContain('packages/alpha/dist/index.js not found; run the build first');
@@ -269,12 +271,12 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     expect(result.err).not.toContain('leakedByBuild');
   });
 
-  it('[BG-08] an entry that cannot be imported is an error (exceptional)', () => {
+  it('[BG-08] an entry that cannot be imported is an error (exceptional)', async () => {
     const root = createFixtureRoot({
       alpha: built("throw new Error('fixture refuses to load');\n"),
     });
 
-    const result = gate(root);
+    const result = await gate(root);
 
     expect(result.code).toBe(2);
     expect(result.err).toContain('cannot probe');
@@ -282,7 +284,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   });
 
   for (const [map, message] of REFUSED_MAPS) {
-    it(`[BG-09] a published map the probe cannot follow is refused: ${JSON.stringify(map)} (exceptional)`, () => {
+    it(`[BG-09] a published map the probe cannot follow is refused: ${JSON.stringify(map)} (exceptional)`, async () => {
       const root = createFixtureRoot({
         alpha: publishing(map, {
           'dist/index.js': CLEAN,
@@ -293,29 +295,29 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
         }),
       });
 
-      const result = gate(root);
+      const result = await gate(root);
 
       expect(result.code).toBe(2);
       expect(result.err).toContain(message);
     });
   }
 
-  it('[BG-10] nothing to probe is an error (exceptional)', () => {
+  it('[BG-10] nothing to probe is an error (exceptional)', async () => {
     const empty = createFixtureRoot({});
     mkdirSync(path.join(empty, 'packages'));
 
-    const first = gate(empty);
+    const first = await gate(empty);
 
     expect(first.code).toBe(2);
     expect(first.err).toContain('no published entry under packages');
     err = [];
-    const second = gate(createFixtureRoot({}));
+    const second = await gate(createFixtureRoot({}));
     expect(second.code).toBe(2);
     expect(second.err).toContain('packages');
   });
 
-  it('[BG-11] the gate takes no arguments (invalid)', () => {
-    const result = gate(createFixtureRoot({ alpha: built(LEAK) }), ['--all']);
+  it('[BG-11] the gate takes no arguments (invalid)', async () => {
+    const result = await gate(createFixtureRoot({ alpha: built(LEAK) }), ['--all']);
 
     expect(result).toMatchObject({ code: 2, out: '' });
     expect(result.err).toContain('usage: check-built-globals.ts (no arguments)');
@@ -342,12 +344,12 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   });
 
   for (const target of PUBLISHED_TARGETS) {
-    it(`[BG-13] the published target is the one Node picks: ${JSON.stringify(target)} (invalid)`, () => {
+    it(`[BG-13] the published target is the one Node picks: ${JSON.stringify(target)} (invalid)`, async () => {
       const root = createFixtureRoot({
         alpha: publishing({ '.': target }, { 'dist/first.js': LEAK, 'dist/later.js': LEAK }),
       });
 
-      expect(gate(root)).toEqual({
+      expect(await gate(root)).toEqual({
         code: 1,
         out: '',
         err: [finding('dist/first.js'), CLOSING].join('\n'),
@@ -356,10 +358,10 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   }
 
   for (const [map, files, subpath, to] of UNPLAIN_TARGETS) {
-    it(`[BG-14] a target Node would not read as a plain file is refused: ${JSON.stringify(map)} (exceptional)`, () => {
+    it(`[BG-14] a target Node would not read as a plain file is refused: ${JSON.stringify(map)} (exceptional)`, async () => {
       const root = createFixtureRoot({ alpha: publishing(map, files) });
 
-      expect(gate(root)).toEqual({
+      expect(await gate(root)).toEqual({
         code: 2,
         out: '',
         err: `alpha: export "${subpath}" target "${to}" is not a plain relative path`,
@@ -367,7 +369,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     });
   }
 
-  it('[BG-15] the published maps of this repository are accepted (valid)', () => {
+  it('[BG-15] the published maps of this repository are accepted (valid)', async () => {
     const folders = readdirSync(path.join(REPOSITORY, 'packages'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .filter((entry) => existsSync(path.join(REPOSITORY, 'packages', entry.name, 'package.json')))
@@ -387,7 +389,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       return [folder, publishing(map, files)];
     });
 
-    const result = gate(createFixtureRoot(Object.fromEntries(packages)));
+    const result = await gate(createFixtureRoot(Object.fromEntries(packages)));
 
     expect(entries).toBeGreaterThanOrEqual(folders.length);
     expect(result).toEqual({
