@@ -10,6 +10,7 @@
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
 - `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
 - `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
+- `files-changed-on-branch`: `git diff --name-only origin/main...origin/issue-<n>` Run `fetch` first. It prints each file that the branch changes against the point where it left main.
 - `merge-base`: `git merge-base origin/main HEAD`
 - `merge-main`: `git merge origin/main`
 - `list-merge-conflicts`: `git merge-tree --write-tree --name-only origin/main origin/issue-<n>` Run `fetch` first. It changes no file. Exit code 0: no conflict. Exit code 1: the lines after the first line and before the first empty line are the conflicting files, relative to the current folder.
@@ -18,6 +19,7 @@
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
 - `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
+- `revert-green-source`: `git diff <first GREEN commit>~1 HEAD -- . ':!*/test/*' | git apply -R --3way` Run it in a detached scratch worktree on the head of the branch. It takes the GREEN source change out of the work tree and keeps the spec files of the head. It commits nothing.
 - `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.
 - `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
 - `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.

@@ -4,6 +4,10 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 
 A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. A GREEN run had to search for this (#833, 13 Dec).
 
+A <fact>tracker.markers:conflict</fact> marker stays in force until a push that merges main comes after it. A newer verdict does not end it. When the newest marker is a verdict, and a conflict marker came after the newest push of the branch, read <action>tracker:pr-merge-state</action>. `DIRTY`: route by "conflict". A GREEN run on #2277 routed by a newer approval and found the conflict only at its merge of main (14 Dec).
+
+The work branch holds the whole change of the plan when an earlier GREEN round committed each GREEN file of the plan: compare <action>vcs:files-changed-on-branch</action> with the GREEN files of the plan. A GREEN run on #677 had to read the branch log for it (14 Dec).
+
 <switch>
 
 - When it is "conflict": read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.
