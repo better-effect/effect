@@ -32,6 +32,15 @@ export {
 } from './otel-report.ts';
 export type { Options, Report } from './otel-report.ts';
 export { processFilesIn, readsOf } from './reads.ts';
-export { ageText, detailOf, slowText, stateText, tableOf, verdictText } from './render.ts';
+export {
+  ageText,
+  detailOf,
+  isShown,
+  shownSessions,
+  slowText,
+  stateText,
+  tableOf,
+  verdictText,
+} from './render.ts';
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';

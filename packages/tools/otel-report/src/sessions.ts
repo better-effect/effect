@@ -222,8 +222,16 @@ export function verdictOf(
   return { kind: 'ok' };
 }
 
+function isOneShot(fold: Fold): boolean {
+  return fold.key.harness === 'codex' && fold.toolCalls === 0 && fold.modelCalls <= 1;
+}
+
 function telemetryOf(fold: Fold, now: number, limits: Limits): SessionTelemetry {
-  const state = stateOf(fold);
+  const waiting = stateOf(fold);
+  const state: SessionState =
+    waiting.kind === 'model' && isOneShot(fold)
+      ? { kind: 'idle', since: fold.lastEventAt }
+      : waiting;
   return {
     key: fold.key,
     slot: fold.slot,

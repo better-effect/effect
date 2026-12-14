@@ -107,3 +107,17 @@ export function detailOf(session: SessionTelemetry, now: number): string {
   ];
   return lines.join('\n');
 }
+
+export function isShown(session: SessionTelemetry, newestOfSlot: boolean): boolean {
+  if (session.verdict.kind !== 'ok' || session.state.kind !== 'idle') return true;
+  return session.slot !== undefined && newestOfSlot;
+}
+
+export function shownSessions(sessions: readonly SessionTelemetry[]): readonly SessionTelemetry[] {
+  const seen = new Set<string>();
+  return sessions.filter((session) => {
+    const newest = session.slot !== undefined && !seen.has(session.slot);
+    if (session.slot !== undefined) seen.add(session.slot);
+    return isShown(session, newest);
+  });
+}

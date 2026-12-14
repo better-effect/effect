@@ -8,7 +8,7 @@ import { OtelReportError } from './errors.ts';
 import { sessionEventOf } from './events.ts';
 import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
-import { detailOf, tableOf } from './render.ts';
+import { detailOf, shownSessions, tableOf } from './render.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
 
 export const EXIT_PASS = 0;
@@ -19,7 +19,7 @@ export const DEFAULT_WINDOW = 120;
 export const MILLIS_IN_MINUTE = 60_000;
 export const OTEL_HOME_VARIABLE = 'BE_OTEL_HOME';
 export const USAGE =
-  'usage: otel-report [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--json]';
+  'usage: otel-report [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--all] [--json]';
 
 export interface Options {
   readonly directory: string;
@@ -27,6 +27,7 @@ export interface Options {
   readonly limits: Limits;
   readonly slot: string | undefined;
   readonly session: string | undefined;
+  readonly all: boolean;
   readonly json: boolean;
 }
 
@@ -63,6 +64,7 @@ export function parseOptions(
     limits: { ...DEFAULT_LIMITS, hungTool, hungModel },
     slot: parsed['slot'],
     session: parsed['session'],
+    all: parsed['all'] === 'true',
     json: parsed['json'] === 'true',
   };
 }
@@ -80,6 +82,7 @@ function safeParse(
         session: { type: 'string' },
         'hung-tool': { type: 'string' },
         'hung-model': { type: 'string' },
+        all: { type: 'boolean' },
         json: { type: 'boolean' },
       },
       strict: true,
@@ -88,7 +91,11 @@ function safeParse(
   );
   if (parsed.kind !== 'ok') return undefined;
   const values = parsed.value.values;
-  return { ...values, json: values.json === true ? 'true' : 'false' };
+  return {
+    ...values,
+    all: values.all === true ? 'true' : 'false',
+    json: values.json === true ? 'true' : 'false',
+  };
 }
 
 function eventsOf(
@@ -140,7 +147,11 @@ export function textOf(result: Report, options: Options): string {
   if (options.slot !== undefined || options.session !== undefined) {
     return result.sessions.map((session) => detailOf(session, result.now)).join('\n\n');
   }
-  return tableOf(result.sessions, result.now);
+  if (options.all) return tableOf(result.sessions, result.now);
+  const shown = shownSessions(result.sessions);
+  const hidden = result.sessions.length - shown.length;
+  const table = tableOf(shown, result.now);
+  return hidden === 0 ? table : `${table}\n${String(hidden)} more idle sessions (--all)`;
 }
 
 export function main(
