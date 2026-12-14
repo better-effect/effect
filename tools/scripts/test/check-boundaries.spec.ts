@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
 import {
@@ -131,7 +132,9 @@ function makeWorkspace(
 
 async function run(workspace: Workspace): Promise<Output> {
   capture.lines.splice(0);
-  const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
+  const code = valueOf(
+    await runOp(main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp)),
+  );
   return { code, text: capture.lines.join('\n') };
 }
 
@@ -345,7 +348,7 @@ describe('check-boundaries', () => {
     const workspace = makeWorkspace([CORE], []);
     for (const argument of ['--bogus', '--graph']) {
       capture.lines.splice(0);
-      expect(await main([argument], workspace.tmp)).toBe(2);
+      expect(valueOf(await runOp(main([argument], workspace.tmp)))).toBe(2);
       expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
     }
   });

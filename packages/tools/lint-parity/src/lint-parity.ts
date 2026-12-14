@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { err, ok } from '@better-effect/kernel';
-import type { Result } from '@better-effect/kernel';
+import { err, ok, op } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import {
   copyDirectory,
   execHost,
@@ -37,29 +37,30 @@ export function resolveHostBin(
   );
 }
 
-export async function prepareHostProject(
+export const prepareHostProject = (
   host: HostName,
   fixture: FixtureName,
   destDir: string,
   fixtureRoot: string,
-): Promise<Result<string, LintParityError>> {
-  const bin = resolveHostBin(host, REPO_NODE_MODULES);
-  if (bin.kind !== 'ok') return bin;
-  const created = await makeDirectory(destDir);
-  if (created.kind !== 'ok') return created;
-  const copied = await copyDirectory(
-    path.join(fixtureRoot, fixture, 'src'),
-    path.join(destDir, 'src'),
-  );
-  if (copied.kind !== 'ok') return copied;
-  const rules = await oxlintRules(fixture);
-  if (rules.kind !== 'ok') return rules;
-  const config = await hostConfig(host, fixture, rules.value);
-  if (config.kind !== 'ok') return config;
-  const written = await writeTextFile(path.join(destDir, config.value[0]), config.value[1]);
-  if (written.kind !== 'ok') return written;
-  return ok(destDir);
-}
+): Op<Result<string, LintParityError>> =>
+  op('prepareHostProject')(async (ctx) => {
+    const bin = resolveHostBin(host, REPO_NODE_MODULES);
+    if (bin.kind !== 'ok') return bin;
+    const created = await makeDirectory(destDir);
+    if (created.kind !== 'ok') return created;
+    const copied = await copyDirectory(
+      path.join(fixtureRoot, fixture, 'src'),
+      path.join(destDir, 'src'),
+    );
+    if (copied.kind !== 'ok') return copied;
+    const rules = await ctx.use(oxlintRules(fixture));
+    if (rules.kind !== 'ok') return rules;
+    const config = await ctx.use(hostConfig(host, fixture, rules.value));
+    if (config.kind !== 'ok') return config;
+    const written = await writeTextFile(path.join(destDir, config.value[0]), config.value[1]);
+    if (written.kind !== 'ok') return written;
+    return ok(destDir);
+  });
 
 function findingKey(finding: ParityFinding): string {
   const line = String(finding.line).padStart(6, '0');
@@ -75,40 +76,42 @@ function sortFindings(findings: readonly ParityFinding[]): readonly ParityFindin
     .map(([, finding]) => finding);
 }
 
-async function treeText(cwd: string): Promise<Result<string, LintParityError>> {
-  const tree = await readTree(path.join(cwd, 'src'));
-  if (tree.kind !== 'ok') return tree;
-  return ok(JSON.stringify(tree.value));
-}
+const treeText = (cwd: string): Op<Result<string, LintParityError>> =>
+  op('treeText')(async (ctx) => {
+    const tree = await ctx.use(readTree(path.join(cwd, 'src')));
+    if (tree.kind !== 'ok') return tree;
+    return ok(JSON.stringify(tree.value));
+  });
 
-export async function runHost(
+export const runHost = (
   host: HostName,
   cwd: string,
   mode: RunMode,
-): Promise<Result<readonly ParityFinding[], LintParityError>> {
-  const bin = resolveHostBin(host, REPO_NODE_MODULES);
-  if (bin.kind !== 'ok') return bin;
-  const cli = CLI[host];
-  const once = async (): Promise<Result<readonly ParityFinding[], LintParityError>> => {
-    const executed = await execHost(bin.value, mode === 'fix' ? cli.fix : cli.lint, cwd);
-    if (executed.kind !== 'ok') return executed;
-    const parsed = await cli.parse(executed.value.stdout, cwd);
-    if (parsed.kind !== 'ok') return parsed;
-    return ok(sortFindings(parsed.value));
-  };
-  let findings = await once();
-  if (mode === 'lint' || findings.kind !== 'ok') return findings;
-  for (let pass = 1; pass < MAX_FIX_PASSES; pass++) {
-    const before = await treeText(cwd);
-    if (before.kind !== 'ok') return before;
-    findings = await once();
-    if (findings.kind !== 'ok') return findings;
-    const after = await treeText(cwd);
-    if (after.kind !== 'ok') return after;
-    if (after.value === before.value) break;
-  }
-  return findings;
-}
+): Op<Result<readonly ParityFinding[], LintParityError>> =>
+  op('runHost')(async (ctx) => {
+    const bin = resolveHostBin(host, REPO_NODE_MODULES);
+    if (bin.kind !== 'ok') return bin;
+    const cli = CLI[host];
+    const once = async (): Promise<Result<readonly ParityFinding[], LintParityError>> => {
+      const executed = await execHost(bin.value, mode === 'fix' ? cli.fix : cli.lint, cwd);
+      if (executed.kind !== 'ok') return executed;
+      const parsed = await ctx.use(cli.parse(executed.value.stdout, cwd));
+      if (parsed.kind !== 'ok') return parsed;
+      return ok(sortFindings(parsed.value));
+    };
+    let findings = await once();
+    if (mode === 'lint' || findings.kind !== 'ok') return findings;
+    for (let pass = 1; pass < MAX_FIX_PASSES; pass++) {
+      const before = await ctx.use(treeText(cwd));
+      if (before.kind !== 'ok') return before;
+      findings = await once();
+      if (findings.kind !== 'ok') return findings;
+      const after = await ctx.use(treeText(cwd));
+      if (after.kind !== 'ok') return after;
+      if (after.value === before.value) break;
+    }
+    return findings;
+  });
 
 export function compareHosts(
   results: Readonly<Record<HostName, readonly ParityFinding[]>>,
@@ -147,30 +150,32 @@ export function applyAllowList(report: ParityReport, allow: AllowList): ParityRe
   return { identical: differences.length === 0, differences };
 }
 
-async function walk(
+const walk = (
   root: string,
   dir: string,
   tree: Record<string, string>,
-): Promise<Result<void, LintParityError>> {
-  const listing = await listEntries(dir);
-  if (listing.kind !== 'ok') return listing;
-  for (const item of listing.value) {
-    const child = path.join(dir, item.name);
-    if (item.isDirectory) {
-      const nested = await walk(root, child, tree);
-      if (nested.kind !== 'ok') return nested;
-    } else {
-      const text = await readTextFile(child);
-      if (text.kind !== 'ok') return text;
-      tree[toPosix(path.relative(root, child))] = text.value;
+): Op<Result<void, LintParityError>> =>
+  op('walk')(async (ctx) => {
+    const listing = await listEntries(dir);
+    if (listing.kind !== 'ok') return listing;
+    for (const item of listing.value) {
+      const child = path.join(dir, item.name);
+      if (item.isDirectory) {
+        const nested = await ctx.use(walk(root, child, tree));
+        if (nested.kind !== 'ok') return nested;
+      } else {
+        const text = await readTextFile(child);
+        if (text.kind !== 'ok') return text;
+        tree[toPosix(path.relative(root, child))] = text.value;
+      }
     }
-  }
-  return ok(undefined);
-}
+    return ok(undefined);
+  });
 
-export async function readTree(dir: string): Promise<Result<FileTree, LintParityError>> {
-  const tree: Record<string, string> = {};
-  const walked = await walk(dir, dir, tree);
-  if (walked.kind !== 'ok') return walked;
-  return ok(tree);
-}
+export const readTree = (dir: string): Op<Result<FileTree, LintParityError>> =>
+  op('readTree')(async (ctx) => {
+    const tree: Record<string, string> = {};
+    const walked = await ctx.use(walk(dir, dir, tree));
+    if (walked.kind !== 'ok') return walked;
+    return ok(tree);
+  });
