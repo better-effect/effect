@@ -21,6 +21,7 @@ import { COMPOSITION_ROWS } from './rows/migrate/composition.ts';
 import { RUNNING_ROWS } from './rows/migrate/running.ts';
 import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
+import { NAMING_ROWS } from './rows/naming.ts';
 
 const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
 
@@ -2019,4 +2020,5 @@ export const ALL_ROWS: readonly CatalogueRow[] = Object.freeze([
   ...SOURCE_FORM_ROWS,
   ...SCHEMA_ROWS,
   ...ENFORCE_ROWS,
+  ...NAMING_ROWS,
 ]);
