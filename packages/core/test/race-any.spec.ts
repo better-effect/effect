@@ -234,10 +234,10 @@ describe('core/race-any', () => {
     expect(suppressedOf(outcome)).toBeUndefined();
   });
 
-  const emptyRows: ReadonlyArray<{
+  const emptyRows: readonly {
     readonly name: string;
     readonly make: () => Op<unknown, unknown>;
-  }> = [
+  }[] = [
     { name: 'race []', make: () => race([]) },
     { name: 'any []', make: () => any([]) },
     { name: 'race new Set<AnyOp>()', make: () => race(new Set<Op<unknown, unknown>>()) },

@@ -1,3 +1,1 @@
-export function isUnknownList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
-}
+export { isArray as isUnknownList } from '@better-effect/kernel/guards';

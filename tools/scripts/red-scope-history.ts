@@ -5,8 +5,8 @@ import { git } from './airlocks/git.ts';
 import { nulPaths } from './frozen-diff.ts';
 import type { GateFailure } from './frozen-history.ts';
 
-const TEST_SUBJECT: RegExp = /^test(?:\([^)]*\))?!?:/u;
-const GREEN_SUBJECT: RegExp =
+const TEST_SUBJECT = /^test(?:\([^)]*\))?!?:/u;
+const GREEN_SUBJECT =
   /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style)(?:\([^)]*\))?!?:/u;
 const COMMIT_FORMAT = '--format=%H%x09%P%x09%s';
 const OWNER_PASS_FILE_NAME = 'project.json';

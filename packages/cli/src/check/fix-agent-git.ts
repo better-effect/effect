@@ -27,6 +27,7 @@ const DELETED_MODE = '000000';
 const LINK_MODE = '120000';
 const GITLINK_MODE = '160000';
 const NODE_MODULES = 'node_modules';
+export const READ_CONCURRENCY = 8;
 const REASON_PREFIXES: readonly string[] = Object.freeze(['fatal:', 'error:']);
 
 export const UNREADABLE_MODES: readonly string[] = Object.freeze([LINK_MODE, GITLINK_MODE]);
@@ -98,14 +99,9 @@ export async function snapshotOf(
     const done = await gitRun(ports, dir, args);
     if (!done.ok) return done;
   }
-  const tree = await gitRun(ports, dir, ['write-tree']);
-  const changed = await gitRun(ports, dir, [
-    'diff',
-    '--cached',
-    '--raw',
-    '--no-renames',
-    '-z',
-    start,
+  const [tree, changed] = await Promise.all([
+    gitRun(ports, dir, ['write-tree']),
+    gitRun(ports, dir, ['diff', '--cached', '--raw', '--no-renames', '-z', start]),
   ]);
   if (!tree.ok) return tree;
   return changed.ok ? { tree: tree.out.trim(), entries: entriesOf(changed.out) } : changed;
@@ -122,10 +118,19 @@ export async function changesOf(
   entries: readonly ChangedEntry[],
 ): Promise<readonly FileChange[]> {
   const changes: FileChange[] = [];
-  for (const { file, mode } of entries) {
-    const before = await gitRun(ports, dir, ['show', `${start}:${file}`]);
-    const after = mode === DELETED_MODE ? undefined : await ports.fs.readText(join(dir, file));
-    changes.push({ file, before: before.ok ? before.out : undefined, after });
+  for (let from = 0; from < entries.length; from += READ_CONCURRENCY) {
+    const group = entries.slice(from, from + READ_CONCURRENCY);
+    changes.push(
+      ...(await Promise.all(
+        group.map(async ({ file, mode }): Promise<FileChange> => {
+          const [before, after] = await Promise.all([
+            gitRun(ports, dir, ['show', `${start}:${file}`]),
+            mode === DELETED_MODE ? undefined : ports.fs.readText(join(dir, file)),
+          ]);
+          return { file, before: before.ok ? before.out : undefined, after };
+        }),
+      )),
+    );
   }
   return changes;
 }

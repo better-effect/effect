@@ -29,7 +29,7 @@ function loadCall(source: string): { readonly call: NodeRecord; readonly text: s
 
 function unquote(literal: string): string {
   const escapes: Readonly<Record<string, string>> = { n: '\n', r: '\r' };
-  return literal.slice(1, -1).replace(/\\(.)/g, (_all, char: string) => escapes[char] ?? char);
+  return literal.slice(1, -1).replaceAll(/\\(.)/g, (_all, char: string) => escapes[char] ?? char);
 }
 
 describe('withOpName', () => {

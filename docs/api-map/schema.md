@@ -10,8 +10,8 @@ Built 15, missing 7, extra 6.
 | [Functions](#functions) | 5 | 5 | 0 | 0 |
 | [Classes](#classes) | 1 | 1 | 0 | 0 |
 | [Constants](#constants) | 1 | 0 | 1 | 0 |
-| [Interfaces](#interfaces) | 10 | 3 | 4 | 3 |
-| [Types](#types) | 11 | 6 | 2 | 3 |
+| [Interfaces](#interfaces) | 11 | 3 | 4 | 4 |
+| [Types](#types) | 10 | 6 | 2 | 2 |
 
 Upgrade from Effect: 12 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
@@ -45,7 +45,7 @@ Upgrade from Effect: 12 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Interfaces
 
-10 exports: built 3, missing 4, extra 3.
+11 exports: built 3, missing 4, extra 4.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -53,6 +53,7 @@ Upgrade from Effect: 12 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | JsonSchemaOptions | interface | [schema.d.ts:210](../specs/api-sources/schema.d.ts#L210) | no |  | [#276](https://github.com/better-effect/effect/issues/276) |  | issue via jsonSchema |
 | StandardJsonSchema | interface | [schema.d.ts:68](../specs/api-sources/schema.d.ts#L68) | no |  | [#276](https://github.com/better-effect/effect/issues/276) |  | issue via jsonSchema |
 | StandardJsonSchemaOptions | interface | [schema.d.ts:58](../specs/api-sources/schema.d.ts#L58) | no |  |  |  |  |
+| JSONSchemaDocument | interface |  | interface [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
 | JSONSchemaOptions | interface |  | interface [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
 | StandardJSONSchema | interface |  | interface [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
 | StandardJSONSchemaOptions | interface |  | interface [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
@@ -62,14 +63,13 @@ Upgrade from Effect: 12 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Types
 
-11 exports: built 6, missing 2, extra 3.
+10 exports: built 6, missing 2, extra 2.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | JsonSchemaDocument | type | [schema.d.ts:233](../specs/api-sources/schema.d.ts#L233) | no |  | [#276](https://github.com/better-effect/effect/issues/276) |  | issue via jsonSchema |
 | JsonSchemaTarget | type | [schema.d.ts:207](../specs/api-sources/schema.d.ts#L207) | no |  |  | [D-33](https://docs.google.com/document/d/1HEZUjhyfsHYUOB9EBKwh5nSmaLV6qJR7_021baSJUxM/edit) (offset 1617, line 19), [DL-133](https://docs.google.com/document/d/1fEzC88l6194xCkYHP8po-l1K8HQmMMj4G7q1-pt01Pg/edit) (offset 5053, line 22) |  |
 | Encoder | type |  | type [encode.ts](../../packages/schema/src/encode.ts) |  |  |  |  |
-| JSONSchemaDocument | type |  | type [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
 | JSONSchemaTarget | type |  | type [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |
 | Decoder | type | [schema.d.ts:159](../specs/api-sources/schema.d.ts#L159) | type [decode.ts](../../packages/schema/src/decode.ts) |  | [#276](https://github.com/better-effect/effect/issues/276) |  | issue via decode |
 | FormatIssuesOptions | type | [schema.d.ts:128](../specs/api-sources/schema.d.ts#L128) | type [types.ts](../../packages/schema/src/types.ts) |  |  |  |  |

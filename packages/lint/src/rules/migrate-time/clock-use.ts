@@ -43,7 +43,7 @@ function runOptionEntryEdit(
   }
   const members = nodesOf(options['properties']);
   if (members.some((member) => identifierName(member['key']) === 'clock')) return undefined;
-  const last = members[members.length - 1];
+  const last = members.at(-1);
   if (last === undefined) return { range: rangeOf(options), text: `{ ${option} }` };
   const end = rangeOf(last)[1];
   return { range: [end, end], text: `, ${option}` };
@@ -132,8 +132,8 @@ function epochMillisText(argument: NodeRecord, context: ClockContext): string {
   const first = only.length === 1 ? only[0] : undefined;
   if (first?.['type'] === 'Literal') {
     const raw = first['value'];
-    const millis =
-      typeof raw === 'string' ? Date.parse(raw) : typeof raw === 'number' ? raw : Number.NaN;
+    const numeric = typeof raw === 'number' ? raw : Number.NaN;
+    const millis = typeof raw === 'string' ? Date.parse(raw) : numeric;
     if (Number.isFinite(millis)) return String(millis);
   }
   return `${textOf(context, argument)}.getTime()`;
@@ -269,7 +269,7 @@ function sharedMoverFix(
   fn: NodeRecord,
   rewritable: readonly MoverSite[],
 ): Fix | undefined {
-  const last = rewritable[rewritable.length - 1];
+  const last = rewritable.at(-1);
   const body = fn['body'];
   const parameter = contextParameterEdit(context, fn);
   if (last === undefined || parameter === undefined || !isRecord(body)) return undefined;

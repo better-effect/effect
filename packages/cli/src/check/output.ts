@@ -1,8 +1,10 @@
+import { causeOf } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
-import type { CheckFinding, CheckResult } from '../types.ts';
+import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const CHECK_OUTPUT_LIMIT = 200;
 
@@ -86,8 +88,8 @@ export async function writeOutputFile(
   text: string,
 ): Promise<string | undefined> {
   const written = await attempt(async () => writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text));
-  if (written.ok) return undefined;
-  return written.error instanceof Error ? written.error.message : String(written.error);
+  if (written.kind === 'ok') return undefined;
+  return errorMessage(causeOf(written));
 }
 
 export function writeWarningLines(reason: string | undefined): readonly string[] {
@@ -95,4 +97,8 @@ export function writeWarningLines(reason: string | undefined): readonly string[]
   return [
     `warning: ${CHECK_REPORT_FILE} was not written: ${reason}; an existing ${CHECK_REPORT_FILE} is from an earlier run`,
   ];
+}
+
+export function presetsLine(presets: readonly CheckPreset[] | undefined): readonly string[] {
+  return presets === undefined ? [] : [`presets: ${presets.join(', ')}`];
 }

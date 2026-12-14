@@ -10,8 +10,9 @@ const RULE = 'no-undeclared-use';
 const PLUGIN = 'spec';
 const FIXTURE_DIR = path.resolve(import.meta.dirname, '../fixtures/typed-core');
 const FIXTURE_FILE = path.join(FIXTURE_DIR, 'file.ts');
-const ERROR_MESSAGE = "use: error not declared: DbError. Fix: declare it in the op's spec";
-const DEP_MESSAGE = "use: dep not declared: db. Fix: declare it in the op's spec";
+const ERROR_MESSAGE =
+  "use: error not declared: DbError. Fix: declare it in the `errors` of the op's spec";
+const DEP_MESSAGE = "use: dep not declared: db. Fix: declare it in the `deps` of the op's spec";
 
 const lines = (...rows: string[]): string => rows.join('\n');
 

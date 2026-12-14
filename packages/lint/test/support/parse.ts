@@ -11,14 +11,14 @@ type Program = ESTree.Program;
 
 interface AcquiringScopeManager {
   readonly globalScope: Scope;
-  acquire(node: unknown, inner?: boolean): Scope | null;
+  acquire: (node: unknown, inner?: boolean) => Scope | null;
 }
 
 export interface Parsed {
   readonly text: string;
   readonly program: Program;
   readonly sourceCode: SourceCode;
-  scopeOf(node: Node | null): Scope;
+  scopeOf: (node: Node | null) => Scope;
 }
 
 function isProgram(value: unknown): value is Program {

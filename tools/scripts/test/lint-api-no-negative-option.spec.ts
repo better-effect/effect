@@ -1,16 +1,11 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import {
-  API_RULES,
-  checkRepository,
-  formatFinding,
-  publicEntries,
-  readPublicApi,
-} from '../lint-api.ts';
+import { API_RULES, formatFinding } from '../lint-api.ts';
 import type { ApiFinding, PublicApi } from '../lint-api.ts';
 import { noNegativeOption, optionMembers } from '../lint-api/no-negative-option.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
+import { apiOk, reportOk } from './support/lint-api-entries.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const CHECK_TIMEOUT_MS = 60_000;
@@ -26,9 +21,9 @@ const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: `${rows.join('\n')}\n` });
 
 const findingsOf = (root: string): readonly ApiFinding[] =>
-  checkRepository(root, [noNegativeOption], SOURCES).findings;
+  reportOk(root, [noNegativeOption], SOURCES).findings;
 
-const apiOf = (root: string): PublicApi => readPublicApi(root, publicEntries(root), SOURCES);
+const apiOf = (root: string): PublicApi => apiOk(root, SOURCES);
 
 const ordered = (rows: readonly Brief[]): readonly Brief[] =>
   rows.toSorted((left, right) => left.join(' ').localeCompare(right.join(' '), 'en'));

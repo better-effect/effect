@@ -41,11 +41,15 @@ function lineCount(file: string): number {
 }
 
 describe('clean-room package', () => {
-  it('[CRP-01] the manifest is private and lists only the kernel and jscpd (valid)', async () => {
+  it('[CRP-01] the manifest is private and lists only the kernel, the tools io package and jscpd (valid)', async () => {
     const data = await readManifest(PACKAGE_ROOT, 'package.json');
     expect(field(data, 'name')).toBe('@better-effect/tools-clean-room');
     expect(field(data, 'private')).toBe(true);
-    expect(keysOf(field(data, 'dependencies'))).toStrictEqual(['@better-effect/kernel', 'jscpd']);
+    expect(keysOf(field(data, 'dependencies'))).toStrictEqual([
+      '@better-effect/kernel',
+      '@better-effect/tools-io',
+      'jscpd',
+    ]);
     expect(keysOf(field(data, 'exports'))).toStrictEqual(['.', './package.json']);
   });
 

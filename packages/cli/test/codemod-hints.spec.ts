@@ -53,9 +53,9 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a memo read gives the reading file a migrate-cache option with its local name', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache } from './lookup.ts';\n" +
-        gen('  const cache = yield* makeItemCache;'),
+      [USE]: `import { makeItemCache } from './lookup.ts';\n${gen(
+        '  const cache = yield* makeItemCache;',
+      )}`,
     });
     expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['makeItemCache'] },
@@ -68,9 +68,9 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a renamed import gives the local name, not the exported one', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache as items } from './lookup.ts';\n" +
-        gen('  const cache = yield* items;'),
+      [USE]: `import { makeItemCache as items } from './lookup.ts';\n${gen(
+        '  const cache = yield* items;',
+      )}`,
     });
     expect(result.get(USE)).toStrictEqual({
       'migrate-cache': { memoExports: ['items'] },
@@ -94,8 +94,7 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a read through a namespace member gives no migrate-cache option', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import * as ns from './lookup.ts';\n" + gen('  const cache = yield* ns.makeItemCache;'),
+      [USE]: `import * as ns from './lookup.ts';\n${gen('  const cache = yield* ns.makeItemCache;')}`,
     });
     expect(result.has(USE)).toBe(false);
     expect(result.size).toBe(0);
@@ -104,9 +103,9 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] a cache that is imported but not read, or a read of a non-cache, gives no option', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [USE]:
-        "import { makeItemCache, plain } from './lookup.ts';\nexport const passed = keep(makeItemCache);\n" +
-        gen('  const n = yield* plain;'),
+      [USE]: `import { makeItemCache, plain } from './lookup.ts';\nexport const passed = keep(makeItemCache);\n${gen(
+        '  const n = yield* plain;',
+      )}`,
     });
     expect(result.size).toBe(0);
   });
@@ -114,11 +113,9 @@ describe('hintRuleOptions', () => {
   it('[DL-T1000] one file can get both options, and lists are sorted without duplicates', () => {
     const result = build({
       [LOOKUP]: LOOKUP_SRC,
-      [STORE]:
-        "import { otherCache, makeItemCache } from './lookup.ts';\nexport const makeStoreLayer = (f: () => void) => ({ store: () => f });\n" +
-        gen(
-          '  const b = yield* otherCache;\n  const a = yield* makeItemCache;\n  const c = yield* otherCache;',
-        ),
+      [STORE]: `import { otherCache, makeItemCache } from './lookup.ts';\nexport const makeStoreLayer = (f: () => void) => ({ store: () => f });\n${gen(
+        '  const b = yield* otherCache;\n  const a = yield* makeItemCache;\n  const c = yield* otherCache;',
+      )}`,
       [APP]:
         "import { makeStoreLayer } from './store.ts';\nexport const r = run(program, makeStoreLayer(f));\n",
     });
@@ -148,8 +145,9 @@ describe('hintRuleOptions', () => {
         [STORE, STORE_SRC],
         [
           USE,
-          "import { makeItemCache } from './lookup.ts';\n" +
-            gen('  const cache = yield* makeItemCache;'),
+          `import { makeItemCache } from './lookup.ts';\n${gen(
+            '  const cache = yield* makeItemCache;',
+          )}`,
         ],
         [
           APP,

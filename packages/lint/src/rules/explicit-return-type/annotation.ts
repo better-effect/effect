@@ -1,6 +1,6 @@
+import { settleSync } from '@better-effect/kernel';
 import type { Fixer, SourceCode } from '@oxlint/plugins';
 import type { Node as TsNode, SignatureDeclaration } from 'typescript';
-import { readTypeScript } from '../../airlocks/typescript-api.ts';
 import { asNode, isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
@@ -19,7 +19,8 @@ function printReturnType(services: TypedServices, fn: NodeRecord): string | unde
 }
 
 export function printedReturnType(services: TypedServices, fn: NodeRecord): string | undefined {
-  return readTypeScript(() => printReturnType(services, fn));
+  const read = settleSync(() => printReturnType(services, fn));
+  return read.kind === 'ok' ? read.value : undefined;
 }
 
 function afterParameterList(sourceCode: SourceCode, fn: NodeRecord): number | undefined {

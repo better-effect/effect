@@ -13,6 +13,9 @@ const GATE_BIN = 'node_modules/typescript-7/bin/tsc';
 const GATE_VERSION = '7.0.2';
 const API_VERSION = '5.9.3';
 const GATE_SPEC = `npm:${API_PACKAGE}@${GATE_VERSION}`;
+const APPLICATION = 'application';
+const APPLICATION_NAME = 'website';
+const APPLICATION_TYPECHECK = 'astro check';
 const TS7_ONLY_CODE = 'TS5102';
 const TYPE_ERROR_CODE = 'TS2322';
 const SOURCE_FILE = 'index.ts';
@@ -150,12 +153,14 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     PROCESS_TIMEOUT_MS,
   );
 
-  it('[TP-06] the toolchain section of AGENTS.md names both pins and no other TypeScript', () => {
-    const line = /^## 10\..*\n\n(.+)$/m.exec(read('AGENTS.md'))?.[1] ?? '';
-    const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) => version);
+  it('[TP-06] the toolchain file names both pins and no other TypeScript', () => {
+    const line = /^# Toolchain.*\n\n(.+)$/m.exec(read('ai-sdlc/setup/toolchain.md'))?.[1] ?? '';
+    const named = [...line.matchAll(/TypeScript (\d[\w.]*)/g)].map(([, version]) =>
+      String(version),
+    );
     const pins = catalog();
     expect(named.toSorted()).toEqual(
-      [pins.get(API_PACKAGE), pins.get(GATE_PACKAGE)?.split('@').at(-1)].toSorted(),
+      [String(pins.get(API_PACKAGE)), String(pins.get(GATE_PACKAGE)?.split('@').at(-1))].toSorted(),
     );
   });
 });
@@ -182,7 +187,7 @@ describe('[typescript-pins] the typecheck target', () => {
       for (const [name, node] of nodes) {
         const data = field(node, 'data');
         const target = field(field(data, 'targets'), 'typecheck');
-        if (target === undefined) continue;
+        if (target === undefined || field(data, 'projectType') === APPLICATION) continue;
         names.push(name);
         const options = field(target, 'options');
         actual.push([name, field(options, 'command'), field(options, 'cwd')]);
@@ -199,4 +204,17 @@ describe('[typescript-pins] the typecheck target', () => {
     },
     PROCESS_TIMEOUT_MS,
   );
+
+  it('[TP-07] the only application project is website and its typecheck is astro check in its folder', () => {
+    const applications = nodes.filter(
+      ([, node]) => field(field(node, 'data'), 'projectType') === APPLICATION,
+    );
+    expect(applications.map(([name]) => name)).toEqual([APPLICATION_NAME]);
+    const data = field(applications[0]?.[1], 'data');
+    const options = field(field(field(data, 'targets'), 'typecheck'), 'options');
+    expect([field(options, 'command'), field(options, 'cwd')]).toEqual([
+      APPLICATION_TYPECHECK,
+      field(data, 'root'),
+    ]);
+  });
 });

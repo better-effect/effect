@@ -3,7 +3,7 @@ import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { rulesOf } from './harness.ts';
 
 interface Fixture {
@@ -25,7 +25,7 @@ type Marked = (marker: string) => string;
 type Rules = NonNullable<ESLint.Plugin['rules']>;
 
 interface Parsed {
-  readonly comments: ReadonlyArray<{ readonly value: string }>;
+  readonly comments: readonly { readonly value: string }[];
   readonly tokenStarts: readonly number[];
 }
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { NEVER_ABORTED_SIGNAL } from '../src/internal/context.ts';
+import { resolveContext } from '../src/internal/context.ts';
+import { ENDING_SINK, reportEnding } from '../src/internal/ending.ts';
+import type { EndingRecord } from '../src/internal/ending.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
 import type { RunContext, Work } from '../src/types.ts';
@@ -13,7 +15,8 @@ interface Held {
 }
 
 const noop = (): void => undefined;
-const neverAborted = (): AbortSignal => NEVER_ABORTED_SIGNAL;
+const NEVER_ABORTED: AbortSignal = resolveContext().signal;
+const neverAborted = (): AbortSignal => NEVER_ABORTED;
 
 const NOT_JOINS: readonly Held[] = [
   { label: 'an object with no members', held: {} },
@@ -31,6 +34,14 @@ const NOT_JOINS: readonly Held[] = [
 ];
 
 const FOUR_NOT_JOINS: readonly Held[] = NOT_JOINS.slice(0, 4);
+
+const RECORD: EndingRecord = { kind: 'defect', value: 'boom', errors: [] };
+
+const BAD_SINKS: readonly Held[] = [
+  { label: 'a string', held: 'sink' },
+  { label: 'a number', held: 7 },
+  { label: 'an object', held: {} },
+];
 
 function withKey(key: symbol, held: unknown): RunContext {
   const ctx: RunContext = {};
@@ -73,7 +84,7 @@ async function drainedAfter(
 
 describe('context guards', () => {
   for (const { label, held } of NOT_JOINS) {
-    it(`[new] sinkOf refuses a context whose join key holds ${label}`, () => {
+    it(`[CXG-01] [new] sinkOf refuses a context whose join key holds ${label}`, () => {
       const ctx = withKey(JOIN_LIST, held);
       expect(() => {
         sinkOf(ctx)(settledWork());
@@ -82,14 +93,14 @@ describe('context guards', () => {
   }
 
   for (const { label, held } of FOUR_NOT_JOINS) {
-    it(`[new] detachedSignalOf gives the never-aborted signal when the join key holds ${label}`, () => {
+    it(`[CXG-02] [new] detachedSignalOf gives the never-aborted signal when the join key holds ${label}`, () => {
       const ctx = withKey(JOIN_LIST, held);
-      expect(detachedSignalOf(ctx)).toBe(NEVER_ABORTED_SIGNAL);
+      expect(detachedSignalOf(ctx)).toBe(NEVER_ABORTED);
     });
   }
 
   for (const { label, held } of NOT_JOINS) {
-    it(`[new] joinable starts its own join when the join key holds ${label}`, async () => {
+    it(`[CXG-03] [new] joinable starts its own join when the join key holds ${label}`, async () => {
       const ctx = withKey(JOIN_LIST, held);
       const started = joinable(ctx);
       const own = joinOf(started.ctx);
@@ -99,14 +110,14 @@ describe('context guards', () => {
     });
   }
 
-  it('[regression] a context copied by spread still reaches the same join', async () => {
+  it('[CXG-04] [regression] a context copied by spread still reaches the same join', async () => {
     const started = joinable({});
     const copy: RunContext = { ...started.ctx };
     expect(joinOf(copy)).toBe(joinOf(started.ctx));
     await drainedAfter(started, () => sinkOf(copy));
   });
 
-  it('[regression] joinable on a frozen context hands out a copy that carries the join', async () => {
+  it('[CXG-05] [regression] joinable on a frozen context hands out a copy that carries the join', async () => {
     const ctx: RunContext = Object.freeze({});
     const started = joinable(ctx);
     expect(started.ctx).not.toBe(ctx);
@@ -114,11 +125,38 @@ describe('context guards', () => {
     await drainedAfter(started, () => sinkOf(present(started.ctx)));
   });
 
-  it('[regression] a run nested on a joined context shares the join of the outer run', async () => {
+  it('[CXG-06] [regression] a run nested on a joined context shares the join of the outer run', async () => {
     const outer = joinable({});
     const inner = joinable(outer.ctx);
     expect(joinOf(inner.ctx)).toBe(joinOf(outer.ctx));
     await inner.drain();
     await drainedAfter(outer, () => sinkOf(present(outer.ctx)));
+  });
+
+  for (const { label, held } of BAD_SINKS) {
+    it(`[CXG-07] [new] reportEnding ignores a context whose ending key holds ${label}`, () => {
+      const ctx = withKey(ENDING_SINK, held);
+      expect(() => {
+        reportEnding(ctx, RECORD);
+      }).not.toThrow();
+    });
+  }
+
+  it('[CXG-08] [regression] reportEnding hands the record to the function under the ending key', () => {
+    const received: EndingRecord[] = [];
+    const ctx = withKey(ENDING_SINK, (record: EndingRecord): void => {
+      received.push(record);
+    });
+    reportEnding(ctx, RECORD);
+    expect(received).toEqual([RECORD]);
+  });
+
+  it('[CXG-09] [regression] reportEnding does nothing without a context or without the key', () => {
+    expect(() => {
+      reportEnding(undefined, RECORD);
+    }).not.toThrow();
+    expect(() => {
+      reportEnding({}, RECORD);
+    }).not.toThrow();
   });
 });

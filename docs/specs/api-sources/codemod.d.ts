@@ -12,8 +12,8 @@ export type Classification = "mechanical" | "guided" | "manual";
 
 /**
  * The replacement package of a mapping (the better-effect package that the rewritten code imports from).
- * The six `recipe-*` values name recipe families, not packages (they were spelled `adapter-*` until DL-51 banned the
- * word in our API; `classify.mjs` and its baseline `counts.json` still use the old keys): for such a row the engine
+ * The six `recipe-*` values name recipe families, not packages (DL-51 retired the earlier spelling of these six
+ * names, and `classify.mjs` and its baseline `counts.json` still use the old keys): for such a row the engine
  * generates the matching airlock module into the user's `airlocks/` folder (codemod.md S-codemod-12).
  */
 export type TargetPackage =

@@ -1,3 +1,4 @@
+import { fail } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -168,6 +169,13 @@ interface ProbeReport {
   readonly watch: readonly PortReport[];
 }
 
+const PROBE_KEYS: readonly string[] = ['known', 'unknown', 'operation', 'watch'];
+
+const isProbeReport = (value: unknown): value is ProbeReport =>
+  typeof value === 'object' &&
+  value !== null &&
+  PROBE_KEYS.every((key) => Array.isArray(Reflect.get(value, key)));
+
 const classifiedAs = (name: string): Classified => ({
   classes: [name],
   name,
@@ -181,7 +189,7 @@ interface ChildResult {
   readonly output: string;
 }
 
-function node(cwd: string, args: readonly string[]): ChildResult {
+function runNode(cwd: string, args: readonly string[]): ChildResult {
   const child = spawnSync(process.execPath, args, {
     cwd,
     encoding: 'utf8',
@@ -196,7 +204,8 @@ let probed: ChildResult = { status: null, stdout: '', output: 'the probe did not
 
 function report(): ProbeReport {
   expect(probed.status, probed.output).toBe(0);
-  return JSON.parse(probed.stdout) as ProbeReport;
+  const parsed: unknown = JSON.parse(probed.stdout);
+  return isProbeReport(parsed) ? parsed : fail(probed.output);
 }
 
 describe('the Geolocation migration recipe', () => {
@@ -208,8 +217,8 @@ describe('the Geolocation migration recipe', () => {
     writeFileSync(path.join(workspace, 'package.json'), JSON.stringify({ type: 'module' }));
     writeFileSync(path.join(workspace, 'tsconfig.json'), JSON.stringify(TSCONFIG));
     writeFileSync(path.join(workspace, 'main.ts'), `${sample}\n${PROBE}`);
-    compiled = node(workspace, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', '.']);
-    probed = node(workspace, ['--conditions=@better-effect/source', 'main.ts']);
+    compiled = runNode(workspace, [path.join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', '.']);
+    probed = runNode(workspace, ['--conditions=@better-effect/source', 'main.ts']);
   }, SETUP_TIMEOUT_MS);
 
   afterAll(() => {

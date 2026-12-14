@@ -1,5 +1,6 @@
 import { isRecord } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 const PROTOTYPE_KEY = '__proto__';
 const FUNCTION_VALUES: ReadonlySet<unknown> = new Set([
@@ -35,11 +36,13 @@ const isObjectLiteral = (node: unknown): node is NodeRecord =>
 function entriesInWriteOrder(object: NodeRecord): readonly NodeRecord[] {
   const properties = object['properties'];
   if (!Array.isArray(properties)) return [];
-  return (properties as readonly unknown[]).filter(isRecord).flatMap((entry) => {
-    if (entry['type'] !== 'SpreadElement') return [entry];
-    const spread = entry['argument'];
-    return isObjectLiteral(spread) ? entriesInWriteOrder(spread) : [];
-  });
+  return listOf(properties)
+    .filter(isRecord)
+    .flatMap((entry) => {
+      if (entry['type'] !== 'SpreadElement') return [entry];
+      const spread = entry['argument'];
+      return isObjectLiteral(spread) ? entriesInWriteOrder(spread) : [];
+    });
 }
 
 function factoryOf(entry: NodeRecord): readonly NodeRecord[] {

@@ -104,7 +104,6 @@ const FAKE_BASE: UpgradeOptions = {
   cwd: CWD,
   install: false,
   bench: false,
-  gate: false,
   reportDir: 'be-migration',
   timeout: 'wait-for-cleanup',
   importStyle: 'packages',
@@ -293,7 +292,6 @@ function projectPorts(): Ports {
       isClean: async () => Promise.resolve(true),
       headSha: async () => Promise.resolve('abc1234'),
     },
-    clock: { nowMs: () => 1_000 },
   };
 }
 

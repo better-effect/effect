@@ -4,7 +4,7 @@ import { join } from 'node:path';
 export const MIN_SENTENCE_LENGTH = 40;
 
 export function normaliseSentence(line: string): string {
-  return line.trim().replace(/\s+/g, ' ').replace(/["`]/g, "'").replace(/[;,]$/, '');
+  return line.trim().replaceAll(/\s+/g, ' ').replaceAll(/["`]/g, "'").replace(/[;,]$/, '');
 }
 
 export function sentencesUnder(root: string): ReadonlySet<string> {

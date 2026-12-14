@@ -4,7 +4,7 @@ import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-model
 
 export const BOOLEAN_IS_PREFIX_RULE = 'boolean-is-prefix';
 
-export const IS_PREFIX: RegExp = /^is[A-Z]/;
+export const IS_PREFIX = /^is[A-Z]/;
 
 export const PROPERTY_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.PropertySignature,

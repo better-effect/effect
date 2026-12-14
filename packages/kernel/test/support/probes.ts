@@ -9,8 +9,8 @@ export function observe<T>(pending: Promise<T>): () => Settled<T> {
     (value) => {
       seen = { state: 'resolved', value };
     },
-    (reason: unknown) => {
-      seen = { state: 'rejected', reason };
+    (error: unknown) => {
+      seen = { state: 'rejected', reason: error };
     },
   );
   return () => seen;

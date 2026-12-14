@@ -237,9 +237,7 @@ function recoverHandlers(
 
 function recoverKeys(args: Args): HandlerQueries | undefined {
   const [, second] = args;
-  if (args.length !== 2 || second === undefined || second['type'] !== 'ObjectExpression') {
-    return undefined;
-  }
+  if (args.length !== 2 || second?.['type'] !== 'ObjectExpression') return undefined;
   const keys: (readonly [string, string])[] = [];
   for (const property of nodesOf(second['properties'])) {
     const tag = property['method'] === true ? undefined : literalKeyText(property);
@@ -256,13 +254,10 @@ export function recoveredParts(
   text?: TextOf,
 ): CallSpecParts | undefined {
   const inner = innerQuery(args, coreOf, text);
+  if (inner === undefined) return undefined;
   const handlers =
-    inner === undefined
-      ? undefined
-      : core === 'recover'
-        ? recoverKeys(args)
-        : recoverHandlers(core, args, coreOf, text);
-  if (inner === undefined || handlers === undefined) return undefined;
+    core === 'recover' ? recoverKeys(args) : recoverHandlers(core, args, coreOf, text);
+  if (handlers === undefined) return undefined;
   const tags = handlers.map(([tag]) => tag).join(' | ');
   const returned = core === 'recover' ? [] : handlers;
   return {

@@ -92,7 +92,7 @@ const argsFor = (host: HostName, target: string, extra: readonly string[]): stri
   }
 };
 
-const parseFor = (host: HostName, stdout: string): Promise<Finding[]> => {
+const parseFor = async (host: HostName, stdout: string): Promise<Finding[]> => {
   switch (host) {
     case 'oxlint':
       return parseOxlint(stdout);

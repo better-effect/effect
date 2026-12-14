@@ -3,10 +3,10 @@ import { isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const NO_NEGATIVE_OPTION_RULE = 'no-negative-option';
-export const NEGATED_PREFIX: RegExp = /^(?:no|disable)[A-Z]/u;
-export const UN_NEGATION: RegExp = /^un[a-z]+(?:ed|able|ible)$/u;
+export const NEGATED_PREFIX = /^(?:no|disable)[A-Z]/u;
+export const UN_NEGATION = /^un[a-z]+(?:ed|able|ible)$/u;
 export const UN_ADJECTIVES: readonly string[] = Object.freeze(['safe']);
-export const IDENTIFIER_NAME: RegExp = /^[A-Za-z_$][\w$]*$/u;
+export const IDENTIFIER_NAME = /^[A-Za-z_$][\w$]*$/u;
 export const OPTIONS_TYPE_SUFFIX = 'Options';
 
 const MESSAGE =

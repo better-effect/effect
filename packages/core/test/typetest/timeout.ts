@@ -1,6 +1,7 @@
 import { op, recover, timeout } from '../../src/index.ts';
 import type { Op, TimeoutLimitError } from '../../src/index.ts';
 import { expectType, typeOnly } from '../../../kernel/test/support/expect-type.ts';
+import { returns } from '../support/transform.ts';
 import { loadUser } from './fixtures.ts';
 import type { Db, DbError, NotFound, User } from './fixtures.ts';
 
@@ -8,7 +9,7 @@ typeOnly(() => {
   const bare = timeout(loadUser('1'), 5000);
   expectType<Op<User, NotFound | DbError | TimeoutLimitError, { db: Db }>>()(bare);
   const withFallback = timeout(loadUser('1'), 5000, {
-    orElse: () => undefined,
+    orElse: () => returns(undefined),
   });
   expectType<Op<User | undefined, NotFound | DbError, { db: Db }>>()(withFallback);
   const handled = recover(bare, {

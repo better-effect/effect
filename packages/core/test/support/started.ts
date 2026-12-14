@@ -10,7 +10,7 @@ export interface Started<A, E> {
   readonly pending: Promise<Result<A, E>>;
   readonly clock: ManualClock;
   readonly controller: AbortController;
-  isDone(): boolean;
+  isDone: () => boolean;
 }
 
 export { settledProbe as watch };

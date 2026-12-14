@@ -37,7 +37,7 @@ function folderWith(folders: readonly string[], name: string): string | undefine
 function withoutJsoncExtras(text: string): string {
   const tokens =
     /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*(?:[^*]|\*(?!\/))*\*\/|,(?=(?:\s|\/\/[^\n]*(?![^\n])|\/\*(?:[^*]|\*(?!\/))*\*\/)*[\]}])/g;
-  return text.trimStart().replace(tokens, (_token, kept: string | undefined) => kept ?? ' ');
+  return text.trimStart().replaceAll(tokens, (_token, kept: string | undefined) => kept ?? ' ');
 }
 
 function staticPrefix(pattern: string): string {

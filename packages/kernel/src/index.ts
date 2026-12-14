@@ -7,6 +7,7 @@ export type {
   ErrorOf,
   HandlerReturn,
   Handlers,
+  HookFields,
   Intersect,
   MemberOf,
   NameOf,
@@ -23,6 +24,7 @@ export type {
   ReturnedValue,
   RunArgs,
   RunContext,
+  RunHook,
   RunnableOp,
   Scope,
   SleepOptions,
@@ -32,10 +34,12 @@ export type {
   Task,
   TimeoutOptions,
   UnknownTags,
+  ValueHandlers,
   ValueOf,
   ValuesOf,
+  Work,
 } from './types.ts';
-export { err, ok, unwrap } from './result.ts';
+export { causeOf, err, ok, unwrap } from './result.ts';
 export type { Err, Ok, OpResult, Result } from './result.ts';
 export { NamedError, TimeoutLimitError } from './named-error.ts';
 export type { NamedErrorConstructor } from './named-error.ts';
@@ -43,6 +47,13 @@ export { op } from './op.ts';
 export { asResult, settle } from './outcome.ts';
 export { settleSync } from './settle-sync.ts';
 export { run } from './run.ts';
+export { DEFAULT_CLOCK } from './clock.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from './defaults.ts';
 export { DEFAULT_EXIT_TIMEOUT, DEFAULT_SIGNALS, runMain } from './run-main.ts';
 export type { MainArgs, MainOptions, MainSignal } from './run-main.ts';
 export {
@@ -54,6 +65,7 @@ export {
   isTransient,
 } from './airlock.ts';
 export type { Airlock, AirlockBaseOptions, AirlockOptions, FailureClass } from './airlock.ts';
+export type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
 export { airlockSync } from './airlock-sync.ts';
 export type { SyncResult } from './airlock-sync.ts';
 export {

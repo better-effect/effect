@@ -17,12 +17,13 @@ import {
 import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { airlock, NamedError, panic, run } from '@better-effect/core';
-import type { Op, Result } from '@better-effect/core';
+import { airlock, causeOf, NamedError, panic, run, unwrap } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { incompleteFileError } from '../atomic-write.ts';
 import type { DistFs, EntryKind } from '../dist-scan.ts';
-import type { Clock, Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
+import type { Exec, ExecResult, Fs, Git, Io } from '../ports.ts';
 import { attempt } from './attempt.ts';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
 export class NodeFsError extends NamedError('NodeFsError')<{
   readonly message: string;
@@ -30,35 +31,29 @@ export class NodeFsError extends NamedError('NodeFsError')<{
   readonly path: string;
   readonly code: string | undefined;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 export class NodeProcessError extends NamedError('NodeProcessError')<{
   readonly message: string;
   readonly command: string;
   readonly cause: unknown;
-}> {}
+}> {
+  readonly transient = false;
+}
 
 type NodeFailure = NodeFsError | NodeProcessError;
-
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
-function codeOf(thrown: unknown): string | undefined {
-  return thrown instanceof Error && 'code' in thrown && typeof thrown.code === 'string'
-    ? thrown.code
-    : undefined;
-}
 
 const MISSING_PATH_CODES: readonly string[] = Object.freeze(['ENOENT', 'ENOTDIR']);
 
 export function isMissingPath(thrown: unknown): boolean {
-  const code = codeOf(thrown);
+  const code = errorCode(thrown);
   return code !== undefined && MISSING_PATH_CODES.includes(code);
 }
 
 export function isNotDirectory(thrown: unknown): boolean {
-  return codeOf(thrown) === 'ENOTDIR';
+  return errorCode(thrown) === 'ENOTDIR';
 }
 
 function fsOp<Value>(
@@ -69,10 +64,10 @@ function fsOp<Value>(
   return airlock({
     classify: (thrown: unknown) =>
       new NodeFsError({
-        message: `${operation} ${path} failed: ${messageOf(thrown)}`,
+        message: `${operation} ${path} failed: ${errorMessage(thrown)}`,
         operation,
         path,
-        code: codeOf(thrown),
+        code: errorCode(thrown),
         cause: thrown,
       }),
     retryOnError: false,
@@ -109,11 +104,18 @@ export const removeOp = (path: string): Op<void, NodeFsError> =>
 export const realpathOp = (path: string): Op<string, NodeFsError> =>
   fsOp('realpath', path, async () => realpath(path));
 
+export const existsOp = (path: string): Op<boolean, NodeFsError> =>
+  fsOp('exists', path, async () => {
+    const found = await attempt(async () => access(path));
+    if (found.kind === 'ok') return true;
+    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
+  });
+
 export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
   fsOp('entryExists', path, async () => {
     const found = await attempt(async () => lstat(path));
-    if (found.ok) return true;
-    return isMissingPath(found.error) ? false : panic(found.error);
+    if (found.kind === 'ok') return true;
+    return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
   });
 
 export const createTextOp = (path: string, content: string): Op<void, NodeFsError> =>
@@ -131,15 +133,15 @@ export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
 export const createDirOp = (path: string): Op<boolean, NodeFsError> =>
   fsOp('createDir', path, async () => {
     const made = await attempt(async () => mkdir(path));
-    if (made.ok) return true;
-    return codeOf(made.error) === 'EEXIST' ? false : panic(made.error);
+    if (made.kind === 'ok') return true;
+    return errorCode(causeOf(made)) === 'EEXIST' ? false : panic(causeOf(made));
   });
 
 export const entryKindOp = (path: string): Op<EntryKind, NodeFsError> =>
   fsOp('entryKind', path, async () => {
     const found = await attempt(async () => stat(path));
-    if (found.ok) return kindOf(found.value);
-    return isMissingPath(found.error) ? 'missing' : panic(found.error);
+    if (found.kind === 'ok') return kindOf(found.value);
+    return isMissingPath(causeOf(found)) ? 'missing' : panic(causeOf(found));
   });
 
 export const execOp = (
@@ -151,7 +153,7 @@ export const execOp = (
   airlock({
     classify: (thrown: unknown) =>
       new NodeProcessError({
-        message: `${command} did not start: ${messageOf(thrown)}`,
+        message: `${command} did not start: ${errorMessage(thrown)}`,
         command,
         cause: thrown,
       }),
@@ -160,30 +162,15 @@ export const execOp = (
     async () =>
       new Promise<ExecResult>((resolve) => {
         execFile(command, [...args], { cwd, ...options }, (error, stdout, stderr) => {
-          const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
+          const failure = typeof error?.code === 'number' ? error.code : 1;
+          const code = error === null ? 0 : failure;
           resolve({ code, stdout, stderr });
         });
       }),
   );
 
-function rawFailureOf(
-  result: Exclude<Result<unknown, NodeFailure>, { readonly kind: 'ok' }>,
-): unknown {
-  switch (result.kind) {
-    case 'failure':
-      return result.error.cause;
-    case 'defect':
-      return result.defect;
-    case 'aborted':
-      return result.reason;
-    default:
-      return result satisfies never;
-  }
-}
-
 async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value> {
-  const result = await run(operation);
-  return result.kind === 'ok' ? result.value : panic(rawFailureOf(result));
+  return unwrap(await run(operation));
 }
 
 export const nodeExec: Exec = Object.freeze<Exec>({
@@ -193,7 +180,7 @@ export const nodeExec: Exec = Object.freeze<Exec>({
 export const nodeFs: Fs = Object.freeze<Fs>({
   readText: async (path) => settled(readTextOp(path)),
   writeText: async (path, content) => settled(writeTextOp(path, content)),
-  exists: async (path) => (await attempt(async () => access(path))).ok,
+  exists: async (path) => settled(existsOp(path)),
   list: async (dir) => settled(listOp(dir)),
   rename: async (from, to) => settled(renameOp(from, to)),
   remove: async (path) => settled(removeOp(path)),
@@ -225,11 +212,13 @@ export async function writeExclusive(
     await writeContent(handle, content);
     await handle.close();
   });
-  if (written.ok) return;
+  if (written.kind === 'ok') return;
   await attempt(async () => handle.close());
   const removed = await attempt(async () => remove(path));
   return panic(
-    removed.ok ? written.error : incompleteFileError(path, written.error, removed.error),
+    removed.kind === 'ok'
+      ? causeOf(written)
+      : incompleteFileError(path, causeOf(written), causeOf(removed)),
   );
 }
 
@@ -244,8 +233,6 @@ export const nodeGit: Git = Object.freeze<Git>({
   isClean: async (cwd) => (await nodeExec.run('git', ['status', '--porcelain'], cwd)).stdout === '',
   headSha: async (cwd) => (await nodeExec.run('git', ['rev-parse', 'HEAD'], cwd)).stdout.trim(),
 });
-
-export const nodeClock: Clock = Object.freeze<Clock>({ nowMs: () => Date.now() });
 
 async function askOnTerminal(question: string): Promise<string> {
   const lines = createInterface({ input: process.stdin, output: process.stdout });
@@ -264,7 +251,6 @@ export function nodeIo(cwd: string): Io {
     exec: nodeExec,
     fs: nodeFs,
     git: nodeGit,
-    clock: nodeClock,
     env: process.env,
     interactive: process.stdin.isTTY && process.stdout.isTTY,
     ask: askOnTerminal,

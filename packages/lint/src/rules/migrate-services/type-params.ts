@@ -4,11 +4,10 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import { descendantsOf } from './edits.ts';
 import type { Edit } from './edits.ts';
 import { asFunction } from './returns.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** True for a type reference that this rule removes from a signature (a layer parameter type, a dropped return type). */
 export type Disappears = (ref: NodeRecord) => boolean;
 
-/** The function whose parameters or return type hold `ref` (not its body), if any. */
 function signatureOwner(ref: NodeRecord): NodeRecord | undefined {
   for (let current = parentOf(ref); current !== undefined; current = parentOf(current)) {
     const fn = asFunction(current);
@@ -19,13 +18,12 @@ function signatureOwner(ref: NodeRecord): NodeRecord | undefined {
   return undefined;
 }
 
-/** The type parameter list of a function and its entries, or undefined when it declares none. */
 function typeParamsOf(
   fn: NodeRecord,
 ): { readonly holder: NodeRecord; readonly params: readonly NodeRecord[] } | undefined {
   const holder = fn['typeParameters'];
   if (!isRecord(holder) || !Array.isArray(holder['params'])) return undefined;
-  const params = (holder['params'] as readonly unknown[]).filter(isRecord);
+  const params = listOf(holder['params']).filter(isRecord);
   return params.length === 0 ? undefined : { holder, params };
 }
 
@@ -35,7 +33,6 @@ function isInside(node: NodeRecord, outer: NodeRecord): boolean {
   return start >= outerStart && end <= outerEnd;
 }
 
-/** True when every read of the type parameter `name` in `fn` sits inside one of the `removed` references. */
 function onlyReadIn(fn: NodeRecord, name: string, removed: readonly NodeRecord[]): boolean {
   return descendantsOf(fn)
     .filter(
@@ -44,7 +41,6 @@ function onlyReadIn(fn: NodeRecord, name: string, removed: readonly NodeRecord[]
     .every((read) => removed.some((ref) => isInside(read, ref)));
 }
 
-/** The type references in the parameters and return type of `fn` that this rule removes, in source order. */
 function removedRefs(fn: NodeRecord, disappears: Disappears): readonly NodeRecord[] {
   const body = fn['body'];
   const bodyStart = isRecord(body) ? rangeOf(body)[0] : Number.POSITIVE_INFINITY;
@@ -54,11 +50,6 @@ function removedRefs(fn: NodeRecord, disappears: Disappears): readonly NodeRecor
   );
 }
 
-/**
- * Edit that drops the type parameters of the function around `ref` that nothing reads once this rule has removed the
- * layer types of its signature (`routerLayer<E>(adapters: Layer.Layer<A, E>)` loses `<E>`, T-1391). Only the first
- * removed reference of a signature carries the edit, so two fixes of one pass never both write it.
- */
 export function unusedTypeParamsEdit(
   sourceCode: SourceCode,
   ref: NodeRecord,

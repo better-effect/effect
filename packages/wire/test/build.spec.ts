@@ -82,7 +82,9 @@ describe('wire/build', () => {
     const built1 = valueOf(r1);
     const built2 = valueOf(r2);
     const built3 = valueOf(await run(three));
-    expect([built1.id, built2.id, built3.id].toSorted()).toEqual([1, 2, 3]);
+    expect([built1.id, built2.id, built3.id].toSorted((left, right) => left - right)).toEqual([
+      1, 2, 3,
+    ]);
     for (const built of [built1, built2, built3]) {
       expect(built.list).toEqual([]);
       expect(built.user.migrated).toBe(true);

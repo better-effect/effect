@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { nodeExec } from '../src/airlocks/node.ts';
 import { attempt } from '../src/airlocks/attempt.ts';
@@ -26,6 +27,8 @@ const FINDINGS: readonly CheckFinding[] = [
   { rule: 'CK-01', file: 'src/a.ts', line: 3, message: 'first' },
   { rule: 'CK-02', file: 'src/b.ts', message: 'second' },
 ];
+
+const NOT_REPORT_DETAIL = 'the output is not a JSON object with presets and findings';
 
 const TWO_MIB = 2 * 1024 * 1024;
 
@@ -70,7 +73,7 @@ const replying = (result: ExecResult): ScriptedPorts =>
 
 async function failureOf(scripted: ScriptedPorts, options: CheckOptions = LAX): Promise<unknown> {
   const outcome = await attempt(async () => childCheck(PROJECT, options, scripted.ports));
-  return outcome.ok ? undefined : outcome.error;
+  return outcome.kind === 'ok' ? undefined : causeOf(outcome);
 }
 
 describe('childCheck starts one child process per check', () => {
@@ -91,14 +94,15 @@ describe('childCheck starts one child process per check', () => {
     expect(CHILD_CHECK_OUTPUT_LIMIT).toBeGreaterThan(1024 * 1024);
   });
 
-  it('[CC-01] adds --strict only when the options are strict', async () => {
+  it('[CC-01] never adds --strict, also when the options are strict', async () => {
     const lax = replying(answer(0, '[]'));
     const strict = replying(answer(0, '[]'));
     await childCheck(PROJECT, LAX, lax.ports);
     await childCheck(PROJECT, STRICT, strict.ports);
     expect(lax.spawns[0]?.args).not.toContain('--strict');
-    expect(strict.spawns[0]?.args).toContain('--strict');
-    expect(strict.spawns[0]?.args.slice(-3)).toStrictEqual(['check', '--format=json', '--strict']);
+    expect(strict.spawns[0]?.args).not.toContain('--strict');
+    expect(strict.spawns[0]?.args.slice(-2)).toStrictEqual(['check', '--format=json']);
+    expect(strict.spawns[0]?.args).toStrictEqual(lax.spawns[0]?.args);
   });
 });
 
@@ -179,8 +183,8 @@ describe('childCheck fails loudly', () => {
   it('[CC-03] passes on the error when the process does not start', async () => {
     const scripted = scriptedPorts(async () => Promise.reject(new Error('spawn failed')));
     const outcome = await attempt(async () => childCheck(PROJECT, LAX, scripted.ports));
-    expect(outcome.ok).toBe(false);
-    expect(outcome.ok ? '' : String(outcome.error)).toContain('spawn failed');
+    expect(outcome.kind === 'ok').toBe(false);
+    expect(outcome.kind === 'ok' ? '' : String(causeOf(outcome))).toContain('spawn failed');
   });
 });
 
@@ -220,3 +224,72 @@ describe(
     });
   },
 );
+
+describe('childCheck reads the presets a child prints', () => {
+  const printed = (presets: unknown, findings: unknown = FINDINGS): string =>
+    JSON.stringify({ presets, findings });
+
+  const detailOf = (error: unknown): string | undefined =>
+    error instanceof ChildCheckError ? error.detail : undefined;
+
+  it('[CC-05] returns the presets and the findings of the object the child prints', async () => {
+    const presets = ['migrate-from-effect', 'strict'];
+    const result = await childCheck(PROJECT, LAX, replying(answer(1, printed(presets))).ports);
+    expect(result.presets).toStrictEqual(presets);
+    expect(result.findings).toStrictEqual(FINDINGS);
+    expect([result.clean, result.exitCode]).toStrictEqual([false, 1]);
+  });
+
+  it('[CC-05] keeps the preset order the child prints', async () => {
+    const result = await childCheck(PROJECT, LAX, replying(answer(1, printed(['strict']))).ports);
+    expect(result.presets).toStrictEqual(['strict']);
+  });
+
+  it('[CC-05] is clean only when the printed findings are empty', async () => {
+    const result = await childCheck(
+      PROJECT,
+      LAX,
+      replying(answer(0, printed(['strict'], []))).ports,
+    );
+    expect(result.findings).toStrictEqual([]);
+    expect([result.clean, result.exitCode]).toStrictEqual([true, 0]);
+  });
+
+  it('[CC-05] [regression] a bare array of findings still reads, with no presets', async () => {
+    const result = await childCheck(
+      PROJECT,
+      LAX,
+      replying(answer(1, JSON.stringify(FINDINGS))).ports,
+    );
+    expect(result.presets).toBeUndefined();
+    expect(result.findings).toStrictEqual(FINDINGS);
+  });
+
+  it('[CC-05] throws when the object has no presets', async () => {
+    const bare: readonly unknown[] = [[], FINDINGS];
+    for (const findings of bare) {
+      const error = await failureOf(replying(answer(0, JSON.stringify({ findings }))));
+      expect(error).toBeInstanceOf(ChildCheckError);
+      expect(detailOf(error)).toBe(NOT_REPORT_DETAIL);
+    }
+  });
+
+  it('[CC-05] throws when a preset name is not migrate-from-effect or strict', async () => {
+    const error = await failureOf(replying(answer(0, printed(['recommended'], []))));
+    expect(error).toBeInstanceOf(ChildCheckError);
+    expect(detailOf(error)).toBe(NOT_REPORT_DETAIL);
+  });
+
+  it('[CC-05] throws when the presets are not a list', async () => {
+    const error = await failureOf(replying(answer(0, printed('strict', []))));
+    expect(error).toBeInstanceOf(ChildCheckError);
+    expect(detailOf(error)).toBe(NOT_REPORT_DETAIL);
+  });
+
+  it('[CC-05] throws when the findings of the object are not findings', async () => {
+    const entry = { rule: 'CK-01', file: 'src/a.ts' };
+    const error = await failureOf(replying(answer(1, printed(['strict'], [entry]))));
+    expect(error).toBeInstanceOf(ChildCheckError);
+    expect(detailOf(error)).toBe(NOT_REPORT_DETAIL);
+  });
+});

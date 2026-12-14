@@ -16,5 +16,6 @@ declare module 'child_process' {
 }
 
 declare module 'node:child_process' {
+  // eslint-disable-next-line unicorn/prefer-node-protocol -- the shim re-exports the bare module it declares above
   export { execFileSync, execSync, spawn, spawnSync } from 'child_process';
 }

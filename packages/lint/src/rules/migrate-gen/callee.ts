@@ -41,14 +41,15 @@ function programOf(from: NodeRecord): NodeRecord | undefined {
 
 type Binding = 'untyped-parameter' | 'typed-parameter' | 'local' | 'none';
 
+function parameterTarget(param: NodeRecord): NodeRecord {
+  if (param['type'] === 'AssignmentPattern' && isRecord(param['left'])) return param['left'];
+  if (param['type'] === 'RestElement' && isRecord(param['argument'])) return param['argument'];
+  return param;
+}
+
 function plainParameter(fn: NodeRecord, name: string): NodeRecord | undefined {
   for (const param of nodesOf(fn['params'])) {
-    const target =
-      param['type'] === 'AssignmentPattern' && isRecord(param['left'])
-        ? param['left']
-        : param['type'] === 'RestElement' && isRecord(param['argument'])
-          ? param['argument']
-          : param;
+    const target = parameterTarget(param);
     if (nameOf(target) === name) return target;
   }
   return undefined;

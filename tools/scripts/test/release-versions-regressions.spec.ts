@@ -40,6 +40,7 @@ import {
   consume,
   caughtFrom,
   errorOf,
+  stepValue,
   raise,
   removeTempDirs,
 } from './support/release-versions-tree.ts';
@@ -85,7 +86,7 @@ describe('release-versions: bump forms', () => {
     it(`[RV-15] [regression] names a major written ${label} on an indented line`, () => {
       const bumps = `'@better-effect/wire':\n${bump}`;
       const root = makeTree({ [MAJOR_FILE]: changeset(bumps, 'Large.') });
-      expect(majorChangesets(root)).toStrictEqual([MAJOR_FILE]);
+      expect(stepValue(majorChangesets(root))).toStrictEqual([MAJOR_FILE]);
     });
   }
 
@@ -112,7 +113,7 @@ describe('release-versions: bump forms', () => {
 
   it('[RV-17] [regression] reads an empty front matter as no release', () => {
     const root = makeTree({ [MAJOR_FILE]: '---\n---\n\nNothing to release.\n' });
-    expect(majorChangesets(root)).toStrictEqual([]);
+    expect(stepValue(majorChangesets(root))).toStrictEqual([]);
   });
 });
 

@@ -34,9 +34,9 @@ export function parseYaml(text: string): readonly YamlNode[] {
     const mapping = splitMapping(trimmed);
     if (mapping === undefined) continue;
     const indent = raw.length - raw.trimStart().length;
-    while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) stack.pop();
+    while (stack.length > 0 && (stack.at(-1)?.indent ?? -1) >= indent) stack.pop();
     const node: YamlNode = { ...mapping, children: [] };
-    const top = stack[stack.length - 1];
+    const top = stack.at(-1);
     if (top === undefined) roots.push(node);
     else top.node.children.push(node);
     stack.push({ indent, node });

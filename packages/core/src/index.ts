@@ -1,4 +1,4 @@
-export { ok, err, unwrap } from '@better-effect/kernel';
+export { causeOf, ok, err, unwrap } from '@better-effect/kernel';
 export type { Ok, Err, Result } from '@better-effect/kernel';
 export {
   AIRLOCK_RETRY_BASE,
@@ -16,7 +16,14 @@ export type {
   FailureClass,
   SyncResult,
 } from '@better-effect/kernel';
-export { all, allSettled } from './all.ts';
+export { DEFAULT_CONCURRENCY, all, allSettled } from './all.ts';
+export {
+  DEFAULT_ATTEMPT,
+  DEFAULT_CLOCK,
+  DEFAULT_DETACH_GRACE,
+  DEFAULT_RANDOM,
+  DEFAULT_SIGNAL,
+} from '@better-effect/kernel';
 export { race, any } from './race-any.ts';
 export { op } from '@better-effect/kernel';
 export { idempotent } from './idempotent.ts';
@@ -51,6 +58,7 @@ export type {
   ErrorOf,
   HandlerReturn,
   Handlers,
+  HookFields,
   Intersect,
   MemberOf,
   NameOf,
@@ -58,6 +66,10 @@ export type {
   OpCollection,
   OpSpec,
   OpContext,
+  Policy,
+  PolicyInfo,
+  RetryDelay,
+  RetryOnError,
   Recovered,
   Resource,
   ResourceOptions,
@@ -67,6 +79,7 @@ export type {
   ReturnedValue,
   RunArgs,
   RunContext,
+  RunHook,
   Scope,
   SleepOptions,
   SpawnOptions,

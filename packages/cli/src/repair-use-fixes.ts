@@ -1,6 +1,6 @@
 import type { UndeclaredUse } from '@better-effect/lint/internal';
 import type { CallExpression, SourceFile } from 'typescript';
-import { isCallExpression, isTypeLiteralNode } from './airlocks/typescript.ts';
+import { isCallExpression, isTypeLiteralNode } from 'typescript';
 import { coreCalleeOfFile } from './repair-estree.ts';
 import type { FixContext } from './repair-fixes.ts';
 import { applyEdits, importEdit, specEdit } from './repair-spec-text.ts';

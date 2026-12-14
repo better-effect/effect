@@ -13,6 +13,7 @@ import type {
   SourceFile,
 } from 'typescript';
 import type { ToolingChange } from './types.ts';
+import { escapeRegExp } from './upgrade/portable.ts';
 
 export const TOOLING_BINARIES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   '@effect/language-service': Object.freeze(['effect-language-service']),
@@ -36,10 +37,6 @@ const RUNNER_PREFIXES: readonly (readonly string[])[] = Object.freeze([
 ]);
 
 const OTHER_OPERATORS: Readonly<RegExp> = Object.freeze(/\|\||[;|`"'\n]|\$\(|(?<!&)&(?!&)/);
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function callsBinary(segment: string, binaries: readonly string[]): boolean {
   const words = segment.trim().split(/\s+/);
@@ -237,9 +234,11 @@ function nextRemoval(
 }
 
 function cut(text: string, spans: readonly Span[]): string {
-  return spans
-    .toSorted((a, b) => b.start - a.start)
-    .reduce((result, span) => `${result.slice(0, span.start)}${result.slice(span.end)}`, text);
+  let result = text;
+  for (const span of spans.toSorted((a, b) => b.start - a.start)) {
+    result = `${result.slice(0, span.start)}${result.slice(span.end)}`;
+  }
+  return result;
 }
 
 export function removeTsconfigPlugins(

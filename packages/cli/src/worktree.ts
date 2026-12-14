@@ -50,7 +50,7 @@ async function projectPrefix(cwd: string, ports: Ports): Promise<string> {
 
 async function realTmpdir(ports: Ports): Promise<string> {
   const resolved = await attempt(async () => ports.fs.realpath?.(tmpdir()));
-  return (resolved.ok ? resolved.value : undefined) ?? tmpdir();
+  return (resolved.kind === 'ok' ? resolved.value : undefined) ?? tmpdir();
 }
 
 export async function addBeforeWorktree(cwd: string, ports: Ports): Promise<BeforeWorktree> {

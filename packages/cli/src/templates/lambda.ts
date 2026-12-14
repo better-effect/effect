@@ -6,7 +6,11 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
   text: ({ importStyle }) =>
     [
       ...importLines(importStyle, [
-        { from: 'core', values: ['run'], types: ['Op', 'Result', 'RunContext'] },
+        {
+          from: 'core',
+          values: ['causeOf', 'panic', 'run'],
+          types: ['Op', 'Result', 'RunContext'],
+        },
       ]),
       '',
       '/** What the platform hands the handler: the time left of the invocation. */',
@@ -73,7 +77,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
       "      if (outcome.kind === 'failure') {",
       '        return { statusCode: FAILURE_STATUS, body: describeFailure(outcome.error) };',
       '      }',
-      "      throw outcome.kind === 'aborted' ? outcome.reason : outcome.defect;",
+      '      return panic(causeOf(outcome));',
       '    } finally {',
       '      for (const timer of timers) clearTimeout(timer);',
       '    }',

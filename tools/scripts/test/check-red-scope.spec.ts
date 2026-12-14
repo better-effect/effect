@@ -229,6 +229,24 @@ describe('check-red-scope paths and message', () => {
     expect(lines.at(-1)).toBe(HINT_LINE);
   });
 
+  it('[RS-22] the error output ends with the hint when both color variables are set (invalid)', () => {
+    const forceColor = process.env['FORCE_COLOR'];
+    const noColor = process.env['NO_COLOR'];
+    process.env['FORCE_COLOR'] = '1';
+    process.env['NO_COLOR'] = '1';
+    try {
+      const repo = makeRepo({ red: { 'tools/scripts/airlocks/x.ts': STUB_TEXT } });
+      const result = runRedScope(repo, [repo.redSha]);
+      const lines = result.output.split('\n').filter((line) => line.trim() !== '');
+      expect(lines.at(-1)).toBe(HINT_LINE);
+    } finally {
+      if (forceColor === undefined) delete process.env['FORCE_COLOR'];
+      else process.env['FORCE_COLOR'] = forceColor;
+      if (noColor === undefined) delete process.env['NO_COLOR'];
+      else process.env['NO_COLOR'] = noColor;
+    }
+  });
+
   it('[RS-20] stubs under packages/tools/<name>/src and its airlocks folder are in scope, and a manifest, a markdown file or a nested src folder there is listed (valid, invalid)', () => {
     const repo = makeRepo({
       red: {

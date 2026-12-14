@@ -41,7 +41,7 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
       });
       open = true;
     } else if (open && /^\s+\S/.test(line)) {
-      const last = found[found.length - 1];
+      const last = found.at(-1);
       if (last !== undefined)
         found[found.length - 1] = { ...last, message: `${last.message}\n${line.trim()}` };
     } else {
@@ -58,7 +58,7 @@ export async function tscCommand(
     const entry = await attempt(() =>
       join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
     );
-    if (entry.ok) return { command: process.execPath, args: [entry.value] };
+    if (entry.kind === 'ok') return { command: process.execPath, args: [entry.value] };
   }
   return { command: 'tsc', args: [] };
 }

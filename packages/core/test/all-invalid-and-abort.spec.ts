@@ -34,7 +34,7 @@ function optionsWith(concurrency: unknown): AllOptions {
 }
 
 describe('core/all', () => {
-  const invalidValues: ReadonlyArray<unknown> = [0, -1, 1.5, Number.NaN, 'x', Infinity];
+  const invalidValues: readonly unknown[] = [0, -1, 1.5, Number.NaN, 'x', Infinity];
   for (const value of invalidValues) {
     it(`[B-Effect-coreconc01-15] an invalid concurrency rejects with RangeError when the op runs: ${String(value)}`, async () => {
       const counter = { n: 0 };

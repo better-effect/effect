@@ -70,6 +70,7 @@ export const DOC_DIRECTORIES: readonly string[] = Object.freeze([
   'docs/migration',
   'docs/agent-guide',
   'docs/rules',
+  'docs/specs/api-sources',
 ]);
 
 export const GENERATED_FROM_BUNDLES: readonly string[] = Object.freeze(['docs/migration/exports']);

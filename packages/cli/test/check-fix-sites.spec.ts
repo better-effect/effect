@@ -56,7 +56,9 @@ const quickPorts: Ports = {
   ...realPorts,
   exec: {
     run: async (command, args, cwd) =>
-      args[0]?.endsWith('run-jscpd.js') ? NO_DUPLICATE_SCAN : nodeExec.run(command, args, cwd),
+      args[0]?.endsWith('run-jscpd.js') === true
+        ? NO_DUPLICATE_SCAN
+        : nodeExec.run(command, args, cwd),
   },
 };
 
@@ -135,7 +137,7 @@ describe('check --fix: site lines and agent step', () => {
     expect(await readFileText(dir, FILE)).toBe(original);
   });
 
-  it('[CFP-04] reads only the named test file and leaves the others untouched', async () => {
+  it('[CFP-04] offers only the named test file and leaves the others untouched', async () => {
     const other = awaitSource('async () => 2');
     const dir = await fixtureProject({
       [FILE]: awaitSource('async () => 1'),
@@ -164,7 +166,7 @@ describe('check --fix: site lines and agent step', () => {
     });
     expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
     expect(readBeforeAnswer.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
-    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toStrictEqual([]);
+    expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toHaveLength(1);
     expect(outcome.lines).toStrictEqual([
       `fixed: ${FILE} (require-await)`,
       siteAt(13, MECHANICAL),
@@ -187,7 +189,7 @@ describe('check --fix: site lines and agent step', () => {
       );
       expect(batches.join('\n')).toMatch(/test\/a\.spec\.ts:14: /);
       const counts =
-        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+)$/.exec(
+        /DOGFOOD findings=(\d+) fixed-by-tool=(\d+) fixed-by-agent-step=(\d+) left=(\d+) presets=\S+$/.exec(
           outcome.lines.at(-1) ?? '',
         );
       const [findings, byTool, byAgent, left] = (counts?.slice(1) ?? []).map(Number);

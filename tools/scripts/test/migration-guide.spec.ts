@@ -313,10 +313,10 @@ describe('migration guide', () => {
   it('[MG-14] each point says what to do and names its key terms', () => {
     const points = pointsOfGuide();
     expect(points).toHaveLength(5);
-    points.forEach((point, position) => {
+    for (const [position, point] of points.entries()) {
       const missing = (BEST_PRACTICE_TERMS[position] ?? []).filter((term) => !point.includes(term));
       expect(missing).toStrictEqual([]);
-    });
+    }
     expect(points[1]).toMatch(/one (?:option|default) at a time|change one/);
     expect(points[1]).toMatch(/separate (?:change|commit)/);
   });

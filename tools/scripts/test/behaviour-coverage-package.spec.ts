@@ -38,13 +38,17 @@ function keysOf(value: unknown): readonly string[] {
 }
 
 describe('behaviour-coverage package', () => {
-  it('[BCP-01] the manifest is private, needs only the kernel and typescript and exports one entry', async () => {
+  it('[BCP-01] the manifest is private, needs only the kernel, the tools io package and typescript and exports one entry', async () => {
     const manifest = await jsonOf(`${PACKAGE}/package.json`);
     expect(manifest).toMatchObject({
       name: '@better-effect/tools-behaviour-coverage',
       private: true,
     });
-    expect(keysOf(manifest['dependencies'])).toStrictEqual(['@better-effect/kernel', 'typescript']);
+    expect(keysOf(manifest['dependencies'])).toStrictEqual([
+      '@better-effect/kernel',
+      '@better-effect/tools-io',
+      'typescript',
+    ]);
     expect(keysOf(manifest['exports'])).toStrictEqual(['.', './package.json']);
   });
 

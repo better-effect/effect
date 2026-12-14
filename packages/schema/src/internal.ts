@@ -2,13 +2,13 @@ import { panic } from '@better-effect/core';
 import { ParseError, formatIssues } from './parse-error.ts';
 import type { Issue, StandardIssue, StandardPathSegment } from './types.ts';
 
-function isRecord(value: unknown): value is Record<PropertyKey, unknown> {
+function isObjectOrFunction(value: unknown): value is Record<PropertyKey, unknown> {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
 }
 
 export function assertStandard(schema: unknown, caller: string): void {
-  const standard = isRecord(schema) ? schema['~standard'] : undefined;
-  if (!isRecord(standard) || typeof standard['validate'] !== 'function') {
+  const standard = isObjectOrFunction(schema) ? schema['~standard'] : undefined;
+  if (!isObjectOrFunction(standard) || typeof standard['validate'] !== 'function') {
     return panic(
       new TypeError(
         `${caller} needs a Standard Schema validator (a '~standard.validate' function)`,

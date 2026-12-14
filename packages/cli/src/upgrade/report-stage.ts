@@ -14,7 +14,7 @@ import { resolveSite } from '../report-sites.ts';
 import type { DraftFate } from '../report-sites.ts';
 import type { UpgradeStages } from '../upgrade.ts';
 import { sha256 } from './files.ts';
-import { CLI_VERSION, exitCodeOf, portableFor } from './run.ts';
+import { CLI_VERSION, exitCodeOf, portableFor, wallNow } from './run.ts';
 import type { Run } from './run.ts';
 
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
@@ -139,7 +139,7 @@ function changedSources(inputs: ReportInputs): readonly string[] {
 async function spansNoteOf(run: Run, inputs: ReportInputs): Promise<string | undefined> {
   for (const file of changedSources(inputs)) {
     const read = await attempt(async () => run.ports.fs.readText(resolve(run.cwd, file)));
-    if (definesOp(read.ok ? read.value : '', file)) return OPS_SPANS_NOTE;
+    if (definesOp(read.kind === 'ok' ? read.value : '', file)) return OPS_SPANS_NOTE;
   }
   return undefined;
 }
@@ -148,7 +148,7 @@ async function buildRunReport(
   run: Run,
   inputs: ReportInputs,
 ): Promise<ReturnType<typeof buildReport>> {
-  const finishedAt = new Date(run.ports.clock.nowMs()).toISOString();
+  const finishedAt = new Date(wallNow(run.context)).toISOString();
   const table = await loadMappingTable();
   const generatedNames = await loadGeneratedNames();
   const emittedNames = generatedNames.filter((entry) =>

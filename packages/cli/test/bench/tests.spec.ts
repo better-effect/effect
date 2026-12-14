@@ -131,8 +131,13 @@ describe('bench tests', () => {
     const tap = ['TAP version 13', 'ok 1 - adds', 'not ok 2 - subtracts', '1..2', ''].join('\n');
     const run = await runTests(SIDE, 1, scripted('node --test', [tap]).ports);
     expect(run.runner).toBe('node-test');
-    const statuses = run.cases.map((c) => [c.id.includes('adds') ? 'adds' : 'subtracts', c.status]);
-    expect(statuses.toSorted()).toEqual([
+    const statuses = run.cases.map((c): [string, string] => [
+      c.id.includes('adds') ? 'adds' : 'subtracts',
+      c.status,
+    ]);
+    expect(
+      statuses.toSorted(([left], [right]) => Number(left > right) - Number(left < right)),
+    ).toEqual([
       ['adds', 'passed'],
       ['subtracts', 'failed'],
     ]);

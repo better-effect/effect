@@ -2,26 +2,28 @@ import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { settleSync } from '@better-effect/kernel';
-import { git } from './airlocks/git.ts';
+import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
+import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { getJson } from './airlocks/github-io.ts';
 import { isFrozenPath, nulPaths } from './frozen-diff.ts';
-import {
-  describeOutcome,
-  EXIT_ERROR,
-  knowsCommit,
-  mergeBase,
-  refuse,
-  runAsEntry,
-} from './frozen-history.ts';
+import { EXIT_ERROR, knowsCommit, mergeBase, refuse, runAsEntry } from './frozen-history.ts';
 import type { GateFailure } from './frozen-history.ts';
 import { branchCommits, isOwnerPassFile, ownershipOf } from './red-scope-history.ts';
 import type { Commit } from './red-scope-history.ts';
+import { approvedRedFiles, targetOf } from './red-scope-plan.ts';
+import type { ApprovedPlan, PlanEvidenceError } from './red-scope-plan.ts';
+import {
+  isSourcePath,
+  isToolScript,
+  stubShapeFindings,
+  stubShapeMessage,
+} from './red-scope-stubs.ts';
 
 export const DEFAULT_BASE_REF = 'origin/main';
 
-const RED_SHA_LINE: RegExp = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
+const RED_SHA_LINE = /^RED-SHA:[ \t]*([0-9a-f]{7,40})[ \t]*\r?$/gimu;
 const ENV_BODY = 'PR_BODY';
 const ENV_BASE = 'RED_SCOPE_BASE';
-const SHORT_SHA_LENGTH = 7;
 const EXIT_PASS = 0;
 const EXIT_VIOLATION = 1;
 const GENERATED_ATTRIBUTE = 'linguist-generated';
@@ -38,6 +40,8 @@ const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
 const GREEN_HEADING = 'RED scope (Q42, Q43): GREEN commits on the branch: ';
 const JSON_EXTENSION = '.json';
+const NOTE_PREFIX = 'RED scope (DL-423): the approved red-files list was not read: ';
+const ALLOWED_HEADING = 'RED scope (DL-423): allowed by the approved red-files list of #';
 
 interface Attributes {
   readonly generated: boolean;
@@ -56,14 +60,6 @@ function parseBaseline(body: string): Result<string | undefined, GateFailure> {
   }
   const [sha] = shas;
   return ok(sha);
-}
-
-function isSourcePath(file: string): boolean {
-  return /^packages\/(?:tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
-}
-
-function isToolScript(file: string): boolean {
-  return /^tools\/scripts\/[^/]+\.ts$/u.test(file);
 }
 
 function isChangeset(file: string): boolean {
@@ -137,10 +133,6 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
     records.set(file, [added, deleted]);
   }
   return records;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function sameJson(before: unknown, after: unknown): boolean {
@@ -298,11 +290,72 @@ function pass(red: string): number {
   return EXIT_PASS;
 }
 
-function report(red: string, files: readonly string[]): number {
+function report(red: string, files: readonly string[], issue: number | undefined): number {
   console.log(`${OUTSIDE_HEADING}${red.slice(0, SHORT_SHA_LENGTH)}:`);
   for (const file of files) console.log(file);
   console.log(HINT);
+  if (issue === undefined) return EXIT_VIOLATION;
+  for (const file of files) {
+    console.log(
+      `${file} is not in the approved red-files list of #${String(issue)}; add it to the plan or move it to GREEN`,
+    );
+  }
   return EXIT_VIOLATION;
+}
+
+async function lookupPlan(
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<Result<ApprovedPlan, PlanEvidenceError>> {
+  const target = targetOf(env, env[ENV_BODY] ?? '');
+  return target.kind === 'ok' ? await approvedRedFiles(getJson, target.value) : target;
+}
+
+interface Remaining {
+  readonly files: readonly string[];
+  readonly issue: number | undefined;
+}
+
+function applyPlan(
+  plan: Result<ApprovedPlan, PlanEvidenceError>,
+  files: readonly string[],
+): Remaining {
+  if (plan.kind !== 'ok') {
+    console.log(`${NOTE_PREFIX}${outcomeMessage(plan)}`);
+    return { files, issue: undefined };
+  }
+  const listed = new Set(plan.value.files);
+  const allowed = files.filter((file) => listed.has(file));
+  if (allowed.length > 0) {
+    console.log(`${ALLOWED_HEADING}${String(plan.value.issue)}:`);
+    for (const file of allowed) console.log(file);
+  }
+  return { files: files.filter((file) => !listed.has(file)), issue: plan.value.issue };
+}
+
+async function scopeExit(
+  env: Readonly<Record<string, string | undefined>>,
+  red: string,
+  files: readonly string[],
+): Promise<number> {
+  if (files.length === 0) return pass(red);
+  const remaining = applyPlan(await lookupPlan(env), files);
+  return remaining.files.length === 0 ? pass(red) : report(red, remaining.files, remaining.issue);
+}
+
+async function stubExit(
+  cwd: string,
+  fork: string,
+  red: string,
+  scope: number,
+): Promise<Result<number, GateFailure>> {
+  const commits = await branchCommits(cwd, fork, red);
+  if (commits.kind !== 'ok') return commits;
+  const stubs = await stubShapeFindings(cwd, fork, red, commits.value);
+  if (stubs.kind !== 'ok') return stubs;
+  for (const finding of stubs.value) {
+    for (const line of stubShapeMessage(finding)) console.log(line);
+  }
+  return ok(scope === EXIT_PASS && stubs.value.length === 0 ? EXIT_PASS : EXIT_VIOLATION);
 }
 
 async function check(
@@ -325,7 +378,7 @@ async function check(
   if (fork.kind !== 'ok') return fork;
   const files = await outOfScope(cwd, { base, fork: fork.value, red });
   if (files.kind !== 'ok') return files;
-  return ok(files.value.length === 0 ? pass(red) : report(red, files.value));
+  return stubExit(cwd, fork.value, red, await scopeExit(env, red, files.value));
 }
 
 export async function main(
@@ -335,7 +388,7 @@ export async function main(
 ): Promise<number> {
   const outcome = await check(args, env, cwd);
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describeOutcome(outcome));
+  console.error(outcomeMessage(outcome));
   return EXIT_ERROR;
 }
 

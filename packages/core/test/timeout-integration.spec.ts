@@ -5,6 +5,7 @@ import { run } from '../../kernel/src/run.ts';
 import { NamedError, TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map } from '../src/transform.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { classifiedBy } from '../../kernel/test/support/classified-by.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -120,7 +121,7 @@ describe('core/timeout-integration', () => {
     const guarded = timeout(loop, 50, {
       orElse: () => {
         log.push('orElse');
-        return 'stopped';
+        return returns('stopped');
       },
     });
     const { pending } = await started(guarded, { clock });

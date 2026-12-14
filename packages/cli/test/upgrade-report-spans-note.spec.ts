@@ -106,7 +106,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 interface Outcome {
@@ -121,7 +120,6 @@ async function migrate(dir: string, scenario: Scenario): Promise<Outcome> {
       cwd: dir,
       install: false,
       bench: false,
-      gate: false,
       reportDir: 'be-migration',
       timeout: 'wait-for-cleanup',
       importStyle: 'packages',

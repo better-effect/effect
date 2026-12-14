@@ -52,7 +52,7 @@ export function typedTarget(
   if (signature === undefined) return undefined;
   if (isPlatformSync(signature.getDeclaration())) return undefined;
   const parameters = signature.getParameters();
-  const last = parameters[parameters.length - 1];
+  const last = parameters.at(-1);
   if (last === undefined) return undefined;
   const options = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(last, tsCall));
   for (const key of KEYS) {

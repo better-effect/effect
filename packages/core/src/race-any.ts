@@ -1,4 +1,4 @@
-import { ok, op, panic, scope, settle } from '@better-effect/kernel';
+import { causeOf, ok, op, panic, scope, settle } from '@better-effect/kernel';
 import { endWith, invoke, isAborted, reportEnding } from '@better-effect/kernel/internal';
 import type { EndingKind, ObservedEnding } from '@better-effect/kernel/internal';
 import type {
@@ -34,21 +34,6 @@ async function settleTurns(): Promise<void> {
 
 function isList(input: Iterable<RunnableOp>): input is readonly RunnableOp[] {
   return Array.isArray(input);
-}
-
-function endingValue(settled: Result<unknown, unknown>): unknown {
-  switch (settled.kind) {
-    case 'ok':
-      return settled.value;
-    case 'failure':
-      return settled.error;
-    case 'defect':
-      return settled.defect;
-    case 'aborted':
-      return settled.reason;
-    default:
-      return settled satisfies never;
-  }
 }
 
 function lostOf(settled: Result<unknown, unknown>): readonly unknown[] {
@@ -108,7 +93,7 @@ function newRace(
   };
   const onEnded = (settled: Result<unknown, unknown>): void => {
     if (settled.kind === 'defect' || settled.kind === 'aborted') {
-      onThrown(endingValue(settled), lostOf(settled));
+      onThrown(causeOf(settled), lostOf(settled));
       return;
     }
     if (decided) {
@@ -149,7 +134,7 @@ function newRace(
     );
     const settled = pulled.kind === 'ok' ? pulled.value : pulled;
     if (settled.kind !== 'ok') {
-      record('defect', endingValue(settled), lostOf(settled));
+      record('defect', causeOf(settled), lostOf(settled));
       decide();
       return undefined;
     }

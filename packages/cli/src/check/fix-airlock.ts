@@ -228,7 +228,7 @@ function groupsOf(
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration') continue;
     lastImportEnd = Math.max(lastImportEnd, statement.range?.[1] ?? 0);
-    hasHelper = hasHelper || statement.specifiers.some((entry) => entry.local.name === HELPER_NAME);
+    hasHelper ||= statement.specifiers.some((entry) => entry.local.name === HELPER_NAME);
     for (const specifier of statement.specifiers) {
       if (specifier.type !== 'ImportSpecifier' || !isAirlockImport(statement, specifier, file)) {
         continue;

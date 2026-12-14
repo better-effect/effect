@@ -2,8 +2,9 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import { COMBINATORS, RECOVERING } from './combinator-keys.ts';
-import type { Args, CallSpec, CallSpecParts, TextOf } from './query-parts.ts';
+import type { CallSpec, CallSpecParts, TextOf } from './query-parts.ts';
 import { innerQuery, readQuery, recoveredParts } from './query.ts';
+import { nodesOf } from '../../kit/ast.ts';
 
 export function queryOf(
   node: NodeRecord,
@@ -39,7 +40,7 @@ export function callSpecOf(
   hoisted?: ReadonlySet<string>,
 ): CallSpec | undefined {
   const core = coreOf(node['callee']);
-  const args = node['arguments'] as Args;
+  const args = nodesOf(node['arguments']);
   const recovering = core !== undefined && RECOVERING.has(core);
   const recovered = recovering
     ? scopedParts(recoveredParts(core, args, coreOf, text), site, hoisted)

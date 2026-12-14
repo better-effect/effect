@@ -2,10 +2,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export interface RulesPageMessage {
   readonly what: string;
   readonly fix: string;
+}
+
+export interface RulesPageInternal {
+  readonly gate: string;
+  readonly level: string;
+  readonly files?: readonly string[];
+  readonly reason?: string;
 }
 
 export interface RulesPageRow {
@@ -16,14 +24,20 @@ export interface RulesPageRow {
   readonly presets: readonly string[];
   readonly status: string;
   readonly messages: Readonly<Record<string, RulesPageMessage>>;
+  readonly internal?: readonly RulesPageInternal[];
+}
+
+interface OffAtRoot {
+  readonly id: string;
+  readonly reason: string;
 }
 
 export type RulesPage =
   | { readonly kind: 'page'; readonly text: string }
   | { readonly kind: 'incomplete'; readonly ids: readonly string[] };
 
-export const RULES_PAGE_FILE: string = 'docs/rules/lint-rules.md';
-export const RULES_CATALOGUE_SOURCE: string = 'packages/lint/src/catalogue.ts';
+export const RULES_PAGE_FILE = 'docs/rules/lint-rules.md';
+export const RULES_CATALOGUE_SOURCE = 'packages/lint/src/catalogue.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../..');
 const WRITE_COMMAND = 'node tools/scripts/render-rules-page.ts --write';
@@ -35,6 +49,8 @@ const AUTOFIXES: ReadonlyMap<string, string> = new Map([
   ['suggestion', 'editor suggestion'],
 ]);
 const NO_AUTOFIX = 'none';
+const OFF_AT_ROOT_TITLE = '## Rules that are off at the repository root';
+const OFF_AT_ROOT_HEADER = ['| Rule | Reason |', '| --- | --- |'];
 const RUN_COMMANDS = [
   'eslint --max-warnings 0 .',
   'oxlint --max-warnings 0 .',
@@ -100,32 +116,100 @@ function byId(left: RulesPageRow, right: RulesPageRow): number {
   return left.id < right.id ? -1 : 1;
 }
 
+function offAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
+  const setting = (row.internal ?? []).find(
+    (candidate) =>
+      candidate.gate === 'root' && candidate.level === 'off' && candidate.files === undefined,
+  );
+  if (setting?.reason === undefined || setting.reason === '') return undefined;
+  return { id: row.id, reason: setting.reason };
+}
+
+function offAtRootTable(entries: readonly OffAtRoot[]): string {
+  const lines = entries.map(
+    ({ id, reason }) => `| \`${id}\` | ${readable(reason).replaceAll('|', '\\|')} |`,
+  );
+  return [OFF_AT_ROOT_TITLE, '', ...OFF_AT_ROOT_HEADER, ...lines].join('\n');
+}
+
+const TABLE_CELL_SPLIT = /(?<!\\)\|/;
+const SEPARATOR_CELL = /^-+$/;
+
+function cellsOf(line: string): readonly string[] {
+  return line
+    .slice(1, -1)
+    .split(TABLE_CELL_SPLIT)
+    .map((cell) => cell.trim());
+}
+
+function alignedTable(lines: readonly string[]): readonly string[] {
+  const rows = lines.map(cellsOf);
+  const widths = (rows[0] ?? []).map((_, column) =>
+    Math.max(3, ...rows.map((cells) => (cells[column] ?? '').length)),
+  );
+  return rows.map((cells) => {
+    const padded = widths.map((width, column) => {
+      const cell = cells[column] ?? '';
+      return SEPARATOR_CELL.test(cell) ? '-'.repeat(width) : cell.padEnd(width);
+    });
+    return `| ${padded.join(' | ')} |`;
+  });
+}
+
+function alignTables(text: string): string {
+  const out: string[] = [];
+  let table: string[] = [];
+  const flush = (): void => {
+    out.push(...alignedTable(table));
+    table = [];
+  };
+  for (const line of text.split('\n')) {
+    if (line.startsWith('|')) {
+      table.push(line);
+    } else {
+      if (table.length > 0) flush();
+      out.push(line);
+    }
+  }
+  if (table.length > 0) flush();
+  return out.join('\n');
+}
+
 export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byId);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const blocks = [introOf(built.length), ...built.map(sectionOf)];
+  const offAtRoot = built
+    .filter((row) => row.kind !== BORROWED)
+    .flatMap((row) => {
+      const entry = offAtRootOf(row);
+      return entry === undefined ? [] : [entry];
+    });
+  const offBlocks = offAtRoot.length === 0 ? [] : [offAtRootTable(offAtRoot)];
+  const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isMessage(value: unknown): boolean {
   return isRecord(value) && typeof value['what'] === 'string' && typeof value['fix'] === 'string';
 }
 
+function isInternal(value: unknown): boolean {
+  return isRecord(value) && typeof value['gate'] === 'string' && typeof value['level'] === 'string';
+}
+
 function isRow(value: unknown): value is RulesPageRow {
   if (!isRecord(value)) return false;
   const texts = ['id', 'kind', 'severity', 'fix', 'status'];
-  const { presets, messages } = value;
+  const { presets, messages, internal } = value;
   return (
     texts.every((key) => typeof value[key] === 'string') &&
     Array.isArray(presets) &&
     presets.every((preset) => typeof preset === 'string') &&
     isRecord(messages) &&
-    Object.values(messages).every(isMessage)
+    Object.values(messages).every(isMessage) &&
+    Array.isArray(internal) &&
+    internal.every(isInternal)
   );
 }
 
@@ -181,7 +265,7 @@ export async function runRulesPage(
     command.file === undefined
       ? path.join(REPOSITORY_ROOT, RULES_PAGE_FILE)
       : path.resolve(command.file);
-  return apply(command.mode, target, page.text);
+  return apply(command.mode, target, alignTables(page.text));
 }
 
 if (process.argv[1] === import.meta.filename) {

@@ -1,10 +1,11 @@
 import type { SourceCode } from '@oxlint/plugins';
 import { emittedName } from '../../kit/emitted-names.ts';
-import { asNode, childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, childNodes, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { airlockCall } from '../../kit/airlock-text.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
+import { childOf } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
@@ -13,13 +14,10 @@ interface Edit {
   readonly text: string;
 }
 
-/** Why a callback cannot be converted. */
 export type CallbackProblem = 'resume' | 'finalizer';
 
-/** Result of converting an `Effect.callback` call: the replacement text, or the reason it stays. */
 export type CallbackResult = { readonly text: string } | { readonly problem: CallbackProblem };
 
-/** Default parameter name of the abort signal. */
 const SIGNAL_NAME = 'signal';
 
 const FUNCTIONS: ReadonlySet<string> = new Set([
@@ -59,7 +57,6 @@ function effectMember(
   return resolveEffectMember(asNode(callee), bindings);
 }
 
-/** Return statements with a value that belong to the callback itself (nested functions are skipped). */
 function ownValueReturns(body: NodeRecord): readonly NodeRecord[] {
   const found: NodeRecord[] = [];
   const walk = (node: NodeRecord): void => {
@@ -73,7 +70,6 @@ function ownValueReturns(body: NodeRecord): readonly NodeRecord[] {
   return found;
 }
 
-/** Collected facts about the `resume` uses of a callback body. */
 interface ResumeScan {
   readonly edits: Edit[];
   readonly tags: string[];
@@ -81,27 +77,24 @@ interface ResumeScan {
   valid: boolean;
 }
 
-/** The `resume(<inner>)` call that `reference` is the callee of, with its sole argument. */
 function resumeCall(reference: NodeRecord): { call: NodeRecord; inner: NodeRecord } | undefined {
   const call = parentOf(reference);
-  const args = call?.['arguments'] as readonly NodeRecord[] | undefined;
-  const inner = args?.[0];
-  if (call === undefined || call['callee'] !== reference || args?.length !== 1) return undefined;
+  const args = nodesOf(call?.['arguments']);
+  const inner = args[0];
+  if (call?.['callee'] !== reference || args.length !== 1) return undefined;
   return inner === undefined ? undefined : { call, inner };
 }
 
-/** Member and value of an `Effect.<member>(value?)` call; undefined for other calls and for several arguments. */
 function effectOutcome(
   inner: NodeRecord,
   bindings: Bindings,
 ): { member: string; value: NodeRecord | undefined } | undefined {
   const used = effectMember(inner, bindings);
-  const values = inner['arguments'] as readonly NodeRecord[] | undefined;
-  if (used?.module !== 'Effect' || values === undefined || values.length > 1) return undefined;
+  const values = nodesOf(inner['arguments']);
+  if (used?.module !== 'Effect' || values.length > 1) return undefined;
   return { member: used.member, value: values[0] };
 }
 
-/** Records `reject(<new C(..)>)` for a `resume(Effect.fail(new C(..)))`; invalid when the class has no plain name. */
 function failResume(
   call: NodeRecord,
   value: NodeRecord,
@@ -118,7 +111,6 @@ function failResume(
   scan.edits.push({ range: rangeOf(call), text: `reject(${valueText})` });
 }
 
-/** Edit for the outcome of one `resume(..)` call; anything but succeed, die or fail of a class makes the scan invalid. */
 function outcomeEdit(
   call: NodeRecord,
   outcome: { member: string; value: NodeRecord | undefined },
@@ -136,7 +128,6 @@ function outcomeEdit(
   } else scan.valid = false;
 }
 
-/** Edit for one `resume(Effect.succeed(x))`, `resume(Effect.fail(e))` or `resume(Effect.die(d))` call. */
 function resumeEdit(
   reference: NodeRecord,
   source: SourceCode,
@@ -171,7 +162,6 @@ function applyEdits(text: string, from: number, to: number, edits: readonly Edit
   return converted + text.slice(position, to);
 }
 
-/** The parts of a sync callback function with a `resume` parameter, or undefined for any other shape. */
 interface Callback {
   readonly params: readonly NodeRecord[];
   readonly resume: string;
@@ -186,7 +176,7 @@ function parseCallback(fn: NodeRecord): Callback | undefined {
   ) {
     return undefined;
   }
-  const params = fn['params'] as readonly NodeRecord[];
+  const params = nodesOf(fn['params']);
   const resume = nameOf(params[0]);
   const body = fn['body'];
   if (resume === undefined || !isRecord(body) || params.length > 2) return undefined;
@@ -194,18 +184,18 @@ function parseCallback(fn: NodeRecord): Callback | undefined {
   return { params, resume, body };
 }
 
-/** Edit that turns a returned `Effect.sync(f)` finalizer into an abort listener; undefined for other returns. */
 function finalizerEdit(
   statement: NodeRecord,
   signalName: string,
   sourceCode: SourceCode,
   bindings: Bindings,
 ): Edit | undefined {
-  const returned = statement['argument'] as NodeRecord;
+  const returned = childOf(statement, 'argument');
+  if (returned === undefined) return undefined;
   const used = effectMember(returned, bindings);
-  const args = returned['arguments'] as readonly NodeRecord[] | undefined;
-  const finalizer = args?.[0];
-  if (used?.module !== 'Effect' || used.member !== 'sync' || args?.length !== 1) return undefined;
+  const args = nodesOf(returned['arguments']);
+  const finalizer = args[0];
+  if (used?.module !== 'Effect' || used.member !== 'sync' || args.length !== 1) return undefined;
   if (finalizer === undefined) return undefined;
   return {
     range: rangeOf(statement),
@@ -213,7 +203,6 @@ function finalizerEdit(
   };
 }
 
-/** Edits for every returned finalizer of the callback body; undefined when one is not `Effect.sync(f)`. */
 function finalizerEdits(
   body: NodeRecord,
   signalName: string,
@@ -229,7 +218,6 @@ function finalizerEdits(
   return edits;
 }
 
-/** Collects the edits of every use of the `resume` parameter below `node`. */
 function scanResumes(
   node: NodeRecord,
   resume: string,
@@ -244,13 +232,11 @@ function scanResumes(
   for (const child of childNodes(node)) scanResumes(child, resume, sourceCode, bindings, scan);
 }
 
-/** Value and failure type arguments of `Effect.callback<A, E>(..)`. */
 function callbackTypes(call: NodeRecord): readonly NodeRecord[] {
   const typeArgs = call['typeArguments'] ?? call['typeParameters'];
-  return isRecord(typeArgs) ? (typeArgs['params'] as readonly NodeRecord[]) : [];
+  return isRecord(typeArgs) ? nodesOf(typeArgs['params']) : [];
 }
 
-/** The airlock call text for a callback whose uses were all converted. */
 function airlockText(
   call: NodeRecord,
   callback: Callback,
@@ -275,11 +261,6 @@ function airlockText(
   );
 }
 
-/**
- * Replacement of an `Effect.callback(fn)` call by an inline airlock around a Promise executor, or the problem
- * that keeps it unchanged: a `resume` use that is not a literal succeed, fail (of `new Class(...)`) or die, or a
- * returned finalizer that is not `Effect.sync(f)`.
- */
 export function callbackReplacement(
   call: NodeRecord,
   fn: NodeRecord,

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { isRecord } from '../../src/kit/ast.ts';
 import { EMPTY_UNIVERSE } from '../../src/rules/migrate-tagged-error/switch-default.ts';
+import { noSuspiciousDurationRule } from '../../src/rules/no-suspicious-duration.ts';
 import { GENERATED_BY_NAME, KNOWN_BY_NAME } from '../../src/rules/migrate-imports/support.ts';
 import { migrateGenRule } from '../../src/rules/migrate-gen.ts';
 import { NO_PLAIN_DEPS } from '../../src/rules/migrate-services/layers.ts';
@@ -14,6 +15,7 @@ import {
 import { FIX_ARITY } from '../../src/rules/no-platform-duplicate/pairs.ts';
 import { SNIFFED_MEMBERS } from '../../src/rules/no-runtime-sniffing.ts';
 import { runRuleCases } from '../harness.ts';
+import { lintWith } from '../support/parse.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
 
@@ -21,33 +23,6 @@ const SRC_ROOT = path.resolve(import.meta.dirname, '../../src');
 const KIT_FOLDER = 'kit';
 const RULES_FOLDER = 'rules';
 const LOAD_TIMEOUT_MS = 60_000;
-const DEFERRED_RULE_FILES: ReadonlySet<string> = new Set([
-  'no-ambient-clock.ts',
-  'no-ambient-deps.ts',
-  'no-duration-string.ts',
-  'no-effect-data-shape.ts',
-  'no-effect-import.ts',
-  'no-handle-in-op-body.ts',
-  'no-instanceof-failure.ts',
-  'no-instant-network-retry.ts',
-  'no-leaked-secret.ts',
-  'no-leaky-failure-body.ts',
-  'no-magic-option-values.ts',
-  'no-manual-release.ts',
-  'no-nested-run.ts',
-  'no-nonexhaustive-switch.ts',
-  'no-platform-duplicate.ts',
-  'no-shared-op-state.ts',
-  'no-suspicious-duration.ts',
-  'no-throw-in-op.ts',
-  'no-throwing-parse.ts',
-  'no-unbounded-repeat.ts',
-  'no-underscore-tag.ts',
-  'no-unsafe-transient.ts',
-  'no-use-in-stream-callback.ts',
-  'no-weakmap-side-table.ts',
-  'require-abandon-after.ts',
-]);
 const TABLE_NAME = /^[A-Z][A-Z0-9_]*$/;
 const PROBE: unique symbol = Symbol('probe');
 
@@ -104,7 +79,6 @@ describe('the tables the rules export are frozen', () => {
     const seen = new Set<unknown>();
     const found: Table[] = [];
     for (const file of tsFilesUnder(RULES_FOLDER)) {
-      if (DEFERRED_RULE_FILES.has(path.relative(path.join(SRC_ROOT, RULES_FOLDER), file))) continue;
       const relative = path.relative(SRC_ROOT, file);
       for (const [name, value] of await exportsOf(file)) {
         if (TABLE_NAME.test(name)) collect(`${relative}#${name}`, value, stops, seen, found);
@@ -143,6 +117,38 @@ describe('the tables the rules export are frozen', () => {
     expect(NO_PLAIN_DEPS.size).toBe(0);
     expect(EMPTY_UNIVERSE.tags.size).toBe(0);
     expect(EMPTY_UNIVERSE.aliases.size).toBe(0);
+  });
+});
+
+const HEAD = [
+  "import { timeout } from '@better-effect/core';",
+  'declare const load: unknown;',
+].join('\n');
+const MARKED = 'timeout(load, 5 /* ms */)';
+const UNMARKED = 'timeout(load, 7)';
+const MIXED = [MARKED, UNMARKED, 'timeout(load, 9 /* ms */)', 'timeout(load, 11)'];
+const MARKED_ONLY = [MARKED];
+const UNMARKED_ONLY = [UNMARKED, UNMARKED];
+const CODE_LINE = (...calls: readonly string[]): string =>
+  `const results = [ ${calls.join(', ')}];`;
+
+const reportsOf = (code: string): readonly number[] =>
+  lintWith(noSuspiciousDurationRule, `${HEAD}\n${code}`).map((message) => message.column);
+
+const durationReportsAt = (...calls: readonly string[]): readonly number[] =>
+  reportsOf(CODE_LINE(...calls));
+
+describe('no-suspicious-duration keeps no state between calls', () => {
+  it('[MR-06] [regression] only the numbers without a unit comment are reported', () => {
+    expect(durationReportsAt(...MARKED_ONLY)).toEqual([]);
+    expect(durationReportsAt(...MIXED)).toEqual([60, 105]);
+    expect(durationReportsAt(...UNMARKED_ONLY)).toEqual([33, 51]);
+  });
+
+  it('[MR-06] [regression] three files linted one after another give what each gives alone', () => {
+    expect(durationReportsAt(...MARKED_ONLY)).toEqual([]);
+    expect(durationReportsAt(...MIXED)).toEqual([60, 105]);
+    expect(durationReportsAt(...UNMARKED_ONLY)).toEqual([33, 51]);
   });
 });
 

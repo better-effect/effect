@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { importRewriteEdits, nameUseOf } from '../../kit/import-kind.ts';
@@ -10,13 +10,11 @@ import { declarationText, readServiceClass } from './service-class.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** A service class of this file that the rule turns into an interface plus factory constants. */
 interface OwnClass {
   readonly members: ReadonlySet<string>;
   readonly range: readonly [number, number];
 }
 
-/** One text replacement the static-member pass wants to report. */
 export interface StaticFix {
   readonly node: NodeRecord;
   readonly messageId: 'autoStaticLayerUse' | 'autoServiceImport';
@@ -24,15 +22,12 @@ export interface StaticFix {
   readonly text: string;
 }
 
-/** What the importer scan told the rule about this file (options `staticLayerImports` and `serviceImports`). */
 export interface StaticHints {
-  /** `"<local>.<member>"` to the service class name, parsed from `"<local>.<member>:<Class>"`. */
   readonly statics: ReadonlyMap<string, string>;
-  /** Local names of imported service classes. */
+
   readonly services: ReadonlySet<string>;
 }
 
-/** Parses the two hint lists; entries of another shape are ignored. */
 export function staticHintsOf(
   staticLayerImports: readonly string[],
   serviceImports: readonly string[],
@@ -52,7 +47,6 @@ function classOf(statement: NodeRecord): NodeRecord | undefined {
   return inner['type'] === 'ClassDeclaration' ? inner : undefined;
 }
 
-/** The rewrite description of `record` when its static layers become factory constants, else undefined. */
 function ownClassOf(
   sourceCode: SourceCode,
   record: NodeRecord,
@@ -69,19 +63,18 @@ function ownClassOf(
   ) {
     return undefined;
   }
-  const members = (isRecord(record['body']) ? record['body']['body'] : []) as readonly NodeRecord[];
+  const members = nodesOf(isRecord(record['body']) ? record['body']['body'] : []);
   const names = staticLayerNames(sourceCode, name, members, bindings);
   return names === undefined ? undefined : { members: new Set(names), range: rangeOf(record) };
 }
 
-/** Service classes of the file whose static layers become factory constants (same conditions as the class rewrite). */
 function ownClasses(
   sourceCode: SourceCode,
   program: NodeRecord,
   bindings: Bindings,
 ): ReadonlyMap<string, OwnClass> {
   const found = new Map<string, OwnClass>();
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     const record = classOf(statement);
     const name = record === undefined ? undefined : identifierName(record['id']);
     if (record === undefined || name === undefined) continue;
@@ -91,19 +84,17 @@ function ownClasses(
   return found;
 }
 
-/** A named import specifier, value or inline `type` (a first pass may have written `type` before the uses were rewritten). */
 interface ImportedName {
   readonly declaration: NodeRecord;
   readonly specifier: NodeRecord;
 }
 
-/** Records the specifiers of an import declaration as value imports or as declared names. */
 function recordImports(
   inner: NodeRecord,
   imported: Map<string, ImportedName>,
   declared: Set<string>,
 ): void {
-  for (const specifier of inner['specifiers'] as readonly NodeRecord[]) {
+  for (const specifier of nodesOf(inner['specifiers'])) {
     const local = identifierName(specifier['local']);
     if (local === undefined) continue;
     if (inner['importKind'] === 'type' || specifier['type'] !== 'ImportSpecifier') {
@@ -114,23 +105,19 @@ function recordImports(
   }
 }
 
-/** Names a non-import top-level statement declares. */
 function declaredNames(inner: NodeRecord): readonly (string | undefined)[] {
   return inner['type'] === 'VariableDeclaration'
-    ? (inner['declarations'] as readonly NodeRecord[]).map((declarator) =>
-        identifierName(declarator['id']),
-      )
+    ? nodesOf(inner['declarations']).map((declarator) => identifierName(declarator['id']))
     : [identifierName(inner['id'])];
 }
 
-/** Value import specifiers by local name, and every other name the file declares at top level. */
 function topLevelNames(program: NodeRecord): {
   readonly imported: ReadonlyMap<string, ImportedName>;
   readonly declared: ReadonlySet<string>;
 } {
   const imported = new Map<string, ImportedName>();
   const declared = new Set<string>();
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     const inner = isRecord(statement['declaration']) ? statement['declaration'] : statement;
     if (inner['type'] === 'ImportDeclaration') {
       recordImports(inner, imported, declared);
@@ -155,17 +142,15 @@ function isMemberUse(node: NodeRecord): MemberUse | undefined {
   return local === undefined || member === undefined ? undefined : { local, member };
 }
 
-/** What the use scan reads and records while it rewrites static layer uses. */
 interface StaticScope {
   readonly own: ReadonlyMap<string, OwnClass>;
   readonly imported: ReadonlyMap<string, ImportedName>;
   readonly declared: ReadonlySet<string>;
   readonly hints: StaticHints;
-  /** Constants to add to each import declaration. */
+
   readonly added: Map<NodeRecord, Set<string>>;
 }
 
-/** Constant standing for a use of a static layer of a class declared in this file, outside the class itself. */
 function ownUseText(mine: OwnClass, use: MemberUse, node: NodeRecord): string | undefined {
   const [from, to] = rangeOf(node);
   const inside = from >= mine.range[0] && to <= mine.range[1];
@@ -174,7 +159,6 @@ function ownUseText(mine: OwnClass, use: MemberUse, node: NodeRecord): string | 
     : undefined;
 }
 
-/** Constant standing for a use of a static layer of a listed imported class; records the import to extend. */
 function importedUseText(scope: StaticScope, use: MemberUse): string | undefined {
   const className = scope.hints.statics.get(`${use.local}.${use.member}`);
   const source = scope.imported.get(use.local);
@@ -193,7 +177,6 @@ function importedUseText(scope: StaticScope, use: MemberUse): string | undefined
   return constant;
 }
 
-/** Import declarations that may need a fix: those getting constants, and those of a listed service class. */
 function importTargets(scope: StaticScope): ReadonlySet<NodeRecord> {
   const declarations = new Set<NodeRecord>(scope.added.keys());
   for (const name of scope.hints.services) {
@@ -203,7 +186,6 @@ function importTargets(scope: StaticScope): ReadonlySet<NodeRecord> {
   return declarations;
 }
 
-/** Whether `node` names a free variable read: neither a property label nor a type name. */
 function isFreeRead(node: NodeRecord): boolean {
   const parent = parentOf(node);
   if (parent === undefined) return false;
@@ -213,11 +195,6 @@ function isFreeRead(node: NodeRecord): boolean {
   return parent['type'] !== 'TSTypeReference' && parent['type'] !== 'ImportSpecifier';
 }
 
-/**
- * Constants a use already reads without an import: an earlier pass rewrote `X.alb` to `xAlb`, but its import edit lost to
- * a larger edit of another rule over the same import block (the use edit did not overlap and was applied). The listed
- * static of an imported class still names the constant, so the import gets it now.
- */
 function orphanConstants(scope: StaticScope, all: readonly NodeRecord[]): void {
   for (const [key, className] of scope.hints.statics) {
     const [local = '', member = ''] = key.split('.');
@@ -237,13 +214,6 @@ function orphanConstants(scope: StaticScope, all: readonly NodeRecord[]): void {
   }
 }
 
-/**
- * The fixes of the static members of service classes (T-1310): a use of a static layer (`X.alb`) becomes the factory
- * constant the class rewrite exports (`xAlb`) when the class is in this file or listed by `staticLayerImports`; the import
- * of such a class gets the constant added, and every import of a listed service class that no value use is left for becomes
- * a type import, or goes when nothing names the class any more (T-1390). Uses inside the class itself are left to the
- * class rewrite.
- */
 export function staticFixes(
   sourceCode: SourceCode,
   program: NodeRecord,
@@ -286,12 +256,6 @@ export function staticFixes(
   return fixes;
 }
 
-/**
- * Fate of a listed service specifier once the static uses this fix rewrites are gone; undefined keeps it. A class
- * named only by those uses becomes a type import first and goes in the next pass, when no mention is left: the use
- * edit may lose to a larger edit of another rule in this pass, and the next pass can only rewrite a use whose class is
- * still imported.
- */
 function serviceFate(
   all: readonly NodeRecord[],
   declaration: NodeRecord,
@@ -306,10 +270,6 @@ function serviceFate(
   return left === 'type' || mentioned ? 'type' : 'drop';
 }
 
-/**
- * Fates of the listed service imports of `declaration`: a type import when only type positions name the class, no
- * import when nothing names it any more (T-1390: a kept `type X` with no use fails `no-unused-vars`).
- */
 function serviceFates(
   declaration: NodeRecord,
   all: readonly NodeRecord[],
@@ -317,7 +277,7 @@ function serviceFates(
   hints: StaticHints,
 ): ReadonlyMap<NodeRecord, SpecifierFate> {
   const fates = new Map<NodeRecord, SpecifierFate>();
-  for (const specifier of declaration['specifiers'] as readonly NodeRecord[]) {
+  for (const specifier of nodesOf(declaration['specifiers'])) {
     const local = identifierName(specifier['local']);
     if (local === undefined || !hints.services.has(local)) continue;
     if (specifier['type'] !== 'ImportSpecifier') continue;

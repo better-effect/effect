@@ -1,3 +1,5 @@
+import { causeOf } from '@better-effect/core';
+import type { RunContext } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -68,7 +70,6 @@ export interface UpgradeOptions {
   readonly depsFrom?: string;
   readonly install: boolean;
   readonly bench: boolean;
-  readonly gate: boolean;
   readonly reportDir: string;
   readonly timeout: TimeoutSemantics;
   readonly airlockTransient?: AirlockTransientSemantics;
@@ -109,10 +110,14 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode> {
-  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages });
+export async function upgrade(
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Promise<ExitCode> {
+  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
   const finished = await attempt(async () => runPipeline(run));
-  const code = finished.ok ? finished.value : await failRun(run, finished.error);
+  const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
   if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
   return code;
 }

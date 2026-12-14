@@ -1,9 +1,9 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { valueOrThrow } from './airlocks/unwrap-edge.ts';
-import { guardedRun } from './airlocks/vocabulary-io.ts';
+import { panic } from '@better-effect/core';
+import { gitSync } from './airlocks/git.ts';
+import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';
 import {
@@ -56,17 +56,17 @@ export { parseAllow, parseVocabulary } from './vocabulary-parse.ts';
 export { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
 export { checkG4, renderTable } from './vocabulary-table.ts';
 
-const LLMS_FILE: RegExp = /(^|\/)llms[^/]*\.txt$/u;
-const DOC_FILE: RegExp = /^docs\/.*\.md$/u;
+const LLMS_FILE = /(^|\/)llms[^/]*\.txt$/u;
+const DOC_FILE = /^docs\/.*\.md$/u;
 
 function trackedDocuments(root: string): readonly string[] {
-  const listed = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' });
-  if (listed.status !== 0) {
+  const listed = gitSync(root, ['ls-files', '-z']);
+  if (listed.kind !== 'ok') {
     return fail(
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     );
   }
-  return listed.stdout
+  return listed.value
     .split('\0')
     .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
     .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));
@@ -105,11 +105,11 @@ function reportAllow(
   findings: readonly Finding[],
   today: string,
 ): void {
-  allow.forEach((entry, index) => {
+  for (const [index, entry] of allow.entries()) {
     const at = String(index);
     if (!isLive(entry, today)) {
       console.error(`vocabulary allow entry ${at} expired on ${entry.expires}`);
-      return;
+      continue;
     }
     console.error(
       `warning: vocabulary allow entry ${at} (${entry.path}) tolerates ${entry.names.join(', ')} until ${entry.expires}: ${entry.reason}`,
@@ -118,7 +118,7 @@ function reportAllow(
       const used = findings.some((found) => found.file === entry.path && found.name === name);
       if (!used) console.log(`notice: allow entry ${at} name ${name} matched nothing`);
     }
-  });
+  }
 }
 
 function checkTable(root: string, table: string): boolean {
@@ -195,12 +195,13 @@ export async function main(
     console.error(`unknown option: ${unknown.join(' ')}`);
     return Promise.resolve(2);
   }
-  const done = guardedRun(() => execute(args, cwd, today));
+  const done = checkVocabulary(() => execute(args, cwd, today));
   if (done.kind === 'failure') {
     console.error(done.error.message);
     return Promise.resolve(2);
   }
-  return Promise.resolve(valueOrThrow(done));
+  if (done.kind === 'defect') return panic(done.defect);
+  return Promise.resolve(done.value);
 }
 
 if (argv[1] === import.meta.filename) {

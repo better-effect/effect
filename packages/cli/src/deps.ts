@@ -1,12 +1,14 @@
 import { join, posix, relative, sep } from 'node:path';
 import { NamedError, panic } from '@better-effect/core';
 import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
+import { isEffectPackage } from './check/package-json.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
-import { isRecord, isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
+import { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 import type { Ports } from './ports.ts';
 import { isNote, planScript, TOOLING_BINARIES } from './tooling-cleanup.ts';
 import type { ScriptEdit } from './tooling-cleanup.ts';
 import type { DependencyChange, ProjectInfo, ToolingChange } from './types.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
 export type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
@@ -53,8 +55,6 @@ function entriesOf(
   );
 }
 
-const isEffectName = (name: string): boolean => name === 'effect' || name.startsWith('@effect/');
-
 function packageOf(specifier: string): string | undefined {
   if (!specifier.startsWith(SCOPE_PREFIX)) return undefined;
   const name = specifier.slice(SCOPE_PREFIX.length).split('/')[0];
@@ -73,8 +73,7 @@ function tarballSpec(
     .filter((file) => file.startsWith(prefix) && /^\d.*\.tgz$/.test(file.slice(prefix.length)))
     .toSorted();
   const exact = version === undefined ? undefined : `${prefix}${version}.tgz`;
-  const file =
-    candidates.find((candidate) => candidate === exact) ?? candidates[candidates.length - 1];
+  const file = candidates.find((candidate) => candidate === exact) ?? candidates.at(-1);
   if (file === undefined) {
     return panic(
       new MissingTarballError({
@@ -95,7 +94,7 @@ function planRemovals(
   const fields: readonly DependencyField[] = [...TOP_LEVEL_FIELDS, 'pnpm.overrides'];
   for (const field of fields) {
     for (const [name, spec] of entriesOf(project.packageJson, field)) {
-      if (!isEffectName(name)) continue;
+      if (!isEffectPackage(name)) continue;
       if (stillImported.has(name)) kept.add(name);
       else changes.push({ name, field, action: 'removed', spec });
     }

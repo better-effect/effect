@@ -1,23 +1,22 @@
-import { isRecord } from '../../kit/ast.ts';
+import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { effectMemberOf, isMember } from '../../kit/call-shapes.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { hoistsFromGenerator } from '../migrate-cache/hoist.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** True for a call of `Cache.make` / `Cache.makeWith` (any local name of the `effect` import). */
 function isConstruction(node: unknown, bindings: Bindings): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   const used = effectMemberOf(node['callee'], bindings);
   return isMember(used, 'Cache', 'make') || isMember(used, 'Cache', 'makeWith');
 }
 
-/** True for a construction or `Effect.map(<construction>, f)`: the operands migrate-cache turns into a memo it can hoist. */
 function isMemoOperand(node: unknown, bindings: Bindings): boolean {
   if (!isRecord(node) || node['type'] !== 'CallExpression') return false;
   if (isConstruction(node, bindings)) return true;
-  const args = node['arguments'] as readonly unknown[];
+  const args = listOf(node['arguments']);
   return (
     isMember(effectMemberOf(node['callee'], bindings), 'Effect', 'map') &&
     args.length === 2 &&
@@ -25,18 +24,14 @@ function isMemoOperand(node: unknown, bindings: Bindings): boolean {
   );
 }
 
-/** The declarator of a `const` declaration with exactly one declarator; undefined for anything else. */
 function soleConst(statement: NodeRecord): NodeRecord | undefined {
-  const declarations = statement['declarations'];
-  return statement['type'] === 'VariableDeclaration' &&
-    statement['kind'] === 'const' &&
-    Array.isArray(declarations) &&
-    declarations.length === 1
-    ? (declarations[0] as NodeRecord)
-    : undefined;
+  if (statement['type'] !== 'VariableDeclaration' || statement['kind'] !== 'const') {
+    return undefined;
+  }
+  const declarations = nodesOf(statement['declarations']);
+  return declarations.length === 1 ? declarations[0] : undefined;
 }
 
-/** `[name, yield, operand]` of `const name = yield* <operand>` alone in its declaration; undefined otherwise. */
 function yieldedConst(
   statement: NodeRecord,
 ): readonly [string, NodeRecord, NodeRecord] | undefined {
@@ -50,14 +45,9 @@ function yieldedConst(
     : undefined;
 }
 
-/**
- * Locals of the generator body that migrate-cache moves to module level after this rule (T-1317, T-1399):
- * `const name = yield* Cache.make(...)` or `yield* Effect.map(Cache.make(...), f)` as a statement of the body, when
- * the hoist will take it. Such a name is in scope at the op spec, so a spec entry may name it (T-1395).
- */
 export function hoistedMemos(body: NodeRecord, bindings: Bindings): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const statement of body['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(body['body'])) {
     const found = yieldedConst(statement);
     if (found === undefined) continue;
     const [name, wrapper, operand] = found;

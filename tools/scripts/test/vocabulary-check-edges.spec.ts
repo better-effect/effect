@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { settleSync } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { readJson } from '../airlocks/vocabulary-io.ts';
+import { parseJsonSync } from '../airlocks/script-io.ts';
 import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 import { useConsoleCapture } from './support/console.ts';
 import { useIsolatedGit } from './support/git-environment.ts';
@@ -30,6 +31,10 @@ function vocabularyText(entry: Readonly<Record<string, unknown>> = {}): string {
     decisions: { 'DL-170': 'decision DL-170' },
     entries: [{ ...ENTRY, ...entry }],
   });
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
 }
 
 function writeUnder(root: string, relative: string, content: string): void {
@@ -70,8 +75,17 @@ describe('vocabulary check edges', () => {
     writeUnder(root, VOCABULARY, NOT_JSON);
     expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toHaveLength(1);
-    expect(output.errors[0]).toMatch(/^tools\/scripts\/vocabulary\.json is not valid JSON: .+/u);
+    expect(output.errors[0]).toBe(`${VOCABULARY} is not valid JSON`);
     expect(output.logs).toStrictEqual([]);
+  });
+
+  it('[ACL-50] [regression] a vocabulary error from the parse ends the run with exit 2 and its message (invalid)', async () => {
+    writeUnder(root, VOCABULARY, vocabularyText({ bannedPattern: NOT_PATTERN }));
+    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(output.errors).toHaveLength(1);
+    expect(output.errors[0]).toMatch(
+      /^entry 0: "bannedPattern" is not a valid regular expression/u,
+    );
   });
 
   it('[V-36] [regression] a bannedPattern that is not a regular expression is rejected with the pattern message (invalid)', async () => {
@@ -90,9 +104,10 @@ describe('vocabulary check edges', () => {
 
   it('[V-37] [regression] parseVocabulary throws a VocabularyError, an Error named VocabularyError, synchronously (exceptional)', () => {
     expect(() => parseVocabulary(NOT_JSON)).toThrow(VocabularyError);
-    expect(() => parseVocabulary(NOT_JSON)).toThrow(
-      expect.objectContaining({ name: 'VocabularyError' }),
-    );
+    const settled = settleSync(() => parseVocabulary(NOT_JSON));
+    expect(
+      settled.kind === 'defect' && settled.defect instanceof Error ? settled.defect.name : '',
+    ).toBe('VocabularyError');
     expect(() => parseVocabulary(NOT_JSON)).toThrow(/is not valid JSON/u);
     expect(VocabularyError.prototype).toBeInstanceOf(Error);
   });
@@ -113,10 +128,17 @@ describe('vocabulary check edges', () => {
   });
 
   it('[V-40] tools:test and tools:vocabulary build core before they run (valid)', () => {
-    const read = readJson(readFileSync(PROJECT_FILE, 'utf8'));
+    const read = parseJsonSync(readFileSync(PROJECT_FILE, 'utf8'), 'project.json');
     expect(read.kind).toBe('ok');
-    const project = read.kind === 'ok' ? read.value : undefined;
-    expect(project).toHaveProperty('targets.test.dependsOn', CORE_BUILD);
-    expect(project).toHaveProperty('targets.vocabulary.dependsOn', CORE_BUILD);
+    const project: Readonly<Record<string, unknown>> =
+      read.kind === 'ok' && isRecord(read.value) ? read.value : {};
+    const targets: Readonly<Record<string, unknown>> = isRecord(project['targets'])
+      ? project['targets']
+      : {};
+    const groups = Object.keys(targets).filter((name) => name.startsWith('test-'));
+    expect(groups.length).toBeGreaterThan(0);
+    for (const name of [...groups, 'vocabulary']) {
+      expect(targets[name]).toHaveProperty('dependsOn', CORE_BUILD);
+    }
   });
 });

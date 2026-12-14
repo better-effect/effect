@@ -12,7 +12,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { TreeError } from '../export-drift-error.ts';
 import { main } from '../export-drift-report.ts';
+import { readPinnedTree } from '../export-drift-tree.ts';
 import { useConsoleCapture } from './support/console.ts';
 import { isolateGit, restoreEnvironment } from './support/export-drift-environment.ts';
 
@@ -192,6 +194,19 @@ describe('export-drift', () => {
     expectToolError(result, made.pin, head, fetchCommand(made.checkout, made.pin));
   });
 
+  it('[ACL-52] a checkout that is not the pinned tree gives a TreeError failure, not a throw', () => {
+    const made = fixture(SMALL, SMALL_TABLES);
+    const head = commit(made.checkout, { 'packages/fix/src/Gamma.ts': 'export const g = 1;\n' });
+    const moved = readPinnedTree(made.checkout, made.pin);
+    expect(moved.kind).toBe('failure');
+    const error = moved.kind === 'failure' ? moved.error : undefined;
+    expect(error).toBeInstanceOf(TreeError);
+    expect(error?.message).toContain(head);
+    expect(error?.checkout).toBe(true);
+    const absent = readPinnedTree(path.join(folder, 'absent'), made.pin);
+    expect(absent.kind === 'failure' ? absent.error.checkout : undefined).toBe(true);
+  });
+
   it('[ED-11] a root without the bundles folder is refused', async () => {
     const made = fixture(SMALL, SMALL_TABLES);
     const bare = path.join(folder, 'bare');
@@ -212,9 +227,10 @@ describe('export-drift', () => {
     );
     expect(workflows.length).toBeGreaterThan(0);
     for (const file of [...workflows, 'package.json', 'tools/project.json']) {
+      const text = readFileSync(path.join(REPO_ROOT, file), 'utf8');
       expect({
         file,
-        named: readFileSync(path.join(REPO_ROOT, file), 'utf8').includes('export-drift'),
+        named: text.includes('export-drift.ts') || text.includes('export-drift-report.ts'),
       }).toStrictEqual({ file, named: false });
     }
   });

@@ -10,6 +10,7 @@ import {
   plugin,
   presets,
 } from '../src/presets.ts';
+import type { FlatConfigEntry, PresetRules } from '../src/presets.ts';
 import { PRESET_NAMES } from './support/preset-rows.ts';
 
 const RULES_LABEL = 'plugin.rules';
@@ -17,6 +18,9 @@ const RULES_LABEL = 'plugin.rules';
 const PLUGINS_KEY = 'plugins';
 
 const OBJECT_NAME = 'extra';
+
+const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
+const configMap: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
@@ -32,31 +36,33 @@ function frozenProblems(value: unknown, label: string): readonly string[] {
   ];
 }
 
-function addProperty(target: object): void {
+function addProperty(target: unknown): void {
   Object.defineProperty(target, OBJECT_NAME, { value: 1 });
 }
 
 describe('presets are deeply frozen at construction', () => {
   it('[MS-12] each record of presets is frozen and adding a rule to it throws a TypeError (invalid)', () => {
     for (const name of PRESET_NAMES) {
-      expect(Object.isFrozen(presets[name]), name).toBe(true);
+      expect(Object.isFrozen(presetMap[name]), name).toBe(true);
       expect(() => {
-        addProperty(presets[name]);
+        addProperty(presetMap[name]);
       }, name).toThrow(TypeError);
     }
   });
 
-  it('[MS-12] buildPresets returns four frozen records for the real catalogue (valid)', () => {
+  it('[MS-12] buildPresets returns six frozen records for the real catalogue (valid)', () => {
     const result = buildPresets(CATALOGUE);
     expect(Object.keys(result).toSorted()).toStrictEqual([...PRESET_NAMES].toSorted());
     expect(frozenProblems(result, 'presets')).toStrictEqual([]);
     expect(Object.keys(result.recommended).length).toBeGreaterThan(0);
   });
 
-  it('[MS-12] buildPresets returns four frozen empty records for an empty catalogue (exceptional)', () => {
+  it('[MS-12] buildPresets returns six frozen empty records for an empty catalogue (exceptional)', () => {
     const result = buildPresets([]);
     expect(frozenProblems(result, 'presets')).toStrictEqual([]);
-    for (const name of PRESET_NAMES) expect(Object.keys(result[name]), name).toStrictEqual([]);
+    const resultMap: Readonly<Record<string, PresetRules | undefined>> = result;
+    for (const name of PRESET_NAMES)
+      expect(Object.keys(resultMap[name] ?? {}), name).toStrictEqual([]);
   });
 
   it('[MS-12] buildPresets returns frozen records when no row is shipped in a preset (exceptional)', () => {
@@ -64,7 +70,9 @@ describe('presets are deeply frozen at construction', () => {
     expect(onlyBorrowed.length).toBeGreaterThan(0);
     const result = buildPresets(onlyBorrowed);
     expect(frozenProblems(result, 'presets')).toStrictEqual([]);
-    for (const name of PRESET_NAMES) expect(Object.keys(result[name]), name).toStrictEqual([]);
+    const resultMap: Readonly<Record<string, PresetRules | undefined>> = result;
+    for (const name of PRESET_NAMES)
+      expect(Object.keys(resultMap[name] ?? {}), name).toStrictEqual([]);
   });
 
   it('[MS-12] every config entry, its plugins record, its rules record and each rule entry array are frozen (valid)', () => {
@@ -92,11 +100,11 @@ describe('presets are deeply frozen at construction', () => {
     expect(frozenProblems(OXLINT_PRESET_FILES, 'OXLINT_PRESET_FILES')).toStrictEqual([]);
   });
 
-  it('[MS-12][regression] plugin, plugin.meta, configs and the four arrays under configs are frozen (valid)', () => {
+  it('[MS-12][regression] plugin, plugin.meta, configs and the six arrays under configs are frozen (valid)', () => {
     expect(Object.isFrozen(plugin)).toBe(true);
     expect(Object.isFrozen(plugin.meta)).toBe(true);
     expect(Object.isFrozen(configs)).toBe(true);
-    for (const name of PRESET_NAMES) expect(Object.isFrozen(configs[name]), name).toBe(true);
+    for (const name of PRESET_NAMES) expect(Object.isFrozen(configMap[name]), name).toBe(true);
   });
 
   it('[MS-12][regression] the frozen check does not descend into plugin.rules (exceptional)', () => {

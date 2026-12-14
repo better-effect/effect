@@ -2,11 +2,13 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { err, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
-import { gitDiff, invokeExtractor, readJsonFile } from './airlocks/api-report-io.ts';
+import { invokeExtractor, readDeclarations } from './airlocks/api-report-io.ts';
+import { UNDOCUMENTED_MESSAGE_ID, docOutcome, undocumentedExports } from './api-report-docs.ts';
+import type { UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
 import {
   API_REPORT_FOLDER,
@@ -17,12 +19,15 @@ import {
   WRITE_FLAG,
   WRITE_TARGET,
   field,
+  gitDiff,
   posix,
   projectRootOf,
+  readJsonFile,
   reportPathOf,
 } from './api-report-settings.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
-export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag', 'ae-undocumented'];
+export const QUIET_MESSAGES: readonly string[] = ['ae-missing-release-tag'];
 
 export const REPORTED_MESSAGES: readonly string[] = ['ae-forgotten-export'];
 
@@ -205,16 +210,40 @@ function describeMessage(root: string, message: ExtractorMessage): string {
   return `${where}${message.messageId} ${message.text}`;
 }
 
+function undocumentedOf(message: ExtractorMessage): UndocumentedMessage | undefined {
+  const { sourceFilePath: file, sourceFileLine: line, sourceFileColumn: column } = message;
+  if (file === undefined || line === undefined || column === undefined) return undefined;
+  return { file, line, column, text: message.text };
+}
+
+async function docFailures(
+  subject: Subject,
+  messages: readonly UndocumentedMessage[],
+): Promise<readonly string[]> {
+  const declarations = await readDeclarations(messages.map((message) => message.file));
+  if (declarations.kind === 'failure') return [declarations.error.message];
+  if (declarations.kind !== 'ok') return panic(causeOf(declarations));
+  return docOutcome(
+    subject.project,
+    undocumentedExports(messages, declarations.value, subject.root),
+  );
+}
+
 async function analyse(subject: Subject): Promise<Analysis> {
   const projectRoot = projectRootOf(subject.root, subject.project);
   const tempFolder = path.join(projectRoot, API_REPORT_TEMP_FOLDER);
   const tempReport = path.join(tempFolder, path.basename(subject.reportPath));
   rmSync(tempReport, { force: true });
   const failures: string[] = [];
+  const undocumented: UndocumentedMessage[] = [];
   const invoked = await invokeExtractor(
     () => extractorConfig(subject, tempReport),
     (message) => {
-      if (failsCheck(message)) {
+      const gap =
+        message.messageId === UNDOCUMENTED_MESSAGE_ID ? undocumentedOf(message) : undefined;
+      if (gap !== undefined) {
+        undocumented.push(gap);
+      } else if (failsCheck(message)) {
         failures.push(describeMessage(subject.root, message));
       }
     },
@@ -222,8 +251,9 @@ async function analyse(subject: Subject): Promise<Analysis> {
   if (invoked.kind === 'failure') {
     failures.push(`api-extractor stopped on ${subject.entry}: ${invoked.error.message}`);
   } else if (invoked.kind !== 'ok') {
-    return unreachable(invoked.kind);
+    return panic(causeOf(invoked));
   }
+  failures.push(...(await docFailures(subject, undocumented)));
   return { tempReport, failures };
 }
 
@@ -273,7 +303,7 @@ function compare(subject: Subject, mode: Mode, tempReport: string): ReportResult
   }
   return diff.kind === 'ok'
     ? reportResult(subject, 'changed', { diff: diff.value })
-    : unreachable(diff.kind);
+    : panic(causeOf(diff));
 }
 
 export async function checkApiReport(
@@ -314,11 +344,11 @@ const program = (project: string, mode: Mode, cwd: string): Op<number, ApiReport
   op<{ errors: ApiReportUsageError }>('api-report')(async (ctx) => {
     const checked = await checkApiReport(cwd, project, mode);
     if (checked.kind === 'ok') return print(checked.value, project);
-    return checked.kind === 'failure' ? ctx.fail(checked.error) : unreachable(checked.kind);
+    return checked.kind === 'failure' ? ctx.fail(checked.error) : panic(causeOf(checked));
   });
 
 function firstLine(thrown: unknown): string {
-  const text = thrown instanceof Error ? thrown.message : String(thrown);
+  const text = errorMessage(thrown);
   return text.split(NEWLINE)[0] ?? '';
 }
 
@@ -330,21 +360,13 @@ export async function main(args: readonly string[], cwd: string): Promise<number
   }
   const mode = args.includes(WRITE_FLAG) ? 'write' : 'check';
   const ran = await run(program(project, mode, cwd));
-  switch (ran.kind) {
-    case 'ok':
-      return ran.value;
-    case 'failure':
-      console.error(ran.error.message);
-      return EXIT_USAGE;
-    case 'defect':
-      console.error(firstLine(ran.defect));
-      return EXIT_FAILED;
-    case 'aborted':
-      console.error(firstLine(ran.reason));
-      return EXIT_FAILED;
-    default:
-      return ran satisfies never;
+  if (ran.kind === 'ok') return ran.value;
+  if (ran.kind === 'failure') {
+    console.error(ran.error.message);
+    return EXIT_USAGE;
   }
+  console.error(firstLine(causeOf(ran)));
+  return EXIT_FAILED;
 }
 
 if (argv[1] === import.meta.filename) {

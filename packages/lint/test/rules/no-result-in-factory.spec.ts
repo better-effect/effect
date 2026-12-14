@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
+import { reportAt } from '../support/cases.ts';
 import type { ExpectedReport } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { noResultInFactoryRule } from '../../src/rules/no-result-in-factory.ts';
@@ -127,6 +128,58 @@ const valid: ValidCase[] = [
     ['wire({', '  db: () => err(new Broken()),', '})'],
     ["import { wire } from 'some-di-lib';", "import { err } from '@better-effect/core';", ...DECLS],
   ),
+  valid1('[RF-01] a factory whose ok or err is a local binding is valid', [
+    'wire({',
+    '  a: () => {',
+    '    const ok = makeA',
+    '    return ok()',
+    '  },',
+    '  b: (_, { err }) => err(new Broken()),',
+    '  c: () => {',
+    '    return ok(1)',
+    '    function ok(value: unknown) {',
+    '      return value',
+    '    }',
+    '  },',
+    '})',
+    'function build(ok: (value: number) => number) {',
+    '  return wire({ d: () => ok(1) })',
+    '}',
+  ]),
+  valid1(
+    '[RF-02] a core namespace root shadowed by a parameter hides its ok and err members',
+    [
+      'wire({',
+      '  a: (deps: unknown, core: { err: (value: unknown) => unknown }) => core.err(deps),',
+      '})',
+      'function build(core: { ok: (value: number) => unknown }) {',
+      '  return wire({ b: () => core.ok(1) })',
+      '}',
+    ],
+    [
+      WIRE,
+      "import { ok, err } from '@better-effect/core';",
+      "import * as core from '@better-effect/core';",
+      ...DECLS,
+    ],
+  ),
+  valid1(
+    '[RF-03] a local wire or a shadowed wire namespace root is not judged',
+    [
+      'function build(wire: { (map: unknown): unknown }) {',
+      "  return wire({ a: () => ok(1), b: () => ({ kind: 'ok', value: 1 }) })",
+      '}',
+      'function send(di: { wire: (map: unknown) => unknown }) {',
+      '  return di.wire({ c: () => err(new Broken()) })',
+      '}',
+    ],
+    [
+      WIRE,
+      "import { ok, err } from '@better-effect/core';",
+      "import * as di from '@better-effect/wire';",
+      ...DECLS,
+    ],
+  ),
 ];
 
 const invalid: InvalidCase[] = [
@@ -226,6 +279,54 @@ const invalid: InvalidCase[] = [
     ['wire({', '  store: () => err(new NoStore()),', '})'],
     [[2, 16, 'err(new NoStore())']],
   ),
+  invalid1(
+    '[RF-04] a sibling factory that calls the imported ok is still reported',
+    [
+      'wire({',
+      '  a: () => {',
+      '    const ok = makeA',
+      '    return ok()',
+      '  },',
+      '  b: () => ok(makeB()),',
+      '})',
+    ],
+    [[6, 12, 'ok(makeB())']],
+  ),
+  invalid1(
+    '[RF-05][regression] a local type or interface with the name of the import does not hide it',
+    [
+      'wire({',
+      '  a: () => {',
+      '    type ok = string',
+      "    const label: ok = 'a'",
+      '    return ok(label)',
+      '  },',
+      '  b: () => {',
+      '    interface err { code: number }',
+      '    const value: err = { code: 1 }',
+      '    return err(value)',
+      '  },',
+      '})',
+    ],
+    [
+      [5, 12, 'ok(label)'],
+      [10, 12, 'err(value)'],
+    ],
+  ),
+  {
+    name: '[no-result-in-factory] [RF-06] an op returned by a factory of the imported wire is judged under a local type wire',
+    code: lines(
+      WIRE,
+      "import { op } from '@better-effect/core';",
+      'function build() {',
+      '  type wire = string;',
+      "  const label: wire = 'a';",
+      "  return wire({ a: () => op('a')(async () => label) });",
+      '}',
+    ),
+    errors: [reportAt('opInFactory', 6, 26)],
+    output: null,
+  },
 ];
 
 runRuleCases(NAME, noResultInFactoryRule, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });

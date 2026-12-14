@@ -1,23 +1,13 @@
 import ts from 'typescript';
-import {
-  forEachChildOf,
-  isClassLike,
-  isInterfaceDeclaration,
-  isParameter,
-  isPrivateIdentifier,
-  isPropertyDeclaration,
-  isTypeReferenceNode,
-  nameOfDeclaration,
-} from '../airlocks/ts-nodes.ts';
 import { entryExports, isHidden, relativeFile } from '../lint-api-symbols.ts';
 import type { EntryExport } from '../lint-api-symbols.ts';
 import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
 
 export const SYNC_TWIN_NAMING_RULE = 'sync-twin-naming';
 
-export const SYNC_SUFFIX: RegExp = /.Sync$/;
+export const SYNC_SUFFIX = /.Sync$/;
 
-export const TRY_PREFIX: RegExp = /^try[A-Z0-9]/;
+export const TRY_PREFIX = /^try[A-Z0-9]/;
 
 const SYNC_ENDING = 'Sync';
 const TRY = 'try';
@@ -73,7 +63,7 @@ function declarationOf(symbol: ts.Symbol): ts.Declaration | undefined {
 
 function placeOf(root: string, declaration: ts.Declaration): Pick<PublicCallable, 'file' | 'line'> {
   const source = declaration.getSourceFile();
-  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
   return {
     file: relativeFile(root, source.fileName),
     line: source.getLineAndCharacterOfPosition(start).line + 1,
@@ -100,8 +90,8 @@ function isPublicMember(program: ts.Program, member: ts.Symbol): boolean {
   if (declaration === undefined || isHidden(declaration)) return false;
   const source = declaration.getSourceFile();
   if (program.isSourceFileDefaultLibrary(source)) return false;
-  const name = nameOfDeclaration(declaration);
-  const hashed = name !== undefined && isPrivateIdentifier(name);
+  const name = ts.getNameOfDeclaration(declaration);
+  const hashed = name !== undefined && ts.isPrivateIdentifier(name);
   return !hashed && !source.fileName.includes(DEPENDENCY_SEGMENT);
 }
 
@@ -148,7 +138,7 @@ function symbolOf(checker: ts.TypeChecker, name: ts.EntityName): ts.Symbol | und
 }
 
 function isParameterName(checker: ts.TypeChecker, node: ts.TypeNode): boolean {
-  if (!isTypeReferenceNode(node)) return false;
+  if (!ts.isTypeReferenceNode(node)) return false;
   const flags = symbolOf(checker, node.typeName)?.flags ?? 0;
   return (flags & ts.SymbolFlags.TypeParameter) !== 0;
 }
@@ -156,12 +146,12 @@ function isParameterName(checker: ts.TypeChecker, node: ts.TypeNode): boolean {
 function mentionsParameter(checker: ts.TypeChecker, node: ts.Node): boolean {
   if (node.kind === ts.SyntaxKind.ThisType || ts.isTypeQueryNode(node)) return true;
   if (ts.isTypeNode(node) && isParameterName(checker, node)) return true;
-  return forEachChildOf(node, (child) => mentionsParameter(checker, child) || undefined) === true;
+  return ts.forEachChild(node, (child) => mentionsParameter(checker, child) || undefined) === true;
 }
 
 function parameterCount(symbol: ts.Symbol): number {
   const counts = (symbol.declarations ?? []).map((declaration) =>
-    isClassLike(declaration) || isInterfaceDeclaration(declaration)
+    ts.isClassLike(declaration) || ts.isInterfaceDeclaration(declaration)
       ? (declaration.typeParameters?.length ?? 0)
       : 0,
   );
@@ -182,21 +172,21 @@ function isHandedOn(checker: ts.TypeChecker, node: ts.TypeNode): boolean {
 function passesOn(checker: ts.TypeChecker, node: ts.TypeNode): boolean {
   if (node.kind === ts.SyntaxKind.ThisType || isHandedOn(checker, node)) return true;
   if (ts.isUnionTypeNode(node)) return node.types.every((form) => passesOn(checker, form));
-  if (!isTypeReferenceNode(node) || !takesAll(checker, node)) return false;
+  if (!ts.isTypeReferenceNode(node) || !takesAll(checker, node)) return false;
   return (node.typeArguments ?? []).every((argument) => isHandedOn(checker, argument));
 }
 
 function annotationOf(declaration: ts.Declaration): ts.TypeNode | undefined {
   const annotated =
     ts.isPropertySignature(declaration) ||
-    isPropertyDeclaration(declaration) ||
+    ts.isPropertyDeclaration(declaration) ||
     ts.isGetAccessorDeclaration(declaration) ||
-    isParameter(declaration);
+    ts.isParameter(declaration);
   return annotated ? declaration.type : undefined;
 }
 
 function isOwnMember({ holder, declaration }: Step): boolean {
-  const owner = isParameter(declaration) ? declaration.parent.parent : declaration.parent;
+  const owner = ts.isParameter(declaration) ? declaration.parent.parent : declaration.parent;
   return holder.getSymbol()?.declarations?.some((one) => one === owner) ?? false;
 }
 

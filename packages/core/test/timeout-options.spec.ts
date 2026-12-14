@@ -4,6 +4,7 @@ import { settle } from '../../kernel/src/outcome.ts';
 import { run } from '../../kernel/src/run.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import type { Idempotent } from '../src/idempotent.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
@@ -171,9 +172,12 @@ describe('core/timeout-options', () => {
     '[B-Effect-coreconc01-46] options come last and the deadline is a plain number of milliseconds',
     async () => {
       const clock = manualClock();
-      const { pending } = await started(timeout(abortAware(), 100, { orElse: () => 'fallback' }), {
-        clock,
-      });
+      const { pending } = await started(
+        timeout(abortAware(), 100, { orElse: () => returns('fallback') }),
+        {
+          clock,
+        },
+      );
       await clock.advance(100);
       expect(await pending).toStrictEqual({ kind: 'ok', value: 'fallback' });
       expectNotAssignable<(target: Op<number>, ms: '100ms') => unknown, typeof timeout>();

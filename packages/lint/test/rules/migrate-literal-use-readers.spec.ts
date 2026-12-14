@@ -1,3 +1,4 @@
+import { panic } from '@better-effect/kernel';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase } from '../harness.ts';
 import { report } from '../support/cases.ts';
@@ -5,7 +6,14 @@ import { migrateErrorHandlingRule } from '../../src/rules/migrate-error-handling
 import { migrateLoggingRule } from '../../src/rules/migrate-logging.ts';
 import { migrateRunRule } from '../../src/rules/migrate-run.ts';
 import { migrateTimeRule } from '../../src/rules/migrate-time.ts';
-import { requireUsingRule } from '../../src/rules/require-using.ts';
+import { rules } from '../../src/rules/index.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const USING_RULE_ID = 'no-undisposed-handle';
+const usingRule: YagniRule | undefined = rules[USING_RULE_ID];
+if (usingRule === undefined) {
+  panic(new Error(`${USING_RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -21,8 +29,7 @@ const logging = header("import { Effect, Logger } from 'effect';");
 
 const errorHandling = header("import { Cause, Effect, Exit } from 'effect';");
 
-const EXIT_CHECK =
-  "  if (exit.kind !== 'ok') report(exit.kind === 'aborted' ? exit.reason : exit.kind === 'defect' ? exit.defect : exit.error);";
+const EXIT_CHECK = "  if (exit.kind !== 'ok') report(causeOf(exit));";
 
 const JOB_SPEC = 'ErrorOf<typeof job>';
 
@@ -264,7 +271,7 @@ const runCases: InvalidCase[] = [
     code: "export const main = op('main')(async ({ use: step }) => step(provide(job, { store: () => impl })));",
     filename: 'src/sample.ts',
     errors: [report('autoRunFactoryDeps')],
-    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use: step }) => step(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false })))))));`,
+    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use: step }) => step(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' })))))));`,
   },
   {
     name: '[migrate-run][T-1413] the outer use inside a nested op that renamed its own does not extend the nested spec',
@@ -279,7 +286,7 @@ const runCases: InvalidCase[] = [
     output: lines(
       "export const main = op('main')(async ({ use }) => use(op('inner')(async ({ use: use2 }) => {",
       '  await use2(other);',
-      `  return use(${WRAPPER_SPEC}('sample_L3')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false }))))));`,
+      `  return use(${WRAPPER_SPEC}('sample_L3')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' }))))));`,
       '})));',
     ),
   },
@@ -288,13 +295,13 @@ const runCases: InvalidCase[] = [
     code: "export const main = op('main')(async ({ use }) => use(provide(job, { store: () => impl })));",
     filename: 'src/sample.ts',
     errors: [report('autoRunFactoryDeps')],
-    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use }) => use(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { retryFailedBuild: false })))))));`,
+    output: `export const main = ${WRAPPER_SPEC}('main')(async ({ use }) => use(${WRAPPER_SPEC}('sample_L1')(async ({ use }) => use(provide(job, await use(wire({ store: () => impl }, { onBuildFailure: 'keep' })))))));`,
   },
 ];
 
 const usingCases: InvalidCase[] = [
   {
-    name: '[require-using][T-1413] a resource acquired through an aliased use must be bound with await using',
+    name: '[no-undisposed-handle][T-1413] a resource acquired through an aliased use must be bound with await using',
     code: lines(
       RES,
       'op()(async ({ use: step }) => {',
@@ -310,7 +317,7 @@ const usingCases: InvalidCase[] = [
     ),
   },
   {
-    name: '[require-using][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition',
+    name: '[no-undisposed-handle][T-1413] a resource acquired through the outer use inside a nested op that renamed its own is still an acquisition',
     code: lines(
       RES,
       'op()(async ({ use }) => use(op()(async ({ use: use2 }) => {',
@@ -328,7 +335,7 @@ const usingCases: InvalidCase[] = [
     ),
   },
   {
-    name: '[require-using][T-1413] an unaliased use is unchanged',
+    name: '[no-undisposed-handle][T-1413] an unaliased use is unchanged',
     code: lines(
       RES,
       'op()(async ({ use }) => {',
@@ -355,4 +362,4 @@ runRuleCases(
   both,
 );
 runRuleCases('migrate-run', migrateRunRule, { valid: [], invalid: runCases }, both);
-runRuleCases('require-using', requireUsingRule, { valid: [], invalid: usingCases }, both);
+runRuleCases(USING_RULE_ID, usingRule, { valid: [], invalid: usingCases }, both);

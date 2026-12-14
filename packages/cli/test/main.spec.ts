@@ -43,7 +43,7 @@ describe('better-effect router', () => {
   });
 
   it('every command is wired and rejects an unknown flag with exit 2', async () => {
-    for (const command of ['upgrade', 'check', 'bench']) {
+    for (const command of ['upgrade', 'check']) {
       const c = capture();
       expect(await main([command, '--frobnicate'], c.io)).toBe(2);
       expect(c.err.join('')).toContain('--frobnicate');
@@ -63,17 +63,6 @@ describe('better-effect router', () => {
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('report prints the written report, or asks for upgrade first', async () => {
-    const dir = await makeProject({ 'be-migration/report.md': '# Migration report\n' });
-    const c = capture();
-    expect(await main(['report'], { ...c.io, cwd: dir })).toBe(0);
-    expect(c.out.join('')).toContain('# Migration report');
-    const empty = await makeProject({});
-    const d = capture();
-    expect(await main(['report'], { ...d.io, cwd: empty })).toBe(2);
-    expect(d.err.join('')).toContain('upgrade');
-  });
-
   it(
     'upgrade prints a short summary on stdout',
     async () => {
@@ -90,15 +79,27 @@ describe('better-effect router', () => {
       });
       await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
       const c = capture();
+      const realExec = c.io.exec;
       const io = {
         ...c.io,
         cwd: dir,
+        exec: {
+          run: async (
+            command: string,
+            args: readonly string[],
+            cwd: string,
+            options?: { readonly maxBuffer?: number },
+          ) =>
+            args[0] === 'install'
+              ? Promise.resolve({ code: 0, stdout: '', stderr: '' })
+              : realExec.run(command, args, cwd, options),
+        },
         git: {
           isClean: async () => Promise.resolve(true),
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      const code = await main(['upgrade', '--no-bench', '--no-install'], io);
+      const code = await main(['upgrade', '--no-bench'], io);
       const lines = c.out
         .join('')
         .split('\n')
@@ -118,7 +119,7 @@ describe('better-effect router', () => {
   );
 
   it('exit codes match the doc', () => {
-    expect(Object.values(ExitCode)).toStrictEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(EXIT_PRIORITY).toStrictEqual([7, 2, 6, 3, 1, 4, 5, 0]);
+    expect(Object.values(ExitCode)).toStrictEqual([0, 1, 2, 3, 4, 6, 7]);
+    expect(EXIT_PRIORITY).toStrictEqual([7, 2, 6, 3, 1, 4, 0]);
   });
 });

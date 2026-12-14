@@ -36,7 +36,7 @@ export function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
 export function paramsText(source: string, fn: NodeRecord): string {
   const params = nodesOf(fn['params']);
   const first = params[0];
-  const last = params[params.length - 1];
+  const last = params.at(-1);
   if (first === undefined || last === undefined) return '()';
   return `(${source.slice(rangeOf(first)[0], rangeOf(last)[1])})`;
 }

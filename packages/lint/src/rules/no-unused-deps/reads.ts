@@ -1,17 +1,15 @@
 import { childNodes, isRecord, parentOf, stringTextOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
-/** Dep names a body reads, or `'whole'` when deps (or the context) escape as a whole. */
 export type DepReads = ReadonlySet<string> | 'whole';
 
-/** Name of a non-computed key, or a string-literal key, of a property or member. */
 function keyName(key: unknown, computed: unknown): string | undefined {
   if (!isRecord(key)) return undefined;
   if (computed !== true && key['type'] === 'Identifier') return String(key['name']);
   return stringTextOf(key);
 }
 
-/** Every identifier below `root` named `name` that is a reference (not a property key or a member name). */
 function referencesOf(root: NodeRecord, name: string): NodeRecord[] {
   const found: NodeRecord[] = [];
   const visit = (node: NodeRecord): void => {
@@ -24,14 +22,12 @@ function referencesOf(root: NodeRecord, name: string): NodeRecord[] {
   return found;
 }
 
-/** Class and type members whose non-computed key names the member, not a reference. */
 const KEYED_MEMBERS: ReadonlySet<string> = new Set([
   'PropertyDefinition',
   'MethodDefinition',
   'TSPropertySignature',
 ]);
 
-/** A non-computed property key reads its name only as the shorthand of an object literal (`{ deps }`). */
 function isShorthandValue(property: NodeRecord): boolean {
   return property['shorthand'] === true && parentOf(property)?.['type'] === 'ObjectExpression';
 }
@@ -50,7 +46,6 @@ function isReference(node: NodeRecord): boolean {
   return true;
 }
 
-/** Reads collected from one op body; `whole` is set when deps escape as a whole. */
 class Reads {
   readonly names = new Set<string>();
   readonly body: NodeRecord;
@@ -61,11 +56,10 @@ class Reads {
     this.body = isRecord(body) ? body : fn;
   }
 
-  /** Keys of an object pattern bound from deps. */
   pattern(pattern: NodeRecord): void {
     const properties = pattern['properties'];
     if (!Array.isArray(properties)) return;
-    for (const property of properties as readonly unknown[]) {
+    for (const property of listOf(properties)) {
       if (!isRecord(property) || property['type'] !== 'Property') {
         this.whole = true;
         continue;
@@ -76,7 +70,6 @@ class Reads {
     }
   }
 
-  /** A binding (identifier, pattern or default) that holds deps. */
   binding(target: unknown): void {
     if (!isRecord(target)) return;
     if (target['type'] === 'AssignmentPattern') {
@@ -88,12 +81,10 @@ class Reads {
     else this.whole = true;
   }
 
-  /** Every reference of a name that holds deps. */
   alias(name: string): void {
     for (const reference of referencesOf(this.body, name)) this.expression(reference);
   }
 
-  /** An expression whose value is deps. */
   expression(node: NodeRecord): void {
     const parent = parentOf(node);
     if (parent?.['type'] === 'MemberExpression' && parent['object'] === node) {
@@ -112,7 +103,6 @@ class Reads {
   }
 }
 
-/** Reads of a context parameter named `name`: `ctx.deps…` counts, `ctx.use` and any whole use escape. */
 function contextReads(reads: Reads, name: string): void {
   for (const reference of referencesOf(reads.body, name)) {
     const parent = parentOf(reference);
@@ -128,7 +118,6 @@ function contextReads(reads: Reads, name: string): void {
   }
 }
 
-/** Reads of a destructured context parameter: `deps` is a binding; `use`, a rest element or a computed key escape. */
 function patternReads(reads: Reads, properties: readonly unknown[]): void {
   for (const property of properties) {
     if (!isRecord(property) || property['type'] !== 'Property') {
@@ -141,7 +130,6 @@ function patternReads(reads: Reads, properties: readonly unknown[]): void {
   }
 }
 
-/** Dep names the op body reads through its first parameter. */
 export function depReadsOf(fn: NodeRecord): DepReads {
   const reads = new Reads(fn);
   const params = fn['params'];
@@ -151,7 +139,7 @@ export function depReadsOf(fn: NodeRecord): DepReads {
   if (context['type'] === 'Identifier') {
     contextReads(reads, String(context['name']));
   } else if (context['type'] === 'ObjectPattern' && Array.isArray(context['properties'])) {
-    patternReads(reads, context['properties'] as readonly unknown[]);
+    patternReads(reads, listOf(context['properties']));
   } else {
     reads.whole = true;
   }

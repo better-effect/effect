@@ -1,9 +1,11 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git, gitSucceeds, mergeTree, realPath, worktreeFile } from './airlocks/git.ts';
+import { git, gitSucceeds, mergeTree, worktreeFile } from './airlocks/git.ts';
+import { realPath } from './airlocks/script-io.ts';
 import type { GitError } from './airlocks/git.ts';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export class FrozenGateError extends NamedError('FrozenGateError')<{ readonly message: string }> {}
 
@@ -32,34 +34,15 @@ const SYMLINK = '120000';
 export const refuse = (message: string): Err<FrozenGateError> =>
   err(new FrozenGateError({ message }));
 
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
-
-export function describeOutcome(outcome: Result<unknown, GateFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return messageOf(outcome.defect);
-    case 'aborted':
-      return messageOf(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
-
 export async function runAsEntry(
   script: string | undefined,
   own: string,
   start: () => Promise<number>,
 ): Promise<number | undefined> {
   if (script === undefined) return undefined;
-  const entry = await realPath(script);
+  const entry = realPath(script);
   if (entry.kind !== 'ok') {
-    console.error(describeOutcome(entry));
+    console.error(outcomeMessage(entry));
     return EXIT_ERROR;
   }
   return entry.value === own ? start() : undefined;
@@ -149,7 +132,7 @@ async function versionsOf(
 }
 
 function isRegularFile(entry: TreeEntry | undefined): entry is TreeEntry {
-  return entry !== undefined && entry.type === REGULAR_FILE_TYPE;
+  return entry?.type === REGULAR_FILE_TYPE;
 }
 
 function keepsBaseEntry({ red, fork, base, head }: Versions): boolean {
@@ -206,7 +189,8 @@ export async function worktreeEntry(
     ? await git(cwd, ['hash-object', '--stdin'], onDisk.target)
     : await git(cwd, ['hash-object', `--path=${file}`, '--', file]);
   if (hashed.kind !== 'ok') return hashed;
-  const mode = symlink ? SYMLINK : onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const plain = onDisk.kind !== 'symlink' && onDisk.executable ? EXECUTABLE_FILE : REGULAR_FILE;
+  const mode = symlink ? SYMLINK : plain;
   return ok({ mode, type: REGULAR_FILE_TYPE, id: hashed.value.trim() });
 }
 

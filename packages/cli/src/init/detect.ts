@@ -1,3 +1,5 @@
+import { isRecord } from '@better-effect/kernel/guards';
+
 export type DetectionId = 'layout' | 'platform' | 'react';
 
 export interface Detection {
@@ -44,10 +46,6 @@ export const DEPENDENCY_FIELDS: readonly string[] = Object.freeze([
   'peerDependencies',
   'optionalDependencies',
 ]);
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function dependencyNames(manifest: ProjectSnapshot['manifest']): readonly string[] {
   return DEPENDENCY_FIELDS.flatMap((field) => {

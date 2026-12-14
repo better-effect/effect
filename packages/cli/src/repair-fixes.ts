@@ -8,7 +8,7 @@ import {
   isObjectLiteralExpression,
   isPropertyAssignment,
   isSourceFile,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import { applyEdits, importEdit, importedNames, relativeSpecifier } from './repair-spec-text.ts';
 import type { TextEdit } from './repair-spec-text.ts';
 import { isNamedCall } from './repair-type-names.ts';

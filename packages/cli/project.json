@@ -19,6 +19,21 @@
         "command": "rstest run",
         "cwd": "{projectRoot}"
       },
+      "inputs": [
+        "default",
+        "^production",
+        { "env": "FORCE_COLOR" },
+        { "env": "NO_COLOR" },
+        "{workspaceRoot}/.jscpd.json",
+        "{workspaceRoot}/tools/fixtures/lint-parity/migrate/expected/**/*"
+      ]
+    },
+    "e2e": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run --config rstest.e2e.config.ts",
+        "cwd": "{projectRoot}"
+      },
       "inputs": ["default", "^production", "{workspaceRoot}/.jscpd.json"]
     },
     "lint": {

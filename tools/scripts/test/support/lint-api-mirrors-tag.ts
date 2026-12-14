@@ -1,9 +1,9 @@
-import { checkRepository, publicEntries, readPublicApi } from '../../lint-api.ts';
 import type { ApiFinding, ApiRule } from '../../lint-api.ts';
 import { mirroredDeclarations } from '../../lint-api/mirrors-tag.ts';
 import type { MirroredDeclaration } from '../../lint-api/mirrors-tag.ts';
 import { createFixtureRoot } from './lint-api-root.ts';
 import { SOURCES } from './lint-api-sources.ts';
+import { apiOk, reportOk } from './lint-api-entries.ts';
 
 export const CHECK_TIMEOUT_MS = 60_000;
 
@@ -21,10 +21,10 @@ export const demoRoot = (...rows: readonly string[]): string =>
   createFixtureRoot({ demo: lines(...rows) });
 
 export const mirrored = (root: string): readonly MirroredDeclaration[] =>
-  mirroredDeclarations(readPublicApi(root, publicEntries(root), SOURCES));
+  mirroredDeclarations(apiOk(root, SOURCES));
 
 export const check = (root: string, ...rules: readonly ApiRule[]): readonly ApiFinding[] =>
-  checkRepository(root, rules, SOURCES).findings;
+  reportOk(root, rules, SOURCES).findings;
 
 export interface ProbeEntry {
   readonly name: string;

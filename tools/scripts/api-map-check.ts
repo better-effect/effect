@@ -1,9 +1,9 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { ok } from '@better-effect/core';
+import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import type { ApiMapError } from './api-map-error.ts';
-import { readBytes } from './airlocks/api-map-io.ts';
+import { ApiMapError } from './api-map-error.ts';
+import { readBytes } from './airlocks/script-io.ts';
 
 export const REGENERATE_COMMAND = 'pnpm nx run tools:api-map';
 export const PAGE_SUFFIX = '.md';
@@ -20,7 +20,8 @@ async function staleMessage(
 ): Promise<Result<string | undefined, ApiMapError>> {
   if (expected === undefined) return ok(`api-map: ${label} is not generated any more; delete it`);
   if (!isCommitted) return ok(`api-map: ${label} is missing; run ${REGENERATE_COMMAND}`);
-  const bytes = await readBytes(path.join(dir, name), label);
+  const bytes = await readBytes(path.join(dir, name), `api-map: ${label}`);
+  if (bytes.kind === 'failure') return err(new ApiMapError({ message: bytes.error.message }));
   if (bytes.kind !== 'ok') return bytes;
   return ok(
     bytes.value.equals(Buffer.from(expected, 'utf8'))

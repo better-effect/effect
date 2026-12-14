@@ -23,5 +23,5 @@ export function thousandfold(raw: string): string | undefined {
   if (/[1-9]/.test(rest)) return undefined;
   const normalised = integerPart.replace(/^0+(?=\d)/, '');
   const value = normalised === '' ? '0' : normalised;
-  return value.length >= 4 ? value.replace(/\B(?=(\d{3})+$)/g, '_') : value;
+  return value.length >= 4 ? value.replaceAll(/\B(?=(\d{3})+$)/g, '_') : value;
 }

@@ -1,6 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
+import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { rules } from './rules/index.ts';
 
@@ -43,41 +44,61 @@ export const PLUGIN_PREFIX = '@better-effect';
 const PLUGIN_VERSION = '0.1.0-alpha.0';
 const PRESET_NAMES: readonly PresetName[] = Object.freeze<PresetName[]>([
   'recommended',
+  'recommended-type-checked',
   'strict',
+  'strict-type-checked',
   'migrate-from-effect',
-  'typed',
+  'adopt',
 ]);
 
-const EXCLUDED_ROWS: readonly string[] = Object.freeze(['explicit-return-type']);
+const BASE_TIER: Readonly<Record<PresetName, PresetName | undefined>> = Object.freeze({
+  recommended: undefined,
+  'recommended-type-checked': 'recommended',
+  strict: undefined,
+  'strict-type-checked': 'strict',
+  'migrate-from-effect': undefined,
+  adopt: undefined,
+});
+
+const TYPE_CHECKED_TIERS: readonly PresetName[] = Object.freeze<PresetName[]>([
+  'recommended-type-checked',
+  'strict-type-checked',
+]);
 
 function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
 function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
-  return preset === 'strict' || preset === 'migrate-from-effect' ? 'error' : row.severity;
+  if (preset === 'adopt') return 'warn';
+  return preset === 'strict' || preset === 'strict-type-checked' || preset === 'migrate-from-effect'
+    ? 'error'
+    : row.severity;
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
   const out: Record<PresetName, Record<string, RuleLevel>> = {
     recommended: {},
+    'recommended-type-checked': {},
     strict: {},
+    'strict-type-checked': {},
     'migrate-from-effect': {},
-    typed: {},
+    adopt: {},
   };
-  const shipped = catalogue.filter(
-    (row) => row.status === 'built' && row.kind !== 'borrowed' && !EXCLUDED_ROWS.includes(row.id),
-  );
+  const shipped = catalogue.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
   for (const row of shipped) {
     for (const name of row.presets.filter(isPresetName)) {
       out[name][`${PLUGIN_PREFIX}/${row.id}`] = levelIn(name, row);
     }
   }
+  for (const id of Object.keys(out.strict)) out.adopt[id] = 'warn';
   return Object.freeze({
     recommended: Object.freeze(out.recommended),
+    'recommended-type-checked': Object.freeze(out['recommended-type-checked']),
     strict: Object.freeze(out.strict),
+    'strict-type-checked': Object.freeze(out['strict-type-checked']),
     'migrate-from-effect': Object.freeze(out['migrate-from-effect']),
-    typed: Object.freeze(out.typed),
+    adopt: Object.freeze(out.adopt),
   });
 }
 
@@ -87,9 +108,15 @@ export const BORROWED_TYPESCRIPT_FILES: readonly string[] = Object.freeze(['**/*
 
 const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
   '@typescript-eslint/consistent-type-imports',
+  '@typescript-eslint/no-namespace',
 ]);
 
 const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
+
+const SWITCH_EXHAUSTIVENESS_OPTIONS = Object.freeze({
+  considerDefaultExhaustiveForUnions: false,
+  requireDefaultForNonUnion: false,
+});
 
 const OXLINT_TYPESCRIPT_SCOPE = 'typescript';
 
@@ -165,6 +192,60 @@ export const borrowed: Borrowed = Object.freeze({
       options: Object.freeze([]),
       note: 'Await a promise before using it where a plain value or a synchronous callback is expected.',
     }),
+    Object.freeze({
+      id: '@typescript-eslint/await-thenable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'An op is a function, so `await op` waits for nothing: inside an op write `await use(op)`, at the edge `await run(op, deps)`; await only promises.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/return-await',
+      level: 'error',
+      options: Object.freeze(['error-handling-correctness-only']),
+      note: 'Inside `try`, `return await p` so the `catch` sees the rejection; everywhere else return the promise without `await`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/only-throw-error',
+      level: 'error',
+      options: Object.freeze([]),
+      note: '`recover` matches a thrown value by `name`, so a string or plain object cannot be handled: throw an `Error` for a defect, or return `fail(...)` of a named failure for an expected one.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/prefer-promise-reject-errors',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'Reject with an `Error` so `recover` can match it by `name`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/use-unknown-in-catch-callback-variable',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A `.catch` callback parameter is `any` by default: write `(error: unknown)` and narrow by `name` before use.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/switch-exhaustiveness-check',
+      level: 'error',
+      options: Object.freeze([SWITCH_EXHAUSTIVENESS_OPTIONS]),
+      note: 'A `switch` over a union misses a case, so a new failure falls through, and a `default` does not hide it: add the case, or end with `default: return x satisfies never;`.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-implied-eval',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/naming-convention',
+      level: 'error',
+      options: NAMING_OPTIONS,
+      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/no-unsafe-type-assertion',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A narrowing `as` can drop failures from the error type: check the value with a type guard, or read it with `decode(schema)(input)`. Only the strictest tier reports it.',
+    }),
   ]),
 });
 
@@ -199,21 +280,36 @@ export const plugin: YagniPlugin = Object.freeze({
   borrowed,
 });
 
+function borrowedLevel(
+  name: PresetName,
+  rule: BorrowedRule,
+  row: CatalogueRow,
+  levelFromRow: boolean,
+): RuleLevel {
+  if (levelFromRow) return levelIn(name, row);
+  return name === 'adopt' ? 'warn' : rule.level;
+}
+
 function switchedOn(
   name: PresetName,
   candidates: readonly BorrowedRule[],
+  levelFromRow = false,
 ): Readonly<Record<string, RuleEntry>> {
   const out: Record<string, RuleEntry> = {};
   for (const rule of candidates) {
     const rowId = rule.id.replace(TYPESCRIPT_ESLINT_PREFIX, '');
     const row = CATALOGUE.find((candidate) => candidate.id === rowId);
-    if (row?.kind !== 'borrowed' || row.status !== 'built' || !row.presets.includes(name)) {
+    if (row?.kind !== 'borrowed' || row.status !== 'built') {
       continue;
     }
+    const enabled =
+      row.presets.includes(name) || (name === 'adopt' && row.presets.includes('strict'));
+    if (!enabled) continue;
+    const level = borrowedLevel(name, rule, row, levelFromRow);
     out[rule.id] =
       rule.options.length === 0
-        ? rule.level
-        : Object.freeze<[RuleLevel, ...unknown[]]>([rule.level, ...rule.options]);
+        ? level
+        : Object.freeze<[RuleLevel, ...unknown[]]>([level, ...rule.options]);
   }
   return Object.freeze(out);
 }
@@ -227,11 +323,18 @@ function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>
 
 function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
   const chosen = borrowed.recommended.filter((rule) => USER_TYPESCRIPT_RULE_IDS.includes(rule.id));
-  return switchedOn(name, chosen);
+  return switchedOn(name, chosen, true);
+}
+
+function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
+  return TYPE_CHECKED_TIERS.includes(name) ? switchedOn(name, borrowed.typed) : Object.freeze({});
 }
 
 function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
-  const typescriptRules = typescriptBorrowedRules(name);
+  const typescriptRules = {
+    ...typescriptBorrowedRules(name),
+    ...typedBorrowedRules(name),
+  };
   if (Object.keys(typescriptRules).length === 0) return [];
   return [
     Object.freeze({
@@ -244,7 +347,9 @@ function typescriptEntries(name: PresetName): readonly FlatConfigEntry[] {
 }
 
 function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
+  const baseTier = BASE_TIER[name];
   return [
+    ...(baseTier === undefined ? [] : flatConfigs(baseTier)),
     Object.freeze({
       name: `${PLUGIN_PREFIX}/${name}`,
       plugins: Object.freeze({ [PLUGIN_PREFIX]: plugin }),
@@ -256,9 +361,11 @@ function flatConfigs(name: PresetName): readonly FlatConfigEntry[] {
 
 export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>> = Object.freeze({
   recommended: Object.freeze(flatConfigs('recommended')),
+  'recommended-type-checked': Object.freeze(flatConfigs('recommended-type-checked')),
   strict: Object.freeze(flatConfigs('strict')),
+  'strict-type-checked': Object.freeze(flatConfigs('strict-type-checked')),
   'migrate-from-effect': Object.freeze(flatConfigs('migrate-from-effect')),
-  typed: Object.freeze(flatConfigs('typed')),
+  adopt: Object.freeze(flatConfigs('adopt')),
 });
 
 function oxlintRules(name: PresetName): PresetRules {

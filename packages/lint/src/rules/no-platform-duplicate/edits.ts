@@ -1,13 +1,12 @@
-import { rangeOf } from '../../kit/ast.ts';
+import { nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
-/** Range to delete so the import no longer binds `specifier`: the whole declaration (with its line break) when it is the only specifier. */
 export function importRemoval(
   declaration: NodeRecord,
   specifier: NodeRecord,
   source: string,
 ): readonly [number, number] {
-  const all = declaration['specifiers'] as readonly NodeRecord[];
+  const all = nodesOf(declaration['specifiers']);
   const [start, end] = rangeOf(specifier);
   if (all.length === 1) {
     const [dStart, dEnd] = rangeOf(declaration);

@@ -35,11 +35,15 @@ export const TIMER_MODULES: ReadonlySet<string> = new Set([
 
 export const ABORT_STATICS: ReadonlySet<string> = new Set(['any', 'timeout']);
 
+export const YIELD_GLOBALS: ReadonlySet<string> = new Set(['setImmediate', 'queueMicrotask']);
+
 const ABORT_CONTROLLER = 'AbortController';
 const ABORT_SIGNAL = 'AbortSignal';
 const PROCESS = 'process';
 const SCHEDULER = 'scheduler';
 const NEXT_TICK = 'nextTick';
+const SCHEDULER_YIELD = 'yield';
+const ABORT_TIMEOUT = 'timeout';
 const UNDEFINED_NAME = 'undefined';
 const WATCHED: ReadonlySet<string> = new Set([
   ...SCHEDULER_GLOBALS,
@@ -53,7 +57,7 @@ const HANDLER_INDEX: ReadonlyMap<string, number> = new Map([
   ['then', 1],
 ]);
 
-type FindingId = 'cancellationGraph' | 'hostScheduler';
+type FindingId = 'cancellationGraph' | 'cancellationTimeout' | 'hostScheduler' | 'hostYield';
 
 interface Finding {
   readonly node: NodeRecord;
@@ -74,22 +78,25 @@ function judgeSignal({ node }: GlobalRoot): Finding | undefined {
   const member = memberOn(node);
   const key = member === undefined ? undefined : keyName(member);
   if (member === undefined || key === undefined || !ABORT_STATICS.has(key)) return undefined;
-  return { node: member, messageId: 'cancellationGraph', name: `${ABORT_SIGNAL}.${key}` };
+  const messageId = key === ABORT_TIMEOUT ? 'cancellationTimeout' : 'cancellationGraph';
+  return { node: member, messageId, name: `${ABORT_SIGNAL}.${key}` };
 }
 
 function judgeProcess({ node }: GlobalRoot): Finding | undefined {
   const member = memberOn(node);
   if (member === undefined || keyName(member) !== NEXT_TICK) return undefined;
-  return { node: member, messageId: 'hostScheduler', name: `${PROCESS}.${NEXT_TICK}` };
+  return { node: member, messageId: 'hostYield', name: `${PROCESS}.${NEXT_TICK}` };
 }
 
 function judgeScheduler({ node, global }: GlobalRoot): Finding {
   const member = global === SCHEDULER ? memberOn(node) : undefined;
   const key = member === undefined ? undefined : keyName(member);
   if (member === undefined || key === undefined) {
-    return { node, messageId: 'hostScheduler', name: global };
+    const messageId = YIELD_GLOBALS.has(global) ? 'hostYield' : 'hostScheduler';
+    return { node, messageId, name: global };
   }
-  return { node: member, messageId: 'hostScheduler', name: `${global}.${key}` };
+  const messageId = key === SCHEDULER_YIELD ? 'hostYield' : 'hostScheduler';
+  return { node: member, messageId, name: `${global}.${key}` };
 }
 
 const JUDGES: ReadonlyMap<string, Judge> = new Map<string, Judge>([

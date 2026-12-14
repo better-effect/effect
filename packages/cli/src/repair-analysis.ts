@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { findUndeclaredUses } from '@better-effect/lint/internal';
 import type { UndeclaredUse } from '@better-effect/lint/internal';
 import type { Program, SourceFile } from 'typescript';
-import { createProgram, getParsedCommandLineOfConfigFile, sys } from './airlocks/typescript.ts';
+import { createProgram, getParsedCommandLineOfConfigFile, sys } from 'typescript';
 import type { ProjectInfo } from './types.ts';
 
 export interface FileUses {

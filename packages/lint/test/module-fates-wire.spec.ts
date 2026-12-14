@@ -7,7 +7,7 @@ import { reportedDiagnostics } from './support/options.ts';
 const RETIRED_IDIOM = 'lazy(() => wire';
 
 const TARGET =
-  '`@better-effect/wire` `wire({…}, { retryFailedBuild: false })` at module level, built on first run and kept (DL-32, SP-14, DV-34)';
+  "`@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` at module level, built on first run and kept (DL-32, SP-14, DV-34)";
 
 const UNMAPPED_RUNTIME_MEMBER = [
   "import { ManagedRuntime } from 'effect';",
@@ -25,10 +25,10 @@ const UNMAPPED_EFFECT_MEMBER = [
 ].join('\n');
 
 const RUNTIME_REWRITE =
-  '`ManagedRuntime.unknownMember` has no automatic migration. Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see the guide section `#runtime-lazy`';
+  '`ManagedRuntime.unknownMember` has no automatic migration. Fix: Rewrite it by hand: build one module-level `wire(map)` and run each op with `run(op, deps)` over the deps it builds (DL-221); see `#runtime-lazy`';
 
 const GENERAL_REWRITE =
-  '`Effect.unknownMember` has no automatic migration. Fix: Rewrite it by hand; see the guide section `#generators`';
+  '`Effect.unknownMember` has no automatic migration. Fix: Rewrite `Effect.unknownMember` by hand; see `#generators`';
 
 function importMessages(source: string): readonly string[] {
   return reportedDiagnostics('migrate-imports', migrateImportsRule, source, 'src/runtime.js').map(
@@ -69,7 +69,7 @@ describe('the ManagedRuntime module fate', () => {
     expect(importMessages(MAPPED_RUNTIME_MEMBER)).toStrictEqual([]);
   });
 
-  it('[MF-06] [regression] an unmapped member of another module keeps the general hand rewrite', () => {
+  it('[MF-06] an unmapped member of another module keeps the general hand rewrite', () => {
     expect(importMessages(UNMAPPED_EFFECT_MEMBER)).toStrictEqual([GENERAL_REWRITE]);
   });
 });

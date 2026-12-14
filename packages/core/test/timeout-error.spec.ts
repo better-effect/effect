@@ -65,6 +65,7 @@ describe('core/timeout-error', () => {
     const error = new TimeoutLimitError({ ms: 1500 });
     const toJSON: unknown = Reflect.get(error, 'toJSON');
     expect(typeof toJSON).toBe('function');
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
     expect(JSON.parse(JSON.stringify(error))).toStrictEqual({
       name: 'TimeoutLimitError',
       ms: 1500,

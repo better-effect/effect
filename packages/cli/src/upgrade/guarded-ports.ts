@@ -1,5 +1,5 @@
 import { dirname, resolve, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath } from '../airlocks/node.ts';
 import type { Exec, Fs, Git, Ports } from '../ports.ts';
@@ -47,11 +47,11 @@ export function isInside(path: string, folder: string): boolean {
 
 async function nearestReal(path: string, containment: Containment): Promise<string | undefined> {
   const real = await attempt(async () => containment.realpath(path));
-  if (real.ok) return real.value;
+  if (real.kind === 'ok') return real.value;
   const parent = dirname(path);
-  if (!isMissingPath(real.error) || parent === path) return undefined;
+  if (!isMissingPath(causeOf(real)) || parent === path) return undefined;
   const entry = await attempt(async () => containment.entryExists(path));
-  return entry.ok && !entry.value ? nearestReal(parent, containment) : undefined;
+  return entry.kind === 'ok' && !entry.value ? nearestReal(parent, containment) : undefined;
 }
 
 async function containedPath(
@@ -119,7 +119,6 @@ export function guardedPorts(realRoot: string, ports: Ports, containment: Contai
     exec: refusingExec,
     fs: guardedFs(realRoot, ports.fs, containment),
     git: cleanGit,
-    clock: ports.clock,
     env: ports.env,
   };
 }

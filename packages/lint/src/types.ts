@@ -9,7 +9,7 @@ export type RuleName =
   | 'explicit-return-type'
   | 'explicit-scope-exit'
   | 'forward-signal'
-  | 'loop-checks-signal'
+  | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
   | 'migrate-combinators'
@@ -32,9 +32,11 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
+  | 'no-traced-single-op'
   | 'no-effect-data-shape'
   | 'no-effect-import'
   | 'no-escaping-lease-value'
@@ -52,6 +54,8 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
   | 'no-manual-release'
+  | 'no-mixed-breakers'
+  | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
@@ -83,14 +87,17 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'race-semantics'
-  | 'require-abandon-after'
-  | 'require-using'
+  | 'bound-hard-deadlines'
+  | 'no-undisposed-handle'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
-  | 'unwrap-at-edges';
+  | 'unwrap-at-edges'
+  | 'transient-flag';
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
@@ -141,6 +148,7 @@ export interface RuleOptions {
   'no-duplicate-error-name': {
     readonly scope?: 'package' | 'workspace';
     readonly platformNames?: 'errors' | 'all';
+    readonly namedErrorModules?: readonly string[];
   };
   'unwrap-at-edges': {
     readonly edgeDirs?: readonly string[];
@@ -161,20 +169,16 @@ export interface RuleModule {
     readonly fixable?: 'code';
     readonly hasSuggestions?: boolean;
     readonly schema: readonly object[];
-    readonly messages: { readonly [messageId: string]: string };
+    readonly messages: Readonly<Record<string, string>>;
   };
-  readonly create: (context: unknown) => {
-    readonly [selector: string]: (node: never) => void;
-  };
+  readonly create: (context: unknown) => Readonly<Record<string, (node: never) => void>>;
 }
 
 export interface BetterEffectConfigEntry {
   readonly name?: string;
   readonly files?: readonly string[];
-  readonly plugins?: { readonly [namespace: string]: BetterEffectLintPlugin };
-  readonly rules?: {
-    readonly [qualified: string]: Severity | readonly [Severity, ...unknown[]];
-  };
+  readonly plugins?: Readonly<Record<string, BetterEffectLintPlugin>>;
+  readonly rules?: Readonly<Record<string, Severity | readonly [Severity, ...unknown[]]>>;
 }
 
 export interface BetterEffectLintPlugin {
@@ -182,11 +186,13 @@ export interface BetterEffectLintPlugin {
     readonly name: '@better-effect/lint';
     readonly version: string;
   };
-  readonly rules: { readonly [K in RuleName]: RuleModule };
+  readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
-    readonly all: readonly BetterEffectConfigEntry[];
+    readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
     readonly strict: readonly BetterEffectConfigEntry[];
+    readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
     readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+    readonly adopt: readonly BetterEffectConfigEntry[];
   };
 }

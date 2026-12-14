@@ -87,7 +87,10 @@ const calleeName = (call: Expression): string | undefined => {
   return isPropertyAccessExpression(callee) ? callee.name.text : undefined;
 };
 
-export type HintSets = { provided: Set<string>; memos: Set<string> };
+export interface HintSets {
+  provided: Set<string>;
+  memos: Set<string>;
+}
 
 interface Collected {
   readonly sets: Map<string, HintSets>;
@@ -143,7 +146,10 @@ function scanImporter(
   visit(importer.source);
 }
 
-export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+export const byText = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
 
 export function collect(
   sources: ReadonlyMap<string, string>,

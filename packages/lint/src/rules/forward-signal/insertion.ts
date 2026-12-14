@@ -35,7 +35,7 @@ function appendProperty(
   property: string,
 ): (fixer: Fixer) => readonly Fix[] {
   const [start, end] = span(literal);
-  const last = properties[properties.length - 1];
+  const last = properties.at(-1);
   if (last === undefined)
     return (fixer) => [fixer.replaceTextRange([start, end], `{ ${property} }`)];
   const [lastStart, lastEnd] = span(last);
@@ -91,7 +91,7 @@ function planAppended(
   valueText: string,
 ): Insertion {
   const padding = 'undefined, '.repeat(index - args.length);
-  const last = args[args.length - 1] ?? first;
+  const last = args.at(-1) ?? first;
   const [, lastEnd] = span(last);
   return {
     kind: 'fix',

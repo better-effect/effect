@@ -96,7 +96,7 @@ export function planCatchCause(
     bindings,
   );
   const outcome = freshOutcome(sourceCode, call, parsed);
-  const squash = squashEdits(parsed, guard, bindings, outcome);
+  const squash = squashEdits(parsed, guard, bindings, outcome, emittedName(sourceCode, 'causeOf'));
   if (squash === undefined) return FALLBACK;
   const env: CatchEnv = { sourceCode, bindings, call, parsed, guard, outcome, squash, opName };
   const site = inlineSiteOf(call);

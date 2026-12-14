@@ -1,3 +1,4 @@
+import { causeOf } from '@better-effect/core';
 import { Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
@@ -25,10 +26,12 @@ describe('[bench/fakes-http]', () => {
     for (const pretended of [PIPE_PATH, null]) {
       rs.spyOn(Server.prototype, 'address').mockReturnValueOnce(pretended);
       const started = await attempt(async () => startFakeUpstreams(1));
-      if (started.ok) await started.value[Symbol.asyncDispose]();
-      expect(started.ok).toBe(false);
-      expect(started.ok ? undefined : started.error).toBeInstanceOf(TypeError);
-      expect(started.ok ? undefined : String(started.error)).toContain(NO_TCP_ADDRESS);
+      if (started.kind === 'ok') await started.value[Symbol.asyncDispose]();
+      expect(started.kind === 'ok').toBe(false);
+      expect(started.kind === 'ok' ? undefined : causeOf(started)).toBeInstanceOf(TypeError);
+      expect(started.kind === 'ok' ? undefined : String(causeOf(started))).toContain(
+        NO_TCP_ADDRESS,
+      );
       rs.restoreAllMocks();
     }
   });
@@ -41,10 +44,10 @@ describe('[bench/fakes-http]', () => {
       return PIPE_PATH;
     });
     const started = await attempt(async () => startFakeUpstreams(1));
-    if (started.ok) await started.value[Symbol.asyncDispose]();
-    expect(started.ok).toBe(false);
+    if (started.kind === 'ok') await started.value[Symbol.asyncDispose]();
+    expect(started.kind === 'ok').toBe(false);
     expect(ports).toHaveLength(1);
     const reached = await attempt(async () => fetch(`http://127.0.0.1:${String(ports[0])}`));
-    expect(reached.ok).toBe(false);
+    expect(reached.kind === 'ok').toBe(false);
   });
 });

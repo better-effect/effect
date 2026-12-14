@@ -6,7 +6,11 @@ import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import { lintWith } from '../support/parse.ts';
-import { createSuggestExtractRule, suggestExtractRule } from '../../src/rules/suggest-extract.ts';
+import {
+  DEFAULT_PURE_MEMBERS,
+  createSuggestExtractRule,
+  suggestExtractRule,
+} from '../../src/rules/suggest-extract.ts';
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -122,6 +126,66 @@ const valid: ValidCase[] = [
     filename: 'src/presets/net.ts',
     options: [{ policyFiles: ['presets'] }],
   },
+  {
+    name: '[suggest-extract] valid, three ts.isIdentifier calls are not a repeated raw call',
+    code: lines(
+      "import ts from 'typescript';",
+      'declare const node: ts.Node;',
+      'export const a = ts.isIdentifier(node);',
+      'export const b = ts.isIdentifier(node);',
+      'export const c = ts.isIdentifier(node);',
+    ),
+  },
+  {
+    name: '[suggest-extract] valid, a member listed in pureMembers is not counted',
+    code: lines(
+      "import ts from 'typescript';",
+      'declare const node: ts.Node;',
+      'export const a = ts.forEachChild(node, () => 1);',
+      'export const b = ts.forEachChild(node, () => 2);',
+      'export const c = ts.forEachChild(node, () => 3);',
+    ),
+  },
+  {
+    name: '[suggest-extract] valid, the default pureMembers cover getNameOfDeclaration and getCombinedModifierFlags',
+    code: lines(
+      "import ts from 'typescript';",
+      'declare const declaration: ts.Declaration;',
+      'export const a = ts.getNameOfDeclaration(declaration);',
+      'export const b = ts.getNameOfDeclaration(declaration);',
+      'export const c = ts.getNameOfDeclaration(declaration);',
+      'export const d = ts.getCombinedModifierFlags(declaration);',
+      'export const e = ts.getCombinedModifierFlags(declaration);',
+      'export const f = ts.getCombinedModifierFlags(declaration);',
+    ),
+  },
+  {
+    name: '[suggest-extract] option pureMembers names another member that is not counted',
+    code: lines(
+      "import ts from 'typescript';",
+      "export const a = ts.createSourceFile('a.ts', '', ts.ScriptTarget.Latest);",
+      "export const b = ts.createSourceFile('b.ts', '', ts.ScriptTarget.Latest);",
+      "export const c = ts.createSourceFile('c.ts', '', ts.ScriptTarget.Latest);",
+    ),
+    filename: 'src/pure-members.ts',
+    options: [{ pureMembers: ['createSourceFile'] }],
+  },
+  {
+    name: '[suggest-extract] valid, rstest calls repeated in a test file are not counted',
+    code: lines(
+      "import { rs, it } from '@rstest/core';",
+      'export const a = rs.spyOn(globalThis, "setTimeout");',
+      'export const b = rs.spyOn(globalThis, "setInterval");',
+      'export const c = rs.spyOn(globalThis, "clearTimeout");',
+      'export const d = rs.restoreAllMocks();',
+      'export const e = rs.restoreAllMocks();',
+      'export const f = rs.restoreAllMocks();',
+      'it.each([1])("x", () => undefined);',
+      'it.each([2])("y", () => undefined);',
+      'it.each([3])("z", () => undefined);',
+    ),
+    filename: 'src/rstest-calls.spec.ts',
+  },
 ];
 
 const invalid: InvalidCase[] = [
@@ -200,6 +264,54 @@ const invalid: InvalidCase[] = [
     filename: 'src/policies.ts',
     options: [{ policyFiles: ['presets'] }],
     errors: [reportAt('repeatedPolicy', 5, 22, { combination: 'timeout(·,6000)', count: 3 })],
+    output: null,
+  },
+  {
+    name: '[suggest-extract] three ts.createSourceFile calls still are a repeated raw call',
+    code: lines(
+      "import ts from 'typescript';",
+      "export const a = ts.createSourceFile('a.ts', '', ts.ScriptTarget.Latest);",
+      "export const b = ts.createSourceFile('b.ts', '', ts.ScriptTarget.Latest);",
+      "export const c = ts.createSourceFile('c.ts', '', ts.ScriptTarget.Latest);",
+    ),
+    filename: 'src/create-source-file.ts',
+    errors: [reportAt('repeatedRawCall', 4, 18, { callee: 'ts.createSourceFile', count: 3 })],
+    output: null,
+  },
+  {
+    name: '[suggest-extract] three git.isIgnored calls from a library other than typescript are reported',
+    code: lines(
+      "import git from 'simple-git';",
+      "export const a = git.isIgnored('a');",
+      "export const b = git.isIgnored('b');",
+      "export const c = git.isIgnored('c');",
+    ),
+    filename: 'src/is-ignored.ts',
+    errors: [reportAt('repeatedRawCall', 4, 18, { callee: 'git.isIgnored', count: 3 })],
+    output: null,
+  },
+  {
+    name: '[suggest-extract] rstest calls repeated in a file that is not a test file are reported',
+    code: lines(
+      "import { rs } from '@rstest/core';",
+      'export const a = rs.restoreAllMocks();',
+      'export const b = rs.restoreAllMocks();',
+      'export const c = rs.restoreAllMocks();',
+    ),
+    filename: 'src/rstest-outside-tests.ts',
+    errors: [reportAt('repeatedRawCall', 4, 18, { callee: 'rs.restoreAllMocks', count: 3 })],
+    output: null,
+  },
+  {
+    name: '[suggest-extract] a non-rstest library call repeated in a test file is reported',
+    code: lines(
+      "import stripe from 'stripe-client';",
+      'export const a = stripe.charges.create({});',
+      'export const b = stripe.charges.create({});',
+      'export const c = stripe.charges.create({});',
+    ),
+    filename: 'src/stripe-calls.spec.ts',
+    errors: [reportAt('repeatedRawCall', 4, 18, { callee: 'stripe.charges.create', count: 3 })],
     output: null,
   },
   {
@@ -306,9 +418,26 @@ describe('suggest-extract options', () => {
     expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [])).toBe(true);
     expect(
       acceptsOptions('suggest-extract', createSuggestExtractRule(), [
-        { minRepeats: 4, policyFiles: ['policies', 'presets'] },
+        { minRepeats: 4, policyFiles: ['policies', 'presets'], pureMembers: ['forEachChild'] },
       ]),
     ).toBe(true);
+  });
+  it('[suggest-extract] rejects an empty pureMembers entry and a non-array pureMembers', () => {
+    expect(
+      acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ pureMembers: [''] }]),
+    ).toBe(false);
+    expect(
+      acceptsOptions('suggest-extract', createSuggestExtractRule(), [
+        { pureMembers: 'forEachChild' },
+      ]),
+    ).toBe(false);
+  });
+  it('[suggest-extract] the default pureMembers list is exactly forEachChild, getNameOfDeclaration and getCombinedModifierFlags', () => {
+    expect(DEFAULT_PURE_MEMBERS).toStrictEqual([
+      'forEachChild',
+      'getNameOfDeclaration',
+      'getCombinedModifierFlags',
+    ]);
   });
   it('[suggest-extract] rejects one repeat, a fraction, an empty entry and an unknown property', () => {
     expect(acceptsOptions('suggest-extract', createSuggestExtractRule(), [{ minRepeats: 1 }])).toBe(

@@ -1,16 +1,16 @@
-import { err, ok } from '@better-effect/kernel';
-import path from 'node:path';
+import { causeOf, err, ok } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
 import {
-  listDirectory,
+  listEntries,
   makeDirectory,
   pathExists,
-  readFileBytes,
-  readFileBytesIfPresent,
+  readBytes,
   removePath,
-  writeFileBytes,
-} from './airlocks/file-system.ts';
+  writeFile,
+} from '@better-effect/tools-io';
+import path from 'node:path';
 import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
-import { messageOf, ReleaseVersionError, thrownOf } from './errors.ts';
+import { ReleaseVersionError } from './errors.ts';
 import type { Step } from './errors.ts';
 import { packageFolders } from './manifests.ts';
 
@@ -26,13 +26,13 @@ interface Tree {
 
 function listTree(root: string, folder: string): Step<Tree> {
   if (!pathExists(path.join(root, folder))) return ok({ directories: [], files: [] });
-  const entries = listDirectory(path.join(root, folder));
+  const entries = listEntries(path.join(root, folder));
   if (entries.kind !== 'ok') return entries;
   const directories = [folder];
   const files: string[] = [];
   for (const entry of entries.value) {
     const child = `${folder}/${entry.name}`;
-    if (!entry.isDirectory()) {
+    if (entry.kind !== 'directory') {
       files.push(child);
       continue;
     }
@@ -60,21 +60,25 @@ export function takeSnapshot(root: string): Step<Snapshot> {
   ];
   const files = new Map<string, Buffer | undefined>();
   for (const file of paths) {
-    const bytes = readFileBytesIfPresent(path.join(root, file));
+    const bytes = readBytesIfPresent(path.join(root, file));
     if (bytes.kind !== 'ok') return bytes;
     files.set(file, bytes.value);
   }
   return ok({ directories: changesets.value.directories, files });
 }
 
+function readBytesIfPresent(full: string): Step<Buffer | undefined> {
+  return pathExists(full) ? readBytes(full) : ok(undefined);
+}
+
 function restoreFile(full: string, bytes: Buffer | undefined): Step<void> {
-  if (bytes === undefined) return removePath(full, false);
+  if (bytes === undefined) return removePath(full);
   if (pathExists(full)) {
-    const current = readFileBytes(full);
+    const current = readBytes(full);
     if (current.kind !== 'ok') return current;
     if (current.value.equals(bytes)) return ok(undefined);
   }
-  return writeFileBytes(full, bytes);
+  return writeFile(full, bytes);
 }
 
 export function restore(root: string, snapshot: Snapshot): readonly Error[] {
@@ -82,9 +86,9 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
   const attempt = (target: string, step: () => Step<unknown>): void => {
     const outcome = step();
     if (outcome.kind === 'ok') return;
-    const thrown = thrownOf(outcome);
+    const thrown = causeOf(outcome);
     failures.push(
-      new ReleaseVersionError({ message: `${target}: ${messageOf(thrown)}`, cause: thrown }),
+      new ReleaseVersionError({ message: `${target}: ${errorMessage(thrown)}`, cause: thrown }),
     );
   };
   attempt(CHANGESET_DIR, () => {
@@ -115,12 +119,12 @@ export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<
   if (done.kind === 'ok') return done;
   const failures = restore(root, snapshot.value);
   if (failures.length === 0) return done;
-  const thrown = thrownOf(done);
+  const thrown = causeOf(done);
   const failed = failures.map((failure) => failure.message).join('; ');
   return err(
     new AggregateError(
       [thrown, ...failures],
-      `the tree is NOT fully restored, check ${failed}. The run failed with: ${messageOf(thrown)}`,
+      `the tree is NOT fully restored, check ${failed}. The run failed with: ${errorMessage(thrown)}`,
       { cause: thrown },
     ),
   );

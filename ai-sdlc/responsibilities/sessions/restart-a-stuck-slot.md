@@ -1,0 +1,46 @@
+# Restart a stuck slot
+
+<when>
+
+- The watch runs. Or a sweep runs and the newest watch note is older than <fact>limits:watch</fact> allows.
+
+</when>
+
+<do>
+
+- List the slots and the runs of each with <action>sessions:list-slots</action>. A sweep looks at the watch slot only.
+- A slot is stuck when its newest run is queued past <fact>limits:queued-run</fact>, or its active run is stuck past <fact>limits:active-run</fact>.
+- A slot is also stuck when its task is enabled and its newest run failed, and no run of it started for two intervals of its schedule.
+- For a stuck active run: stop it with <action>sessions:stop-run</action>. Its claim stays. Its lease runs out, and the next run of the slot takes it over.
+- For a stuck queued run: stop it with <action>sessions:stop-run</action> too.
+- Then start the slot with <action>sessions:run-now</action>. Its run starts in a fresh session.
+- Restart one slot at most once in one watch. When the same slot was restarted in each of the last three watch notes, do not restart it again: name it in the watch note as a slot that stays stuck.
+- Log each restart in the watch note: the slot, the run, its state, its age.
+
+</do>
+
+<do-not>
+
+- Do not change the prompt, the model, the schedule or the thread of a slot.
+- Do not start, stop or add a slot. Only a person changes the list of slots.
+- Do not stop a run whose slot holds a claim with a beat younger than <fact>limits:silence</fact>.
+- Do not free a claim.
+
+</do-not>
+
+<then>
+
+- Next state: the same.
+- Go back to your task.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/team-tools/slots.md`
+- `ai-sdlc/common-knowledge/tracker/markers.md`
+- `ai-sdlc/common-knowledge/limits.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
+
+</knowledge>

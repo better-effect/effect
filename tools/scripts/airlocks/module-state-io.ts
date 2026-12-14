@@ -4,15 +4,12 @@ import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { ScriptIoError } from '../script-io-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const NO_FILE_REASONS: readonly string[] = Object.freeze([
   'file-not-found',
   'all-matched-files-ignored',
 ]);
-
-function messageOf(thrown: unknown): string {
-  return thrown instanceof Error ? thrown.message : String(thrown);
-}
 
 function reasonOf(thrown: unknown): unknown {
   return thrown instanceof Error ? Reflect.get(thrown, 'messageTemplate') : undefined;
@@ -35,7 +32,7 @@ export async function lintFiles(
     const reason = reasonOf(thrown);
     return typeof reason === 'string' && NO_FILE_REASONS.includes(reason)
       ? `no file to read: ${named.join(', ')} below ${root}`
-      : messageOf(thrown);
+      : errorMessage(thrown);
   });
   return run(
     lint(async () =>
@@ -52,7 +49,7 @@ export async function lintFiles(
 export async function writeFixes(
   results: readonly ESLint.LintResult[],
 ): Promise<Result<void, ScriptIoError>> {
-  const write = failing(messageOf);
+  const write = failing(errorMessage);
   return run(write(async () => ESLint.outputFixes([...results])));
 }
 
@@ -65,7 +62,7 @@ export async function readFlags(
     ScriptIoError
   >
 > {
-  const read = failing(messageOf);
+  const read = failing(errorMessage);
   return run(
     read(() => {
       const { values, positionals } = parseArgs({

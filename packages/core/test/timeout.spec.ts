@@ -6,6 +6,7 @@ import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
+import { returns } from './support/transform.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import type { Deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
@@ -311,7 +312,7 @@ describe('core/timeout', () => {
       timeout(returning('now'), 0, {
         orElse: () => {
           called += 1;
-          return 'fallback';
+          return returns('fallback');
         },
       }),
       {},

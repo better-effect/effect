@@ -273,7 +273,7 @@ export function closingInsertion(
   if (switched === undefined) return undefined;
   const { statement, object } = switched;
   const clauses = listOf(statement['cases']).filter(isRecord);
-  const last = clauses[clauses.length - 1];
+  const last = clauses.at(-1);
   const labels = caseLabels(clauses);
   const tags = memberTags(object, universe);
   if (last === undefined || labels === undefined || tags === undefined) return undefined;

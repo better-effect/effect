@@ -1,11 +1,12 @@
 import path from 'node:path';
-import { err, NamedError, ok, op, run, unreachable } from '@better-effect/core';
+import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import localPlugin from '../lint-local/plugin.ts';
 import { lintFiles, readFlags, writeFixes } from './airlocks/module-state-io.ts';
 import type { ScriptIoError } from './script-io-error.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MODULE_STATE_GLOB = 'packages/*/src/**/*.ts';
 
@@ -191,28 +192,13 @@ const program = (argv: readonly string[]): Op<number, ReportFailure> =>
   op<{ errors: ReportFailure }>('module-state-report')(async (ctx) => {
     const result = await execute(argv);
     if (result.kind === 'ok') return result.value;
-    return result.kind === 'failure' ? ctx.fail(result.error) : unreachable(result.kind);
+    return result.kind === 'failure' ? ctx.fail(result.error) : panic(causeOf(result));
   });
-
-function describe(outcome: Result<number, ReportFailure>): string {
-  switch (outcome.kind) {
-    case 'ok':
-      return '';
-    case 'failure':
-      return outcome.error.message;
-    case 'defect':
-      return outcome.defect instanceof Error ? outcome.defect.message : String(outcome.defect);
-    case 'aborted':
-      return outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
-    default:
-      return outcome satisfies never;
-  }
-}
 
 export async function main(argv: readonly string[]): Promise<number> {
   const outcome = await run(program(argv));
   if (outcome.kind === 'ok') return outcome.value;
-  console.error(describe(outcome));
+  console.error(outcomeMessage(outcome));
   return outcome.kind === 'failure' ? EXIT_UNREADABLE : EXIT_DEFECT;
 }
 

@@ -7,7 +7,9 @@ import { lambdaTemplate } from './templates/lambda.ts';
 import { logTemplate } from './templates/log.ts';
 import { mainTemplate } from './templates/main.ts';
 import { sqlTemplate } from './templates/sql.ts';
+import { transactionTemplate } from './templates/transaction.ts';
 import { unknownTemplate } from './templates/unknown.ts';
+import { hashRingTemplate } from './templates/hash-ring.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
@@ -19,7 +21,10 @@ import type {
 
 export interface Template {
   readonly path: GeneratedModuleId;
-  text(options: { readonly importStyle: ImportStyle; readonly extension: ImportExtension }): string;
+  text: (options: {
+    readonly importStyle: ImportStyle;
+    readonly extension: ImportExtension;
+  }) => string;
 }
 
 export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
@@ -27,6 +32,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'src/migrated/flip.ts': flipTemplate,
   'src/migrated/duration.ts': durationTemplate,
   'src/migrated/log.ts': logTemplate,
+  'src/migrated/hash-ring.ts': hashRingTemplate,
   'airlocks/lambda.ts': lambdaTemplate,
   'airlocks/main.ts': mainTemplate,
   'airlocks/http.ts': httpTemplate,
@@ -34,6 +40,8 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
   'airlocks/pg.ts': Object.freeze(sqlTemplate('pg')),
   'airlocks/mysql.ts': Object.freeze(sqlTemplate('mysql')),
   'airlocks/sqlite.ts': Object.freeze(sqlTemplate('sqlite')),
+  'airlocks/kysely.ts': Object.freeze(transactionTemplate('kysely')),
+  'airlocks/drizzle.ts': Object.freeze(transactionTemplate('drizzle')),
   'airlocks/fs.ts': fsTemplate,
 });
 

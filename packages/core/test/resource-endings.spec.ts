@@ -102,7 +102,7 @@ describe('resource/endings', () => {
     const defect = defectOf(await started.pending);
     hold.resolve(undefined);
     expect(defect).toBeInstanceOf(Error);
-    expect(defect instanceof Error ? defect.name : undefined).toBe('ReleaseDeadlineError');
+    expect(defect instanceof Error ? defect.name : undefined).toBe('ResourceReleaseTimeoutError');
     expect(defect instanceof Error ? defect.message : undefined).toBe(
       'release did not finish within 50 ms',
     );

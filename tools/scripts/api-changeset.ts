@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { argv, cwd, env } from 'node:process';
-import { NamedError, panic, settleSync } from '@better-effect/kernel';
+import { causeOf, NamedError, panic, settleSync } from '@better-effect/kernel';
+import { gitSync } from './airlocks/git.ts';
 
 export const REPORT_FILE = /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/;
 
@@ -14,7 +14,6 @@ export const NO_BASE_REPORTS_NOTICE = 'no API report on the base yet: nothing to
 
 const ADDED_STATUS = 'A';
 const MOVED_STATUSES: readonly string[] = ['R', 'C'];
-const MAX_GIT_OUTPUT = 1 << 28;
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
@@ -53,12 +52,9 @@ export function changesetVerdict(input: ChangesetInput): ChangesetVerdict {
 }
 
 function git(root: string, args: readonly string[]): string {
-  return execFileSync('git', [...args], {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: MAX_GIT_OUTPUT,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const out = gitSync(root, args);
+  if (out.kind === 'ok') return out.value;
+  return panic(causeOf(out));
 }
 
 function nulSeparated(text: string): readonly string[] {
@@ -124,11 +120,11 @@ export function main(environment: Readonly<Record<string, string | undefined>>):
   const base = environment[BASE_VARIABLE] ?? DEFAULT_CHANGESET_BASE;
   const settled = settleSync(() => changesetVerdict(gitChangeset(cwd(), base)));
   if (settled.kind !== 'ok') {
-    if (settled.kind === 'defect' && settled.defect instanceof ChangesetUsageError) {
+    if (settled.defect instanceof ChangesetUsageError) {
       console.error(settled.defect.message);
       return EXIT_USAGE;
     }
-    return panic(settled.kind === 'defect' ? settled.defect : settled);
+    return panic(settled.defect);
   }
   const verdict = settled.value;
   if (!verdict.ok) {

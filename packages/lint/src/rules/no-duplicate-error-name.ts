@@ -4,14 +4,17 @@ import { asNode, rangeOf } from '../kit/ast.ts';
 import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-imports.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { createRegistry, packageKeyOf } from '../kit/program-registry.ts';
+import { importsModule } from '../kit/edges.ts';
+import { createProgramRegistries } from '../kit/program-registries.ts';
+import { programOf } from '../kit/program-of.ts';
+import { packageKeyOf } from '../kit/program-registry.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import {
   ALL_RESERVED_FAILURE_NAMES,
   RESERVED_FAILURE_NAMES,
 } from './no-duplicate-error-name/reserved-names.ts';
 import type { DuplicateErrorNamePlatformNames } from './no-duplicate-error-name/reserved-names.ts';
-import { tagUses } from './no-duplicate-error-name/tag-classes.ts';
+import { namedErrorImports, tagUses } from './no-duplicate-error-name/tag-classes.ts';
 import { messagesOf } from '../catalogue.ts';
 
 export type { DuplicateErrorNamePlatformNames };
@@ -30,6 +33,7 @@ export type DuplicateErrorNameScope = 'package' | 'workspace';
 export interface DuplicateErrorNameOptions {
   readonly scope: DuplicateErrorNameScope;
   readonly platformNames: DuplicateErrorNamePlatformNames;
+  readonly namedErrorModules: readonly string[];
 }
 
 export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'package';
@@ -37,9 +41,17 @@ export const DEFAULT_DUPLICATE_ERROR_NAME_SCOPE: DuplicateErrorNameScope = 'pack
 export const DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES: DuplicateErrorNamePlatformNames =
   'errors';
 
+export const DEFAULT_NAMED_ERROR_MODULES: readonly string[] = Object.freeze([]);
+
+const NAMED_ERROR_MODULES_SCHEMA = Object.freeze({
+  type: 'array',
+  items: Object.freeze({ type: 'string', minLength: 1 }),
+} as const);
+
 export const DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS: DuplicateErrorNameOptions = Object.freeze({
   scope: DEFAULT_DUPLICATE_ERROR_NAME_SCOPE,
   platformNames: DEFAULT_DUPLICATE_ERROR_NAME_PLATFORM_NAMES,
+  namedErrorModules: DEFAULT_NAMED_ERROR_MODULES,
 });
 
 export function duplicateErrorNameRule(): YagniRule {
@@ -53,6 +65,7 @@ export function duplicateErrorNameRule(): YagniRule {
           properties: {
             scope: { enum: ['package', 'workspace'] },
             platformNames: { enum: ['errors', 'all'] },
+            namedErrorModules: NAMED_ERROR_MODULES_SCHEMA,
           },
           additionalProperties: false,
         },
@@ -62,35 +75,41 @@ export function duplicateErrorNameRule(): YagniRule {
     },
     defaultOptions: [DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS],
     createOnce: (context) => {
-      const registry = createRegistry<TagSite>();
+      const registries = createProgramRegistries<TagSite>();
+      let registry = registries.forProgram(undefined);
       let scope: DuplicateErrorNameScope = DEFAULT_DUPLICATE_ERROR_NAME_SCOPE;
       let reserved = RESERVED_FAILURE_NAMES;
+      let modules = DEFAULT_NAMED_ERROR_MODULES;
       let file = '';
       let root = '';
 
       return {
         before(): void {
+          registry = registries.forProgram(programOf(context));
           const [options] = readOptions<readonly [DuplicateErrorNameOptions]>(context, [
             DEFAULT_DUPLICATE_ERROR_NAME_OPTIONS,
           ]);
           scope = options.scope;
           reserved =
             options.platformNames === 'all' ? ALL_RESERVED_FAILURE_NAMES : RESERVED_FAILURE_NAMES;
+          modules = options.namedErrorModules;
           file = context.filename;
           root = typeof context.cwd === 'string' ? context.cwd : process.cwd();
         },
         Program(program: Node): void {
           const key = scope === 'workspace' ? WORKSPACE_REGISTRY_KEY : packageKeyOf(file);
-          const shown = relative(root, file).split('\\').join('/');
+          const shown = relative(root, file).replaceAll('\\', '/');
           const source = context.sourceCode.text;
           const owners = new Map<string, string>(reserved);
           for (const entry of registry.others(key, file)) {
             if (!owners.has(entry.value.tag)) owners.set(entry.value.tag, entry.value.where);
           }
           const mine: TagSite[] = [];
+          const listed = (specifier: string): boolean =>
+            modules.includes(specifier) || importsModule(file, root, specifier, modules);
           const classes = tagUses(
             program,
-            betterEffectNames(program),
+            new Map([...betterEffectNames(program), ...namedErrorImports(program, listed)]),
             betterEffectNamespaces(program),
           );
           for (const found of classes) {

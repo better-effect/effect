@@ -1,5 +1,5 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { asNode, identifierName, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import { asNode, identifierName, isRecord, nodesOf, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -8,15 +8,14 @@ import { depKey } from '../../kit/names.ts';
 import { typeArgsOf } from '../../kit/op-spec.ts';
 import { descendantsOf, spanningReplacement } from './edits.ts';
 import type { Edit } from './edits.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/** Name of the op type of the better-effect core, whose third argument is the deps requirement. */
 export const OP_TYPE_NAME = 'Op';
 
-/** Name of a service named by a bare type reference (`Store`, no type arguments), or undefined. */
 function bareTypeName(node: NodeRecord | undefined): string | undefined {
-  if (node === undefined || node['type'] !== 'TSTypeReference') return undefined;
+  if (node?.['type'] !== 'TSTypeReference') return undefined;
   if (typeArgsOf(node).length > 0) return undefined;
   return identifierName(node['typeName']);
 }
@@ -32,7 +31,7 @@ function isEffectTypeReference(ref: NodeRecord, bindings: Bindings): boolean {
 function declaresTypeParameter(node: NodeRecord, name: string): boolean {
   const holder = node['typeParameters'];
   if (!isRecord(holder) || !Array.isArray(holder['params'])) return false;
-  return (holder['params'] as readonly unknown[]).some(
+  return listOf(holder['params']).some(
     (param) => isRecord(param) && identifierName(param['name']) === name,
   );
 }
@@ -46,12 +45,9 @@ function isTypeParameterName(from: NodeRecord, name: string): boolean {
   return false;
 }
 
-/** Names one top-level statement brings into scope as a value or type: its imports, or the class or type it declares. */
 function topLevelTypeNamesOf(inner: NodeRecord): readonly (string | undefined)[] {
   if (inner['type'] === 'ImportDeclaration') {
-    return (inner['specifiers'] as readonly NodeRecord[]).map((specifier) =>
-      identifierName(specifier['local']),
-    );
+    return nodesOf(inner['specifiers']).map((specifier) => identifierName(specifier['local']));
   }
   const declares =
     inner['type'] === 'ClassDeclaration' ||
@@ -62,7 +58,7 @@ function topLevelTypeNamesOf(inner: NodeRecord): readonly (string | undefined)[]
 
 function topLevelTypeNames(program: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     const inner = isRecord(statement['declaration']) ? statement['declaration'] : statement;
     for (const local of topLevelTypeNamesOf(inner)) {
       if (local !== undefined) names.add(local);
@@ -77,18 +73,14 @@ function rootOf(node: NodeRecord): NodeRecord | undefined {
   return current;
 }
 
-/**
- * Edits that make the import of `name` type-only because every use left is a type position: an inline `type`
- * specifier, or `import type { ... }` when no value specifier is left (T-1390). None when it is still read as a value.
- */
 function typeOnlyImportEdits(
   sourceCode: SourceCode,
   program: NodeRecord,
   name: string,
 ): readonly Edit[] {
-  for (const statement of program['body'] as readonly NodeRecord[]) {
+  for (const statement of nodesOf(program['body'])) {
     if (statement['type'] !== 'ImportDeclaration' || statement['importKind'] === 'type') continue;
-    const specifiers = statement['specifiers'] as readonly NodeRecord[];
+    const specifiers = nodesOf(statement['specifiers']);
     const target = specifiers.find((s) => identifierName(s['local']) === name);
     if (target === undefined) continue;
     if (target['type'] !== 'ImportSpecifier' || target['importKind'] === 'type') return [];
@@ -98,10 +90,6 @@ function typeOnlyImportEdits(
   return [];
 }
 
-/**
- * Rewrite of the bare service named as the third argument of `Effect.Effect<A, E, Store>` / `Op<A, E, Store>` into
- * `{ store: Store }`, with the import of `Store` made type-only when no value use is left. Undefined when `ref` is not such a site.
- */
 export function serviceDepsFix(
   sourceCode: SourceCode,
   ref: NodeRecord,
@@ -121,12 +109,10 @@ export function serviceDepsFix(
   return spanned === undefined ? undefined : { node: requirement, ...spanned };
 }
 
-/** Number of type arguments of a type reference. */
 export function typeArgCount(ref: NodeRecord): number {
   return typeArgsOf(ref).length;
 }
 
-/** Factory map type of `Layer.Layer<Store>` (`{ store: () => Store }`), or undefined for any other layer type. */
 export function layerTypeFix(
   ref: NodeRecord,
   plain = false,

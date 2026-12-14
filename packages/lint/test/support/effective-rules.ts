@@ -122,8 +122,8 @@ const STAR = /\*/gu;
 export function sampleFileOf(pattern: string): string {
   return pattern
     .replace(TRAILING_RECURSIVE, `/${SAMPLE_ROOT}`)
-    .replace(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
-    .replace(STAR, ANY_SEGMENT);
+    .replaceAll(LEADING_RECURSIVE, `${ANY_SEGMENT}/`)
+    .replaceAll(STAR, ANY_SEGMENT);
 }
 
 export function sampleFilesOf(blocks: readonly ConfigBlock[]): readonly string[] {

@@ -282,19 +282,19 @@ describe('check agent mode', () => {
   }
 
   it(
-    '[FA-17] the largest batch size and its printed command read back',
+    '[FA-17][regression] the largest batch size and its printed command read back',
     async () => {
       const dir = await makeProject(lateFiles(12));
-      const args = ['--strict', '--format=agent', '--batch-size', '9007199254740991'];
+      const args = ['--format=agent', '--batch-size', '9007199254740991'];
       const outcome = await runCheckCommand(args, await projectInfo(dir), ports);
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(13);
       const last = outcome.lines[12] ?? '';
       expect(last).toBe(
-        'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --strict --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
+        'This batch holds the last 12 findings; fix them, commit, then run `better-effect check --format=agent --batch-size 9007199254740991` again to confirm that none remain.',
       );
       const printed = /`better-effect check ([^`]+)`/.exec(last)?.[1] ?? '';
-      const options = { strict: true, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
+      const options = { strict: false, json: false, agent: true, batchSize: 9_007_199_254_740_991 };
       expect(parseCheckArgs(printed.split(' '))).toStrictEqual({ ok: true, options });
       expect(parseCheckArgs(args)).toStrictEqual({ ok: true, options });
     },
@@ -342,17 +342,17 @@ describe('check agent mode', () => {
     ],
     [
       12,
-      ['--strict', '--format=agent'],
-      '2 more findings remain; fix this batch, commit, then run `better-effect check --strict --format=agent` again.',
+      ['--format=agent'],
+      '2 more findings remain; fix this batch, commit, then run `better-effect check --format=agent` again.',
     ],
     [
       12,
-      ['--batch-size', '3', '--format=agent', '--strict'],
-      '9 more findings remain; fix this batch, commit, then run `better-effect check --strict --format=agent --batch-size 3` again.',
+      ['--batch-size', '3', '--format=agent'],
+      '9 more findings remain; fix this batch, commit, then run `better-effect check --format=agent --batch-size 3` again.',
     ],
   ] as const) {
     it(
-      `[FA-12] the last line with findings left (${args.join(' ')})`,
+      `[FA-12][regression] the last line with findings left (${args.join(' ')})`,
       async () => {
         const dir = await makeProject(lateFiles(count));
         const outcome = await runCheckCommand(args, await projectInfo(dir), ports);

@@ -8,6 +8,12 @@
     "isolatedDeclarations": false,
     "rewriteRelativeImportExtensions": false
   },
-  "include": ["test/**/*.ts", "scripts/**/*.ts", "rslib.config.ts", "rstest.config.ts"],
+  "include": [
+    "test/**/*.ts",
+    "scripts/**/*.ts",
+    "rslib.config.ts",
+    "rstest.config.ts",
+    "rstest.e2e.config.ts"
+  ],
   "references": [{ "path": "./tsconfig.lib.json" }, { "path": "../kernel/tsconfig.spec.json" }]
 }

@@ -28,7 +28,7 @@ const swapOf = (from: string, relativePath: string): Swap => ({
   prefix: relativePath === '' ? '' : `${relativePath}/`,
 });
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function chain(start: string): string[] {
   const found: string[] = [];
@@ -38,7 +38,7 @@ function chain(start: string): string[] {
 
 async function realOf(path: string, ports: Ports): Promise<string> {
   const real = await attempt(async () => ports.fs.realpath?.(path));
-  return real.ok ? (real.value ?? path) : path;
+  return real.kind === 'ok' ? (real.value ?? path) : path;
 }
 
 async function gitRootOf(cwd: string, ports: Ports): Promise<string | undefined> {

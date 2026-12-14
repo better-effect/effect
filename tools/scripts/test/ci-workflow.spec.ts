@@ -7,6 +7,7 @@ import {
   readRepoFile,
   sampleJob,
   sampleStep,
+  setupSteps,
   stepsOf,
   targetsOfStep,
   workflow,
@@ -17,7 +18,8 @@ const PROJECT_FILE = 'tools/project.json';
 
 const CHANGED_LINT = 'changed-lint';
 
-const CHANGED_LINT_COMMAND = 'node tools/scripts/changed-lint.ts --base origin/main';
+const CHANGED_LINT_COMMAND =
+  'node --conditions=@better-effect/source tools/scripts/changed-lint.ts --base origin/main';
 
 const CHECK_TARGETS = /\bnx run-many -t ([\w,:-]+)/;
 
@@ -49,7 +51,7 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
   it('[CI-02] the workflow runs the same gate targets as pnpm check', () => {
     const text = workflow();
     expect(targetsIn(text)).toStrictEqual([...checkTargets()].toSorted());
-    const steps = stepsOf(text);
+    const steps = [...stepsOf(text), ...setupSteps()];
     const owners = GATE_COMMANDS.map((command) =>
       steps.findIndex((step) => gateScript(step) === command),
     );

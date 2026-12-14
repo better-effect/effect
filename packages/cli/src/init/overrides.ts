@@ -1,4 +1,5 @@
-import { LAYOUT_VALUES, PLATFORM_VALUES, REACT_VALUES, isRecord } from './detect.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { LAYOUT_VALUES, PLATFORM_VALUES, REACT_VALUES } from './detect.ts';
 import type { DetectionId } from './detect.ts';
 
 export const INIT_OVERRIDE_KEY = 'better-effect';

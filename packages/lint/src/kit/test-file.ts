@@ -3,7 +3,7 @@ const TEST_SUFFIX = Object.freeze(/\.(test|spec)\.[^./]+$/);
 
 export function isTestFile(filename: string): boolean {
   const segments = filename.replaceAll('\\', '/').split('/');
-  const base = segments[segments.length - 1] ?? '';
+  const base = segments.at(-1) ?? '';
   if (TEST_SUFFIX.test(base)) return true;
   return segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.has(segment));
 }

@@ -1,0 +1,289 @@
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { main, runDocSamples } from '../doc-sample-run.ts';
+import type { DocSampleReport, SampleProblem } from '../doc-sample-model.ts';
+import { useConsoleCapture } from './support/console.ts';
+import { WORKSPACE, fenced, pageRootWith } from './support/doc-sample-fixture.ts';
+
+const RUN_TIMEOUT_MS = 120_000;
+const HANG_LIMIT_MS = 1_500;
+const SETTLE_MS = 30_000;
+const POLL_MS = 250;
+const SCRATCH_PARENT = path.join(WORKSPACE, '.nx', 'doc-samples');
+const DOCS = 'packages/alpha/docs';
+const FENCE_LINE = 3;
+
+const page = (info: string, lines: readonly string[]): readonly string[] => [
+  '# Page',
+  '',
+  ...fenced(info, lines),
+];
+
+const PAGES: Readonly<Record<string, readonly string[]>> = {
+  [`${DOCS}/ok.md`]: page('ts', ['const answer = 42;', 'console.log(answer);']),
+  [`${DOCS}/ok-twin.md`]: page('ts', ['const answer = 42;', 'console.log(answer);']),
+  [`${DOCS}/throws.md`]: page('ts', ["throw new Error('boom');"]),
+  [`${DOCS}/rejects.md`]: page('ts', ["Promise.reject(new Error('nope'));"]),
+  [`${DOCS}/type-error.md`]: page('ts', [
+    "const count: number = 'text';",
+    'console.log(count);',
+    "throw new Error('ran');",
+  ]),
+  [`${DOCS}/network.md`]: page('ts', [
+    'try {',
+    "  await fetch('http://127.0.0.1:1');",
+    '} catch {',
+    "  console.log('caught');",
+    '}',
+  ]),
+  [`${DOCS}/fragment-bad.md`]: page('ts fragment', [
+    'const text: string = 1;',
+    'console.log(text);',
+  ]),
+  [`${DOCS}/fragment-ok.md`]: page('ts fragment', ["throw new Error('never runs');"]),
+  [`${DOCS}/exit-78.md`]: page('ts exit=78', ['process.exitCode = 78;']),
+  [`${DOCS}/exit-78-zero.md`]: page('ts exit=78', ["console.log('zero');"]),
+  [`${DOCS}/imports.md`]: page('ts', [
+    "import { runMain } from '@better-effect/core';",
+    'console.log(typeof runMain);',
+  ]),
+  [`${DOCS}/missing-package.md`]: page('ts', [
+    "import { gone } from '@better-effect/not-a-package';",
+    'console.log(gone);',
+  ]),
+  [`${DOCS}/signatures.md`]: page('dts', ['export declare const answer: number;']),
+  'docs/recipes/recipe.md': page('ts', ["const wrong: number = 'x';", 'console.log(wrong);']),
+  'packages/alpha/README.md': page('ts', ["const unread: number = 'x';"]),
+  'docs/other.md': page('ts', ["const unread: number = 'x';"]),
+};
+
+const reports: DocSampleReport[] = [];
+
+function sharedReport(): DocSampleReport {
+  const [first] = reports;
+  if (first !== undefined) return first;
+  const report = runDocSamples({ pageRoot: pageRootWith(PAGES), workspace: WORKSPACE });
+  reports.push(report);
+  return report;
+}
+
+const problemsOf = (report: DocSampleReport, file: string): readonly SampleProblem[] =>
+  report.problems.filter((problem) => problem.file === file);
+
+const scratchNames = (): ReadonlySet<string> =>
+  existsSync(SCRATCH_PARENT)
+    ? new Set(readdirSync(SCRATCH_PARENT).filter((name) => name.startsWith('run-')))
+    : new Set();
+
+const SLEEP_CELL = new Int32Array(new SharedArrayBuffer(4));
+
+function leftoversSince(before: ReadonlySet<string>): readonly string[] {
+  const deadline = Date.now() + SETTLE_MS;
+  let extra = [...scratchNames()].filter((name) => !before.has(name));
+  while (extra.length > 0 && Date.now() < deadline) {
+    Atomics.wait(SLEEP_CELL, 0, 0, POLL_MS);
+    extra = [...scratchNames()].filter((name) => !before.has(name));
+  }
+  return extra;
+}
+
+describe('doc sample run: the whole gate over fixture pages', () => {
+  it(
+    '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
+    () => {
+      const report = sharedReport();
+      expect(report.pages).toBe(14);
+      expect(report.samples).toBe(13);
+      expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
+      expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
+      expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
+        [
+          `${DOCS}/exit-78-zero.md`,
+          `${DOCS}/fragment-bad.md`,
+          `${DOCS}/missing-package.md`,
+          `${DOCS}/network.md`,
+          `${DOCS}/rejects.md`,
+          `${DOCS}/throws.md`,
+          `${DOCS}/type-error.md`,
+          'docs/recipes/recipe.md',
+        ].toSorted(),
+      );
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-20] a block with a type error gives a type problem that names the page, the page line of the error and TS2322, and the block did not run',
+    () => {
+      const found = problemsOf(sharedReport(), `${DOCS}/type-error.md`);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
+      expect(found[0]?.message).toContain('TS2322');
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-21] a block that throws and a block that rejects with no handler each give an exit problem on their own fence line',
+    () => {
+      const report = sharedReport();
+      const thrown = problemsOf(report, `${DOCS}/throws.md`);
+      const rejected = problemsOf(report, `${DOCS}/rejects.md`);
+      expect(thrown).toHaveLength(1);
+      expect(thrown[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
+      expect(thrown[0]?.message).toContain('boom');
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
+      expect(rejected[0]?.message).toContain('nope');
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-22] a block that calls fetch gives a network problem, even when it catches the error',
+    () => {
+      const found = problemsOf(sharedReport(), `${DOCS}/network.md`);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({ line: FENCE_LINE, kind: 'network' });
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-23] a fragment with a type error fails, and a valid fragment that would throw does not run and passes',
+    () => {
+      const report = sharedReport();
+      const bad = problemsOf(report, `${DOCS}/fragment-bad.md`);
+      expect(bad).toHaveLength(1);
+      expect(bad[0]).toMatchObject({ line: FENCE_LINE + 1, kind: 'type' });
+      expect(problemsOf(report, `${DOCS}/fragment-ok.md`)).toStrictEqual([]);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-24] a block marked exit=78 that exits 78 passes, and the same marker on a block that exits 0 gives an exit problem with both codes',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, `${DOCS}/exit-78.md`)).toStrictEqual([]);
+      const wrong = problemsOf(report, `${DOCS}/exit-78-zero.md`);
+      expect(wrong).toHaveLength(1);
+      expect(wrong[0]).toMatchObject({ line: FENCE_LINE, kind: 'exit' });
+      expect(wrong[0]?.message).toContain('expected 78, got 0');
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-25] with timeoutMs set to 1500, a block that never ends gives a timeout problem',
+    () => {
+      const report = runDocSamples({
+        pageRoot: pageRootWith({
+          [`${DOCS}/hang.md`]: page('ts', ['setInterval(() => {}, 1000);']),
+        }),
+        workspace: WORKSPACE,
+        timeoutMs: HANG_LIMIT_MS,
+      });
+      expect(report.problems).toHaveLength(1);
+      expect(report.problems[0]).toMatchObject({
+        file: `${DOCS}/hang.md`,
+        line: FENCE_LINE,
+        kind: 'timeout',
+      });
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-26] a block that imports @better-effect/core runs against its built output, and an import of a package that does not exist gives a type problem naming the module',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, `${DOCS}/imports.md`)).toStrictEqual([]);
+      const missing = problemsOf(report, `${DOCS}/missing-package.md`);
+      expect(missing).toHaveLength(1);
+      expect(missing[0]).toMatchObject({ line: FENCE_LINE + 1, kind: 'type' });
+      expect(missing[0]?.message).toContain('@better-effect/not-a-package');
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-27] two runs over the same pages give the same problems in the same order',
+    () => {
+      const first = sharedReport();
+      const second = runDocSamples({ pageRoot: pageRootWith(PAGES), workspace: WORKSPACE });
+      const places = (report: DocSampleReport) =>
+        report.problems.map(({ file, line, column, kind }) => [file, line, column, kind]);
+      expect(places(second)).toStrictEqual(places(first));
+      const files = first.problems.map(({ file }) => file);
+      expect(files).toStrictEqual(files.toSorted());
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-28] after a passing run and after a failing run, the scratch parent holds no run folder that was not there before',
+    () => {
+      const before = scratchNames();
+      const passing = runDocSamples({
+        pageRoot: pageRootWith({ [`${DOCS}/ok.md`]: PAGES[`${DOCS}/ok.md`] ?? [] }),
+        workspace: WORKSPACE,
+      });
+      expect(passing.problems).toStrictEqual([]);
+      expect(passing.samples).toBe(1);
+      expect(leftoversSince(before)).toStrictEqual([]);
+      const failing = runDocSamples({
+        pageRoot: pageRootWith({
+          [`${DOCS}/type-error.md`]: PAGES[`${DOCS}/type-error.md`] ?? [],
+          [`${DOCS}/throws.md`]: PAGES[`${DOCS}/throws.md`] ?? [],
+        }),
+        workspace: WORKSPACE,
+      });
+      expect(failing.problems.length).toBeGreaterThan(0);
+      expect(leftoversSince(before)).toStrictEqual([]);
+    },
+    RUN_TIMEOUT_MS,
+  );
+
+  it(
+    '[DX-30] a README.md next to the packages and a docs/other.md are not read, and a page under docs/recipes is read',
+    () => {
+      const report = sharedReport();
+      expect(problemsOf(report, 'packages/alpha/README.md')).toStrictEqual([]);
+      expect(problemsOf(report, 'docs/other.md')).toStrictEqual([]);
+      const recipe = problemsOf(report, 'docs/recipes/recipe.md');
+      expect(recipe).toHaveLength(1);
+      expect(recipe[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
+    },
+    RUN_TIMEOUT_MS,
+  );
+});
+
+describe('doc sample run: pages with nothing to run', () => {
+  const capture = useConsoleCapture();
+
+  it('[DX-29] a page root with no page, and a page with only dts blocks, give zero samples and no problem', () => {
+    const empty = runDocSamples({ pageRoot: pageRootWith({}), workspace: WORKSPACE });
+    expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [] });
+    const signatures = runDocSamples({
+      pageRoot: pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] }),
+      workspace: WORKSPACE,
+    });
+    expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [] });
+  });
+
+  it('[DX-31] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {
+    expect(main(['--bogus'], WORKSPACE)).toBe(2);
+    expect(capture.errors.join('\n')).toContain('--pages <dir>');
+    capture.errors.splice(0);
+    const clean = pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] });
+    expect(main(['--pages', clean], WORKSPACE)).toBe(0);
+    expect(capture.logs.at(-1)).toBe('doc-samples: 0 problems in 0 samples of 1 pages');
+    expect(capture.errors).toStrictEqual([]);
+    const marked = pageRootWith({ [`${DOCS}/skipped.md`]: page('ts skip', ['const a = 1;']) });
+    expect(main(['--pages', marked], WORKSPACE)).toBe(1);
+    expect(capture.errors.join('\n')).toContain(`${DOCS}/skipped.md:${String(FENCE_LINE)} marker:`);
+    expect(capture.logs.at(-1)).toBe('doc-samples: 1 problems in 0 samples of 1 pages');
+  });
+});

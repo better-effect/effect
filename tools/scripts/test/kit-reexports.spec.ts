@@ -147,6 +147,14 @@ describe('kit-reexports: which packages get a subpath', () => {
     expect(await main([], root)).toBe(1);
     expect(capture.errors.join('\n')).toContain('broken');
   });
+
+  it('[ACL-60] a package with no src/index.ts gives a ScriptIoError failure that says the file is missing', async () => {
+    const root = workspace({ broken: LIBRARY });
+    expect(await main([], root)).toBe(1);
+    expect(capture.errors).toStrictEqual([
+      'kit-reexports: packages/broken: packages/broken/src/index.ts is missing',
+    ]);
+  });
 });
 
 describe('kit-reexports: the check and the writer', () => {

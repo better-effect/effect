@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { changedBlocks, changedSet, repoRows } from '../changed-lint-rules.ts';
+import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
 
@@ -81,7 +81,7 @@ interface Report {
 }
 
 async function nameBlocks(): Promise<readonly ChangedBlock[]> {
-  return (await changedBlocks(repoRows())).map((block) => ({
+  return (await changedBlocks([])).map((block) => ({
     ...block,
     rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => RULES.has(id))),
   }));

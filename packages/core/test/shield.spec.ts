@@ -5,6 +5,7 @@ import { run } from '../../kernel/src/run.ts';
 import { shield } from '../src/shield.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { orElse } from '../src/transform.ts';
+import { returns } from './support/transform.ts';
 import type { Result } from '../../kernel/src/result.ts';
 import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
@@ -74,11 +75,11 @@ async function startSettled<A, E>(target: Op<A, E>, controller: AbortController)
 
 describe('core/shield', () => {
   const failureX = new Error('x-source');
-  const transparentRows: ReadonlyArray<{
+  const transparentRows: readonly {
     readonly name: string;
     readonly source: () => Op<unknown, string>;
     readonly expected: Result<unknown, string>;
-  }> = [
+  }[] = [
     {
       name: 'returns 7',
       source: () => returning(7),
@@ -203,7 +204,7 @@ describe('core/shield', () => {
 
   it('[B-Effect-coreconc01-55] recovery placed outside the shield does not run', async () => {
     const gate = deferred<undefined>();
-    const handler = spy((e: string) => `recovered ${typeof e}`);
+    const handler = spy<[string], Op<string>>((e) => returns(`recovered ${typeof e}`));
     const controller = abortController();
     const outerOrElse = orElse(shield(failingAfterGate(gate, 'bad')), handler.fn);
     const first = await startSettled(outerOrElse, controller);
@@ -236,7 +237,7 @@ describe('core/shield', () => {
     const log: string[] = [];
     const inner = orElse(failingAfterGate(gate, 'bad'), (e: string) => {
       log.push(`recovered ${e}`);
-      return 'ok-value';
+      return returns('ok-value');
     });
     const controller = abortController();
     const { pending } = await startSettled(shield(inner), controller);

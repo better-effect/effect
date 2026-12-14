@@ -1,11 +1,9 @@
 import ts from 'typescript';
-import { nameOfDeclaration } from '../airlocks/ts-nodes.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
-import { entryExports, relativeFile } from '../lint-api-symbols.ts';
-import type { EntryExport } from '../lint-api-symbols.ts';
+import type { ApiFinding, ApiRule, PublicApi } from '../lint-api-model.ts';
+import { relativeFile } from '../lint-api-symbols.ts';
 import { genericTypes, mappedTemplate } from './bytes-generic-forms.ts';
-import { isPublicMember, noteAliases, originOf, writtenType } from './bytes-walk.ts';
-import type { Direction, Spot, Walk } from './bytes-walk.ts';
+import { isPublicMember, noteAliases, originOf, publicRoots, writtenType } from './bytes-walk.ts';
+import type { Direction, PublicRoot, Spot, Walk } from './bytes-walk.ts';
 
 export const BYTES_ARE_UINT8ARRAY_RULE = 'bytes-are-uint8array';
 
@@ -58,11 +56,6 @@ const ANONYMOUS_PREFIX = '__';
 interface Foreign {
   readonly name: string;
   readonly types: readonly ts.Type[];
-}
-
-interface Root {
-  readonly entry: ApiEntry;
-  readonly exported: EntryExport;
 }
 
 function isObjectType(type: ts.Type): type is ts.ObjectType {
@@ -224,7 +217,7 @@ function walkSignature(walk: Walk, signature: ts.Signature, spot: Spot): void {
 
 function placeOf(walk: Walk, declaration: ts.Declaration): Pick<Spot, 'file' | 'line'> {
   const source = declaration.getSourceFile();
-  const start = (nameOfDeclaration(declaration) ?? declaration).getStart(source);
+  const start = (ts.getNameOfDeclaration(declaration) ?? declaration).getStart(source);
   return {
     file: relativeFile(walk.root, source.fileName),
     line: source.getLineAndCharacterOfPosition(start).line + 1,
@@ -251,9 +244,7 @@ function walkMember(
   });
 }
 
-function walkRoot(walk: Walk, { entry, exported }: Root, type: ts.Type): void {
-  const { target, name } = exported;
-  const declaration = target.valueDeclaration ?? target.declarations?.[0];
+function walkRoot(walk: Walk, { entry, name, declaration }: PublicRoot, type: ts.Type): void {
   if (declaration === undefined) return;
   noteAliases(walk, writtenType(declaration));
   walkType(walk, type, {
@@ -277,21 +268,17 @@ function walkExports(api: PublicApi): { readonly walk: Walk; readonly roots: rea
     places: new Map(),
     reached: new Set(),
   };
-  const listed = api.entries.flatMap((entry) =>
-    entryExports(api.program, entry).map((exported) => ({ entry, exported })),
-  );
+  const listed = publicRoots(api);
   const roots: string[] = [];
   for (const root of listed) {
-    const { target, value, name } = root.exported;
-    if (!value || (target.flags & ts.SymbolFlags.Value) === 0) continue;
-    roots.push(name);
-    walkRoot(walk, root, walk.checker.getTypeOfSymbol(target));
+    if (!root.value) continue;
+    roots.push(root.name);
+    walkRoot(walk, root, walk.checker.getTypeOfSymbol(root.target));
   }
   for (const root of listed) {
-    const { target, name } = root.exported;
-    if ((target.flags & ts.SymbolFlags.Type) === 0 || walk.reached.has(target)) continue;
-    roots.push(name);
-    walkRoot(walk, root, walk.checker.getDeclaredTypeOfSymbol(target));
+    if (root.value || walk.reached.has(root.target)) continue;
+    roots.push(root.name);
+    walkRoot(walk, root, walk.checker.getDeclaredTypeOfSymbol(root.target));
   }
   return { walk, roots };
 }

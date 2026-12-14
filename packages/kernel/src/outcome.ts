@@ -37,8 +37,8 @@ export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, n
           record?.kind === 'failure' ? record.errors : undefined,
         ),
       );
-    } catch (thrown) {
-      return ok(thrownResult<A, E>(thrown, sink.find(thrown), ctx?.signal));
+    } catch (error) {
+      return ok(thrownResult<A, E>(error, sink.find(error), ctx?.signal));
     } finally {
       sink.release();
     }

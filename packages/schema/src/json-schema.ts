@@ -1,5 +1,4 @@
-import { panic } from '@better-effect/core';
-import { readable } from './airlocks/readable.ts';
+import { panic, settleSync } from '@better-effect/core';
 import type {
   JSONSchemaDocument,
   JSONSchemaOptions,
@@ -58,8 +57,8 @@ function converterOf(schema: StandardJSONSchema): Convert {
 }
 
 function lenient(convert: Convert, target: string): unknown {
-  const read = readable(() => convert({ target }));
-  return read === undefined ? {} : read.value;
+  const read = settleSync(() => convert({ target }));
+  return read.kind === 'ok' ? read.value : {};
 }
 
 export function jsonSchema(

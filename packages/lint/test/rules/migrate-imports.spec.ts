@@ -55,6 +55,18 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
+    name: '[migrate-imports] an unbound panic and causeOf from a migrated match edge are imported from core',
+    code: 'export const f = (r: unknown) => panic(causeOf(r));',
+    errors: [
+      report('autoAddImport', { name: 'panic', source: '@better-effect/core' }),
+      report('autoAddImport', { name: 'causeOf', source: '@better-effect/core' }),
+    ],
+    output: lines(
+      "import { causeOf, panic } from '@better-effect/core';",
+      'export const f = (r: unknown) => panic(causeOf(r));',
+    ),
+  },
+  {
     name: '[migrate-imports] an unbound Clock used as a type is still imported',
     code: 'export type Reader = Clock;',
     errors: [report('autoAddImport', { name: 'Clock', source: '@better-effect/core' })],

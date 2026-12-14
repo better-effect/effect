@@ -1,7 +1,8 @@
-import { panic } from '@better-effect/core';
+import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { BenchError } from '../bench/types.ts';
 import type { check } from '../check.ts';
+import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
@@ -21,8 +22,9 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
-import { StageFailure, exitCodeOf, messageOf, stageFailureExit, writeRecord } from './run.ts';
+import { StageFailure, exitCodeOf, stageFailureExit, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
@@ -204,8 +206,8 @@ async function startPolish(
   call: () => ReturnType<UpgradeStages['polish']>,
 ): Promise<PolishOutcome | undefined> {
   const outcome = await attempt(call);
-  if (outcome.ok) return outcome.value;
-  const failure = outcome.error;
+  if (outcome.kind === 'ok') return outcome.value;
+  const failure = causeOf(outcome);
   if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
   run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
   return undefined;
@@ -255,7 +257,11 @@ async function polishStage(
 async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
   run.ran.push('check');
   const runCheck = async (): ReturnType<typeof check> =>
-    run.stages.check(project, { strict: false, json: false, duplicates: false }, run.ports);
+    run.stages.check(
+      project,
+      { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
+      run.ports,
+    );
   const checked = await runCheck();
   const { polish } = run.options;
   if (polish === undefined || checked.clean) {
@@ -273,18 +279,18 @@ async function harnessStage(run: Run): Promise<void> {
     run.stages.harness(
       before,
       { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd) },
-      { runs: DEFAULT_HARNESS_RUNS, gate: run.options.gate },
+      { runs: DEFAULT_HARNESS_RUNS },
       run.ports,
     ),
   );
-  if (outcome.ok) {
+  if (outcome.kind === 'ok') {
     run.harness = outcome.value;
     run.results.push(outcome.value.exitCode);
     return;
   }
-  const cause = outcome.error;
+  const cause = causeOf(outcome);
   run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
-  run.notes.push(`harness: ${messageOf(cause)}`);
+  run.notes.push(`harness: ${errorMessage(cause)}`);
 }
 
 export async function runPipeline(run: Run): Promise<ExitCode> {
@@ -336,9 +342,9 @@ export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
     ...run.results,
     cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
   ]);
-  run.notes.push(messageOf(cause));
+  run.notes.push(errorMessage(cause));
   await attempt(async () => formatChanged(run));
   const written = await attempt(async () => writeRecord(run, code));
-  if (written.ok) await attempt(async () => formatRecord(run));
+  if (written.kind === 'ok') await attempt(async () => formatRecord(run));
   return code;
 }

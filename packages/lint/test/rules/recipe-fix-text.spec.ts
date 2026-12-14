@@ -34,7 +34,7 @@ export async function pay() {
 `;
 
 const RAW_LIBRARY_MESSAGE =
-  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: reuse one from `airlocks/`, copy the recipe from the agent guide when one exists, or create `airlocks/<lib>.ts`; for a one-off call use an inline `airlock({ classify })((signal) => call(signal))`";
+  "Inside an op, a promise from an npm package is awaited directly, so its errors are untyped and the signal is not passed. Fix: Wrap it in the library's airlock so errors are typed and the signal is passed: create `airlocks/<lib>.ts` from the recipe in the agent guide";
 
 const ID = 'no-raw-library-call';
 
@@ -45,7 +45,7 @@ function registered(): YagniRule {
 }
 
 const REPEATED_RAW_CALL_FIX =
-  'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock';
+  'create an airlock for the library: copy the recipe for that library from the agent guide into `airlocks/` (in a monorepo, into the workspace library of airlocks), and call that airlock. The rule reads names, not types: a call named `is` plus a capital letter on the `typescript` package, such as `ts.isIdentifier`, and a member listed in the `pureMembers` option are not counted';
 
 describe('lint/recipe-fix-text', () => {
   it('[recipe-fix-text:1] no-raw-library-call reports the recipe pointer on a raw SDK call in an op', () => {

@@ -12,7 +12,7 @@ export function sha256(text: string): string {
 
 async function readOr(ports: Ports, path: string, fallback: string): Promise<string> {
   const read = await attempt(async () => ports.fs.readText(path));
-  return read.ok ? read.value : fallback;
+  return read.kind === 'ok' ? read.value : fallback;
 }
 
 const TEST_FILE = Object.freeze(
@@ -53,6 +53,6 @@ export async function depSource(options: UpgradeOptions, ports: Ports): Promise<
   if (options.depsFrom === undefined) return { kind: 'registry' };
   const dir = resolve(options.cwd, options.depsFrom);
   const listed = await attempt(async () => ports.fs.list(dir));
-  const names = listed.ok ? listed.value : [];
+  const names = listed.kind === 'ok' ? listed.value : [];
   return { kind: 'tarballs', dir, files: names.filter((name) => name.endsWith('.tgz')) };
 }

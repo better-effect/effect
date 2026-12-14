@@ -1,11 +1,6 @@
 import path from 'node:path';
 import ts from 'typescript';
-import {
-  forEachChild,
-  isObjectLiteralExpression,
-  isStringLiteral,
-  parseTsxSource,
-} from './airlocks/vocabulary-ts.ts';
+import { parseSource } from './typescript-source.ts';
 import { fencedBlocks } from './vocabulary-markdown.ts';
 import type { Block } from './vocabulary-markdown.ts';
 import { PACKAGE_PREFIX, isRecord } from './vocabulary-model.ts';
@@ -31,14 +26,14 @@ function importedNames(statement: ts.ImportDeclaration): readonly Declared[] {
 }
 
 function importedFrom(statement: ts.ImportDeclaration): string | undefined {
-  if (!isStringLiteral(statement.moduleSpecifier)) return undefined;
+  if (!ts.isStringLiteral(statement.moduleSpecifier)) return undefined;
   const specifier = statement.moduleSpecifier.text;
   if (!specifier.startsWith(PACKAGE_PREFIX)) return undefined;
   return specifier.slice(PACKAGE_PREFIX.length).split('/')[0];
 }
 
 function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
-  const source = parseTsxSource(`${file}.snippet.tsx`, block.code);
+  const source = parseSource(`${file}.snippet.tsx`, block.code, ts.ScriptKind.TSX);
   const found: Occurrence[] = [];
   const add = (declared: Declared, packages: readonly string[]): void => {
     found.push(toOccurrence(declared, '', packages, block.fenceLine, file));
@@ -52,9 +47,9 @@ function snippetOccurrences(file: string, block: Block): readonly Occurrence[] {
   const visit = (node: ts.Node): void => {
     const declared = declaredBy(node);
     if (declared !== undefined) add(declared, []);
-    forEachChild(node, visit);
+    ts.forEachChild(node, visit);
   };
-  forEachChild(source, visit);
+  ts.forEachChild(source, visit);
   return found;
 }
 
@@ -66,7 +61,7 @@ function propertyNamed(
   value: ts.Expression | undefined,
   key: string,
 ): ts.PropertyAssignment | undefined {
-  if (value === undefined || !isObjectLiteralExpression(value)) return undefined;
+  if (value === undefined || !ts.isObjectLiteralExpression(value)) return undefined;
   return value.properties.findLast(
     (property): property is ts.PropertyAssignment =>
       ts.isPropertyAssignment(property) && textOf(property.name) === key,

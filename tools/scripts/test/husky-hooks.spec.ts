@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { commitAll, fixtureGit, isolatedGitEnvironment } from './support/isolated-git.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
+import { expandInputs } from './support/nx-input-coverage.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const HUSKY_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'node_modules/husky/index.js')).href;
@@ -71,9 +72,20 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
     expect(readFileSync(path.join(REPO_ROOT, HOOK_FILE), 'utf8')).toBe(`${HOOK_COMMAND}\n`);
   });
 
-  it('[HK-04] the tools:test inputs list .husky so a hook edit invalidates the cached run', () => {
-    const inputs = field(field(field(readJson('tools/project.json'), 'targets'), 'test'), 'inputs');
-    expect(inputs).toContain('{workspaceRoot}/.husky/*');
+  it('[HK-04] every tools test group lists .husky so a hook edit invalidates the cached run', () => {
+    const project = readJson('tools/project.json');
+    const targets = field(project, 'targets');
+    const names = Object.keys(isRecord(targets) ? targets : {}).filter((name) =>
+      name.startsWith('test-'),
+    );
+    expect(names.length).toBeGreaterThan(0);
+    const named = field(project, 'namedInputs');
+    const lacking = names.filter((name) => {
+      const inputs = field(field(targets, name), 'inputs');
+      const list = Array.isArray(inputs) ? inputs.map((entry: unknown) => entry) : [];
+      return !expandInputs(list, isRecord(named) ? named : {}).includes('{workspaceRoot}/.husky/*');
+    });
+    expect(lacking).toStrictEqual([]);
   });
 
   it(

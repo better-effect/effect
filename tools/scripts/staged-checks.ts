@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { ok } from '@better-effect/core';
+import { causeOf, ok, panic } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
 import { EXIT_FINDINGS, EXIT_SETUP } from './changed-lint-files.ts';
 import { ScriptIoError } from './script-io-error.ts';
@@ -56,26 +57,14 @@ interface Checkout {
   readonly tools: Tools;
 }
 
-function reasonOf(
-  result: Exclude<Result<unknown, ScriptIoError>, { readonly kind: 'ok' }>,
-): string {
-  switch (result.kind) {
-    case 'failure':
-      return result.error.message;
-    case 'defect':
-      return String(result.defect);
-    case 'aborted':
-      return String(result.reason);
-    default:
-      return result satisfies never;
-  }
+export function toolRunOf(ended: Result<number, ScriptIoError>): ToolRun {
+  if (ended.kind === 'ok') return { kind: 'done', status: ended.value };
+  if (ended.kind === 'failure') return { kind: 'missing', detail: ended.error.message };
+  return panic(causeOf(ended));
 }
 
 async function toolRun(command: string, args: readonly string[], root: string): Promise<ToolRun> {
-  const ended = await runInherited(command, args, { cwd: root });
-  return ended.kind === 'ok'
-    ? { kind: 'done', status: ended.value }
-    : { kind: 'missing', detail: reasonOf(ended) };
+  return toolRunOf(await runInherited(command, args, { cwd: root }));
 }
 
 export function defaultTools(root: string): Tools {
@@ -89,7 +78,8 @@ export function defaultTools(root: string): Tools {
         cwd: root,
         input: text,
       });
-      if (ended.kind !== 'ok') return { kind: 'missing', detail: reasonOf(ended) };
+      if (ended.kind === 'failure') return { kind: 'missing', detail: ended.error.message };
+      if (ended.kind !== 'ok') return panic(causeOf(ended));
       return ended.value.status === EXIT_CLEAN
         ? { kind: 'text', text: ended.value.output }
         : { kind: 'rejected', status: ended.value.status };
@@ -139,7 +129,7 @@ async function formatWhole(checkout: Checkout, files: readonly string[]): Promis
   if (formatted.kind === 'missing') return cannotStart('oxfmt', formatted.detail);
   const added = await gitOutput(checkout, ['--literal-pathspecs', 'add', '--', ...files]);
   if (added.kind !== 'ok') {
-    report(reasonOf(added));
+    report(outcomeMessage(added));
     return EXIT_SETUP;
   }
   return formatted.status === EXIT_CLEAN ? EXIT_CLEAN : EXIT_FINDINGS;
@@ -148,7 +138,7 @@ async function formatWhole(checkout: Checkout, files: readonly string[]): Promis
 async function checkPartial(checkout: Checkout, file: string): Promise<number> {
   const indexed = await gitOutput(checkout, ['show', `:0:${file}`]);
   if (indexed.kind !== 'ok') {
-    report(reasonOf(indexed));
+    report(outcomeMessage(indexed));
     return EXIT_SETUP;
   }
   const formatted = await checkout.tools.formatText(file, indexed.value);
@@ -200,7 +190,7 @@ export async function main(
   const checkout: Checkout = { root, env, tools };
   const files = await select(checkout);
   if (files.kind !== 'ok') {
-    report(reasonOf(files));
+    report(outcomeMessage(files));
     return EXIT_SETUP;
   }
   const formatted = await formatStep(checkout, files.value);

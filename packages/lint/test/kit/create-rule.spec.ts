@@ -1,7 +1,11 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { describe, expect, it } from '@rstest/core';
-import { RuleNameError } from '../../src/airlocks/rule-spec.ts';
-import { defineYagniRule, readOptions } from '../../src/kit/create-rule.ts';
+import {
+  RULE_NAME_MISSING,
+  RuleNameError,
+  defineYagniRule,
+  readOptions,
+} from '../../src/kit/create-rule.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { guideUrl } from '../../src/mapping.ts';
 import { optionsContextOf } from '../support/fakes.ts';
@@ -111,7 +115,23 @@ describe('defineYagniRule', () => {
         createOnce: () => ({}),
       });
     expect(nameless).toThrow(RuleNameError);
-    expect(nameless).toThrow('defineYagniRule: a rule needs a name');
+    expect(nameless).toThrow(RULE_NAME_MISSING);
+    expect(nameless).toThrow(expect.objectContaining({ name: 'RuleNameError' }));
+  });
+
+  it('[RN-01] defineYagniRule returns a rule for a rule name (valid)', () => {
+    expect(prefixRule()).toBeDefined();
+  });
+
+  it('[RN-03] defineYagniRule accepts a name of spaces (exceptional)', () => {
+    const spaces = () =>
+      defineYagniRule({
+        name: '  ',
+        meta: { messages: {} },
+        defaultOptions: [],
+        createOnce: () => ({}),
+      });
+    expect(spaces).not.toThrow();
   });
 });
 

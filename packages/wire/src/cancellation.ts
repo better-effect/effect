@@ -15,7 +15,7 @@ interface Handle {
 }
 
 function holder(handle: Handle): Op<undefined> {
-  return (_deps, ctx) =>
+  return async (_deps, ctx) =>
     new Promise((resolve) => {
       if (ctx?.signal === undefined) return;
       handle.signal = ctx.signal;

@@ -6,19 +6,19 @@ export type FakeUpstreams = AsyncDisposable & {
   readonly url: string;
 };
 
-export const UPSTREAM_LATENCY_MS = 5;
+export const UPSTREAM_LATENCY = 5;
 
-const answerAfter = (latencyMs: number, response: ServerResponse) =>
+const answerAfter = (latency: number, response: ServerResponse) =>
   op('answer-upstream')(async (ctx) => {
-    await ctx.sleep(latencyMs, { signal: ctx.signal });
+    await ctx.sleep(latency, { signal: ctx.signal });
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end('{"ok":true}');
   });
 
-export async function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams> {
+export async function startFakeUpstreams(latency: number): Promise<FakeUpstreams> {
   const answering = new Set<Promise<unknown>>();
   const server = createServer((_request, response) => {
-    answering.add(run(answerAfter(latencyMs, response)));
+    answering.add(run(answerAfter(latency, response)));
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -32,12 +32,12 @@ export async function startFakeUpstreams(latencyMs: number): Promise<FakeUpstrea
       resolve({
         url: `http://127.0.0.1:${String(address.port)}`,
         [Symbol.asyncDispose]: async () => {
-          await new Promise<void>((done) => {
-            server.close(() => {
-              done();
-            });
-            server.closeAllConnections();
+          const closed = Promise.withResolvers<undefined>();
+          server.close(() => {
+            closed.resolve(undefined);
           });
+          server.closeAllConnections();
+          await closed.promise;
           await Promise.allSettled(answering);
         },
       });

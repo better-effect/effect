@@ -30,7 +30,7 @@ interface ScheduleInfo<E> {
   readonly startedAt: number;
   readonly error?: E;
   readonly value?: unknown;
-  random(): number;
+  random: () => number;
 }
 type SchedulePolicy<E> = (info: ScheduleInfo<E>) => number | undefined;
 
@@ -68,7 +68,7 @@ typeOnly(() => {
       classify,
       times: 2,
       policy: (info) => {
-        expectEqual<typeof info.error, Failure>();
+        expectEqual<NonNullable<typeof info.error>, Failure>();
         expectEqual<typeof info.attempt, number>();
         return info.attempt;
       },

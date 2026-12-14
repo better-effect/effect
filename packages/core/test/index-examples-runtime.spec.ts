@@ -150,8 +150,8 @@ describe('core/index', () => {
 
   describe('ex5 resources', () => {
     interface Conn {
-      query(signal: AbortSignal): Promise<number>;
-      close(): Promise<void>;
+      query: (signal: AbortSignal) => Promise<number>;
+      close: () => Promise<void>;
     }
     function ex5(dial: (signal: AbortSignal) => Promise<Conn>) {
       class ConnectFailed extends NamedError('ConnectFailed')<{

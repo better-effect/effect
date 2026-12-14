@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { describe, expect, it } from '@rstest/core';
+import { chmod, mkdir } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import { nodeIo } from '../src/airlocks/node.ts';
 import {
   HARNESS_ORDER,
   HARNESS_PROGRAM,
@@ -10,8 +13,11 @@ import {
 import type { HarnessName } from '../src/polish.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { cleanupProjects, makeProject } from './support/project.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
+const RUNS_AS_ROOT = process.getuid?.() === 0;
+const modeIt = it.skipIf(RUNS_AS_ROOT);
 const REPO = '/work/repo';
 const NAMES: readonly HarnessName[] = ['claude-code', 'codex', 'cursor', 'gemini'];
 const PROGRAM: Readonly<Record<HarnessName, string>> = {
@@ -22,7 +28,7 @@ const PROGRAM: Readonly<Record<HarnessName, string>> = {
 };
 const BIN_A = '/usr/local/bin';
 const BIN_B = '/opt/tools/bin';
-const PATH = `${BIN_A}:${BIN_B}`;
+const PATH = `${BIN_A}${delimiter}${BIN_B}`;
 
 function installed(programs: readonly string[], folder: string = BIN_A): Record<string, string> {
   return Object.fromEntries(programs.map((program) => [`${folder}/${program}`, '']));
@@ -37,6 +43,24 @@ async function rejection(promise: Promise<unknown>): Promise<Error> {
   assert(error instanceof Error, 'expected a rejection');
   return error;
 }
+
+async function expectUnreadableFolderSkipped(): Promise<void> {
+  const dir = await makeProject({ 'good/claude': '' });
+  const locked = join(dir, 'locked');
+  await mkdir(locked);
+  await chmod(locked, 0o000);
+  try {
+    const io = nodeIo(dir);
+    expect(await detectHarness(io, { PATH: `${locked}${delimiter}${join(dir, 'good')}` })).toBe(
+      'claude-code',
+    );
+    expect(await detectHarness(io, { PATH: locked })).toBeUndefined();
+  } finally {
+    await chmod(locked, 0o700);
+  }
+}
+
+afterAll(cleanupProjects);
 
 describe('polish launchers', () => {
   it('[@DL-31] claude-code runs headless with the prompt and may edit files', async () => {
@@ -228,5 +252,9 @@ describe('polish launchers', () => {
     expect(choice.report).toBeUndefined();
     expect(looked).toBe(0);
     expect(base.execCalls).toHaveLength(0);
+  });
+
+  modeIt('[ACL-29] detectHarness skips a PATH folder it cannot read', async () => {
+    await expectUnreadableFolderSkipped();
   });
 });

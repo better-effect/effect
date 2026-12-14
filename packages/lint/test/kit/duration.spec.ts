@@ -15,7 +15,7 @@ function convert(expression: string): string | undefined {
 }
 
 describe('durationToMs', () => {
-  const accepted: ReadonlyArray<readonly [string, string]> = [
+  const accepted: readonly (readonly [string, string])[] = [
     ['Duration.millis(250)', '250'],
     ['Duration.seconds(5)', '5_000'],
     ['Duration.minutes(2)', '120_000'],

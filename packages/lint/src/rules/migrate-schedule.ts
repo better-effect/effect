@@ -26,8 +26,13 @@ type Bindings = ReadonlyMap<string, EffectBinding>;
 export const EFFECT_DEFAULT_EXPONENTIAL_FACTOR = 2;
 
 type RetriedMember = 'retry' | 'repeat';
-type Part = { readonly slot: 'times' | 'delay' | 'policy' | 'filter'; readonly text: string };
-type Problem = { readonly problem: 'schedule' | 'duration' };
+interface Part {
+  readonly slot: 'times' | 'delay' | 'policy' | 'filter';
+  readonly text: string;
+}
+interface Problem {
+  readonly problem: 'schedule' | 'duration';
+}
 
 const SCHEDULE_PROBLEM: Problem = Object.freeze({ problem: 'schedule' });
 const DURATION_PROBLEM: Problem = Object.freeze({ problem: 'duration' });

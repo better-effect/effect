@@ -17,7 +17,7 @@ export type ToolMain<E extends ToolFailure> = Op<
   { readonly args: readonly string[]; readonly cwd: string }
 >;
 
-export type ExitCodes<E extends ToolFailure> = { readonly [Name in E['name']]: number };
+export type ExitCodes<E extends ToolFailure> = Readonly<Record<E['name'], number>>;
 
 export const TOOL_FAILURE_EXIT_CODE = 1;
 

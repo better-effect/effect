@@ -2,10 +2,10 @@ import type { Clock } from '../../src/types.ts';
 import { deferred } from './deferred.ts';
 
 export interface ManualClock extends Clock {
-  monotonic(): number;
-  advance(ms: number): Promise<void>;
-  setWall(ms: number): void;
-  pending(): number;
+  monotonic: () => number;
+  advance: (ms: number) => Promise<void>;
+  setWall: (ms: number) => void;
+  pending: () => number;
 }
 
 interface Timer {

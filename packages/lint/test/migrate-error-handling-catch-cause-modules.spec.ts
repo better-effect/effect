@@ -95,6 +95,13 @@ describe('lint/migrate-error-handling-catch-cause-modules', () => {
     expect(tooLong).toEqual([]);
   });
 
+  it('[ACL-13] catch-cause-handler.ts holds no type assertion except as const (invalid)', () => {
+    const text = readFileSync(modulePath('catch-cause-handler.ts'), 'utf8');
+    expect(text.match(/\bas (?!const\b)/g)).toBeNull();
+    expect('const value = input as unknown as Node;'.match(/\bas (?!const\b)/g)).toHaveLength(2);
+    expect('const value = [] as const;'.match(/\bas (?!const\b)/g)).toBeNull();
+  });
+
   it('[CC-04] no module behind the entry depends on it (invalid)', () => {
     expect(
       relativeTargets(

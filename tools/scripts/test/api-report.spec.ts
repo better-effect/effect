@@ -1,8 +1,9 @@
 import { existsSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { checkApiReport } from '../api-report.ts';
+import { checkApiReport, main } from '../api-report.ts';
 import { messageOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console.ts';
 import {
   CHECK_TIMEOUT_MS,
   DECLARATIONS,
@@ -33,6 +34,7 @@ const UNTYPED_MANIFEST = JSON.stringify({
 });
 
 useApiReportSandbox();
+const capture = useConsoleCapture();
 
 describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
   it('[AR-01] an up-to-date report passes (valid)', async () => {
@@ -95,6 +97,17 @@ describe('api-report: check and write', { timeout: CHECK_TIMEOUT_MS }, () => {
     expect(run.output).toContain('EEXIST');
     expect(run.output).not.toMatch(/^\s+at /m);
     expect(run.status).toBe(1);
+  });
+
+  it('[ACL-36] main prints the first line of a defect and exits failed, not as a usage error', async () => {
+    const root = fixture();
+    write(root, { 'packages/demo/etc': 'a file where the report folder should be\n' });
+    const code = await main(['demo', '--write'], root);
+    expect(code).toBe(1);
+    expect(capture.errors).toHaveLength(1);
+    expect(capture.errors[0]).toContain('EEXIST');
+    expect(capture.errors[0]).not.toContain('\n');
+    expect(capture.errors[0]).not.toContain(USAGE);
   });
 
   it('[AR-16] an unknown project is a failure result that names its manifest (invalid)', async () => {

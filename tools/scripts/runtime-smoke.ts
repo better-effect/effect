@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULT_PACKAGES_ROOT, listPublishable } from './pack-offline.ts';
 import type { PackageDir } from './pack-offline.ts';
 import { isUnknownList } from './unknown-list.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const SMOKE_TIMEOUT_MS = 60_000;
 
@@ -100,10 +101,6 @@ interface Link {
 
 interface Stage extends Disposable {
   readonly folder: string;
-}
-
-function isRecord(value: unknown): value is Fields {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function recordAt(fields: Fields, key: string): Fields {

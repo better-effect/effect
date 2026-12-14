@@ -1,16 +1,15 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { asNode, asRecord, childNodes, isRecord } from '../kit/ast.ts';
+import { asNode, asRecord, childNodes } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
-  beCallee,
   betterEffectNames,
   betterEffectNamespaces,
+  visibleBeCallee,
 } from '../kit/better-effect-imports.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
-import { isImportedCallee } from '../kit/imports.ts';
 import { returnedExpressions } from '../kit/scan.ts';
 import { factoriesOfWireCall, isResultShapedObject } from './no-result-in-factory/factories.ts';
 import { isOpForm } from './no-result-in-factory/op-forms.ts';
@@ -41,12 +40,12 @@ function noResultInFactory(): YagniRule {
         const namespaces = betterEffectNamespaces(program);
         const forms: OpFormContext = { context, names, namespaces };
         const isWire = (callee: unknown): boolean => {
-          const found = beCallee(callee, names, namespaces);
+          const found = visibleBeCallee(context, callee, names, namespaces);
           return found?.pkg === 'wire' && found.name === 'wire';
         };
         const isResult = (node: NodeRecord): boolean => {
           if (node['type'] !== 'CallExpression') return isResultShapedObject(node);
-          const found = beCallee(node['callee'], names, namespaces);
+          const found = visibleBeCallee(context, node['callee'], names, namespaces);
           return found?.pkg === 'core' && (found.name === 'ok' || found.name === 'err');
         };
         const messageIdOf = (expression: NodeRecord, found: Judged): string | undefined => {
@@ -63,9 +62,8 @@ function noResultInFactory(): YagniRule {
           const callee = node['callee'];
           if (node['type'] !== 'CallExpression' || !isWire(callee)) return;
           const written = factoriesOfWireCall(node, isWire);
-          const bound = isRecord(callee) && isImportedCallee(context, callee);
           for (const factory of storedFactoriesOf(node)) {
-            checkFactory(factory, { result: written.includes(factory), stored: bound });
+            checkFactory(factory, { result: written.includes(factory), stored: true });
           }
         };
         const walk = (node: NodeRecord): void => {

@@ -41,12 +41,12 @@ describe('core/scope', () => {
     expect(sizes).toStrictEqual([2, 1, 0]);
   });
 
-  const endings: ReadonlyArray<{
+  const endings: readonly {
     readonly name: string;
     readonly child: () => Op<unknown, unknown>;
     readonly abort: boolean;
     readonly expected: Result<unknown, unknown>;
-  }> = [
+  }[] = [
     {
       name: "returning 'v'",
       child: () => returning('v'),

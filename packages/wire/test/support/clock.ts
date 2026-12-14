@@ -2,8 +2,8 @@ import type { Clock, SleepOptions } from '@better-effect/core';
 import { deferred, flush } from './async.ts';
 
 export interface VirtualClock extends Clock {
-  advance(ms: number): Promise<void>;
-  waiting(): number;
+  advance: (ms: number) => Promise<void>;
+  waiting: () => number;
 }
 
 interface Timer {

@@ -34,7 +34,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 const MODULE_NAMES = Object.keys(MODULE_EXPORTS);
 const PASSED_ON: readonly string[] = ['clock-layer.ts', 'clock-use.ts'];
 
-const ENTRY_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
+const ENTRY_SPELLINGS: readonly (readonly [string, string])[] = [
   ['a type import of ./clock.js', "import type { ClockContext } from './clock.js';"],
   ['a type import of ./clock.ts', "import type { ClockContext } from './clock.ts';"],
   ['a value import', "import { planMovers } from './clock.js';"],

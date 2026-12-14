@@ -4,7 +4,9 @@ import { betterEffectNames, betterEffectNamespaces } from '../kit/better-effect-
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { DEFAULT_EDGE_DIRS, isEdgeFile } from '../kit/edges.ts';
-import { createRegistry } from '../kit/program-registry.ts';
+import { isTestFile } from '../kit/test-file.ts';
+import { createProgramRegistries } from '../kit/program-registries.ts';
+import { programOf } from '../kit/program-of.ts';
 import { importSources } from '../kit/imports.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { collectOccurrences } from './suggest-extract/collect.ts';
@@ -14,6 +16,12 @@ export const DEFAULT_MIN_REPEATS = 3;
 
 export const DEFAULT_POLICY_FILES: readonly string[] = Object.freeze(['policies']);
 
+export const DEFAULT_PURE_MEMBERS: readonly string[] = Object.freeze([
+  'forEachChild',
+  'getNameOfDeclaration',
+  'getCombinedModifierFlags',
+]);
+
 const RULE_NAME = 'suggest-extract';
 
 export const SUGGEST_EXTRACT_REGISTRY_KEY = '*';
@@ -22,11 +30,13 @@ const REGISTRY_KEY = SUGGEST_EXTRACT_REGISTRY_KEY;
 export interface SuggestExtractOptions {
   readonly minRepeats: number;
   readonly policyFiles: readonly string[];
+  readonly pureMembers: readonly string[];
 }
 
 export const DEFAULT_SUGGEST_EXTRACT_OPTIONS: SuggestExtractOptions = Object.freeze({
   minRepeats: DEFAULT_MIN_REPEATS,
   policyFiles: DEFAULT_POLICY_FILES,
+  pureMembers: DEFAULT_PURE_MEMBERS,
 });
 
 export const createSuggestExtractRule = (): YagniRule =>
@@ -40,6 +50,7 @@ export const createSuggestExtractRule = (): YagniRule =>
           properties: {
             minRepeats: { type: 'integer', minimum: 2 },
             policyFiles: { type: 'array', items: { type: 'string', minLength: 1 } },
+            pureMembers: { type: 'array', items: { type: 'string', minLength: 1 } },
           },
           additionalProperties: false,
         },
@@ -49,7 +60,8 @@ export const createSuggestExtractRule = (): YagniRule =>
     },
     defaultOptions: [DEFAULT_SUGGEST_EXTRACT_OPTIONS],
     createOnce: (context) => {
-      const registry = createRegistry<string>();
+      const registries = createProgramRegistries<string>();
+      let registry = registries.forProgram(undefined);
       let options: SuggestExtractOptions = DEFAULT_SUGGEST_EXTRACT_OPTIONS;
       const isPolicyFile = (filename: string): boolean => {
         const segments = filename.replaceAll('\\', '/').split('/');
@@ -59,6 +71,7 @@ export const createSuggestExtractRule = (): YagniRule =>
 
       return {
         before(): void {
+          registry = registries.forProgram(programOf(context));
           [options] = readOptions<readonly [SuggestExtractOptions]>(context, [
             DEFAULT_SUGGEST_EXTRACT_OPTIONS,
           ]);
@@ -75,7 +88,11 @@ export const createSuggestExtractRule = (): YagniRule =>
             betterEffectNames(program),
             betterEffectNamespaces(program),
             importSources(program),
-            !isEdgeFile(file, context.cwd, DEFAULT_EDGE_DIRS),
+            {
+              judged: !isEdgeFile(file, context.cwd, DEFAULT_EDGE_DIRS),
+              testFile: isTestFile(file),
+              pureMembers: options.pureMembers,
+            },
           );
           const counts = new Map<string, number>();
           for (const entry of registry.others(REGISTRY_KEY, file)) {

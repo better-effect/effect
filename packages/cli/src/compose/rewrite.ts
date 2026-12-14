@@ -156,7 +156,7 @@ function depsType(analysis: EntryAnalysis): string {
   }
   const lines = analysis.graph.factories.map((node) => {
     const map = owner.get(node.key) ?? '';
-    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replace(/"/g, "'")}]>>;`;
+    return `  readonly ${keyType(node.key)}: Awaited<ReturnType<(typeof ${map})[${JSON.stringify(node.key).replaceAll('"', "'")}]>>;`;
   });
   return `type AppDeps = {\n${lines.join('\n')}\n};`;
 }
@@ -215,7 +215,7 @@ function declarationOf(sf: SourceFile, call: CallExpression): VariableDeclaratio
   return statement.declarationList.declarations.find((d) => d.initializer === call);
 }
 
-const KEEP_FAILED_BUILD = '{ retryFailedBuild: false }';
+const KEEP_FAILED_BUILD = "{ onBuildFailure: 'keep' }";
 
 function isSoleUnexportedConst(statement: Statement | undefined): statement is VariableStatement {
   return (

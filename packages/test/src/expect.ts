@@ -1,5 +1,5 @@
 import type { Result, NameOf } from '@better-effect/core';
-import { NamedError, panic } from '@better-effect/kernel';
+import { NamedError, causeOf, panic } from '@better-effect/kernel';
 
 export const CIRCULAR_MARK = '[Circular]';
 
@@ -52,12 +52,6 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
   }
 }
 
-function causeOf(outcome: Result<unknown, unknown>): unknown {
-  if (outcome.kind === 'failure') return outcome.error;
-  if (outcome.kind === 'defect') return outcome.defect;
-  return outcome.kind === 'aborted' ? outcome.reason : undefined;
-}
-
 export function expectOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
   return panic(new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }));
@@ -75,9 +69,8 @@ export function expectFailure<A, E, T extends NameOf<E>>(
   tag: T,
 ): Extract<E, { readonly name: T }> {
   if (outcome.kind !== 'failure') {
-    return panic(
-      new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }),
-    );
+    const cause = outcome.kind === 'ok' ? undefined : causeOf(outcome);
+    return panic(new AssertionError({ message: describeOutcome(outcome), cause }));
   }
   const actual = read(outcome.error, 'name');
   if (actual === undefined) {

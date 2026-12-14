@@ -12,6 +12,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -115,7 +116,7 @@ function run(
   args: readonly string[] = [],
   extra: GitEnvironment = {},
 ): Run {
-  return spawnSync(execPath, [COMMAND, ...args], {
+  return spawnSync(execPath, [SOURCE_CONDITION, COMMAND, ...args], {
     cwd: root,
     env: { ...environment, ...extra },
     encoding: 'utf8',
@@ -333,7 +334,7 @@ describe('[changed-lint] mechanical sweep commits', () => {
       commitAll(fixture.root, { [MEMO]: FINDING }, fixture.environment);
       const result = run(fixture, [], { [ENV_QUEUE_REF]: QUEUE_REF, [ENV_BASE]: 'f'.repeat(40) });
       expect(result.stdout, result.stderr).toMatch(
-        new RegExp(`^${MEMO}:1:1 local/no-export-all `, 'm'),
+        new RegExp(`^${MEMO}:1:1 @better-effect/no-wildcard-module-syntax `, 'm'),
       );
       expect(result.status, result.stderr).toBe(1);
     },

@@ -17,13 +17,13 @@ const inherited: unknown = Object.create({
   },
 });
 
-const TRANSIENT: ReadonlyArray<readonly [string, unknown]> = [
+const TRANSIENT: readonly (readonly [string, unknown])[] = [
   ['an instance of a flagged class', new ConnectionLost({ cause: 'down' })],
   ['an object { transient: true }', { transient: true }],
   ['an object whose prototype getter returns true', inherited],
 ];
 
-const OTHERS: ReadonlyArray<readonly [string, unknown]> = [
+const OTHERS: readonly (readonly [string, unknown])[] = [
   ['a class flagged false', new Refused({ cause: 'no' })],
   ['a class without a flag', new QueryFailed({ cause: 'bad' })],
   ["{ transient: 'true' }", { transient: 'true' }],

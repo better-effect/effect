@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fakeClock } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { series } from '../src/bench/stats.ts';
 import type { CodemodResult } from '../src/codemod.ts';
@@ -107,13 +108,14 @@ function stubs(choices: StubChoices = {}): Partial<UpgradeStages> {
   };
 }
 
+const PINNED = { clock: fakeClock({ now: 1_000 }) };
+
 const REAL_PORTS: Ports = {
   ...realPorts,
   git: {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 function optionsFor(cwd: string, more: Partial<UpgradeOptions> = {}): UpgradeOptions {
@@ -121,7 +123,6 @@ function optionsFor(cwd: string, more: Partial<UpgradeOptions> = {}): UpgradeOpt
     cwd,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',
@@ -143,11 +144,12 @@ async function readReportDir(project: string, dir = 'be-migration'): Promise<Wri
 }
 
 function pathOf(value: unknown, ...keys: readonly string[]): unknown {
-  return keys.reduce<unknown>(
-    (current, key) =>
-      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined,
-    value,
-  );
+  let current = value;
+  for (const key of keys) {
+    current =
+      typeof current === 'object' && current !== null ? Reflect.get(current, key) : undefined;
+  }
+  return current;
 }
 
 function rootOf(written: Written): string | undefined {
@@ -160,7 +162,7 @@ async function runIn(
   more: Partial<UpgradeOptions> = {},
   choices: StubChoices = {},
 ): Promise<Written> {
-  await upgrade({ ...optionsFor(where.project, more), stages: stubs(choices) }, REAL_PORTS);
+  await upgrade({ ...optionsFor(where.project, more), stages: stubs(choices) }, REAL_PORTS, PINNED);
   return readReportDir(where.project, more.reportDir);
 }
 
@@ -237,7 +239,7 @@ describe('what the written files may quote', () => {
           ? { code: 2, stdout: '', stderr: `cannot parse ${dir}/be-migration/report.json` }
           : { code: 0, stdout: '', stderr: '' },
     });
-    await upgrade({ ...optionsFor(dir), stages: stubs() }, w.ports);
+    await upgrade({ ...optionsFor(dir), stages: stubs() }, w.ports, PINNED);
     const record = w.files.get(`${dir}/be-migration/upgrade.json`) ?? '';
     expect(record).toContain('cannot parse be-migration/report.json');
     expect(record).not.toContain(dir);
@@ -259,6 +261,7 @@ describe('what the written files may quote', () => {
         stages: stubs({ generateError: `cannot write ${where.project}/airlocks/x.ts` }),
       },
       REAL_PORTS,
+      PINNED,
     );
     const record = await readFile(join(where.project, 'be-migration', 'upgrade.json'), 'utf8');
     expect(code).toBe(7);
@@ -285,10 +288,40 @@ describe('what the written files may quote', () => {
             ],
           }),
       };
-      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS);
+      await upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS, PINNED);
       const written = await readReportDir(where.project, reportDir);
       expectNoLeak(written, where);
       expect(written['report.md']).toContain('see scripts/x.sh');
+    }
+  });
+});
+
+describe('the time of a run', () => {
+  it('[CP-5] the start and the end of the report are the time of the context clock', async () => {
+    const where = await place('root');
+    const now = Date.parse('2026-12-12T10:20:30.000Z');
+    await upgrade({ ...optionsFor(where.project), stages: stubs() }, REAL_PORTS, {
+      clock: fakeClock({ now }),
+    });
+    const written = await readReportDir(where.project);
+    const report: unknown = JSON.parse(written['report.json']);
+    expect(pathOf(report, 'startedAt')).toBe(new Date(now).toISOString());
+    expect(pathOf(report, 'finishedAt')).toBe(new Date(now).toISOString());
+  });
+
+  it('[CP-6] without a context the report holds the host time taken during the call', async () => {
+    const where = await place('root');
+    const before = Date.now();
+    await upgrade({ ...optionsFor(where.project), stages: stubs() }, REAL_PORTS);
+    const after = Date.now();
+    const written = await readReportDir(where.project);
+    const report: unknown = JSON.parse(written['report.json']);
+    for (const key of ['startedAt', 'finishedAt']) {
+      const stamp = pathOf(report, key);
+      expect(typeof stamp).toBe('string');
+      const time = Date.parse(String(stamp));
+      expect(time).toBeGreaterThanOrEqual(before);
+      expect(time).toBeLessThanOrEqual(after);
     }
   });
 });
@@ -394,6 +427,7 @@ describe('what the stages and the harness see', () => {
     await upgrade(
       { ...optionsFor(FAKE_DIR, { bench: true }), stages: stubs({ harness }) },
       w.ports,
+      PINNED,
     );
     const written = [
       `${FAKE_DIR}/be-migration/report.json`,
@@ -412,7 +446,7 @@ describe('what the stages and the harness see', () => {
   it('[portable-report] the stages still get the absolute project root', async () => {
     const w = fakeProject();
     const cwds: string[] = [];
-    await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports);
+    await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports, PINNED);
     expect(cwds).toStrictEqual([FAKE_DIR]);
   });
 
@@ -432,7 +466,7 @@ describe('what the stages and the harness see', () => {
         },
       ],
     };
-    await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports);
+    await upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports, PINNED);
     const report: unknown = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}');
     const hash = pathOf(report, 'tool', 'mappingsHash');
     expect(typeof hash === 'string' ? hash : '').toMatch(/^[0-9a-f]{8,}$/);

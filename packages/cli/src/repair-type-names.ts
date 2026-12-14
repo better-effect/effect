@@ -20,7 +20,7 @@ import {
   isTypeReferenceNode,
   isVariableDeclaration,
   isVariableStatement,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import { estreeView } from './repair-estree.ts';
 import { importedNames } from './repair-spec-text.ts';
 import type { Addition } from './repair-spec-text.ts';

@@ -145,12 +145,16 @@ describe('core/idempotent', () => {
     '[DL-48 D-H7-10] other combinators drop the mark (%s)',
     (name) => {
       const marked = idempotent(failsWith);
-      const dropped =
-        name === 'map'
-          ? map(marked, (value) => value)
-          : name === 'tap'
-            ? tap(marked, () => undefined)
-            : mapError(marked, (error) => error);
+      const dropWith = () => {
+        if (name === 'map') {
+          return map(marked, (value) => value);
+        }
+        if (name === 'tap') {
+          return tap(marked, () => undefined);
+        }
+        return mapError(marked, (error) => error);
+      };
+      const dropped = dropWith();
       expect('idempotent' in dropped).toBe(false);
       expectNotAssignable<Idempotent, typeof dropped>();
     },

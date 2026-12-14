@@ -14,7 +14,7 @@ import {
   isPropertySignature,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
-} from './airlocks/typescript.ts';
+} from 'typescript';
 import type { ImportExtension } from './types.ts';
 
 export interface TextEdit {
@@ -23,11 +23,11 @@ export interface TextEdit {
   readonly text: string;
 }
 
-export type Addition = {
+export interface Addition {
   readonly kind: 'errors' | 'deps';
   readonly type: string;
   readonly needs: readonly string[];
-};
+}
 
 export interface OpTarget {
   readonly builder: CallExpression;
@@ -119,7 +119,7 @@ function widenSpecText(
       : createSourceFile('spec.ts', `type S = ${text};`, ScriptTarget.Latest, true);
   const current = spec === undefined ? undefined : specMember(spec, kind);
   const existing = current?.type?.getText(spec);
-  const fresh = types.filter((type) => existing === undefined || !existing.includes(type));
+  const fresh = types.filter((type) => existing?.includes(type) !== true);
   if (fresh.length === 0) return undefined;
   return withMember(text, spec, current?.type, kind, joinTypes(existing, fresh, kind));
 }
@@ -151,10 +151,9 @@ export function specEdit(
 }
 
 export function applyEdits(source: string, edits: readonly TextEdit[]): string {
-  return edits
-    .toSorted((a, b) => b.start - a.start)
-    .reduce(
-      (text, edit) => `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`,
-      source,
-    );
+  let text = source;
+  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+    text = `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`;
+  }
+  return text;
 }

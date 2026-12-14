@@ -8,7 +8,7 @@ import { retry } from '../src/index.ts';
 class Flaky extends NamedError('Flaky')<{ n: number }> {}
 
 function failsOnce(seen: number[]): Op<string, Flaky> {
-  return op<{ errors: Flaky }>('failsOnce')(({ attempt, fail }) => {
+  return op<{ errors: Flaky }>('failsOnce')(async ({ attempt, fail }) => {
     seen.push(attempt);
     if (attempt < 2) return fail(new Flaky({ n: attempt }));
     return Promise.resolve('inner');
@@ -26,7 +26,7 @@ function onThirdTry(helper: Op<unknown, Flaky>): Op<string, Flaky> {
 describe('schedule/retry-attempt', () => {
   it('[DL-108] each retry sets the attempt on the op context', async () => {
     const seen: number[] = [];
-    const flaky = op<{ errors: Flaky }>('flaky')(({ attempt, fail }) => {
+    const flaky = op<{ errors: Flaky }>('flaky')(async ({ attempt, fail }) => {
       seen.push(attempt);
       if (attempt < 3) return fail(new Flaky({ n: attempt }));
       return Promise.resolve('done');
@@ -37,7 +37,7 @@ describe('schedule/retry-attempt', () => {
 
   it('[DL-108] a direct run of the op starts at attempt 1', async () => {
     const seen: number[] = [];
-    const once = op('once')(({ attempt }) => {
+    const once = op('once')(async ({ attempt }) => {
       seen.push(attempt);
       return Promise.resolve(attempt);
     });
@@ -47,7 +47,7 @@ describe('schedule/retry-attempt', () => {
 
   it('[DL-210] a child used inside a retry reads the attempt of each try', async () => {
     const seen: number[] = [];
-    const child = op('child')(({ attempt }) => {
+    const child = op('child')(async ({ attempt }) => {
       seen.push(attempt);
       return Promise.resolve(attempt);
     });

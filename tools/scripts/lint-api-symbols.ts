@@ -1,13 +1,13 @@
 import path from 'node:path';
 import ts from 'typescript';
-import { isImportSpecifier, modifierFlagsOf } from './airlocks/ts-nodes.ts';
+import type { ApiEntry } from './lint-api-model.ts';
 
 export function relativeFile(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/');
 }
 
 export function isHidden(declaration: ts.Declaration | ts.JSDocSignature): boolean {
-  const flags = modifierFlagsOf(declaration);
+  const flags = ts.getCombinedModifierFlags(declaration);
   return (flags & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
 }
 
@@ -31,8 +31,8 @@ function originOf(declaration: ts.Declaration): Origin | undefined {
   if (ts.isImportClause(declaration)) {
     return { specifier: declaration.parent.moduleSpecifier, name: 'default' };
   }
-  if (!isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
-  const statement = isImportSpecifier(declaration)
+  if (!ts.isImportSpecifier(declaration) && !ts.isExportSpecifier(declaration)) return undefined;
+  const statement = ts.isImportSpecifier(declaration)
     ? declaration.parent.parent.parent
     : declaration.parent.parent;
   const specifier = statement.moduleSpecifier;
@@ -115,4 +115,18 @@ export function entryExports(
       (exported.flags & ts.SymbolFlags.Alias) === 0 ? exported : checker.getAliasedSymbol(exported),
     value: isValueExport(checker, moduleSymbol, exported.name),
   }));
+}
+
+export interface PublicEntryExport {
+  readonly entry: ApiEntry;
+  readonly exported: EntryExport;
+}
+
+export function publicEntryExports(
+  program: ts.Program,
+  entries: readonly ApiEntry[],
+): readonly PublicEntryExport[] {
+  return entries.flatMap((entry) =>
+    entryExports(program, entry).map((exported) => ({ entry, exported })),
+  );
 }

@@ -39,6 +39,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
     'MAPPING_SOURCE',
     'NO_MIGRATION',
     'OUT_DIR',
+    'RECIPE_DRAFT_PREFIX',
     'SPECS_DIR',
     'byName',
     'isRecord',
@@ -66,7 +67,7 @@ const MODULE_EXPORTS: Readonly<Record<string, readonly string[]>> = {
   'api-map-index.ts': ['renderIndex', 'renderUpgrade'],
 };
 
-const PASSED_ON: ReadonlyArray<readonly [string, string]> = [
+const PASSED_ON: readonly (readonly [string, string])[] = [
   ['SPEC_MAP', 'api-map-specs.ts'],
   ['discoverEntries', 'api-map-specs.ts'],
   ['listExports', 'api-map-workspace.ts'],
@@ -117,7 +118,7 @@ function writeSpecs(): void {
   write(`${SPECS}/alpha-types.d.ts`, lines("export type Mode = 'a';", 'export interface Shape {}'));
   write(`${SPECS}/beta.d.ts`, lines('export interface Cfg {}'));
   write(`${SPECS}/gamma.d.ts`, lines('export declare function lost(): void;'));
-  write(`${SPECS}/adapter-x.d.ts`, lines('export declare function adapt(): void;'));
+  write(`${SPECS}/recipe-x.d.ts`, lines('export declare function adapt(): void;'));
 }
 
 function writePackages(): void {

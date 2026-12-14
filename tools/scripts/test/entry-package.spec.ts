@@ -62,11 +62,11 @@ describe('entry package', () => {
     expect(paths).toStrictEqual(['../../kernel/tsconfig.lib.json']);
   });
 
-  it('[TEP-04] the root tsconfig.json references the package (invalid when missing)', async () => {
-    const data = await readManifest(REPO_ROOT, 'tsconfig.json');
+  it('[TEP-04] tools/tsconfig.lib.json references the package (invalid when missing)', async () => {
+    const data = await readManifest(REPO_ROOT, 'tools/tsconfig.lib.json');
     const references = field(data, 'references');
     const paths = Array.isArray(references) ? references.map((entry) => field(entry, 'path')) : [];
-    expect(paths).toContain('./packages/tools/entry');
+    expect(paths).toContain('../packages/tools/entry/tsconfig.lib.json');
   });
 
   it('[TEP-05] [regression] sources import only the kernel, node: modules and package files', () => {

@@ -39,3 +39,22 @@ export function redundantInputs(inputs: readonly unknown[]): readonly string[] {
     return covered ? [`${WORKSPACE_ROOT_PREFIX}${own}`] : [];
   });
 }
+
+export function expandInputs(
+  inputs: readonly unknown[],
+  named: Readonly<Record<string, unknown>>,
+  visiting: ReadonlySet<string> = new Set(),
+): readonly unknown[] {
+  return inputs.flatMap((input) => {
+    if (typeof input !== 'string' || !Object.hasOwn(named, input)) return [input];
+    if (visiting.has(input)) return [];
+    const nested = named[input];
+    return Array.isArray(nested)
+      ? expandInputs(
+          nested.map((entry: unknown) => entry),
+          named,
+          new Set([...visiting, input]),
+        )
+      : [];
+  });
+}

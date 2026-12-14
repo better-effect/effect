@@ -31,10 +31,10 @@ function throwAfter10(thrown: unknown): Op<never> {
 }
 
 describe('core/all', () => {
-  const iterableRows: ReadonlyArray<{
+  const iterableRows: readonly {
     readonly name: string;
     readonly make: () => Iterable<Op<number>>;
-  }> = [
+  }[] = [
     { name: 'an array', make: () => [returning(1), returning(2)] },
     { name: 'a Set of ops', make: () => new Set([returning(1), returning(2)]) },
     {
@@ -163,10 +163,10 @@ describe('core/all', () => {
     }
   });
 
-  const partitionRows: ReadonlyArray<{
+  const partitionRows: readonly {
     readonly name: string;
     readonly options: AllOptions;
-  }> = [
+  }[] = [
     { name: 'concurrency 1', options: { concurrency: 1 } },
     { name: "concurrency 'unbounded'", options: { concurrency: 'unbounded' } },
   ];

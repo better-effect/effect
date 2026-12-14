@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { messagesOf } from '../scripts/dist-scan-gate.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -262,7 +263,7 @@ describe('dist-scan-gate', () => {
   );
 
   it(
-    '[DG-15] [regression] a failure with a cause prints each message, outermost first (exceptional)',
+    '[DG-15] a failure with a cause prints each message once, outermost first, and skips a cause the outer message already contains (exceptional)',
     () => {
       const root = realpathSync(demoRoot({ files: { 'dist/index.js': CLEAN_SOURCE } }));
       const loop = path.join(root, 'packages/demo/dist/loop.js');
@@ -271,9 +272,31 @@ describe('dist-scan-gate', () => {
       expect(run).toStrictEqual({
         status: 2,
         stdout: '',
-        stderr: `dist scan: cannot inspect dist/loop.js\nELOOP: too many symbolic links encountered, stat '${loop}'\n`,
+        stderr: `dist scan: cannot inspect dist/loop.js\nentryKind ${loop} failed: ELOOP: too many symbolic links encountered, stat '${loop}'\n`,
       });
     },
     CASE_TIMEOUT_MS,
   );
+
+  it('[DG-15] a cause is dropped only when an outer message equals it or ends with it after a colon and a space', () => {
+    expect(
+      messagesOf(new Error('read failed: ENOENT', { cause: new Error('ENOENT') })),
+    ).toStrictEqual(['read failed: ENOENT']);
+    expect(messagesOf(new Error('same', { cause: new Error('same') }))).toStrictEqual(['same']);
+  });
+
+  it('[DG-15] a cause that is only a substring of an outer message, or empty, is still printed (invalid)', () => {
+    expect(messagesOf(new Error('open failed', { cause: new Error('open') }))).toStrictEqual([
+      'open failed',
+      'open',
+    ]);
+    expect(messagesOf(new Error('cannot inspect', { cause: new Error('') }))).toStrictEqual([
+      'cannot inspect',
+      '',
+    ]);
+  });
+
+  it('[DG-15] a thrown value that is not an Error prints as text (exceptional)', () => {
+    expect(messagesOf('plain')).toStrictEqual(['plain']);
+  });
 });

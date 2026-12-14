@@ -10,6 +10,7 @@ import {
   isolatedGitEnvironment,
   writeTree,
 } from './support/isolated-git.ts';
+import { SOURCE_CONDITION } from './support/changed-lint.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');
@@ -121,7 +122,7 @@ describe('tools/not-implemented placeholder', () => {
       commitAll(root, base, environment);
       fixtureGit(root, ['update-ref', BASE_REF, 'HEAD'], environment);
       commitAll(root, { [PLACEHOLDER_PATH]: PLACEHOLDER }, environment);
-      const linted = spawnSync(execPath, [COMMAND], {
+      const linted = spawnSync(execPath, [SOURCE_CONDITION, COMMAND], {
         cwd: root,
         env: environment,
         encoding: 'utf8',

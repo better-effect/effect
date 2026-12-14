@@ -155,7 +155,6 @@ describe('the report accounts for a site fixed in any pass', () => {
       cwd: dir,
       install: false,
       bench: false,
-      gate: false,
       reportDir: 'be-migration',
       timeout: 'wait-for-cleanup',
       importStyle: 'packages',

@@ -1,5 +1,5 @@
+import { settleSync } from '@better-effect/kernel';
 import type { Type, TypeReference } from 'typescript';
-import { readTypeScript } from '../../airlocks/typescript-api.ts';
 import { asNode } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { TypedServices } from '../../kit/typed.ts';
@@ -40,5 +40,6 @@ function printedRef(services: TypedServices, operand: NodeRecord): ResolvedRef |
 export function printRef(services: TypedServices, ref: SpecRef): ResolvedRef | undefined {
   const operand = ref.operand;
   if (operand === undefined) return { error: ref.error, deps: ref.deps };
-  return readTypeScript(() => printedRef(services, operand));
+  const read = settleSync(() => printedRef(services, operand));
+  return read.kind === 'ok' ? read.value : undefined;
 }

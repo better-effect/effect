@@ -1,12 +1,6 @@
 import { settleSync } from '@better-effect/core';
-import {
-  DEP_SECTIONS,
-  effectChainItems,
-  isRecord,
-  LOCKFILES,
-  MODULES,
-  npmResolve,
-} from './lockfile.ts';
+import { isRecord } from '@better-effect/kernel/guards';
+import { DEP_SECTIONS, effectChainItems, LOCKFILES, MODULES, npmResolve } from './lockfile.ts';
 import type { EffectChain } from './lockfile.ts';
 import { firstProblem } from './lockfile-checks.ts';
 import { pnpmGapProblem, pnpmProblem } from './lockfile-reader-pnpm.ts';

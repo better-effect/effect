@@ -6,7 +6,6 @@ export const TEST_SHAPES_REASON =
 export const TEST_PROBES_REASON = 'T-990';
 export const OLD_TAG_REASON = 'T-1139';
 export const UNREACHABLE_REASON = 'T-1525';
-export const GENERIC_ERROR_REASON = 'until #609';
 export const THROW_FIXTURES_REASON = 'rule fixtures throw on purpose (#2593)';
 
 export function deepFreeze<T>(value: T): T {
@@ -47,3 +46,18 @@ export const RUNTIME_SOURCES_ONLY: readonly InternalSetting[] = Object.freeze([
   ...SOURCES_ONLY,
   OFF_IN_TOOLING,
 ]);
+
+export function asRoot(settings: readonly InternalSetting[]): readonly InternalSetting[] {
+  return Object.freeze(settings.map((setting) => Object.freeze({ ...setting, gate: 'root' })));
+}
+
+export function bothGates(settings: readonly InternalSetting[]): readonly InternalSetting[] {
+  return Object.freeze([...settings, ...asRoot([CHANGED_ON, ...settings])]);
+}
+
+export const ROOT_ERROR: InternalSetting = Object.freeze({ gate: 'root', level: 'error' });
+export const ROOT_WARN: InternalSetting = Object.freeze({ gate: 'root', level: 'warn' });
+
+export function rootOffForRepo(reason: string): InternalSetting {
+  return Object.freeze({ gate: 'root', level: 'off', reason });
+}

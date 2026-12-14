@@ -132,7 +132,11 @@ async function printed(
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
   return (result.notes ?? [])
     .filter((note) => note.rule === rule)
-    .toSorted((a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0));
+    .toSorted((a, b) => {
+      const nameResult = a.file.localeCompare(b.file);
+      const lineDelta = (a.line ?? 0) - (b.line ?? 0);
+      return nameResult !== 0 ? nameResult : lineDelta;
+    });
 }
 
 function placesOf(notes: readonly CheckFinding[]): readonly string[] {
@@ -288,15 +292,17 @@ describe('check notes', () => {
         'clean',
         'exitCode',
         'findings',
+        'presets',
         'progress',
         'warnings',
       ]);
       const outcome = await printed(NOTED_PROJECT, []);
-      expect(outcome.lines).toHaveLength(4);
+      expect(outcome.lines).toHaveLength(5);
       expect(outcome.lines[0]).toContain('src/late.ts:1: ');
       expect(outcome.lines[1]).toContain('warning: package-lock.json: CK-03: ');
-      expect(outcome.lines[2]).toBe('1 of 1 files still use Effect');
-      expect(outcome.lines[3]).toBe('1 errors, 1 warnings, 0 autofixable.');
+      expect(outcome.lines[2]).toBe('presets: migrate-from-effect, strict');
+      expect(outcome.lines[3]).toBe('1 of 1 files still use Effect');
+      expect(outcome.lines[4]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -306,13 +312,14 @@ describe('check notes', () => {
     '[CN-13] the text output prints the notes between the warnings and the summary',
     async () => {
       const outcome = await printed({ ...NOTED_PROJECT, ...NOTE_SOURCES, 'src/a.ts': SOURCE }, []);
-      expect(outcome.lines).toHaveLength(6);
+      expect(outcome.lines).toHaveLength(7);
       expect(outcome.lines[1]).toContain('warning: package-lock.json: CK-03: ');
       const infos = outcome.lines.slice(2, 4).toSorted();
       expect(infos[0]).toContain('info: README.md:1: CK-08: ');
       expect(infos[1]).toContain('info: src/a.ts:4: CK-07: ');
-      expect(outcome.lines[4]).toBe('1 of 2 files still use Effect');
-      expect(outcome.lines[5]).toBe('1 errors, 1 warnings, 0 autofixable.');
+      expect(outcome.lines[4]).toBe('presets: migrate-from-effect, strict');
+      expect(outcome.lines[5]).toBe('1 of 2 files still use Effect');
+      expect(outcome.lines[6]).toBe('1 errors, 1 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -326,7 +333,9 @@ describe('check notes', () => {
       const result = await check(project, OPTIONS, realPorts);
       expect(result.notes).toHaveLength(2);
       const json = await runCheckCommand(['--format=json'], project, realPorts);
-      expect(json.lines).toStrictEqual([JSON.stringify(result.findings)]);
+      expect(json.lines).toStrictEqual([
+        JSON.stringify({ presets: result.presets, findings: result.findings }),
+      ]);
       const agent = await runCheckCommand(['--format=agent'], project, realPorts);
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
       expect(agent.lines).toStrictEqual(plain.lines);
@@ -342,7 +351,10 @@ describe('check notes', () => {
       expect(outcome.exitCode).toBe(0);
       expect(outcome.lines.filter((line) => line.startsWith('info: '))).toHaveLength(2);
       const json = await printed(files, ['--format=json']);
-      expect(json).toStrictEqual({ exitCode: 0, lines: ['[]'] });
+      expect(json).toStrictEqual({
+        exitCode: 0,
+        lines: ['{"presets":["strict"],"findings":[]}'],
+      });
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

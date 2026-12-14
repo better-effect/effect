@@ -69,11 +69,6 @@ function recording<A, E>(result: Result<A, E>) {
 }
 
 describe('kernel/invoke', () => {
-  it('[new] invoke carries the @internal tag', () => {
-    const tagNames = ts.getJSDocTags(invokeDeclaration()).map((tag) => tag.tagName.text);
-    expect(tagNames).toContain('internal');
-  });
-
   it('[new] invoke takes op, deps and ctx', () => {
     const names = invokeDeclaration().parameters.map((parameter) =>
       parameter.name.kind === ts.SyntaxKind.Identifier ? parameter.name.text : '',

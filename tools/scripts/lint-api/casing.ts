@@ -1,4 +1,4 @@
-import { valueOrThrow } from '../airlocks/unwrap-edge.ts';
+import { outcomeMessage } from '@better-effect/kernel/guards';
 import { CASING_ALLOW_FILE, readExceptions } from '../lint-api-casing-allow.ts';
 import type { CasingException } from '../lint-api-casing-allow.ts';
 import { publicNames } from '../lint-api-casing-names.ts';
@@ -60,8 +60,23 @@ function unused(entry: CasingException): ApiFinding {
   };
 }
 
+function unreadable(message: string): readonly ApiFinding[] {
+  return [
+    {
+      rule: CASING_RULE,
+      ...NO_BINDING,
+      file: CASING_ALLOW_FILE,
+      line: LIST_LINE,
+      name: CASING_ALLOW_FILE,
+      message: `casing allow list cannot be read: ${message}`,
+    },
+  ];
+}
+
 export function checkCasing(api: PublicApi, today: string): readonly ApiFinding[] {
-  const exceptions = valueOrThrow(readExceptions(api.root));
+  const read = readExceptions(api.root);
+  if (read.kind !== 'ok') return unreadable(outcomeMessage(read));
+  const exceptions = read.value;
   const broken = brokenNames(api);
   const findings = broken.flatMap((one) =>
     judge(

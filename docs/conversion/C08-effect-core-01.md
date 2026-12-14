@@ -927,7 +927,7 @@ Package fate: see package summary
 | `hasInterruptsOnly` | const | `core` | `outcome.kind === 'aborted'` after `settle` | Direct R3 mapping (compensate unless aborted) |
 | `map` | const | `core` | `mapError(op, f)` | Only one typed error exists per outcome |
 | `combine` | const | `platform` | `new AggregateError([e1, e2])` | Concurrent failures (CC-01) |
-| `squash` | const | `core` | `settle` outcome: `error` when `failure`, `defect` when `defect`, `reason` when `aborted` | The outcome already holds exactly one value |
+| `squash` | const | `core` | `causeOf(outcome)` after `settle` (the outcome is not ok) | `causeOf` gives the error, the defect or the abort reason (Q1, #2727) |
 | `hasFails` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
 | `findFail` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
 | `findError` | const | `core` | `outcome.kind === 'failure'` then `outcome.error` (or `result.kind !== 'ok'` then `result.error`) | Nothing to search; no Option |
@@ -1016,7 +1016,7 @@ The cause tree is replaced by a thing the language has had since ES3: an error w
 
 ## Notes and gaps
 - `Cause` is banned vocabulary (CC-08). Mapping of the three reason kinds: Fail → `{ ok: false, error }`; Die → a thrown `Error` with its native stack; Interrupt → the signal's abort reason. Concurrent failures surface as `AggregateError` (CC-01).
-- Where upstream code inspects a cause for compensation (R3: `hasInterruptsOnly`, `squash`), better-effect uses the `settle` outcome `kind`: `'ok' | 'failure' | 'defect' | 'aborted'` (B-04). Field naming follows the sibling batch C09 (`kind`).
+- Where upstream code inspects a cause for compensation (R3: `hasInterruptsOnly`, `squash`), better-effect uses the `settle` outcome `kind` (and `causeOf(outcome)` for the value): `'ok' | 'failure' | 'defect' | 'aborted'` (B-04). Field naming follows the sibling batch C09 (`kind`).
 - Q-C08-01 (open): what does `timeout(op, ms)` produce when no `orElse` is given? Option A: a typed `TimeoutError` tagged error added to `E` (a new `@better-effect/core` export, compile-time visible, `recover`-able). Option B: the run counts as aborted with the platform `DOMException` named `TimeoutError` from `AbortSignal.timeout` as reason (no new export, but invisible in `E`). G1 only shows the `orElse` form.
 - Design-doc inconsistency to resolve: G2 3.2/5.2 write `settle(op)`, while R3 section 3 writes `settle(use(…))` (a promise argument). The two shapes cannot both hold; this file assumes `settle` accepts an Op and is awaited through the body.
 - Pretty-printing and stack annotations are not rebuilt: defects keep native stacks (QG-02) and standard `Error.cause` chains, which error trackers already understand (DL-27).
@@ -1921,7 +1921,7 @@ Dependency injection, re-imagined as passing an object. Again.
 - Service tags and class-expression service patterns are excluded by constraint (C-07, CC-08 bans `Tag`). A port is a TypeScript interface; its address is its property name in `deps` (ST-09: by name only).
 - Container operations become object operations: add/merge → spread, pick/omit → destructuring, get → property access. Type safety comes from the declared `deps` type and the subset check at `use` (DL-02).
 - `Reference` (a key with a default value, used upstream for runtime settings such as the clock, log level or concurrency) has two replacements: ambient context values that better-effect defines itself (`signal`, `now`, `sleep`, overridable per `run`), and optional deps with a default in user code (`deps.pageSize ?? 50`). User-defined ambient values are not offered; if AsyncContext standardises this may be revisited (G3 BP-01).
-- Sketch (example only): `type Deps = { db: Db; log: Log }; const app = wire({ db: () => connect(), log: () => consoleLog }, { retryFailedBuild: false }); await run(provide(job, { log: fakeLog }), { db });`
+- Sketch (example only): `type Deps = { db: Db; log: Log }; const app = wire({ db: () => connect(), log: () => consoleLog }, { onBuildFailure: 'keep' }); await run(provide(job, { log: fakeLog }), { db });`
 
 ---
 <!-- file: api/packages/effect/Cron.md -->

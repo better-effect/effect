@@ -69,7 +69,7 @@ function citesName(item: CitedLine | undefined, name: string): boolean {
   let found = false;
   if (item !== undefined) {
     for (let line = item.from; line <= item.to; line += 1) {
-      found = found || lineAt(item.bundle, line).includes(name);
+      found ||= lineAt(item.bundle, line).includes(name);
     }
   }
   return found;

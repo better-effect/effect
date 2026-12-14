@@ -148,6 +148,14 @@ function effectEntries(): readonly MappingEntry[] {
       anchor: 'error-handling',
       source: 'C08:2548',
     }),
+    build(E, 'uninterruptible', {
+      replacement: 'shield(op)',
+      introduces: ['shield'],
+      fix: 'auto',
+      rule: 'migrate-combinators',
+      anchor: 'combinators',
+      source: 'C08:2626',
+    }),
     build(E, 'flip', {
       replacement: 'asResult(op) and swap the branches',
       introduces: ['asResult', 'flip'],
@@ -260,9 +268,17 @@ function effectEntries(): readonly MappingEntry[] {
       anchor: 'error-handling',
       source: 'C08:943',
     }),
-    ...many('Cause', ['squash', 'hasInterruptsOnly'], {
+    ...many('Cause', ['hasInterruptsOnly'], {
       replacement: 'settle(op) and check the outcome kind',
       introduces: ['settle'],
+      fix: 'auto',
+      rule: 'migrate-error-handling',
+      anchor: 'compensation-settle',
+      source: 'C08:927-930',
+    }),
+    ...many('Cause', ['squash'], {
+      replacement: 'settle(op), then causeOf(outcome) when it is not ok',
+      introduces: ['settle', 'causeOf'],
       fix: 'auto',
       rule: 'migrate-error-handling',
       anchor: 'compensation-settle',

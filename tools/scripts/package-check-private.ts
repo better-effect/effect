@@ -1,4 +1,5 @@
 import type { PackageFinding } from './package-check.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const PRIVATE_DEPENDENCY_FIELDS = [
   'dependencies',
@@ -12,19 +13,13 @@ export interface WorkspacePackage {
   readonly manifest: Readonly<Record<string, unknown>>;
 }
 
-type ObjectRecord = Readonly<Record<string, unknown>>;
-
-function isObjectRecord(value: unknown): value is ObjectRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function fieldFindings(
   workspacePackage: WorkspacePackage,
   field: string,
   privateNames: ReadonlySet<string>,
 ): readonly PackageFinding[] {
   const entries = workspacePackage.manifest[field];
-  if (!isObjectRecord(entries)) return [];
+  if (!isRecord(entries)) return [];
   return Object.keys(entries)
     .filter((dependency) => privateNames.has(dependency))
     .map((dependency) => ({

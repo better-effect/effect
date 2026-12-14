@@ -175,10 +175,10 @@ function writePackage(root: string, dir: string, content: unknown): void {
   writeManifestText(root, dir, JSON.stringify(content));
 }
 
-async function inTempRoot(run: (root: string) => Promise<void>): Promise<void> {
+function inTempRoot(run: (root: string) => void): void {
   const root = mkdtempSync(path.join(tmpdir(), 'package-check-'));
   try {
-    await run(root);
+    run(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -226,8 +226,8 @@ describe('package-check', () => {
     });
   }
 
-  it('[PKC-06] the folder scan reads every package, private ones too (PC-113)', async () => {
-    await inTempRoot(async (root) => {
+  it('[PKC-06] the folder scan reads every package, private ones too (PC-113)', () => {
+    inTempRoot((root) => {
       const broken = { './extra': ENTRY_WITHOUT_TYPES };
       writePackage(root, 'a', manifest('@demo/a', broken));
       writePackage(root, 'b', {
@@ -238,7 +238,7 @@ describe('package-check', () => {
       });
       writePackage(root, 'c', manifest('@demo/c'));
       mkdirSync(path.join(root, 'notes'));
-      expect(valueOf(await checkPackages(root))).toStrictEqual({
+      expect(valueOf(checkPackages(root))).toStrictEqual({
         checked: ['@demo/a', '@demo/b', '@demo/c'],
         findings: ['@demo/a', '@demo/b'].flatMap((packageName) =>
           inBothMaps(NO_TYPES, ADD_TYPES).map((found) => ({ ...found, packageName })),
@@ -247,16 +247,16 @@ describe('package-check', () => {
     });
   });
 
-  it('[PKC-07] a manifest that cannot be parsed fails the run (EA-14)', async () => {
-    await inTempRoot(async (root) => {
+  it('[PKC-07] a manifest that cannot be parsed fails the run (EA-14)', () => {
+    inTempRoot((root) => {
       writeManifestText(root, 'bad', '{ "name": ');
-      expect(messageOf(await checkPackages(root))).toContain('JSON');
+      expect(messageOf(checkPackages(root))).toContain('JSON');
     });
   });
 
-  it('[PKC-08] the export maps of this repository follow the policy (DL-37)', async () => {
+  it('[PKC-08] the export maps of this repository follow the policy (DL-37)', () => {
     const root = path.join(REPO_ROOT, 'packages');
-    const result = valueOf(await checkPackages(root));
+    const result = valueOf(checkPackages(root));
     const manifestFolders = readdirSync(root, { withFileTypes: true }).filter(
       (entry) =>
         entry.isDirectory() && readdirSync(path.join(root, entry.name)).includes('package.json'),
@@ -267,12 +267,12 @@ describe('package-check', () => {
     expect(result.findings.map(formatFinding)).toStrictEqual([]);
   });
 
-  it('[PKC-09] a manifest that parses but is not an object is a finding (EA-14)', async () => {
-    await inTempRoot(async (root) => {
+  it('[PKC-09] a manifest that parses but is not an object is a finding (EA-14)', () => {
+    inTempRoot((root) => {
       writePackage(root, 'c', manifest('@demo/c'));
       writePackage(root, 'nul', null);
       writePackage(root, 'arr', []);
-      expect(valueOf(await checkPackages(root))).toStrictEqual({
+      expect(valueOf(checkPackages(root))).toStrictEqual({
         checked: ['@demo/c'],
         findings: ['arr', 'nul'].map((packageName) => ({
           packageName,
@@ -284,28 +284,28 @@ describe('package-check', () => {
     });
   });
 
-  it('[PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)', async () => {
-    await inTempRoot(async (root) => {
+  it('[PKC-10] [regression] a manifest entry that cannot be read fails the run (EA-14)', () => {
+    inTempRoot((root) => {
       writePackage(root, 'c', manifest('@demo/c'));
       const dangling = path.join(root, 'dangling', 'package.json');
       mkdirSync(path.dirname(dangling));
       symlinkSync(path.join(root, 'nowhere.json'), dangling);
-      expect(messageOf(await checkPackages(root))).toContain(dangling);
+      expect(messageOf(checkPackages(root))).toContain(dangling);
     });
   });
 
-  it('[PKC-18] a packages root that is a file fails the run (EA-14)', async () => {
-    await inTempRoot(async (root) => {
+  it('[PKC-18] a packages root that is a file fails the run (EA-14)', () => {
+    inTempRoot((root) => {
       const file = path.join(root, 'file');
       writeFileSync(file, '');
-      expect(messageOf(await checkPackages(file))).toContain('ENOTDIR');
+      expect(messageOf(checkPackages(file))).toContain('ENOTDIR');
     });
   });
 
   for (const { label, rootIn } of ABSENT_ROOT_ROWS) {
-    it(`[PKC-19] a packages root that does not exist gives the empty result: ${label}`, async () => {
-      await inTempRoot(async (root) => {
-        expect(valueOf(await checkPackages(rootIn(root)))).toStrictEqual({
+    it(`[PKC-19] a packages root that does not exist gives the empty result: ${label}`, () => {
+      inTempRoot((root) => {
+        expect(valueOf(checkPackages(rootIn(root)))).toStrictEqual({
           checked: [],
           findings: [],
         });

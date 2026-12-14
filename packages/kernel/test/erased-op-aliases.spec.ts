@@ -6,7 +6,6 @@ import { ALIAS_FILE, erasedOpSpellingsOf, parsedSource } from './support/erased-
 const SAMPLE_FILE = 'sample.ts';
 const KERNEL_SRC = new URL('../src/', import.meta.url);
 const CORE_SRC = new URL('../../core/src/', import.meta.url);
-const UNTIL_1875 = 'kernel/src/internal/returned.ts';
 
 const textOf = (url: URL): string => readFileSync(url, 'utf8');
 
@@ -142,9 +141,7 @@ describe('erased op aliases', () => {
       ...sourcesUnder(CORE_SRC, 'core/src/'),
     ];
     expect(sources.length).toBeGreaterThan(0);
-    const spellings = sources
-      .filter(({ file }) => file !== UNTIL_1875)
-      .flatMap(({ file, text }) => erasedOpSpellingsOf(file, text));
+    const spellings = sources.flatMap(({ file, text }) => erasedOpSpellingsOf(file, text));
     expect(spellings.map(({ file, line, shape }) => `${file}:${String(line)} ${shape}`)).toEqual(
       [],
     );
