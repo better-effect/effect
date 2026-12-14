@@ -1,6 +1,6 @@
 # Labels
 
-- `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it (#337).
+- `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it.
 - `decide`: `stage:decide`. Only a decision issue has it.
 - `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.
 - `plan`: `stage:plan`.

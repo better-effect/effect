@@ -11,6 +11,6 @@
 7. `ai-sdlc/responsibilities/green/work-a-dogfood-child.md`
 8. In each file before this line, do the work only when its "When" section is true. Otherwise go to the next file.
 9. `ai-sdlc/responsibilities/green/replace-the-stubs.md`
-10. When no file before this line had a true "When" section, the change is complete: `ai-sdlc/responsibilities/green/run-the-preflight.md`. A GREEN run on #318 found no step for this case (14 Dec).
+10. When no file before this line had a true "When" section, the change is complete: `ai-sdlc/responsibilities/green/run-the-preflight.md`.
 
 </steps>

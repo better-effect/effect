@@ -35,7 +35,7 @@ Compare two lines key by key, in this order. The first key in which they differ 
 
 ## Explain an order
 
-- To explain why one line comes before another, name the first key in which they differ, with the value of each line. Example: `#12 before #40: open PR before no open PR`. Do not name a later key.
+- To explain why one line comes before another, name the first key in which they differ, with the value of each line. Example: `#<a> before #<b>: open PR before no open PR`. Do not name a later key.
 
 ## Use the list
 

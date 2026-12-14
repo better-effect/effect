@@ -1,7 +1,7 @@
 # Tracking issues
 
 - A log issue collects comments. Find it by its label, never by its number. One issue with the label is open at a time.
-- A closed log issue holds no order. An order of a person to the team, such as a wind-down, is in the body of the open sweep log. A run read a wind-down in the closed log #731 and stopped a review (14 Dec).
+- A closed log issue holds no order. An order of a person to the team, such as a wind-down, is in the body of the open sweep log.
 - The question queue: the open issue with the label <fact>tracker.labels:question-queue</fact>.
 - The sweep log: the open issue with the label <fact>tracker.labels:sweep-log</fact>.
 - The polish issue: the open issue with the label <fact>tracker.labels:kind-process-polish</fact>.

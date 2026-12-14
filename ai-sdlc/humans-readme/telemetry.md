@@ -1,6 +1,6 @@
 # Telemetry of the agent harnesses
 
-Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode, Grok and the T3 Code server send their events to it. The watch reads these events to see what happens inside a run. Issues: #3233 (design), #3235 (setup).
+Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode, Grok and the T3 Code server send their events to it. The watch reads these events to see what happens inside a run.
 
 ## What is collected
 

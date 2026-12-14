@@ -5,7 +5,7 @@
 - A skip is not a pass. In a worktree, run <action>build:clean-room-check-in-a-worktree</action>, with the upstream copy of the main clone.
 - When the main clone has no upstream copy: fetch it with <action>vcs:fetch-clean-room-reference</action>.
 - The allow list: `tools/scripts/clean-room-allow.json`.
-- The reason of an allow entry: `generic TS-API idiom; Q137 rule; #<issue>`, `generic JS idiom; Q137 rule; #<issue>` or `generic TS idiom; #<issue>`.
+- The reason of an allow entry: `generic TS-API idiom; #<issue>`, `generic JS idiom; #<issue>` or `generic TS idiom; #<issue>`.
 
 <setup>
 

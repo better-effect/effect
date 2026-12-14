@@ -8,7 +8,7 @@
 
 <do>
 
-- Before the post, check that each check of the review ran on this head: the mechanics, the special parts, the test integrity, the standards, the migration, the clean room, the security, the performance and the bugs. When one did not run, post no verdict and set no status. Go back to the check of the mechanics and do the checks in order. A run went from the route of the kind of PR straight to the threads and posted `VERDICT: APPROVED` with status success, with most checks not done (#3120, PR #3154, 14 Dec).
+- Before the post, check that each check of the review ran on this head: the mechanics, the special parts, the test integrity, the standards, the migration, the clean room, the security, the performance and the bugs. When one did not run, post no verdict and set no status. Go back to the check of the mechanics and do the checks in order.
 - Post the verdict comment for this review, with the head commit.
 - Put the findings that are not critical into one follow-up issue.
 
@@ -16,7 +16,7 @@
 
 <do-not>
 
-- Do not submit a formal "Approve" or "Request changes" review. The verdict comment and the `review/verdict` status are the whole verdict. When the tracker refused a formal review, nothing is missing: go on to the status (#3120, 14 Dec).
+- Do not submit a formal "Approve" or "Request changes" review. The verdict comment and the `review/verdict` status are the whole verdict. When the tracker refused a formal review, nothing is missing: go on to the status.
 
 </do-not>
 

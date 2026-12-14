@@ -11,7 +11,7 @@
 
 - Make a worktree for the work branch, inside the main clone.
 - Mark it with your run id at once (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`).
-- When a worktree of the item already exists, follow the rule for it in the worktree knowledge file before you run anything. Run no command in a worktree of another run, an install too: make your own with your own name. Give each command the path of your own worktree, and check the current folder before an install: a `cd` that went wrong left a shell in the other worktree. A run on #882 ran an install in the worktree of another run (14 Dec).
+- When a worktree of the item already exists, follow the rule for it in the worktree knowledge file before you run anything. Run no command in a worktree of another run, an install too: make your own with your own name. Give each command the path of your own worktree, and check the current folder before an install: a `cd` that went wrong left a shell in the other worktree.
 
 </do>
 

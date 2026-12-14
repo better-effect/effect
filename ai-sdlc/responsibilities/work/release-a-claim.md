@@ -7,11 +7,11 @@
 - You handed the item to the next stage with its ready marker (`PLAN READY`, `RED READY`, `GREEN READY`) or a verdict. The reason is `handoff`.
 - The next step of the item waits on an answer of a person or on a merge, and you posted no ready marker or verdict. The reason is `waiting`.
 - You posted a `DISPUTE` marker and moved the item back to red. The reason is `handoff`: the RED author has the next step.
-- You posted a `MERGE WITHDRAWN` marker and moved the item back to code review or to green. The reason is `handoff`: that stage has the next step (#839, 14 Dec).
-- A check on the PR still runs, and the route sent you back to your task, for example `routes/in-code-review.md` under `ai-sdlc/`. The reason is `waiting`. You posted no marker, and the pick lists the item again when the checks end. Do not keep the claim to wait for the checks (#839, #2789, 14 Dec).
+- You posted a `MERGE WITHDRAWN` marker and moved the item back to code review or to green. The reason is `handoff`: that stage has the next step.
+- A check on the PR still runs, and the route sent you back to your task, for example `routes/in-code-review.md` under `ai-sdlc/`. The reason is `waiting`. You posted no marker, and the pick lists the item again when the checks end. Do not keep the claim to wait for the checks.
 - After the claim, you found that you may not work the item (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`), and you posted no marker. The reason is `stopped`: the next step is free for another worker.
 - A cause outside the item stops its next step: an open issue, or a tool that does not run. The reason is `blocked`.
-- You moved the item back to plan after a plan gap, also a plan gap that another worker posted. The reason is `handoff`: the planner has the next step. Move the stage label to plan before the release. A release with `waiting` and no label move left an issue in red with a plan gap as its newest marker (#882, 13 Dec).
+- You moved the item back to plan after a plan gap, also a plan gap that another worker posted. The reason is `handoff`: the planner has the next step. Move the stage label to plan before the release. A release with `waiting` and no label move left an issue in red with a plan gap as its newest marker.
 
 </when>
 
@@ -19,11 +19,11 @@
 
 - When a released marker with your run id is on the item already (the hand-off releases before the label swap, or an earlier finish of this run), skip the delete and the marker.
 - Delete the claim. When the claim ref is gone already, read the newest claim or released marker. When it is still your claim, skip the delete and post the released marker. When it is another agent's claim, post nothing.
-- Post the <fact>tracker.markers:released</fact> marker with its reason, as a new comment. Do not edit your claim comment: only a beat edits it. An edit with the released text overwrote the claim marker of #2277 (14 Dec).
+- Post the <fact>tracker.markers:released</fact> marker with its reason, as a new comment. Do not edit your claim comment: only a beat edits it.
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
-- Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question (Q409 on #2205, for #1538, 14 Dec).
-- Blocked by a question that no open issue tracks, for example which base a branch needs: first file the decision as the route `routes/when-you-need-a-decision.md` under `ai-sdlc/` says. Then add the decision issue as a dependency of the item. A `blocked` release with no dependency leaves the item in the pick, and the next worker hits the same cause: #318 in red was released as blocked twice with no issue for its cause, and a third worker claimed it (14 Dec, 00:52-01:14).
-- Blocked by a call that only a person makes and that no open issue tracks, for example the date of a release or a stable version of an outside tool: post the owner question (`ai-sdlc/common-knowledge/questions/question-format.md`) on the item, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and name the question in the released marker. The pick then skips the item. Do not file a model decision: a model cannot settle it. A run on #380 and #1461 had to guess this (Q416, 14 Dec).
+- Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question.
+- Blocked by a question that no open issue tracks, for example which base a branch needs: first file the decision as the route `routes/when-you-need-a-decision.md` under `ai-sdlc/` says. Then add the decision issue as a dependency of the item. A `blocked` release with no dependency leaves the item in the pick, and the next worker hits the same cause.
+- Blocked by a call that only a person makes and that no open issue tracks, for example the date of a release or a stable version of an outside tool: post the owner question (`ai-sdlc/common-knowledge/questions/question-format.md`) on the item, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and name the question in the released marker. The pick then skips the item. Do not file a model decision: a model cannot settle it.
 - Remove your worktree as the outcome says, with the checks of the finish in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`: only your own marked worktree, no foreign process in it, and never a dirty one.
 
 </do>

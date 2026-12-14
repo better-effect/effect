@@ -26,7 +26,7 @@
 ## Samples
 
 - Code review has 8 pickable items and fewer sessions than its target for three sweeps. The sweep recommends one more code review session in its note. Zero slots change.
-- An authorization names the code review slot `worker-3`, the change "set the model to `<model id>`", and the end time 18:00 UTC. At 17:40 UTC an agent changes the model of `worker-3` only. The code review slot `worker-4` is short too, and it stays as it is.
+- An authorization names the code review slot `<slot a>`, the change "set the model to `<model id>`", and the end time 18:00 UTC. At 17:40 UTC an agent changes the model of `<slot a>` only. The code review slot `<slot b>` is short too, and it stays as it is.
 - The same authorization is read at 18:05 UTC. It is expired. The agent rejects it, changes no slot, and asks a person.
 
 <setup>

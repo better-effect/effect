@@ -29,7 +29,7 @@
 
 <then>
 
-- When the change needs a file that the plan does not list, and no written convention of a one-line addition covers it: read `ai-sdlc/responsibilities/green/report-a-plan-gap.md`. A change of more than one line in such a file, for example a swap of three import lines, is a plan gap. A GREEN run on #1158 found this step only by a search (14 Dec).
+- When the change needs a file that the plan does not list, and no written convention of a one-line addition covers it: read `ai-sdlc/responsibilities/green/report-a-plan-gap.md`. A change of more than one line in such a file, for example a swap of three import lines, is a plan gap.
 - Next: `ai-sdlc/tasks/check-a-change-in-green.md`.
 
 </then>

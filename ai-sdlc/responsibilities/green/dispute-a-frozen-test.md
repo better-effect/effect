@@ -13,14 +13,14 @@
 - Post the <fact>tracker.markers:dispute</fact> marker on the issue, not on the PR: the RED author reads the newest marker of the issue. Name the test. Say why it contradicts the criterion or the spec. Give a 5W1H block for the change to the test.
 - When main added a case id that a frozen case also uses (`[DP-25]` on both sides), name both cases in the dispute. Do not pick the new id: the RED re-baseline gives the RED case the next free id on main.
 - Push your work in progress. When the pre-push hook refuses the push for the test that the dispute names, push nothing. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. When the hook passes, the work in progress is on the work branch: name the pushed head in the dispute marker. The frozen test can still fail there. Never skip the hook.
-- Move the issue back to red (<fact>tracker.labels:swap</fact>), then release the claim with the reason `handoff` (`ai-sdlc/responsibilities/work/release-a-claim.md`): the RED author has the next step. Do it in this order: post the dispute, swap the label, release. A GREEN run on #328 found no order (14 Dec).
+- Move the issue back to red (<fact>tracker.labels:swap</fact>), then release the claim with the reason `handoff` (`ai-sdlc/responsibilities/work/release-a-claim.md`): the RED author has the next step. Do it in this order: post the dispute, swap the label, release.
 
 </do>
 
 <do-not>
 
 - Do not edit the test.
-- Do not commit or push a change to a frozen path, also not a regenerated fixture or a new digest that you measured. Put the new values, and the way you measured them, in the dispute marker. RED commits them. A GREEN run on #677 pushed a regenerated `changed-lint-baseline.json` with its dispute, and the next RED run stopped (13 Dec).
+- Do not commit or push a change to a frozen path, also not a regenerated fixture or a new digest that you measured. Put the new values, and the way you measured them, in the dispute marker. RED commits them.
 
 </do-not>
 

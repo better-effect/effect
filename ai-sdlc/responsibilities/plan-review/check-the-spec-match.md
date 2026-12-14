@@ -9,7 +9,7 @@
 <do>
 
 - Read each architecture section and each decision that the plan cites.
-- Find a cited `DL-<n>` in the decision log: `ai-sdlc/common-knowledge/places/decision-log.md` says where its copy is and how to search it. Find a cited `Q<n>` in the `ANSWER` comment of its question issue. Do not search the whole tracker for them. Two plan reviews found their cited decisions by a search of the tracker (#1485, #2220, 14 Dec).
+- Find a cited `DL-<n>` in the decision log: `ai-sdlc/common-knowledge/places/decision-log.md` says where its copy is and how to search it. Find a cited `Q<n>` in the `ANSWER` comment of its question issue. Do not search the whole tracker for them.
 - Check that each statement in "What", "Why" and the criteria agrees with them.
 
 </do>
