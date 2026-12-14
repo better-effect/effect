@@ -2,12 +2,14 @@ import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
 import {
   choose,
+  CODE_QUEUE_LIMIT,
   EXIT_PASS,
   EXIT_USAGE,
   NO_TOKEN,
   NOTHING,
   OWN_HINT,
   parseOptions,
+  PLAN_REVIEW_LIMIT,
   run,
   tokenOf,
   USAGE,
@@ -27,6 +29,7 @@ import type {
 const NOW = Date.parse('2026-12-12T20:00:00Z');
 const FUTURE = '2026-12-12T20:30:00Z';
 const PAST = '2026-12-12T19:00:00Z';
+const EVERY_LINE = 100;
 const LUNA: Worker = {
   id: 'worker-1',
   model: 'gpt-6-luna',
@@ -90,7 +93,7 @@ const numbers = (picked: readonly { number: number }[]): readonly number[] =>
   picked.map((item) => item.number);
 
 describe('pick', () => {
-  it('[PK-01] lists by priority first, then an issue with an open PR before one without, then the oldest', () => {
+  it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P2'], '2026-11-01'),
       issue(2, ['stage:plan', 'priority:P0'], '2026-12-05'),
@@ -98,7 +101,7 @@ describe('pick', () => {
       issue(4, ['stage:plan', 'priority:P0'], '2026-12-01'),
     ];
     expect(numbers(choose(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
-      4, 2, 1, 3,
+      3, 4, 2, 1,
     ]);
   });
 
@@ -281,14 +284,83 @@ describe('pick', () => {
     expect(numbers(picked)).toStrictEqual([2, 1]);
     expect(picked[0]?.hint).toBe(OWN_HINT);
   });
-  it('[PK-11] puts a hotfix issue before a P0 PR, and a PR before an issue of the same priority', () => {
+  it('[PK-11] puts a P0 PR before a hotfix issue without a PR, and a hotfix issue before a P0 issue', () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P0'], '2026-11-01'),
       issue(2, ['stage:red', 'priority:P0'], '2026-12-01'),
       issue(3, ['stage:plan', 'priority:hotfix'], '2026-12-10'),
     ];
-    expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([3, 2, 1]);
+    expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([2, 3, 1]);
   });
+  it('[PK-25] lists the stage that is closest to done first inside one priority, with and without a PR', () => {
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
+      issue(2, ['stage:plan-review', 'priority:P1'], '2026-11-02'),
+      issue(3, ['stage:red', 'priority:P1'], '2026-11-03'),
+      issue(4, ['stage:green', 'priority:P1'], '2026-11-04'),
+      issue(5, ['stage:red', 'priority:P1'], '2026-11-05'),
+      issue(6, ['stage:merge', 'priority:P1'], '2026-11-06'),
+    ];
+    const pulls = [pull(40, 4), pull(50, 5), pull(60, 6)];
+    const comments = new Map([
+      [2, [said(PAST, 'PLAN READY round=1 planner=worker-9 model=claude-sonnet-5-5')]],
+      [6, [said(PAST, 'VERDICT: APPROVED\nROUND: 1\nstage=code-review reviewer=worker-9')]],
+    ]);
+    expect(
+      numbers(choose(board(issues, pulls), LUNA, details(comments), EVERY_LINE)),
+    ).toStrictEqual([6, 4, 5, 3, 2, 1]);
+  });
+
+  it('[PK-26] gives a PR line the priority of its issue: PR lines order by priority, then by stage', () => {
+    const issues = [
+      issue(1, ['stage:green', 'priority:P2'], '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P1'], '2026-11-02'),
+      issue(3, ['stage:green', 'priority:P1'], '2026-11-03'),
+      issue(4, ['stage:plan', 'priority:hotfix'], '2026-11-04'),
+    ];
+    const pulls = [pull(10, 1), pull(20, 2), pull(30, 3)];
+    expect(numbers(choose(board(issues, pulls), LUNA, details(), EVERY_LINE))).toStrictEqual([
+      3, 2, 1, 4,
+    ]);
+  });
+
+  it('[PK-27] holds new work behind every other line while the stages after it are full, but never P0 or hotfix', () => {
+    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+    );
+    const full = [
+      issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
+      issue(2, ['stage:plan', 'priority:P0'], '2026-11-02'),
+      issue(3, ['stage:plan', 'priority:hotfix'], '2026-11-03'),
+      ...reviews,
+    ];
+    const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
+    const listed = numbers(choose(board(full), planner, details(), EVERY_LINE));
+    expect(listed.slice(0, 2)).toStrictEqual([3, 2]);
+    expect(listed.at(-1)).toBe(1);
+    const under = [full[0], ...reviews.slice(1)].filter((item) => item !== undefined);
+    expect(numbers(choose(board(under), planner, details(), EVERY_LINE))[0]).toBe(1);
+
+    const queue = Array.from({ length: CODE_QUEUE_LIMIT }, (_unused, index) =>
+      issue(200 + index, ['stage:green', 'priority:P3']),
+    );
+    const coder: Worker = { ...LUNA, states: ['red', 'green'] };
+    const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
+    expect(numbers(choose(board(code), coder, details(), EVERY_LINE)).at(-1)).toBe(4);
+    const waiting = queue.map((item) => ({ ...item, labels: [...item.labels, 'wait:owner'] }));
+    const idle = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...waiting];
+    expect(numbers(choose(board(idle), coder, details(), EVERY_LINE))).toStrictEqual([4]);
+  });
+
+  it('[PK-28] still lists a held line when no other line is free for the worker', () => {
+    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+      issue(100 + index, ['stage:plan-review', 'priority:P2']),
+    );
+    const planOnly: Worker = { ...LUNA, states: ['plan'] };
+    const issues = [issue(1, ['stage:plan', 'priority:P2']), ...reviews];
+    expect(numbers(choose(board(issues), planOnly, details()))).toStrictEqual([1]);
+  });
+
   it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
     const base = ['--worker', 'worker-1', '--model', 'claude-sonnet-5-5'];
     const listed = [issue(1, ['stage:red']), issue(2, ['stage:green']), issue(3, ['stage:plan'])];
