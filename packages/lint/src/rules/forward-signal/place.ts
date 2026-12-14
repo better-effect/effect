@@ -1,5 +1,5 @@
 import type { Fix, Fixer } from '@oxlint/plugins';
-import type { Scope } from '@oxlint/plugins';
+import type { Scope, SourceCode } from '@oxlint/plugins';
 import { isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import {
@@ -25,7 +25,7 @@ const NO_EDITS = (): readonly Fix[] => [];
 
 function isCalledOnAirlock(fn: NodeRecord, isAirlockCallee: AirlockCallee): boolean {
   const call = parentOf(fn);
-  if (call === undefined || call['type'] !== 'CallExpression') return false;
+  if (call?.['type'] !== 'CallExpression') return false;
   const args = call['arguments'];
   const callee = call['callee'];
   return Array.isArray(args) && args[0] === fn && isRecord(callee) && isAirlockCallee(callee);
@@ -33,8 +33,8 @@ function isCalledOnAirlock(fn: NodeRecord, isAirlockCallee: AirlockCallee): bool
 
 export function placeFunction(
   node: NodeRecord,
+  sourceCode: SourceCode,
   names: CoreNames,
-  wrappers: ReadonlySet<string>,
   isAirlockCallee: AirlockCallee,
 ): NodeRecord | undefined {
   let current = parentOf(node);
@@ -42,7 +42,7 @@ export function placeFunction(
     if (
       isFunctionNode(current) &&
       (isOpBody(current, names) ||
-        isAirlockCallback(current, names, wrappers) ||
+        isAirlockCallback(sourceCode, current, names) ||
         isCalledOnAirlock(current, isAirlockCallee))
     ) {
       return current;
