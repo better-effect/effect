@@ -15,6 +15,8 @@ import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
 import { detailOf, shownSessions, tableOf } from './render.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
+import { harnessSources } from './sources.ts';
+import type { EventSource } from './sources.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -134,19 +136,35 @@ function compareTail(result: Report, options: Options): readonly string[] {
   return comparisonSummary(result.sessions);
 }
 
-export function report(options: Options, now: number): SyncResult<Report, OtelReportError> {
+function allEvents(
+  files: readonly string[],
+  since: number,
+  sources: readonly EventSource[],
+): SyncResult<SessionEvent[], OtelReportError> {
+  const logged = eventsOf(files, since);
+  if (logged.kind !== 'ok') return logged;
+  const more = sources.flatMap((source) => source(since));
+  return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
+}
+
+export function report(
+  options: Options,
+  now: number,
+  sources: readonly EventSource[] = [],
+): SyncResult<Report, OtelReportError> {
   const since = now - options.window;
   const files = logFilesSince(options.directory, since);
-  if (files.kind !== 'ok') return files;
-  if (files.value.length === 0) {
+  if (files.kind !== 'ok' && sources.length === 0) return files;
+  const logs = files.kind === 'ok' ? files.value : [];
+  const events = allEvents(logs, since, sources);
+  if (events.kind !== 'ok') return events;
+  if (logs.length === 0 && events.value.length === 0) {
     return err(
       new OtelReportError({
         message: `no log file changed in the window under ${options.directory}`,
       }),
     );
   }
-  const events = eventsOf(files.value, since);
-  if (events.kind !== 'ok') return events;
   const folder = sessionFolder();
   for (const event of events.value) folder.add(event);
   const sessions = folder
@@ -156,7 +174,7 @@ export function report(options: Options, now: number): SyncResult<Report, OtelRe
       (session) =>
         options.session === undefined || session.key.sessionID.startsWith(options.session),
     );
-  return ok(compared({ now, window: options.window, files: files.value, sessions }, options));
+  return ok(compared({ now, window: options.window, files: logs, sessions }, options));
 }
 
 export function textOf(result: Report, options: Options): string {
@@ -191,7 +209,7 @@ export function main(
     console.error(USAGE);
     return EXIT_USAGE;
   }
-  const result = report(options, now);
+  const result = report(options, now, harnessSources(env));
   if (result.kind !== 'ok') {
     const reason = result.kind === 'failure' ? result.error.message : String(result.defect);
     console.error(`${LINE_PREFIX} ${reason}`);
