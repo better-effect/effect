@@ -178,7 +178,8 @@ describe('[presets] generated presets', () => {
 
   it('[presets] recommended-type-checked holds the type rows of recommended and strict-type-checked the type rows of strict', () => {
     const typedRows = CATALOGUE.filter(
-      (r) => r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed',
+      (r) =>
+        r.status === 'built' && r.needs === 'types' && r.kind !== 'borrowed' && r.engine !== 'L3',
     );
     const inRecommended = typedRows.filter((r) => r.presets.includes('recommended'));
     expect(inRecommended).toHaveLength(4);

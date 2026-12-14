@@ -572,6 +572,13 @@ Severity: error. Autofix: none. Presets: none.
 - This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
   - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
 
+## no-conflicting-dep-names
+
+Severity: error. Autofix: none. Presets: none.
+
+- The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name
+  - Fix: rename one of the deps in its `deps` object so each name has one type
+
 ## no-detached-work
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
