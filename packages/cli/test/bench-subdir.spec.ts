@@ -156,7 +156,9 @@ describe('a git step that has to succeed', () => {
       },
     };
 
-    await expect(removeWorktree(PROJECT, '/tmp/be-before-x', ports)).resolves.toBeUndefined();
+    await expect(
+      promiseOfOp(removeWorktree(PROJECT, '/tmp/be-before-x', ports)),
+    ).resolves.toBeUndefined();
     expect(attempted).toStrictEqual(['git']);
   });
 });

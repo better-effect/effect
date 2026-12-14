@@ -180,7 +180,7 @@ describe('polish launchers', () => {
 
   it('[@DL-31] auto detection picks the only program that is installed', async () => {
     const w = fakeWorld({ files: installed(['gemini'], BIN_B) });
-    await expect(detectHarness(w.ports, { PATH })).resolves.toBe('gemini');
+    await expect(promiseOfOp(detectHarness(w.ports, { PATH }))).resolves.toBe('gemini');
   });
 
   it('[@DL-31] auto detection follows a fixed order', async () => {
@@ -189,15 +189,15 @@ describe('polish launchers', () => {
     const programs = ['claude', 'codex', 'cursor-agent', 'gemini'];
     for (const [index, expected] of NAMES.entries()) {
       const w = fakeWorld({ files: installed(programs.slice(index)) });
-      await expect(detectHarness(w.ports, { PATH })).resolves.toBe(expected);
+      await expect(promiseOfOp(detectHarness(w.ports, { PATH }))).resolves.toBe(expected);
     }
   });
 
   it('[@DL-31] detection finds nothing', async () => {
     const empty = fakeWorld({ files: installed(['unrelated']) });
-    await expect(detectHarness(empty.ports, { PATH })).resolves.toBeUndefined();
-    await expect(detectHarness(empty.ports, { PATH: '' })).resolves.toBeUndefined();
-    await expect(detectHarness(empty.ports, {})).resolves.toBeUndefined();
+    await expect(promiseOfOp(detectHarness(empty.ports, { PATH }))).resolves.toBeUndefined();
+    await expect(promiseOfOp(detectHarness(empty.ports, { PATH: '' }))).resolves.toBeUndefined();
+    await expect(promiseOfOp(detectHarness(empty.ports, {}))).resolves.toBeUndefined();
   });
 
   it('[@DL-31] detection never starts a process', async () => {

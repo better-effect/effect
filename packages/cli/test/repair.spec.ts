@@ -102,7 +102,7 @@ describe('repair', () => {
     };
     const project = await projectInfo(dir);
     await expect(
-      Promise.resolve().then(() => repairLoop(project, { ...realPorts, exec })),
+      Promise.resolve().then(async () => promiseOfOp(repairLoop(project, { ...realPorts, exec }))),
     ).rejects.toThrow(/ENOENT/);
   });
 
