@@ -1147,15 +1147,21 @@ Caches become memoised factories. Severity: error. Fix: Use `memo(factory, { key
 
 ### rule-migrate-cli
 
-| Effect CLI form | citty form |
-|---|---|
-| `Flag.String`, `Flag.Boolean`, `Flag.Literals` and `Argument.String` | `args` entries with matching types, defaults and required values |
-| `Command.make` with a handler | A `defineCommand` factory that accepts `deps`; its handler is preserved and calls `runMain` |
-| `Command.withSubcommands` | A `subCommands` record that calls each child factory with the same `deps` |
-| `Command.run` with `NodeRuntime.runMain` | `await runCli(app(deps))`, with the version moved to `meta.version` |
-| Unsupported flags, references, command shapes or run sites | Keep the command tree unchanged and report the first unsupported use |
+A single-file Effect command tree becomes citty commands: each leaf command is a function of its deps that returns `defineCommand({ ... })`, a root with subcommands takes its children's deps, and a `Command.run` statement becomes `await runCli(app({}))`. Commands that are exported or referenced across files, and commands that use an unsupported member, keep the tree and get a report entry (DL-440). Severity: error. Fix: Write each command as a function of its deps that returns `defineCommand({ … })`, and call `await runCli(app(deps))` at the entry; see `#rule-migrate-cli`.
 
-Severity: error. Fix: Write each command as a function of its deps that returns `defineCommand({ … })`, and call `await runCli(app(deps))` at the entry; see `#rule-migrate-cli`.
+| Effect input | citty output |
+| --- | --- |
+| `Flag.String(n)` | `{ type: 'string', required: true }` |
+| `Flag.Literals`, `Flag.Boolean`, `Argument.String` | `type` of the value, with `options` for literals |
+| `withDescription(d)` on a flag or command | `description` in the entry, or `meta.description` on the command |
+| `withAlias(a)` on a flag or command | `alias` in the entry, or `meta.alias` on the command |
+| `withDefault(<literal>)` on a flag | `default` in the entry, and the entry is not required |
+| `Command.withSubcommands([a, b])` on a root | `subCommands: { a: a(deps), b: b(deps) }`, with the deps type of both children |
+| `Command.run(app, { version }).pipe(Effect.provide(L), NodeRuntime.runMain)` | `await runCli(app({}))` with `runMain as runCli` imported from `citty` |
+| `Flag.Int`, `Flag.optional`, `Argument.Literals`, `Command.withHandler` | no fix; the report names the member |
+| An exported command, or an imported value in `withSubcommands` | no fix; the report names the cross-file reference |
+
+The fix adds one import, `import { defineCommand } from 'citty';`, after the last import declaration, and removes the `@effect/platform-node` specifiers that only the run statement used. A file with no cli import is left alone, so callers that did not change still work.
 
 ### rule-migrate-combinators
 
