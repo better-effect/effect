@@ -195,6 +195,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'transient-flag': 'D1 DL-169',
   'no-mixed-breakers': 'lint-and-tooling-plan §3.2d #62',
   'no-mixed-rate-limiters': 'lint-and-tooling-plan §3.2d #63',
+  'no-hand-rolled-cache': 'D1 DL-34',
 };
 
 export function textsOf(id: string): readonly string[] {
