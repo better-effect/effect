@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 
 const PAGE = 'docs/migration/editor-tooling.md';
+
+const MAPPING_HEADING = '## Mapping';
+const STYLE_HEADING = '## Style and simplification';
 
 const UPSTREAM_ITEMS: readonly string[] = Object.freeze([
   'TS language-service plugin (editor)',
@@ -23,13 +26,99 @@ const UPSTREAM_ITEMS: readonly string[] = Object.freeze([
   'comment directives to silence a rule',
 ]);
 
+const STYLE_ITEMS: readonly string[] = Object.freeze([
+  '`catchAllTagDispatchToCatchTag`',
+  '`catchAllToMapError`',
+  '`catchChainToFirstSuccessOf`',
+  '`catchConditionalRefailToCatchIf`',
+  '`catchDieToOrDie`',
+  '`catchIfTagToCatchTag`',
+  '`catchRefailToTapError`',
+  '`catchTagToCatchReason`',
+  '`catchToIgnore`',
+  '`catchToOrElseSucceed`',
+  '`effectMapFlatten`',
+  '`effectMapVoid`',
+  '`effectSucceedWithUndefined`',
+  '`effectSucceedWithVoid`',
+  '`failCauseToConstructor`',
+  '`flatMapConditionalToFilterOrFail`',
+  '`flatMapIdentityToFlatten`',
+  '`flatMapIgnoredParamToAndThen`',
+  '`flatMapMapToZipWith`',
+  '`flatMapProvideServiceToProvideServiceEffect`',
+  '`flatMapToMap`',
+  '`flatMapToTap`',
+  '`mapConstToAs`',
+  '`mapMapErrorToMapBoth`',
+  '`mapSomeCatchNoSuchElement`',
+  '`mapSomeToAsSome`',
+  '`matchBooleanToIsSuccess`',
+  '`matchEffectToMapBoth`',
+  '`matchEffectToMatch`',
+  '`matchToResultOrOption`',
+  '`onExitFailureToOnError`',
+  '`optionMatchToFromOption`',
+  '`preferSucceedSomeOrNone`',
+  '`redundantMapError`',
+  '`redundantOrDie`',
+  '`resultMatchToFromResult`',
+  '`runOfExitToRunExit`',
+  '`suspendFailToFailSync`',
+  '`syncToSucceed`',
+  '`timeoutCatchTagToTimeoutOrElse`',
+  '`manualMetricTapToTrack`',
+  '`allOfMapToForEach`',
+  '`multipleCatchTag`',
+  '`provideLayerSucceedToProvideService`',
+  '`provideMergeAllToArray`',
+  '`acquireReleaseDisposable`',
+  '`deterministicKeys`',
+  '`effectDoNotation`',
+  '`effectFnOpportunity`',
+  '`effectSleepZeroToYieldNow`',
+  '`forLoopPushToForEach`',
+  '`importFromBarrel`',
+  '`missedPipeableOpportunity`',
+  '`missingConcurrencyOption`',
+  '`missingEffectServiceDependency`',
+  '`missingPipeableSignature`',
+  '`nestedEffectGenYield`',
+  '`newSchemaClass`',
+  '`preferBarrelImport`',
+  '`preferNamespaceImport`',
+  '`preferSchemaTaggedError`',
+  '`preferSchemaTypeProperty`',
+  '`preferTypedSchemaDecoder`',
+  '`raceFirstWithSleepToTimeout`',
+  '`redundantSchemaTagIdentifier`',
+  '`schemaNumber`',
+  '`schemaStructWithTag`',
+  '`schemaUnionOfLiterals`',
+  '`serviceNotAsClass`',
+  '`sqlTaggedRowTypeToSqlSchema`',
+  '`strictBooleanExpressions`',
+  '`typeUnionToSchemaUnion`',
+  '`unnecessaryArrowBlock`',
+  '`unnecessaryEffectGen`',
+  '`unnecessaryFailYieldableError`',
+  '`unnecessaryPipe`',
+  '`unnecessaryPipeChain`',
+  '`unnecessaryTypeofType`',
+  '`yieldInCallArgument`',
+]);
+
 const DISPOSITIONS: readonly string[] = Object.freeze(['covered by', 'not needed', 'open']);
 
+const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
+
 const CELL_BREAK = /(?<!\\)\|/u;
+const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
 
 interface Row {
   readonly item: string;
   readonly disposition: string;
+  readonly reason: string;
   readonly followUp: string;
 }
 
@@ -37,21 +126,31 @@ function read(relative: string): string {
   return readFileSync(path.join(ROOT, relative), 'utf8');
 }
 
-function rowsOf(markdown: string): readonly Row[] {
-  return markdown
-    .split('\n')
+function sectionOf(markdown: string, heading: string): readonly string[] {
+  const lines = markdown.split('\n');
+  const start = lines.indexOf(heading);
+  if (start === -1) return [];
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  return lines.slice(start + 1, end === -1 ? undefined : end);
+}
+
+function rowsOf(markdown: string, heading: string): readonly Row[] {
+  return sectionOf(markdown, heading)
     .filter(
       (line) => line.startsWith('| ') && !line.startsWith('| Upstream') && !line.includes('---'),
     )
     .map((line) => line.split(CELL_BREAK).map((cell) => cell.trim()))
-    .map(([, item = '', disposition = '', , followUp = '']) => ({ item, disposition, followUp }));
+    .map(([, item = '', disposition = '', reason = '', followUp = '']) => ({
+      item,
+      disposition,
+      reason,
+      followUp,
+    }));
 }
 
-function problemsOf(rows: readonly Row[]): readonly string[] {
-  const missing = UPSTREAM_ITEMS.filter(
-    (item) => rows.filter((row) => row.item === item).length !== 1,
-  );
-  const unknown = rows.filter((row) => !UPSTREAM_ITEMS.includes(row.item));
+function problemsOf(items: readonly string[], rows: readonly Row[]): readonly string[] {
+  const missing = items.filter((item) => rows.filter((row) => row.item === item).length !== 1);
+  const unknown = rows.filter((row) => !items.includes(row.item));
   const badKind = rows.filter((row) => !DISPOSITIONS.includes(row.disposition));
   const noIssue = rows.filter(
     (row) => row.disposition === 'open' && !/^#[1-9]\d*$/u.test(row.followUp),
@@ -64,9 +163,23 @@ function problemsOf(rows: readonly Row[]): readonly string[] {
   ];
 }
 
+function ruleIdsOf(reason: string): readonly string[] {
+  return [...reason.matchAll(/`([^`]+)`/gu)]
+    .map((match) => match[1] ?? '')
+    .filter((name) => RULE_ID.test(name) && !BORROWED_RULE_IDS.includes(name));
+}
+
 const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
   item,
   disposition: 'not needed',
+  reason: 'a reason',
+  followUp: '',
+}));
+
+const GOOD_STYLE_ROWS: readonly Row[] = STYLE_ITEMS.map((item) => ({
+  item,
+  disposition: 'not needed',
+  reason: 'a reason',
   followUp: '',
 }));
 
@@ -79,7 +192,7 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
   });
 
   it('[ET-02] the page maps every upstream item exactly once and nothing else', () => {
-    expect(problemsOf(rowsOf(read(PAGE)))).toEqual([]);
+    expect(problemsOf(UPSTREAM_ITEMS, rowsOf(read(PAGE), MAPPING_HEADING))).toEqual([]);
   });
 
   it('[ET-03] [regression] a table with a missing, doubled, unknown or unsettled row is reported', () => {
@@ -90,16 +203,20 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     const twice = [...GOOD_ROWS, ...GOOD_ROWS.filter((row) => row.item === target)];
     const extra = [
       ...GOOD_ROWS,
-      { item: 'something else', disposition: 'not needed', followUp: '' },
+      { item: 'something else', disposition: 'not needed', reason: '', followUp: '' },
     ];
-    expect(problemsOf(without)).toEqual([`${target}: not exactly once`]);
-    expect(problemsOf(twice)).toEqual([`${target}: not exactly once`]);
-    expect(problemsOf(extra)).toEqual(['something else: not an upstream item']);
-    expect(problemsOf(changed({ disposition: 'later' }))).toEqual([`${target}: disposition later`]);
-    expect(problemsOf(changed({ disposition: 'open' }))).toEqual([
+    expect(problemsOf(UPSTREAM_ITEMS, without)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(UPSTREAM_ITEMS, twice)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(UPSTREAM_ITEMS, extra)).toEqual(['something else: not an upstream item']);
+    expect(problemsOf(UPSTREAM_ITEMS, changed({ disposition: 'later' }))).toEqual([
+      `${target}: disposition later`,
+    ]);
+    expect(problemsOf(UPSTREAM_ITEMS, changed({ disposition: 'open' }))).toEqual([
       `${target}: open without an issue`,
     ]);
-    expect(problemsOf([])).toEqual(UPSTREAM_ITEMS.map((item) => `${item}: not exactly once`));
+    expect(problemsOf(UPSTREAM_ITEMS, [])).toEqual(
+      UPSTREAM_ITEMS.map((item) => `${item}: not exactly once`),
+    );
   });
 
   it('[ET-04] the setup text names the TypeScript versions of the catalogue', () => {
@@ -119,5 +236,60 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(check).toContain('--format=text|json|agent');
     expect(page).toContain('`better-effect check --fix`');
     expect(check).toContain('[--fix');
+  });
+
+  it('[ET-09] the "Style and simplification" table maps each of the 79 items exactly once, with a known disposition and an issue for each open row', () => {
+    expect(STYLE_ITEMS).toHaveLength(79);
+    expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
+  });
+
+  it('[ET-10] every "covered by" row of the style table names a rule id that has its rule file', () => {
+    const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
+      (row) => row.disposition === 'covered by',
+    );
+    expect(covered).toHaveLength(3);
+    for (const row of covered) {
+      const ids = ruleIdsOf(row.reason);
+      expect(ids, row.item).not.toStrictEqual([]);
+      for (const id of ids) {
+        expect(existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`)), id).toBe(true);
+      }
+    }
+  });
+
+  it('[ET-11] [regression] a style table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
+    const target = STYLE_ITEMS[0] ?? '';
+    const changed = (change: Partial<Row>): readonly Row[] =>
+      GOOD_STYLE_ROWS.map((row) => (row.item === target ? { ...row, ...change } : row));
+    const without = GOOD_STYLE_ROWS.filter((row) => row.item !== target);
+    const twice = [...GOOD_STYLE_ROWS, ...GOOD_STYLE_ROWS.filter((row) => row.item === target)];
+    const extra = [
+      ...GOOD_STYLE_ROWS,
+      { item: 'something else', disposition: 'not needed', reason: '', followUp: '' },
+    ];
+    expect(problemsOf(STYLE_ITEMS, without)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(STYLE_ITEMS, twice)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(STYLE_ITEMS, extra)).toEqual(['something else: not an upstream item']);
+    expect(problemsOf(STYLE_ITEMS, changed({ disposition: 'later' }))).toEqual([
+      `${target}: disposition later`,
+    ]);
+    expect(problemsOf(STYLE_ITEMS, changed({ disposition: 'open', followUp: '' }))).toEqual([
+      `${target}: open without an issue`,
+    ]);
+    const sample = [
+      MAPPING_HEADING,
+      '',
+      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `alpha` | not needed | a reason | |',
+      '',
+      STYLE_HEADING,
+      '',
+      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `beta` | not needed | a reason | |',
+    ].join('\n');
+    expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`beta`']);
+    expect(rowsOf(sample, MAPPING_HEADING).map((row) => row.item)).toEqual(['`alpha`']);
   });
 });
