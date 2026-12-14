@@ -237,6 +237,12 @@ export const borrowed: Borrowed = Object.freeze({
       options: Object.freeze([]),
       note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
     }),
+    Object.freeze({
+      id: '@typescript-eslint/no-unsafe-type-assertion',
+      level: 'error',
+      options: Object.freeze([]),
+      note: 'A narrowing `as` can drop failures from the error type: check the value with a type guard, or read it with `decode(schema)(input)`. Only the strictest tier reports it.',
+    }),
   ]),
 });
 

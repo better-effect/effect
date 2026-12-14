@@ -1944,6 +1944,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-unsafe-type-assertion',
+      goal: 'Borrowed: a narrowing as can drop failures from the error type',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'TS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'lint-and-tooling-plan §4.1',
+      what: 'An `as` assertion narrows a type, so a failure can be dropped from the error type and the compiler does not notice',
+      how: 'Use `await use(decode(schema)(input))` to check the value at run time',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-unsafe-finally',
       ...OUTCOME_LOSS_BAN,
       what: 'A `return`, `throw`, `break` or `continue` in `finally` replaces the outcome of the `try`, so a failure or an abort is lost',
