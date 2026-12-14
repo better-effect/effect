@@ -163,12 +163,12 @@ function problemsOf(items: readonly string[], rows: readonly Row[]): readonly st
   ];
 }
 
-function backtickIdsOf(reason: string): readonly string[] {
+function backtickIDsOf(reason: string): readonly string[] {
   return [...reason.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? '');
 }
 
-function ruleIdsOf(reason: string): readonly string[] {
-  return backtickIdsOf(reason).filter(
+function ruleIDsOf(reason: string): readonly string[] {
+  return backtickIDsOf(reason).filter(
     (name) => RULE_ID.test(name) && !BORROWED_RULE_IDS.includes(name),
   );
 }
@@ -253,8 +253,8 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     );
     expect(covered).toHaveLength(3);
     for (const row of covered) {
-      expect(backtickIdsOf(row.reason), row.item).not.toStrictEqual([]);
-      for (const id of ruleIdsOf(row.reason)) {
+      expect(backtickIDsOf(row.reason), row.item).not.toStrictEqual([]);
+      for (const id of ruleIDsOf(row.reason)) {
         expect(existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`)), id).toBe(true);
       }
     }
