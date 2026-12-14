@@ -58,11 +58,13 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 4. Post the trace note with your run id and the outcome. Skip when a `trace` marker with your run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Report usage once, and end the run. Return no second time.
 
+- Before step 2, run <action>telemetry:self-check</action> in your worktree. An outcome that releases with the reason `done` or `handoff` needs `clean`: commit and push your work first. For each other outcome, name in the trace note the files that are not committed and the commits that are not pushed, each with the reason that it stays, or a group of them under one stated reason.
 - A crash between step 3 and step 4 leaves the worktree removed and no trace note. The second finish skips the release, skips the removal because the path is not listed or holds another run id, and posts the trace note once.
 
 <setup>
 
 - `ai-sdlc/setup/vcs.md`
 - `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/telemetry.md`
 
 </setup>
