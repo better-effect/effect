@@ -40,7 +40,7 @@ describe('check for the migration rule rows', () => {
     });
     expect(
       result.findings
-        .filter((finding) => finding.rule === '@better-effect/require-abandon-after')
+        .filter((finding) => finding.rule === '@better-effect/bound-hard-deadlines')
         .map((finding) => [finding.file, finding.line]),
     ).toStrictEqual([
       ['airlocks/lambda.ts', 3],
@@ -67,7 +67,7 @@ describe('check for the migration rule rows', () => {
         "export const task = scope('done');",
       ].join('\n'),
     });
-    expect(rulesIn(result, '@better-effect/require-abandon-after')).toStrictEqual([]);
+    expect(rulesIn(result, '@better-effect/bound-hard-deadlines')).toStrictEqual([]);
   });
 
   it('[CG-03] [regression] a core scope in source states its exit behaviour', async () => {
