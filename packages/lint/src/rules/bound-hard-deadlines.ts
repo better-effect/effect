@@ -31,7 +31,7 @@ function keyName(property: NodeRecord): string | undefined {
   return typeof name === 'string' ? name : undefined;
 }
 
-export interface RequireAbandonAfterOptions {
+export interface BoundHardDeadlinesOptions {
   readonly edgeFiles: readonly string[];
   readonly suggestMs: number;
 }
@@ -44,14 +44,14 @@ export const DEFAULT_EDGE_FILES: readonly string[] = Object.freeze([
 
 export const DEFAULT_SUGGEST_MS = 5000;
 
-export const DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS: RequireAbandonAfterOptions = Object.freeze({
+export const DEFAULT_BOUND_HARD_DEADLINES_OPTIONS: BoundHardDeadlinesOptions = Object.freeze({
   edgeFiles: DEFAULT_EDGE_FILES,
   suggestMs: DEFAULT_SUGGEST_MS,
 });
 
-export const requireAbandonAfterRule: YagniRule = Object.freeze(
+export const boundHardDeadlinesRule: YagniRule = Object.freeze(
   defineYagniRule({
-    name: 'require-abandon-after',
+    name: 'bound-hard-deadlines',
     meta: {
       type: 'problem',
       hasSuggestions: true,
@@ -68,9 +68,9 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
       docs: {
         description: 'Require a bounded wait on every scope opened at a hard-deadline edge.',
       },
-      messages: messagesOf('require-abandon-after'),
+      messages: messagesOf('bound-hard-deadlines'),
     },
-    defaultOptions: [DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS],
+    defaultOptions: [DEFAULT_BOUND_HARD_DEADLINES_OPTIONS],
     createOnce: (context) => {
       const core = createCoreImports(context);
       let edge = false;
@@ -117,8 +117,8 @@ export const requireAbandonAfterRule: YagniRule = Object.freeze(
 
       return {
         before(): void {
-          const [options] = readOptions<readonly [RequireAbandonAfterOptions]>(context, [
-            DEFAULT_REQUIRE_ABANDON_AFTER_OPTIONS,
+          const [options] = readOptions<readonly [BoundHardDeadlinesOptions]>(context, [
+            DEFAULT_BOUND_HARD_DEADLINES_OPTIONS,
           ]);
           suggestMs = options.suggestMs;
           edge = isEdgePath(projectRelativePath(context.filename, context.cwd), options.edgeFiles);
