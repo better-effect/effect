@@ -291,6 +291,16 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
     ],
   },
+  'no-hand-rolled-retry': {
+    handRolledRetry: [
+      'A loop that runs a call again after it fails is a retry written by hand, so it has no limit on wait, no filter and no abort',
+      'Use `retry(op, { times: 3, retryOnError })` from `@better-effect/schedule`',
+    ],
+    handRolledSleep: [
+      'A wait written by hand (`Atomics.wait`, a busy loop on the clock or `new Promise` around `setTimeout`) blocks the thread or ignores the abort signal',
+      'Use `await sleep(250)` from the op context: `async ({ sleep }) => { await sleep(250); }`',
+    ],
+  },
   'no-mixed-breakers': {
     mixedBreakers: [
       'This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules',

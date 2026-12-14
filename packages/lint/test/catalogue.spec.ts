@@ -75,6 +75,27 @@ describe('catalogue rows', () => {
     });
   });
 
+  it('[TS-26][regression] the no-hand-rolled-retry row holds the fields and the two message pairs', () => {
+    const row = rowOf('no-hand-rolled-retry');
+    expect(row).toMatchObject({
+      id: 'no-hand-rolled-retry',
+      severity: 'warn',
+      needs: 'syntax',
+      fix: 'none',
+      engine: 'L1',
+      docRow: 'issue #3119',
+      status: 'built',
+    });
+    expect(row?.messages['handRolledRetry']).toStrictEqual({
+      what: 'A loop that runs a call again after it fails is a retry written by hand, so it has no limit on wait, no filter and no abort',
+      fix: 'Use `retry(op, { times: 3, retryOnError })` from `@better-effect/schedule`',
+    });
+    expect(row?.messages['handRolledSleep']).toStrictEqual({
+      what: 'A wait written by hand (`Atomics.wait`, a busy loop on the clock or `new Promise` around `setTimeout`) blocks the thread or ignores the abort signal',
+      fix: 'Use `await sleep(250)` from the op context: `async ({ sleep }) => { await sleep(250); }`',
+    });
+  });
+
   it('[catalogue] has a row for each of the 54 plan ids, the router rules and the flagged rules', () => {
     expect(PLAN_IDS).toHaveLength(54);
     for (const id of [...PLAN_IDS, ...ROUTER_IDS, ...H7_IDS]) {
