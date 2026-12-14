@@ -1,8 +1,12 @@
+import { run, unwrap } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 
-export const promiseOfOp: <Value>(target: Op<Value>) => Promise<Value> = notImplemented;
+export async function promiseOfOp<Value>(target: Op<Value>): Promise<Value> {
+  return unwrap(await run(target));
+}
 
-export const promisedOp: <Args extends readonly unknown[], Value>(
+export function promisedOp<Args extends readonly unknown[], Value>(
   build: (...args: Args) => Op<Value>,
-) => (...args: Args) => Promise<Value> = notImplemented;
+): (...args: Args) => Promise<Value> {
+  return async (...args) => promiseOfOp(build(...args));
+}
