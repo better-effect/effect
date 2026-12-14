@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { beforeAll, describe, expect, it } from '@rstest/core';
+import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { parseJson } from '../../scripts/airlocks/script-io.ts';
 import { runLintHost } from '../../scripts/lint-host-run.ts';
 
@@ -10,6 +11,7 @@ const FIXTURES = 'tools/lint-fixtures/cycles';
 const CYCLE_CODE = 'import(no-cycle)';
 const CYCLE_RULE = 'import/no-cycle';
 const HOST_TIMEOUT_MS = 60_000;
+const LINT_SOURCES = 'packages/lint/src';
 
 interface Finding {
   readonly file: string;
@@ -102,5 +104,49 @@ describe('import cycles', () => {
     expect(
       recordsOf(config['overrides']).filter((block) => Object.hasOwn(rulesOf(block), CYCLE_RULE)),
     ).toEqual([]);
+  });
+});
+
+describe('type-only import cycles in @better-effect/lint', () => {
+  let configDir = '';
+  let findings: readonly Finding[] = [];
+
+  const cycleFiles = (prefix: string): readonly string[] =>
+    findings
+      .filter(({ code, file }) => code === CYCLE_CODE && file.startsWith(prefix))
+      .map(({ file }) => file);
+
+  beforeAll(async () => {
+    configDir = mkdtempSync(path.join(tmpdir(), 'type-cycles-'));
+    const configPath = path.join(configDir, 'oxlintrc.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        plugins: ['import'],
+        rules: { [CYCLE_RULE]: ['error', { ignoreTypes: false }] },
+      }),
+    );
+    const run = runLintHost({
+      bin: path.join(repoRoot, 'node_modules/.bin/oxlint'),
+      args: ['-c', configPath, '-f', 'json', LINT_SOURCES, FIXTURES],
+      cwd: repoRoot,
+      label: 'oxlint type-only import cycles',
+    });
+    findings = findingsOf(await parsedRecord(run.stdout, 'oxlint output'));
+  }, HOST_TIMEOUT_MS);
+
+  afterAll(() => {
+    rmSync(configDir, { recursive: true, force: true });
+  });
+
+  it('[IC-06] no module of packages/lint/src is in a cycle, type imports included', () => {
+    expect(cycleFiles(`${LINT_SOURCES}/`)).toEqual([]);
+  });
+
+  it('[IC-07] [regression] the same run reports two modules that import only types from each other', () => {
+    expect(cycleFiles(`${FIXTURES}/types-`).toSorted()).toEqual([
+      `${FIXTURES}/types-a.ts`,
+      `${FIXTURES}/types-b.ts`,
+    ]);
   });
 });

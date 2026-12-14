@@ -61,7 +61,7 @@ export async function generateCatalogue(options: GenerateOptions): Promise<strin
   }
   const rows = rowNames.length === 0 ? '...LEGACY_ROWS' : `...LEGACY_ROWS, ${rowNames.join(', ')}`;
   const lines = [
-    `import type { CatalogueRow } from '../catalogue.ts';`,
+    `import type { CatalogueRow } from './row-types.ts';`,
     `import { ALL_ROWS as LEGACY_ROWS } from './rows.ts';`,
     `import { deepFreeze } from './internal-settings.ts';`,
     ...imports,

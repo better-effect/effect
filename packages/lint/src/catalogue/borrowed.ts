@@ -1,4 +1,4 @@
-import type { InternalSetting, LintHost } from '../catalogue.ts';
+import type { BorrowedRow, InternalSetting, LintHost } from './row-types.ts';
 import {
   CHANGED_SOURCES,
   CODE,
@@ -26,18 +26,6 @@ import {
   rootOff,
   testOff,
 } from './internal-settings.ts';
-
-export type PresetSource =
-  | 'typescript-eslint/strict-type-checked'
-  | 'typescript-eslint/eslint-recommended';
-
-export interface BorrowedRow {
-  readonly id: string;
-  readonly host: readonly LintHost[];
-  readonly internal: readonly InternalSetting[];
-  readonly ids?: Readonly<Partial<Record<LintHost, string>>>;
-  readonly enabledBy?: PresetSource;
-}
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);

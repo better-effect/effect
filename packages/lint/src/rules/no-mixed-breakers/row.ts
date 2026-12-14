@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../../catalogue.ts';
+import type { CatalogueRow } from '../../catalogue/row-types.ts';
 import { defineRow } from '../../internal/define-row.ts';
 import { MIXED_SOURCES_ROW } from '../../kit/mixed-sources-row.ts';
 

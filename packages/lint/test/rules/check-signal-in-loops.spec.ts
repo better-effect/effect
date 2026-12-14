@@ -6,7 +6,7 @@ import { acceptsOptions } from '../support/options.ts';
 import { rules } from '../../src/rules/index.ts';
 import { presets } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
-import type { PresetName } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue/row-types.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 
 const RULE_ID = 'check-signal-in-loops';

@@ -1,4 +1,4 @@
-import type { MappingEntry } from '../mapping.ts';
+import type { MappingEntry } from './entry-types.ts';
 import { build } from './seed-build.ts';
 import { SEED_EFFECT_ENTRIES } from './seed-effect-entries.ts';
 import { SEED_MODULE_ENTRIES } from './seed-module-entries.ts';

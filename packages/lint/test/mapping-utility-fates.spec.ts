@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { messagesOf } from '../src/catalogue.ts';
 import { fateOf } from '../src/mapping.ts';
-import type { ModuleFate } from '../src/mapping.ts';
+import type { ModuleFate } from '../src/mapping/entry-types.ts';
 import { migrateImportsRule } from '../src/rules/migrate-imports.ts';
 import { moduleFate } from '../src/rules/migrate-imports/support.ts';
 import { runRuleCases } from './harness.ts';

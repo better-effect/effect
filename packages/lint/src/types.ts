@@ -1,4 +1,4 @@
-import type { RuleFix, RuleNeeds } from './catalogue.ts';
+import type { RuleFix, RuleNeeds } from './catalogue/row-types.ts';
 import type { RuleLevel } from './presets.ts';
 
 export type { RuleNeeds };

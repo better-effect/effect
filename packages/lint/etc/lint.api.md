@@ -198,12 +198,12 @@ export interface FlatConfigEntry {
 export const GENERATED_NAMES: readonly GeneratedName[];
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
+export type GeneratedModuleID = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts';
 
 // @public (undocumented)
 export interface GeneratedName {
     // (undocumented)
-    readonly module: GeneratedModuleId;
+    readonly module: GeneratedModuleID;
     // (undocumented)
     readonly name: string;
     // (undocumented)
@@ -211,7 +211,7 @@ export interface GeneratedName {
 }
 
 // @public (undocumented)
-export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 
 // @public (undocumented)
 export type GuideAnchor = 'workflow' | 'hosts' | 'imports' | 'tagged-errors' | 'generators' | 'combinators' | 'flip' | 'pipe' | 'recover' | 'promise-interop' | 'error-handling' | 'compensation-settle' | 'time' | 'concurrency' | 'timeout' | 'retry' | 'retry-on-value' | 'cache-memo' | 'services-wire' | 'runtime-lazy' | 'running' | 'resources' | 'logging' | 'pr55-worked-example' | 'offline-install' | 'not-yet-covered' | `rule-${string}`;
@@ -260,7 +260,7 @@ export interface MappingEntry {
     // (undocumented)
     readonly fix: FixKind;
     // (undocumented)
-    readonly group: GroupId;
+    readonly group: GroupID;
     // (undocumented)
     readonly introduces: readonly string[];
     // (undocumented)
@@ -278,7 +278,7 @@ export interface MappingEntry {
     // (undocumented)
     readonly replacement: string;
     // (undocumented)
-    readonly rule: RuleId;
+    readonly rule: RuleID;
     // (undocumented)
     readonly semantics: readonly string[];
     // (undocumented)
@@ -293,7 +293,7 @@ export interface MappingEntry {
 export const MESSAGE_KEY_WINS: ReadonlySet<string>;
 
 // @public (undocumented)
-export const MESSAGE_KEYS: Readonly<Record<`${RuleId}/${string}`, string>>;
+export const MESSAGE_KEYS: Readonly<Record<`${RuleID}/${string}`, string>>;
 
 // @public (undocumented)
 export type NodeRecord = Readonly<Record<string, unknown>>;
@@ -333,7 +333,7 @@ export interface RuleHints {
 }
 
 // @public (undocumented)
-export type RuleId = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
+export type RuleID = 'migrate-imports' | 'migrate-pipe' | 'migrate-tagged-error' | 'migrate-gen' | 'migrate-promise-interop' | 'migrate-combinators' | 'migrate-error-handling' | 'migrate-time' | 'migrate-concurrency' | 'migrate-schedule' | 'migrate-cache' | 'migrate-services' | 'migrate-run' | 'migrate-resources' | 'migrate-logging' | 'migrate-schema';
 
 // @public (undocumented)
 export type RuleLevel = 'error' | 'warn' | 'off';

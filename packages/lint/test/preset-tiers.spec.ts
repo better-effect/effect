@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue/row-types.ts';
 import { plan } from '../src/catalogue/rows/factory.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import {

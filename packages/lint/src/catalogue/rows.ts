@@ -1,4 +1,4 @@
-import type { CatalogueRow } from '../catalogue.ts';
+import type { CatalogueRow } from './row-types.ts';
 import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,

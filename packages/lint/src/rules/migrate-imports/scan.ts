@@ -3,7 +3,7 @@ import { asNode, asRecord, isHostNode, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
 import { BARE_IMPORT_MODULES, fateOf, lookup } from '../../mapping.ts';
-import type { GuideAnchor, MappingEntry } from '../../mapping.ts';
+import type { GuideAnchor, MappingEntry } from '../../mapping/entry-types.ts';
 import {
   GENERATED_BY_NAME,
   knownFor,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { rowOf } from '../../src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../../src/catalogue.ts';
+import type { CatalogueRow, PresetName } from '../../src/catalogue/row-types.ts';
 import { isRecord } from '../../src/kit/ast.ts';
 import { PLUGIN_PREFIX } from '../../src/presets.ts';
 
