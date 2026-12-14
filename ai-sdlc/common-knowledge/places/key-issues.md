@@ -3,8 +3,7 @@
 - The question queue: the open issue with the label <fact>tracker.labels:question-queue</fact>.
 - The polish issue: the open issue with the label <fact>tracker.labels:kind-process-polish</fact>.
 - The sweep log: the one open issue with the label <fact>tracker.labels:sweep-log</fact>.
-- The dogfood epic: #855.
-- The master lint epic: #872.
-- The parity epic: #974.
-- The lint and types epic: #1747.
-- Parked: #674 and #799.
+- The dogfood epic: the open issue with the labels <fact>tracker.labels:epic</fact> and `epic:dogfood`.
+- The lint epic: the open issues with the labels <fact>tracker.labels:epic</fact> and `epic:lint`. The first of them is the master. The others hold the children beyond the limit of 100 sub-issues.
+- The parity epic: the open issue with the labels <fact>tracker.labels:epic</fact> and `epic:parity`.
+- The lint and types epic: the open issue with the labels <fact>tracker.labels:epic</fact> and `epic:strict-types`.

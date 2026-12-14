@@ -17,6 +17,7 @@
 - `priority-p2`: `priority:P2`. A new issue gets it.
 - `priority-p3`: `priority:P3`.
 - `epic`: `epic`.
+- `epic-name`: `epic:<name>`. It names one standing epic: `dogfood`, `lint`, `parity` or `strict-types`. An epic that outgrows the limit of 100 sub-issues continues in a second issue with the same label.
 - `kind-decision`: `kind:decision`.
 - `kind-tracking`: `kind:tracking`.
 - `kind-process-polish`: `kind:process-polish`.
