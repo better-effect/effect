@@ -38,6 +38,7 @@ const REAL_PATTERNS: readonly string[] = [
   '**/__snapshots__/**',
   KIT_SOURCE,
   '.oxlintrc.json',
+  'packages/lint/src/catalogue/generated.ts',
   REPORT,
   '/tools/tsconfig.lib.json',
   '/packages/*/tsconfig.lib.json',

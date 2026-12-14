@@ -27,6 +27,8 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-instant-network-retry',
   'no-leaked-secret',
   'no-manual-release',
+  'no-mixed-breakers',
+  'no-mixed-rate-limiters',
   'no-nested-run',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
@@ -43,18 +45,21 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-name-class-mismatch',
   'no-throw-in-op',
   'no-throwing-parse',
+  'no-traced-single-op',
   'no-unannotated-factory',
   'no-unbounded-repeat',
   'no-underscore-tag',
+  'no-wildcard-module-syntax',
   'no-unfiltered-retry',
   'no-undeclared-use',
   'no-unmapped-failure',
   'no-unused-deps',
   'no-use-in-stream-callback',
-  'require-abandon-after',
+  'bound-hard-deadlines',
   'require-using',
   'no-duplicate-error-name',
   'unwrap-at-edges',
+  'transient-flag',
 ];
 
 export const RECOMMENDED_WARN: readonly string[] = [
@@ -72,6 +77,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
   'no-signal-swallow',
   'no-suspicious-duration',
   'no-throwing-parse',
+  'no-traced-single-op',
   'no-unbounded-repeat',
   'no-unfiltered-retry',
   'no-unused-deps',
@@ -79,6 +85,7 @@ export const RECOMMENDED_WARN: readonly string[] = [
 ];
 
 export const STRICT_EXTRA: readonly string[] = [
+  'explicit-return-type',
   'no-dynamic-span-name',
   'no-leaky-failure-body',
   'no-tag-on-data',
@@ -128,6 +135,13 @@ export const TYPES_ROWS: readonly string[] = [
   'no-undeclared-use',
   'no-unmapped-failure',
   'no-untyped-failure',
+];
+
+export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
+  'no-orphan-promise',
+  'no-retry-if',
+  'no-undeclared-use',
+  'no-unmapped-failure',
 ];
 
 export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];

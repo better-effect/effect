@@ -1,0 +1,45 @@
+# Setup: version control
+
+- Version control is Git.
+- The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
+
+<actions>
+
+- `fetch`: `git fetch origin`
+- `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
+- `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
+- `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
+- `merge-base`: `git merge-base origin/main HEAD`
+- `merge-main`: `git merge origin/main`
+- `main-clone-root`: `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` It prints the root of the main clone, also from inside a linked worktree.
+- `add-worktree`: `git worktree add .worktrees/<name> <branch>`
+- `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
+- `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
+- `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
+- `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.
+- `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
+- `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
+- `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
+- `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
+- `push-detached`: `git push origin HEAD:issue-<n>`
+- `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
+- `remove-worktree`: `git worktree remove <path>`
+- `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
+- `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
+- `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to a folder of your own worktree. The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
+- `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
+- `read-attribute`: `git check-attr linguist-generated -- <path>`
+- `diff-without-whitespace`: `git diff -w`
+- `diff-moved`: `git diff --color-moved`
+- `fetch-clean-room-reference`: `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9`
+- `stash`: `git stash` Forbidden.
+- `reset`: `git reset` Forbidden, also with a path. To take one file out of the index, use `unstage`.
+- `unstage`: `git restore --staged -- <path>` It changes only the index entry of the path. The file keeps its changes.
+- `apply-throwaway-green`: `git diff <RED-SHA> <GREEN head> -- . ':!<frozen test paths>' | git apply -3` It applies the GREEN change to the work tree without a commit. `-3` stages the clean hunks and leaves conflict marks in the rest.
+- `discard-uncommitted`: `git reset --hard HEAD` It drops every uncommitted change of the worktree. Run it only in your own worktree, after the measure.
+- `amend`: `git commit --amend` Forbidden.
+- `stage-all`: `git add -A` Forbidden.
+- `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.
+
+</actions>

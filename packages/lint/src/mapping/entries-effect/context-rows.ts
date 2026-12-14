@@ -253,13 +253,6 @@ export const CONTEXT_ROWS: readonly EffectRow[] = Object.freeze([
     line: 2625,
   }),
   Object.freeze({
-    member: 'uninterruptible',
-    type: false,
-    core: false,
-    replacement: 'N-C08-02: `await use(shield(commit))` in `@better-effect/core`',
-    line: 2626,
-  }),
-  Object.freeze({
     member: 'uninterruptibleMask',
     type: false,
     core: false,

@@ -6,7 +6,7 @@ export const DEFAULT_BASE = 'origin/main';
 export const EXIT_FINDINGS = 1;
 export const EXIT_SETUP = 2;
 export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:packages\/(?:tools\/)?[^/]+\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
+  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/)?[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const GIT_VARIABLE_PREFIX = 'GIT_';

@@ -1,0 +1,38 @@
+# Answer review findings
+
+<when>
+
+- A verdict on your work has findings.
+
+</when>
+
+<do>
+
+- Read the issue's comments and the PR's review threads; a finding may be attached to either one.
+- Fix each finding. Reply on its thread with the commit sha. Resolve the thread.
+- Or answer the finding once with a 5W1H counter-proposal. Post it where the finding is: a reply on its PR review thread, or an issue comment that links the verdict when the finding is in the verdict comment. Leave the thread open for the next reviewer. The hand-off follows also with no new commit: its marker names the unchanged head.
+- A "failed check" marker with no verdict after it: the failed check is the one finding. There is no review thread to answer. List the failed checks with <action>tracker:list-pr-checks</action>, read the log of each with <action>tracker:read-failed-log</action>, fix the cause, and run the same gate locally before the push.
+- A failed check that passes in your local preflight: follow `ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`.
+
+</do>
+
+<do-not>
+
+- Do not leave a finding without an answer.
+
+</do-not>
+
+<then>
+
+- Next: the hand-off of your state.
+- Go back to your task.
+
+</then>
+
+<knowledge>
+
+- `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
+- `ai-sdlc/common-knowledge/pipeline/5w1h.md`
+- `ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`
+
+</knowledge>

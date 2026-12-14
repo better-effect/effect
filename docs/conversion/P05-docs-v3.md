@@ -3299,7 +3299,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 | `Effect.withLogSpan` | package | `traced('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
 | `Logger.make` | not-needed | `const log: Log = { info: (m, f) => console.log(JSON.stringify({ level: 'info', m, ...f })) }` | Nothing to construct |
 | `Logger.defaultLogger` | not-needed | `console` (nothing logs unless your code does) | No default logger; nothing logs unless the app does |
-| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { retryFailedBuild: false })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ retryFailedBuild: false }` (RT-04) |
+| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
 | `Effect.provide` | core | `provide(sub, { db })` | Narrows `R` (G2 5.2) |
 | `Effect.scoped` | core | `await use(scope(async (group) => { await using conn = await open(); … }, { onExit: 'abort' }))` | LIFO disposal on success, failure and abort (CC-05) |
 | `Cause.die` | platform | `throw new Error(message, { cause })` | Defects stay native throws (DL-27) |
@@ -4309,7 +4309,7 @@ Target: better-effect page "Running ops" (`@better-effect/core`), section "There
 | `Logger.replace / remove` | standard | different logger in deps |  |
 | `Effect.Tag` | not-needed | `deps.x` |  |
 | `Effect.fork` | core | `const child = group.spawn(op)` inside `scope(async s => …, { onExit: 'abort' })` | v4 name: forkChild; children abort with the scope |
-| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { retryFailedBuild: false })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ retryFailedBuild: false }` (RT-04) |
+| `ManagedRuntime.make` | package | `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: ({ config }: { config: Config }) => openDb(config.url) }, { onBuildFailure: 'keep' })` | Built on first call, kept while warm, not retried after a failed build because the migrated `wire` sets `{ onBuildFailure: 'keep' }` (RT-04) |
 | `Effect.runSync` | not-needed | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `Effect.runPromise` | core | `const r = await run(op, deps)` | Never rejects: `r.kind` is `ok`, `failure`, `defect` or `aborted` (DL-27) |
 | `Effect.runFork` | core | `const controller = new AbortController(); const done = run(op, deps, { signal: controller.signal })` | The promise is the handle; detached lifetime: Q-C08-04 |
