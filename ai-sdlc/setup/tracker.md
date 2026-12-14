@@ -23,7 +23,8 @@
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
-- `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -F sub_issue_id="$(gh api repos/$R/issues/<new issue number> --jq .id)"` The value is the REST id of the new issue, not its number. It must go with `-F`: GitHub refuses a `-f` value with HTTP 422 "not of type integer".
+- `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -F sub_issue_id="$(gh api repos/$R/issues/<new issue number> --jq .id)"` The value is the REST id of the new issue, not its number. It must go with `-F`: GitHub refuses a `-f` value with HTTP 422 "not of type integer". Run it once. When its output is unclear, for example after an error of a `--jq` filter, read the link with <action>tracker:list-sub-issues</action> before you run it again. HTTP 422 "duplicate sub-issues" means that the link exists already: the work is done (#773, 14 Dec).
+- `list-sub-issues`: `gh api --paginate repos/$R/issues/<epic>/sub_issues --jq '.[].number'` It prints the number of each sub-issue of the epic.
 - `edit-issue-body`: `gh issue edit <n> -R $R --body-file <file>`
 - `mark-pr-ready`: `gh pr ready <pr> -R $R` It turns a draft PR into a PR that is ready for review.
 - `edit-pr-body`: `gh pr edit <pr> -R $R --body-file <file>` Read the body first with `gh pr view <pr> -R $R --json body -q .body > <file>`. `gh pr edit` takes no `--jq`.
