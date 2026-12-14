@@ -733,6 +733,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
   - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
 
+## no-hand-rolled-cache
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)
+  - Fix: move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op
+
 ## no-handle-in-op-body
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
