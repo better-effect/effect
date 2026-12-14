@@ -64,3 +64,4 @@
 - `team-idle`: `TEAM IDLE <UTC>: <n> questions waiting`.
 - `morning-report`: `MORNING REPORT`.
 - `goal-done`: `DOGFOOD + LINT COMPLETE`.
+- `quorum`: `QUORUM <short|reachable> asker=<vendor> picked=<vendors or none> roster=<vendors> missing=<n>`.

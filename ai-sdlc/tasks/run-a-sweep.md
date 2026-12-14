@@ -25,7 +25,8 @@
 21. `ai-sdlc/responsibilities/work/handle-a-refused-write.md`
 22. `ai-sdlc/responsibilities/waiting-on-a-person/rebuild-the-question-queue.md`
 23. `ai-sdlc/responsibilities/any-stage/read-facts-back-before-you-report.md`
-24. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
-25. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
+24. `ai-sdlc/responsibilities/decide/check-the-quorum-of-a-decision.md`
+25. `ai-sdlc/responsibilities/sessions/write-the-sweep-note.md`
+26. In each file, do the work only when its "When" section is true. Otherwise go to the next file.
 
 </steps>
