@@ -12,4 +12,5 @@
 - A marker is a comment whose first line starts with the marker text. A plan round that stands in a comment with another first line is no marker: do not count it. A plan run on #2632 found rounds 2 and 3 in such comments and had to guess (14 Dec).
 - Count the markers, not the round numbers in them. Earlier markers can hold wrong numbers. When a marker of the same kind already holds your number, use the highest round of that kind plus one.
 - The round in a "plan ready", "tests ready" or <fact>tracker.markers:implementation-ready</fact> marker does not change this count.
+- The round of a `DISPUTE` marker is the count of the earlier `DISPUTE` markers on the item, plus one. It is not the round of a RED READY or of a verdict. The round of a `DISPUTE ACCEPTED` or a `DISPUTE REJECTED` marker is the round of the `DISPUTE` marker that it answers. The RED READY after an accepted dispute counts as the markers above say. Runs on #773 and #1158 used round 1 and round 4 for disputes of the same kind (14 Dec).
 - The count of the markers and the count of the verdicts are two counts. They can differ. Each marker or verdict uses its own count.
