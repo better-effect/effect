@@ -1,8 +1,7 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { GENERIC_ERROR_DEBT, KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
-  GENERIC_ERROR_REASON,
   THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -967,7 +966,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-generic-error',
-      internal: [rootOff(GENERIC_ERROR_DEBT, GENERIC_ERROR_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #39',
       goal: 'A created error carries a name to recover by (G1, DL-122)',
       severity: 'error',
@@ -1735,7 +1733,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       needs: 'types',
       fix: 'none',
       engine: 'L2',
-      letter: 'R',
+      letter: 'T',
       kind: 'borrowed',
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
@@ -1752,7 +1750,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       needs: 'types',
       fix: 'none',
       engine: 'L2',
-      letter: 'R',
+      letter: 'T',
       kind: 'borrowed',
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',
@@ -1880,7 +1878,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax',
       fix: 'none',
-      letter: 'R',
+      letter: 'RS',
       kind: 'borrowed',
       status: 'built',
       docRow: 'lint-and-tooling-plan §4.1',

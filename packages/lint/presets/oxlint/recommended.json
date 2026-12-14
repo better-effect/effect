@@ -58,6 +58,8 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/no-mixed-breakers": "error",
+    "@better-effect/no-mixed-rate-limiters": "error",
     "no-empty": [
       "error",
       {
@@ -68,6 +70,7 @@
     "no-new-func": "error",
     "no-unsafe-finally": "error",
     "no-async-promise-executor": "error",
+    "typescript/no-namespace": "warn",
     "typescript/consistent-type-imports": [
       "error",
       {

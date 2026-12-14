@@ -55,6 +55,8 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
   | 'no-manual-release'
+  | 'no-mixed-breakers'
+  | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
@@ -188,8 +190,10 @@ export interface BetterEffectLintPlugin {
   readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
-    readonly all: readonly BetterEffectConfigEntry[];
+    readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
     readonly strict: readonly BetterEffectConfigEntry[];
+    readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
     readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+    readonly adopt: readonly BetterEffectConfigEntry[];
   };
 }

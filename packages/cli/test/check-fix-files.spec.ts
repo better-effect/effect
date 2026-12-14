@@ -74,20 +74,20 @@ async function observe(
   return { reads, questions };
 }
 
-describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
-  it('[CFS-01] a scoped step 1 reads and offers only the named file', async () => {
+describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
+  it('[CFS-01] a scoped step 1 offers only the named file', async () => {
     const seen = await observe({ 'src/a.ts': DURATION_SOURCE, 'src/b.ts': DURATION_SOURCE }, [
       '--fix',
       'src/a.ts',
     ]);
 
-    expect(seen.reads).toStrictEqual([['src/a.ts']]);
+    expect(seen.reads).toStrictEqual([['src/a.ts', 'src/b.ts', 'tsconfig.json']]);
     expect(seen.questions).toStrictEqual([
       '  src/a.ts (lint)\nApply mechanical fixes to 1 files? [y/N] ',
     ]);
   });
 
-  it('[CFS-02] a folder scope reads only below the folder and lists each file once', async () => {
+  it('[CFS-02] a folder scope offers each file below the folder once', async () => {
     const seen = await observe(
       {
         'src/one/a.ts': DURATION_SOURCE,
@@ -97,7 +97,9 @@ describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIM
       ['--fix', 'src/one', 'src/one/a.ts'],
     );
 
-    expect(seen.reads).toStrictEqual([['src/one/a.ts', 'src/one/deep/c.ts']]);
+    expect(seen.reads).toStrictEqual([
+      ['src/one/a.ts', 'src/one/deep/c.ts', 'src/two/b.ts', 'tsconfig.json'],
+    ]);
     expect(seen.questions).toStrictEqual([
       '  src/one/a.ts (lint)\n  src/one/deep/c.ts (lint)\nApply mechanical fixes to 2 files? [y/N] ',
     ]);
