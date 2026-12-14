@@ -48,7 +48,7 @@ const REMOVED_IMPORTS = lines(
 const NAMESPACE_CALL = lines(
   "import * as core from '@better-effect/core';",
   'export const keep = core.run;',
-  'export const old = (task: Parameters<typeof core.run>[0]) => core.runOrThrow(task);',
+  'export const old = (task: Parameters<typeof core.run>[0]): unknown => core.runOrThrow(task);',
 );
 
 const REMOVED_PACKAGES = lines(
