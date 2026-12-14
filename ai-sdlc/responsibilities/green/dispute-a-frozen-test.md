@@ -4,7 +4,7 @@
 
 - You believe that a frozen test is wrong.
 - A frozen test contradicts a decision or a check that is already on main (a `DL-<n>` entry, a merged rule or gate). That is a dispute, not a plan gap: the frozen file must change.
-- A merge of main made a frozen file stale, such as a fixture that main changed too. A hand-resolved conflict in a frozen path needs a RED re-baseline.
+- A merge of main made a frozen file stale, such as a fixture that main changed too, or an export that a frozen test imports and that main removed or renamed (#337, 14 Dec). A hand-resolved conflict in a frozen path needs a RED re-baseline.
 
 </when>
 
