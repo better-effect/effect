@@ -345,7 +345,7 @@ Twelve exports to say "service.name is a string".
 
 Upstream purpose: A service with three functions (traces, metrics, logs) that turn an OTLP payload object into an HTTP request body, with two implementations: JSON (`application/json`, with care for non-finite numbers and byte values) and protobuf (`application/x-protobuf`, using a built-in encoder).
 
-Module disposition: standard → the OTLP exporter package you import: `@opentelemetry/exporter-*-otlp-http` (JSON) or `@opentelemetry/exporter-*-otlp-proto` (protobuf); serializers from `@opentelemetry/otlp-transformer` for custom transports
+Module disposition: standard → `@opentelemetry/exporter-trace-otlp-http` (JSON over HTTP); serializers from `@opentelemetry/otlp-transformer` for custom transports
 
 Package fate: see package summary (`observability/index`)
 
@@ -499,7 +499,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 | `OtlpMetrics` | namespace-re-export | `standard` | `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })` | See `observability/OtlpMetrics` |
 | `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`, or the Collector's own OTLP receiver | See `observability/OtlpProxy` |
 | `OtlpResource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })` | See `observability/OtlpResource` |
-| `OtlpSerialization` | namespace-re-export | `standard` | The import path picks the encoding: `@opentelemetry/exporter-trace-otlp-http` (JSON) or `-proto` (protobuf) | See `observability/OtlpSerialization` |
+| `OtlpSerialization` | namespace-re-export | `standard` | `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP) | For protobuf use `@opentelemetry/exporter-trace-otlp-proto`; see [OtlpSerialization](OtlpSerialization.md) |
 | `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)` | See `observability/OtlpTracer` |
 | `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client` | See `observability/PrometheusMetrics` |
 
@@ -512,7 +512,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 - `observability.OtlpLogger` → `new BatchLogRecordProcessor(new OTLPLogExporter({ url }))`; emit with `logs.getLogger('billing').emit({ severityNumber, body })`
 - `observability.OtlpMetrics` → `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })`
 - `observability.OtlpResource` → `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })`
-- `observability.OtlpSerialization` → The import path picks the encoding: `@opentelemetry/exporter-trace-otlp-http` (JSON) or `-proto` (protobuf)
+- `observability.OtlpSerialization` → `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)
 - `observability.OtlpTracer` → `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`
 - `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client`
 
