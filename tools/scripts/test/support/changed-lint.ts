@@ -61,12 +61,8 @@ export const NOT_ENFORCED =
   'changed-lint: not enforced until packages/kernel is on the base (DL-224)';
 
 export const KERNEL: Readonly<Record<string, string>> = {
-  'packages/kernel/package.json': `${JSON.stringify({
-    exports: {
-      '.': { '@better-effect/source': './src/index.ts' },
-      './internal': { '@better-effect/source': './src/internal/index.ts' },
-    },
-  })}\n`,
+  'packages/kernel/package.json':
+    '{"exports":{".":"./src/index.ts","./internal":"./src/internal/index.ts"}}\n',
 };
 
 export const NO_KERNEL: Readonly<Record<string, string>> = {};
