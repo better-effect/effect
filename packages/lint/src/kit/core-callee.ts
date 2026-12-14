@@ -14,6 +14,7 @@ import {
   opBodyAt,
 } from './core-ops.ts';
 import type { CoreNames, OpContextAccess } from './core-ops.ts';
+import { visibleVariable } from './node-guards.ts';
 
 export type CoreCallee = (callee: unknown) => string | undefined;
 
@@ -48,16 +49,6 @@ function importedExport(
   const variable = visibleVariable(scopeOf(sourceCode, node), name);
   if (variable === undefined || !isImport(variable)) return undefined;
   return names.get(name);
-}
-
-export function visibleVariable(scope: Scope | null, name: string): ScopeVariable | undefined {
-  let current = scope;
-  while (current !== null) {
-    const variable = current.set.get(name);
-    if (variable !== undefined) return variable;
-    current = current.upper;
-  }
-  return undefined;
 }
 
 export function coreCalleeOf(sourceCode: SourceCode): CoreCallee {
@@ -126,37 +117,12 @@ export function isImportedOpBody(
   return isOpBody(fn, names) && isCoreBuilder(sourceCode, fn, names);
 }
 
-function initializedWithAirlock(
-  sourceCode: SourceCode,
-  callee: NodeRecord,
-  names: CoreNames,
-): boolean {
-  const variable = visibleVariable(scopeOf(sourceCode, callee), String(callee['name']));
-  const declarator = variable === undefined ? undefined : firstDefinition(variable);
-  if (declarator?.type !== 'Variable' || !isRecord(declarator.node)) return false;
-  const init = declarator.node['init'];
-  if (!isRecord(init) || init['type'] !== 'CallExpression') return false;
-  const root = init['callee'];
-  return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
-}
-
-function resolvesToAirlock(sourceCode: SourceCode, callee: NodeRecord, names: CoreNames): boolean {
-  if (callee['type'] === 'CallExpression') {
-    const root = callee['callee'];
-    return isRecord(root) && importedExport(sourceCode, root, names) === 'airlock';
-  }
-  return callee['type'] === 'Identifier' && initializedWithAirlock(sourceCode, callee, names);
-}
-
 export function isImportedAirlockCallback(
   sourceCode: SourceCode,
   fn: NodeRecord,
   names: CoreNames,
-  wrappers: ReadonlySet<string>,
 ): boolean {
-  if (!isAirlockCallback(fn, names, wrappers)) return false;
-  const callee = parentOf(fn)?.['callee'];
-  return isRecord(callee) && resolvesToAirlock(sourceCode, callee, names);
+  return isAirlockCallback(sourceCode, fn, names);
 }
 
 function isOwnParameter(
