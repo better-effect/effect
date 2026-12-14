@@ -17,7 +17,7 @@
 - Read the markers once more just before you delete the old claim. When a claim marker is newer than the expired one, the claim ref is that agent's: stop.
 - Delete the old claim. Create your own claim.
 - Post your <fact>tracker.markers:claim</fact> marker. Assign the issue.
-- A live process of the old run in its worktree does not stop the takeover: the lease decides. Do not touch that worktree and do not stop its process. Make your own worktree with the suffix `-2` (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`), and name the old worktree and its process in your trace note (#3135).
+- A live process of the old run in its worktree does not stop the takeover: the lease decides. Do not touch that worktree and do not stop its process. Make your own worktree with the suffix `-2` (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`), and name the old worktree and its process in your trace note (#3135). The same holds when no process works there and the old worktree is clean, also when its branch holds commits of the old run that are not on the remote: those commits are not yours. Make your worktree on the remote branch as `ai-sdlc/common-knowledge/worktree.md` says, and name the old branch and its commits in your trace note (#1538).
 - Two runs can take over the same claim within seconds, and both can post a claim marker. The newest claim marker holds the item. At your first beat, read the claim markers again. When the claim marker of another worker is newer than yours, stop: post no <fact>tracker.markers:released</fact> marker, delete no ref, and push nothing (#318, 13 Dec).
 
 </do>
