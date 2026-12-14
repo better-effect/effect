@@ -10,7 +10,7 @@
 <do>
 
 - Run the tests of the project. Each new case must fail because of a stub. When the branch holds GREEN commits of an earlier round, run them as `test-a-project.md` says for that case. Cases that pass at the branch head because GREEN code is there are no stop: the run on the earlier tests commit is the proof, and the hand-off posts RED READY.
-- Check that the type check, the lint and the format check pass.
+- Check that the type check, the lint and the format check pass. The lint is the lint of each affected project, as the pre-push hook runs it. The commit hook lints only the staged files, and a stub can make an untouched file of the project fail: #3165 found 6 errors in 4 untouched files (14 Dec).
 - Run the test-scope check. Keep its result for the PR body.
 - These checks belong to this step, also when the plan names no command for them. The knowledge files below give the commands. Do not go on to the hand-off until each one ran and passed. A RED READY without them leaves the work to red review, which returns it.
 - Mark a case that passes already as a regression case.
