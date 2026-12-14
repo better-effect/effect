@@ -29,6 +29,7 @@
 - `push-detached`: `git push origin HEAD:issue-<n>`
 - `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
+- `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
 - `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand (#352, 13 Dec).
