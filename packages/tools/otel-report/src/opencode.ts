@@ -38,7 +38,7 @@ function messageEvents(row: UnknownRecord): readonly SessionEvent[] {
     ];
   }
   const completed = amount(row, 'completed');
-  if (completed === 0) return [];
+  if (completed === 0) return [{ ...baseEvent('opencode', session, created), kind: 'prompt' }];
   const firstToken = amount(row, 'first_token');
   return [
     {
