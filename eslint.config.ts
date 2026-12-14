@@ -6,6 +6,7 @@ import node from 'eslint-plugin-n';
 import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
+import { localEslintPlugin } from './tools/lint-local/eslint-plugin.ts';
 import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
 
 const COMMONJS_GLOBALS = {
@@ -37,7 +38,7 @@ export default defineConfig([
   },
   {
     files: ['**/*.ts'],
-    plugins: { import: importX, node, promise, unicorn },
+    plugins: { import: importX, local: localEslintPlugin, node, promise, unicorn },
   },
   { files: ['**/*.ts'], languageOptions: { globals: COMMONJS_GLOBALS } },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
