@@ -1,6 +1,6 @@
 # Claiming work
 
-- All agents can share one account of the tracker. So an assignee and a comment are not locks.
+- All agents can share one account of the tracker. So an assignee and a comment are not locks. When you give way to another claim, do not remove the assignee: on a shared account it is also the assignee of the other claim. A run removed it on #864 and had to add it back (14 Dec).
 - Your agent id is the id that your brief names, as it is written there. Use it in each marker. Do not add a prefix and do not take one from your memory notes.
 - The lock is the claim. <action>tracker:create-claim</action> refuses a claim that exists. Then another agent has the item: pick another one.
 - A refused claim with no live claim marker behind it: another agent is between its ref and its marker, or the ref is an orphan. You cannot tell which. Take the next line of the pick list. Do not delete that ref.
