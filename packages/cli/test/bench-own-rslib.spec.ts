@@ -61,7 +61,7 @@ describe('bench bundling with the CLI rslib', () => {
     );
     expect(error?.code).toBe('build/failed');
     expect(error?.exitCode).toBe(7);
-    expect(error?.message).toContain('boom');
+    expect(error?.message).toBe('the build exited with code 1: boom');
   });
 
   it("[T-1282] the CLI's rslib script exists", async () => {

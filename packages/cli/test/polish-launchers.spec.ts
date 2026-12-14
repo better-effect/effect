@@ -155,9 +155,7 @@ describe('polish launchers', () => {
     const error = await rejection(
       launcherFor('codex', w.ports).fix({ batch: 'B', repo: REPO, round: 1 }),
     );
-    expect(error.message).toContain('codex');
-    expect(error.message).toContain('2');
-    expect(error.message).toContain('no credit');
+    expect(error.message).toBe('codex exited with code 2: no credit');
   });
 
   it('[@DL-31] a missing program makes the round fail instead of crashing the loop', async () => {
