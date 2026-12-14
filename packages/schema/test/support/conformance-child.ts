@@ -21,10 +21,28 @@ const WRONG_USER = { name: 1, age: 'x' };
 const SECRET = 'hunter2';
 const ADOPTED = 'adopted';
 
-const LOADERS: Record<Family, () => Promise<{ readonly schemas: FamilySchemas }>> = {
+const LOADERS: Record<
+  Exclude<Family, 'valibot'>,
+  () => Promise<{ readonly schemas: FamilySchemas }>
+> = {
   zod: async () => import('../airlocks/conformance-zod.ts'),
   'zod-mini': async () => import('../airlocks/conformance-zod-mini.ts'),
 };
+
+const FAMILY_MEMBERS = [
+  'jitless',
+  'user',
+  'refinedUser',
+  'numberFromString',
+  'password',
+  'refinedString',
+  'anything',
+  'objectSet',
+  'optionalValue',
+  'isoDate',
+  'datedObject',
+  'throwingCodec',
+] as const;
 
 type Field = 'value' | 'errorName' | 'issuePaths';
 type Checks = Readonly<Record<string, boolean>>;
@@ -359,28 +377,60 @@ async function codegenState(): Promise<ChildReport['codegen']> {
 }
 
 function familyOf(argument: string | undefined): ChildFamily {
-  if (argument === 'zod' || argument === 'zod-mini' || argument === 'codegen-fixture') {
+  if (
+    argument === 'zod' ||
+    argument === 'zod-mini' ||
+    argument === 'valibot' ||
+    argument === 'codegen-fixture'
+  ) {
     return argument;
   }
   return unreachable(`unknown family: ${String(argument)}`);
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isFamilySchemas(value: unknown): value is FamilySchemas {
+  return isRecord(value) && FAMILY_MEMBERS.every((member) => typeof value[member] === 'function');
+}
+
+function fixtureSchemas(fixture: unknown): FamilySchemas {
+  ok(
+    isRecord(fixture) && isFamilySchemas(fixture['schemas']),
+    'the valibot fixture exports no complete schemas',
+  );
+  return fixture['schemas'];
+}
+
+async function exactOptionalCase(schemas: FamilySchemas): Promise<CaseSummary> {
+  const result = await run(decode(schemas.optionalValue())({ value: undefined }), {});
+  return summary('V01', result, ['errorName', 'issuePaths']);
+}
+
 async function report(args: readonly string[]): Promise<ChildReport> {
   const [first, option, file] = args;
   const family = familyOf(first);
+  let fixture: unknown;
   if (option !== undefined) {
     if (option !== '--setup' || file === undefined)
       return unreachable(`unknown argument: ${option}`);
-    await import(pathToFileURL(file).href);
+    fixture = await import(pathToFileURL(file).href);
   }
   const codegen = await codegenState();
   if (family === 'codegen-fixture') {
     return { codegen, jitless: false, summaries: [await userCase(codegenFixture)] };
   }
-  const { schemas } = await LOADERS[family]();
+  if (family === 'valibot' && fixture === undefined) {
+    return unreachable('the valibot family needs --setup <fixture>');
+  }
+  const schemas =
+    family === 'valibot' ? fixtureSchemas(fixture) : (await LOADERS[family]()).schemas;
   const jitless = schemas.jitless();
   const summaries: CaseSummary[] = [];
   for (const runCase of CASES) summaries.push(await runCase(schemas));
+  if (family === 'valibot') summaries.push(await exactOptionalCase(schemas));
   return { codegen, jitless, summaries };
 }
 
