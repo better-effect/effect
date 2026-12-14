@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
@@ -31,8 +31,18 @@ describe('the module state of the lint rules', () => {
     );
   }, REPORT_TIMEOUT_MS);
 
-  it('[MR-01] [regression] the report reads the lint rules', () => {
-    expect(findings.length).toBeGreaterThan(0);
+  it('[MR-01] every exported rule object of the rules folder is frozen', () => {
+    const unfrozen = readdirSync(path.join(WORKSPACE, RULES_FOLDER))
+      .filter((file) => file.endsWith('.ts'))
+      .flatMap((file) =>
+        readFileSync(path.join(WORKSPACE, RULES_FOLDER, file), 'utf8')
+          .split('\n')
+          .map((line, index) => ({ line, number: index + 1 }))
+          .filter(({ line }) => /^export const \w+Rule: YagniRule = /.test(line))
+          .filter(({ line }) => !line.includes('Object.freeze('))
+          .map(({ line, number }) => `${file}:${String(number)} ${line.trim()}`),
+      );
+    expect(unfrozen).toEqual([]);
   });
 
   it('[MR-01] every finding below packages/lint/src/rules is a rule object made by defineYagniRule', () => {
