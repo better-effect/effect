@@ -168,15 +168,9 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     severity: 'error',
     needs: 'types',
     fix: 'none',
-    engine: 'L1+L3',
-    status: 'backlog',
-    presets: [
-      'recommended',
-      'strict',
-      'migrate-from-effect',
-      'recommended-type-checked',
-      'strict-type-checked',
-    ],
+    engine: 'L3',
+    status: 'built',
+    presets: [],
   },
   'no-unused-deps': {
     severity: 'warn',
@@ -238,4 +232,5 @@ export const RENAMES: readonly (readonly [string, string])[] = [
   ['no-signal-swallow', 'no-swallowed-abort'],
   ['no-empty', 'no-empty-catch'],
   ['bound-hard-deadlines', 'require-abandon-after'],
+  ['check-signal-in-loops', 'loop-checks-signal'],
 ];

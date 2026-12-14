@@ -12,6 +12,8 @@ import {
   sys,
 } from 'typescript';
 import type { Node, Program, SourceFile, Symbol, Type, TypeChecker } from 'typescript';
+import { findConflictingDepNames } from '@better-effect/lint/internal';
+import type { DepDeclaration } from '@better-effect/lint/internal';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, ProjectInfo } from '../types.ts';
 
@@ -39,10 +41,6 @@ function toRelative(cwd: string, absolute: string): string {
 
 function isResolved(type: Type): boolean {
   return (type.flags & (TypeFlags.Any | TypeFlags.Unknown)) === 0;
-}
-
-function same(checker: TypeChecker, a: Type, b: Type): boolean {
-  return checker.isTypeAssignableTo(a, b) && checker.isTypeAssignableTo(b, a);
 }
 
 function declaredDep(
@@ -115,24 +113,6 @@ async function packageDirOf(
   return result;
 }
 
-function conflictFinding(name: string, places: readonly Declared[]): CheckFinding | undefined {
-  const sorted = [...places].toSorted((a, b) => {
-    if (a.file === b.file) return a.line - b.line;
-    return a.file < b.file ? -1 : 1;
-  });
-  const first = sorted[0];
-  if (first === undefined) return undefined;
-  const where = sorted.map((p) => `\`${p.text}\` at ${p.file}:${String(p.line)}`).join(', ');
-  return {
-    rule: DEP_NAMES_RULE,
-    file: first.file,
-    line: first.line,
-    message: `The dep \`${name}\` is declared with different types in one package: ${where}. One wire map cannot serve all of them; give the deps different names, or declare the same type in every op.`,
-  };
-}
-
-type DeclaredTable = Map<string, Map<string, Declared[]>>;
-
 function isProjectSource(program: Program, source: SourceFile): boolean {
   if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) return false;
   return !source.fileName.split('/').includes('node_modules');
@@ -143,19 +123,17 @@ interface CollectContext {
   readonly checker: TypeChecker;
   readonly project: ProjectInfo;
   readonly ports: Ports;
-  readonly packages: DeclaredTable;
+  readonly found: DepDeclaration[];
   readonly dirCache: Map<string, string>;
 }
 
 async function collectDeclared(root: Node, context: CollectContext): Promise<void> {
-  const { program, checker, project, ports, packages, dirCache } = context;
+  const { program, checker, project, ports, found, dirCache } = context;
   const visit = async (node: Node): Promise<void> => {
     if (isOpBuilder(node)) {
       for (const [name, declared] of declaredDeps(program, checker, node, project.cwd)) {
-        const pkg = await packageDirOf(project.cwd, declared.file, ports, dirCache);
-        const table = packages.get(pkg) ?? new Map<string, Declared[]>();
-        table.set(name, [...(table.get(name) ?? []), declared]);
-        packages.set(pkg, table);
+        const packageDir = await packageDirOf(project.cwd, declared.file, ports, dirCache);
+        found.push({ ...declared, name, packageDir });
       }
     }
     const children: Node[] = [];
@@ -165,19 +143,6 @@ async function collectDeclared(root: Node, context: CollectContext): Promise<voi
     for (const child of children) await visit(child);
   };
   await visit(root);
-}
-
-function conflictsOf(checker: TypeChecker, packages: DeclaredTable): readonly CheckFinding[] {
-  const findings: CheckFinding[] = [];
-  for (const table of packages.values()) {
-    for (const [name, places] of table) {
-      const [head, ...rest] = places;
-      if (head === undefined || rest.every((p) => same(checker, head.type, p.type))) continue;
-      const finding = conflictFinding(name, places);
-      if (finding !== undefined) findings.push(finding);
-    }
-  }
-  return findings;
 }
 
 export async function checkDepNames(
@@ -190,17 +155,22 @@ export async function checkDepNames(
   const parsed = parseJsonConfigFileContent(config.config ?? {}, sys, project.cwd);
   const program = createProgram({ rootNames: parsed.fileNames, options: parsed.options });
   const checker = program.getTypeChecker();
-  const packages: DeclaredTable = new Map();
+  const found: DepDeclaration[] = [];
   const context: CollectContext = {
     program,
     checker,
     project,
     ports,
-    packages,
+    found,
     dirCache: new Map<string, string>(),
   };
   for (const source of program.getSourceFiles()) {
     if (isProjectSource(program, source)) await collectDeclared(source, context);
   }
-  return conflictsOf(checker, packages);
+  return findConflictingDepNames(checker, found).map((conflict) => ({
+    rule: DEP_NAMES_RULE,
+    file: conflict.file,
+    line: conflict.line,
+    message: conflict.message,
+  }));
 }
