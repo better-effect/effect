@@ -1,36 +1,52 @@
 import { Buffer, isUtf8 } from 'node:buffer';
 import path from 'node:path';
-import { ok } from '@better-effect/core';
-import type { SyncResult } from '@better-effect/core';
-import { hasDirectoryEntry, listDirectory, readJsonFileSync } from './airlocks/script-io.ts';
-import { SOURCE_CONDITION } from './pack-offline.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import { ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import {
+  entryKind,
+  listEntries,
+  mapIoError,
+  parseJson,
+  readText,
+  ToolIoError,
+} from '@better-effect/tools-io';
 import { privateDependencyFindings } from './package-check-private.ts';
 import type { WorkspacePackage } from './package-check-private.ts';
-import { isRecord } from '@better-effect/kernel/guards';
 
-export const DEV_MAP_CONDITIONS: readonly string[] = [
+export const SOURCE_CONDITION = '@better-effect/source';
+
+export const DEV_MAP_CONDITIONS: readonly string[] = Object.freeze([
   SOURCE_CONDITION,
   'development',
   'types',
   'import',
   'default',
-];
+]);
 
-export const PUBLISH_MAP_CONDITIONS: readonly string[] = [
+export const PUBLISH_MAP_CONDITIONS: readonly string[] = Object.freeze([
   'development',
   'types',
   'import',
   'default',
-];
+]);
 
-export const DEVELOPMENT_BRANCH_CONDITIONS: readonly string[] = ['types', 'import', 'default'];
+export const DEVELOPMENT_BRANCH_CONDITIONS: readonly string[] = Object.freeze([
+  'types',
+  'import',
+  'default',
+]);
 
-export const INVALID_TARGET_SEGMENTS: readonly string[] = ['', '.', '..', 'node_modules'];
+export const INVALID_TARGET_SEGMENTS: readonly string[] = Object.freeze([
+  '',
+  '.',
+  '..',
+  'node_modules',
+]);
 
-const ENCODED_SEPARATOR = /%2f|%5c/i;
+const ENCODED_SEPARATOR: Readonly<RegExp> = Object.freeze(/%2f|%5c/i);
 
-const PERCENT_RUNS = /((?:%[\da-f]{2})+)/i;
+const PERCENT_RUNS: Readonly<RegExp> = Object.freeze(/((?:%[\da-f]{2})+)/i);
 
 const SUBPATH_MISSING = 'is missing: exports has this subpath';
 const SUBPATH_UNKNOWN = 'has no entry in exports';
@@ -294,7 +310,7 @@ export function checkManifest(manifest: unknown, packageName: string): readonly 
   ];
 }
 
-type Checked<A> = SyncResult<A, ScriptIoError>;
+type Checked<A> = SyncResult<A, ToolIoError>;
 
 function allOk<A>(results: readonly Checked<A>[]): Checked<readonly A[]> {
   const broken = results.find((result) => result.kind !== 'ok');
@@ -303,15 +319,16 @@ function allOk<A>(results: readonly Checked<A>[]): Checked<readonly A[]> {
 }
 
 function manifestSlot(root: string, folder: string): Checked<readonly string[]> {
-  const found = hasDirectoryEntry(path.join(root, folder, 'package.json'));
+  const found = entryKind(path.join(root, folder, 'package.json'));
   if (found.kind !== 'ok') return found;
-  return ok(found.value ? [folder] : []);
+  return ok(found.value === 'missing' ? [] : [folder]);
 }
 
 function manifestFolders(root: string): Checked<readonly string[]> {
-  const listed = listDirectory(root);
+  const listed = listEntries(root);
   if (listed.kind !== 'ok') return listed;
-  const looked = listed.value.toSorted().map((folder) => manifestSlot(root, folder));
+  const names = listed.value.map((entry) => entry.name).toSorted();
+  const looked = names.map((folder) => manifestSlot(root, folder));
   const slots = allOk(looked);
   return slots.kind === 'ok' ? ok(slots.value.flat()) : slots;
 }
@@ -336,9 +353,17 @@ function folderResult(folder: string, manifest: unknown): FolderCheck {
   };
 }
 
+function readManifest(file: string): Checked<unknown> {
+  const text = mapIoError(
+    readText(file),
+    ({ code, message }) =>
+      new ToolIoError({ message: `${file} cannot be read: ${code ?? message}`, code }),
+  );
+  return text.kind === 'ok' ? parseJson(text.value, `${file} is not valid JSON`) : text;
+}
+
 function checkFolder(root: string, folder: string): Checked<FolderCheck> {
-  const file = path.join(root, folder, 'package.json');
-  const manifest = readJsonFileSync(file, file);
+  const manifest = readManifest(path.join(root, folder, 'package.json'));
   return manifest.kind === 'ok' ? ok(folderResult(folder, manifest.value)) : manifest;
 }
 

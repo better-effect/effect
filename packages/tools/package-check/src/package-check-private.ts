@@ -1,11 +1,11 @@
 import type { PackageFinding } from './package-check.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
-export const PRIVATE_DEPENDENCY_FIELDS = [
+export const PRIVATE_DEPENDENCY_FIELDS = Object.freeze([
   'dependencies',
   'peerDependencies',
   'optionalDependencies',
-] as const;
+] as const);
 
 export interface WorkspacePackage {
   readonly name: string;
