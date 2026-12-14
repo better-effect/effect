@@ -19,7 +19,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [core](core.md) | `@better-effect/core` `.` | compared | 72 | 11 | 0 | 27 |
 | [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 | 0 |
 | [core-types](core-types.md) | `@better-effect/core` `.` | part of core | 23 | 4 | 0 | 0 |
-| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 0 | 41 |
+| [lint](lint.md) | `@better-effect/lint` `.` | compared | 12 | 1 | 0 | 47 |
 | [otel](otel.md) |  | no package yet | 0 | 7 | 0 | 0 |
 | [recipe-ai](recipe-ai.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 40 | 0 |
 | [recipe-ai.mcp](recipe-ai.mcp.md) |  | no package yet (recipe draft, DL-05) | 0 | 0 | 14 | 0 |
@@ -38,7 +38,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 0 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 0 | 1 |
-| **total** | | | 128 | 196 | 171 | 81 |
+| **total** | | | 128 | 196 | 171 | 87 |
 
 Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
