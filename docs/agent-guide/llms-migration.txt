@@ -14,8 +14,8 @@ Exit codes:
 7 internal error of the tool
 
 Rules of the migrate-from-effect preset:
+- bound-hard-deadlines
 - consistent-type-imports
-- explicit-return-type
 - explicit-scope-exit
 - forward-signal
 - loop-checks-signal
@@ -90,7 +90,6 @@ Rules of the migrate-from-effect preset:
 - no-wildcard-module-syntax
 - no-zod-classic-in-mini
 - race-semantics
-- require-abandon-after
 - require-using
 - transient-flag
 - unwrap-at-edges

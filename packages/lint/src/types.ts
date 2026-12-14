@@ -93,7 +93,7 @@ export type RuleName =
   | 'no-use-in-stream-callback'
   | 'prefer-zod-mini'
   | 'race-semantics'
-  | 'require-abandon-after'
+  | 'bound-hard-deadlines'
   | 'require-using'
   | 'see-link-resolves'
   | 'suggest-extract'
