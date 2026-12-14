@@ -399,7 +399,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 59 shared plugin rules, none with different levels, seven strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 59 shared plugin rules, none with different levels, eight strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -423,6 +423,7 @@ describe('check: presets by Effect in scope', () => {
       'race-semantics',
     ]);
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
+      'explicit-return-type',
       'no-dynamic-span-name',
       'no-leaky-failure-body',
       'no-tag-on-data',
@@ -431,7 +432,7 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(68);
+    expect(asRuns(both)).toHaveLength(69);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
