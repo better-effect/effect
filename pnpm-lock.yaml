@@ -562,6 +562,12 @@ importers:
         specifier: workspace:*
         version: link:../pick
 
+  packages/tools/entry:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':
