@@ -12,8 +12,10 @@
 - Read the row with <action>telemetry:workers</action> and `--issue <n>`. It gives the worktree, the files and the next step.
 - `UNPUSHED`, and the row has a worker: push the commits to the branch `issue-<n>`: run <action>vcs:push-detached</action> inside that worktree. Do it only when the newest claim marker of the issue names that worker, and the row holds `DIED`, `HUNG-TOOL` or `HUNG-MODEL`, or the last event of its session is older than <fact>limits:silence</fact>.
 - `UNCOMMITTED`: commit nothing. Post one comment on the issue with the path of the worktree and the list of the files. The worker that takes the claim over continues in that worktree.
-- A row with no worker: change nothing in its worktree. Name the issue, the worktree and the verdict in the watch note, once for each worktree.
+- A row with no worker: change nothing in its worktree.
+- `UNPUSHED` that does not meet the conditions above: push nothing.
 - Log each push and each comment in the watch note.
+- Name each other row that holds a verdict in the watch note once: the slot or `-`, the issue, the worktree and each verdict. This covers `GIT-BROKEN`, `CLAIM-WITHOUT-WORKER`, `QUEUED-BEHIND-FAILED-RUN`, `FAILED-AT-START`, an `UNPUSHED` that you did not push, and each verdict that a newer tool adds. The restart step logs `HUNG-TOOL`, `HUNG-MODEL` and `DIED`.
 
 </do>
 
