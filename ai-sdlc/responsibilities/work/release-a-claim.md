@@ -6,6 +6,7 @@
 - You handed the item to the next stage with its ready marker (`PLAN READY`, `RED READY`, `GREEN READY`) or a verdict. The reason is `handoff`.
 - The next step of the item waits on an answer of a person or on a merge, and you posted no ready marker or verdict. The reason is `waiting`.
 - You posted a `DISPUTE` marker and moved the item back to red. The reason is `handoff`: the RED author has the next step.
+- You posted a `MERGE WITHDRAWN` marker and moved the item back to code review or to green. The reason is `handoff`: that stage has the next step (#839, 14 Dec).
 - After the claim, you found that you may not work the item (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`), and you posted no marker. The reason is `stopped`: the next step is free for another worker.
 - A cause outside the item stops its next step: an open issue, or a tool that does not run. The reason is `blocked`.
 - You moved the item back to plan after a plan gap, also a plan gap that another worker posted. The reason is `handoff`: the planner has the next step. Move the stage label to plan before the release. A release with `waiting` and no label move left an issue in red with a plan gap as its newest marker (#882, 13 Dec).
