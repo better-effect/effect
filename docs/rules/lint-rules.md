@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 117 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 118 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -290,6 +290,29 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
+
+## migrate-option
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- Effect Option has a representation as an optional value or a tagged union
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- This Option constructor has a direct representation
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+- This Option test has a direct representation
+  - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
+- This Option match has a direct conditional form
+  - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
+- This Option fallback has a direct value form
+  - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option use has a shape without a safe automatic rewrite
+  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+- The type does not establish which Option representation is safe
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- Option truthiness also treats present falsy values as absent
+  - Fix: Compare a plain value with `undefined` and a tagged union with `kind === 'some'`; see `#rule-migrate-option`
+- Type information is needed to choose an Option representation
+  - Fix: Run type-aware linting for `migrate-option` before applying this rewrite; see `#rule-migrate-option`
 
 ## migrate-pipe
 
