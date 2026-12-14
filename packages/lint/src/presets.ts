@@ -111,6 +111,7 @@ export const BORROWED_TYPESCRIPT_FILES: readonly string[] = Object.freeze(['**/*
 
 const USER_TYPESCRIPT_RULE_IDS: readonly string[] = Object.freeze([
   '@typescript-eslint/consistent-type-imports',
+  '@typescript-eslint/no-namespace',
 ]);
 
 const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
@@ -276,9 +277,20 @@ export const plugin: YagniPlugin = Object.freeze({
   borrowed,
 });
 
+function borrowedLevel(
+  name: PresetName,
+  rule: BorrowedRule,
+  row: CatalogueRow,
+  levelFromRow: boolean,
+): RuleLevel {
+  if (levelFromRow) return levelIn(name, row);
+  return name === 'adopt' ? 'warn' : rule.level;
+}
+
 function switchedOn(
   name: PresetName,
   candidates: readonly BorrowedRule[],
+  levelFromRow = false,
 ): Readonly<Record<string, RuleEntry>> {
   const out: Record<string, RuleEntry> = {};
   for (const rule of candidates) {
@@ -290,7 +302,7 @@ function switchedOn(
     const enabled =
       row.presets.includes(name) || (name === 'adopt' && row.presets.includes('strict'));
     if (!enabled) continue;
-    const level: RuleLevel = name === 'adopt' ? 'warn' : rule.level;
+    const level = borrowedLevel(name, rule, row, levelFromRow);
     out[rule.id] =
       rule.options.length === 0
         ? level
@@ -308,7 +320,7 @@ function coreBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>
 
 function typescriptBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
   const chosen = borrowed.recommended.filter((rule) => USER_TYPESCRIPT_RULE_IDS.includes(rule.id));
-  return switchedOn(name, chosen);
+  return switchedOn(name, chosen, true);
 }
 
 function typedBorrowedRules(name: PresetName): Readonly<Record<string, RuleEntry>> {
