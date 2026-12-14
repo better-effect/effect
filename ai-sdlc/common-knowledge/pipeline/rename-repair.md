@@ -14,4 +14,6 @@ A pure rename changes a name and no behaviour, for example `messageId` to `messa
 7. The `frozen-tests` gate accepts the commit only when its `Rename-only` trailers explain every changed token in the frozen files (#2262).
 8. The `pr-size` gate does not count the added lines of a commit whose `Rename-only` trailers explain every changed token (the same proof as step 7), so a large rename is not counted ([#2426](https://github.com/better-effect/effect/issues/2426)). A commit that fails the proof counts every added line, and the gate output names the first extra token.
 
+A rename of a lint rule id is not a rename repair: the catalogue row gets `renamedFrom`, the presets and the config change, and the vocabulary gets a row. Plan it through RED and GREEN, as #3150 did (14 Dec).
+
 A rename that also changes behaviour is not a rename repair. Split it: the rename repair first, then the behaviour change through RED and GREEN.

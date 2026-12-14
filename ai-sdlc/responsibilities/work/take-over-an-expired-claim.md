@@ -17,6 +17,7 @@
 - Read the markers once more just before you delete the old claim. When a claim marker is newer than the expired one, the claim ref is that agent's: stop.
 - Delete the old claim. Create your own claim.
 - Post your <fact>tracker.markers:claim</fact> marker. Assign the issue.
+- Two runs can take over the same claim within seconds, and both can post a claim marker. The newest claim marker holds the item. At your first beat, read the claim markers again. When the claim marker of another worker is newer than yours, stop: post no <fact>tracker.markers:released</fact> marker, delete no ref, and push nothing (#318, 13 Dec).
 
 </do>
 
