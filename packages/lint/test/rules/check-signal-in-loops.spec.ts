@@ -1,14 +1,25 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { ValidCase } from '../harness.ts';
 import { acceptsOptions } from '../support/options.ts';
-import { loopChecksSignalRule } from '../../src/rules/loop-checks-signal.ts';
+import { rules } from '../../src/rules/index.ts';
+import { presets } from '../../src/presets.ts';
+import { rowOf } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const RULE_ID = 'check-signal-in-loops';
+const registered: YagniRule | undefined = rules[RULE_ID];
+if (registered === undefined) {
+  panic(new Error(`${RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const valid: ValidCase[] = [
   {
-    name: '[loop-checks-signal] valid: loops that await, read the signal or yield',
+    name: '[check-signal-in-loops] valid: loops that await, read the signal or yield',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(i: number): number;',
@@ -38,7 +49,7 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[loop-checks-signal] valid: loops outside an op body and inside nested functions of one',
+    name: '[check-signal-in-loops] valid: loops outside an op body and inside nested functions of one',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(i: number): number;',
@@ -63,7 +74,7 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[loop-checks-signal] valid: `for...of` and `for...in` are not checked by default',
+    name: '[check-signal-in-loops] valid: `for...of` and `for...in` are not checked by default',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(x: number): number;',
@@ -82,7 +93,7 @@ const valid: ValidCase[] = [
     ),
   },
   {
-    name: '[loop-checks-signal] option `includeForOf: true` still accepts `for await` and loops that await',
+    name: '[check-signal-in-loops] option `includeForOf: true` still accepts `for await` and loops that await',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function work(x: number): number;',
@@ -100,7 +111,7 @@ const valid: ValidCase[] = [
     options: [{ includeForOf: true }],
   },
   {
-    name: '[loop-checks-signal] idempotent: the code produced by the suggestion is clean',
+    name: '[check-signal-in-loops] idempotent: the code produced by the suggestion is clean',
     code: lines(
       "import { op } from '@better-effect/core';",
       'declare function tick(): void;',
@@ -114,17 +125,11 @@ const valid: ValidCase[] = [
   },
 ];
 
-runRuleCases(
-  'loop-checks-signal',
-  loopChecksSignalRule,
-  { valid, invalid: [] },
-  { hosts: ['eslint', 'oxlint'] },
-);
+runRuleCases(RULE_ID, registered, { valid, invalid: [] }, { hosts: ['eslint', 'oxlint'] });
 
-describe('loop-checks-signal options', () => {
-  const accepts = (...options: unknown[]): boolean =>
-    acceptsOptions('loop-checks-signal', loopChecksSignalRule, options);
-  it('[loop-checks-signal] invalid options are rejected by the schema', () => {
+describe('check-signal-in-loops options', () => {
+  const accepts = (...options: unknown[]): boolean => acceptsOptions(RULE_ID, registered, options);
+  it('[check-signal-in-loops] invalid options are rejected by the schema', () => {
     expect(accepts({ includeForOf: 'yes' })).toBe(false);
     expect(accepts({ includeForOf: 1 })).toBe(false);
     expect(accepts({ strict: true })).toBe(false);
@@ -133,5 +138,26 @@ describe('loop-checks-signal options', () => {
     expect(accepts({})).toBe(true);
     expect(accepts({ includeForOf: true })).toBe(true);
     expect(accepts({ includeForOf: false })).toBe(true);
+  });
+});
+
+describe('check-signal-in-loops registration', () => {
+  const OLD_ID = 'loop-checks-signal';
+  const warned: readonly PresetName[] = ['recommended', 'adopt'];
+  const errored: readonly PresetName[] = ['strict', 'migrate-from-effect'];
+  it('[Q23] registers check-signal-in-loops only under its new name, at warn in recommended and adopt and at error in strict and migrate-from-effect', () => {
+    expect(registered).toBeDefined();
+    expect(Object.keys(rules)).not.toContain(OLD_ID);
+    for (const name of warned) {
+      expect(presets[name][`@better-effect/${RULE_ID}`]).toBe('warn');
+    }
+    for (const name of errored) {
+      expect(presets[name][`@better-effect/${RULE_ID}`]).toBe('error');
+    }
+    for (const name of [...warned, ...errored]) {
+      expect(presets[name][`@better-effect/${OLD_ID}`]).toBeUndefined();
+    }
+    expect(rowOf(RULE_ID)).toMatchObject({ status: 'built', renamedFrom: OLD_ID });
+    expect(rowOf(OLD_ID)).toBeUndefined();
   });
 });

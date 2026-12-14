@@ -60,7 +60,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'explicit-return-type': true,
   'explicit-scope-exit': true,
   'forward-signal': true,
-  'loop-checks-signal': true,
+  'check-signal-in-loops': true,
   'max-wrapper-depth': true,
   'migrate-cache': true,
   'migrate-combinators': true,
