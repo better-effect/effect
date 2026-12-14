@@ -1,11 +1,20 @@
 export { parseWorktreeList } from './airlocks/git.ts';
 export type { ListedWorktree } from './airlocks/git.ts';
 export { parseProcessList } from './airlocks/processes.ts';
-export { slotRunsOf, slotRunsOfRows, timeOf } from './airlocks/runs.ts';
+export {
+  linksOf,
+  linksQuery,
+  runFactsOf,
+  slotRunsOf,
+  slotRunsOfRows,
+  timeOf,
+} from './airlocks/runs.ts';
+export type { RunFacts } from './airlocks/runs.ts';
 export { directoryIn } from './airlocks/session-files.ts';
 export { claimOf } from './airlocks/tracker.ts';
 export {
   DEFAULT_DIAGNOSIS_LIMITS,
+  aliveOf,
   diagnose,
   isAlive,
   isFault,
@@ -15,6 +24,7 @@ export {
   newestClaimOf,
   nameOfWorktree,
   runVerdicts,
+  wrongPlace,
 } from './diagnose.ts';
 export { WorkerReportError } from './errors.ts';
 export type {
@@ -22,17 +32,28 @@ export type {
   DiagnosisLimits,
   Facts,
   HarnessProcess,
+  SessionLink,
   SlotRun,
   SlotRuns,
   Worktree,
 } from './model.ts';
-export { detailOfRow, faultText, isShownRow, selfText, tableOfRows } from './render.ts';
+export { detailOfRow, faultText, isShownRow, runText, selfText, tableOfRows } from './render.ts';
+export {
+  aliveByLink,
+  isEndedEarly,
+  linkOf,
+  loopOf,
+  queueWait,
+  slotByThread,
+  slotVerdicts,
+} from './run-verdicts.ts';
 export {
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
   USAGE,
   main,
+  noData,
   parseOptions,
   run,
   textOfRows,

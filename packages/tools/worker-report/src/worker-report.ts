@@ -10,6 +10,7 @@ import {
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
 import { DEFAULT_REPOSITORY } from '@better-effect/tools-pick';
 import {
+  inspectMainClone,
   inspectWorktree,
   listWorktrees,
   mainClone,
@@ -21,7 +22,7 @@ import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
-import type { Claim, Facts, SlotRuns, Worktree } from './model.ts';
+import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
 
 export const EXIT_PASS = 0;
@@ -110,6 +111,7 @@ function selfCheck(environment: Environment): Outcome {
 interface GitFacts {
   readonly worktrees: readonly Worktree[] | undefined;
   readonly remoteBranches: ReadonlySet<string> | undefined;
+  readonly mainClone: Worktree | undefined;
 }
 
 function inspected(
@@ -133,10 +135,17 @@ function inspected(
 
 function gitFacts(cwd: string, wanted: ReadonlySet<number>): GitFacts {
   const clone = mainClone(cwd);
-  if (clone.kind !== 'ok') return { worktrees: undefined, remoteBranches: undefined };
+  if (clone.kind !== 'ok') {
+    return { worktrees: undefined, remoteBranches: undefined, mainClone: undefined };
+  }
+  const own = inspectMainClone(clone.value);
   const branches = remoteBranches(clone.value);
   const known = branches.kind === 'ok' ? branches.value : undefined;
-  return { worktrees: inspected(clone.value, known, wanted), remoteBranches: known };
+  return {
+    worktrees: inspected(clone.value, known, wanted),
+    remoteBranches: known,
+    mainClone: own.kind === 'ok' ? own.value : undefined,
+  };
 }
 
 interface TrackerFacts {
@@ -169,20 +178,27 @@ function directoriesOf(
   return directories;
 }
 
-function runsOf(
-  options: Options,
-  environment: Environment,
-): { readonly runs: readonly SlotRuns[] | undefined; readonly source: string } {
-  if (options.runs !== undefined) {
-    const read = runsOfFile(options.runs);
-    return { runs: read.kind === 'ok' ? read.value : undefined, source: 'file' };
-  }
+interface RunSource {
+  readonly runs: readonly SlotRuns[] | undefined;
+  readonly links: readonly SessionLink[] | undefined;
+  readonly source: string;
+}
+
+export function noData(reason: string): string {
+  const line = reason.split('\n')[0]?.trim() ?? '';
+  return line === '' ? 'no-data' : `no-data (${line})`;
+}
+
+function runsOf(options: Options, environment: Environment): RunSource {
   const file =
     environment.env[T3_DATA_VARIABLE] ?? join(homedir(), '.t3', 'userdata', 'statev2.sqlite');
-  const read = runsOfDatabase(file);
-  return read.kind === 'ok'
-    ? { runs: read.value, source: 't3-data' }
-    : { runs: undefined, source: 'no-data' };
+  const read =
+    options.runs === undefined ? runsOfDatabase(file, environment.now) : runsOfFile(options.runs);
+  if (read.kind === 'ok') {
+    return { ...read.value, source: options.runs === undefined ? 't3-data' : 'file' };
+  }
+  const reason = read.kind === 'failure' ? read.error.message : '';
+  return { runs: undefined, links: undefined, source: noData(reason) };
 }
 
 function sessionsOf(
@@ -222,6 +238,7 @@ export function gatherFacts(options: Options, environment: Environment): Facts {
     ...tracker,
     runs: runs.runs,
     runsSource: runs.source,
+    links: runs.links,
   };
 }
 
@@ -248,6 +265,7 @@ export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Op
           row,
           facts.worktrees?.find((worktree) => worktree.path === row.worktree),
           facts.now,
+          facts.runs?.find((runs) => runs.slot === row.worker),
         ),
       )
       .join('\n\n');
