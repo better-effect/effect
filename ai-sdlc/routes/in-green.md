@@ -8,13 +8,15 @@ A <fact>tracker.markers:conflict</fact> marker stays in force until a push that 
 
 The work branch holds the whole change of the plan when an earlier GREEN round committed each GREEN file of the plan: compare <action>vcs:files-changed-on-branch</action> with the GREEN files of the plan. A GREEN run on #677 had to read the branch log for it (14 Dec).
 
+A <fact>tracker.markers:merge-withdrawn</fact> marker sends an item from merge back to green. Its reason names the failed merge-ready checks. Route by the reason: a conflict goes to the conflict line, each other reason to the line of review findings. A GREEN run on #3058 found no line for it and took the conflict line by a guess (14 Dec).
+
 <switch>
 
-- When it is "conflict": read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.
+- When it is "conflict", or "merge withdrawn" with a reason that names a conflict: read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.
 - When it is a verdict that approves, and the newest GREEN READY marker is newer than the newest RED READY marker: read `ai-sdlc/responsibilities/green/finish-a-missed-approval.md`.
 - When it is "failed check" for `frozen-tests`, or "not ready" or a verdict that requests changes, and the fix needs a change to a frozen path: read `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
-- When it is "failed check", "not ready", "queue ejected" or "merge check failed": read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
+- When it is "failed check", "not ready", "queue ejected", "merge check failed" or "merge withdrawn": read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - Otherwise: read `ai-sdlc/routes/in-green-by-kind-of-plan.md`.
 
 </switch>
