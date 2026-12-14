@@ -1,10 +1,21 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
 import type { ExpectedReport, ExpectedSuggestion } from '../support/cases.ts';
-import { requireAbandonAfterRule } from '../../src/rules/require-abandon-after.ts';
+import { rules } from '../../src/rules/index.ts';
+import { presets } from '../../src/presets.ts';
+import { rowOf } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const RULE_ID = 'bound-hard-deadlines';
+const registered: YagniRule | undefined = rules[RULE_ID];
+if (registered === undefined) {
+  panic(new Error(`${RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 const suggest = (
@@ -14,7 +25,7 @@ const suggest = (
 
 const valid: ValidCase[] = [
   {
-    name: '[require-abandon-after] exceptional: an options identifier cannot be seen into and is not reported',
+    name: '[bound-hard-deadlines] exceptional: an options identifier cannot be seen into and is not reported',
     code: lines(
       "import { scope } from '@better-effect/core';",
       "import type { ScopeOptions } from '@better-effect/core';",
@@ -25,7 +36,7 @@ const valid: ValidCase[] = [
     filename: 'airlocks/lambda.ts',
   },
   {
-    name: '[require-abandon-after] valid: `abandonAfter` stated, with any value',
+    name: '[bound-hard-deadlines] valid: `abandonAfter` stated, with any value',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -37,7 +48,7 @@ const valid: ValidCase[] = [
     filename: 'airlocks/lambda.ts',
   },
   {
-    name: '[require-abandon-after] valid: any `scope` outside an edge file',
+    name: '[bound-hard-deadlines] valid: any `scope` outside an edge file',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -47,7 +58,7 @@ const valid: ValidCase[] = [
     filename: 'src/service.ts',
   },
   {
-    name: '[require-abandon-after] valid: a file whose name only starts like an edge name',
+    name: '[bound-hard-deadlines] valid: a file whose name only starts like an edge name',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -56,7 +67,7 @@ const valid: ValidCase[] = [
     filename: 'airlocks/lambda-helpers.ts',
   },
   {
-    name: '[require-abandon-after] valid: a `scope` of another library in an edge file',
+    name: '[bound-hard-deadlines] valid: a `scope` of another library in an edge file',
     code: lines(
       "import { scope } from 'some-structured-lib';",
       'declare function body(): Promise<number>;',
@@ -65,7 +76,7 @@ const valid: ValidCase[] = [
     filename: 'airlocks/lambda.ts',
   },
   {
-    name: '[require-abandon-after] valid: with a custom `edgeFiles` the default edges no longer apply',
+    name: '[bound-hard-deadlines] valid: with a custom `edgeFiles` the default edges no longer apply',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -75,7 +86,7 @@ const valid: ValidCase[] = [
     options: [{ edgeFiles: ['src/handler'] }],
   },
   {
-    name: '[require-abandon-after] idempotent: the code produced by the suggestion is clean',
+    name: '[bound-hard-deadlines] idempotent: the code produced by the suggestion is clean',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<void>;',
@@ -87,7 +98,7 @@ const valid: ValidCase[] = [
 
 const invalid: InvalidCase[] = [
   {
-    name: '[require-abandon-after] a `scope` without options in `airlocks/lambda.ts` is reported and offered the bound',
+    name: '[bound-hard-deadlines] a `scope` without options in `airlocks/lambda.ts` is reported and offered the bound',
     code: lines(
       "import { scope } from '@better-effect/core';",
       "import type { Scope } from '@better-effect/core';",
@@ -109,7 +120,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] options that state only `onExit` get `abandonAfter` added last',
+    name: '[bound-hard-deadlines] options that state only `onExit` get `abandonAfter` added last',
     code: lines(
       "import { scope } from '@better-effect/core';",
       "import type { Scope } from '@better-effect/core';",
@@ -131,7 +142,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] a multi-line options literal with a trailing comma gets a new last line',
+    name: '[bound-hard-deadlines] a multi-line options literal with a trailing comma gets a new last line',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -158,7 +169,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] a multi-line options literal without a trailing comma gets a comma and a new last line',
+    name: '[bound-hard-deadlines] a multi-line options literal without a trailing comma gets a comma and a new last line',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -185,7 +196,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] an empty options literal is filled in',
+    name: '[bound-hard-deadlines] an empty options literal is filled in',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -207,7 +218,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] option `suggestMs` sets the suggested bound and its formatting',
+    name: '[bound-hard-deadlines] option `suggestMs` sets the suggested bound and its formatting',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<string>;',
@@ -230,7 +241,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] a trailing comma after the first argument is kept',
+    name: '[bound-hard-deadlines] a trailing comma after the first argument is kept',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -256,7 +267,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] the edge is recognised with another extension, a deeper path, an index file and a namespace import',
+    name: '[bound-hard-deadlines] the edge is recognised with another extension, a deeper path, an index file and a namespace import',
     code: lines(
       "import * as core from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -278,7 +289,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] an index file of an edge directory is an edge',
+    name: '[bound-hard-deadlines] an index file of an edge directory is an edge',
     code: lines(
       "import { scope as nursery } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -300,7 +311,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] exceptional: `scope()` with no argument is reported without suggestion',
+    name: '[bound-hard-deadlines] exceptional: `scope()` with no argument is reported without suggestion',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare const none: never;',
@@ -312,7 +323,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] exceptional: a spread in the options is reported without suggestion',
+    name: '[bound-hard-deadlines] exceptional: a spread in the options is reported without suggestion',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -328,7 +339,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] option `edgeFiles` moves the edge and replaces the default list',
+    name: '[bound-hard-deadlines] option `edgeFiles` moves the edge and replaces the default list',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function body(): Promise<number>;',
@@ -351,7 +362,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[require-abandon-after] same output in all hosts',
+    name: '[bound-hard-deadlines] same output in all hosts',
     code: lines(
       "import { scope } from '@better-effect/core';",
       'declare function run(): Promise<boolean>;',
@@ -374,17 +385,29 @@ const invalid: InvalidCase[] = [
   },
 ];
 
-runRuleCases(
-  'require-abandon-after',
-  requireAbandonAfterRule,
-  { valid, invalid },
-  { hosts: ['eslint', 'oxlint'] },
-);
+describe('bound-hard-deadlines registration', () => {
+  it('[Q23] registers bound-hard-deadlines only under its new name, at error in recommended, strict and migrate-from-effect, and no preset is named typed', () => {
+    expect(registered).toBeDefined();
+    expect(Object.keys(rules)).not.toContain('require-abandon-after');
+    const carriers: readonly PresetName[] = ['recommended', 'strict', 'migrate-from-effect'];
+    for (const name of carriers) {
+      expect(presets[name]['@better-effect/bound-hard-deadlines']).toBe('error');
+      expect(presets[name]['@better-effect/require-abandon-after']).toBeUndefined();
+    }
+    expect(Object.keys(presets)).not.toContain('typed');
+    expect(rowOf('bound-hard-deadlines')).toMatchObject({
+      status: 'built',
+      renamedFrom: 'require-abandon-after',
+    });
+    expect(rowOf('require-abandon-after')).toBeUndefined();
+  });
+});
 
-describe('require-abandon-after options', () => {
-  const accepts = (...options: unknown[]): boolean =>
-    acceptsOptions('require-abandon-after', requireAbandonAfterRule, options);
-  it('[require-abandon-after] invalid options are rejected by the schema', () => {
+runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
+
+describe('bound-hard-deadlines options', () => {
+  const accepts = (...options: unknown[]): boolean => acceptsOptions(RULE_ID, registered, options);
+  it('[bound-hard-deadlines] invalid options are rejected by the schema', () => {
     expect(accepts({ edgeFiles: 'airlocks/lambda' })).toBe(false);
     expect(accepts({ edgeFiles: [1] })).toBe(false);
     expect(accepts({ suggestMs: 0 })).toBe(false);
@@ -393,7 +416,7 @@ describe('require-abandon-after options', () => {
     expect(accepts({ suggestMs: '5000' })).toBe(false);
     expect(accepts({ strict: true })).toBe(false);
   });
-  it('[require-abandon-after] accepts no option, an empty object, an empty edge list and both options', () => {
+  it('[bound-hard-deadlines] accepts no option, an empty object, an empty edge list and both options', () => {
     expect(accepts()).toBe(true);
     expect(accepts({})).toBe(true);
     expect(accepts({ edgeFiles: [] })).toBe(true);
