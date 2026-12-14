@@ -1,6 +1,6 @@
 # Labels
 
-- `backlog`: It has no stage label.
+- `backlog`: It has no stage label, and its history holds no stage marker.
 - `decide`: `stage:decide`. Only a decision issue has it.
 - `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.
 - `plan`: `stage:plan`.
