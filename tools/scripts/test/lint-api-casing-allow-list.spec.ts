@@ -144,7 +144,7 @@ describe('lint:api/casing allow list', () => {
       expect(findings).toHaveLength(1);
       expect(findings[0]).toMatchObject({ rule: 'casing', file: LIST, line: 1 });
       expect(findings[0]?.message).toBe(
-        'casing allow list cannot be read: tools/scripts/lint-api-casing-allow.json cannot be read as JSON',
+        `casing allow list cannot be read: ${LIST} cannot be read as JSON`,
       );
     },
     CHECK_TIMEOUT_MS,

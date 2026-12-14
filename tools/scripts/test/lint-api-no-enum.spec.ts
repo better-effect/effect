@@ -51,10 +51,10 @@ describe('lint:api/no-enum', () => {
         noEnum,
       );
       expect(brief(findings)).toStrictEqual([expected(1, 'Mode'), expected(2, 'Level')]);
-      for (const finding of findings) {
-        expect(finding.message).toContain('string literal union');
-        expect(finding.message).toContain('PC-030');
-      }
+      expect(findings.map((finding) => finding.message)).toStrictEqual([
+        'is the TypeScript enum "Mode": replace it with a string literal union such as "fast" | "slow", and a const object for the names if you need them (PC-030)',
+        'is the TypeScript enum "Level": replace it with a string literal union such as "fast" | "slow", and a const object for the names if you need them (PC-030)',
+      ]);
       const [first] = findings;
       ok(first !== undefined);
       expect(formatFinding(first).startsWith(`${INDEX_FILE}:1: lint:api/no-enum Mode:`)).toBe(true);

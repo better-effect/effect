@@ -127,7 +127,9 @@ describe('lint-api/callback-signal-last', () => {
           demoRoot('export type Twin = (outer: AbortSignal, inner: AbortSignal) => void;'),
         ),
       );
-      expect(finding.message).toContain('"outer"');
+      expect(finding.message).toBe(
+        'passes the AbortSignal "outer" before other parameters: make it the last parameter, or put it in the one context object (PC-102)',
+      );
       expect(finding.message).not.toContain('"inner"');
     },
     CHECK_TIMEOUT_MS,

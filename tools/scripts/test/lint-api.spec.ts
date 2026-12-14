@@ -337,7 +337,9 @@ describe('lint-api', () => {
       expect(result.kind).toBe('failure');
       const error = result.kind === 'failure' ? result.error : undefined;
       expect(error?.name).toBe('ApiCheckError');
-      expect(error?.message).toContain('no published package');
+      expect(error?.message).toBe(
+        'no published package under packages/ has a code export: the API check has nothing to check',
+      );
     },
     CHECK_TIMEOUT_MS,
   );

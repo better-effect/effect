@@ -278,7 +278,9 @@ describe('lint:api/no-date-object', () => {
       expect(finding).toBeDefined();
       expect(finding?.name).toBe('lost');
       expect(finding?.message.startsWith('return type does not resolve: ')).toBe(true);
-      expect(finding?.message).toContain('`Missing`');
+      expect(finding?.message).toBe(
+        'return type does not resolve: `Missing`, the check cannot read it; fix the import or the name so lint:api sees the type',
+      );
       expect(finding?.message).toContain(UNRESOLVED_TYPE_MESSAGE);
     },
     CHECK_TIMEOUT_MS,
