@@ -16,7 +16,7 @@ Prompt text is in the events. This is necessary to find the slot of a session fr
 
 - The collector listens on `127.0.0.1:4317` (gRPC) and `127.0.0.1:4318` (HTTP) only.
 - It writes JSON lines to `~/.better-effect/otel/logs.jsonl`, `metrics.jsonl` and `traces.jsonl`.
-- It rotates each file at 100 MB and keeps files for 7 days.
+- It rotates each file at 100 MB and keeps files for 7 days. Traces keep up to 20 GB (about 10 hours at the current rate); logs and metrics keep up to 2 GB and 1 GB.
 - Nothing leaves the machine. No cloud account is used.
 
 ## Install

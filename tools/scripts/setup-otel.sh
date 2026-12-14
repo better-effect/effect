@@ -278,10 +278,11 @@ exporters:
     path: $BASE/metrics.jsonl
     flush_interval: 5s
     rotation: { max_megabytes: 100, max_days: 7, max_backups: 10 }
+  # Traces are the largest signal (about 2 GB an hour with OpenCode and the T3 server): up to 20 GB.
   file/traces:
     path: $BASE/traces.jsonl
     flush_interval: 1s
-    rotation: { max_megabytes: 100, max_days: 7, max_backups: 20 }
+    rotation: { max_megabytes: 100, max_days: 7, max_backups: 200 }
 service:
   telemetry:
     metrics:
