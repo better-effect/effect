@@ -7,12 +7,12 @@ const RULE_NAME = 'no-hand-rolled-cache';
 
 const META: RuleMeta = Object.freeze({
   type: 'suggestion',
-  schema: [],
-  docs: {
+  schema: Object.freeze([]),
+  docs: Object.freeze({
     description:
       'Report a hand-written time-to-live cache in an op; memo from @better-effect/cache does this.',
-  },
-  messages: {},
+  }),
+  messages: Object.freeze({}),
 });
 
 export const noHandRolledCacheRule: YagniRule = Object.freeze(
