@@ -1,9 +1,9 @@
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import type { SyncResult } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { pathExists } from './airlocks/global-changes-io.ts';
 import { GlobalProbeError } from './errors.ts';
 import { globalChanges, packageEntries } from './global-changes.ts';
@@ -20,58 +20,67 @@ const CLOSING = 'built-globals: importing a built entry must change no global (G
 const shownPath = (cwd: string, url: string): string =>
   path.relative(cwd, fileURLToPath(url)).split(path.sep).join('/');
 
-function missingEntries(
+const missingEntries = (
   entries: readonly string[],
-): SyncResult<readonly string[], GlobalProbeError> {
-  const missing: string[] = [];
-  for (const url of entries) {
-    const exists = pathExists(fileURLToPath(url));
-    if (exists.kind !== 'ok') return exists;
-    if (!exists.value) missing.push(url);
-  }
-  return ok(missing);
-}
+): Op<SyncResult<readonly string[], GlobalProbeError>> =>
+  op('missingEntries')(async () => {
+    const missing: string[] = [];
+    for (const url of entries) {
+      const exists = pathExists(fileURLToPath(url));
+      if (exists.kind !== 'ok') return Promise.resolve(exists);
+      if (!exists.value) missing.push(url);
+    }
+    return Promise.resolve(ok(missing));
+  });
 
-function builtEntries(cwd: string): SyncResult<readonly string[], GlobalProbeError> {
-  const entries = packageEntries(path.resolve(cwd, PACKAGES_DIR), { published: true });
-  if (entries.kind !== 'ok') return entries;
-  if (entries.value.length === 0) {
-    return err(new GlobalProbeError(`no published entry under ${PACKAGES_DIR}`));
-  }
-  const missing = missingEntries(entries.value);
-  if (missing.kind !== 'ok') return missing;
-  if (missing.value.length > 0) {
-    const lines = missing.value.map(
-      (url) => `${shownPath(cwd, url)} not found; run the build first`,
+const builtEntries = (cwd: string): Op<SyncResult<readonly string[], GlobalProbeError>> =>
+  op('builtEntries')(async (ctx) => {
+    const entries = await ctx.use(
+      packageEntries(path.resolve(cwd, PACKAGES_DIR), { published: true }),
     );
-    return err(new GlobalProbeError(lines.join('\n')));
-  }
-  return entries;
-}
+    if (entries.kind !== 'ok') return entries;
+    if (entries.value.length === 0) {
+      return err(new GlobalProbeError(`no published entry under ${PACKAGES_DIR}`));
+    }
+    const missing = await ctx.use(missingEntries(entries.value));
+    if (missing.kind !== 'ok') return missing;
+    if (missing.value.length > 0) {
+      const lines = missing.value.map(
+        (url) => `${shownPath(cwd, url)} not found; run the build first`,
+      );
+      return err(new GlobalProbeError(lines.join('\n')));
+    }
+    return entries;
+  });
 
 const builtEnvironment = (): Readonly<Record<string, string | undefined>> =>
   Object.fromEntries(
     Object.entries(process.env).filter(([name]) => name !== NODE_OPTIONS_VARIABLE),
   );
 
-function findingsOf(cwd: string, url: string): SyncResult<readonly string[], GlobalProbeError> {
-  const changes = globalChanges(url, { conditions: [], env: builtEnvironment() });
-  if (changes.kind !== 'ok') return changes;
-  return ok(changes.value.map((change) => `${shownPath(cwd, url)}: ${change}`));
-}
+const findingsOf = (
+  cwd: string,
+  url: string,
+): Op<SyncResult<readonly string[], GlobalProbeError>> =>
+  op('findingsOf')(async (ctx) => {
+    const changes = await ctx.use(globalChanges(url, { conditions: [], env: builtEnvironment() }));
+    if (changes.kind !== 'ok') return changes;
+    return ok(changes.value.map((change) => `${shownPath(cwd, url)}: ${change}`));
+  });
 
-function allFindings(
+const allFindings = (
   cwd: string,
   entries: readonly string[],
-): SyncResult<readonly string[], GlobalProbeError> {
-  const findings: string[] = [];
-  for (const url of entries) {
-    const found = findingsOf(cwd, url);
-    if (found.kind !== 'ok') return found;
-    findings.push(...found.value);
-  }
-  return ok(findings);
-}
+): Op<SyncResult<readonly string[], GlobalProbeError>> =>
+  op('allFindings')(async (ctx) => {
+    const findings: string[] = [];
+    for (const url of entries) {
+      const found = await ctx.use(findingsOf(cwd, url));
+      if (found.kind !== 'ok') return found;
+      findings.push(...found.value);
+    }
+    return ok(findings);
+  });
 
 function report(count: number, findings: readonly string[]): number {
   if (findings.length === 0) {
@@ -82,21 +91,25 @@ function report(count: number, findings: readonly string[]): number {
   return EXIT_FINDINGS;
 }
 
-function runGate(cwd: string): SyncResult<number, GlobalProbeError> {
-  const entries = builtEntries(cwd);
-  if (entries.kind !== 'ok') return entries;
-  const findings = allFindings(cwd, entries.value);
-  if (findings.kind !== 'ok') return findings;
-  return ok(report(entries.value.length, findings.value));
-}
+const runGate = (cwd: string): Op<SyncResult<number, GlobalProbeError>> =>
+  op('runGate')(async (ctx) => {
+    const entries = await ctx.use(builtEntries(cwd));
+    if (entries.kind !== 'ok') return entries;
+    const findings = await ctx.use(allFindings(cwd, entries.value));
+    if (findings.kind !== 'ok') return findings;
+    return ok(report(entries.value.length, findings.value));
+  });
 
-export function main(args: readonly string[], cwd: string): number {
-  if (args.length > 0) {
-    console.error(USAGE);
+export const main: (args: readonly string[], cwd: string) => Op<number> = (args, cwd) =>
+  op('main')(async (ctx) => {
+    if (args.length > 0) {
+      console.error(USAGE);
+      return EXIT_ERROR;
+    }
+    const settled = await ctx.use(runGate(cwd));
+    if (settled.kind === 'ok') return settled.value;
+    console.error(
+      settled.kind === 'failure' ? settled.error.message : errorMessage(settled.defect),
+    );
     return EXIT_ERROR;
-  }
-  const settled = runGate(cwd);
-  if (settled.kind === 'ok') return settled.value;
-  console.error(settled.kind === 'failure' ? settled.error.message : errorMessage(settled.defect));
-  return EXIT_ERROR;
-}
+  });

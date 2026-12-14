@@ -6,9 +6,6 @@ const ROOT = path.resolve(import.meta.dirname, '../../..');
 
 const PAGE = 'docs/migration/editor-tooling.md';
 
-const MAPPING_HEADING = '## Mapping';
-const STYLE_HEADING = '## Style and simplification';
-
 const UPSTREAM_ITEMS: readonly string[] = Object.freeze([
   'TS language-service plugin (editor)',
   '`patch` (puts diagnostics into tsc)',
@@ -25,6 +22,42 @@ const UPSTREAM_ITEMS: readonly string[] = Object.freeze([
   'exit-code options per severity',
   'comment directives to silence a rule',
 ]);
+
+const NATIVE_HEADING = 'Platform-native preferences';
+
+const NATIVE_ITEMS: readonly string[] = Object.freeze(
+  [
+    'abortControllerInEffect',
+    'asyncFunction',
+    'cryptoRandomUUID',
+    'cryptoRandomUUIDInEffect',
+    'extendsNativeError',
+    'globalConsole',
+    'globalConsoleInEffect',
+    'globalDate',
+    'globalDateInEffect',
+    'globalFetch',
+    'globalFetchInEffect',
+    'globalJson',
+    'globalJsonInEffect',
+    'globalRandom',
+    'globalRandomInEffect',
+    'globalTimers',
+    'globalTimersInEffect',
+    'instanceOfSchema',
+    'newPromise',
+    'nodeBuiltinImport',
+    'preferEffectArray',
+    'preferEffectRecord',
+    'preferEffectString',
+    'preferSchemaOverJson',
+    'processEnv',
+    'processEnvInEffect',
+    'promiseAllInEffect',
+    'promiseRaceInEffect',
+    'schemaSync',
+  ].map((id) => `\`${id}\``),
+);
 
 const STYLE_ITEMS: readonly string[] = Object.freeze([
   '`catchAllTagDispatchToCatchTag`',
@@ -108,12 +141,15 @@ const STYLE_ITEMS: readonly string[] = Object.freeze([
   '`yieldInCallArgument`',
 ]);
 
-const DISPOSITIONS: readonly string[] = Object.freeze(['covered by', 'not needed', 'open']);
+const STYLE_HEADING = 'Style and simplification';
 
 const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
 
-const CELL_BREAK = /(?<!\\)\|/u;
 const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
+
+const DISPOSITIONS: readonly string[] = Object.freeze(['covered by', 'not needed', 'open']);
+
+const CELL_BREAK = /(?<!\\)\|/u;
 
 interface Row {
   readonly item: string;
@@ -126,16 +162,17 @@ function read(relative: string): string {
   return readFileSync(path.join(ROOT, relative), 'utf8');
 }
 
-function sectionOf(markdown: string, heading: string): readonly string[] {
-  const lines = markdown.split('\n');
-  const start = lines.indexOf(heading);
-  if (start === -1) return [];
-  const end = lines.findIndex((line, index) => index > start && line.startsWith('## '));
-  return lines.slice(start + 1, end === -1 ? undefined : end);
+function sectionOf(markdown: string, heading: string): string {
+  const start = markdown.indexOf(`## ${heading}\n`);
+  if (start === -1) return '';
+  const rest = markdown.slice(start + heading.length + 4);
+  const next = rest.indexOf('\n## ');
+  return next === -1 ? rest : rest.slice(0, next);
 }
 
 function rowsOf(markdown: string, heading: string): readonly Row[] {
   return sectionOf(markdown, heading)
+    .split('\n')
     .filter(
       (line) => line.startsWith('| ') && !line.startsWith('| Upstream') && !line.includes('---'),
     )
@@ -163,20 +200,22 @@ function problemsOf(items: readonly string[], rows: readonly Row[]): readonly st
   ];
 }
 
-function backtickIDsOf(reason: string): readonly string[] {
-  return [...reason.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? '');
-}
-
-function ruleIDsOf(reason: string): readonly string[] {
-  return backtickIDsOf(reason).filter(
-    (name) => RULE_ID.test(name) && !BORROWED_RULE_IDS.includes(name),
-  );
+function ruleProblems(rows: readonly Row[], hasRule: (id: string) => boolean): readonly string[] {
+  return rows
+    .filter((row) => row.disposition === 'covered by')
+    .flatMap((row) => {
+      const ids = [...row.reason.matchAll(/`([^`]+)`/gu)]
+        .map(([, id = '']) => id)
+        .filter((id) => RULE_ID.test(id));
+      if (ids.length === 0) return [`${row.item}: names no rule`];
+      return ids.filter((id) => !hasRule(id)).map((id) => `${row.item}: ${id} has no rule file`);
+    });
 }
 
 const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
   item,
   disposition: 'not needed',
-  reason: 'a reason',
+  reason: '',
   followUp: '',
 }));
 
@@ -187,6 +226,9 @@ const GOOD_STYLE_ROWS: readonly Row[] = STYLE_ITEMS.map((item) => ({
   followUp: '',
 }));
 
+const ruleFileExists = (id: string): boolean =>
+  existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`));
+
 describe('[editor-tooling] the mapping of the Effect editor tooling and the editor setup', () => {
   it('[ET-01] the repository recommends the ESLint and oxlint extensions and no others', () => {
     const parsed: unknown = JSON.parse(read('.vscode/extensions.json'));
@@ -196,7 +238,7 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
   });
 
   it('[ET-02] the page maps every upstream item exactly once and nothing else', () => {
-    expect(problemsOf(UPSTREAM_ITEMS, rowsOf(read(PAGE), MAPPING_HEADING))).toEqual([]);
+    expect(problemsOf(UPSTREAM_ITEMS, rowsOf(read(PAGE), 'Mapping'))).toEqual([]);
   });
 
   it('[ET-03] [regression] a table with a missing, doubled, unknown or unsettled row is reported', () => {
@@ -242,25 +284,73 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(check).toContain('[--fix');
   });
 
-  it('[ET-09] the "Style and simplification" table maps each of the 79 items exactly once, with a known disposition and an issue for each open row', () => {
+  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition', () => {
+    const rows = rowsOf(read(PAGE), NATIVE_HEADING);
+    expect(NATIVE_ITEMS).toHaveLength(29);
+    expect(problemsOf(NATIVE_ITEMS, rows)).toEqual([]);
+  });
+
+  it('[ET-07] every covered row of the platform-native table names rules that have a rule file', () => {
+    const rows = rowsOf(read(PAGE), NATIVE_HEADING);
+    expect(rows.filter((row) => row.disposition === 'covered by').length).toBeGreaterThan(0);
+    expect(ruleProblems(rows, ruleFileExists)).toEqual([]);
+  });
+
+  it('[ET-08] [regression] each heading reads only the table under it', () => {
+    const sample = [
+      '# Page',
+      '',
+      '## Mapping',
+      '',
+      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| CLI `codegen` | open | not built | #493 |',
+      '',
+      `## ${NATIVE_HEADING}`,
+      '',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `globalDateInEffect` | covered by | `no-ambient-clock` | |',
+      '',
+    ].join('\n');
+    expect(rowsOf(sample, 'Mapping').map((row) => row.item)).toEqual(['CLI `codegen`']);
+    expect(rowsOf(sample, NATIVE_HEADING).map((row) => row.item)).toEqual(['`globalDateInEffect`']);
+    expect(rowsOf(sample, 'Absent heading')).toEqual([]);
+  });
+
+  it('[ET-09] [regression] a covered row with no rule, or with a rule that has no file, is reported', () => {
+    const covered = (reason: string): Row => ({
+      item: '`globalDateInEffect`',
+      disposition: 'covered by',
+      reason,
+      followUp: '',
+    });
+    const has = (id: string): boolean => id === 'no-ambient-clock';
+    expect(ruleProblems([covered('`no-ambient-clock` (`ambientClock`)')], has)).toEqual([]);
+    expect(ruleProblems([covered('`ambientClock`, `cloneDeep`')], has)).toEqual([
+      '`globalDateInEffect`: names no rule',
+    ]);
+    expect(ruleProblems([covered('`no-such-rule`')], has)).toEqual([
+      '`globalDateInEffect`: no-such-rule has no rule file',
+    ]);
+  });
+
+  it('[ET-10] the "Style and simplification" table maps each of the 79 items exactly once, with a known disposition and an issue for each open row', () => {
     expect(STYLE_ITEMS).toHaveLength(79);
     expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
   });
 
-  it('[ET-10] every "covered by" row of the style table names a backticked id, and each of its own rule ids has its rule file', () => {
+  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed no-empty excepted)', () => {
     const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
       (row) => row.disposition === 'covered by',
     );
     expect(covered).toHaveLength(3);
-    for (const row of covered) {
-      expect(backtickIDsOf(row.reason), row.item).not.toStrictEqual([]);
-      for (const id of ruleIDsOf(row.reason)) {
-        expect(existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`)), id).toBe(true);
-      }
-    }
+    expect(
+      ruleProblems(covered, (id) => BORROWED_RULE_IDS.includes(id) || ruleFileExists(id)),
+    ).toEqual([]);
   });
 
-  it('[ET-11] [regression] a style table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
+  it('[ET-12] [regression] a style table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
     const target = STYLE_ITEMS[0] ?? '';
     const changed = (change: Partial<Row>): readonly Row[] =>
       GOOD_STYLE_ROWS.map((row) => (row.item === target ? { ...row, ...change } : row));
@@ -280,19 +370,19 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
       `${target}: open without an issue`,
     ]);
     const sample = [
-      MAPPING_HEADING,
+      '## Mapping',
       '',
-      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
       '| --- | --- | --- | --- |',
       '| `alpha` | not needed | a reason | |',
       '',
-      STYLE_HEADING,
+      `## ${STYLE_HEADING}`,
       '',
-      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
       '| --- | --- | --- | --- |',
       '| `beta` | not needed | a reason | |',
     ].join('\n');
     expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`beta`']);
-    expect(rowsOf(sample, MAPPING_HEADING).map((row) => row.item)).toEqual(['`alpha`']);
+    expect(rowsOf(sample, 'Mapping').map((row) => row.item)).toEqual(['`alpha`']);
   });
 });
