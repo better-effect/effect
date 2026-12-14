@@ -56,7 +56,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unused-deps',
   'no-use-in-stream-callback',
   'bound-hard-deadlines',
-  'require-using',
+  'no-undisposed-handle',
   'no-duplicate-error-name',
   'unwrap-at-edges',
   'transient-flag',
@@ -144,7 +144,7 @@ export const RECOMMENDED_TYPES_ROWS: readonly string[] = [
   'no-unmapped-failure',
 ];
 
-export const BACKLOG_IDS: readonly string[] = ['no-conflicting-dep-names'];
+export const BACKLOG_IDS: readonly string[] = [];
 
 export function sorted(ids: readonly string[]): string[] {
   return [...ids].toSorted();
