@@ -21,6 +21,7 @@
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
 - Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question (Q409 on #2205, for #1538, 14 Dec).
 - Blocked by a question that no open issue tracks, for example which base a branch needs: first file the decision as the route `routes/when-you-need-a-decision.md` under `ai-sdlc/` says. Then add the decision issue as a dependency of the item. A `blocked` release with no dependency leaves the item in the pick, and the next worker hits the same cause: #318 in red was released as blocked twice with no issue for its cause, and a third worker claimed it (14 Dec, 00:52-01:14).
+- Blocked by a call that only a person makes and that no open issue tracks, for example the date of a release or a stable version of an outside tool: post the owner question (`ai-sdlc/common-knowledge/questions/question-format.md`) on the item, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and name the question in the released marker. The pick then skips the item. Do not file a model decision: a model cannot settle it. A run on #380 and #1461 had to guess this (Q416, 14 Dec).
 - Remove your worktree, when you made one.
 
 </do>
