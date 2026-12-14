@@ -85,7 +85,7 @@ describe('check text output cap and be-check.jsonl', () => {
       );
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, NOT_WRITTEN, `${SOURCE_RULE} ×100`));
       expect(outcome.lines.at(-3)).toMatch(WRITE_WARNING);
-      expect(outcome.lines.at(-2)).toMatch(/ of \d+ files still use Effect$/);
+      expect(outcome.lines.at(-2)).toMatch(/ of \d+ files still use Effect, 0 lint disables$/);
       expect(outcome.lines.at(-1)).toBe('300 errors, 0 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
       await expect(readFileText(dir, REPORT_FILE)).resolves.toBe(STALE_REPORT);

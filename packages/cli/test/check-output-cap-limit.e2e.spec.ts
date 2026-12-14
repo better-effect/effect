@@ -24,7 +24,9 @@ describe('check text output cap and be-check.jsonl', () => {
       expect(outcome.lines.slice(0, OUTPUT_LIMIT)).toStrictEqual(printed.slice(0, OUTPUT_LIMIT));
       expect(outcome.lines[OUTPUT_LIMIT]).toBe(noteOf(100, WRITTEN, `${SOURCE_RULE} ×100`));
       expect(outcome.lines).toHaveLength(OUTPUT_LIMIT + 4);
-      expect(footerOf(outcome.lines)[0]).toMatch(/ of \d+ files still use Effect$/);
+      expect(footerOf(outcome.lines)[0]).toMatch(
+        / of \d+ files still use Effect, 0 lint disables$/,
+      );
       expect(footerOf(outcome.lines)[1]).toBe('300 errors, 0 warnings, 0 autofixable.');
       expect(outcome.exitCode).toBe(1);
     },
