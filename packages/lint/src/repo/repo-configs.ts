@@ -18,6 +18,7 @@ const TYPESCRIPT_ESLINT_ROW_IDS: readonly string[] = Object.freeze([
   'no-floating-promises',
   'no-misused-promises',
   'consistent-type-assertions',
+  'naming-convention',
 ]);
 
 const PLUGINS = Object.freeze({ [PLUGIN_PREFIX]: plugin });
