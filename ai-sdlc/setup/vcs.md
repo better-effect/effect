@@ -29,8 +29,8 @@
 - `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
 - `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
 - `read-remote-head`: `git ls-remote origin refs/heads/issue-<n>` It prints the commit of the remote branch. No output: the branch is not on the remote.
-- `push-detached`: `git push origin HEAD:issue-<n>`
-- `push-detached-to`: `git push origin HEAD:<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
+- `push-detached`: `git push origin HEAD:refs/heads/issue-<n>` The full ref name is necessary for the first push: with `HEAD:issue-<n>` and no branch on the remote yet, the push fails with "You must fully qualify the ref" (#3168, 14 Dec).
+- `push-detached-to`: `git push origin HEAD:refs/heads/<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
 - `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
