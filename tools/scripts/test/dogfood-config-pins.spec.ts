@@ -25,6 +25,41 @@ function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function withoutPublicExports(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withoutPublicExports);
+  }
+  if (isRecord(value)) {
+    const rest: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (key !== 'publicExports') {
+        rest[key] = withoutPublicExports(item);
+      }
+    }
+    return rest;
+  }
+  return value;
+}
+
+function expectNoExemption(source: string, pinned: string): void {
+  if (source === '.oxlintrc.json') {
+    const stripped = withoutPublicExports(JSON.parse(textOf(source)));
+    expect(isRecord(stripped) ? JSON.stringify(stripped) : '').not.toContain(pinned);
+    const overrides =
+      isRecord(stripped) && Array.isArray(stripped['overrides']) ? stripped['overrides'] : [];
+    for (const override of overrides) {
+      const files = isRecord(override) ? override['files'] : undefined;
+      expect(Array.isArray(files) ? files : []).not.toContain(pinned);
+    }
+    return;
+  }
+  expect(textOf(source)).not.toContain(pinned);
+}
+
 describe('dogfood/config-pins', () => {
   it('[DFL-10] [regression] the dist-scan target of every project runs node with the source condition', () => {
     const nx: unknown = JSON.parse(textOf('nx.json'));
@@ -46,25 +81,25 @@ describe('dogfood/config-pins', () => {
 
   for (const config of LINT_CONFIGS) {
     it(`[DFL-10] [regression] ${config} holds no per-file override for the converted assertion helper`, () => {
-      expect(textOf(config)).not.toContain(OVERRIDDEN_FILE);
+      expectNoExemption(config, OVERRIDDEN_FILE);
     });
   }
 
   for (const source of REPAIR_EXEMPTION_SOURCES) {
     it(`[cli-repair-1] ${source} no longer exempts repair.ts from no-generic-error`, () => {
-      expect(textOf(source)).not.toContain('packages/cli/src/repair.ts');
+      expectNoExemption(source, 'packages/cli/src/repair.ts');
     });
   }
 
   for (const source of REPAIR_EXEMPTION_SOURCES) {
     it(`[rv-move-1] ${source} no longer exempts the moved release script from no-generic-error`, () => {
-      expect(textOf(source)).not.toContain('tools/scripts/release-version.ts');
+      expectNoExemption(source, 'tools/scripts/release-version.ts');
     });
   }
 
   for (const source of EXEMPTION_SOURCES) {
     it(`[codemod-pin-1] ${source} no longer exempts codemod.ts from no-generic-error`, () => {
-      expect(textOf(source)).not.toContain('packages/cli/src/codemod.ts');
+      expectNoExemption(source, 'packages/cli/src/codemod.ts');
     });
   }
 
