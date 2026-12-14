@@ -360,6 +360,25 @@ describe('worker-report, the T3 data and the remaining verdicts', () => {
     expect(faultText({ kind: 'looping', tool: 'Bash', repeats: 5 })).toBe('LOOPING Bash x5');
   });
 
+  it('[WRV-05] five slow calls whose detail was cut, or is empty, are not a loop: the cut text can hide a difference', () => {
+    const cut = {
+      name: 'Bash',
+      duration: 9000,
+      detail: 'cd /Users/owner/work/effect/.worktrees/red-2136 && unset FORCE_COLOR &&…',
+    };
+    const blank = { ...cut, detail: '' };
+    const slow = session().slow;
+    expect(
+      loopOf(session({ slow: { ...slow, slowestTools: [cut, cut, cut, cut, cut] } }), LIMITS),
+    ).toBeUndefined();
+    expect(
+      loopOf(
+        session({ slow: { ...slow, slowestTools: [blank, blank, blank, blank, blank] } }),
+        LIMITS,
+      ),
+    ).toBeUndefined();
+  });
+
   it('[WRV-03] tracked changes or local commits in the main clone give wrong-place', () => {
     const clone = worktree({ path: CLONE, branch: undefined });
     expect(wrongPlace(clone)).toBeUndefined();
