@@ -48,5 +48,20 @@ export {
 } from './render.ts';
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
+export { defaultProcessRoot } from './airlocks/process-root.ts';
+export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
+export type { FileCount } from './compare.ts';
+export { comparisonLines, comparisonSummary } from './compare-render.ts';
+export {
+  allowedFrom,
+  branchFiles,
+  expectedPath,
+  kindOf,
+  nextFiles,
+  sharedFiles,
+  stepFiles,
+} from './expected-path.ts';
+export type { ExpectedPath, PathNode, PathNodeKind } from './expected-path.ts';
+export type { BranchDeviation, OrderDeviation, ReadComparison } from './model.ts';
 export { grokSource, harnessSources, opencodeSource } from './sources.ts';
 export type { EventSource } from './sources.ts';
