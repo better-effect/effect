@@ -5,8 +5,6 @@ import {
   CODE_QUEUE_LIMIT,
   EXIT_PASS,
   EXIT_USAGE,
-  isConflicted,
-  MERGE_CONFLICT_STATE,
   NO_TOKEN,
   NOTHING,
   OWN_HINT,
@@ -17,6 +15,7 @@ import {
   USAGE,
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
+import { isConflicted, MERGE_CONFLICT_STATE } from '../../../packages/tools/pick/src/model.ts';
 import type {
   Blocker,
   Board,
