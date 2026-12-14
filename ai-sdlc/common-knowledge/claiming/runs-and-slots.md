@@ -54,7 +54,7 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 
 1. Read the newest `claim` or `released` marker of the item. When it is not your claim and you posted no `released` marker with your run id, the outcome is `ownership-lost`.
 2. Release, when the outcome releases. Skip when a `released` marker with your run id is on the item.
-3. Remove the worktree, when the outcome removes it. Skip when <action>vcs:list-worktrees</action> does not list its path. Skip when <action>vcs:read-worktree-run</action> does not print your run id: a worktree at that path is then a new worktree of another run. Skip as the worktree section above says for a process or uncommitted edits.
+3. Remove the worktree, when the outcome removes it. Skip when <action>vcs:list-worktrees</action> does not list its path. Skip when <action>vcs:read-worktree-run</action> prints another run id: a worktree at that path is then a new worktree of another run. When it prints nothing, the mark is lost. The worktree is yours only when your scratch file or your trace note records that your run made it at that path. Then mark it with <action>vcs:mark-worktree-run</action> and remove it. Otherwise skip the removal and name the path in your trace note (#3165). Skip as the worktree section above says for a process or uncommitted edits.
 4. Post the trace note with your run id and the outcome. Skip when a `trace` marker with your run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Report usage once, and end the run. Return no second time.
 
