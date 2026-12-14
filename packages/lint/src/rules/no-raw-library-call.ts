@@ -1,9 +1,8 @@
 import { builtinModules } from 'node:module';
 import type { Node } from '@oxlint/plugins';
-import { asNode, asRecord, isRecord, nodesOf, parentOf, rootIdentifier } from '../kit/ast.ts';
+import { asNode, asRecord, isRecord, parentOf, rootIdentifier } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { createCoreImports, isFunctionNode, isOpBody } from '../kit/core-ops.ts';
-import type { CoreImports } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames, resolvesToImport, scopeOf } from '../kit/imports.ts';
@@ -45,30 +44,6 @@ function isThirdParty(specifier: string, allow: readonly string[]): boolean {
   return !allow.includes(name);
 }
 
-function airlockDeclaratorName(declarator: NodeRecord, core: CoreImports): string | undefined {
-  const id = declarator['id'];
-  const init = declarator['init'];
-  const isAirlock =
-    isRecord(id) &&
-    id['type'] === 'Identifier' &&
-    isRecord(init) &&
-    init['type'] === 'CallExpression' &&
-    core.memberOf(init['callee']) === 'airlock';
-  return isAirlock ? String(id['name']) : undefined;
-}
-
-function airlockConstants(program: Node, core: CoreImports): ReadonlySet<string> {
-  const found = new Set<string>();
-  for (const statement of nodesOf(asRecord(program)['body'])) {
-    if (statement['type'] !== 'VariableDeclaration') continue;
-    for (const declarator of nodesOf(statement['declarations'])) {
-      const name = airlockDeclaratorName(declarator, core);
-      if (name !== undefined) found.add(name);
-    }
-  }
-  return found;
-}
-
 const createNoRawLibraryCallRule = (): YagniRule =>
   defineYagniRule({
     name: 'no-raw-library-call',
@@ -94,7 +69,6 @@ const createNoRawLibraryCallRule = (): YagniRule =>
       let options: RawCallOptions = { allow: DEFAULT_ALLOW, airlockDirs: DEFAULT_AIRLOCK_DIRS };
       const core = createCoreImports(context);
       let imports: ReadonlyMap<string, ImportedName> = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let services: TypedServices | undefined;
 
       const importedFrom = (
@@ -115,7 +89,7 @@ const createNoRawLibraryCallRule = (): YagniRule =>
         source.split('/').some((segment) => options.airlockDirs.includes(segment));
 
       const isAirlockCallee = (callee: NodeRecord): boolean =>
-        core.isLocalAirlock(callee, wrappers) ||
+        core.isLocalAirlock(callee) ||
         (callee['type'] === 'Identifier' && importedFrom(callee, isAirlockDirModule));
 
       const isAirlockCallback = (fn: NodeRecord): boolean => {
@@ -162,7 +136,6 @@ const createNoRawLibraryCallRule = (): YagniRule =>
         Program(program: Node): void {
           core.read(program);
           imports = importedNames(program);
-          wrappers = airlockConstants(program, core);
           services = getTypedServices(context);
         },
         CallExpression(node: Node): void {
