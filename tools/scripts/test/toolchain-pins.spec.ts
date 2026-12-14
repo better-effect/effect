@@ -100,7 +100,7 @@ function sectionEntries(agents: string): readonly string[] | undefined {
   const start = lines.findIndex((line) => line.startsWith('# Toolchain'));
   if (start === -1) return undefined;
   const after = lines.slice(start + 1);
-  const end = after.findIndex((line) => line.startsWith('# '));
+  const end = after.findIndex((line) => /^#{1,6} /u.test(line));
   const body = (end === -1 ? after : after.slice(0, end))
     .map((line) => line.trim())
     .filter((line) => line !== '')
@@ -349,5 +349,12 @@ describe('toolchain.md toolchain pins', () => {
       'pnpm: engines.pnpm is missing',
       'Node: engines.node is missing',
     ]);
+  });
+
+  it('[TPIN-04] the pin entries end at the next heading of any level', () => {
+    for (const heading of ['## The shell', '###### Deep']) {
+      const agents = agentsText(BASE.entries).replace('# Other', heading);
+      expect(problemsWith({}, agents)).toStrictEqual([]);
+    }
   });
 });

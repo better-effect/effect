@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, presetMembers, rowOf } from '../src/catalogue.ts';
-import { GATES, HOSTS, PRESETS, REPO_ONLY_IDS, membersOf } from './support/catalogue-constants.ts';
+import {
+  GATES,
+  HOSTS,
+  PRESETS,
+  REPO_ONLY_IDS,
+  TYPE_CHECKED_TIERS,
+  membersOf,
+} from './support/catalogue-constants.ts';
 import { ATTRIBUTES, CK05_IDS, RENAMES } from './support/catalogue-attributes.ts';
 
 const fieldOf = (found: object | undefined, key: string): unknown =>
@@ -101,7 +108,10 @@ describe('catalogue row attributes', () => {
     expect(rowOf('unwrap-at-edges')?.presets).toStrictEqual(recommended);
     expect(rowOf('no-underscore-tag')?.presets).toStrictEqual(recommended);
     expect(rowOf('no-unused-deps')?.presets).toStrictEqual(recommended);
-    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([...recommended, 'typed']);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([
+      ...recommended,
+      ...TYPE_CHECKED_TIERS,
+    ]);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {

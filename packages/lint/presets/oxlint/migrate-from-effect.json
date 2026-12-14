@@ -77,6 +77,8 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "error",
     "@better-effect/no-unused-deps": "error",
+    "@better-effect/no-mixed-breakers": "error",
+    "@better-effect/no-mixed-rate-limiters": "error",
     "no-empty": [
       "error",
       {
