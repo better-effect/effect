@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 
@@ -23,6 +23,44 @@ const UPSTREAM_ITEMS: readonly string[] = Object.freeze([
   'comment directives to silence a rule',
 ]);
 
+const NATIVE_HEADING = 'Platform-native preferences';
+
+const NATIVE_ITEMS: readonly string[] = Object.freeze(
+  [
+    'abortControllerInEffect',
+    'asyncFunction',
+    'cryptoRandomUUID',
+    'cryptoRandomUUIDInEffect',
+    'extendsNativeError',
+    'globalConsole',
+    'globalConsoleInEffect',
+    'globalDate',
+    'globalDateInEffect',
+    'globalFetch',
+    'globalFetchInEffect',
+    'globalJson',
+    'globalJsonInEffect',
+    'globalRandom',
+    'globalRandomInEffect',
+    'globalTimers',
+    'globalTimersInEffect',
+    'instanceOfSchema',
+    'newPromise',
+    'nodeBuiltinImport',
+    'preferEffectArray',
+    'preferEffectRecord',
+    'preferEffectString',
+    'preferSchemaOverJson',
+    'processEnv',
+    'processEnvInEffect',
+    'promiseAllInEffect',
+    'promiseRaceInEffect',
+    'schemaSync',
+  ].map((id) => `\`${id}\``),
+);
+
+const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
+
 const DISPOSITIONS: readonly string[] = Object.freeze(['covered by', 'not needed', 'open']);
 
 const CELL_BREAK = /(?<!\\)\|/u;
@@ -30,6 +68,7 @@ const CELL_BREAK = /(?<!\\)\|/u;
 interface Row {
   readonly item: string;
   readonly disposition: string;
+  readonly reason: string;
   readonly followUp: string;
 }
 
@@ -37,21 +76,32 @@ function read(relative: string): string {
   return readFileSync(path.join(ROOT, relative), 'utf8');
 }
 
-function rowsOf(markdown: string): readonly Row[] {
-  return markdown
+function sectionOf(markdown: string, heading: string): string {
+  const start = markdown.indexOf(`## ${heading}\n`);
+  if (start === -1) return '';
+  const rest = markdown.slice(start + heading.length + 4);
+  const next = rest.indexOf('\n## ');
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function rowsOf(markdown: string, heading: string): readonly Row[] {
+  return sectionOf(markdown, heading)
     .split('\n')
     .filter(
       (line) => line.startsWith('| ') && !line.startsWith('| Upstream') && !line.includes('---'),
     )
     .map((line) => line.split(CELL_BREAK).map((cell) => cell.trim()))
-    .map(([, item = '', disposition = '', , followUp = '']) => ({ item, disposition, followUp }));
+    .map(([, item = '', disposition = '', reason = '', followUp = '']) => ({
+      item,
+      disposition,
+      reason,
+      followUp,
+    }));
 }
 
-function problemsOf(rows: readonly Row[]): readonly string[] {
-  const missing = UPSTREAM_ITEMS.filter(
-    (item) => rows.filter((row) => row.item === item).length !== 1,
-  );
-  const unknown = rows.filter((row) => !UPSTREAM_ITEMS.includes(row.item));
+function problemsOf(items: readonly string[], rows: readonly Row[]): readonly string[] {
+  const missing = items.filter((item) => rows.filter((row) => row.item === item).length !== 1);
+  const unknown = rows.filter((row) => !items.includes(row.item));
   const badKind = rows.filter((row) => !DISPOSITIONS.includes(row.disposition));
   const noIssue = rows.filter(
     (row) => row.disposition === 'open' && !/^#[1-9]\d*$/u.test(row.followUp),
@@ -64,11 +114,27 @@ function problemsOf(rows: readonly Row[]): readonly string[] {
   ];
 }
 
+function ruleProblems(rows: readonly Row[], hasRule: (id: string) => boolean): readonly string[] {
+  return rows
+    .filter((row) => row.disposition === 'covered by')
+    .flatMap((row) => {
+      const ids = [...row.reason.matchAll(/`([^`]+)`/gu)]
+        .map(([, id = '']) => id)
+        .filter((id) => RULE_ID.test(id));
+      if (ids.length === 0) return [`${row.item}: names no rule`];
+      return ids.filter((id) => !hasRule(id)).map((id) => `${row.item}: ${id} has no rule file`);
+    });
+}
+
 const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
   item,
   disposition: 'not needed',
+  reason: '',
   followUp: '',
 }));
+
+const ruleFileExists = (id: string): boolean =>
+  existsSync(path.join(ROOT, 'packages/lint/src/rules', `${id}.ts`));
 
 describe('[editor-tooling] the mapping of the Effect editor tooling and the editor setup', () => {
   it('[ET-01] the repository recommends the ESLint and oxlint extensions and no others', () => {
@@ -79,7 +145,7 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
   });
 
   it('[ET-02] the page maps every upstream item exactly once and nothing else', () => {
-    expect(problemsOf(rowsOf(read(PAGE)))).toEqual([]);
+    expect(problemsOf(UPSTREAM_ITEMS, rowsOf(read(PAGE), 'Mapping'))).toEqual([]);
   });
 
   it('[ET-03] [regression] a table with a missing, doubled, unknown or unsettled row is reported', () => {
@@ -90,16 +156,20 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     const twice = [...GOOD_ROWS, ...GOOD_ROWS.filter((row) => row.item === target)];
     const extra = [
       ...GOOD_ROWS,
-      { item: 'something else', disposition: 'not needed', followUp: '' },
+      { item: 'something else', disposition: 'not needed', reason: '', followUp: '' },
     ];
-    expect(problemsOf(without)).toEqual([`${target}: not exactly once`]);
-    expect(problemsOf(twice)).toEqual([`${target}: not exactly once`]);
-    expect(problemsOf(extra)).toEqual(['something else: not an upstream item']);
-    expect(problemsOf(changed({ disposition: 'later' }))).toEqual([`${target}: disposition later`]);
-    expect(problemsOf(changed({ disposition: 'open' }))).toEqual([
+    expect(problemsOf(UPSTREAM_ITEMS, without)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(UPSTREAM_ITEMS, twice)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(UPSTREAM_ITEMS, extra)).toEqual(['something else: not an upstream item']);
+    expect(problemsOf(UPSTREAM_ITEMS, changed({ disposition: 'later' }))).toEqual([
+      `${target}: disposition later`,
+    ]);
+    expect(problemsOf(UPSTREAM_ITEMS, changed({ disposition: 'open' }))).toEqual([
       `${target}: open without an issue`,
     ]);
-    expect(problemsOf([])).toEqual(UPSTREAM_ITEMS.map((item) => `${item}: not exactly once`));
+    expect(problemsOf(UPSTREAM_ITEMS, [])).toEqual(
+      UPSTREAM_ITEMS.map((item) => `${item}: not exactly once`),
+    );
   });
 
   it('[ET-04] the setup text names the TypeScript versions of the catalogue', () => {
@@ -119,5 +189,56 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(check).toContain('--format=text|json|agent');
     expect(page).toContain('`better-effect check --fix`');
     expect(check).toContain('[--fix');
+  });
+
+  it('[ET-06] the platform-native table maps each of the 29 upstream items exactly once with a known disposition', () => {
+    const rows = rowsOf(read(PAGE), NATIVE_HEADING);
+    expect(NATIVE_ITEMS).toHaveLength(29);
+    expect(problemsOf(NATIVE_ITEMS, rows)).toEqual([]);
+  });
+
+  it('[ET-07] every covered row of the platform-native table names rules that have a rule file', () => {
+    const rows = rowsOf(read(PAGE), NATIVE_HEADING);
+    expect(rows.filter((row) => row.disposition === 'covered by').length).toBeGreaterThan(0);
+    expect(ruleProblems(rows, ruleFileExists)).toEqual([]);
+  });
+
+  it('[ET-08] [regression] each heading reads only the table under it', () => {
+    const sample = [
+      '# Page',
+      '',
+      '## Mapping',
+      '',
+      '| Upstream item | Disposition | Our mechanism or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| CLI `codegen` | open | not built | #493 |',
+      '',
+      `## ${NATIVE_HEADING}`,
+      '',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `globalDateInEffect` | covered by | `no-ambient-clock` | |',
+      '',
+    ].join('\n');
+    expect(rowsOf(sample, 'Mapping').map((row) => row.item)).toEqual(['CLI `codegen`']);
+    expect(rowsOf(sample, NATIVE_HEADING).map((row) => row.item)).toEqual(['`globalDateInEffect`']);
+    expect(rowsOf(sample, 'Absent heading')).toEqual([]);
+  });
+
+  it('[ET-09] [regression] a covered row with no rule, or with a rule that has no file, is reported', () => {
+    const covered = (reason: string): Row => ({
+      item: '`globalDateInEffect`',
+      disposition: 'covered by',
+      reason,
+      followUp: '',
+    });
+    const has = (id: string): boolean => id === 'no-ambient-clock';
+    expect(ruleProblems([covered('`no-ambient-clock` (`ambientClock`)')], has)).toEqual([]);
+    expect(ruleProblems([covered('`ambientClock`, `cloneDeep`')], has)).toEqual([
+      '`globalDateInEffect`: names no rule',
+    ]);
+    expect(ruleProblems([covered('`no-such-rule`')], has)).toEqual([
+      '`globalDateInEffect`: no-such-rule has no rule file',
+    ]);
   });
 });
