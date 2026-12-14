@@ -122,6 +122,12 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
       semantics: ['SP-05'],
       decisions: ['D-12', 'D-52'],
     },
+    'migrate-cli': {
+      group: 'OS-07',
+      outcome: 'inferred',
+      confidence: 'medium',
+      decisions: ['DL-440', 'DL-05'],
+    },
     'migrate-cache': {
       group: 'MG-11',
       outcome: 'inferred',
