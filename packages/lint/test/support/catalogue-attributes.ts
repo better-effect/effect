@@ -245,7 +245,7 @@ export const RENAMES: readonly (readonly [string, string])[] = [
   ['migrate-resources', 'migrate-resources-logging'],
   ['migrate-logging', 'migrate-resources-logging'],
   ['forward-signal', 'no-dropped-signal'],
-  ['require-using', 'no-undisposed-handle'],
+  ['no-undisposed-handle', 'require-using'],
   ['no-promise-all-in-op', 'no-promise-all-of-ops'],
   ['no-signal-swallow', 'no-swallowed-abort'],
   ['no-empty', 'no-empty-catch'],

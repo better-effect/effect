@@ -91,7 +91,7 @@ import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { boundHardDeadlinesRule } from './bound-hard-deadlines.ts';
-import { requireUsingRule } from './require-using.ts';
+import { noUndisposedHandleRule } from './no-undisposed-handle.ts';
 import { seeLinkResolvesRule } from './see-link-resolves.ts';
 import { suggestExtractRule } from './suggest-extract.ts';
 import { noDuplicateErrorNameRule } from './no-duplicate-error-name.ts';
@@ -188,7 +188,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-weakmap-side-table': noWeakmapSideTableRule,
   'race-semantics': raceSemanticsRule,
   'bound-hard-deadlines': boundHardDeadlinesRule,
-  'require-using': requireUsingRule,
+  'no-undisposed-handle': noUndisposedHandleRule,
   'see-link-resolves': seeLinkResolvesRule,
   'suggest-extract': suggestExtractRule,
   'no-duplicate-error-name': noDuplicateErrorNameRule,

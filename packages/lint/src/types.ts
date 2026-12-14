@@ -94,7 +94,7 @@ export type RuleName =
   | 'prefer-zod-mini'
   | 'race-semantics'
   | 'bound-hard-deadlines'
-  | 'require-using'
+  | 'no-undisposed-handle'
   | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'

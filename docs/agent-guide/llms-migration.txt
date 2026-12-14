@@ -82,6 +82,7 @@ Rules of the migrate-from-effect preset:
 - no-unbounded-repeat
 - no-undeclared-use
 - no-underscore-tag
+- no-undisposed-handle
 - no-unfiltered-retry
 - no-unmapped-failure
 - no-unsafe-transient
@@ -90,6 +91,5 @@ Rules of the migrate-from-effect preset:
 - no-wildcard-module-syntax
 - no-zod-classic-in-mini
 - race-semantics
-- require-using
 - transient-flag
 - unwrap-at-edges
