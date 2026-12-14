@@ -45,6 +45,7 @@
 - `ai-sdlc/common-knowledge/team-tools/slots.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`
+- `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`
 
 </knowledge>
 
