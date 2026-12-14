@@ -956,7 +956,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'loop-checks-signal',
+      id: 'check-signal-in-loops',
+      renamedFrom: 'loop-checks-signal',
       goal: 'Long loops can be cancelled (G5)',
       severity: 'warn',
       needs: 'syntax',
