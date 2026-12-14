@@ -21,11 +21,12 @@ function lineStarting(file: string, start: string): string {
   return found;
 }
 
+const GATES_FILE = 'ai-sdlc/setup/build.md';
 const CHECK_OWNER = 'test-frozen-gates';
 const CHECK_FILTER = 'scripts/test/check-no-stubs';
 const WATCHED_FILES: readonly string[] = [
   'packages/core/src/index.ts',
-  'docs/process.md',
+  'ai-sdlc/setup/build.md',
   'pnpm-lock.yaml',
   '.changeset/example.md',
   'tsconfig.base.json',
@@ -39,11 +40,11 @@ function namedInputs(): Readonly<Record<string, unknown>> {
 }
 
 function gatesSection(): readonly string[] {
-  const lines = readRepo('docs/process.md').split('\n');
-  const start = lines.indexOf('## Gates');
-  if (start === -1) assert.fail('docs/process.md has no "## Gates" section');
+  const lines = readRepo(GATES_FILE).split('\n');
+  const start = lines.indexOf('# Setup: the build tool');
+  if (start === -1) assert.fail(`${GATES_FILE} has no title line`);
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('## '));
+  const end = rest.findIndex((line) => line.startsWith('# '));
   return end === -1 ? rest : rest.slice(0, end);
 }
 
@@ -72,14 +73,14 @@ describe('tools/check-no-stubs wiring', () => {
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('no-stubs');
     expect(check).not.toContain('STUBS');
     const gates = gatesSection();
-    const preflight = gates.find((line) => line.startsWith('pnpm nx affected -t'));
+    const preflight = gates.find((line) => line.startsWith('- `affected`'));
     expect(preflight).toBeDefined();
     expect(preflight).not.toContain('STUBS');
-    expect(gates.find((line) => line.startsWith('STUBS=error '))).toContain('tools:no-stubs');
-    expect(gates.find((line) => line.startsWith('| Merge queue'))).toContain(
+    expect(gates.find((line) => line.startsWith('- `no-stubs-check`'))).toContain('tools:no-stubs');
+    expect(gates.find((line) => line.startsWith('- `full-check`'))).toContain(
       'STUBS=error pnpm check',
     );
-    expect(lineStarting('docs/agent-guide/runbooks/green.md', '8. ')).toContain('STUBS=error');
+    expect(lineStarting(GATES_FILE, '- `no-stubs-check`')).toContain('STUBS=error');
     expect(readRepo('.github/workflows/ci.yml')).not.toContain('STUBS');
     expect(
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),

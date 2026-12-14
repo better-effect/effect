@@ -36,6 +36,7 @@ import { ErrorOf } from '@better-effect/kernel';
 import { FailureClass } from '@better-effect/kernel';
 import { HandlerReturn } from '@better-effect/kernel';
 import { Handlers } from '@better-effect/kernel';
+import { HookFields } from '@better-effect/kernel';
 import { Intersect } from '@better-effect/kernel';
 import { isTransient } from '@better-effect/kernel';
 import { MainArgs } from '@better-effect/kernel';
@@ -53,17 +54,22 @@ import { OpCollection } from '@better-effect/kernel';
 import { OpContext } from '@better-effect/kernel';
 import { OpSpec } from '@better-effect/kernel';
 import { panic } from '@better-effect/kernel';
+import { Policy } from '@better-effect/kernel';
+import { PolicyInfo } from '@better-effect/kernel';
 import { Recovered } from '@better-effect/kernel';
 import { Resource } from '@better-effect/kernel';
 import { ResourceOptions } from '@better-effect/kernel';
 import { Result } from '@better-effect/kernel';
 import { ResultsOf } from '@better-effect/kernel';
+import { RetryDelay } from '@better-effect/kernel';
+import { RetryOnError } from '@better-effect/kernel';
 import { ReturnedDeps } from '@better-effect/kernel';
 import { ReturnedError } from '@better-effect/kernel';
 import { ReturnedValue } from '@better-effect/kernel';
 import { run } from '@better-effect/kernel';
 import { RunArgs } from '@better-effect/kernel';
 import { RunContext } from '@better-effect/kernel';
+import { RunHook } from '@better-effect/kernel';
 import { runMain } from '@better-effect/kernel';
 import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
@@ -174,6 +180,8 @@ export { HandlerReturn }
 
 export { Handlers }
 
+export { HookFields }
+
 // @public (undocumented)
 export interface Idempotent {
     // (undocumented)
@@ -226,6 +234,10 @@ export function orElse<A, E, R, X extends AnyOp>(op: Op<A, E, R>, handler: (erro
 
 export { panic }
 
+export { Policy }
+
+export { PolicyInfo }
+
 // @public (undocumented)
 export function provide<A, E, R, P extends Partial<R>>(op: Op<A, E, R>, deps: P): NoInfer<Op<A, E, Omit<R, keyof P>>>;
 
@@ -251,6 +263,10 @@ export { Result }
 
 export { ResultsOf }
 
+export { RetryDelay }
+
+export { RetryOnError }
+
 export { ReturnedDeps }
 
 export { ReturnedError }
@@ -262,6 +278,8 @@ export { run }
 export { RunArgs }
 
 export { RunContext }
+
+export { RunHook }
 
 export { runMain }
 

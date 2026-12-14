@@ -1,4 +1,5 @@
 import { op, panic } from '@better-effect/core';
+import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
 import {
   isNonNegativeFinite,
   isNonNegativeInteger,
@@ -6,7 +7,6 @@ import {
   isString,
   propertyOf,
 } from '@better-effect/kernel/guards';
-import { retryAfterOf } from '@better-effect/kernel/internal';
 import type {
   AnyOp,
   Deps,
@@ -16,7 +16,6 @@ import type {
   OpContext,
   Result,
   RunContext,
-  NameOf,
   ValueOf,
 } from '@better-effect/core';
 
@@ -25,24 +24,11 @@ const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole millisecon
 const INVALID_POLICY_RESULT_MESSAGE =
   'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
-export interface PolicyInfo<E = unknown, A = unknown> {
-  readonly attempt: number;
-  readonly elapsed: number;
-  readonly startedAt: number;
-  readonly error?: E;
-  readonly value?: A;
-  random: () => number;
-}
-
-export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
-
-export type RetryOnError<E> =
-  | NameOf<E>
-  | readonly NameOf<E>[]
-  | ((error: E) => boolean | Promise<boolean>);
+type RetryAfter<E> = false | ((error: E) => number | undefined);
 
 interface RetryBase<A, E> {
   readonly delay?: number;
+  readonly retryAfter?: RetryAfter<E>;
   readonly retryOnError?: RetryOnError<E>;
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
@@ -74,11 +60,31 @@ const readEnvironment = Object.freeze(
   }),
 );
 
-function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
+function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | PromiseLike<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
   const seen = propertyOf(error, 'name', isString);
   return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
+}
+
+function holdsFields(value: unknown): value is object {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function';
+}
+
+export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
+  if (!holdsFields(failure) || !Object.hasOwn(failure, 'retryAfter')) return undefined;
+  const ms: unknown = Reflect.get(failure, 'retryAfter');
+  return isNonNegativeFinite(ms) ? ms : undefined;
+};
+
+function hintOf<E>(error: E, reader: RetryAfter<E> | undefined): number {
+  if (reader === false) return 0;
+  const ms: unknown = (reader ?? DEFAULT_RETRY_AFTER)(error);
+  return isNonNegativeFinite(ms) ? ms : 0;
+}
+
+function tagsOf<E>(on: RetryOnError<E> | undefined): RetryOnError<E> | undefined {
+  return on === undefined || typeof on === 'string' || typeof on === 'function' ? on : [...on];
 }
 
 type Rc = OpContext<never, object>;
@@ -101,6 +107,7 @@ function infoOf<A, E>(
 interface Waits<A, E> {
   readonly delay: number | undefined;
   readonly policy: Policy<E, A> | undefined;
+  readonly retryAfter: RetryAfter<E> | undefined;
 }
 
 interface Wants<A, E> {
@@ -111,14 +118,14 @@ interface Wants<A, E> {
 function waitOf<A, E>(
   result: Retriable<A, E>,
   info: PolicyInfo<E, A>,
-  { delay, policy }: Waits<A, E>,
+  { delay, policy, retryAfter }: Waits<A, E>,
 ): number | undefined {
   const planned = policy === undefined ? (delay ?? 0) : policy(info);
   if (planned === undefined) return undefined;
   if (policy !== undefined && !isNonNegativeFinite(planned)) {
     return panic(new RangeError(INVALID_POLICY_RESULT_MESSAGE));
   }
-  const asked = result.kind === 'ok' ? 0 : retryAfterOf(result.error);
+  const asked = result.kind === 'ok' ? 0 : hintOf(result.error, retryAfter);
   return Math.ceil(Math.max(planned, asked));
 }
 
@@ -136,8 +143,9 @@ export function retry<O extends AnyOp>(
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
-  const { times, delay, onAttempt, policy, retryIf, retryOnError } = options;
-  const waits: Waits<A, E> = { delay, policy };
+  const { times, delay, onAttempt, policy, retryAfter, retryIf } = options;
+  const retryOnError = tagsOf(options.retryOnError);
+  const waits: Waits<A, E> = { delay, policy, retryAfter };
   const wants: Wants<A, E> = { retryIf, retryOnError };
   if (times !== undefined && !isNonNegativeSafeInteger(times)) {
     return panic(new RangeError(INVALID_TIMES_MESSAGE));

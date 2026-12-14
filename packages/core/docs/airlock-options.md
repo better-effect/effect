@@ -4,9 +4,9 @@ No summary yet.
 
 ```dts
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-    readonly retryOnError?: RetryChoice<NoInfer<E>>;
+    readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
-} & AirlockSpacing<NoInfer<E>>;
+} & RetryDelay<NoInfer<E>>;
 ```
 
 ## Examples

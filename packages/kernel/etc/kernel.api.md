@@ -42,13 +42,11 @@ export interface AirlockBaseOptions<E> {
     readonly classify: (thrown: unknown) => E;
 }
 
-// Warning: (ae-forgotten-export) The symbol "AirlockSpacing" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-    readonly retryOnError?: RetryChoice<NoInfer<E>>;
+    readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
-} & AirlockSpacing<NoInfer<E>>;
+} & RetryDelay<NoInfer<E>>;
 
 // @public (undocumented)
 export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
@@ -167,6 +165,9 @@ export type Handlers<E> = {
         readonly name: T;
     }>) => unknown;
 };
+
+// @public (undocumented)
+export type HookFields = Omit<RunContext, 'runHook' | 'signal' | 'shutdown' | 'waitUntil' | 'detachGraceMs'>;
 
 // @public (undocumented)
 export type Intersect<U> = (U extends unknown ? (x: U) => void : never) extends (x: infer I) => void ? I : never;
@@ -289,6 +290,25 @@ export interface OpSpec {
 export function panic(thrown: unknown): never;
 
 // @public (undocumented)
+export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
+
+// @public (undocumented)
+export interface PolicyInfo<E = unknown, A = unknown> {
+    // (undocumented)
+    readonly attempt: number;
+    // (undocumented)
+    readonly elapsed: number;
+    // (undocumented)
+    readonly error?: E;
+    // (undocumented)
+    readonly random: () => number;
+    // (undocumented)
+    readonly startedAt: number;
+    // (undocumented)
+    readonly value?: A;
+}
+
+// @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
     readonly name: keyof H;
 }>, Deps<O>>;
@@ -322,6 +342,18 @@ export type ResultsOf<T> = {
 };
 
 // @public (undocumented)
+export type RetryDelay<E> = {
+    readonly delay?: number;
+    readonly policy?: never;
+} | {
+    readonly delay?: never;
+    readonly policy?: Policy<E>;
+};
+
+// @public (undocumented)
+export type RetryOnError<E> = NameOf<E> | readonly NameOf<E>[] | ((error: E) => boolean | PromiseLike<boolean>);
+
+// @public (undocumented)
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 // @public (undocumented)
@@ -350,14 +382,17 @@ export interface RunContext {
     // (undocumented)
     readonly random?: () => number;
     // (undocumented)
+    readonly runHook?: RunHook;
+    // (undocumented)
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
-    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly waitUntil?: (work: Work) => void;
 }
+
+// @public (undocumented)
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 
 // @public (undocumented)
 export function runMain<A, E, R>(main: Op<A, E, R>, ...args: MainArgs<A, E, R>): void;
@@ -471,11 +506,10 @@ export type ValuesOf<T> = {
 };
 
 // @public (undocumented)
-export function yieldNow(): Promise<void>;
+export type Work = Promise<Result<unknown, unknown>>;
 
-// Warnings were encountered during analysis:
-//
-// dist/airlock.d.ts:26:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
+// @public (undocumented)
+export function yieldNow(): Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 

@@ -3,7 +3,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
-import { unreachable } from '@better-effect/core';
+import { run as runOp, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import {
   ALLOW_LIST_FILE,
@@ -122,11 +122,15 @@ async function projects(
   const dirs: Record<HostName, string> = { rslint: '', eslint: '', oxlint: '' };
   for (const host of HOSTS) {
     dirs[host] = valueOf(
-      await prepareHostProject(
-        host,
-        fixture,
-        path.join(tempRoot, label, fixture, host),
-        FIXTURE_ROOT,
+      valueOf(
+        await runOp(
+          prepareHostProject(
+            host,
+            fixture,
+            path.join(tempRoot, label, fixture, host),
+            FIXTURE_ROOT,
+          ),
+        ),
       ),
     );
   }
@@ -142,7 +146,8 @@ async function findingsOf(
     eslint: [],
     oxlint: [],
   };
-  for (const host of HOSTS) out[host] = valueOf(await runHost(host, dirs[host], mode));
+  for (const host of HOSTS)
+    out[host] = valueOf(valueOf(await runOp(runHost(host, dirs[host], mode))));
   return out;
 }
 
@@ -154,7 +159,8 @@ async function treesOf(
     eslint: {},
     oxlint: {},
   };
-  for (const host of HOSTS) out[host] = valueOf(await readTree(path.join(dirs[host], 'src')));
+  for (const host of HOSTS)
+    out[host] = valueOf(valueOf(await runOp(readTree(path.join(dirs[host], 'src')))));
   return out;
 }
 
@@ -242,8 +248,7 @@ describe('[lint-host-parity] compareHosts', () => {
     );
     expect(typedOnly.absentIn).toContain('oxlint');
     expect(typedOnly.note.length).toBeGreaterThan(0);
-    expect(hostSpecificIds.map((entry) => entry.rule)).toContain('no-wildcard-export');
-    for (const entry of hostSpecificIds) expect(entry.note.length).toBeGreaterThan(0);
+    expect(hostSpecificIds).toStrictEqual([]);
     const typedRule = '@better-effect/typed-demo';
     const typed = sample(typedRule, 2);
     const report = compareHosts({
@@ -268,20 +273,20 @@ describe('[lint-host-parity] gate values', () => {
 
   it('[LPR-02] runHost fails with a typed error when the host prints no JSON (invalid)', async () => {
     const empty = folderWith('empty-project', {});
-    expectParityFailure(await runHost('eslint', empty, 'lint'), 'eslint output');
+    expectParityFailure(valueOf(await runOp(runHost('eslint', empty, 'lint'))), 'eslint output');
   });
 
   it('[LPR-03] prepareHostProject fails when the fixture root holds no src for the fixture (exceptional)', async () => {
     const bare = folderWith('bare-fixture-root', { 'migrate/expected/a.ts': 'export {};\n' });
     const dest = path.join(tempRoot, 'bare-dest');
-    const prepared = await prepareHostProject('eslint', 'migrate', dest, bare);
+    const prepared = valueOf(await runOp(prepareHostProject('eslint', 'migrate', dest, bare)));
     expect(failureOf(prepared)).toBeInstanceOf(LintParityError);
     expect(failureOf(prepared)?.name).toBe('LintParityError');
   });
 
   it('[LPR-04] readTree keys the files of nested folders by their / path (valid)', async () => {
     const root = folderWith('nested-tree', { 'a.ts': 'one', 'inner/deep/b.ts': 'two' });
-    expect(valueOf(await readTree(root))).toStrictEqual({
+    expect(valueOf(valueOf(await runOp(readTree(root))))).toStrictEqual({
       'a.ts': 'one',
       'inner/deep/b.ts': 'two',
     });
@@ -313,7 +318,10 @@ describe('[lint-host-parity] gate values', () => {
   });
 
   it('[LPR-08] readTree of a missing folder is a failure value (exceptional)', async () => {
-    expectParityFailure(await readTree(path.join(tempRoot, 'absent-folder')), 'ENOENT');
+    expectParityFailure(
+      valueOf(await runOp(readTree(path.join(tempRoot, 'absent-folder')))),
+      'ENOENT',
+    );
   });
 });
 
@@ -365,7 +373,9 @@ describe('[lint-host-parity] real CLIs (integration, slow)', () => {
       async () => {
         await findingsOf(dirs, 'fix');
         const trees = await treesOf(dirs);
-        const expected = valueOf(await readTree(path.join(FIXTURE_ROOT, fixture, 'expected')));
+        const expected = valueOf(
+          valueOf(await runOp(readTree(path.join(FIXTURE_ROOT, fixture, 'expected')))),
+        );
         expect(Object.keys(expected).length).toBeGreaterThan(0);
         for (const host of HOSTS) expect(trees[host], host).toStrictEqual(expected);
       },

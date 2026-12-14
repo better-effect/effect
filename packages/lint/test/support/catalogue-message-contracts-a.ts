@@ -44,9 +44,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     ],
   },
   'no-conflicting-dep-names': {
-    inconsistentDepName: [
-      'The same dependency is read under different names in different ops, so a reader cannot tell it is one thing',
-      'Use one name in `deps` for the dependency in every op',
+    conflictingDepName: [
+      'The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name',
+      'rename one of the deps in its `deps` object so each name has one type',
     ],
   },
   'core-mcwa-only': {
@@ -59,7 +59,7 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'replace `{{source}}` with a web API',
     ],
   },
-  'loop-checks-signal': {
+  'check-signal-in-loops': {
     loopIgnoresSignal: [
       'A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it',
       'Add `signal.throwIfAborted()` in the loop body',
@@ -176,6 +176,16 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
     docShape: [
       'This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}',
       'Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page',
+    ],
+  },
+  'no-wildcard-module-syntax': {
+    wildcardImport: [
+      "`{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses",
+      "Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`",
+    ],
+    wildcardReExport: [
+      "`{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports",
+      "Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`",
     ],
   },
   'see-link-resolves': {

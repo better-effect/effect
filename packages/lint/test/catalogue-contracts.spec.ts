@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, messagesOf, rowOf } from '../src/catalogue.ts';
 import { rules } from '../src/rules/index.ts';
+import { presets } from '../src/presets.ts';
 import {
   FAILURE_NAME_IDS,
   fixOf,
   membersOf,
+  TYPE_CHECKED_TIERS,
   registeredNames,
   textsOf,
   whatOf,
@@ -130,17 +132,16 @@ describe('catalogue H7 texts', () => {
     expect(fix).not.toContain("op('chargeCard')");
   });
 
-  it('[DL-54] no-unsafe-transient names the flag and the statement-level deadlock, and its fix removes the entry', () => {
+  it('[DL-54] no-unsafe-transient names unsafe retries and moves deadlocks to the transaction', () => {
     const row = rowOf('no-unsafe-transient');
     expect(Object.keys(row?.messages ?? {}).toSorted()).toStrictEqual([
-      'transientNotLiteral',
-      'transientUnjustified',
+      'retryAll',
+      'retryDeadlock',
+      'retryNotTransient',
     ]);
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('`transient` flag');
-    expect(whatOf('no-unsafe-transient', 'transientUnjustified')).toContain('one SQL statement');
-    expect(fixOf('no-unsafe-transient', 'transientUnjustified')).toContain(
-      'remove the entry from the `transient` list',
-    );
+    expect(whatOf('no-unsafe-transient', 'retryNotTransient')).toContain('`transient = false`');
+    expect(whatOf('no-unsafe-transient', 'retryDeadlock')).toContain('one SQL statement');
+    expect(fixOf('no-unsafe-transient', 'retryDeadlock')).toContain('whole transaction');
   });
 
   it('[DL-62] unwrap-at-edges says what to type inside an op and at an edge', () => {
@@ -188,7 +189,7 @@ describe('catalogue H7 texts', () => {
     expect(registeredNames).toContain('no-renamed-api');
   });
 
-  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and typed', () => {
+  it('[Q17 Q87] no-retry-if is a built type-aware row in recommended, strict, migrate-from-effect and the type-checked tiers', () => {
     const row = rowOf('no-retry-if');
     expect(row).toMatchObject({
       status: 'built',
@@ -197,7 +198,13 @@ describe('catalogue H7 texts', () => {
       needs: 'types',
       fix: 'fix',
       engine: 'L2',
-      presets: ['recommended', 'strict', 'migrate-from-effect', 'typed'],
+      presets: [
+        'recommended',
+        'strict',
+        'migrate-from-effect',
+        'recommended-type-checked',
+        'strict-type-checked',
+      ],
       docRow: 'lint-and-tooling-plan §3.1 #21',
       goal: 'Failures are retried through `retryOnError`, values through `retryIf` (QG-12, type-aware)',
     });
@@ -206,7 +213,7 @@ describe('catalogue H7 texts', () => {
       'retryIfDoesNotFitRetryOnError',
       'retryOnErrorAlreadySet',
     ]);
-    for (const preset of ['recommended', 'strict', 'migrate-from-effect', 'typed'] as const) {
+    for (const preset of ['recommended', 'strict', 'migrate-from-effect', ...TYPE_CHECKED_TIERS]) {
       expect(membersOf(preset)).toContain('no-retry-if');
     }
     expect(registeredNames).toContain('no-retry-if');
@@ -323,5 +330,31 @@ describe('no-untyped-failure row', () => {
     expect(Object.keys(found?.messages ?? {})).toStrictEqual(['untypedFailure']);
     expect(CATALOGUE.filter((row) => row.id === 'no-untyped-failure')).toHaveLength(1);
     expect(Object.keys(rules)).toContain('no-untyped-failure');
+  });
+});
+
+describe('no-wildcard-module-syntax row', () => {
+  it('[NWM-22] is one built enforce row on the oxlint host with two message ids, in the rules record and the three presets', () => {
+    const found = rowOf('no-wildcard-module-syntax');
+    expect(found?.kind).toBe('enforce');
+    expect(found?.status).toBe('built');
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(Object.keys(found?.messages ?? {})).toStrictEqual([
+      'wildcardImport',
+      'wildcardReExport',
+    ]);
+    expect(CATALOGUE.filter((row) => row.id === 'no-wildcard-module-syntax')).toHaveLength(1);
+    expect(Object.keys(rules)).toContain('no-wildcard-module-syntax');
+    expect(presets.recommended['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets.strict['@better-effect/no-wildcard-module-syntax']).toBe('error');
+    expect(presets['migrate-from-effect']['@better-effect/no-wildcard-module-syntax']).toBe(
+      'error',
+    );
+    expect(
+      presets['recommended-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
+    expect(
+      presets['strict-type-checked']['@better-effect/no-wildcard-module-syntax'],
+    ).toBeUndefined();
   });
 });

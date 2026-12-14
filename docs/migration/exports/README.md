@@ -179,7 +179,7 @@ Columns: (1) becomes a better-effect api; (2) becomes plain javascript or a stan
 | [LayerRef](effect/LayerRef.md) | 4 | 2 | 0 | 2 | 0 | 0 | new-in-be → `@better-effect/wire` `lazy()` handle with `refresh()` and `invalidate()` (proposal N-C09-05) |
 | [LogLevel](effect/LogLevel.md) | 11 | 0 | 10 | 1 | 0 | 0 | standard → OpenTelemetry `SeverityNumber` (Logs data model), or the level names of the application's logger |
 | [Logger](effect/Logger.md) | 25 | 1 | 11 | 4 | 8 | 1 | standard → no own logger: the application's logger as a declared dep, or OpenTelemetry Logs (CC-07) |
-| [ManagedRuntime](effect/ManagedRuntime.md) | 4 | 2 | 1 | 1 | 0 | 0 | package → `@better-effect/wire` `wire({…}, { retryFailedBuild: false })` plus `run(op, unwrap(await run(app)))` (B-05, RT-04) |
+| [ManagedRuntime](effect/ManagedRuntime.md) | 4 | 2 | 1 | 1 | 0 | 0 | package → `@better-effect/wire` `wire({…}, { onBuildFailure: 'keep' })` plus `run(op, unwrap(await run(app)))` (B-05, RT-04) |
 | [Match](effect/Match.md) | 50 | 0 | 42 | 8 | 0 | 0 | platform → `switch` on the discriminant with a `satisfies never` default (TypeScript narrowing); `recover` in `@better-effect/core` for tagged errors |
 | [Metric](effect/Metric.md) | 48 | 0 | 36 | 10 | 0 | 2 | standard → OpenTelemetry Metrics API (`metrics.getMeter(name).createCounter(…)` and friends) called directly (CC-07, ST-16) |
 | [MutableHashMap](effect/MutableHashMap.md) | 17 | 0 | 17 | 0 | 0 | 0 | platform → `Map` |

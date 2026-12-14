@@ -196,7 +196,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
-  'require-abandon-after': {
+  'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
       'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
@@ -272,13 +272,35 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
     ],
   },
   'no-unsafe-transient': {
-    transientUnjustified: [
-      'The `transient` list names an error class that does not carry the `transient` flag, or a deadlock or serialization error on an airlock that wraps one SQL statement, so a retry could repeat a side effect or one statement of a lost transaction',
-      'remove the entry from the `transient` list',
+    retryAll: [
+      '`retryOnError` accepts every failure, so it also retries failures whose class declares `transient = false`',
+      'remove `retryOnError` to retry only the failures `isTransient` accepts',
     ],
-    transientNotLiteral: [
-      '`transient` is not a literal list, so the rule cannot check each error',
-      'Write the errors out in an array literal of classes declared with the `transient` flag',
+    retryNotTransient: [
+      '`retryOnError` can retry `{{name}}`, which declares `transient = false`, so a retry could repeat a side effect that is not safe to run twice',
+      'name only classes that declare `transient = true`',
+    ],
+    retryDeadlock: [
+      '`retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction',
+      'move the retry of `{{name}}` to the airlock that wraps the whole transaction',
+    ],
+  },
+  'transient-flag': {
+    transientUndeclared: [
+      '`{{name}}` can be returned by an airlock `classify` and does not declare `transient`, so nobody has decided whether the call may be repeated',
+      'Declare `readonly transient = true` in the class when a repeat is safe and may succeed, else `readonly transient = false`',
+    ],
+  },
+  'no-mixed-breakers': {
+    mixedBreakers: [
+      'This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules',
+      'remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker',
+    ],
+  },
+  'no-mixed-rate-limiters': {
+    mixedRateLimiters: [
+      'This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules',
+      'remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter',
     ],
   },
 };

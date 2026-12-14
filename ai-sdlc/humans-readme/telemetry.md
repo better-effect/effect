@@ -1,0 +1,78 @@
+# Telemetry of the agent harnesses
+
+Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode, Grok and the T3 Code server send their events to it. The watch reads these events to see what happens inside a run. Issues: #3233 (design), #3235 (setup).
+
+## What is collected
+
+- Claude Code: log events (prompts, API requests and errors, tool decisions and results, tokens, cost) and metrics.
+- Codex: log events (prompts, tool decisions, API requests, tokens).
+- OpenCode: traces, logs and metrics of its experimental OpenTelemetry support.
+- Grok: logs and metrics of its external OTLP export. Grok redacts content by default.
+- T3 Code server: its own traces, metrics and logs.
+
+Prompt text is in the events. This is necessary to find the slot of a session from its brief.
+
+## Where it stays
+
+- The collector listens on `127.0.0.1:4317` (gRPC) and `127.0.0.1:4318` (HTTP) only.
+- It writes JSON lines to `~/.better-effect/otel/logs.jsonl`, `metrics.jsonl` and `traces.jsonl`.
+- It rotates each file at 100 MB and keeps files for 7 days. Traces keep up to 20 GB (about 10 hours at the current rate); logs and metrics keep up to 2 GB and 1 GB.
+- Nothing leaves the machine. No cloud account is used.
+
+## Install
+
+```sh
+bash tools/scripts/setup-otel.sh
+```
+
+The script does these steps:
+
+1. It downloads one pinned `otelcol-contrib` and checks its checksum.
+2. It writes the collector config and a user service (launchd on macOS, systemd on Linux), and starts it.
+3. It merges the settings of each installed harness. It backs up each file before the first change.
+4. It sends one test event and reads it back from `logs.jsonl`.
+
+Then restart T3 Code once. New sessions send events. A running session does not.
+
+A second run changes nothing when all is in place.
+
+## Settings that the script changes
+
+| Harness        | File                                | What                                                                                      |
+| -------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| Claude Code    | `~/.claude/settings.json`           | `env`: `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_*` to `127.0.0.1:4317`                       |
+| Codex          | `~/.codex/config.toml`              | one `[otel]` table to `127.0.0.1:4318/v1/logs`                                            |
+| OpenCode       | `~/.config/opencode/opencode.jsonc` | `experimental.openTelemetry: true`                                                        |
+| OpenCode, Grok | `~/.t3/userdata/settings.json`      | `providerInstances.<id>.environment`: the `OTEL_*` variables (and `GROK_EXTERNAL_OTEL=1`) |
+| T3 Code server | `~/.t3/userdata/settings.json`      | `observability`: the three OTLP URLs                                                      |
+
+Backups are in `~/.better-effect/otel/backups/`. The file `<name>.orig` is the file before the first install.
+
+## Check
+
+```sh
+bash tools/scripts/setup-otel.sh --check
+```
+
+Each line starts with `OK`, `FAIL` or `SKIP`. The exit code is 0 when no line failed.
+
+## Read one event
+
+```sh
+tail -n 1 ~/.better-effect/otel/logs.jsonl | node -e 'process.stdin.on("data", (d) => console.dir(JSON.parse(d), { depth: 8 }))'
+```
+
+Each line is one OTLP export: `resourceLogs[].scopeLogs[].logRecords[]`. The attribute `service.name` names the harness. Claude Code puts the session in `session.id`. Codex puts it in `conversation.id`.
+
+## Turn it off
+
+- To stop the collector for a time on macOS: `launchctl bootout gui/$(id -u)/dev.better-effect.otelcol`. To start it again, run the script.
+- The harnesses keep their settings. When the collector is off, their export fails without effect on the run.
+
+## Remove
+
+```sh
+bash tools/scripts/setup-otel.sh --uninstall
+```
+
+This removes the service, the binary, the collector config and each setting that the script added. It removes the settings key by key, so your later edits to those files stay. The event files and the backups stay in `~/.better-effect/otel/`. Delete that folder to remove them.

@@ -1,7 +1,7 @@
 import type { Node, Scope } from '@oxlint/plugins';
 import { asNode, asRecord, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { airlockWrappers, coreNames } from '../kit/core-ops.ts';
+import { coreNames } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -118,7 +118,6 @@ const createForwardSignalRule = (): YagniRule =>
     createOnce: (context) => {
       let functions: readonly SignalFunction[] = DEFAULT_FUNCTIONS;
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let imports: ReadonlyMap<string, ImportBinding> = new Map();
 
       const targetOf = (call: NodeRecord, callee: NodeRecord): SignalTarget | undefined => {
@@ -135,7 +134,7 @@ const createForwardSignalRule = (): YagniRule =>
         const call = asRecord(node);
         const callee = call['callee'];
         if (!isRecord(callee)) return;
-        const place = placeFunction(call, names, wrappers, (candidate) =>
+        const place = placeFunction(call, context.sourceCode, names, (candidate) =>
           isAirlockCallee(context, names, candidate),
         );
         if (place === undefined) return;
@@ -171,7 +170,7 @@ const createForwardSignalRule = (): YagniRule =>
         const scope = scopeAt(context.sourceCode, node);
         const found = controllerSignalAt(member, scope);
         if (found === undefined) return;
-        const place = placeFunction(member, names, wrappers, (candidate) =>
+        const place = placeFunction(member, context.sourceCode, names, (candidate) =>
           isAirlockCallee(context, names, candidate),
         );
         if (place === undefined) return;
@@ -196,7 +195,6 @@ const createForwardSignalRule = (): YagniRule =>
         },
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
           const body = asRecord(program)['body'];
           imports = importBindings(listOf(body));
         },

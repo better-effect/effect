@@ -14,7 +14,7 @@ const COLD_START_PROGRAM = [
   'const [file, json] = process.argv.slice(1);',
   'const loaded = await import(pathToFileURL(file).href);',
   'await loaded.handler(JSON.parse(json), {});',
-  'console.log(JSON.stringify({ coldStartMs: performance.now() }));',
+  'console.log(JSON.stringify({ coldStart: performance.now() }));',
 ].join('\n');
 
 const PROMPT_HEAD = [
@@ -94,7 +94,7 @@ describe('[module state]', () => {
 
   it('[CMS-03] [regression] a cold start runs the same child program (valid)', async () => {
     const world = fakeWorld({
-      exec: () => ({ code: 0, stdout: '{"coldStartMs": 12}\n', stderr: '' }),
+      exec: () => ({ code: 0, stdout: '{"coldStart": 12}\n', stderr: '' }),
     });
     await coldStart({ name: 'handler', file: ENTRY_FILE }, { id: 1 }, 1, world.ports);
     expect(world.execCalls.map((call) => call.args)).toEqual([

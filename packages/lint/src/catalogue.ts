@@ -1,6 +1,12 @@
-import { ALL_ROWS } from './catalogue/rows.ts';
+import { ALL_ROWS } from './catalogue/generated.ts';
 
-export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
+export type PresetName =
+  | 'recommended'
+  | 'recommended-type-checked'
+  | 'strict'
+  | 'strict-type-checked'
+  | 'migrate-from-effect'
+  | 'adopt';
 
 export type RuleKind = 'migrate' | 'enforce' | 'borrowed';
 
@@ -8,7 +14,7 @@ export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 
 export type RuleFix = 'fix' | 'suggestion' | 'none';
 
-export type RuleEngine = 'L1' | 'L2' | 'L1+L3';
+export type RuleEngine = 'L1' | 'L2' | 'L1+L3' | 'L3';
 
 export interface CatalogueMessage {
   readonly what: string;

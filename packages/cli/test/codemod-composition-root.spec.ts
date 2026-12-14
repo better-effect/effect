@@ -50,7 +50,7 @@ describe('codemod over the layer composition root', () => {
       expect(first).not.toContain('Layer.Layer');
       expect(first).not.toContain('.pipe(');
       expect(first).toContain('...adapters }');
-      expect(first).toContain('wire(layer, { retryFailedBuild: false })');
+      expect(first).toContain("wire(layer, { onBuildFailure: 'keep' })");
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

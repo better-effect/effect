@@ -94,9 +94,14 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03] ./internal exports findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
+  it('[IE-03][regression] ./internal exports defineRow, findConflictingDepNames, findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
-    expect(Object.keys(loaded)).toStrictEqual(['findUndeclaredUses', 'repoConfigs']);
+    expect(Object.keys(loaded)).toStrictEqual([
+      'defineRow',
+      'findConflictingDepNames',
+      'findUndeclaredUses',
+      'repoConfigs',
+    ]);
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
