@@ -226,7 +226,7 @@ const problemsOf = (entries: readonly Entry[]): readonly string[] => [
     .map((entry) => `${entry.item}: open without an issue`),
 ];
 
-const ruleIdsOf = (entry: Entry): readonly string[] =>
+const ruleIDsOf = (entry: Entry): readonly string[] =>
   Array.from(entry.mechanism.matchAll(RULE_IN_CELL), (found) => found[1] ?? '');
 
 const SPECS_WITH_FIXTURES: readonly string[] = Object.freeze([
@@ -267,7 +267,7 @@ describe('the mapping of the correctness checks of the Effect editor tooling', (
   });
 
   it('[ETC-09] each rule that the page names exists in the catalogue', () => {
-    const named = entriesOf(read(PAGE)).flatMap(ruleIdsOf);
+    const named = entriesOf(read(PAGE)).flatMap(ruleIDsOf);
     expect(named.length).toBeGreaterThan(0);
     expect(named.filter((id) => !CATALOGUE.some((row) => row.id === id))).toEqual([]);
   });
@@ -275,7 +275,7 @@ describe('the mapping of the correctness checks of the Effect editor tooling', (
   it('[ETC-10] each covered row that names a rule has a fixture titled with its upstream item', () => {
     const titles = SPECS_WITH_FIXTURES.map(read).join('\n');
     const without = entriesOf(read(PAGE))
-      .filter((entry) => entry.disposition === 'covered by' && ruleIdsOf(entry).length > 0)
+      .filter((entry) => entry.disposition === 'covered by' && ruleIDsOf(entry).length > 0)
       .filter((entry) => !titles.includes(`] ${entry.item}:`));
     expect(without.map((entry) => entry.item)).toEqual([]);
   });
