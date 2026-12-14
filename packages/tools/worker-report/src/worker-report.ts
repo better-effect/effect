@@ -1,9 +1,13 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { settleSync } from '@better-effect/kernel';
-import { DEFAULT_LIMITS, defaultDirectory, report } from '@better-effect/tools-otel-report';
-import type { SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
+import {
+  DEFAULT_LIMITS,
+  defaultDirectory,
+  parseFlags,
+  report,
+  textFlag,
+} from '@better-effect/tools-otel-report';
+import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
 import { DEFAULT_REPOSITORY } from '@better-effect/tools-pick';
 import { inspectWorktree, listWorktrees, mainClone, topLevel } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
@@ -48,43 +52,38 @@ export interface Outcome {
   readonly text: string;
 }
 
+const FLAGS: FlagKinds = Object.freeze({
+  self: 'boolean',
+  window: 'string',
+  slot: 'string',
+  issue: 'string',
+  runs: 'string',
+  dir: 'string',
+  repo: 'string',
+  'no-tracker': 'boolean',
+  all: 'boolean',
+  json: 'boolean',
+});
+
 export function parseOptions(args: readonly string[]): Options | undefined {
-  const parsed = settleSync(() =>
-    parseArgs({
-      args: [...args],
-      options: {
-        self: { type: 'boolean' },
-        window: { type: 'string' },
-        slot: { type: 'string' },
-        issue: { type: 'string' },
-        runs: { type: 'string' },
-        dir: { type: 'string' },
-        repo: { type: 'string' },
-        'no-tracker': { type: 'boolean' },
-        all: { type: 'boolean' },
-        json: { type: 'boolean' },
-      },
-      strict: true,
-      allowPositionals: false,
-    }),
-  );
-  if (parsed.kind !== 'ok') return undefined;
-  const values = parsed.value.values;
-  const window = Number(values.window ?? DEFAULT_WINDOW);
-  const issue = values.issue === undefined ? undefined : Number(values.issue);
+  const values = parseFlags(args, FLAGS);
+  if (values === undefined) return undefined;
+  const window = Number(textFlag(values, 'window') ?? DEFAULT_WINDOW);
+  const issueText = textFlag(values, 'issue');
+  const issue = issueText === undefined ? undefined : Number(issueText);
   if (!Number.isFinite(window) || window <= 0) return undefined;
   if (issue !== undefined && !Number.isInteger(issue)) return undefined;
   return {
-    self: values.self === true,
+    self: values['self'] === true,
     window: window * MILLIS_IN_MINUTE,
-    slot: values.slot,
+    slot: textFlag(values, 'slot'),
     issue,
-    runs: values.runs,
-    directory: values.dir,
-    repository: values.repo ?? DEFAULT_REPOSITORY,
+    runs: textFlag(values, 'runs'),
+    directory: textFlag(values, 'dir'),
+    repository: textFlag(values, 'repo') ?? DEFAULT_REPOSITORY,
     tracker: values['no-tracker'] !== true,
-    all: values.all === true,
-    json: values.json === true,
+    all: values['all'] === true,
+    json: values['json'] === true,
   };
 }
 

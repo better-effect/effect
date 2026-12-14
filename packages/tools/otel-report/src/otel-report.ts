@@ -1,11 +1,12 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
-import { err, ok, settleSync } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
 import { OtelReportError } from './errors.ts';
 import { sessionEventOf } from './events.ts';
+import { parseFlags, textFlag } from './flags.ts';
+import type { FlagKinds } from './flags.ts';
 import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
 import { detailOf, shownSessions, tableOf } from './render.ts';
@@ -48,53 +49,35 @@ function minutes(value: string | undefined, fallback: number): number | undefine
   return Number.isFinite(parsed) && parsed > 0 ? parsed * MILLIS_IN_MINUTE : undefined;
 }
 
+const FLAGS: FlagKinds = Object.freeze({
+  window: 'string',
+  dir: 'string',
+  slot: 'string',
+  session: 'string',
+  'hung-tool': 'string',
+  'hung-model': 'string',
+  all: 'boolean',
+  json: 'boolean',
+});
+
 export function parseOptions(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ): Options | undefined {
-  const parsed = safeParse(args);
+  const parsed = parseFlags(args, FLAGS);
   if (parsed === undefined) return undefined;
-  const window = minutes(parsed['window'], DEFAULT_WINDOW * MILLIS_IN_MINUTE);
-  const hungTool = minutes(parsed['hung-tool'], DEFAULT_LIMITS.hungTool);
-  const hungModel = minutes(parsed['hung-model'], DEFAULT_LIMITS.hungModel);
+  const window = minutes(textFlag(parsed, 'window'), DEFAULT_WINDOW * MILLIS_IN_MINUTE);
+  const hungTool = minutes(textFlag(parsed, 'hung-tool'), DEFAULT_LIMITS.hungTool);
+  const hungModel = minutes(textFlag(parsed, 'hung-model'), DEFAULT_LIMITS.hungModel);
   if (window === undefined || hungTool === undefined || hungModel === undefined) return undefined;
   return {
-    directory: parsed['dir'] ?? defaultDirectory(env),
+    directory: textFlag(parsed, 'dir') ?? defaultDirectory(env),
     window,
     limits: { ...DEFAULT_LIMITS, hungTool, hungModel },
-    slot: parsed['slot'],
-    session: parsed['session'],
-    all: parsed['all'] === 'true',
-    json: parsed['json'] === 'true',
-  };
-}
-
-function safeParse(
-  args: readonly string[],
-): Readonly<Record<string, string | undefined>> | undefined {
-  const parsed = settleSync(() =>
-    parseArgs({
-      args: [...args],
-      options: {
-        window: { type: 'string' },
-        dir: { type: 'string' },
-        slot: { type: 'string' },
-        session: { type: 'string' },
-        'hung-tool': { type: 'string' },
-        'hung-model': { type: 'string' },
-        all: { type: 'boolean' },
-        json: { type: 'boolean' },
-      },
-      strict: true,
-      allowPositionals: false,
-    }),
-  );
-  if (parsed.kind !== 'ok') return undefined;
-  const values = parsed.value.values;
-  return {
-    ...values,
-    all: values.all === true ? 'true' : 'false',
-    json: values.json === true ? 'true' : 'false',
+    slot: textFlag(parsed, 'slot'),
+    session: textFlag(parsed, 'session'),
+    all: parsed['all'] === true,
+    json: parsed['json'] === true,
   };
 }
 
