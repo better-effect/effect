@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -83,10 +84,10 @@ async function migrate(secrets: string): Promise<{
   });
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/cli/aws-secrets.ts', 'src/cli/endpoint.ts'], plugin };
-  const one = await runCodemod(options, realPorts);
+  const one = await promiseOfOp(runCodemod(options, realPorts));
   expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/cli/aws-secrets.ts');
-  const two = await runCodemod(options, realPorts);
+  const two = await promiseOfOp(runCodemod(options, realPorts));
   expect(two.errors).toStrictEqual([]);
   return {
     first,

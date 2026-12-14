@@ -1,9 +1,9 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
-import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset } from '../types.ts';
 import { isInScope } from './fix-agent-scope.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 export type PresetLevel = 'error' | 'warn' | 'off';
 
@@ -46,16 +46,11 @@ export function choosePresets(
   return effectFiles.some((file) => isInScope(file, scope)) ? EFFECT_PRESETS : PLAIN_PRESETS;
 }
 
-export async function detectPresets(
+export const detectPresets: (
   cwd: string,
   ports: Ports,
   scope: readonly string[],
-): Promise<DetectedPresets> {
-  const listed = await listLintableFiles(cwd, ports);
-  const inside = listed.filter((file) => isInScope(file, scope));
-  const effectFiles = await filesImportingEffect(cwd, inside, ports);
-  return { presets: choosePresets(effectFiles, scope), effectFiles };
-}
+) => Promise<DetectedPresets> = notImplemented;
 
 export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLevel {
   return LEVEL_RANK[left] >= LEVEL_RANK[right] ? left : right;

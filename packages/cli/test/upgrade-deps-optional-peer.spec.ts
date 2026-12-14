@@ -11,6 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const BASE = JSON.stringify({ name: 'worker', version: '1.0.0', dependencies: { hono: '^4.0.0' } });
@@ -103,7 +104,7 @@ describe('upgrade-deps-optional-peer', () => {
     const dir = await makeProject({ 'package.json': BASE });
     const project = await projectInfo(dir);
     const plan = planDependencies(project, SCHEMA_AND_ZOD, REGISTRY, { install: false });
-    const outcome = await applyDependencies(project, plan, realPorts);
+    const outcome = await promiseOfOp(applyDependencies(project, plan, realPorts));
     const written = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
     const spec = written.dependencies?.['zod'] ?? '';
     expect(satisfiesPeer(spec)).toBe(true);

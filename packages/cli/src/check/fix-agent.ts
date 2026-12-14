@@ -1,6 +1,5 @@
 import type { CheckOptions, check } from '../check.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
-import { resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
@@ -11,6 +10,7 @@ import type { AgentRun, AgentTools } from './fix-agent-loop.ts';
 import { COMPANION_RULES, companionsOf } from './fix-agent-companions.ts';
 import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 export { isInScope, scopeFixes } from './fix-agent-scope.ts';
 
@@ -63,14 +63,6 @@ export const AGENT_STEP_FLAGS: Readonly<Record<FixAgentName, string>> = Object.f
   codex: '--sandbox workspace-write',
 });
 
-const CODEX_POLISH_FLAG = '--full-auto';
-
-const CODEX_STEP_FLAGS: readonly string[] = Object.freeze(['--sandbox', 'workspace-write']);
-
-const CODEX_PROGRAM = 'codex';
-
-const NO_ENV: DetectEnv = Object.freeze({});
-
 const STEP_ONE_MESSAGE = 'check --fix: step 1 mechanical fixes';
 
 const NO_LINK_LINE =
@@ -91,36 +83,11 @@ const notFoundLine = (name: FixAgentName): string =>
 const questionOf = (installed: readonly FixAgentName[]): string =>
   `Hand what step 1 leaves to an AI agent? [${[...installed, 'none'].join('/')}] `;
 
-function stepPorts(ports: Ports): Ports {
-  return {
-    ...ports,
-    exec: {
-      run: async (command, args, cwd) =>
-        ports.exec.run(
-          command,
-          command === CODEX_PROGRAM
-            ? args.flatMap((arg, at) =>
-                at === 1 && arg === CODEX_POLISH_FLAG ? CODEX_STEP_FLAGS : [arg],
-              )
-            : args,
-          cwd,
-        ),
-    },
-  };
-}
-
-async function harnessOf(
+const harnessOf: (
   name: FixAgentName,
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
-): Promise<PolishHarness | undefined> {
-  const found = await resolveHarness(
-    FIX_AGENTS[name],
-    stepPorts(ports),
-    hooks?.env ?? ports.env ?? NO_ENV,
-  );
-  return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
-}
+) => Promise<PolishHarness | undefined> = notImplemented;
 
 async function answerOf(
   ports: Ports,

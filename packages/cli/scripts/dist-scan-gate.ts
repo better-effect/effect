@@ -2,15 +2,11 @@ import { causeOf } from '@better-effect/core';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { attempt } from '../src/airlocks/attempt.ts';
-import { scanDist } from '../src/dist-scan.ts';
-import type { DistFinding } from '../src/dist-scan.ts';
-import { nodeDistFs } from '../src/airlocks/node.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 const PACKAGES_DIR = 'packages';
 const MANIFEST_FILE = 'package.json';
 const USAGE = 'usage: dist-scan-gate.ts <project>';
-const EXIT_CLEAN = 0;
-const EXIT_FINDINGS = 1;
 const EXIT_NOT_SCANNED = 2;
 
 function chainOf(failure: unknown): readonly string[] {
@@ -28,17 +24,7 @@ export function messagesOf(failure: unknown): readonly string[] {
   return shown;
 }
 
-function lineOf(project: string, finding: DistFinding): string {
-  const place = `${PACKAGES_DIR}/${project}/${finding.file}:${String(finding.line)}`;
-  return `${place}: ${finding.id}: ${finding.message}`;
-}
-
-async function report(project: string, folder: string): Promise<number> {
-  const findings = await scanDist(folder, nodeDistFs);
-  for (const finding of findings) console.error(lineOf(project, finding));
-  console.log(`dist scan ${project}: ${String(findings.length)} findings`);
-  return findings.length === 0 ? EXIT_CLEAN : EXIT_FINDINGS;
-}
+const report: (project: string, folder: string) => Promise<number> = notImplemented;
 
 export async function main(args: readonly string[], cwd: string): Promise<number> {
   const [project, ...rest] = args;

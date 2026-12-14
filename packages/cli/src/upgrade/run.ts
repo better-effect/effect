@@ -1,7 +1,6 @@
 import { NamedError } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import { join } from 'node:path';
-import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
 import type { HarnessResult } from '../harness.ts';
 import type { PolishOutcome } from '../polish.ts';
@@ -10,6 +9,7 @@ import type { BeforeWorktree } from '../worktree.ts';
 import { portableOf } from './portable.ts';
 import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 export function wallNow(context: RunContext | undefined): number {
   return context?.clock?.now() ?? Date.now();
@@ -79,32 +79,4 @@ export async function portableFor(run: Run): Promise<Portable> {
   return portableOf(run.cwd, run.ports, run.before);
 }
 
-export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
-  const filesRewritten = run.changed.size > 0 && code !== ExitCode.OK;
-  if (filesRewritten) {
-    run.notes.push(
-      'Source files were rewritten and kept. To return to the original tree run `git restore .` and `git clean -fd` (or `git checkout .`).',
-    );
-  }
-  const record: UpgradeRecord = {
-    exitCode: code,
-    stages: run.ran,
-    node: run.node,
-    filesRewritten,
-    notes: run.notes,
-    ...(run.harness === undefined ? {} : { harness: run.harness }),
-    ...(run.polished === undefined ? {} : { polish: run.polished.result }),
-  };
-  const portable = await portableFor(run);
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'upgrade.json'),
-    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
-  );
-  if (run.harness === undefined) return;
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'harness.json'),
-    `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
-  );
-}
+export const writeRecord: (run: Run, code: ExitCode) => Promise<void> = notImplemented;

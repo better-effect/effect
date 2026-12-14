@@ -11,6 +11,7 @@ import {
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -111,7 +112,7 @@ interface Repaired {
 async function repair(files: Readonly<Record<string, string>>): Promise<Repaired> {
   const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core']);
-  const result = await repairLoop(await projectInfo(dir), realPorts);
+  const result = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
   return { dir, result, text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -173,7 +174,7 @@ describe('repair of a generic core combinator in use(...)', () => {
     '[T-1371] a second repair changes nothing',
     async () => {
       const { dir, text } = await valid();
-      const again = await repairLoop(await projectInfo(dir), realPorts);
+      const again = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);

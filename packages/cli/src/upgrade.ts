@@ -1,61 +1,65 @@
-import { causeOf } from '@better-effect/core';
-import type { RunContext } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
+import { notImplemented } from '@better-effect/kernel';
+
+import type { Op, RunContext, ValueOf } from '@better-effect/core';
+
 import { check } from './check.ts';
-import { runCodemod } from './codemod.ts';
-import { compose } from './compose.ts';
-import { applyDependencies, planDependencies } from './deps.ts';
+import type { runCodemod } from './codemod.ts';
+import type { compose } from './compose.ts';
+import type { applyDependencies } from './deps.ts';
+import { planDependencies } from './deps.ts';
 import type { ExitCode } from './exit-codes.ts';
 import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
-import { runHarness } from './harness.ts';
+import type { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
 import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
 import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
-import { preflight } from './preflight.ts';
-import { buildReport, writeReport } from './report.ts';
-import { repairLoop } from './repair.ts';
+import type { preflight } from './preflight.ts';
+import type { writeReport } from './report.ts';
+import { buildReport } from './report.ts';
+import type { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
-import { failRun, runPipeline } from './upgrade/pipeline.ts';
-import { newRun } from './upgrade/run.ts';
-import { removeWorktree } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
+export type Promised<F extends (...args: never[]) => Op<unknown>> = (
+  ...args: Parameters<F>
+) => Promise<ValueOf<ReturnType<F>>>;
+
 export interface UpgradeStages {
-  readonly preflight: typeof preflight;
+  readonly preflight: Promised<typeof preflight>;
   readonly init: typeof runInit;
-  readonly codemod: typeof runCodemod;
-  readonly compose: typeof compose;
+  readonly codemod: Promised<typeof runCodemod>;
+  readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
   readonly planDependencies: typeof planDependencies;
-  readonly applyDependencies: typeof applyDependencies;
-  readonly repair: typeof repairLoop;
+  readonly applyDependencies: Promised<typeof applyDependencies>;
+  readonly repair: Promised<typeof repairLoop>;
   readonly check: typeof check;
   readonly polish: typeof runPolish;
-  readonly harness: typeof runHarness;
+  readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
-  readonly writeReport: typeof writeReport;
+  readonly writeReport: Promised<typeof writeReport>;
 }
 
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
-  preflight,
+  preflight: notImplemented,
   init: runInit,
-  codemod: runCodemod,
-  compose,
+  codemod: notImplemented,
+  compose: notImplemented,
   generate: generateModules,
   planDependencies,
-  applyDependencies,
-  repair: repairLoop,
+  applyDependencies: notImplemented,
+  repair: notImplemented,
   check,
   polish: runPolish,
-  harness: runHarness,
+  harness: notImplemented,
   buildReport,
-  writeReport,
+  writeReport: notImplemented,
 });
 
 export interface UpgradePolish {
@@ -110,14 +114,8 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export async function upgrade(
+export const upgrade: (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-): Promise<ExitCode> {
-  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-  const finished = await attempt(async () => runPipeline(run));
-  const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
-  if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
-  return code;
-}
+) => Promise<ExitCode> = notImplemented;

@@ -5,6 +5,7 @@ import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktre
 import type { ExecResult } from '../src/ports.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const PROJECT = '/repo/lambda/stripe-webhook-router';
 const PREFIX = 'lambda/stripe-webhook-router/';
@@ -25,7 +26,7 @@ async function rejectionOfBefore(
   exec: (call: ExecCall) => ExecResult,
 ): Promise<{ readonly error: WorktreeError | undefined; readonly calls: readonly ExecCall[] }> {
   const w = fakeWorld({ exec });
-  const caught = await attempt(async () => addBeforeWorktree(PROJECT, w.ports));
+  const caught = await attempt(async () => promiseOfOp(addBeforeWorktree(PROJECT, w.ports)));
   const cause = caught.kind === 'ok' ? undefined : causeOf(caught);
   const error = cause instanceof WorktreeError ? cause : undefined;
   return { error, calls: w.execCalls };
@@ -43,7 +44,7 @@ describe('before worktree of a project in a subdirectory of the git root', () =>
     const w = fakeWorld({
       exec: (c) => ({ code: 0, stdout: isPrefix(c) ? '\n' : '', stderr: '' }),
     });
-    const before = await addBeforeWorktree('/repo', w.ports);
+    const before = await promiseOfOp(addBeforeWorktree('/repo', w.ports));
     const root = addedRoot(w.execCalls);
     expect(w.execCalls.find(isInstall)?.cwd).toBe(root);
     expect(before.path).toBe(root);
@@ -54,7 +55,7 @@ describe('before worktree of a project in a subdirectory of the git root', () =>
     const w = fakeWorld({
       exec: (c) => ({ code: 0, stdout: isPrefix(c) ? `${PREFIX}\n` : '', stderr: '' }),
     });
-    const before = await addBeforeWorktree(PROJECT, w.ports);
+    const before = await promiseOfOp(addBeforeWorktree(PROJECT, w.ports));
     const root = addedRoot(w.execCalls);
     const project = at(root, 'lambda', 'stripe-webhook-router');
     expect(w.execCalls.find(isPrefix)?.cwd).toBe(PROJECT);
@@ -68,8 +69,8 @@ describe('before worktree of a project in a subdirectory of the git root', () =>
     const w = fakeWorld({
       exec: (c) => ({ code: 0, stdout: isPrefix(c) ? `${PREFIX}\n` : '', stderr: '' }),
     });
-    const before = await addBeforeWorktree(PROJECT, w.ports);
-    await removeWorktree(PROJECT, before.root, w.ports);
+    const before = await promiseOfOp(addBeforeWorktree(PROJECT, w.ports));
+    await promiseOfOp(removeWorktree(PROJECT, before.root, w.ports));
     const remove = w.execCalls.find(isRemove);
     expect(remove?.args).toContain(addedRoot(w.execCalls));
     expect(remove?.args).not.toContain(before.path);

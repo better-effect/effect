@@ -1,5 +1,7 @@
-import { causeOf } from '@better-effect/core';
-import { posix, resolve } from 'node:path';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
+
+import { posix } from 'node:path';
 import {
   ScriptTarget,
   SyntaxKind,
@@ -9,9 +11,8 @@ import {
   isStringLiteral,
 } from 'typescript';
 import type { ImportClause, ImportDeclaration, SourceFile } from 'typescript';
-import { attempt } from './airlocks/attempt.ts';
+
 import type { Ports } from './ports.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
 
 interface Edit {
   readonly start: number;
@@ -184,20 +185,8 @@ export interface FormatOutcome {
   readonly formatError?: string;
 }
 
-export async function formatFiles(
+export const formatFiles: (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<FormatOutcome> {
-  const plan = await detectFormatter(cwd, ports);
-  if (plan.name === 'none' || files.length === 0) return { formatter: plan.name };
-  const ran = await attempt(async () => {
-    const paths = files.map((file) => resolve(cwd, file));
-    return ports.exec.run(plan.bin, [...plan.args, ...paths], cwd);
-  });
-  if (ran.kind !== 'ok') return { formatter: plan.name, formatError: errorMessage(causeOf(ran)) };
-  if (ran.value.code === 0) return { formatter: plan.name };
-  const stderr = ran.value.stderr.trim();
-  const formatError = stderr === '' ? `exit ${String(ran.value.code)}` : stderr;
-  return { formatter: plan.name, formatError };
-}
+) => Op<FormatOutcome> = notImplemented;

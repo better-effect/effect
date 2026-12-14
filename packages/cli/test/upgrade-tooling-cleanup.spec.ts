@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -43,7 +44,7 @@ async function upgradeDeps(
   const dir = await makeProject(files);
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
-  const outcome = await applyDependencies(project, plan, portsWith(exec));
+  const outcome = await promiseOfOp(applyDependencies(project, plan, portsWith(exec)));
   return { dir, outcome };
 }
 
@@ -164,7 +165,7 @@ describe('upgrade tooling cleanup', () => {
     };
     const project = await projectInfo(dir);
     const plan = planDependencies(project, [], { kind: 'registry' }, { install: true });
-    await applyDependencies(project, plan, portsWith(exec));
+    await promiseOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(seen).toBeDefined();
     expect(seen).not.toContain('effect-language-service');
     expect(join(dir, 'package.json')).toContain(dir);

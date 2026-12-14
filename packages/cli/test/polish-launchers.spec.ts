@@ -15,6 +15,7 @@ import type { ExecCall } from './support/fake-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject } from './support/project.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const RUNS_AS_ROOT = process.getuid?.() === 0;
 const modeIt = it.skipIf(RUNS_AS_ROOT);
@@ -51,10 +52,10 @@ async function expectUnreadableFolderSkipped(): Promise<void> {
   await chmod(locked, 0o000);
   try {
     const io = nodeIo(dir);
-    expect(await detectHarness(io, { PATH: `${locked}${delimiter}${join(dir, 'good')}` })).toBe(
-      'claude-code',
-    );
-    expect(await detectHarness(io, { PATH: locked })).toBeUndefined();
+    expect(
+      await promiseOfOp(detectHarness(io, { PATH: `${locked}${delimiter}${join(dir, 'good')}` })),
+    ).toBe('claude-code');
+    expect(await promiseOfOp(detectHarness(io, { PATH: locked }))).toBeUndefined();
   } finally {
     await chmod(locked, 0o700);
   }
@@ -201,20 +202,20 @@ describe('polish launchers', () => {
 
   it('[@DL-31] detection never starts a process', async () => {
     const w = fakeWorld({ files: installed(['claude', 'codex', 'cursor-agent', 'gemini']) });
-    await detectHarness(w.ports, { PATH });
+    await promiseOfOp(detectHarness(w.ports, { PATH }));
     expect(w.execCalls).toHaveLength(0);
   });
 
   it('[@DL-31] choice "auto" gives the detected launcher', async () => {
     const w = fakeWorld({ files: installed(['codex']) });
-    const choice = await resolveHarness('auto', w.ports, { PATH });
+    const choice = await promiseOfOp(resolveHarness('auto', w.ports, { PATH }));
     expect(choice.harness?.name).toBe('codex');
     expect(choice.report).toBeUndefined();
   });
 
   it('[@DL-31] choice "auto" with nothing installed falls back to off with a report line', async () => {
     const w = fakeWorld();
-    const choice = await resolveHarness('auto', w.ports, { PATH });
+    const choice = await promiseOfOp(resolveHarness('auto', w.ports, { PATH }));
     expect(choice.harness).toBeUndefined();
     expect(choice.report).toMatch(/no AI harness/i);
     expect(choice.report).toMatch(/off/);
@@ -222,13 +223,13 @@ describe('polish launchers', () => {
 
   it('[@DL-31] an explicit harness that is installed gives its launcher', async () => {
     const w = fakeWorld({ files: installed(['cursor-agent', 'codex']) });
-    const choice = await resolveHarness('codex', w.ports, { PATH });
+    const choice = await promiseOfOp(resolveHarness('codex', w.ports, { PATH }));
     expect(choice.harness?.name).toBe('codex');
   });
 
   it('[@DL-31] an explicit harness that is not installed falls back to off with a report line', async () => {
     const w = fakeWorld({ files: installed(['claude']) });
-    const choice = await resolveHarness('gemini', w.ports, { PATH });
+    const choice = await promiseOfOp(resolveHarness('gemini', w.ports, { PATH }));
     expect(choice.harness).toBeUndefined();
     expect(choice.report).toContain('gemini');
     expect(choice.report).toMatch(/off/);
@@ -247,7 +248,7 @@ describe('polish launchers', () => {
         },
       },
     };
-    const choice = await resolveHarness('off', ports, { PATH });
+    const choice = await promiseOfOp(resolveHarness('off', ports, { PATH }));
     expect(choice.harness).toBeUndefined();
     expect(choice.report).toBeUndefined();
     expect(looked).toBe(0);

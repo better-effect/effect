@@ -1,6 +1,8 @@
-import { join, posix, relative, sep } from 'node:path';
+import { posix, relative, sep } from 'node:path';
 import { NamedError, panic } from '@better-effect/core';
-import { cleanTsconfigs, packageManager, writeManifest } from './deps-manifest.ts';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
+
 import { isEffectPackage } from './check/package-json.ts';
 import type { DependencyOutcome, DependencyPlan, DepSource, UsedImport } from './deps-types.ts';
 import { isZodSpecifier, PACKAGE_JSON, ZOD_RANGE } from './deps-types.ts';
@@ -30,7 +32,6 @@ type DependencyField = DependencyChange['field'];
 
 class UnknownPackageError extends NamedError('UnknownPackageError')<{ readonly message: string }> {}
 class MissingTarballError extends NamedError('MissingTarballError')<{ readonly message: string }> {}
-class ManifestShapeError extends NamedError('ManifestShapeError')<{ readonly message: string }> {}
 
 const TOP_LEVEL_FIELDS = Object.freeze([
   'dependencies',
@@ -280,42 +281,8 @@ function planToolingCleanup(
   return { tooling, scriptEdits: edits, removedTooling };
 }
 
-export async function applyDependencies(
+export const applyDependencies: (
   project: ProjectInfo,
   plan: DependencyPlan,
   ports: Ports,
-): Promise<DependencyOutcome> {
-  const path = join(project.cwd, plan.packageJsonPath);
-  const text = await ports.fs.readText(path);
-  const parsed: unknown = JSON.parse(text);
-  if (!isRecord(parsed)) {
-    return panic(
-      new ManifestShapeError({ message: `${plan.packageJsonPath} is not a JSON object` }),
-    );
-  }
-  await writeManifest(path, text, parsed, plan, ports);
-  const tooling = [
-    ...(plan.tooling ?? []),
-    ...(await cleanTsconfigs(project, plan.removedTooling ?? [], ports)),
-  ];
-  const toolingPart = tooling.length === 0 ? {} : { tooling };
-  if (!plan.install) {
-    return {
-      changes: plan.changes,
-      ...toolingPart,
-      installCode: undefined,
-      installOutput: '',
-      exitCode: 0,
-    };
-  }
-  const manager = await packageManager(project, parsed, ports);
-  const result = await ports.exec.run(manager, ['install'], project.cwd);
-  const failed = result.code !== 0;
-  return {
-    changes: plan.changes,
-    ...toolingPart,
-    installCode: result.code,
-    installOutput: failed ? `${result.stdout}${result.stderr}`.trim() : '',
-    exitCode: failed ? 7 : 0,
-  };
-}
+) => Op<DependencyOutcome> = notImplemented;

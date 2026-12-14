@@ -2,10 +2,9 @@ import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
-import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 import type { FixContext, FixSite } from './fix.ts';
-import { isInScope } from './fix-agent-scope.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 export const REQUIRE_AWAIT_RULE = '@typescript-eslint/require-await';
 
@@ -92,10 +91,7 @@ export function isTestFile(path: string): boolean {
   return segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.includes(segment));
 }
 
-export async function testFilesOf(context: FixContext): Promise<readonly string[]> {
-  const files = await listSourceFiles(context.cwd, context.ports);
-  return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
-}
+export const testFilesOf: (context: FixContext) => Promise<readonly string[]> = notImplemented;
 
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const ordered = [...edits].toSorted((a, b) =>

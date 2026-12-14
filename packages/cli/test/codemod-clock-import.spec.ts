@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -26,7 +27,9 @@ const TYPE_USE = ['export type Reader = Clock;', ''].join('\n');
 async function convert(source: string): Promise<{ errors: readonly unknown[]; text: string }> {
   const dir = await makeProject({ 'src/clock.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts);
+  const result = await promiseOfOp(
+    runCodemod({ cwd: dir, files: ['src/clock.ts'], plugin }, realPorts),
+  );
   return { errors: result.errors, text: await readFileText(dir, 'src/clock.ts') };
 }
 

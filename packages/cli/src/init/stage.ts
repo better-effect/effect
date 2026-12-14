@@ -1,6 +1,4 @@
-import { join } from 'node:path';
 import type { Ports } from '../ports.ts';
-import { readPackageJson } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
   AKAMAI_FILE,
@@ -14,6 +12,7 @@ import {
 } from './detect.ts';
 import type { Detection, ProjectSnapshot } from './detect.ts';
 import { overridePath, readInitOverrides } from './overrides.ts';
+import { notImplemented } from '@better-effect/kernel';
 
 export const SNAPSHOT_FILES: readonly string[] = Object.freeze([
   ...MONOREPO_FILES,
@@ -27,15 +26,7 @@ export interface InitResult {
   readonly lines: readonly string[];
 }
 
-async function snapshotOf(cwd: string, ports: Ports): Promise<ProjectSnapshot> {
-  const present = await Promise.all(
-    SNAPSHOT_FILES.map(async (name) => ports.fs.exists(join(cwd, name))),
-  );
-  return {
-    files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-    manifest: await readPackageJson(cwd, ports),
-  };
-}
+const snapshotOf: (cwd: string, ports: Ports) => Promise<ProjectSnapshot> = notImplemented;
 
 function applied(found: Detection, override: string | undefined): Detection {
   if (override === undefined) return found;

@@ -1,16 +1,9 @@
 import { causeOf } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
-import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
-import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
-import { checkConfigs } from './check/configs.ts';
-import { checkDepNames } from './check/dep-names.ts';
-import { docMentions } from './check/doc-mentions.ts';
-import { fallbackNotes } from './check/fallback-notes.ts';
-import { fixMessageFindings } from './check/fix-messages.ts';
+import { PROBE_SUFFIX } from './check/airlocks.ts';
 import { agentBatch, sortFindings } from './check/finding-order.ts';
 import type { AgentBatch } from './check/finding-order.ts';
-import { checkDuplicates } from './check/jscpd.ts';
 import {
   CHECK_OUTPUT_LIMIT,
   capOutput,
@@ -40,25 +33,14 @@ import {
 import type { CheckAgentHooks, FixSteps, StepOne } from './check/fix-agent.ts';
 import { leftOutLines, resolveScope } from './check/fix-agent-scope.ts';
 import { siteFinding, siteLine } from './check/fix-sites.ts';
-import { lintSources } from './check/lint.ts';
-import { choosePresets, scopeOf } from './check/presets.ts';
-import { LOCKFILES, lockfileChains } from './check/lockfile.ts';
-import { readReport } from './check/migration-report.ts';
-import { checkPackageJson } from './check/package-json.ts';
-import { autofixableCount, withCatalogueCheck } from './check/catalogue.ts';
+import { autofixableCount } from './check/catalogue.ts';
 import type { CatalogueLookup } from './check/catalogue.ts';
-import { removedExportFindings } from './check/removed-exports.ts';
-import {
-  effectStillImported,
-  filesImportingEffect,
-  listLintableFiles,
-  listSourceFiles,
-} from './project.ts';
 import type { HarnessName } from './polish.ts';
 import type { Ports } from './ports.ts';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import type { CheckFinding, CheckPreset, CheckResult, ProjectInfo } from './types.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
 
 export { PROBE_SUFFIX, agentBatch, formatFinding, sortFindings };
 export type { AgentBatch };
@@ -85,38 +67,6 @@ export interface CheckCommandOutcome {
   readonly lines: readonly string[];
 }
 
-async function lockfileFindings(
-  project: ProjectInfo,
-  ports: Ports,
-): Promise<readonly CheckFinding[]> {
-  const found: CheckFinding[] = [];
-  for (const file of LOCKFILES) {
-    const path = join(project.cwd, file);
-    if (!(await ports.fs.exists(path))) continue;
-    for (const chain of lockfileChains(file, await ports.fs.readText(path))) {
-      found.push({
-        rule: 'CK-03',
-        file,
-        message: `Effect package in the dependency tree: ${chain}. Remove or replace the package that pulls it in.`,
-      });
-    }
-  }
-  return found;
-}
-
-async function migrationChecks(
-  project: ProjectInfo,
-  files: readonly string[],
-  ports: Ports,
-): Promise<{
-  readonly findings: readonly CheckFinding[];
-  readonly notes: readonly CheckFinding[];
-}> {
-  const findings = await removedExportFindings(project.cwd, files, ports);
-  const fallbacks = fallbackNotes(await readReport(project.cwd, ports));
-  return { findings, notes: [...fallbacks, ...(await docMentions(project.cwd, ports))] };
-}
-
 export async function check(
   project: ProjectInfo,
   options: CheckOptions,
@@ -126,59 +76,13 @@ export async function check(
   return checkWithLookup(project, options, ports, plugin, rowOf);
 }
 
-export async function checkWithLookup(
+export const checkWithLookup: (
   project: ProjectInfo,
   options: CheckOptions,
   ports: Ports,
   plugin: FixMessagePlugin | undefined,
   lookup: CatalogueLookup,
-): Promise<CheckResult> {
-  const lintable = await listLintableFiles(project.cwd, ports);
-  const effectFiles = await filesImportingEffect(project.cwd, lintable, ports);
-  const presets =
-    options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
-  const source = await lintSources(project.cwd, presets);
-  const files = await listSourceFiles(project.cwd, ports);
-  const imported = new Set(await effectStillImported(project.cwd, files, ports));
-  const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
-  const lockfile = await lockfileFindings(project, ports);
-  const configs = await checkConfigs(project.cwd, ports);
-  const airlocks = await checkAirlocks(project, ports);
-  const fixMessages = await fixMessageFindings(plugin);
-  const depNames = await checkDepNames(project, ports);
-  const migration = await migrationChecks(project, files, ports);
-  const duplicates =
-    options.duplicates === false
-      ? { duplicates: [], unavailable: [] }
-      : await checkDuplicates(project, ports);
-  const findings = [
-    ...source.findings,
-    ...manifest,
-    ...(options.strict ? lockfile : []),
-    ...configs,
-    ...airlocks,
-    ...depNames,
-    ...migration.findings,
-    ...fixMessages,
-    ...(options.strict ? duplicates.duplicates : []),
-  ];
-  const warnings = [
-    ...source.warnings,
-    ...(options.strict ? [] : lockfile),
-    ...(options.strict ? [] : duplicates.duplicates),
-    ...duplicates.unavailable,
-  ];
-  const assembled: CheckResult = {
-    findings,
-    warnings,
-    ...(migration.notes.length === 0 ? {} : { notes: migration.notes }),
-    clean: findings.length === 0,
-    presets,
-    progress: { files: source.files, filesWithEffect: effectFiles.length },
-    exitCode: findings.length === 0 ? 0 : 1,
-  };
-  return withCatalogueCheck(assembled, source, lookup);
-}
+) => Promise<CheckResult> = notImplemented;
 
 export const SUMMARY_NEXT_STEP = ' Next: better-effect check --fix';
 

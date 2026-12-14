@@ -1,3 +1,4 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
@@ -5,6 +6,7 @@ import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -52,11 +54,14 @@ function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   return {
     runTests: async (side) =>
       Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
-    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: async (side) =>
-      isAfter(side) && scenario.bundleError !== undefined
-        ? Promise.reject(scenario.bundleError)
-        : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
+    readEntries: () =>
+      op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
+    measureBundles: (side) =>
+      op('fake-measure-bundles')(async () =>
+        isAfter(side) && scenario.bundleError !== undefined
+          ? Promise.reject(scenario.bundleError)
+          : Promise.resolve({ lambda: size(isAfter(side) ? (scenario.afterBundle ?? 100) : 100) }),
+      ),
     measureTypecheck: async (side) =>
       Promise.resolve(typecheck(isAfter(side) ? (scenario.afterCheckMs ?? 100) : 100)),
     measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
@@ -64,7 +69,9 @@ function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
 }
 
 const run = async (scenario: Scenario) =>
-  runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports);
+  promiseOfOp(
+    runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports),
+  );
 
 describe('[harness]', () => {
   it('[harness] both sides are measured and the machine is recorded', async () => {
