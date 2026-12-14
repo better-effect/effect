@@ -13,6 +13,7 @@ import {
   fileCounts,
   hasDeviation,
   nextFiles,
+  sharedFiles,
   parseOptions,
   report,
   stepFiles,
@@ -47,17 +48,18 @@ const CHECK = 'ai-sdlc/responsibilities/green/check.md';
 const LIMITS = 'ai-sdlc/common-knowledge/limits.md';
 const MARKERS = 'ai-sdlc/common-knowledge/markers.md';
 const TRACKER = 'ai-sdlc/setup/tracker.md';
+const CODES = 'ai-sdlc/common-knowledge/codes.md';
 
 function responsibility(title: string, more = ''): string {
   return `# ${title}\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Do it.\n\n</do>\n\n<then>\n\n- Go back to your task.\n${more}\n</then>\n`;
 }
 
 const TREE: Readonly<Record<string, string>> = {
-  [AGENTS]: `# AGENTS.md\n\n<switch>\n\n- When the prompt asks you to work: read \`${WORK}\`.\n- Otherwise: read \`${WATCH}\`.\n\n</switch>\n`,
+  [AGENTS]: `# AGENTS.md\n\nResolve a code as \`${CODES}\` says.\n\n<switch>\n\n- When the prompt asks you to work: read \`${WORK}\`.\n- Otherwise: read \`${WATCH}\`.\n\n</switch>\n`,
   [WORK]: `# Task: work\n\n<steps>\n\n1. \`${UPDATE}\`\n2. \`${CLAIM}\`\n3. \`${ROUTE}\`\n4. \`${RELEASE}\`\n5. End the run.\n\n</steps>\n`,
   [WATCH]: `# Task: watch\n\n<steps>\n\n1. \`${UPDATE}\`\n2. \`${LOOK}\`\n\n</steps>\n`,
   [INNER]: `# Task: inner\n\n<steps>\n\n1. \`${GREEN}\`\n2. \`${CHECK}\`\n\n</steps>\n`,
-  [ROUTE]: `# Route: by state\n\nRoute by the marker: \`${MARKERS}\`.\n\n<switch>\n\n- When the issue waits: go back to your task.\n- When the issue is in red (\`${MARKERS}\`): read \`${RED}\`.\n- When the issue is in review: read \`${REVIEW}\`.\n- Otherwise: read \`${INNER}\`.\n\n</switch>\n`,
+  [ROUTE]: `# Route: by state\n\nRoute by the marker: \`${MARKERS}\`.\n\n<switch>\n\n- When the issue waits: go back to your task.\n- When the issue is in red (\`${MARKERS}\`): read \`${RED}\`.\n- When the issue is in review: read \`${REVIEW}\`.\n- When the claim is stale: read \`${RELEASE}\`.\n- When the plan has a gap: do the last step of \`${CHECK}\`, then go back to your task.\n- Otherwise: read \`${INNER}\`.\n\n</switch>\n`,
   [UPDATE]: responsibility('Update your copy'),
   [CLAIM]: `${responsibility('Claim an item')}\n<knowledge>\n\n- \`${LIMITS}\`\n\n</knowledge>\n`,
   [RELEASE]: responsibility('Release a claim'),
@@ -68,6 +70,7 @@ const TREE: Readonly<Record<string, string>> = {
   [CHECK]: responsibility('Check'),
   [LIMITS]: `# Limits\n\n- \`lease\`: 30 minutes.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
   [MARKERS]: '# Markers\n\n- `claim`: a claim.\n',
+  [CODES]: '# Codes\n\n- A code is a tag around an id.\n',
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `list`: `gh issue list`\n\n</actions>\n',
 };
 
@@ -134,7 +137,11 @@ describe('otel-report compare', () => {
       kind: 'task',
       children: [UPDATE, CLAIM, ROUTE, RELEASE],
     });
-    expect(node(ROUTE)).toEqual({ file: ROUTE, kind: 'route', children: [RED, REVIEW, INNER] });
+    expect(node(ROUTE)).toEqual({
+      file: ROUTE,
+      kind: 'route',
+      children: [RED, REVIEW, RELEASE, INNER],
+    });
     expect(node(RED)).toEqual({ file: RED, kind: 'step', children: [INNER] });
     expect(node(INNER)).toEqual({ file: INNER, kind: 'task', children: [GREEN, CHECK] });
     expect(node(UPDATE)).toEqual({ file: UPDATE, kind: 'step', children: [] });
@@ -151,7 +158,7 @@ describe('otel-report compare', () => {
     if (docs.kind !== 'ok') return;
     expect(expectedPath(docs.value, 'ai-sdlc/tasks/none.md')).toBeUndefined();
     expect(stepFiles(TREE[WORK] ?? '')).toHaveLength(4);
-    expect(branchFiles(TREE[ROUTE] ?? '')).toEqual([RED, REVIEW, INNER]);
+    expect(branchFiles(TREE[ROUTE] ?? '')).toEqual([RED, REVIEW, RELEASE, INNER]);
     expect(nextFiles(TREE[RED] ?? '')).toEqual([INNER]);
     expect(nextFiles(TREE[UPDATE] ?? '')).toEqual([]);
   });
@@ -165,6 +172,21 @@ describe('otel-report compare', () => {
     const direct = compared(AGENTS, WORK, UPDATE, CLAIM, RED, GREEN, CHECK);
     expect(direct.skipped).toEqual([ROUTE]);
     expect(direct.reachedSteps).toBe(3);
+  });
+
+  it('[OTC-16] a file that AGENTS.md names outside its switch is on every path; a task of another switch line is not', () => {
+    const docs = readProcessDocs(root);
+    expect(docs.kind).toBe('ok');
+    if (docs.kind !== 'ok') return;
+    expect(sharedFiles(docs.value)).toEqual([CODES]);
+    const found = compared(AGENTS, CODES, WORK, UPDATE, WATCH);
+    expect(found.offPath).toEqual([WATCH]);
+  });
+
+  it('[OTC-17] a branch that is also a step of a task is not a second branch', () => {
+    const found = compared(AGENTS, WORK, UPDATE, CLAIM, ROUTE, REVIEW, RELEASE);
+    expect(found.twoBranches).toEqual([]);
+    expect(found.skipped).toEqual([]);
   });
 
   it('[OTC-02] a session that follows its path has no deviation', () => {
