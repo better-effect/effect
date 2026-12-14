@@ -1,13 +1,20 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
-import {
-  LEASE_METHODS,
-  PERMIT_METHODS,
-  RESOURCE_FACTORIES,
-  requireUsingRule,
-} from '../../src/rules/require-using.ts';
+import { LEASE_METHODS, PERMIT_METHODS, RESOURCE_FACTORIES } from '../../src/kit/handles.ts';
+import { rules } from '../../src/rules/index.ts';
+import { presets } from '../../src/presets.ts';
+import { rowOf } from '../../src/catalogue.ts';
+import type { PresetName } from '../../src/catalogue.ts';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
+
+const RULE_ID = 'no-undisposed-handle';
+const registered: YagniRule | undefined = rules[RULE_ID];
+if (registered === undefined) {
+  panic(new Error(`${RULE_ID} is not registered under its new name`));
+}
 
 const lines = (...rows: string[]): string => rows.join('\n');
 
@@ -24,7 +31,7 @@ function fixed(
   after: readonly string[],
 ): InvalidCase {
   return {
-    name: `[require-using] ${name}`,
+    name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
     errors: [reportAt('requireUsing', head.length + at[0], at[1])],
     output: lines(...head, ...after),
@@ -38,7 +45,7 @@ function reportOnly(
   at: readonly Pos[],
 ): InvalidCase {
   return {
-    name: `[require-using] ${name}`,
+    name: `[no-undisposed-handle] ${name}`,
     code: lines(...head, ...body),
     errors: at.map(([line, column]) => reportAt('requireUsing', head.length + line, column)),
     output: null,
@@ -46,7 +53,7 @@ function reportOnly(
 }
 
 function valid1(name: string, head: readonly string[], body: readonly string[]): ValidCase {
-  return { name: `[require-using] ${name}`, code: lines(...head, ...body) };
+  return { name: `[no-undisposed-handle] ${name}`, code: lines(...head, ...body) };
 }
 
 const valid: ValidCase[] = [
@@ -247,17 +254,33 @@ const invalid: InvalidCase[] = [
   ),
 ];
 
-runRuleCases(
-  'require-using',
-  requireUsingRule,
-  { valid, invalid },
-  { hosts: ['eslint', 'oxlint'] },
-);
+runRuleCases(RULE_ID, registered, { valid, invalid }, { hosts: ['eslint', 'oxlint'] });
 
-describe('require-using constants', () => {
-  it('[require-using] the exported name lists are the documented ones', () => {
+describe('no-undisposed-handle constants', () => {
+  it('[no-undisposed-handle] the exported name lists are the documented ones', () => {
     expect(RESOURCE_FACTORIES).toStrictEqual(['resource']);
     expect(LEASE_METHODS).toStrictEqual(['lease']);
     expect(PERMIT_METHODS).toStrictEqual(['acquire']);
+  });
+});
+
+describe('no-undisposed-handle registration', () => {
+  const OLD_ID = 'require-using';
+  const errored: readonly PresetName[] = ['recommended', 'strict', 'migrate-from-effect'];
+  const warned: readonly PresetName[] = ['adopt'];
+  it('[Q23] registers no-undisposed-handle only under its new name, at error in recommended, strict and migrate-from-effect and at warn in adopt', () => {
+    expect(registered).toBeDefined();
+    expect(Object.keys(rules)).not.toContain(OLD_ID);
+    for (const name of errored) {
+      expect(presets[name][`@better-effect/${RULE_ID}`]).toBe('error');
+    }
+    for (const name of warned) {
+      expect(presets[name][`@better-effect/${RULE_ID}`]).toBe('warn');
+    }
+    for (const name of [...errored, ...warned]) {
+      expect(presets[name][`@better-effect/${OLD_ID}`]).toBeUndefined();
+    }
+    expect(rowOf(RULE_ID)).toMatchObject({ status: 'built', renamedFrom: OLD_ID });
+    expect(rowOf(OLD_ID)).toBeUndefined();
   });
 });
