@@ -333,8 +333,20 @@ service_path() { if [ "$OS_NAME" = "darwin" ]; then echo "$PLIST"; else echo "$U
 
 service_restart() {
   if [ "$OS_NAME" = "darwin" ]; then
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    launchctl bootstrap "gui/$(id -u)" "$PLIST"
+    local domain="gui/$(id -u)" i
+    # bootout returns before launchd has unloaded the job; a bootstrap at once fails with error 5.
+    if launchctl print "$domain/$LABEL" >/dev/null 2>&1; then
+      launchctl bootout "$domain/$LABEL" 2>/dev/null || true
+      for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        launchctl print "$domain/$LABEL" >/dev/null 2>&1 || break
+        sleep 0.5
+      done
+    fi
+    for i in 1 2 3 4 5; do
+      launchctl bootstrap "$domain" "$PLIST" 2>/dev/null && return 0
+      sleep 1
+    done
+    launchctl bootstrap "$domain" "$PLIST"
   else
     systemctl --user daemon-reload
     systemctl --user enable --now better-effect-otelcol.service >/dev/null
