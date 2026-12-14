@@ -48,7 +48,7 @@
     "@better-effect/no-throwing-parse": "error",
     "@better-effect/no-leaked-secret": "error",
     "@better-effect/no-ambient-deps": "error",
-    "@better-effect/require-abandon-after": "error",
+    "@better-effect/bound-hard-deadlines": "error",
     "@better-effect/no-manual-release": "error",
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",

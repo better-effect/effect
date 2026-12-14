@@ -13,7 +13,7 @@ Built 72, missing 11, extra 31.
 | [Interfaces](#interfaces) | 26 | 18 | 5 | 3 |
 | [Types](#types) | 35 | 25 | 2 | 8 |
 
-Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
+Upgrade from Effect: 148 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Functions
 
@@ -213,7 +213,7 @@ Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 
 ## Upgrade from Effect
 
-147 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 25, inferred 38, defaulted 16, fallback 68). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
+148 Effect APIs are rewritten into this package by `better-effect upgrade` (exact 26, inferred 38, defaulted 16, fallback 68). Source: `packages/lint/src/mapping.ts`. Full list across packages: [upgrade.md](upgrade.md).
 
 | Effect API | Becomes | Introduces | Outcome | Confidence | Fix | Group | Guide | Deviations | Decisions |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -350,6 +350,7 @@ Upgrade from Effect: 147 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | `Effect.timeoutOrElse` | core timeout(op, ms, { orElse }); waits for the aborted op to stop | `timeout` | defaulted | medium | auto | MG-01 | [timeout](../migration/effect-to-better-effect.md#timeout) |  | D-03 |
 | `Effect.try` | airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify and `retryOnError: false` keeps the no-retry behaviour (DL-54) | `airlock`, `UnknownFailure` | inferred | medium | auto | MG-01 | [promise-interop](../migration/effect-to-better-effect.md#promise-interop) | DV-14 | DL-29 |
 | `Effect.tryPromise` | airlock({ classify, retryOnError: false })((signal) => call) written inline; the old mapper becomes classify, and `retryOnError: false` keeps Effect's no-retry behaviour (DL-54) | `airlock`, `UnknownFailure` | inferred | medium | auto | MG-01 | [promise-interop](../migration/effect-to-better-effect.md#promise-interop) | DV-14 | DL-29 |
+| `Effect.uninterruptible` | shield(op) | `shield` | exact | high | auto | MG-01 | [combinators](../migration/effect-to-better-effect.md#combinators) |  | D-38 |
 | `Effect.updateContext` | `provide(sub, { log: withPrefix(deps.log, 'job') })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.updateService` | `provide(sub, { log: withPrefix(deps.log, 'job') })` |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
 | `Effect.updateServiceScoped` | `await use(provide(inner, { log: child }))`: the override ends with the call |  | fallback | low | manual | IL | [not-yet-covered](../migration/effect-to-better-effect.md#not-yet-covered) |  |  |
