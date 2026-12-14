@@ -18,7 +18,7 @@
 
 ## The outcomes
 
-Each run ends with exactly one outcome. The outcome sets the lease, the worktree and the end of the run.
+Each run ends with exactly one outcome. The outcome sets the lease, the worktree and the end of the run. To post the trace note, follow the file write-the-trace-note.md in responsibilities/work (#1158).
 
 - `completed`: your step closed the issue, or the item needs no more work by any worker. Release with the reason `done`. Remove the worktree. Post the trace note. Report usage.
 - `handed-off`: you posted a ready marker, a verdict, a `DISPUTE` or a `MERGE WITHDRAWN` marker, or the next step waits on a person or a merge. Release with the reason `handoff` or `waiting`. A wait for a review always releases: never keep a claim to wait. Remove the worktree. Post the trace note. Report usage.
