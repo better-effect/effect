@@ -141,7 +141,7 @@ describe('lint:api/casing allow list', () => {
   );
 
   it(
-    '[CA-16] the repository passes with its exception list, and not on an empty input (valid)',
+    '[CA-16] [regression] the repository passes with its exception list, and not on an empty input (valid)',
     () => {
       silenceWarnings();
       expect(reportOk(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);

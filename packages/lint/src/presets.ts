@@ -3,19 +3,18 @@ import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
 import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
+import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
 
-export type RuleLevel = 'error' | 'warn' | 'off';
+export type PresetRules = Readonly<Record<string, Severity>>;
 
-export type PresetRules = Readonly<Record<string, RuleLevel>>;
-
-export type RuleEntry = RuleLevel | readonly [RuleLevel, ...unknown[]];
+export type RuleEntry = Severity | readonly [Severity, ...unknown[]];
 
 export type Presets = Readonly<Record<PresetName, PresetRules>>;
 
 export interface BorrowedRule {
   readonly id: string;
-  readonly level: RuleLevel;
+  readonly level: Severity;
   readonly options: readonly unknown[];
   readonly note: string;
 }
@@ -69,7 +68,7 @@ function isPresetName(value: string): value is PresetName {
   return PRESET_NAMES.some((name) => name === value);
 }
 
-function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
+function levelIn(preset: PresetName, row: CatalogueRow): Severity {
   if (preset === 'adopt') return 'warn';
   return preset === 'strict' || preset === 'strict-type-checked' || preset === 'migrate-from-effect'
     ? 'error'
@@ -77,7 +76,7 @@ function levelIn(preset: PresetName, row: CatalogueRow): RuleLevel {
 }
 
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets {
-  const out: Record<PresetName, Record<string, RuleLevel>> = {
+  const out: Record<PresetName, Record<string, Severity>> = {
     recommended: {},
     'recommended-type-checked': {},
     strict: {},
@@ -285,7 +284,7 @@ function borrowedLevel(
   rule: BorrowedRule,
   row: CatalogueRow,
   levelFromRow: boolean,
-): RuleLevel {
+): Severity {
   if (levelFromRow) return levelIn(name, row);
   return name === 'adopt' ? 'warn' : rule.level;
 }
@@ -309,7 +308,7 @@ function switchedOn(
     out[rule.id] =
       rule.options.length === 0
         ? level
-        : Object.freeze<[RuleLevel, ...unknown[]]>([level, ...rule.options]);
+        : Object.freeze<[Severity, ...unknown[]]>([level, ...rule.options]);
   }
   return Object.freeze(out);
 }
