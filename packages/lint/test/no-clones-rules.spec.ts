@@ -38,7 +38,7 @@ const SLICE_PAIRS: readonly ClonePair[] = (
     [DURATION, GENERATORS],
     [FAIL_RETURN, FLOATING],
     [FLOATING, rule('no-ignored-outcome')],
-    [SPAWN, rule('require-abandon-after')],
+    [SPAWN, rule('bound-hard-deadlines')],
     [GENERATORS, RACE],
     [rule('no-instant-network-retry'), RAW],
     [PIPES, RAW],
