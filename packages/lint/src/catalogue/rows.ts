@@ -1602,6 +1602,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-wire-deps',
+      internal: [ROOT_ERROR],
       goal: 'A wire() result is the op, so a read of .deps is removed (DL-221)',
       severity: 'error',
       needs: 'syntax-subset',
