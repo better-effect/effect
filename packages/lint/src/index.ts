@@ -9,13 +9,7 @@ export {
   presets,
   renderOxlintPreset,
 } from './presets.ts';
-export type {
-  BorrowedRule,
-  FlatConfigEntry,
-  PresetRules,
-  RuleLevel,
-  YagniPlugin,
-} from './presets.ts';
+export type { BorrowedRule, FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
 export { plugin as default } from './presets.ts';
 export { filterByCompilerFlags } from './compiler-flags.ts';
 export type { CompilerFlags, FlagFilteredEntries, LeftOutRule } from './compiler-flags.ts';
