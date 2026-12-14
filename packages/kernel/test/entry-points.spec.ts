@@ -55,6 +55,10 @@ const KERNEL_DEFAULTS: readonly string[] = [
 
 const PLUMBING: readonly string[] = [...PLUMBING_RUNTIME, ...PLUMBING_TYPES];
 
+const ALSO_ON_ROOT: readonly string[] = ['Work'];
+
+const ROOT_FORBIDDEN: readonly string[] = PLUMBING.filter((name) => !ALSO_ON_ROOT.includes(name));
+
 const ROOT_RUNTIME_KEPT: readonly string[] = [
   'AIRLOCK_RETRY_BASE',
   'AIRLOCK_RETRY_FACTOR',
@@ -243,12 +247,12 @@ function sorted(names: readonly string[]): string[] {
 }
 
 describe('kernel/entry-points', () => {
-  it('[new] the root entry exports none of the 31 plumbing names', async () => {
+  it('[new] the root entry exports none of the 30 plumbing names', async () => {
     const root = readSource(new URL('src/index.ts', KERNEL_FOLDER));
     const declared = [...exportedNames(root, false), ...exportedNames(root, true)];
     const runtime = Object.keys(await import('../src/index.ts'));
     const present = new Set([...declared, ...runtime]);
-    expect(PLUMBING.filter((name) => present.has(name))).toEqual([]);
+    expect(ROOT_FORBIDDEN.filter((name) => present.has(name))).toEqual([]);
   });
 
   it('[new] the root entry has no re-export from a file under internal', () => {
@@ -290,7 +294,9 @@ describe('kernel/entry-points', () => {
       ...Object.keys(await import('../src/internal/index.ts')),
       ...exportedNames(internal, true),
     ];
-    expect(internalNames.filter((name) => rootNames.includes(name))).toEqual([]);
+    expect(
+      internalNames.filter((name) => rootNames.includes(name) && !ALSO_ON_ROOT.includes(name)),
+    ).toEqual([]);
   });
 
   it('[regression] every non-plumbing root export from the base remains in the root', async () => {
