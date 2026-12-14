@@ -1,6 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
+import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import type { Severity } from './types.ts';
 import { rules } from './rules/index.ts';
@@ -231,6 +232,12 @@ export const borrowed: Borrowed = Object.freeze({
       level: 'error',
       options: Object.freeze([]),
       note: 'A string handler given to `setTimeout`, `setInterval` or `new Function` is run as code: pass a function.',
+    }),
+    Object.freeze({
+      id: '@typescript-eslint/naming-convention',
+      level: 'error',
+      options: NAMING_OPTIONS,
+      note: 'A boolean property carries no `is` prefix (`closed`, not `isClosed`), and an initialism is written in capitals (`toJSON`, `userID`).',
     }),
     Object.freeze({
       id: '@typescript-eslint/no-unsafe-type-assertion',

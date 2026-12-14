@@ -94,7 +94,7 @@ Built 12, missing 1, extra 46.
 | TargetPackage | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
 | TextOf | type |  | type [query-parts.ts](../../packages/lint/src/rules/migrate-combinators/query-parts.ts) |  |  |  |  |
 | FixKind | type | [lint.d.ts:66](../specs/api-sources/lint.d.ts#L66) | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| QualifiedRuleName | type | [lint.d.ts:58](../specs/api-sources/lint.d.ts#L58) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678) |  |  |
-| RuleName | type | [lint.d.ts:15](../specs/api-sources/lint.d.ts#L15) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678) |  |  |
+| QualifiedRuleName | type | [lint.d.ts:58](../specs/api-sources/lint.d.ts#L58) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678), [#679](https://github.com/better-effect/effect/issues/679) |  |  |
+| RuleName | type | [lint.d.ts:15](../specs/api-sources/lint.d.ts#L15) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678), [#679](https://github.com/better-effect/effect/issues/679) |  |  |
 | RuleNeeds | type | [lint.d.ts:63](../specs/api-sources/lint.d.ts#L63) | type [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | Severity | type | [lint.d.ts:60](../specs/api-sources/lint.d.ts#L60) | type [types.ts](../../packages/lint/src/types.ts) |  |  |  |  |

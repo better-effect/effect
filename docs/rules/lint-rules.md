@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 115 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 116 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -523,6 +523,13 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
+## naming-convention
+
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
+
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
+
 ## no-ambient-clock
 
 Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -1038,6 +1045,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - This reads `_tag`
   - Fix: read `name` instead
 
+## no-undisposed-handle
+
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- A resource, lease or permit is bound with `const`, so it is never released
+  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
+
 ## no-unfiltered-retry
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -1152,13 +1166,6 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
-
-## require-using
-
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- A resource, lease or permit is bound with `const`, so it is never released
-  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
 
 ## return-await
 

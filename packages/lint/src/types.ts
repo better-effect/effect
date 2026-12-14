@@ -91,7 +91,7 @@ export type RuleName =
   | 'no-use-in-stream-callback'
   | 'race-semantics'
   | 'bound-hard-deadlines'
-  | 'require-using'
+  | 'no-undisposed-handle'
   | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
