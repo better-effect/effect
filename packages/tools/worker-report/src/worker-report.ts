@@ -97,11 +97,11 @@ function selfCheck(environment: Environment): Outcome {
   const root = topLevel(environment.cwd);
   if (root.kind !== 'ok')
     return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
-  const inspected = inspectWorktree({ path: root.value, branch: undefined });
-  if (inspected.kind !== 'ok') {
+  const read = inspectWorktree({ path: root.value, branch: undefined });
+  if (read.kind !== 'ok') {
     return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
   }
-  const worktree = inspected.value;
+  const worktree = read.value;
   const clean =
     worktree.changed.length === 0 && worktree.unpushed === 0 && worktree.broken === undefined;
   return { code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) };
