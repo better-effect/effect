@@ -1,4 +1,6 @@
 export { FailSignal, isFailSignal } from './fail-signal.ts';
+export { CLEANUPS, cleanupsOf, isOutlived, openCleanups, tracked } from './cleanups.ts';
+export type { CleanupContext, CleanupEntry, CleanupList, TrackedList } from './cleanups.ts';
 export { checkMs, isAborted, linkAbort, monotonicNow, resolveContext } from './context.ts';
 export type { ResolvedContext } from './context.ts';
 export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';
@@ -10,3 +12,4 @@ export type { CombinedEnding, ObservedEnding } from './combine.ts';
 export { JOIN_LIST, detachedSignalOf, joinable, sinkOf } from './join.ts';
 export type { Work } from '../types.ts';
 export { retryAfterOf } from './retry-after.ts';
+export { RESOURCE_OUTSIDE_OP_MESSAGE } from '../resource-outside-op.ts';

@@ -55,8 +55,8 @@ describe('codemod over an acquireUseRelease expression with a block-body use', (
       const { first } = await migrate(ROUTER_SHAPE);
       expect(first).not.toContain('Effect.acquireUseRelease');
       expect(first).not.toContain('Layer.succeed');
-      expect(first).toContain('await using dir = await use(resource(');
-      expect(first).toContain("join(dir.value, 'secret.txt')");
+      expect(first).toContain('const dir = await use(resource(');
+      expect(first).toContain("join(dir, 'secret.txt')");
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

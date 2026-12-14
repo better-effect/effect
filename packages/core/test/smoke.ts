@@ -55,8 +55,7 @@ const lease = resource(
   },
 );
 const using = op('using')(async (ctx) => {
-  await using held = await ctx.use(lease);
-  return held.value;
+  return await ctx.use(lease);
 });
 check('resource', await run(using), { kind: 'ok', value: 'conn' });
 check('release', released, 1);

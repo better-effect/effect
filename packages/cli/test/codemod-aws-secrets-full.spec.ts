@@ -103,7 +103,7 @@ describe('full codemod over the router aws-secrets adapter', () => {
       expect(residual).toStrictEqual([]);
       expect(first).not.toContain('Effect.acquireUseRelease');
       expect(first).not.toContain('Layer.succeed');
-      expect(first).toContain('await using directory = await useOp(resource(');
+      expect(first).toContain('const directory = await useOp(resource(');
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );

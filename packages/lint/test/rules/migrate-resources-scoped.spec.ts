@@ -42,9 +42,9 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
-        '  await using conn = await use(resource(open, (c) => { c.end(); }));',
-        "  await using finalizer = await use(resource(op('sample_L4')(async () => undefined), () => { audit(conn.value); }));",
-        '  return await use(query(conn.value));',
+        '  const conn = await use(resource(open, (c) => { c.end(); }));',
+        "  const finalizer = await use(resource(op('sample_L4')(async () => undefined), () => { audit(conn); }));",
+        '  return await use(query(conn));',
         '});',
       ),
     ),
@@ -65,8 +65,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const load = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('load')(async ({ use }) => {",
-        '  await using g = await use(resource(open, (g2) => { g2.close(); }));',
-        '  return await use(read(g.value));',
+        '  const g = await use(resource(open, (g2) => { g2.close(); }));',
+        '  return await use(read(g));',
         '});',
       ),
     ),
@@ -81,8 +81,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const f = op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('fOp')(async ({ use }) => {",
-        '  await using f = await use(resource(open, (f2) => { f2.close(); }));',
-        '  return await use(read(f.value));',
+        '  const f = await use(resource(open, (f2) => { f2.close(); }));',
+        '  return await use(read(f));',
         '});',
       ),
     ),
@@ -153,8 +153,8 @@ const CONVERTED_RELEASE = lines(
   "import { op, resource, settle, shield } from '@better-effect/core';",
   "import type { Deps, ErrorOf } from '@better-effect/core';",
   "export const cleaned = op<{ errors: ErrorOf<typeof makeTemp> | ErrorOf<ReturnType<typeof write>>; deps: Deps<typeof makeTemp> & Deps<ReturnType<typeof write>> & Deps<ReturnType<typeof removeDir>> }>('cleaned')(async ({ use }) => {",
-  '  await using dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
-  '  return await use(write(dir.value));',
+  '  const dir = await use(resource(makeTemp, async (dir) => { void await use(settle(shield(removeDir(dir)))); }));',
+  '  return await use(write(dir));',
   '});',
 );
 const recommendedIds: string[] = CATALOGUE.filter(
@@ -162,6 +162,7 @@ const recommendedIds: string[] = CATALOGUE.filter(
     row.presets.includes('recommended') &&
     row.status === 'built' &&
     row.kind !== 'borrowed' &&
+    row.id !== 'require-using' &&
     row.needs !== 'types' &&
     rules[row.id] !== undefined,
 ).map((row) => row.id);

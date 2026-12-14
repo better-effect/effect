@@ -1,26 +1,31 @@
 import {
   DEFAULT_SIGNAL,
   NamedError,
+  ResourceOutsideOp,
   causeOf,
   err,
   op,
   ok,
+  panic,
   scope,
   settle,
+  settleSync,
 } from '@better-effect/kernel';
 import {
+  cleanupsOf,
   checkMs,
   invoke,
   isAborted,
   reportEnding,
   resolveContext,
 } from '@better-effect/kernel/internal';
+import type { CleanupList, ResolvedContext } from '@better-effect/kernel/internal';
+import { isFunction } from '@better-effect/kernel/guards';
 import { okValue } from './ok-value.ts';
 import type {
   Clock,
   Op,
   OpResult,
-  Resource,
   ResourceOptions,
   Result,
   RunContext,
@@ -30,6 +35,20 @@ import type {
 export const DEFAULT_RELEASE_DEADLINE_MS = 30000;
 export const INVALID_RELEASE_DEADLINE_MESSAGE =
   'resource needs a releaseDeadline of 0 or more milliseconds (not NaN)';
+
+export const THENABLE_RESOURCE_MESSAGE =
+  'the resource value has a then member and would be adopted as a promise: wrap it in a plain object, for example { query }';
+
+export class ThenableResource extends NamedError('ThenableResource')<{
+  readonly message: string;
+}> {
+  constructor() {
+    super({ message: THENABLE_RESOURCE_MESSAGE });
+  }
+}
+
+type ThenableRefusal =
+  'resource: the value has a then member and would be adopted as a promise: wrap it in a plain object, for example { query }';
 
 class ResourceReleaseTimeoutError extends NamedError('ResourceReleaseTimeoutError')<{
   readonly ms: number;
@@ -106,6 +125,69 @@ async function boundedEnding(
   return waited.kind === 'ok' ? waited.value : { kind: 'defect', defect: waited.error };
 }
 
+function liveList(ctx: RunContext | undefined): CleanupList | undefined {
+  const list = cleanupsOf(ctx);
+  return list?.isOpen() === true ? list : undefined;
+}
+
+function thenRefusalOf(value: unknown): unknown {
+  const readable = value !== null && (typeof value === 'object' || typeof value === 'function');
+  if (!readable) {
+    return undefined;
+  }
+  const read = settleSync((): unknown => Reflect.get(value, 'then'));
+  if (read.kind === 'defect') {
+    return read.defect;
+  }
+  return isFunction(read.value) ? new ThenableResource() : undefined;
+}
+
+async function refusedEnd(
+  defect: unknown,
+  release: Release,
+  value: unknown,
+  deadline: number,
+  resolved: ResolvedContext,
+  ctx: RunContext | undefined,
+): Promise<never> {
+  const ending = await boundedEnding(release, value, deadline, resolved.clock);
+  if (ending.kind !== 'ok') {
+    reportEnding(ctx, { kind: 'defect', value: defect, errors: [causeOf(ending)] });
+  }
+  return panic(defect);
+}
+
+async function lateRelease(
+  release: Release,
+  value: unknown,
+  deadline: number,
+  resolved: ResolvedContext,
+  ctx: RunContext | undefined,
+  signal: AbortSignal,
+): Promise<never> {
+  const ending = await boundedEnding(release, value, deadline, resolved.clock);
+  if (ending.kind !== 'ok') {
+    forwardEnding(ctx, ending);
+    await raise(ending);
+  }
+  signal.throwIfAborted();
+  return panic(new ResourceOutsideOp());
+}
+
+async function failedAcquire(
+  acquired: Ending,
+  signal: AbortSignal,
+  ctx: RunContext | undefined,
+): Promise<OpResult<unknown, unknown>> {
+  if (acquired.kind === 'failure') {
+    signal.throwIfAborted();
+    forwardEnding(ctx, acquired);
+    return err(acquired.error);
+  }
+  forwardEnding(ctx, acquired);
+  return raise(acquired);
+}
+
 async function runResource(
   acquire: RunnableOp,
   release: Release,
@@ -117,15 +199,13 @@ async function runResource(
   const resolved = resolveContext(ctx);
   const { signal } = resolved;
   signal.throwIfAborted();
-  const acquired = await endingOf(acquire, deps, { ...ctx, signal: DEFAULT_SIGNAL });
-  if (acquired.kind === 'defect' || acquired.kind === 'aborted') {
-    forwardEnding(ctx, acquired);
-    return raise(acquired);
+  const cleanups = liveList(ctx);
+  if (cleanups === undefined) {
+    return panic(new ResourceOutsideOp());
   }
-  if (acquired.kind === 'failure') {
-    signal.throwIfAborted();
-    forwardEnding(ctx, acquired);
-    return err(acquired.error);
+  const acquired = await endingOf(acquire, deps, { ...ctx, signal: DEFAULT_SIGNAL });
+  if (acquired.kind !== 'ok') {
+    return failedAcquire(acquired, signal, ctx);
   }
   const { value } = acquired;
   if (isAborted(signal)) {
@@ -134,25 +214,27 @@ async function runResource(
     await raise(ending);
     signal.throwIfAborted();
   }
-  let disposal: Promise<void> | undefined;
-  const dispose = async (): Promise<void> => {
-    disposal ??= (async () => {
-      const abortedBefore = isAborted(signal);
-      await raise(await boundedEnding(release, value, deadline, resolved.clock));
-      if (!abortedBefore) {
-        signal.throwIfAborted();
-      }
-    })();
-    return disposal;
-  };
-  return ok({ value, [Symbol.asyncDispose]: dispose });
+  const refusal = thenRefusalOf(value);
+  if (refusal !== undefined) {
+    return refusedEnd(refusal, release, value, deadline, resolved, ctx);
+  }
+  if (!cleanups.push(async () => boundedEnding(release, value, deadline, resolved.clock))) {
+    return lateRelease(release, value, deadline, resolved, ctx, signal);
+  }
+  return ok(value);
 }
 
 export function resource<T, E, R>(
-  acquire: Op<T, E, R>,
+  acquire: [T] extends [never]
+    ? Op<T, E, R>
+    : 0 extends 1 & T
+      ? Op<T, E, R>
+      : T extends { readonly then: unknown }
+        ? ThenableRefusal
+        : Op<T, E, R>,
   release: (value: T) => void | PromiseLike<void>,
   options?: ResourceOptions,
-): Op<Resource<T>, E, R>;
+): Op<T, E, R>;
 export function resource(
   acquire: RunnableOp,
   release: Release,

@@ -56,9 +56,8 @@ describe('core/run-hook', () => {
   it('[RH-03] every op the body starts is hooked and sees the fields', async () => {
     const hook = recorder({ root: { random: () => 0.25, traceId: 'trace-1' } });
     const root = op('root')(async (ctx) => {
-      const held = await ctx.use(resource(drawing('resource'), () => undefined));
-      await held[Symbol.asyncDispose]();
       const values = [
+        await ctx.use(resource(drawing('resource'), () => undefined)),
         ...(await ctx.use(all([drawing('all')]))),
         await ctx.use(race([drawing('race')])),
         await ctx.use(any([drawing('any')])),
@@ -66,7 +65,6 @@ describe('core/run-hook', () => {
         await ctx.use(
           timeout(drawing('timeout'), LONG_MS, { orElse: () => drawing('timeout-else') }),
         ),
-        held.value,
         await ctx.use(
           scope(async (owner) => {
             const done = await owner.spawn(drawing('spawned')).done;

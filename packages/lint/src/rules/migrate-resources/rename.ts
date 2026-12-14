@@ -72,7 +72,7 @@ function readsOf(
   renames: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
   const reads = new Map<string, string>();
-  for (const name of names) reads.set(name, `${name}.value`);
+  for (const name of names) reads.set(name, name);
   for (const [from, to] of renames) reads.set(from, to);
   return reads;
 }

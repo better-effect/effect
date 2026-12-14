@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import type { Result } from '../../kernel/src/result.ts';
-import type { Op, Resource } from '../../kernel/src/types.ts';
+import type { Op } from '../../kernel/src/types.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
@@ -19,8 +19,6 @@ import {
   SPEC_TIMEOUT_MS,
   TEN_TURNS,
   handleOf,
-  keep,
-  recordingRelease,
   started,
   twoResources,
   usingBlock,
@@ -134,19 +132,16 @@ describe('core/resource', () => {
     async () => {
       await withGates(['first', 'middle', 'last'], async (gates) => {
         const log: string[] = [];
-        const make = (label: string): Op<Resource<Handle>, unknown> =>
+        const make = (label: string): Op<Handle, unknown> =>
           resource(returning(handleOf(label)), async () => {
             log.push(`${label}:start`);
             await gates[label]?.promise;
             log.push(`${label}:end`);
           });
         const block = op<{ errors: unknown }>('block')(async (ctx) => {
-          await using first = await ctx.use(make('first'));
-          keep(first);
-          await using middle = await ctx.use(make('middle'));
-          keep(middle);
-          await using last = await ctx.use(make('last'));
-          keep(last);
+          await ctx.use(make('first'));
+          await ctx.use(make('middle'));
+          await ctx.use(make('last'));
           return 'done';
         });
         const { pending } = await started(block);
@@ -220,34 +215,41 @@ describe('core/resource', () => {
     SPEC_TIMEOUT_MS,
   );
 
-  it('[B-Scope-coreconc03-02] disposing twice runs release once', async () => {
-    const release = recordingRelease();
+  it('[DL-140] the same resource op used twice in one body acquires twice and releases each value once, the second first', async () => {
+    const log: string[] = [];
+    const opened: Handle[] = [];
+    const acquiring = op('acquiring')(async () => {
+      await Promise.resolve();
+      const value = handleOf(`h${String(opened.length + 1)}`);
+      opened.push(value);
+      return value;
+    });
+    const twice = resource(acquiring, (value: Handle) => {
+      log.push(`${value.id}:release`);
+    });
     const block = op<{ errors: unknown }>('block')(async (ctx) => {
-      await using held = await ctx.use(resource(returning(handleOf('db')), release.fn));
-      await held[Symbol.asyncDispose]();
-      await held[Symbol.asyncDispose]();
+      await ctx.use(twice);
+      await ctx.use(twice);
       return 'done';
     });
     expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
-    expect(release.calls).toHaveLength(1);
+    expect(opened).toHaveLength(2);
+    expect(log).toStrictEqual(['h2:release', 'h1:release']);
   });
 
   it('[B-Scope-coreconc03-03] one release throws: earlier-acquired resources are still released and the ending is that defect', async () => {
     const log: string[] = [];
     const broke = new Error('release');
-    const make = (label: string, fails: boolean): Op<Resource<Handle>, unknown> =>
+    const make = (label: string, fails: boolean): Op<Handle, unknown> =>
       resource(returning(handleOf(label)), async () => {
         await Promise.resolve();
         log.push(label);
         if (fails) throwNow(broke);
       });
     const block = op<{ errors: unknown }>('block')(async (ctx) => {
-      await using first = await ctx.use(make('first', false));
-      keep(first);
-      await using middle = await ctx.use(make('middle', true));
-      keep(middle);
-      await using last = await ctx.use(make('last', false));
-      keep(last);
+      await ctx.use(make('first', false));
+      await ctx.use(make('middle', true));
+      await ctx.use(make('last', false));
       return 'done';
     });
     const outcome = await run(block);

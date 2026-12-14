@@ -129,8 +129,8 @@ const resources: InvalidCase[] = [
     output: withHeader(
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use: step }) => {',
-        '  await using conn = await step(resource(open, (c) => { c.end(); }));',
-        '  return conn.value.id;',
+        '  const conn = await step(resource(open, (c) => { c.end(); }));',
+        '  return conn.id;',
         '});',
       ),
     ),
@@ -153,7 +153,7 @@ const resources: InvalidCase[] = [
       lines(
         'const outer = op()(async ({ use }) => {',
         '  return await use(op()(async ({ use: use2 }) => {',
-        "    await using finalizer = await use2(resource(op('sample_L4')(async () => undefined), () => { audit(); }));",
+        "    const finalizer = await use2(resource(op('sample_L4')(async () => undefined), () => { audit(); }));",
         '    return await use2(query());',
         '  }));',
         '});',

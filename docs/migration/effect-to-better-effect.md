@@ -719,7 +719,7 @@ The run of `scenario()` gives this log: `done:ok`, `timeout:50`
 
 ## resources
 
-Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is disposable: hold it with `await using` and the release runs on every exit, success or failure. Children started in a scope are aborted when the parent ends, and `scope(fn, { onExit: 'abort' })` states that out loud (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
+Resources and scope exit. A resource pairs an acquire op with a release function. `resource(acquire, release)` gives an op whose value is the acquired value itself; its release runs when the op that used it ends, on every exit. Children started in a scope are aborted when the parent ends, and `scope(fn, { onExit: 'abort' })` states that out loud (SP-03). An uninterruptible region becomes `shield(op)` (SP-10).
 
 Before (Effect style, a sketch in plain text, not compiled):
 
@@ -739,35 +739,30 @@ interface Connection {
   query(sql: string): string;
 }
 
-/** Observable log of the release a resource on every exit example, one line per step. */
 export async function scenario(): Promise<readonly string[]> {
   const log: string[] = [];
   const open = op('open')(async (): Promise<Connection> => {
     log.push('acquire');
     return { query: (sql) => sql };
   });
-  // The release function runs when the held resource is disposed, on any exit.
   const connection = resource(open, () => {
     log.push('release');
   });
   const job = async (work: (c: Connection) => void): Promise<void> => {
-    const opened = await run(connection);
-    if (opened.kind !== 'ok') return;
-    await using held = opened.value;
-    work(held.value);
+    await run(
+      op('job')(async ({ use }) => {
+        work(await use(connection));
+      }),
+    );
   };
   await job((c) => {
     c.query('select 1');
     log.push('use');
   });
-  try {
-    await job(() => {
-      log.push('use-failed');
-      throw new Error('boom');
-    });
-  } catch {
-    // the failure is expected; the release already ran
-  }
+  await job(() => {
+    log.push('use-failed');
+    throw new Error('boom');
+  });
   return log;
 }
 ```

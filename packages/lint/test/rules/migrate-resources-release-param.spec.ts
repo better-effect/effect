@@ -10,7 +10,7 @@ const SPEC =
   "op<{ errors: ErrorOf<typeof open> | ErrorOf<ReturnType<typeof read>>; deps: Deps<typeof open> & Deps<ReturnType<typeof read>> }>('sample_L2')(async ({ use }) => {";
 
 const converted = (resourceLine: string): string =>
-  withHeader(lines(SPEC, resourceLine, '  return await use(read(f.value));', '});'));
+  withHeader(lines(SPEC, resourceLine, '  return await use(read(f));', '});'));
 
 const invalid: InvalidCase[] = [
   {
@@ -20,7 +20,7 @@ const invalid: InvalidCase[] = [
       'Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => f.close()));',
     ),
     errors: [report('autoResource')],
-    output: converted('  await using f = await use(resource(open, (f2) => { f2.close(); }));'),
+    output: converted('  const f = await use(resource(open, (f2) => { f2.close(); }));'),
   },
   {
     name: '[migrate-resources][T-1391] a shorthand read of the parameter keeps its property name',
@@ -29,7 +29,7 @@ const invalid: InvalidCase[] = [
       'Effect.acquireUseRelease(open, (f) => read(f), (f) => Effect.sync(() => log({ f })));',
     ),
     errors: [report('autoResource')],
-    output: converted('  await using f = await use(resource(open, (f2) => { log({ f: f2 }); }));'),
+    output: converted('  const f = await use(resource(open, (f2) => { log({ f: f2 }); }));'),
   },
   {
     name: '[migrate-resources][T-1391] the fresh name skips a name the file already declares',
@@ -44,8 +44,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         SPEC,
-        '  await using f = await use(resource(open, (f3) => { f3.close(); }));',
-        '  return await use(read(f.value));',
+        '  const f = await use(resource(open, (f3) => { f3.close(); }));',
+        '  return await use(read(f));',
         '});',
         'export const f2 = 0;',
       ),
@@ -65,8 +65,8 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const job = op<{ errors: ErrorOf<typeof open>; deps: Deps<typeof open> }>()(async ({ use }) => {',
-        '  await using conn = await use(resource(open, (conn2) => { conn2.end(); }));',
-        '  return conn.value.id;',
+        '  const conn = await use(resource(open, (conn2) => { conn2.end(); }));',
+        '  return conn.id;',
         '});',
       ),
     ),
@@ -78,9 +78,7 @@ const invalid: InvalidCase[] = [
       'Effect.acquireUseRelease(open, (f) => read(f), (handle) => Effect.sync(() => handle.close()));',
     ),
     errors: [report('autoResource')],
-    output: converted(
-      '  await using f = await use(resource(open, (handle) => { handle.close(); }));',
-    ),
+    output: converted('  const f = await use(resource(open, (handle) => { handle.close(); }));'),
   },
   {
     name: '[migrate-resources][T-1391] a release body that declares the parameter name again stays a fallback (exceptional)',
