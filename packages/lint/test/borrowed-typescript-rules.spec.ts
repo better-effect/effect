@@ -49,7 +49,7 @@ const TYPED_ERROR_RULES = {
   '@typescript-eslint/no-implied-eval': 'error',
 } as const;
 const OXLINT_PRESETS = [
-  ['recommended', 62],
+  ['recommended', 63],
   ['migrate-from-effect', 75],
 ] as const;
 const PREFER_ZOD_MINI_ID = `${PLUGIN_PREFIX}/prefer-zod-mini`;
