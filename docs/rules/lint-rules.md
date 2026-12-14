@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 113 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 114 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1061,6 +1061,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: name only classes that declare `transient = true`
 - `retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction
   - Fix: move the retry of `{{name}}` to the airlock that wraps the whole transaction
+
+## no-unsafe-type-assertion
+
+Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
+
+- An `as` assertion narrows a type, so a failure can be dropped from the error type and the compiler does not notice
+  - Fix: Use `await use(decode(schema)(input))` to check the value at run time
 
 ## no-untyped-failure
 
