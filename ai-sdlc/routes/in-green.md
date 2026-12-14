@@ -4,7 +4,7 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 
 A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. A GREEN run had to search for this (#833, 13 Dec).
 
-Green starts only after an approval of the tests. When no verdict that approves came after the newest RED READY marker, and no GREEN READY marker came after it, the green label is wrong: do not start green, and do not route. Move the issue to the state that its newest marker asks for (<fact>tracker.labels:swap</fact>): red review when the newest marker is RED READY, red when it is a verdict that requests changes or a `SETTLED` marker that waits for the RED author. Name the marker in a comment, and release the claim with the reason `handoff`. Three runs took #914 in green with no approval of its tests: one stopped, one skipped it, and one claimed it to implement (14 Dec).
+Green starts only after an approval of the tests. An item in green without one is stopped before this route: `ai-sdlc/common-knowledge/tracker/inputs-before-execution.md`.
 
 A <fact>tracker.markers:conflict</fact> marker stays in force until a push that merges main comes after it. A newer verdict does not end it. When the newest marker is a verdict, and a conflict marker came after the newest push of the branch, read <action>tracker:pr-merge-state</action>. `DIRTY`: route by "conflict". A GREEN run on #2277 routed by a newer approval and found the conflict only at its merge of main (14 Dec).
 
