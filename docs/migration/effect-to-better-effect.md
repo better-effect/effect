@@ -1176,7 +1176,7 @@ Effect log calls and logger layers become the declared logger dependency. Severi
 
 ### rule-migrate-option
 
-Effect Option becomes an optional value when its type excludes `undefined`, or a tagged `some`/`none` union when it may contain `undefined`. Severity: error. Fix: Use `T | undefined` when `T` excludes `undefined`, and a tagged `some`/`none` union otherwise; see `#rule-migrate-option`.
+Effect Option becomes an optional value when its type excludes `undefined`, or a tagged `some`/`none` union when it may contain `undefined`. Severity: error. Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`.
 
 The tagged union preserves a present `undefined` value. Update serializers and decoders at module boundaries when the representation changes, and compare with `undefined` or inspect `kind` instead of testing an Option value by truthiness.
 
