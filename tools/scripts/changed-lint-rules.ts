@@ -2,7 +2,7 @@ import { fail } from 'node:assert/strict';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ESLint, Linter } from 'eslint';
-import type { PublicExports } from './changed-lint-public.ts';
+import type { PublicExports } from '@better-effect/lint/internal';
 
 export const OURS = '@better-effect';
 export const LOCAL = 'local';
