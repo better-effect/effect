@@ -102,8 +102,6 @@ export interface CatalogueRow {
     readonly presets: readonly PresetName[];
     // (undocumented)
     readonly renamedFrom?: string;
-    // Warning: (ae-forgotten-export) The symbol "CompilerFlagNeed" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly requires?: readonly CompilerFlagNeed[];
     // (undocumented)
@@ -121,6 +119,20 @@ export const CHECK_DEFAULTS: CheckDefaults;
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[];
 
 // @public (undocumented)
+export type CompilerFlag = 'isolatedDeclarations' | 'strictNullChecks';
+
+// @public (undocumented)
+export interface CompilerFlagNeed {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly value: boolean;
+}
+
+// @public (undocumented)
+export type CompilerFlags = Readonly<Partial<Record<CompilerFlag, boolean>>>;
+
+// @public (undocumented)
 export type Confidence = 'high' | 'medium' | 'low';
 
 // @public (undocumented)
@@ -128,6 +140,9 @@ export const configs: Readonly<Record<PresetName, readonly FlatConfigEntry[]>>;
 
 // @public (undocumented)
 export type CoreCallee = (callee: unknown) => string | undefined;
+
+// @public (undocumented)
+export function filterByCompilerFlags(entries: readonly FlatConfigEntry[], flags: CompilerFlags, rows?: readonly CatalogueRow[]): FlagFilteredEntries;
 
 // @public (undocumented)
 export const FIX_MESSAGE_MISSING = "better-effect/fix-message-missing";
@@ -155,6 +170,14 @@ export interface FixMessagePlugin {
             readonly messages?: Readonly<Record<string, unknown>>;
         };
     }>>;
+}
+
+// @public (undocumented)
+export interface FlagFilteredEntries {
+    // (undocumented)
+    readonly entries: readonly FlatConfigEntry[];
+    // (undocumented)
+    readonly leftOut: readonly LeftOutRule[];
 }
 
 // @public (undocumented)
@@ -204,6 +227,16 @@ export interface KnownName {
     readonly name: string;
     // (undocumented)
     readonly typeOnly: boolean;
+}
+
+// @public (undocumented)
+export interface LeftOutRule {
+    // (undocumented)
+    readonly flag: CompilerFlag;
+    // (undocumented)
+    readonly line: string;
+    // (undocumented)
+    readonly rule: string;
 }
 
 // @public (undocumented)
@@ -344,7 +377,7 @@ export interface RuleModule {
 }
 
 // @public (undocumented)
-export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-cli' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-wildcard-module-syntax' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-traced-single-op' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-mixed-breakers' | 'no-mixed-rate-limiters' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-untyped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'require-abandon-after' | 'require-using' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges' | 'transient-flag';
+export type RuleName = 'no-unsafe-transient' | 'core-mcwa-only' | 'explicit-return-type' | 'explicit-scope-exit' | 'forward-signal' | 'loop-checks-signal' | 'max-wrapper-depth' | 'migrate-cache' | 'migrate-cli' | 'migrate-combinators' | 'migrate-concurrency' | 'migrate-error-handling' | 'migrate-gen' | 'migrate-imports' | 'migrate-logging' | 'migrate-pipe' | 'migrate-promise-interop' | 'migrate-resources' | 'migrate-run' | 'migrate-schedule' | 'migrate-schema' | 'migrate-services' | 'migrate-tagged-error' | 'migrate-time' | 'name-your-ops' | 'no-ambient-clock' | 'no-ambient-deps' | 'no-catch-all-in-op' | 'no-comments' | 'no-wildcard-module-syntax' | 'no-detached-work' | 'no-duration-string' | 'no-dynamic-span-name' | 'no-traced-single-op' | 'no-effect-data-shape' | 'no-effect-import' | 'no-escaping-lease-value' | 'no-fail-without-return' | 'no-floating-op' | 'no-foreign-fail' | 'no-floating-spawn' | 'no-generator-ops' | 'no-generic-error' | 'no-handle-in-op-body' | 'no-ignored-outcome' | 'no-instanceof-failure' | 'no-instant-network-retry' | 'no-leaked-secret' | 'no-leaky-failure-body' | 'no-magic-option-values' | 'no-manual-release' | 'no-mixed-breakers' | 'no-mixed-rate-limiters' | 'no-nested-run' | 'no-nonexhaustive-switch' | 'no-orphan-promise' | 'no-pipe-chains' | 'no-platform-duplicate' | 'no-promise-all-in-op' | 'no-raw-library-call' | 'no-raw-throw' | 'no-renamed-api' | 'no-result-in-factory' | 'no-retry-if' | 'no-runtime-sniffing' | 'airlock-at-edges' | 'no-shared-op-state' | 'no-signal-swallow' | 'no-suspicious-duration' | 'no-name-class-mismatch' | 'no-tag-on-data' | 'no-throw-in-op' | 'no-throwing-parse' | 'no-top-level-await' | 'kernel-boundary' | 'no-weakmap-side-table' | 'no-unannotated-factory' | 'no-unbounded-capacity' | 'no-unbounded-repeat' | 'no-underscore-tag' | 'no-unfiltered-retry' | 'no-unlisted-secret' | 'no-undeclared-use' | 'no-unmapped-failure' | 'no-untyped-failure' | 'no-unused-deps' | 'no-use-in-stream-callback' | 'race-semantics' | 'bound-hard-deadlines' | 'require-using' | 'see-link-resolves' | 'suggest-extract' | 'no-duplicate-error-name' | 'unwrap-at-edges' | 'transient-flag';
 
 // @public (undocumented)
 export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';

@@ -2,6 +2,10 @@ import type { CatalogueRow } from '../catalogue.ts';
 import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
+  ROOT_ERROR,
+  ROOT_WARN,
+  bothGates,
+  rootOffForRepo,
   THROW_FIXTURES_REASON,
   OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
@@ -80,7 +84,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       severity: 'warn',
       needs: 'syntax',
       fix: 'suggestion',
-      letter: 'R',
+      letter: 'S',
       status: 'built',
       docRow: 'REPLAN-tooling §3.3',
       messages: {
@@ -350,6 +354,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-tag-on-data',
+      internal: [ROOT_WARN],
       docRow: 'lint-and-tooling-plan §3.1 #10',
       goal: 'data unions use kind; failures use name',
       severity: 'warn',
@@ -642,6 +647,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-unbounded-capacity',
+      internal: [ROOT_WARN],
       goal: 'Capacities are finite (G5)',
       severity: 'warn',
       needs: 'syntax',
@@ -718,6 +724,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-unlisted-secret',
+      internal: [ROOT_WARN],
       goal: 'Secret paths are listed in the config schema',
       severity: 'warn',
       needs: 'syntax',
@@ -739,6 +746,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-dynamic-span-name',
+      internal: [ROOT_WARN],
       goal: 'Span names have low cardinality (QG-02)',
       severity: 'warn',
       needs: 'syntax',
@@ -774,6 +782,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-untyped-failure',
+      internal: [ROOT_ERROR],
       docRow: 'D1 DL-452',
       goal: 'An op declares its failures as classes, not unknown or any (DL-452)',
       severity: 'error',
@@ -815,6 +824,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-leaky-failure-body',
+      internal: [ROOT_WARN],
       goal: 'HTTP failure bodies expose public fields only',
       severity: 'warn',
       needs: 'types',
@@ -869,7 +879,8 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
-      id: 'require-abandon-after',
+      id: 'bound-hard-deadlines',
+      renamedFrom: 'require-abandon-after',
       goal: 'Hard-deadline edges cannot hang (G3)',
       severity: 'error',
       needs: 'syntax',
@@ -989,6 +1000,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-comments',
+      internal: [rootOffForRepo('111 findings in 20 files on main; turns on in #3127')],
       docRow: 'D1 DL-216 and DL-217',
       goal: 'Our own code carries no comments except workaround links, tool directives with a reason and DL-217 doc blocks on public exports (DL-216, DL-217)',
       severity: 'error',
@@ -1045,6 +1057,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'see-link-resolves',
+      internal: [ROOT_ERROR],
       docRow: 'D1 DL-217',
       goal: 'A @see link of a public export points to a doc page that exists (DL-217)',
       severity: 'error',
@@ -1189,6 +1202,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'suggest-extract',
+      internal: [rootOffForRepo('35 findings in 22 files on main; turns on in #3128')],
       docRow: 'lint-and-tooling-plan §3.2 #46',
       goal: 'Repeated policies are named (QG-11)',
       severity: 'warn',
@@ -1293,6 +1307,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-effect-import',
+      internal: [ROOT_ERROR],
       goal: 'Migration is done when no Effect import remains (QG-03)',
       severity: 'error',
       needs: 'syntax',
@@ -1391,7 +1406,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'core-mcwa-only',
-      internal: RUNTIME_SOURCES_ONLY,
+      internal: bothGates(RUNTIME_SOURCES_ONLY),
       goal: 'Core uses only the WinterTC Minimum Common Web API (C-03, DL-36)',
       severity: 'error',
       needs: 'syntax',
@@ -1414,7 +1429,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-top-level-await',
-      internal: SOURCES_ONLY,
+      internal: bothGates(SOURCES_ONLY),
       goal: 'Published packages have no top-level await (C-06, DL-37)',
       severity: 'error',
       needs: 'syntax',
@@ -1433,7 +1448,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-runtime-sniffing',
-      internal: RUNTIME_SOURCES_ONLY,
+      internal: bothGates(RUNTIME_SOURCES_ONLY),
       goal: 'Our library source detects platform features by presence, never by runtime name or version (PC-011)',
       severity: 'error',
       needs: 'syntax',
@@ -1452,6 +1467,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-magic-option-values',
+      internal: [ROOT_WARN],
       goal: 'Tunable numbers passed to our functions are named constants (CC-15, DL-122)',
       severity: 'warn',
       needs: 'syntax',
@@ -1474,7 +1490,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'kernel-boundary',
-      internal: [{ gate: 'changed', level: 'off', files: KERNEL }],
+      internal: [
+        { gate: 'changed', level: 'off', files: KERNEL },
+        rootOffForRepo('8 findings in 7 files on main; turns on in #3126'),
+      ],
       goal: 'Raw catch, rejection handlers, the cancellation graph and host schedulers are used only in `@better-effect/kernel` (DL-191)',
       severity: 'error',
       needs: 'syntax',
@@ -1536,7 +1555,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-weakmap-side-table',
-      internal: SOURCES_ONLY,
+      internal: bothGates(SOURCES_ONLY),
       goal: 'Data a module attaches to objects lives under a `Symbol.for` property, not in a module-level side table (DL-226)',
       severity: 'error',
       needs: 'syntax',
@@ -1559,7 +1578,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })],
+      internal: bothGates([changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })]),
       goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
       severity: 'error',
       needs: 'syntax',
@@ -1582,6 +1601,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'race-semantics',
+      internal: [ROOT_WARN],
       goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
       severity: 'warn',
       needs: 'syntax-subset',

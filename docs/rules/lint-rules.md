@@ -14,6 +14,14 @@ oxlint --max-warnings 0 .
 rslint --max-warnings 0 .
 ```
 
+## Rules that are off at the repository root
+
+| Rule              | Reason                                              |
+| ----------------- | --------------------------------------------------- |
+| `kernel-boundary` | 8 findings in 7 files on main; turns on in #3126    |
+| `no-comments`     | 111 findings in 20 files on main; turns on in #3127 |
+| `suggest-extract` | 35 findings in 22 files on main; turns on in #3128  |
+
 ## airlock-at-edges
 
 Severity: error. Autofix: none. Presets: none.
@@ -29,6 +37,15 @@ Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-c
 
 - An `await` is applied to a value that is not a promise (an op is a function)
   - Fix: Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`
+
+## bound-hard-deadlines
+
+Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
+  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
+- Bound the wait of this scope
+  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
 
 ## consistent-type-assertions
 
@@ -55,7 +72,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+Severity: warn. Autofix: editor suggestion. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`
@@ -159,6 +176,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
+- `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
+  - Fix: Keep `shield`: after the region the caller ends aborted, and a typed failure inside is dropped (D-38); see `#combinators`
 - This combinator has a shape without an automatic rewrite
   - Fix: Write an op body with `use` by hand; see `#combinators`
 - An argument still holds an Effect call that another migration rule rewrites first
@@ -1135,15 +1154,6 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
-
-## require-abandon-after
-
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
-  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
-- Bound the wait of this scope
-  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
 
 ## require-using
 

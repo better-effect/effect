@@ -315,6 +315,11 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('oxc/no-accumulating-spread', OXLINT),
     plain('unicorn/no-abusive-eslint-disable', OXLINT),
     { id: 'local/no-file-wide-disable', host: OXLINT, internal: [on(FILE_WIDE_SCOPE)] },
+    {
+      id: 'local/exact-message-assertion',
+      host: OXLINT,
+      internal: [{ ...CHANGED_ON, files: SPEC_FILES }],
+    },
     { id: 'unicorn/no-array-sort', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     { id: 'unicorn/no-array-reverse', host: ESLINT, internal: [on(TS, [IN_PLACE_OPTIONS])] },
     {

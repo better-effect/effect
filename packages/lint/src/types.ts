@@ -92,7 +92,7 @@ export type RuleName =
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'race-semantics'
-  | 'require-abandon-after'
+  | 'bound-hard-deadlines'
   | 'require-using'
   | 'see-link-resolves'
   | 'suggest-extract'
