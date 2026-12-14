@@ -146,8 +146,6 @@ describe('lint:api/casing allow list', () => {
       silenceWarnings();
       expect(reportOk(REPO_ROOT, [casing], SOURCES).findings.map(formatFinding)).toEqual([]);
       const found = publicNames(apiOf(REPO_ROOT));
-      // DL-488: group the public names by package. A package with no public name is skipped,
-      // and at least one package must yield a name; the sample names prove the walk reads them.
       const byPackage = Map.groupBy(found, ({ packageName }) => packageName);
       const populated = [...byPackage.values()].filter((group) => group.length > 0);
       expect(populated.length).toBeGreaterThanOrEqual(1);

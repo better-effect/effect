@@ -155,8 +155,6 @@ describe('lint-api/no-negative-option', () => {
     () => {
       expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
       const members = optionMembers(apiOf(REPO_ROOT));
-      // DL-488: group the option names by the package folder of the declaring file. A package
-      // with no option name is skipped, and at least one package must yield a name.
       const byPackage = Map.groupBy(members, ({ file }) => file.split('/')[1] ?? '');
       const populated = [...byPackage.values()].filter((group) => group.length > 0);
       expect(populated.length).toBeGreaterThanOrEqual(1);

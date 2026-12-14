@@ -181,7 +181,6 @@ describe('lint:api/boolean-is-prefix', () => {
       const { findings } = reportOk(REPO_ROOT, [booleanIsPrefix], SOURCES);
       expect(findings.map(formatFinding)).toStrictEqual([]);
       const properties = booleanProperties(apiOk(REPO_ROOT, SOURCES));
-      // DL-488: a package with no boolean property is skipped, not counted against a floor.
       const byPackage = Map.groupBy(properties, ({ packageName }) => packageName);
       const populated = [...byPackage.values()].filter((group) => group.length > 0);
       expect(populated.length).toBeGreaterThanOrEqual(1);

@@ -237,7 +237,6 @@ describe('tools/runtime-smoke', () => {
   });
 
   it('[RS-13] a manifest with only ./package.json exported and a JavaScript bin probes the bin file', () => {
-    // The bin target is dist/main.js: the logged source must sit there, not in dist/index.js.
     const binOnly = packageOf(
       'binonly',
       logged('binonly'),
