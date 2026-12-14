@@ -9,6 +9,7 @@ import {
   faultText,
   isAlive,
   leftoverWorktrees,
+  newestClaimOf,
   issueOfWorktree,
   nameOfWorktree,
   parseOptions,
@@ -155,20 +156,37 @@ describe('worker-report', () => {
     ]);
   });
 
-  it('[WR-08] a claim of a slot of this machine with no session gets a row; a claim of another machine gets none', () => {
+  it('[WR-08] a claim with a past lease of a slot of this machine, with no session on its issue, gets a row', () => {
     const local = { slot: 'worker-13', runs: [] };
+    const past = claim({ leaseUntil: NOW - MINUTE });
     const rows = diagnose(
       facts({
         sessions: [],
         worktrees: [worktree({ unpushed: 1 })],
-        claims: [claim(), claim({ issue: 2281, worker: 'vl-luna-6' })],
+        claims: [past, claim({ issue: 2281, worker: 'vl-luna-6', leaseUntil: NOW - MINUTE })],
         runs: [local],
       }),
     );
     expect(
       rows.map((row) => [row.worker, row.issue, row.verdicts.map((verdict) => verdict.kind)]),
     ).toEqual([['worker-13', 3165, ['claim-without-worker', 'unpushed']]]);
-    expect(diagnose(facts({ sessions: [], runs: undefined }))).toEqual([]);
+    expect(diagnose(facts({ sessions: [], claims: [past], runs: undefined }))).toEqual([]);
+    expect(diagnose(facts({ sessions: [], runs: [local] }))).toEqual([]);
+  });
+
+  it('[WR-17] a session takes the claim of its worker with the newest lease; an older claim with a past lease gets its own row', () => {
+    const older = claim({ issue: 1851, stage: 'merge', leaseUntil: NOW - 200 * MINUTE });
+    const rows = diagnose(
+      facts({ claims: [older, claim()], runs: [{ slot: 'worker-13', runs: [] }] }),
+    );
+    expect(
+      rows.map((row) => [row.issue, row.session === undefined, row.verdicts[0]?.kind]),
+    ).toEqual([
+      [3165, false, 'ok'],
+      [1851, true, 'claim-without-worker'],
+    ]);
+    expect(newestClaimOf('worker-13', [older, claim()])?.issue).toBe(3165);
+    expect(newestClaimOf(undefined, [claim()])).toBeUndefined();
   });
 
   it('[WR-16] a changed worktree with no claim gets a row when its branch or PR is open; else it is a leftover', () => {
