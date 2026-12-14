@@ -1,10 +1,10 @@
 import type {
   Confidence,
   FixKind,
-  GroupId,
+  GroupID,
   GuideAnchor,
   MappingEntry,
-  RuleId,
+  RuleID,
   SiteOutcome,
   TargetPackage,
 } from './entry-types.ts';
@@ -22,7 +22,7 @@ interface Spec {
   readonly target?: TargetPackage;
   readonly introduces?: readonly string[];
   readonly fix: FixKind;
-  readonly rule: RuleId;
+  readonly rule: RuleID;
   readonly anchor: GuideAnchor;
   readonly type?: boolean;
   readonly owns?: boolean;
@@ -69,7 +69,7 @@ const OWNS_CALLBACKS: ReadonlySet<string> = new Set([
 ]);
 
 interface Meta {
-  readonly group: GroupId;
+  readonly group: GroupID;
   readonly outcome: SiteOutcome;
   readonly confidence: Confidence;
   readonly deviations?: readonly string[];
@@ -80,7 +80,7 @@ interface Meta {
 
 const CORE: Meta = Object.freeze({ group: 'MG-01', outcome: 'exact', confidence: 'high' });
 
-function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
+function ruleMetaTable(): Readonly<Partial<Record<RuleID, Meta>>> {
   return {
     'migrate-gen': {
       ...CORE,
@@ -164,7 +164,7 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
   };
 }
 
-const RULE_META: Readonly<Partial<Record<RuleId, Meta>>> = Object.freeze(ruleMetaTable());
+const RULE_META: Readonly<Partial<Record<RuleID, Meta>>> = Object.freeze(ruleMetaTable());
 
 function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
   return {

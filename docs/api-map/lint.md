@@ -57,15 +57,15 @@ Built 12, missing 1, extra 47.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | BorrowedRule | interface |  | interface [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | CallSpec | interface |  | interface [query-parts.ts](../../packages/lint/src/rules/migrate-combinators/query-parts.ts) |  |  |  |  |
-| CatalogueRow | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
-| CompilerFlagNeed | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
+| CatalogueRow | interface |  | interface [row-types.ts](../../packages/lint/src/catalogue/row-types.ts) |  |  |  |  |
+| CompilerFlagNeed | interface |  | interface [row-types.ts](../../packages/lint/src/catalogue/row-types.ts) |  |  |  |  |
 | FixMessageFinding | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | FixMessagePlugin | interface |  | interface [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
 | FlagFilteredEntries | interface |  | interface [compiler-flags.ts](../../packages/lint/src/compiler-flags.ts) |  |  |  |  |
-| GeneratedName | interface |  | interface [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| KnownName | interface |  | interface [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| GeneratedName | interface |  | interface [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
+| KnownName | interface |  | interface [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | LeftOutRule | interface |  | interface [compiler-flags.ts](../../packages/lint/src/compiler-flags.ts) |  |  |  |  |
-| MappingEntry | interface |  | interface [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| MappingEntry | interface |  | interface [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | RuleHints | interface |  | interface [cross-file-hints.ts](../../packages/lint/src/kit/cross-file-hints.ts) |  |  |  |  |
 | YagniPlugin | interface |  | interface [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
 | BetterEffectLintPlugin | interface | [lint.d.ts:189](../specs/api-sources/lint.d.ts#L189) | interface [types.ts](../../packages/lint/src/types.ts) |  |  |  |  |
@@ -80,22 +80,22 @@ Built 12, missing 1, extra 47.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CompilerFlag | type |  | type [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
+| CompilerFlag | type |  | type [row-types.ts](../../packages/lint/src/catalogue/row-types.ts) |  |  |  |  |
 | CompilerFlags | type |  | type [compiler-flags.ts](../../packages/lint/src/compiler-flags.ts) |  |  |  |  |
-| Confidence | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| Confidence | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | CoreCallee | type |  | type [core-callee.ts](../../packages/lint/src/kit/core-callee.ts) |  |  |  |  |
-| GeneratedModuleId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| GroupId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| GuideAnchor | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| GeneratedModuleID | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
+| GroupID | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
+| GuideAnchor | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | NodeRecord | type |  | type [ast.ts](../../packages/lint/src/kit/ast.ts) |  |  |  |  |
 | PresetRules | type |  | type [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
-| RuleId | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| RuleID | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | RuleLevel | type |  | type [presets.ts](../../packages/lint/src/presets.ts) |  |  |  |  |
-| SiteOutcome | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
-| TargetPackage | type |  | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| SiteOutcome | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
+| TargetPackage | type |  | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | TextOf | type |  | type [query-parts.ts](../../packages/lint/src/rules/migrate-combinators/query-parts.ts) |  |  |  |  |
-| FixKind | type | [lint.d.ts:66](../specs/api-sources/lint.d.ts#L66) | type [mapping.ts](../../packages/lint/src/mapping.ts) |  |  |  |  |
+| FixKind | type | [lint.d.ts:66](../specs/api-sources/lint.d.ts#L66) | type [entry-types.ts](../../packages/lint/src/mapping/entry-types.ts) |  |  |  |  |
 | QualifiedRuleName | type | [lint.d.ts:58](../specs/api-sources/lint.d.ts#L58) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678), [#679](https://github.com/better-effect/effect/issues/679) |  |  |
 | RuleName | type | [lint.d.ts:15](../specs/api-sources/lint.d.ts#L15) | type [types.ts](../../packages/lint/src/types.ts) |  | [#677](https://github.com/better-effect/effect/issues/677), [#678](https://github.com/better-effect/effect/issues/678), [#679](https://github.com/better-effect/effect/issues/679) |  |  |
-| RuleNeeds | type | [lint.d.ts:63](../specs/api-sources/lint.d.ts#L63) | type [catalogue.ts](../../packages/lint/src/catalogue.ts) |  |  |  |  |
+| RuleNeeds | type | [lint.d.ts:63](../specs/api-sources/lint.d.ts#L63) | type [row-types.ts](../../packages/lint/src/catalogue/row-types.ts) |  |  |  |  |
 | Severity | type | [lint.d.ts:60](../specs/api-sources/lint.d.ts#L60) | type [types.ts](../../packages/lint/src/types.ts) |  |  |  |  |

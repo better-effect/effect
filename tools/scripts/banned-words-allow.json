@@ -20,7 +20,13 @@
   {
     "file": "docs/specs/api-sources/codemod.d.ts",
     "text": "\"adapter\"",
-    "reason": "mirrors the MappedDisposition value of packages/lint/src/mapping.ts",
+    "reason": "mirrors the MappedDisposition value of packages/lint/src/mapping/entry-types.ts",
+    "expires": "2026-12-31"
+  },
+  {
+    "file": "packages/lint/src/mapping/entry-types.ts",
+    "text": "'adapter'",
+    "reason": "the MappedDisposition value of the mapping types; the word stays until the value is renamed (DL-72)",
     "expires": "2026-12-31"
   }
 ]

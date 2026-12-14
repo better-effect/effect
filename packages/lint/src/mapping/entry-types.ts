@@ -1,6 +1,6 @@
 export type FixKind = 'auto' | 'suggest' | 'manual';
 
-export type RuleId =
+export type RuleID =
   | 'migrate-imports'
   | 'migrate-pipe'
   | 'migrate-tagged-error'
@@ -18,13 +18,13 @@ export type RuleId =
   | 'migrate-logging'
   | 'migrate-schema';
 
-export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 
 export type SiteOutcome = 'exact' | 'inferred' | 'defaulted' | 'fallback';
 
 export type Confidence = 'high' | 'medium' | 'low';
 
-export type GeneratedModuleId =
+export type GeneratedModuleID =
   | 'airlocks/unknown.ts'
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
@@ -77,11 +77,11 @@ export interface MappingEntry {
   readonly target: TargetPackage;
   readonly introduces: readonly string[];
   readonly fix: FixKind;
-  readonly rule: RuleId;
+  readonly rule: RuleID;
   readonly anchor: GuideAnchor;
   readonly dual: boolean;
   readonly ownsCallbackReturns: boolean;
-  readonly group: GroupId;
+  readonly group: GroupID;
   readonly outcome: SiteOutcome;
   readonly confidence: Confidence;
   readonly deviations: readonly string[];
@@ -117,6 +117,6 @@ export interface KnownName {
 
 export interface GeneratedName {
   readonly name: string;
-  readonly module: GeneratedModuleId;
+  readonly module: GeneratedModuleID;
   readonly typeOnly: boolean;
 }

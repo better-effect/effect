@@ -10,7 +10,7 @@ import {
   guideUrl,
   lookup,
 } from '../src/mapping.ts';
-import type { RuleId } from '../src/mapping/entry-types.ts';
+import type { RuleID } from '../src/mapping/entry-types.ts';
 import { BUNDLES, BUNDLES_DIR, REPO_ROOT } from './support/mapping-fixtures.ts';
 
 const SPECS_DIR = resolve(REPO_ROOT, 'docs/specs');
@@ -72,7 +72,7 @@ const PR55_APIS: readonly string[] = [
   'Function.pipe',
 ];
 
-const RULE_IDS: ReadonlySet<RuleId> = new Set<RuleId>([
+const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-imports',
   'migrate-pipe',
   'migrate-tagged-error',
@@ -217,7 +217,7 @@ describe('mapping table', () => {
     }
   });
 
-  it("[mapping] every entry's rule is a RuleId and fix kind valid; auto entries have a non-empty replacement", () => {
+  it("[mapping] every entry's rule is a RuleID and fix kind valid; auto entries have a non-empty replacement", () => {
     expect(MAPPING.length).toBeGreaterThan(0);
     for (const entry of MAPPING) {
       expect(RULE_IDS.has(entry.rule), entry.key).toBe(true);

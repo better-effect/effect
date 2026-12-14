@@ -3,7 +3,7 @@ import { EFFECT_ROWS } from './mapping/entries-effect.ts';
 import { MODULE_FATES_TABLE } from './mapping/module-fates.ts';
 import { SEED_ENTRIES, build } from './mapping/seed.ts';
 import type {
-  GeneratedModuleId,
+  GeneratedModuleID,
   GeneratedName,
   GuideAnchor,
   KnownName,
@@ -109,7 +109,7 @@ export const GENERATED_NAMES: readonly GeneratedName[] = Object.freeze([
   Object.freeze({ name: 'MigratedLogger', module: 'src/migrated/log.ts', typeOnly: true }),
 ]);
 
-const generatedByName: ReadonlyMap<string, GeneratedModuleId> = new Map(
+const generatedByName: ReadonlyMap<string, GeneratedModuleID> = new Map(
   GENERATED_NAMES.map((entry) => [entry.name, entry.module]),
 );
 
@@ -220,6 +220,6 @@ export function fateOf(module: string): ModuleFate | undefined {
   return fateByModule.get(module);
 }
 
-export function generatedModuleOf(name: string): GeneratedModuleId | undefined {
+export function generatedModuleOf(name: string): GeneratedModuleID | undefined {
   return generatedByName.get(name);
 }

@@ -2,4 +2,4 @@
 '@better-effect/lint': patch
 ---
 
-The types of a catalogue row and of a mapping entry now live in two leaf modules, so the lint package has no import cycle between its types and its values. The exports keep their names.
+The types of a catalogue row and of a mapping entry now live in two leaf modules, so the lint package has no import cycle between its types and its values. The three exported type names follow the `ID` casing of DL-308: `RuleID`, `GroupID` and `GeneratedModuleID`.
