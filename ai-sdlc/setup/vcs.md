@@ -2,6 +2,7 @@
 
 - Version control is Git.
 - The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
+- The shell is zsh. Do not name a shell variable `path`: in zsh it is the array form of `PATH`, so a loop such as `for path in …` replaces the command search path, and the next command fails with `command not found`. Use another name, for example `wt`. Two runs lost `PATH` in a loop over the worktrees (#3165, #2632, 14 Dec).
 
 <actions>
 
@@ -9,6 +10,7 @@
 - `fetch-pr-head`: `git fetch origin pull/<pr>/head` It fetches each commit of the head of PR <pr>, also a commit that a push to the branch removed later.
 - `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
+- `holds-newest-main`: `git fetch -q origin main && git merge-base --is-ancestor origin/main HEAD` Exit code 0: `HEAD` holds the newest main. Exit code 1: it does not.
 - `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.
 - `changed-since`: `git diff --name-only <base sha> origin/main -- <path> <path>` It prints each listed path that changed on main since the base sha. No output: none changed.
 - `files-changed-on-branch`: `git diff --name-only origin/main...origin/issue-<n>` Run `fetch` first. It prints each file that the branch changes against the point where it left main.
