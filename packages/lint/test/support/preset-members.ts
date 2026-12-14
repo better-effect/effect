@@ -55,7 +55,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
   'no-unmapped-failure',
   'no-unused-deps',
   'no-use-in-stream-callback',
-  'require-abandon-after',
+  'bound-hard-deadlines',
   'require-using',
   'no-duplicate-error-name',
   'unwrap-at-edges',

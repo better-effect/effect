@@ -148,6 +148,14 @@ function effectEntries(): readonly MappingEntry[] {
       anchor: 'error-handling',
       source: 'C08:2548',
     }),
+    build(E, 'uninterruptible', {
+      replacement: 'shield(op)',
+      introduces: ['shield'],
+      fix: 'auto',
+      rule: 'migrate-combinators',
+      anchor: 'combinators',
+      source: 'C08:2626',
+    }),
     build(E, 'flip', {
       replacement: 'asResult(op) and swap the branches',
       introduces: ['asResult', 'flip'],
