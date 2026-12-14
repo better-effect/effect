@@ -2,8 +2,8 @@ import type { Context } from '@oxlint/plugins';
 import { identifierName, isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import type { BeName } from '../../kit/better-effect-imports.ts';
-import { visibleVariable } from '../../kit/core-callee.ts';
 import type { ScopeVariable } from '../../kit/core-callee.ts';
+import { visibleVariable } from '../../kit/node-guards.ts';
 import { isNamedErrorCall } from '../../kit/failure-tag.ts';
 import { scopeOf } from '../../kit/imports.ts';
 

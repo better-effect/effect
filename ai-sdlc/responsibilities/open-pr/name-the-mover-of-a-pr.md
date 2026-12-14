@@ -14,6 +14,7 @@
 - When the mover is idle, wake it. Tell it which PR to take.
 - When no session can hold that responsibility, start one.
 - A missing verdict always gets a fresh reviewer session.
+- When a review waits and no reviewer of a better level can take it, post a grant for one reviewer that is no contributor.
 
 </do>
 
