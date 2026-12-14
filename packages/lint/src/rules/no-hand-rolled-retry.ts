@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -11,5 +12,7 @@ export const noHandRolledRetryRule: YagniRule = defineYagniRule({
     messages: messagesOf('no-hand-rolled-retry'),
   },
   defaultOptions: [],
-  createOnce: () => ({}),
+  createOnce() {
+    return notImplemented();
+  },
 });

@@ -103,7 +103,6 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
-    "@better-effect/no-hand-rolled-retry": "warn",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
@@ -159,12 +158,6 @@
       }
     },
     {
-      "files": ["packages/kernel/**"],
-      "rules": {
-        "@better-effect/no-hand-rolled-retry": "off"
-      }
-    },
-    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
         "@better-effect/no-nonexhaustive-switch": "off",
@@ -175,8 +168,7 @@
         "@better-effect/no-shared-op-state": "off",
         "@better-effect/name-your-ops": "off",
         "@better-effect/no-effect-data-shape": "off",
-        "@better-effect/no-underscore-tag": "off",
-        "@better-effect/no-hand-rolled-retry": "off"
+        "@better-effect/no-underscore-tag": "off"
       }
     },
     {
