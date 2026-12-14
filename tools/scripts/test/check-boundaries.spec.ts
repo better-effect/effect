@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
 import {
@@ -55,6 +56,7 @@ const PLUGIN: Proj = {
 };
 
 const KIT: Proj = { name: 'kit', root: 'packages/kit', tags: ['scope:kit', 'type:kit'] };
+const APP: Proj = { name: 'website', root: 'apps/website', tags: ['scope:app', 'type:app'] };
 const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
 
 const realRules: unknown[] = [];
@@ -130,7 +132,9 @@ function makeWorkspace(
 
 async function run(workspace: Workspace): Promise<Output> {
   capture.lines.splice(0);
-  const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
+  const code = valueOf(
+    await runOp(main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp)),
+  );
   return { code, text: capture.lines.join('\n') };
 }
 
@@ -344,7 +348,7 @@ describe('check-boundaries', () => {
     const workspace = makeWorkspace([CORE], []);
     for (const argument of ['--bogus', '--graph']) {
       capture.lines.splice(0);
-      expect(await main([argument], workspace.tmp)).toBe(2);
+      expect(valueOf(await runOp(main([argument], workspace.tmp)))).toBe(2);
       expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
     }
   });
@@ -400,5 +404,15 @@ describe('check-boundaries', () => {
     expect(results.map((result) => failureNameOf(result))).toEqual(
       results.map(() => 'BoundaryCheckError'),
     );
+  });
+
+  it('[BD-23] with the shipped rules a library project may not import an app', () => {
+    const violations = violationsOf([CORE, APP], [['core', 'website']]);
+    expect(mentions(violations, 'core -> website')).toBe(true);
+    expect(mentions(violations, 'scope:lib')).toBe(true);
+  });
+
+  it('[BD-24] [regression] with the shipped rules an app may import a library project', () => {
+    expect(violationsOf([CORE, APP], [['website', 'core']])).toStrictEqual([]);
   });
 });

@@ -70,7 +70,7 @@ async function project(files: Record<string, string>): Promise<string> {
 
 const draft = (file: string, line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file,
   line,
   column: 1,
@@ -188,7 +188,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 const isSiteView = hasFields({
@@ -220,7 +219,6 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir,
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

@@ -1,4 +1,5 @@
 import type { Node, Scope } from '@oxlint/plugins';
+import { messagesOf } from '../catalogue.ts';
 import { asNode, asRecord, childNodes, isRecord, rangeOf, stringTextOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import {
@@ -30,10 +31,7 @@ export const noUnboundedCapacityRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report an Infinity capacity on a channel, topic or semaphore.' },
-      messages: {
-        unboundedCapacity:
-          '`Infinity` capacity on a channel, topic or semaphore hides a memory risk. Fix: Write a number, or justify `Infinity` in a comment',
-      },
+      messages: messagesOf('no-unbounded-capacity'),
     },
     defaultOptions: [{ flagConcurrency: DEFAULT_FLAG_CONCURRENCY }],
     createOnce: (context) => {

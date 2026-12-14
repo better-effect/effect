@@ -89,8 +89,10 @@ describe('utility module fates', () => {
     });
   }
 
-  it('[UF-05] [regression] the report of a manual module asks for a hand rewrite', () => {
-    expect(messagesOf(RULE)['fallbackModule']).toContain('Fix: Rewrite it by hand');
+  it('[UF-05] the report of a manual module asks for a hand rewrite', () => {
+    expect(messagesOf(RULE)['fallbackModule']).toContain(
+      'Fix: Rewrite the use of `{{module}}` by hand',
+    );
   });
 });
 

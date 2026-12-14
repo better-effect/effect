@@ -100,7 +100,7 @@ const applied = (result: CodemodResult): NonNullable<CodemodResult['applied']> =
   result.applied ?? [];
 
 const provideSites = (result: CodemodResult, messageId: string) =>
-  applied(result).filter((site) => site.rule === 'migrate-run' && site.messageId === messageId);
+  applied(result).filter((site) => site.rule === 'migrate-run' && site.messageID === messageId);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
@@ -178,7 +178,6 @@ async function reportOf(
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

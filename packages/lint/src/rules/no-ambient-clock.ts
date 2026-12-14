@@ -1,5 +1,6 @@
 import type { Context, Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes } from '../kit/ast.ts';
+import { messagesOf } from '../catalogue.ts';
 import type { NodeRecord } from '../kit/ast.ts';
 import { coreNames, opBodyAt } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
@@ -60,14 +61,7 @@ export const noAmbientClockRule: YagniRule = Object.freeze(
         },
       ],
       docs: { description: 'Report Date.now, new Date, timers and Math.random inside an op body.' },
-      messages: {
-        ambientClock:
-          '`Date.now`, `new Date`, `setTimeout`, `setInterval` or `Math.random` inside an op cannot be controlled in tests. Fix: Use `now()`, `await sleep(ms)` or `random()` from the op context',
-        useNow:
-          'The op context has a clock that tests can control. Fix: Use `now()` from the op context',
-        useRandom:
-          'The op context has a random source that tests can seed. Fix: Use `random()` from the op context',
-      },
+      messages: messagesOf('no-ambient-clock'),
     },
     defaultOptions: [{ sources: AMBIENT_SOURCES }],
     createOnce: (context) => {

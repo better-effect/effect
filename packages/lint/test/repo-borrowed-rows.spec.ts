@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
+import { SPEC_FILES } from '../src/catalogue/globs.ts';
 import { gateBlocks } from '../src/repo/repo-configs.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
 import { effectiveRules } from './support/effective-rules.ts';
@@ -9,15 +10,25 @@ const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
 const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
 const REQUIRE_AWAIT = '@typescript-eslint/require-await';
+const NAMING_RULE = '@typescript-eslint/naming-convention';
 const STRICT_BOOLEAN = '@typescript-eslint/strict-boolean-expressions';
 const DOT_NOTATION = '@typescript-eslint/dot-notation';
 const MODULE_STATE = 'local/no-module-state';
-const EXPORT_ALL = 'local/no-export-all';
+const FILE_WIDE = 'local/no-file-wide-disable';
+const EXACT_MESSAGE = 'local/exact-message-assertion';
+const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
 const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
-const KERNEL: readonly string[] = ['packages/kernel/**'];
-const TOOL_SCRIPTS: readonly string[] = ['tools/scripts/**/*.ts'];
-const TOOL_TESTS: readonly string[] = ['tools/scripts/test/**'];
+const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
+  'packages/**/*.ts',
+  'tools/scripts/**/*.ts',
+  'tools/lint-local/**/*.ts',
+  'tools/lint-fixtures/test/**/*.ts',
+  'tools/lint-fixtures/clean/**/*.ts',
+  'tools/lint-fixtures/violations/**/*.ts',
+  'tools/rstest.config.ts',
+];
+const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -50,7 +61,6 @@ const ROOT_OFF_RULES: readonly string[] = [
   'name-your-ops',
   'no-effect-data-shape',
   'no-floating-op',
-  'no-generic-error',
   'no-ignored-outcome',
   'no-instanceof-failure',
   'no-name-class-mismatch',
@@ -72,38 +82,42 @@ const rowOf = (id: string): RuleRow | undefined =>
   [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
 
 describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand', () => {
-  it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources and off for the kernel', () => {
+  it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates', () => {
     const found = rowOf(MODULE_STATE);
     expect(found?.host).toStrictEqual(['eslint']);
     expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
       { gate: 'changed', level: 'error', files: [...SRC, ...TOOL_PACKAGE_SRC] },
-      { gate: 'changed', level: 'off', files: KERNEL },
     ]);
     expect(found?.internal).toHaveLength(2);
   });
 
-  it('[BR-2] strict-boolean-expressions carries the eight options of the gate and is off for tools/scripts/test', () => {
+  it('[BR-2] strict-boolean-expressions is a root error with the gate options', () => {
     const found = rowOf(STRICT_BOOLEAN);
     expect(found?.host).toStrictEqual(['eslint']);
-    expect(found?.internal).toMatchObject([
+    const settings = found?.internal ?? [];
+    expect(settings).toStrictEqual([
       {
-        gate: 'changed',
+        gate: 'root',
         level: 'error',
-        files: [...SRC, ...TOOL_PACKAGE_SRC, ...TOOL_SCRIPTS],
+        files: STRICT_BOOLEAN_ROOT_FILES,
         options: [STRICT_BOOLEAN_OPTIONS],
       },
-      { gate: 'changed', level: 'off', files: TOOL_TESTS },
     ]);
-    expect(found?.internal).toHaveLength(2);
+    expect(settings.some(({ gate, level }) => gate === 'changed' && level === 'error')).toBe(false);
+    expect(
+      settings.some(
+        ({ level, files }) => level === 'off' && files?.includes('tools/scripts/test/**') === true,
+      ),
+    ).toBe(false);
   });
 
-  it('[BR-3] local/no-export-all is an oxlint row with a root and changed setting', () => {
-    const found = rowOf(EXPORT_ALL);
-    expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error' },
-      { gate: 'changed', level: 'error' },
-    ]);
+  it('[BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule', () => {
+    expect(rowOf('local/no-export-all')).toBeUndefined();
+    const oxlint = gateBlocks('oxlint', 'root', []).flatMap((block) => Object.entries(block.rules));
+    expect(oxlint.find(([name]) => name === '@better-effect/no-wildcard-module-syntax')?.[1]).toBe(
+      'error',
+    );
   });
 
   it('[BR-4] each of the nine borrowed rules has a changed setting at error with its options', () => {
@@ -116,7 +130,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found).toStrictEqual(NINE_BORROWED.map(([id, options]) => [id, [['error', options]]]));
   });
 
-  it('[BR-5][regression] the test-file offs and the generic-error offs are root settings only', () => {
+  it('[BR-5][regression] the test-file offs are root settings only', () => {
     for (const id of ROOT_OFF_RULES) {
       const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
       expect(offs.length, id).toBeGreaterThan(0);
@@ -127,7 +141,36 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     }
   });
 
-  it('[BR-6] method-signature-style is off for exactly the three files of DL-384, each with its removal issue', () => {
+  it('[BR-8] local/no-file-wide-disable is an oxlint-only row with one root setting for the sources and tools and no changed setting', () => {
+    const found = rowOf(FILE_WIDE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS] },
+    ]);
+    expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-10] local/exact-message-assertion is an oxlint-only row with one changed setting for the spec files and no root setting', () => {
+    const found = rowOf(EXACT_MESSAGE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([
+      { gate: 'changed', level: 'error', files: [...SPEC_FILES] },
+    ]);
+    expect(found?.internal).toHaveLength(1);
+    const oxlintRoot = gateBlocks('oxlint', 'root', []).flatMap((block) =>
+      Object.keys(block.rules),
+    );
+    expect(oxlintRoot).not.toContain(EXACT_MESSAGE);
+  });
+
+  it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
+    const found = rowOf(ABUSIVE);
+    expect(found?.host).toStrictEqual(['oxlint']);
+    expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+    expect(found?.internal).toHaveLength(1);
+  });
+
+  it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
     const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
     expect(found).toMatchObject([
       { gate: 'root', level: 'error', options: ['property'] },
@@ -137,14 +180,8 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
         reason: 'temporary until #2286 (DL-384)',
       },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/wire/src/wire.ts'],
-        reason: 'temporary until #2400 (DL-384)',
-      },
     ]);
-    expect(found).toHaveLength(3);
+    expect(found).toHaveLength(2);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
@@ -210,7 +247,10 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);
     const differing = [...new Set([...Object.keys(target), ...Object.keys(sibling)])]
-      .filter((name) => JSON.stringify(target[name]) !== JSON.stringify(sibling[name]))
+      .filter(
+        (name) =>
+          name !== NAMING_RULE && JSON.stringify(target[name]) !== JSON.stringify(sibling[name]),
+      )
       .toSorted();
     expect(differing).toStrictEqual([REQUIRE_AWAIT]);
     expect(target[REQUIRE_AWAIT]).toBeUndefined();

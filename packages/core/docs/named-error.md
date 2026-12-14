@@ -3,15 +3,15 @@
 No summary yet.
 
 ```dts
-export interface NamedError<Tag extends string> extends Error {
-    readonly name: Tag;
+export interface NamedError<Name extends string> extends Error {
+    readonly name: Name;
     toJSON(): {
-        readonly name: Tag;
+        readonly name: Name;
         readonly [field: string]: unknown;
     };
 }
 
-export declare function NamedError<Tag extends string>(tag: Tag): NamedErrorConstructor<Tag>;
+export declare function NamedError<Name extends string>(name: Name): NamedErrorConstructor<Name>;
 ```
 
 ## Examples

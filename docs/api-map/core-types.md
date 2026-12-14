@@ -19,7 +19,7 @@ Built 23, missing 4, extra 0.
 | NoRetryAirlockOptions | interface | [core-types.d.ts:417](../specs/api-sources/core-types.d.ts#L417) | no |  |  |  |  |
 | TransientAirlockOptions | interface | [core-types.d.ts:393](../specs/api-sources/core-types.d.ts#L393) | no |  |  |  |  |
 | Airlock | interface | [core-types.d.ts:428](../specs/api-sources/core-types.d.ts#L428) | type [airlock.ts](../../packages/kernel/src/airlock.ts) |  |  |  | kind differs: spec interface, main type |
-| NamedErrorConstructor | interface | [core-types.d.ts:487](../specs/api-sources/core-types.d.ts#L487) | interface [named-error.ts](../../packages/kernel/src/named-error.ts) |  |  |  |  |
+| NamedErrorConstructor | interface | [core-types.d.ts:487](../specs/api-sources/core-types.d.ts#L487) | type [named-error.ts](../../packages/kernel/src/named-error.ts) |  |  |  | kind differs: spec interface, main type |
 
 ## Types
 

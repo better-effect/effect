@@ -56,7 +56,7 @@ async function project(source: string, extra: Record<string, string> = {}): Prom
 
 const draft = (line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file: 'src/index.ts',
   line,
   column: 1,
@@ -141,7 +141,6 @@ const PORTS: Ports = {
     isClean: async () => Promise.resolve(true),
     headSha: async () => Promise.resolve('abc1234'),
   },
-  clock: { nowMs: () => 1_000 },
 };
 
 interface SiteView {
@@ -211,7 +210,6 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     cwd: dir,
     install: false,
     bench: false,
-    gate: false,
     reportDir: 'be-migration',
     timeout: 'wait-for-cleanup',
     importStyle: 'packages',

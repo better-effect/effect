@@ -7,6 +7,7 @@ import { expandInputs, redundantInputs, watches } from './support/nx-input-cover
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const ROOT = '{workspaceRoot}';
 const WORKFLOW_DIRECTORY = '.github/workflows';
+const ACTION_FILE = '.github/actions/setup/action.yml';
 const GROUP_PREFIX = 'test-';
 const NO_PACKAGES_GROUPS: readonly string[] = ['test-pr-process'];
 const EVERY_GROUP: readonly string[] = [
@@ -17,6 +18,7 @@ const EVERY_GROUP: readonly string[] = [
   '{workspaceRoot}/docs/**/*',
 ];
 const PACKAGES = '{workspaceRoot}/packages/**/*';
+const COLOR_INPUTS: readonly unknown[] = [{ env: 'FORCE_COLOR' }, { env: 'NO_COLOR' }];
 const REQUIRED_BY_DEFAULT: readonly string[] = [
   'default',
   '{workspaceRoot}/packages/**/*',
@@ -58,6 +60,13 @@ const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
 const groupNames = Object.keys(targets)
   .filter((name) => name.startsWith(GROUP_PREFIX))
   .toSorted();
+
+function colorMissing(inputs: readonly unknown[] | undefined): readonly unknown[] {
+  return COLOR_INPUTS.filter(
+    (wanted) =>
+      !(inputs ?? []).some((entry) => isRecord(entry) && entry['env'] === field(wanted, 'env')),
+  );
+}
 
 function effective(name: string): readonly unknown[] {
   return expandInputs(inputsOf(targets[name]) ?? [], named);
@@ -124,6 +133,36 @@ describe('[nx-inputs] tools test group cache inputs', () => {
     }
   });
 
+  it('[nx-inputs] [regression] the nx.json test default and the cli and lint test targets track both color variables', () => {
+    const lists = {
+      'nx.json': inputsOf(defaultTest),
+      cli: inputsOf(
+        field(recordOf(field(readJson('packages/cli/project.json'), 'targets')), 'test'),
+      ),
+      lint: inputsOf(
+        field(recordOf(field(readJson('packages/lint/project.json'), 'targets')), 'test'),
+      ),
+    };
+    for (const [owner, inputs] of Object.entries(lists)) {
+      expect(inputs, owner).toBeDefined();
+      expect(colorMissing(inputs), owner).toStrictEqual([]);
+    }
+  });
+
+  it('[nx-inputs] every test group tracks both color variables after the named inputs expand', () => {
+    const lacking = groupNames.flatMap((name) =>
+      colorMissing(effective(name)).map((entry) => `${name}: ${JSON.stringify(entry)}`),
+    );
+    expect(lacking).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] a list with one color variable is missing the other one', () => {
+    expect(colorMissing([{ env: 'NO_COLOR' }])).toStrictEqual([{ env: 'FORCE_COLOR' }]);
+    expect(colorMissing([{ env: 'CI' }, 'default'])).toStrictEqual(COLOR_INPUTS);
+    expect(colorMissing(undefined)).toStrictEqual(COLOR_INPUTS);
+    expect(colorMissing(COLOR_INPUTS)).toStrictEqual([]);
+  });
+
   it('[nx-inputs] [regression] every group watches every workflow file', () => {
     const files = readdirSync(path.join(REPO_ROOT, WORKFLOW_DIRECTORY));
     expect(files.length).toBeGreaterThan(0);
@@ -132,6 +171,11 @@ describe('[nx-inputs] tools test group cache inputs', () => {
         .filter((file) => !watches(effective(name), `${WORKFLOW_DIRECTORY}/${file}`))
         .map((file) => `${name}: ${file}`),
     );
+    expect(unwatched).toStrictEqual([]);
+  });
+
+  it('[nx-inputs] [regression] every group watches the setup action of the CI workflow', () => {
+    const unwatched = groupNames.filter((name) => !watches(effective(name), ACTION_FILE));
     expect(unwatched).toStrictEqual([]);
   });
 

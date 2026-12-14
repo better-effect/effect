@@ -65,7 +65,7 @@ class SourceParseError extends NamedError('SourceParseError')<{ readonly message
 export async function loadDefaultPlugin(): Promise<ESLint.Plugin> {
   const loaded: unknown = await import('@better-effect/lint');
   if (isRecord(loaded)) {
-    for (const candidate of [loaded['plugin'], loaded['default'], loaded]) {
+    for (const candidate of [loaded['default'], loaded]) {
       if (isPlugin(candidate)) return candidate;
     }
   }
@@ -190,7 +190,7 @@ function identityOf(draft: SiteDraft, text: string, message: Linter.LintMessage)
   const parts = [
     draft.file,
     draft.rule,
-    draft.messageId,
+    draft.messageID,
     draft.key ?? '',
     coveredText(text, message),
   ];

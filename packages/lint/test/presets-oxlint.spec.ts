@@ -179,8 +179,8 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
       for (const id of expected)
         expect(json[fullId(id)], `${name}: ${id}`).toBe(presets[name][fullId(id)]);
     }
-    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(55);
-    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(70);
+    expect(Object.keys(oxlintJson('recommended').rules)).toHaveLength(62);
+    expect(Object.keys(oxlintJson('migrate-from-effect').rules)).toHaveLength(76);
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(oxlintJson(name).rules['typescript/consistent-type-imports'], name).toStrictEqual([
         'error',
@@ -194,11 +194,21 @@ describe('[presets] literal member lists (T-990 drift test)', () => {
   });
 
   it('[NC-17][regression] no-comments is in no generated preset and in neither oxlint JSON preset', () => {
+    const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
     for (const name of PRESET_NAMES) {
-      expect(Object.keys(presets[name]), name).not.toContain(fullId('no-comments'));
+      expect(Object.keys(presetMap[name] ?? {}), name).not.toContain(fullId('no-comments'));
     }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('no-comments'));
+    }
+  });
+
+  it('[SL-20][regression] see-link-resolves is in no generated preset and in neither oxlint JSON preset', () => {
+    for (const name of PRESET_NAMES) {
+      expect(Object.keys(presets[name]), name).not.toContain(fullId('see-link-resolves'));
+    }
+    for (const name of ['recommended', 'migrate-from-effect'] as const) {
+      expect(Object.keys(oxlintJson(name).rules), name).not.toContain(fullId('see-link-resolves'));
     }
   });
 });

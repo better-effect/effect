@@ -3,15 +3,13 @@
 No summary yet.
 
 ```dts
-export interface NamedErrorConstructor<Tag extends string> {
-    new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [
-        fieldsCannotDeclareName: never
-    ] : {} extends Fields ? [
-        fields?: Fields
-    ] : [
-        fields: Fields
-    ]): NamedError<Tag> & Readonly<Fields>;
-}
+export type NamedErrorConstructor<Name extends string> = new <Fields extends object = {}>(...args: 'name' extends keyof Fields ? [
+    fieldsCannotDeclareName: never
+] : {} extends Fields ? [
+    fields?: Fields
+] : [
+    fields: Fields
+]) => NamedError<Name> & Readonly<Fields>;
 ```
 
 ## Examples

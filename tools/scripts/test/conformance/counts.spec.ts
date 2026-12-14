@@ -73,7 +73,7 @@ function probe(): Probe {
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' || typeof value === 'bigint';
 
-const asCount = (value: unknown): number => [value].filter(isCount)[0] ?? 0;
+const asCount = (value: unknown): number => [value].find(isCount) ?? 0;
 
 interface RunSite {
   readonly label: string;

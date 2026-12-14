@@ -40,7 +40,6 @@ export interface HarnessMeasures {
 
 export interface HarnessOptions {
   readonly runs: number;
-  readonly gate: boolean;
   readonly measures?: Partial<HarnessMeasures>;
   readonly runtime?: RuntimeOptions;
 }
@@ -83,7 +82,7 @@ export interface HarnessResult {
     readonly after: readonly RuntimeSeries[];
   };
   readonly gateMisses: readonly GateMiss[];
-  readonly exitCode: 0 | 4 | 5;
+  readonly exitCode: 0 | 4;
 }
 
 interface SideMeasure {
@@ -261,7 +260,6 @@ export async function runHarness(
   const comparison = compareTests(was.tests, now.tests);
   const misses = gateMisses(was, now);
   const model = cpus()[0]?.model ?? 'unknown';
-  const gateExit = options.gate && misses.length > 0 ? 5 : 0;
   return {
     machine: {
       ...runtimeVersions(),
@@ -279,6 +277,6 @@ export async function runHarness(
     typecheck: { before: was.typecheck, after: now.typecheck },
     runtime: { before: was.runtime, after: now.runtime },
     gateMisses: misses,
-    exitCode: comparison.exitCode === 4 ? 4 : gateExit,
+    exitCode: comparison.exitCode === 4 ? 4 : 0,
   };
 }

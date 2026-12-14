@@ -8,6 +8,7 @@ import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Program } from 'typescript';
+import type { RunContext } from '@better-effect/core';
 
 // @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
@@ -52,16 +53,6 @@ export class BenchError extends BenchError_base<{
     constructor(code: string, exitCode: 2 | 4 | 7, message: string);
     // (undocumented)
     toString(): string;
-}
-
-// @public (undocumented)
-export interface BenchOptions {
-    // (undocumented)
-    readonly entry?: string;
-    // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
-    readonly runs: number;
 }
 
 // @public (undocumented)
@@ -168,12 +159,6 @@ export interface CheckResult {
 export const CLI_VERSION = "0.1.0-alpha.0";
 
 // @public (undocumented)
-export interface Clock {
-    // (undocumented)
-    nowMs: () => number;
-}
-
-// @public (undocumented)
 export interface CodemodOptions {
     // (undocumented)
     readonly cwd: string;
@@ -224,7 +209,7 @@ export interface CodemodWriteError {
 }
 
 // @public (undocumented)
-export function coldStart(entry: RuntimeEntry, event: unknown, runs: number, ports: Ports): Promise<Series>;
+export function coldStart(entry: RuntimeEntry, value: unknown, runs: number, ports: Ports): Promise<Series>;
 
 // @public (undocumented)
 export const COMMANDS: readonly string[];
@@ -376,11 +361,11 @@ export interface DriveResult {
     // (undocumented)
     readonly completed: number;
     // (undocumented)
-    readonly elapsedMs: number;
+    readonly elapsed: number;
     // (undocumented)
     readonly failures: number;
     // (undocumented)
-    readonly latenciesMs: readonly number[];
+    readonly latencies: readonly number[];
     // (undocumented)
     readonly maxInFlight: number;
 }
@@ -430,7 +415,6 @@ export const ExitCode: {
     readonly USAGE: 2;
     readonly TYPE_ERRORS: 3;
     readonly TESTS_DIFFER: 4;
-    readonly GATE: 5;
     readonly NOT_REPRODUCIBLE: 6;
     readonly INTERNAL: 7;
 };
@@ -635,8 +619,6 @@ export type HarnessName = 'claude-code' | 'codex' | 'cursor' | 'gemini';
 // @public (undocumented)
 export interface HarnessOptions {
     // (undocumented)
-    readonly gate: boolean;
-    // (undocumented)
     readonly measures?: Partial<HarnessMeasures>;
     // (undocumented)
     readonly runs: number;
@@ -654,7 +636,7 @@ export interface HarnessResult {
     // (undocumented)
     readonly entries: EntryMap;
     // (undocumented)
-    readonly exitCode: 0 | 4 | 5;
+    readonly exitCode: 0 | 4;
     // (undocumented)
     readonly gateMisses: readonly GateMiss[];
     // (undocumented)
@@ -690,8 +672,6 @@ export type Invoke = (event: unknown) => Promise<unknown>;
 export interface Io {
     // (undocumented)
     readonly ask?: (question: string) => Promise<string>;
-    // (undocumented)
-    readonly clock: Clock;
     // (undocumented)
     readonly cwd: string;
     // (undocumented)
@@ -870,9 +850,6 @@ export interface MigrationReport {
 }
 
 // @public (undocumented)
-export const nodeClock: Clock;
-
-// @public (undocumented)
 export const nodeExec: Exec;
 
 // @public (undocumented)
@@ -888,19 +865,7 @@ export function nodeIo(cwd: string): Io;
 export const NOISE_CV = 0.05;
 
 // @public (undocumented)
-export function parseBenchArgs(args: readonly string[]): ParsedBenchArgs;
-
-// @public (undocumented)
 export function parseCheckArgs(args: readonly string[]): ParsedCheckArgs;
-
-// @public (undocumented)
-export type ParsedBenchArgs = {
-    readonly ok: true;
-    readonly options: BenchOptions;
-} | {
-    readonly ok: false;
-    readonly message: string;
-};
 
 // @public (undocumented)
 export type ParsedCheckArgs = {
@@ -1049,7 +1014,7 @@ export interface PolishRound {
 }
 
 // @public (undocumented)
-export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'clock' | 'env'>;
+export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;
 
 // @public (undocumented)
 export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
@@ -1199,9 +1164,6 @@ export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Port
 // @public (undocumented)
 export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTable, generated: readonly GeneratedNameRow[]): ResolvedSite;
 
-// @public (undocumented)
-export function runBenchCommand(args: readonly string[], io: Io): Promise<ExitCode>;
-
 // Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -1214,7 +1176,7 @@ export function runCodemod(options: CodemodOptions, ports: Ports): Promise<Codem
 export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, event: unknown, plan: DrivePlan, clock: Clock): Promise<DriveResult>;
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunContext): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
@@ -1253,7 +1215,7 @@ export interface RuntimeOptions {
     // (undocumented)
     readonly invocations: number;
     // (undocumented)
-    readonly latencyMs: number;
+    readonly latency: number;
     // (undocumented)
     readonly loopIterations: number;
     // (undocumented)
@@ -1326,7 +1288,7 @@ export interface SiteDraft {
     // (undocumented)
     readonly message: string;
     // (undocumented)
-    readonly messageId: string;
+    readonly messageID: string;
     // (undocumented)
     readonly rule: string;
 }
@@ -1389,7 +1351,7 @@ export interface SiteRecord extends Pick<SiteInput, 'line' | 'column' | 'from' |
 }
 
 // @public (undocumented)
-export function startFakeUpstreams(latencyMs: number): Promise<FakeUpstreams>;
+export function startFakeUpstreams(latency: number): Promise<FakeUpstreams>;
 
 // @public (undocumented)
 export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-package' | 'airlock' | 'generated' | 'deleted';
@@ -1411,7 +1373,7 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
 // @public (undocumented)
 export interface TestCase {
     // (undocumented)
-    readonly durationMs: number;
+    readonly duration: number;
     // (undocumented)
     readonly id: string;
     // (undocumented)
@@ -1511,7 +1473,7 @@ export interface TypecheckSeries {
 // @public (undocumented)
 export interface TypecheckStats {
     // (undocumented)
-    readonly checkTimeMs: number;
+    readonly checkTime: number;
     // (undocumented)
     readonly files: number;
     // (undocumented)
@@ -1519,7 +1481,7 @@ export interface TypecheckStats {
     // (undocumented)
     readonly memoryKb: number;
     // (undocumented)
-    readonly totalTimeMs: number;
+    readonly totalTime: number;
     // (undocumented)
     readonly types: number;
 }
@@ -1531,7 +1493,7 @@ export const UNKNOWN_GROUP = "unknown";
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
-export function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode>;
+export function upgrade(options: UpgradeOptions, ports: Ports, context?: RunContext): Promise<ExitCode>;
 
 // @public (undocumented)
 export interface UpgradeOptions {
@@ -1545,8 +1507,6 @@ export interface UpgradeOptions {
     readonly cwd: string;
     // (undocumented)
     readonly depsFrom?: string;
-    // (undocumented)
-    readonly gate: boolean;
     // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
@@ -1625,10 +1585,10 @@ export interface UpgradeStages {
 }
 
 // @public (undocumented)
-export const UPSTREAM_LATENCY_MS = 5;
+export const UPSTREAM_LATENCY = 5;
 
 // @public (undocumented)
-export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n  check     verify a migrated tree\n  bench     run the benchmark harness\n  report    print the migration report\n\nOptions:\n  --help    show this text\n";
+export const USAGE = "Usage: better-effect <command> [options]\n\nCommands:\n  upgrade   migrate Effect code to better-effect\n              [--only <glob>] [--no-bench] [--report-dir <dir>]\n  check     verify a migrated tree\n              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]\n\nOptions:\n  --help    show this text\n";
 
 // @public (undocumented)
 export interface UsedImport {

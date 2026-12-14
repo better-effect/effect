@@ -11,7 +11,9 @@
       "sharedGlobals",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
-      "{workspaceRoot}/tsconfig.json"
+      "{workspaceRoot}/tsconfig.json",
+      { "env": "FORCE_COLOR" },
+      { "env": "NO_COLOR" }
     ],
     "toolsShared": [
       "{projectRoot}/scripts/airlocks/**/*",
@@ -27,9 +29,11 @@
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
+      "{workspaceRoot}/ai-sdlc/**/*",
       "{workspaceRoot}/.husky/*",
       "{workspaceRoot}/.changeset/**/*",
       "{workspaceRoot}/.github/workflows/**/*",
+      "{workspaceRoot}/.github/actions/**/*",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/.jscpd.json",
       "{workspaceRoot}/.gitattributes",
@@ -167,6 +171,7 @@
         "{projectRoot}/scripts/generated-paths*.ts",
         "{projectRoot}/scripts/pr-size-claims.ts",
         "{projectRoot}/scripts/red-scope-history.ts",
+        "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/clean-room-allow.json",
         "{projectRoot}/scripts/test/check-pr-frozen*",
@@ -206,6 +211,7 @@
         "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/run-queue-verdict.ts",
         "{projectRoot}/scripts/push-checks.ts",
+        "{projectRoot}/scripts/push-red-scope.ts",
         "{projectRoot}/scripts/run-push-checks.ts",
         "{projectRoot}/scripts/staged-checks.ts",
         "{projectRoot}/scripts/staged-files.ts",
@@ -225,8 +231,15 @@
         "{projectRoot}/scripts/test/nx-inputs*",
         "{projectRoot}/scripts/test/jscpd-gate*",
         "{projectRoot}/scripts/test/process-doc*",
+        "{projectRoot}/scripts/test/process-trace*",
+        "{projectRoot}/scripts/test/pick*",
+        "{projectRoot}/scripts/test/otel-report*",
+        "{projectRoot}/scripts/test/worker-report*",
+        "{projectRoot}/scripts/test/dependencies-migration*",
+        "{projectRoot}/scripts/test/plan-base-check*",
         "{projectRoot}/scripts/test/preflight-model*",
         "{projectRoot}/scripts/test/tools-test-groups*",
+        "{projectRoot}/scripts/test/tools-test-shards*",
         "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/nx-input-coverage.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
@@ -234,7 +247,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/preflight-model scripts/test/tools-test-groups",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },
@@ -325,10 +338,19 @@
     },
     "test-repo-scans": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
+      "inputs": [
+        "toolsBase",
+        "toolsShared",
+        "toolsRepo",
+        "{projectRoot}/scripts/**/*",
+        "{workspaceRoot}/apps/website/package.json",
+        "{workspaceRoot}/apps/website/project.json",
+        "{workspaceRoot}/apps/website/.gitignore",
+        "{projectRoot}/scripts/test/website-project.spec.ts"
+      ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root scripts/test/website-project",
         "cwd": "tools"
       }
     },
@@ -345,6 +367,8 @@
         "{projectRoot}/scripts/render-rules-page.ts",
         "{projectRoot}/scripts/module-state-report.ts",
         "{projectRoot}/scripts/test/no-module-state*",
+        "{projectRoot}/scripts/test/no-file-wide-disable*",
+        "{projectRoot}/scripts/test/exact-message-assertion*",
         "{projectRoot}/scripts/test/module-state-io*",
         "{projectRoot}/scripts/test/lint-host-run*",
         "{projectRoot}/scripts/test/deviations-audit*",
@@ -355,7 +379,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
         "cwd": "tools"
       }
     },
@@ -460,6 +484,12 @@
         "args": "--excludeTaskDependencies --output-style=static"
       }
     },
+    "behaviour-owners": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/behaviour-owners.ts"
+      }
+    },
     "boundaries": {
       "executor": "nx:run-commands",
       "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
@@ -558,6 +588,20 @@
         "command": "nx run tools-banned-words:run"
       }
     },
+    "process-docs": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-process-docs:run"
+      }
+    },
+    "process-trace": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-process-docs:trace --logs={args.logs}"
+      }
+    },
     "no-stubs": {
       "cache": false,
       "executor": "nx:run-commands",
@@ -632,6 +676,7 @@
       }
     },
     "changed-lint": {
+      "dependsOn": [{ "projects": ["website"], "target": "sync" }],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

@@ -30,7 +30,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+      "export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { onBuildFailure: 'keep' });",
     ),
   },
   {
@@ -40,7 +40,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+      "export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { onBuildFailure: 'keep' });",
     ),
   },
   {
@@ -60,7 +60,7 @@ const invalid: InvalidCase[] = [
     errors: [reportAt('autoManagedRuntime', 2, 27)],
     output: withHeader(
       lines(
-        'const makeRuntime = () => wire(layer, { retryFailedBuild: false });',
+        "const makeRuntime = () => wire(layer, { onBuildFailure: 'keep' });",
         'export async function check(ids: string[]) {',
         '  const rt = makeRuntime();',
         "  const out = unwrap(await run(op('sample_L5')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
@@ -196,7 +196,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });',
+      "export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { onBuildFailure: 'keep' });",
     ),
   },
   {
@@ -207,7 +207,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { retryFailedBuild: false });',
+      "export const makeRuntime = () => wire({ store: () => makeStoreLayer(fetchItem).store }, { onBuildFailure: 'keep' });",
     ),
   },
   {
@@ -229,7 +229,7 @@ const invalid: InvalidCase[] = [
     ),
     errors: [reportAt('autoManagedRuntime', 2, 34)],
     output: withHeader(
-      'export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { retryFailedBuild: false });',
+      "export const makeRuntime = () => wire({ ...makeStoreLayer(fetchItem) }, { onBuildFailure: 'keep' });",
     ),
   })),
   {
@@ -246,7 +246,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer, { retryFailedBuild: false });',
+        "const rt = wire(layer, { onBuildFailure: 'keep' });",
         'export async function warm(ids: string[]) {',
         "  unwrap(await run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}));",
         '}',
@@ -267,7 +267,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoManagedRuntime')],
     output: withHeader(
       lines(
-        'const rt = wire(layer, { retryFailedBuild: false });',
+        "const rt = wire(layer, { onBuildFailure: 'keep' });",
         'export async function start(ids: string[]) {',
         "  return run(op('sample_L4')(async ({ use }) => use(provide(handler(ids), await use(rt)))), {}).then(unwrap);",
         '}',

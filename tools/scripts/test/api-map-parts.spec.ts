@@ -140,9 +140,9 @@ describe('part of another spec', () => {
     );
     const readme = valueOf(await generate(root, [rootless, beta, part])).get('README.md') ?? '';
     expect(readme).toContain(
-      '| [alpha-part](alpha-part.md) | `@x/alpha` `.` | part of alpha | 1 | 1 | 0 |',
+      '| [alpha-part](alpha-part.md) | `@x/alpha` `.` | part of alpha | 1 | 1 | 0 | 0 |',
     );
-    expect(totalRow(without)).toBe('| **total** | | | 2 | 2 | 1 |');
+    expect(totalRow(without)).toBe('| **total** | | | 2 | 2 | 0 | 1 |');
     expect(totalRow(readme)).toBe(totalRow(without));
     expect(readme).toMatch(/^- part of\b/m);
   });

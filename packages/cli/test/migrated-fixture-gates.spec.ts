@@ -21,7 +21,7 @@ const EXPECTED_DIR = join(
   'expected',
 );
 const MIGRATED_RULES = [
-  'require-abandon-after',
+  'bound-hard-deadlines',
   'explicit-scope-exit',
   'name-your-ops',
   'unwrap-at-edges',
@@ -33,7 +33,7 @@ const GATE_RULES: Linter.RulesRecord = {
   '@better-effect/explicit-scope-exit': 'error',
   '@better-effect/name-your-ops': 'error',
   '@better-effect/no-underscore-tag': 'error',
-  '@better-effect/require-abandon-after': 'error',
+  '@better-effect/bound-hard-deadlines': 'error',
   '@better-effect/unwrap-at-edges': 'error',
 };
 
@@ -43,7 +43,7 @@ const GATE_SAMPLES: readonly {
   readonly text: string;
 }[] = [
   {
-    rule: '@better-effect/require-abandon-after',
+    rule: '@better-effect/bound-hard-deadlines',
     path: 'airlocks/lambda.ts',
     text: [
       "import { op, scope } from '@better-effect/core';",

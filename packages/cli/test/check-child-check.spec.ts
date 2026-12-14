@@ -94,14 +94,15 @@ describe('childCheck starts one child process per check', () => {
     expect(CHILD_CHECK_OUTPUT_LIMIT).toBeGreaterThan(1024 * 1024);
   });
 
-  it('[CC-01] adds --strict only when the options are strict', async () => {
+  it('[CC-01] never adds --strict, also when the options are strict', async () => {
     const lax = replying(answer(0, '[]'));
     const strict = replying(answer(0, '[]'));
     await childCheck(PROJECT, LAX, lax.ports);
     await childCheck(PROJECT, STRICT, strict.ports);
     expect(lax.spawns[0]?.args).not.toContain('--strict');
-    expect(strict.spawns[0]?.args).toContain('--strict');
-    expect(strict.spawns[0]?.args.slice(-3)).toStrictEqual(['check', '--format=json', '--strict']);
+    expect(strict.spawns[0]?.args).not.toContain('--strict');
+    expect(strict.spawns[0]?.args.slice(-2)).toStrictEqual(['check', '--format=json']);
+    expect(strict.spawns[0]?.args).toStrictEqual(lax.spawns[0]?.args);
   });
 });
 

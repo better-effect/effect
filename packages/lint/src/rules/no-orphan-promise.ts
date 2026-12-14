@@ -2,12 +2,7 @@ import type { Node } from '@oxlint/plugins';
 import type { Type } from 'typescript';
 import { asNode, asRecord, droppedValues, isRecord, parentOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import {
-  FLOATING_RESULT_EXPORTS,
-  airlockWrappers,
-  coreNames,
-  isFunctionNode,
-} from '../kit/core-ops.ts';
+import { FLOATING_RESULT_EXPORTS, coreNames, isFunctionNode } from '../kit/core-ops.ts';
 import type { CoreNames } from '../kit/core-ops.ts';
 import {
   coreCalleeOf,
@@ -16,6 +11,7 @@ import {
   isImportedOpBody,
 } from '../kit/core-callee.ts';
 import type { CoreCallee } from '../kit/core-callee.ts';
+import { floatingOwnedValue } from '../kit/owned-chain.ts';
 import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { getTypedServices } from '../kit/typed.ts';
@@ -57,7 +53,6 @@ export const noOrphanPromiseRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let coreOf: CoreCallee = () => undefined;
 
       const inOpBody = (node: NodeRecord): boolean => {
@@ -65,8 +60,7 @@ export const noOrphanPromiseRule: YagniRule = Object.freeze(
         while (current !== undefined) {
           if (isFunctionNode(current)) {
             if (isImportedOpBody(context.sourceCode, current, names)) return true;
-            if (isImportedAirlockCallback(context.sourceCode, current, names, wrappers))
-              return false;
+            if (isImportedAirlockCallback(context.sourceCode, current, names)) return false;
           }
           current = parentOf(current);
         }
@@ -104,7 +98,7 @@ export const noOrphanPromiseRule: YagniRule = Object.freeze(
         for (const value of values) {
           const owned =
             value['type'] === 'CallExpression' &&
-            floatingOwnedCall(context.sourceCode, value, names) !== undefined;
+            floatingOwnedValue(context.sourceCode, value, names) !== undefined;
           if (!owned && isThenable(services, asNode(value))) {
             context.report({ node: asNode(value), messageId: 'orphanPromise' });
           }
@@ -126,7 +120,6 @@ export const noOrphanPromiseRule: YagniRule = Object.freeze(
       return {
         Program(program: Node): void {
           names = coreNames(program);
-          wrappers = airlockWrappers(program, names);
           coreOf = coreCalleeOf(context.sourceCode);
         },
         ExpressionStatement(node: Node): void {

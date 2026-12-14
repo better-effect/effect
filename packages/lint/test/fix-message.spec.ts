@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { plugin } from '../src/index.ts';
+import plugin from '../src/index.ts';
 import { CATALOGUE, FIX_MESSAGE_MISSING, checkFixMessages, messagesOf } from '../src/catalogue.ts';
 
 interface Rule {
@@ -33,7 +33,7 @@ describe('fix-message check', () => {
       {
         id: 'better-effect/fix-message-missing',
         rule: 'demo',
-        messageId: 'bad',
+        messageID: 'bad',
         message: 'Something is wrong',
       },
     ]);
@@ -46,14 +46,14 @@ describe('fix-message check', () => {
       dots: 'Wrong thing. Fix: ...',
     };
     const found = checkFixMessages(pluginOf({ demo: ruleWith(messages) }));
-    expect(found.map((finding) => finding.messageId)).toStrictEqual(['ends', 'blank', 'dots']);
+    expect(found.map((finding) => finding.messageID)).toStrictEqual(['ends', 'blank', 'dots']);
   });
 
   it('[DL-49] the marker is case sensitive', () => {
     const found = checkFixMessages(
       pluginOf({ demo: ruleWith({ low: 'Wrong thing. fix: do it' }) }),
     );
-    expect(found.map((finding) => finding.messageId)).toStrictEqual(['low']);
+    expect(found.map((finding) => finding.messageID)).toStrictEqual(['low']);
   });
 
   it('[DL-49] findings follow rule order, then message order', () => {
@@ -63,7 +63,7 @@ describe('fix-message check', () => {
         second: ruleWith({ bad3: 'Wrong' }),
       }),
     );
-    expect(found.map((finding) => `${finding.rule}/${finding.messageId}`)).toStrictEqual([
+    expect(found.map((finding) => `${finding.rule}/${finding.messageID}`)).toStrictEqual([
       'first/bad1',
       'first/bad2',
       'second/bad3',
@@ -74,6 +74,6 @@ describe('fix-message check', () => {
     expect(checkFixMessages(pluginOf({}))).toStrictEqual([]);
     expect(checkFixMessages(pluginOf({ nometa: {}, nomessages: { meta: {} } }))).toStrictEqual([]);
     const found = checkFixMessages(pluginOf({ demo: ruleWith({ num: 42 }) }));
-    expect(found.map((finding) => finding.messageId)).toStrictEqual(['num']);
+    expect(found.map((finding) => finding.messageID)).toStrictEqual(['num']);
   });
 });

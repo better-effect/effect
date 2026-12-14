@@ -38,6 +38,7 @@ const REAL_PATTERNS: readonly string[] = [
   '**/__snapshots__/**',
   KIT_SOURCE,
   '.oxlintrc.json',
+  'packages/lint/src/catalogue/generated.ts',
   REPORT,
   '/tools/tsconfig.lib.json',
   '/packages/*/tsconfig.lib.json',
@@ -86,6 +87,10 @@ const BASE: Files = {
   '.github/workflows/ci.yml': lines(
     '      - name: Repository gates (pnpm nx run-many -t generated-paths)',
     '        run: pnpm install --frozen-lockfile',
+  ),
+  '.github/actions/setup/action.yml': lines(
+    '      - name: Nx workspace is in sync (pnpm nx sync:check)',
+    '        run: pnpm nx sync:check',
   ),
   'tools/scripts/test/api-map-check.spec.ts': '',
 };
@@ -211,6 +216,10 @@ describe('generated-paths', () => {
       expect(text, reference).toContain(API_MAP);
       expect(text, reference).toContain(reference);
     }
+    const fromAction = await findings(
+      attributesOf(`${API_MAP} ${GENERATED} generator=nx:api-map gate=ci:sync:check`),
+    );
+    expect(fromAction).not.toContain('ci:sync:check');
   });
 
   it('[GP-08] a reference with an unknown form lists the known forms (invalid)', async () => {

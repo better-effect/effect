@@ -122,6 +122,12 @@ function summaryProblem(summary: string, mirrored: boolean): string | undefined 
     : undefined;
 }
 
+export function seeValuesOf(value: string): readonly string[] {
+  return tagsOf(bodyOf(value))
+    .filter((tag) => tag.name === 'see')
+    .map((tag) => tag.value);
+}
+
 export function docShapeProblem(value: string): string | undefined {
   const text = bodyOf(value);
   const tags = tagsOf(text);

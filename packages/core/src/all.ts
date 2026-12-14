@@ -52,8 +52,7 @@ interface Plan {
   readonly caller: AbortSignal | undefined;
 }
 
-function limitOf(options: AllOptions | undefined): number {
-  const wanted: unknown = options?.concurrency;
+function limitOf(wanted: unknown): number {
   if (wanted === undefined || wanted === DEFAULT_CONCURRENCY) {
     return Number.POSITIVE_INFINITY;
   }
@@ -274,11 +273,11 @@ async function runGroup(racers: Racers, plan: Plan): Promise<Verdict> {
 async function runCollection(
   mode: Mode,
   input: OpInput,
-  options: AllOptions | undefined,
+  concurrency: unknown,
   deps: unknown,
   ctx: RunContext | undefined,
 ): Promise<Verdict> {
-  const limit = limitOf(options);
+  const limit = limitOf(concurrency);
   const source = sourceOf(input);
   const settled = mode === 'settled';
   const { signal: caller, ...inner } = ctx ?? {};
@@ -304,7 +303,9 @@ export function all<A, E, R>(
   options?: AllOptions,
 ): NoInfer<Op<A[], E, R>>;
 export function all(ops: OpInput, options?: AllOptions): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runCollection('all', ops, options, deps, ctx);
+  const concurrency: unknown = options?.concurrency;
+  return async (deps: unknown, ctx?: RunContext) =>
+    runCollection('all', ops, concurrency, deps, ctx);
 }
 
 export function allSettled<const T extends OpCollection>(
@@ -316,6 +317,7 @@ export function allSettled<A, E, R>(
   options?: AllOptions,
 ): NoInfer<Op<Result<A, E>[], never, R>>;
 export function allSettled(ops: OpInput, options?: AllOptions): AnyOp {
+  const concurrency: unknown = options?.concurrency;
   return async (deps: unknown, ctx?: RunContext) =>
-    runCollection('settled', ops, options, deps, ctx);
+    runCollection('settled', ops, concurrency, deps, ctx);
 }

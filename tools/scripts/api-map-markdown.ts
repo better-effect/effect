@@ -1,4 +1,4 @@
-import { byName, GUIDE_PATH } from './api-map-model.ts';
+import { byName, GUIDE_PATH, RECIPE_DRAFT_PREFIX } from './api-map-model.ts';
 import type { SpecEntry, UpgradeRow } from './api-map-model.ts';
 
 export const cell = (text: string): string => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
@@ -7,7 +7,9 @@ const tableRow = (cells: readonly string[]): string =>
 export const link = (text: string, target: string): string => `[${text}](${target})`;
 
 export const noPackage = (entry: SpecEntry): string =>
-  entry.key.startsWith('adapter-') ? 'no package yet (recipe draft, DL-05)' : 'no package yet';
+  entry.key.startsWith(RECIPE_DRAFT_PREFIX)
+    ? 'no package yet (recipe draft, DL-05)'
+    : 'no package yet';
 export const target = (entry: SpecEntry): string =>
   entry.pkg === undefined ? noPackage(entry) : `\`${entry.pkg}\` \`${entry.subpath ?? '.'}\``;
 

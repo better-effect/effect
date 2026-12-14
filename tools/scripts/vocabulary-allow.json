@@ -72,31 +72,31 @@
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/specs/api-sources/adapter-ai.d.ts",
-    "names": ["AdapterOwnedOption", "opTool", "retryAfterMs"],
+    "path": "docs/specs/api-sources/recipe-ai.d.ts",
+    "names": ["RecipeOwnedOption", "opTool", "retryAfterMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/specs/api-sources/adapter-ai.mcp.d.ts",
+    "path": "docs/specs/api-sources/recipe-ai.mcp.d.ts",
     "names": ["mcpTool"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/specs/api-sources/adapter-lambda.d.ts",
+    "path": "docs/specs/api-sources/recipe-lambda.d.ts",
     "names": ["deadlineMarginMs", "getRemainingTimeInMillis"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/specs/api-sources/adapter-node.d.ts",
+    "path": "docs/specs/api-sources/recipe-node.d.ts",
     "names": ["exitTimeoutMs"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"
   },
   {
-    "path": "docs/specs/api-sources/adapter-workers.d.ts",
+    "path": "docs/specs/api-sources/recipe-workers.d.ts",
     "names": ["delaySeconds", "retryDelaySeconds"],
     "reason": "owner's Drive edit (#829)",
     "expires": "2027-01-31"

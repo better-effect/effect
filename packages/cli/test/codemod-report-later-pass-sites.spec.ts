@@ -126,7 +126,7 @@ describe('the report accounts for a site fixed in any pass', () => {
     });
     const result = await codemodOf(dir, FILES);
     const later = applied(result).filter(inFile('src/key.test.ts'));
-    expect(later.map((site) => [site.rule, site.messageId, site.key])).toStrictEqual([
+    expect(later.map((site) => [site.rule, site.messageID, site.key])).toStrictEqual([
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
       ['migrate-run', 'autoRun', 'Effect.runSync'],
@@ -155,7 +155,6 @@ describe('the report accounts for a site fixed in any pass', () => {
       cwd: dir,
       install: false,
       bench: false,
-      gate: false,
       reportDir: 'be-migration',
       timeout: 'wait-for-cleanup',
       importStyle: 'packages',
@@ -185,9 +184,9 @@ describe('the report accounts for a site fixed in any pass', () => {
     expect(
       applied(result)
         .filter(inFile('src/key.ts'))
-        .map((site) => site.messageId),
+        .map((site) => site.messageID),
     ).toStrictEqual(['autoTaggedError', 'autoGen']);
-    expect(result.residual.map((site) => [site.file, site.messageId])).toStrictEqual([
+    expect(result.residual.map((site) => [site.file, site.messageID])).toStrictEqual([
       ['src/legacy.ts', 'fallbackRunSync'],
     ]);
     expect(applied(result).filter(inFile('src/legacy.ts'))).toStrictEqual([]);
@@ -197,7 +196,7 @@ describe('the report accounts for a site fixed in any pass', () => {
   it('[T-1412] a single-pass project is unchanged', async () => {
     const dir = await projectWith({ 'src/key.ts': KEY });
     const result = await codemodOf(dir, ['src/key.ts']);
-    expect(applied(result).map((site) => site.messageId)).toStrictEqual([
+    expect(applied(result).map((site) => site.messageID)).toStrictEqual([
       'autoTaggedError',
       'autoGen',
     ]);
@@ -218,8 +217,8 @@ describe('the report accounts for a site fixed in any pass', () => {
     );
     expect(second.changedFiles).toStrictEqual([]);
     expect(applied(second)).toStrictEqual([]);
-    expect(second.residual.map((site) => [site.file, site.messageId])).toStrictEqual(
-      first.residual.map((site) => [site.file, site.messageId]),
+    expect(second.residual.map((site) => [site.file, site.messageID])).toStrictEqual(
+      first.residual.map((site) => [site.file, site.messageID]),
     );
   }, 90_000);
 

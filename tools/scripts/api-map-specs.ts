@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { ApiMapError } from './api-map-error.ts';
-import { byName } from './api-map-model.ts';
+import { byName, RECIPE_DRAFT_PREFIX } from './api-map-model.ts';
 import type { ExportInfo, SpecEntry } from './api-map-model.ts';
 
 const entry = (key: string, pkg: string, subpath = '.'): SpecEntry => ({
@@ -26,7 +26,7 @@ export function discoverEntries(
 ): Result<readonly SpecEntry[], ApiMapError> {
   const mapped = new Set(map.map((candidate) => candidate.spec));
   const unmapped = specFiles.filter((file) => file.endsWith('.d.ts') && !mapped.has(file));
-  const unknown = unmapped.find((file) => !file.startsWith('adapter-'));
+  const unknown = unmapped.find((file) => !file.startsWith(RECIPE_DRAFT_PREFIX));
   if (unknown !== undefined) {
     return err(new ApiMapError({ message: `unmapped spec file ${unknown}: add it to SPEC_MAP` }));
   }

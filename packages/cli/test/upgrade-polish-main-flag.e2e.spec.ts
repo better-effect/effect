@@ -3,11 +3,11 @@ import { ExitCode } from '../src/exit-codes.ts';
 import { main } from '../src/main.ts';
 import { PIPELINE_TEST_TIMEOUT_MS, cleanupProjects, realPorts } from './support/project.ts';
 import {
-  HINT,
   PATH_FOLDER,
   fixture,
   polishMissing,
   rig,
+  unknownOption,
 } from './support/upgrade-polish-main-fixtures.ts';
 
 afterAll(cleanupProjects);
@@ -18,7 +18,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [`${PATH_FOLDER}/codex`], { env: { PATH: PATH_FOLDER } });
-      expect(await main(['upgrade', '--no-install', '--no-bench'], run.io)).toBe(ExitCode.FINDINGS);
+      expect(await main(['upgrade', '--no-bench'], run.io)).toBe(ExitCode.FINDINGS);
       expect(run.events).toStrictEqual([]);
       expect((await polishMissing(dir)).stages).not.toContain('polish');
     },
@@ -26,14 +26,12 @@ describe('upgrade --polish on the real pipeline', () => {
   );
 
   it(
-    '[PO-06] a bad harness name exits 2 with the usage message before anything else runs',
+    '[PO-06] a harness name after --polish= exits 2 as an unknown option before anything else runs',
     async () => {
       const dir = await fixture();
       const run = rig(dir, [], { env: { PATH: PATH_FOLDER } });
       expect(await main(['upgrade', '--polish=claude'], run.io)).toBe(ExitCode.USAGE);
-      expect(run.events).toStrictEqual([
-        { kind: 'err', text: `Bad value for --polish: claude. ${HINT}` },
-      ]);
+      expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish=claude') }]);
       expect(await realPorts.fs.exists(`${dir}/be-migration`)).toBe(false);
     },
     PIPELINE_TEST_TIMEOUT_MS,

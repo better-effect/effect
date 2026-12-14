@@ -1,6 +1,12 @@
-import { ALL_ROWS } from './catalogue/rows.ts';
+import { ALL_ROWS } from './catalogue/generated.ts';
 
-export type PresetName = 'recommended' | 'strict' | 'migrate-from-effect' | 'typed';
+export type PresetName =
+  | 'recommended'
+  | 'recommended-type-checked'
+  | 'strict'
+  | 'strict-type-checked'
+  | 'migrate-from-effect'
+  | 'adopt';
 
 export type RuleKind = 'migrate' | 'enforce' | 'borrowed';
 
@@ -8,7 +14,7 @@ export type RuleNeeds = 'syntax' | 'syntax-subset' | 'types';
 
 export type RuleFix = 'fix' | 'suggestion' | 'none';
 
-export type RuleEngine = 'L1' | 'L2' | 'L1+L3';
+export type RuleEngine = 'L1' | 'L2' | 'L1+L3' | 'L3';
 
 export interface CatalogueMessage {
   readonly what: string;
@@ -104,7 +110,7 @@ export interface FixMessagePlugin {
 export interface FixMessageFinding {
   readonly id: typeof FIX_MESSAGE_MISSING;
   readonly rule: string;
-  readonly messageId: string;
+  readonly messageID: string;
   readonly message: string;
 }
 
@@ -117,12 +123,12 @@ function hasFixPart(text: unknown): boolean {
 export function checkFixMessages(plugin: FixMessagePlugin): readonly FixMessageFinding[] {
   const found: FixMessageFinding[] = [];
   for (const [rule, definition] of Object.entries(plugin.rules)) {
-    for (const [messageId, text] of Object.entries(definition.meta?.messages ?? {})) {
+    for (const [messageID, text] of Object.entries(definition.meta?.messages ?? {})) {
       if (hasFixPart(text)) continue;
       found.push({
         id: FIX_MESSAGE_MISSING,
         rule,
-        messageId,
+        messageID,
         message: typeof text === 'string' ? text : String(text),
       });
     }

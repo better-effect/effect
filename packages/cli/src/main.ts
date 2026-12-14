@@ -4,29 +4,27 @@ import { causeOf, NamedError, op, runMain } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
-import { runBenchCommand } from './bench-command.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
 import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
 import { loadProject } from './project.ts';
 import type { DetectEnv } from './polish/launchers.ts';
-import { REPORT_DIR } from './report.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
 import { isNumber, isRecord, propertyOf } from '@better-effect/kernel/guards';
 
 const NO_ENV: DetectEnv = Object.freeze({});
 
-export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check', 'bench', 'report']);
+export const COMMANDS: readonly string[] = Object.freeze(['upgrade', 'check']);
 
 export const USAGE = `Usage: better-effect <command> [options]
 
 Commands:
   upgrade   migrate Effect code to better-effect
+              [--only <glob>] [--no-bench] [--report-dir <dir>]
   check     verify a migrated tree
-  bench     run the benchmark harness
-  report    print the migration report
+              [--format=text|json|agent] [--batch-size <n>] [--fix [--yes]]
 
 Options:
   --help    show this text
@@ -101,16 +99,6 @@ async function summaryOf(code: ExitCode, reportDir: string, io: Io): Promise<str
   return `${lines.join('\n')}\n`;
 }
 
-async function runReport(io: Io): Promise<ExitCode> {
-  const path = join(io.cwd, REPORT_DIR, 'report.md');
-  if (!(await io.fs.exists(path))) {
-    io.err('No migration report found; run `better-effect upgrade` first.\n');
-    return ExitCode.USAGE;
-  }
-  io.out(await io.fs.readText(path));
-  return ExitCode.OK;
-}
-
 export async function main(args: readonly string[], io: Io): Promise<ExitCode> {
   const [command, ...rest] = args;
   if (command === '--help' || command === '-h') {
@@ -126,10 +114,8 @@ export async function main(args: readonly string[], io: Io): Promise<ExitCode> {
       return runUpgrade(rest, io);
     case 'check':
       return runCheck(rest, io);
-    case 'bench':
-      return runBenchCommand(rest, io);
     default:
-      return runReport(io);
+      return ExitCode.USAGE;
   }
 }
 

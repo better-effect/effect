@@ -1,5 +1,4 @@
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
-import type { RuleLevel } from './presets.ts';
 
 export type { RuleNeeds };
 
@@ -9,7 +8,7 @@ export type RuleName =
   | 'explicit-return-type'
   | 'explicit-scope-exit'
   | 'forward-signal'
-  | 'loop-checks-signal'
+  | 'check-signal-in-loops'
   | 'max-wrapper-depth'
   | 'migrate-cache'
   | 'migrate-combinators'
@@ -32,9 +31,11 @@ export type RuleName =
   | 'no-ambient-deps'
   | 'no-catch-all-in-op'
   | 'no-comments'
+  | 'no-wildcard-module-syntax'
   | 'no-detached-work'
   | 'no-duration-string'
   | 'no-dynamic-span-name'
+  | 'no-traced-single-op'
   | 'no-effect-data-shape'
   | 'no-effect-import'
   | 'no-escaping-lease-value'
@@ -44,6 +45,7 @@ export type RuleName =
   | 'no-floating-spawn'
   | 'no-generator-ops'
   | 'no-generic-error'
+  | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
   | 'no-ignored-outcome'
   | 'no-instanceof-failure'
@@ -52,6 +54,8 @@ export type RuleName =
   | 'no-leaky-failure-body'
   | 'no-magic-option-values'
   | 'no-manual-release'
+  | 'no-mixed-breakers'
+  | 'no-mixed-rate-limiters'
   | 'no-nested-run'
   | 'no-nonexhaustive-switch'
   | 'no-orphan-promise'
@@ -83,19 +87,22 @@ export type RuleName =
   | 'no-unlisted-secret'
   | 'no-undeclared-use'
   | 'no-unmapped-failure'
+  | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
   | 'no-wire-deps'
   | 'race-semantics'
-  | 'require-abandon-after'
-  | 'require-using'
+  | 'bound-hard-deadlines'
+  | 'no-undisposed-handle'
+  | 'see-link-resolves'
   | 'suggest-extract'
   | 'no-duplicate-error-name'
-  | 'unwrap-at-edges';
+  | 'unwrap-at-edges'
+  | 'transient-flag';
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-export type Severity = RuleLevel;
+export type Severity = 'error' | 'warn' | 'off';
 
 export interface RuleMeta {
   readonly id: RuleName;
@@ -183,8 +190,10 @@ export interface BetterEffectLintPlugin {
   readonly rules: Readonly<Record<RuleName, RuleModule>>;
   readonly configs: {
     readonly recommended: readonly BetterEffectConfigEntry[];
-    readonly all: readonly BetterEffectConfigEntry[];
+    readonly 'recommended-type-checked': readonly BetterEffectConfigEntry[];
     readonly strict: readonly BetterEffectConfigEntry[];
+    readonly 'strict-type-checked': readonly BetterEffectConfigEntry[];
     readonly 'migrate-from-effect': readonly BetterEffectConfigEntry[];
+    readonly adopt: readonly BetterEffectConfigEntry[];
   };
 }

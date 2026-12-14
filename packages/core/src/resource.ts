@@ -158,12 +158,7 @@ export function resource(
   release: Release,
   options?: ResourceOptions,
 ): RunnableOp {
+  const releaseDeadline = options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS;
   return async (deps: unknown, ctx?: RunContext) =>
-    runResource(
-      acquire,
-      release,
-      options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS,
-      deps,
-      ctx,
-    );
+    runResource(acquire, release, releaseDeadline, deps, ctx);
 }

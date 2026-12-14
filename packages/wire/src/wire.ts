@@ -4,10 +4,15 @@ import { cancellation } from './cancellation.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
 
+declare class Bivariant<E> {
+  fail(error: E): never;
+  use<A>(sub: Op<A, E>): Promise<A>;
+}
+
 export interface FactoryContext<E = never> {
   readonly signal: AbortSignal;
-  readonly fail: { bivariant(error: E): never }['bivariant'];
-  readonly use: { bivariant<A>(sub: Op<A, E>): Promise<A> }['bivariant'];
+  readonly fail: Bivariant<E>['fail'];
+  readonly use: Bivariant<E>['use'];
 }
 
 export type Factories<D, E = never> = {
@@ -68,14 +73,14 @@ export type WireResult<F> = [WireProblems<F>] extends [never]
 
 export interface WireOptions {
   readonly signal?: AbortSignal;
-  readonly retryFailedBuild?: boolean;
+  readonly onBuildFailure?: 'retry' | 'keep';
   readonly eager?: boolean;
 }
 
-export const WIRE_DEFAULTS: { readonly eager: false; readonly retryFailedBuild: true } =
+export const WIRE_DEFAULTS: { readonly eager: false; readonly onBuildFailure: 'retry' } =
   Object.freeze({
     eager: false,
-    retryFailedBuild: true,
+    onBuildFailure: 'retry',
   });
 
 export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposable {
@@ -85,6 +90,9 @@ export interface Wiring<F> extends Op<WiredDeps<F>, WireErrors<F>>, AsyncDisposa
 export const DISPOSED_MESSAGE = 'wire: disposed';
 
 export const INVALID_INPUT_MESSAGE = 'wire: factories must be functions';
+
+export const INVALID_ON_BUILD_FAILURE_MESSAGE =
+  "wire: onBuildFailure must be 'retry' or 'keep', got ";
 
 const CLOSED_WITHOUT_ENDING = 'wire: a closed build has no ending';
 
@@ -316,6 +324,21 @@ function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord,
   return panic(final.value);
 }
 
+function keepsFailedBuild(value: unknown): boolean {
+  if (value === undefined || value === WIRE_DEFAULTS.onBuildFailure) return false;
+  if (value === 'keep') return true;
+  return panic(
+    new TypeError(`${INVALID_ON_BUILD_FAILURE_MESSAGE}${describeOnBuildFailure(value)}`),
+  );
+}
+
+function describeOnBuildFailure(value: unknown): string {
+  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'number') return String(value);
+  if (value === null) return 'null';
+  return typeof value;
+}
+
 export function wire<const F extends FactoryRecord>(
   factories: F,
   options?: WireOptions,
@@ -324,8 +347,9 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   for (const factory of Object.values(factories)) {
     if (typeof factory !== 'function') panic(new TypeError(INVALID_INPUT_MESSAGE));
   }
-  const retryFailedBuild = options?.retryFailedBuild ?? WIRE_DEFAULTS.retryFailedBuild;
+  const keepFailedBuild = keepsFailedBuild(options?.onBuildFailure);
   const eager = options?.eager ?? WIRE_DEFAULTS.eager;
+  const buildSignal = options?.signal;
   const lingering: Promise<void>[] = [];
   let current: Build | undefined;
   let disposed = false;
@@ -346,16 +370,16 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
   const settle = (build: Build, final: Final): void => {
     build.final = final;
     if (build.eager) build.waiters -= 1;
-    const retried = final.kind !== 'ok' && retryFailedBuild && !build.eager;
+    const retried = final.kind !== 'ok' && !keepFailedBuild && !build.eager;
     if (retried || final.kind === 'aborted') forget(build);
   };
 
   const receive = (build: Build, final: Final): void => {
-    if (build.eager && retryFailedBuild && final.kind !== 'ok') forget(build);
+    if (build.eager && !keepFailedBuild && final.kind !== 'ok') forget(build);
   };
 
   const begin = (starter: RunContext | undefined, held: boolean): Build => {
-    const started = startBuild(factories, options?.signal, starter);
+    const started = startBuild(factories, buildSignal, starter);
     const fresh: Build = { ...started, eager: held, waiters: held ? 1 : 0 };
     current = fresh;
     lingering.push(

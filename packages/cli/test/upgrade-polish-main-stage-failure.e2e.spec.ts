@@ -23,7 +23,6 @@ describe('upgrade --polish on the real pipeline', () => {
         cwd: dir,
         install: false,
         bench: false,
-        gate: false,
         reportDir: 'be-migration',
         timeout: 'wait-for-cleanup',
         importStyle: 'packages',

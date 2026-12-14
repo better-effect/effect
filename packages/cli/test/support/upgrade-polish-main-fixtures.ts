@@ -10,6 +10,12 @@ export const OFF_AUTO = 'No AI harness found in PATH; the polish loop is off.';
 export const OFF_GEMINI = 'AI harness gemini (gemini) not found in PATH; the polish loop is off.';
 export const NOTICE_CODEX = `better-effect upgrade: polish loop on: codex (codex) runs headless after the deterministic pass and may edit source files`;
 export const BROKEN = 'broken stage';
+const UPGRADE_USAGE =
+  'Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]';
+
+export function unknownOption(flag: string): string {
+  return `Unknown option: ${flag}. ${UPGRADE_USAGE}`;
+}
 
 const FILES: Readonly<Record<string, string>> = {
   'package.json': JSON.stringify({
@@ -72,6 +78,7 @@ export function rig(
   const isHarness = (program: string): boolean => PROGRAMS.includes(program);
   const exec: Exec = {
     run: async (program, args, cwd) => {
+      if (!isHarness(program) && args[0] === 'install') return { code: 0, stdout: '', stderr: '' };
       if (!isHarness(program)) return fastPorts.exec.run(program, args, cwd);
       events.push({ kind: 'call', text: `${program} ${args.join(' ')}` });
       return options.answer?.(program) ?? { code: 0, stdout: '1.0.0\n', stderr: '' };
