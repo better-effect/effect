@@ -1,7 +1,7 @@
 import type { Context } from '@oxlint/plugins';
 import { isRecord, nodesOf, rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
-import { visibleVariable } from './core-callee.ts';
+import { visibleVariable } from './node-guards.ts';
 import type { ScopeVariable } from './core-callee.ts';
 import { scopeOf } from './imports.ts';
 
