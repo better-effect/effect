@@ -383,6 +383,7 @@
             "ok",
             "unwrap"
           ],
+          "packages/kernel/src/retry.ts": ["Policy", "PolicyInfo", "RetryDelay", "RetryOnError"],
           "packages/kernel/src/run-main.ts": [
             "DEFAULT_EXIT_TIMEOUT",
             "DEFAULT_SIGNALS",
@@ -507,6 +508,11 @@
           "packages/lint/src/repo/repo-configs.ts": ["RepoConfigs", "repoConfigs"],
           "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
           "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+          "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+            "DepDeclaration",
+            "DepNameConflict",
+            "findConflictingDepNames"
+          ],
           "packages/lint/src/types.ts": [
             "BetterEffectLintPlugin",
             "QualifiedRuleName",
@@ -518,9 +524,6 @@
           ],
           "packages/schedule/src/retry.ts": [
             "DEFAULT_RETRY_AFTER",
-            "Policy",
-            "PolicyInfo",
-            "RetryOnError",
             "RetryOptions",
             "RetrySafe",
             "retry"
@@ -952,6 +955,12 @@
                 "ok",
                 "unwrap"
               ],
+              "packages/kernel/src/retry.ts": [
+                "Policy",
+                "PolicyInfo",
+                "RetryDelay",
+                "RetryOnError"
+              ],
               "packages/kernel/src/run-main.ts": [
                 "DEFAULT_EXIT_TIMEOUT",
                 "DEFAULT_SIGNALS",
@@ -1076,6 +1085,11 @@
               "packages/lint/src/repo/repo-configs.ts": ["RepoConfigs", "repoConfigs"],
               "packages/lint/src/rules/migrate-combinators/call-spec.ts": ["callSpecOf"],
               "packages/lint/src/rules/migrate-combinators/query-parts.ts": ["CallSpec", "TextOf"],
+              "packages/lint/src/rules/no-conflicting-dep-names/conflicts.ts": [
+                "DepDeclaration",
+                "DepNameConflict",
+                "findConflictingDepNames"
+              ],
               "packages/lint/src/types.ts": [
                 "BetterEffectLintPlugin",
                 "QualifiedRuleName",
@@ -1087,9 +1101,6 @@
               ],
               "packages/schedule/src/retry.ts": [
                 "DEFAULT_RETRY_AFTER",
-                "Policy",
-                "PolicyInfo",
-                "RetryOnError",
                 "RetryOptions",
                 "RetrySafe",
                 "retry"
