@@ -62,7 +62,7 @@ function calleeName(call: NodeRecord): string | undefined {
 function messageOf(member: NodeRecord): WireDepsMessage {
   const target = outermost(member);
   const parent = parentOf(target);
-  if (parent === undefined || parent['type'] !== 'CallExpression') return 'wireDepsRead';
+  if (parent?.['type'] !== 'CallExpression') return 'wireDepsRead';
   const args = parent['arguments'];
   if (!Array.isArray(args) || !args.includes(target)) return 'wireDepsRead';
   const name = calleeName(parent);
