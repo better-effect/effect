@@ -1,7 +1,7 @@
 import type { Node } from '@oxlint/plugins';
 import { asNode, asRecord, childNodes, isRecord, nodesOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
-import { airlockWrappers, createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
+import { createCoreImports, isFunctionNode } from '../kit/core-ops.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { importedNames } from '../kit/imports.ts';
@@ -33,7 +33,6 @@ export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
       let networkCalls: readonly string[] = DEFAULT_NETWORK_CALLS;
       const core = createCoreImports(context);
       let imports: ReadonlyMap<string, ImportedName> = new Map();
-      let wrappers: ReadonlySet<string> = new Set();
       let bindings: ReadonlyMap<string, NodeRecord> = new Map();
 
       const collectBindings = (node: NodeRecord, into: Map<string, NodeRecord>): void => {
@@ -81,7 +80,7 @@ export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
       };
 
       const isAirlockCallee = (callee: NodeRecord): boolean => {
-        if (core.isLocalAirlock(callee, wrappers)) return true;
+        if (core.isLocalAirlock(callee)) return true;
         if (callee['type'] !== 'Identifier') return false;
         const entry = imports.get(String(callee['name']));
         return entry?.source.split('/').includes(AIRLOCK_DIR) === true;
@@ -139,7 +138,6 @@ export const noInstantNetworkRetryRule: YagniRule = Object.freeze(
         Program(program: Node): void {
           core.read(program);
           imports = importedNames(program);
-          wrappers = airlockWrappers(program, core.names());
           const found = new Map<string, NodeRecord>();
           collectBindings(asRecord(program), found);
           bindings = found;
