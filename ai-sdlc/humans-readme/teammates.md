@@ -19,7 +19,7 @@ You do not run a supervisor or a watchdog. Those run once, on the owner's machin
 
 ## 3. Your worker ids
 
-A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own prefix, agreed with the owner in #731 (for example `sp-` or `vl-`). Examples: `valorkin/sp-laptop/sp-green-1`, `valorkin/vl-desk/vl-plan-review-1`. Number your slots from 1 per activity. Unprefixed slots such as `code-review-2` … `code-review-6` and `plan-review-1` … `plan-review-5` belong to the owner's machine. Every running session has its own id. Never start a second session with an id that runs (row W08). A subagent has no id and never claims.
+A worker id is `<login>/<machine>/<activity>-<slot>` (`docs/process.md`, "The team"). Several people may share one GitHub account, so start every slot with your own prefix, agreed with the owner in the sweep log, the open issue with the label `kind:sweep-log` (for example `sp-` or `vl-`). Examples: `valorkin/sp-laptop/sp-green-1`, `valorkin/vl-desk/vl-plan-review-1`. Number your slots from 1 per activity. Unprefixed slots such as `code-review-2` … `code-review-6` and `plan-review-1` … `plan-review-5` belong to the owner's machine. Every running session has its own id. Never start a second session with an id that runs (row W08). A subagent has no id and never claims.
 
 ## 4. Which activities you run
 
