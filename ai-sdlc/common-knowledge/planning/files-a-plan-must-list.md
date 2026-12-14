@@ -22,6 +22,7 @@
 - A change to `tools/scripts/check-pr-frozen.ts` or to a file that it imports: the generated `tools/gates/check-pr-frozen.mjs`.
 - A dogfood child that converts a source file: the changed-lint list, as an implementation file, with the path to add.
 - A dogfood child that converts only test files: nothing more.
+- A `packages/*/src` file or a top-level `tools/scripts/*.ts` file that RED stubs: a file block of the plan with its RED 5W1H line, not a line in the `red-files` block. The red-scope check allows those paths by default, and RED review checks them against the file blocks of the plan (`ai-sdlc/common-knowledge/pipeline/red-scope.md`). The block is only for the other paths that `ai-sdlc/responsibilities/plan/hand-off-a-plan.md` names. A plan round of #3122 listed each stubbed src file in the block (14 Dec).
 
 <setup>
 

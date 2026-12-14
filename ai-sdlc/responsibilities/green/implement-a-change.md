@@ -36,6 +36,7 @@
 
 <knowledge>
 
+- `ai-sdlc/common-knowledge/gates/gates.md`
 - `ai-sdlc/common-knowledge/scope/green-scope.md`
 - `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
