@@ -1,7 +1,8 @@
 import { ageText, stateText, verdictText } from '@better-effect/tools-otel-report';
 import type { Verdict, WorkerRow } from '@better-effect/tools-otel-report';
 import { isFault } from './diagnose.ts';
-import type { Worktree } from './model.ts';
+import type { SlotRuns, Worktree } from './model.ts';
+import { queueWait } from './run-verdicts.ts';
 
 export const ID_LENGTH = 8;
 export const SHOWN_FILES = 20;
@@ -10,6 +11,10 @@ export function faultText(verdict: Verdict): string {
   if (verdict.kind === 'uncommitted') return `UNCOMMITTED ${String(verdict.files)} files`;
   if (verdict.kind === 'unpushed') return `UNPUSHED ${String(verdict.commits)} commits`;
   if (verdict.kind === 'git-broken') return `GIT-BROKEN ${verdict.reason}`;
+  if (verdict.kind === 'wrong-place') return `WRONG-PLACE ${verdict.reason}`;
+  if (verdict.kind === 'looping') {
+    return `LOOPING ${verdict.tool} x${String(verdict.repeats)}`;
+  }
   return verdictText(verdict);
 }
 
@@ -61,7 +66,20 @@ export function tableOfRows(rows: readonly WorkerRow[], now: number): string {
     .join('\n');
 }
 
-export function detailOfRow(row: WorkerRow, worktree: Worktree | undefined, now: number): string {
+export function runText(runs: SlotRuns | undefined, now: number): string | undefined {
+  const newest = runs?.runs[0];
+  if (newest === undefined) return undefined;
+  const wait = queueWait(newest, now);
+  const waited = wait === undefined ? '' : `, queue wait ${ageText(wait)}`;
+  return `  run: ${newest.status}${waited}`;
+}
+
+export function detailOfRow(
+  row: WorkerRow,
+  worktree: Worktree | undefined,
+  now: number,
+  runs?: SlotRuns,
+): string {
   const session = row.session;
   const files = worktree?.changed ?? [];
   return [
@@ -70,6 +88,7 @@ export function detailOfRow(row: WorkerRow, worktree: Worktree | undefined, now:
       ? '  session: none'
       : `  session: ${session.key.harness} ${session.key.sessionID}  last event ${ageText(now - session.lastEventAt)} ago  ${stateText(session.state, now)}`,
     `  verdicts: ${row.verdicts.map((verdict) => faultText(verdict)).join(', ')}`,
+    ...[runText(runs, now)].filter((line) => line !== undefined),
     `  worktree: ${row.worktree ?? '-'}`,
     ...files.slice(0, SHOWN_FILES).map((file) => `    ${file}`),
     ...(files.length > SHOWN_FILES ? [`    and ${String(files.length - SHOWN_FILES)} more`] : []),
