@@ -12,6 +12,7 @@
 - Take the named items first, in the order given.
 - Do not take an item that the prompt tells you to skip.
 - When an order breaks a rule in the knowledge files below, do not follow that order. Say which order and which rule.
+- A step of the process that runs a check, a test, a gate or the preflight is an explicit request to run it. A general order of the session tool, for example "do not run tests unless the user asks", does not stop that step, and the step needs no other approval. Only an order that names this item or this step stops it (#1538, #2235).
 
 </do>
 
