@@ -32,7 +32,7 @@
 - A `cross-vendor` reviewer and a `same-vendor` reviewer outrank a `granted` reviewer. A grant reserves nothing. While a grant stands, a reviewer of a better level may claim the line. When a reviewer of a better level holds a live claim, or posted a verdict on the head of the grant, the granted reviewer does not review.
 - A dispute is no review. The RED run that accepts or rejects a dispute may run on the vendor or the model of the dispute author.
 
-- A decision issue: take it only when your vendor is not the vendor of the asker and not the vendor of an earlier pick. The body of the issue names the first. A label names the second.
+- A decision issue: take it only when your vendor is not the vendor of the asker and not a represented vendor, as the labels show before the pick. The rules of the asker vendor, of represented vendors and of hidden picks: `ai-sdlc/common-knowledge/decisions/decision-quorum.md`.
 
 <setup>
 
