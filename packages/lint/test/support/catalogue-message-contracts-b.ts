@@ -196,7 +196,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'Use `any` for the first success; keep `race` only where the first to settle is meant',
     ],
   },
-  'require-abandon-after': {
+  'bound-hard-deadlines': {
     missingAbandonAfter: [
       'A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it',
       'Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does',
