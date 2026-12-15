@@ -19,7 +19,7 @@
 - Each beat sets the lease to <fact>limits:lease</fact> from now. Never set a shorter lease: a run on #882 set five minutes, and its lease ended during its checks (14 Dec).
 - A beat can come late, for example when the machine is busy. When your lease has not ended yet, beat at once and go on: the claim is still yours. When it ended, read the markers as the next line says before you do anything else. A run on #3165 found a gap of 7 minutes between two beats and had to guess (14 Dec).
 - Before each beat and before each push, read the newest "claim" or <fact>tracker.markers:released</fact> marker of the item.
-- When that marker is not the claim with your run id, your claim ended. The outcome of the run is `ownership-lost`: stop, push nothing more, and finish as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. A `released` marker with your agent id and another run id comes from another run of your slot: it ends your claim too. Read the marker at each beat, not once at the start.
+- When that marker is not the claim with your run id, your claim ended. The outcome of the run is `ownership-lost`: stop, push nothing more, and finish as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. A `released` marker ends your claim only when its `run=` field names your run id. A released marker that names another run id is stray: skip it (`ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`). When your claim is the holder and your claim ref is gone, create the ref again. Read the marker at each beat, not once at the start.
 - Beat only the claim comment with your run id. A claim of another run of your slot is not yours to beat, also when its lease is near its end: its run id, its receipts and its lease decide (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`). The item waits until that run hands the claim on or its lease ends. The lease decides, not the age of the newest beat: a lease in the future means a live run, also when its beat is more than one beat interval old. The outcome of your run is `idle`: post no trace note and take no other line. This is the rule, not a gap: write no `gap` line and no `stop` line for it. Thirteen runs posted a trace note with a `stop` line for a live run of their slot, seven of them on #2170 (14 Dec).
 
 </do>
@@ -47,5 +47,6 @@
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
+- `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`
 
 </knowledge>
