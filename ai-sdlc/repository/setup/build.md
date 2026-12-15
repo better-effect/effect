@@ -10,6 +10,7 @@
 - `run-target`: `pnpm nx <target> <project>`
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
 - `install`: `pnpm install --frozen-lockfile --prefer-offline`
+- `stop-daemon`: `pnpm nx daemon --stop` Run it in the worktree whose daemon you stop. It stops the daemon of the build tool for that worktree only.
 - `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `build-core`: `pnpm nx run-many -t build -p core` A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
