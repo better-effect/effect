@@ -18,6 +18,7 @@
 <do>
 
 - When a released marker with your run id is on the item already (the hand-off releases before the label swap, or an earlier finish of this run), skip the delete and the marker.
+- Before the delete, run <action>telemetry:self-check</action> in your worktree, as the finish in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. The reasons `done` and `handoff` need `clean`: commit and push first. A run on #384 ran the check after the release (15 Dec).
 - Before the delete, read the claim markers, and take the case of the release in `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`. Delete the claim only when the newest claim marker is your claim. When it is the claim of another run, delete no ref and post nothing. When the claim ref is gone already and the claim is yours, skip the delete and post the released marker.
 - Post the <fact>tracker.markers:released</fact> marker with its reason, as a new comment. Do not edit your claim comment: only a beat edits it. An edit with the released text overwrote the claim marker of #2277 (14 Dec).
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
