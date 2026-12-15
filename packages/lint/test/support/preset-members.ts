@@ -128,6 +128,7 @@ export const INTERNAL_EXTRA: readonly string[] = [
   'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
+  'no-io-outside-op',
 ];
 
 export const TYPES_ROWS: readonly string[] = [
