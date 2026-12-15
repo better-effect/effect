@@ -10,6 +10,8 @@ A <fact>tracker.markers:conflict</fact> marker stays in force until a push that 
 
 The work branch holds the whole change of the plan when an earlier GREEN round committed each GREEN file of the plan: compare <action>vcs:files-changed-on-branch</action> with the GREEN files of the plan. A GREEN run on #677 had to read the branch log for it (14 Dec).
 
+When the newest marker is a "failed check" marker, read <action>tracker:pr-merge-state</action> too. `DIRTY`: route by "conflict" first. The merge of main runs the checks again (#864).
+
 A <fact>tracker.markers:merge-withdrawn</fact> marker sends an item from merge back to green. Its reason names the failed merge-ready checks. Route by the reason: a conflict goes to the conflict line, each other reason to the line of review findings. A GREEN run on #3058 found no line for it and took the conflict line by a guess (14 Dec).
 
 <switch>

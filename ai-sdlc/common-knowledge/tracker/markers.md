@@ -45,7 +45,7 @@
 - `models-disagree`: `MODELS DISAGREE: <option and reason> | <option and reason>`.
 - `approved-by-a-person`: `APPROVED BY A PERSON <decision id>`.
 - `rejected-by-a-person`: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
-- `question`: `QUESTION`.
+- `question`: `QUESTION`, or a first line that is a `## Q<n>:` heading of the question format (`ai-sdlc/common-knowledge/questions/question-format.md`). Both forms are a question marker (#318).
 - `needs-a-person`: `NEEDS-HUMAN`.
 - `ready-for-owner-merge`: `READY FOR OWNER MERGE sha=<approved head sha>`, then one line: the decision that keeps the merge for a person.
 - `answer`: `ANSWER (owner, <date>): <decision>`.
