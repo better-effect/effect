@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import process from 'node:process';
 
 export interface RuntimeVersions {
@@ -24,3 +25,5 @@ export function writeStderr(text: string): void {
 export function runtimeVersions(): RuntimeVersions {
   return { node: process.version, v8: process.versions.v8 };
 }
+
+export const executablePath: () => string = notImplemented;

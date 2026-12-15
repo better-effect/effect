@@ -1,15 +1,11 @@
-import { isAbsolute, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { causeOf, NamedError, panic } from '@better-effect/core';
-import { attempt } from '../airlocks/attempt.ts';
+import { NamedError, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Ports } from '../ports.ts';
-import { runInvocations } from './driver.ts';
-import { startFakeUpstreams } from './fakes-http.ts';
 import { series } from './stats.ts';
 import type { Series } from './stats.ts';
-import { runTests } from './tests.ts';
 import type { Worktree } from './types.ts';
-import { errorMessage, isFunction, isNumber, propertyOf } from '@better-effect/kernel/guards';
+import { isNumber, propertyOf } from '@better-effect/kernel/guards';
 
 export interface RuntimeEntry {
   readonly name: string;
@@ -55,147 +51,15 @@ export interface RuntimeSeries {
 
 export const UPSTREAM_ENV = 'BE_BENCH_UPSTREAM_URL';
 
-class HandlerMissingError extends NamedError('HandlerMissingError')<{
-  readonly message: string;
-}> {}
-
 class ColdStartError extends NamedError('ColdStartError')<{ readonly message: string }> {}
 
-type Handler = (event: unknown, context: unknown) => Promise<unknown>;
-
-function percentile(sorted: readonly number[], fraction: number): number {
-  const rank = Math.max(1, Math.ceil(fraction * sorted.length));
-  return sorted[rank - 1] ?? 0;
-}
-
-async function loadHandler(entry: RuntimeEntry, side: Worktree): Promise<Handler> {
-  const file = isAbsolute(entry.file) ? entry.file : join(side.path, entry.file);
-  const loaded: unknown = await import(`${pathToFileURL(file).href}?bench=${String(Date.now())}`);
-  const handler = propertyOf(loaded, 'handler', isFunction);
-  if (handler === undefined) {
-    return panic(
-      new HandlerMissingError({
-        message: `entry \`${entry.name}\` exports no \`handler\` function`,
-      }),
-    );
-  }
-  return async (event, context) => {
-    const outcome: unknown = Reflect.apply(handler, undefined, [event, context]);
-    return await outcome;
-  };
-}
-
-function contextFor(entry: RuntimeEntry): unknown {
-  return {
-    functionName: entry.name,
-    awsRequestId: 'be-bench',
-    getRemainingTimeInMillis: () => 30_000,
-  };
-}
-
-function heapAfterGc(): number {
-  const gc: unknown = Reflect.get(globalThis, 'gc');
-  if (isFunction(gc)) gc();
-  return process.memoryUsage().heapUsed;
-}
-
-async function measureLive(
+export const measureRuntime: (
   side: Worktree,
   entry: RuntimeEntry,
   fixtures: readonly RuntimeFixture[],
   ports: Ports,
-  options: RuntimeOptions,
-): Promise<RuntimeSeries> {
-  const handler = await loadHandler(entry, side);
-  const context = contextFor(entry);
-  const events = fixtures.map((fixture) => fixture.event);
-  let turn = 0;
-  const invoke = async (): Promise<unknown> => {
-    const event = events[turn % events.length];
-    turn += 1;
-    return await handler(event, context);
-  };
-  await invoke();
-  const upstream = await startFakeUpstreams(options.latency);
-  const previous = process.env[UPSTREAM_ENV];
-  process.env[UPSTREAM_ENV] = upstream.url;
-  try {
-    const throughput: number[] = [];
-    const p50: number[] = [];
-    const p99: number[] = [];
-    const loop: number[] = [];
-    const heaps: number[] = [];
-    for (let round = 0; round < options.rounds; round += 1) {
-      const io = await runInvocations(invoke, events[0], {
-        total: options.invocations,
-        warmup: options.warmup,
-        concurrency: options.concurrency,
-      });
-      const sorted = [...io.latencies].toSorted((a, b) => a - b);
-      throughput.push(io.elapsed === 0 ? 0 : (io.completed / io.elapsed) * 1000);
-      p50.push(percentile(sorted, 0.5));
-      p99.push(percentile(sorted, 0.99));
-      if (options.memory) heaps.push(heapAfterGc());
-      const tight = await runInvocations(invoke, events[0], {
-        total: options.loopIterations,
-        warmup: 0,
-        concurrency: 1,
-      });
-      loop.push((tight.elapsed * 1000) / Math.max(1, options.loopIterations));
-    }
-    const cold =
-      options.coldStartRuns > 0
-        ? await coldStart(
-            { ...entry, file: isAbsolute(entry.file) ? entry.file : join(side.path, entry.file) },
-            events[0],
-            options.coldStartRuns,
-            ports,
-          )
-        : undefined;
-    return {
-      entry: entry.name,
-      proxy: false,
-      io: {
-        throughput: series(throughput, 'inv/s'),
-        p50: series(p50, 'ms'),
-        p99: series(p99, 'ms'),
-      },
-      loop: series(loop, 'µs/op'),
-      ...(cold === undefined ? {} : { coldStart: cold }),
-      ...(options.memory
-        ? {
-            memory: {
-              heapAfterGc: series(heaps, 'bytes'),
-              peakRss: process.resourceUsage().maxRSS * 1024,
-            },
-          }
-        : {}),
-    };
-  } finally {
-    if (previous === undefined) Reflect.deleteProperty(process.env, UPSTREAM_ENV);
-    else process.env[UPSTREAM_ENV] = previous;
-    await upstream[Symbol.asyncDispose]();
-  }
-}
-
-export async function measureRuntime(
-  side: Worktree,
-  entry: RuntimeEntry,
-  fixtures: readonly RuntimeFixture[],
-  ports: Ports,
-  options: RuntimeOptions = RUNTIME_DEFAULTS,
-): Promise<RuntimeSeries> {
-  const measured = await attempt(async (): Promise<RuntimeSeries> => {
-    if (fixtures.length === 0) {
-      await runTests(side, options.rounds, ports);
-      return { entry: entry.name, proxy: true };
-    }
-    return await measureLive(side, entry, fixtures, ports, options);
-  });
-  return measured.kind === 'ok'
-    ? measured.value
-    : { entry: entry.name, proxy: fixtures.length === 0, failure: errorMessage(causeOf(measured)) };
-}
+  options?: RuntimeOptions,
+) => Op<RuntimeSeries> = notImplemented;
 
 const COLD_START_PROGRAM = `const { pathToFileURL } = await import('node:url');
 const [file, json] = process.argv.slice(1);

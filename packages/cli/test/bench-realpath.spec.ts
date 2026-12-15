@@ -30,7 +30,7 @@ function portsReporting(files: readonly string[], realpath: Fs['realpath']): Por
 }
 
 async function idsOf(files: readonly string[], realpath: Fs['realpath']): Promise<string[]> {
-  const run = await runTests(SIDE, 1, portsReporting(files, realpath));
+  const run = await promiseOfOp(runTests(SIDE, 1, portsReporting(files, realpath)));
   return run.cases.map((c) => c.id);
 }
 

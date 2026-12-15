@@ -1,4 +1,5 @@
 import { causeOf } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
@@ -90,15 +91,8 @@ const whileCheckedLine = (batch: number): string =>
 const stopped = (line: string, blockedRule?: string): BatchResult =>
   blockedRule === undefined ? { kind: 'stopped', line } : { kind: 'stopped', line, blockedRule };
 
-export async function scopedCheck(run: AgentRun, project: ProjectInfo): Promise<ScopedCheck> {
-  const result = await run.runCheck(project, run.options, run.ports);
-  const scoped = result.findings.filter((entry) => isInScope(entry.file, run.scope));
-  return {
-    result,
-    findings: scoped.filter((entry) => !run.blockedRules.has(entry.rule)),
-    total: scoped.length,
-  };
-}
+export const scopedCheck: (run: AgentRun, project: ProjectInfo) => Promise<ScopedCheck> =
+  notImplemented;
 
 async function isUnchanged(run: AgentRun, start: string): Promise<boolean> {
   const { ports, project } = run;

@@ -1,12 +1,13 @@
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { causeOf, NamedError, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { attempt } from '../airlocks/attempt.ts';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
 import { requireAwaitFixes } from './fix-require-await.ts';
-import { lintFixes } from './lint.ts';
 import { missingNamedErrorGenerator } from './named-error-generator.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
@@ -66,8 +67,6 @@ export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
 
-const LINT_PRODUCER = 'lint';
-
 const DRIFT_ERROR_CODES: readonly string[] = Object.freeze([
   'ENOENT',
   'ENOTDIR',
@@ -90,10 +89,6 @@ interface Collected {
 
 function keyOf(cwd: string, file: string): string {
   return relative(cwd, resolve(cwd, file)).split(sep).join('/');
-}
-
-function isInside(key: string): boolean {
-  return key !== '' && key !== '..' && !key.startsWith('../') && !isAbsolute(key);
 }
 
 function isMissing(error: unknown): boolean {
@@ -211,80 +206,12 @@ function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
   });
 }
 
-async function targetsOf(
-  cwd: string,
-  realpath: Realpath,
-  producers: ReadonlyMap<string, readonly string[]>,
-): Promise<Map<string, string>> {
-  const root = await realpath(cwd);
-  const targets = new Map<string, string>();
-  for (const key of [...producers.keys()].toSorted()) {
-    const producer = producers.get(key)?.[0] ?? LINT_PRODUCER;
-    if (!isInside(key)) {
-      return panic(
-        new CheckFixError({
-          message: `fix ${producer} targets ${key}, which is outside the project`,
-        }),
-      );
-    }
-    const target = await resolveTarget(realpath, join(cwd, key));
-    if (!isInside(relative(root, target))) {
-      return panic(
-        new CheckFixError({
-          message: `fix ${producer} targets ${key}, which resolves outside the project to ${target}`,
-        }),
-      );
-    }
-    targets.set(key, target);
-  }
-  return targets;
-}
-
-function refuseSharedTarget(targets: ReadonlyMap<string, string>): void {
-  const seen = new Map<string, string>();
-  for (const [key, target] of targets) {
-    const first = seen.get(target);
-    if (first !== undefined) {
-      return panic(
-        new CheckFixError({
-          message: `fixes for ${first} and ${key} resolve to the same file ${target}; edit it through one path only`,
-        }),
-      );
-    }
-    seen.set(target, key);
-  }
-}
-
-export async function collectMechanicalFixes(
+export const collectMechanicalFixes: (
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
   scope: readonly string[],
-): Promise<MechanicalFixes> {
-  const realpath = realpathOf(ports);
-  const collected = emptyCollected();
-  for (const [key, fix] of await lintFixes(cwd, ports, scope)) {
-    collected.texts.set(key, fix.text);
-    collected.snapshot.set(key, Promise.resolve(fix.base));
-    collected.producers.set(key, [LINT_PRODUCER]);
-  }
-  for (const generator of generators) {
-    await runGenerator(cwd, ports, collected, scope, generator);
-  }
-  const targets = await targetsOf(cwd, realpath, collected.producers);
-  refuseSharedTarget(targets);
-  const originals = new Map<string, string | undefined>();
-  for (const key of collected.texts.keys()) {
-    originals.set(key, await collected.snapshot.get(key));
-  }
-  return {
-    texts: collected.texts,
-    producers: collected.producers,
-    originals,
-    targets,
-    sites: sortedSites(collected.sites),
-  };
-}
+) => Op<MechanicalFixes> = notImplemented;
 
 export async function scanFixSites(
   cwd: string,

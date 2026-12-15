@@ -1,11 +1,7 @@
-import { causeOf } from '@better-effect/core';
-import { join } from 'node:path';
-import { attempt } from '../airlocks/attempt.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
-import { writeAtomic } from '../atomic-write.ts';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
 
 export const CHECK_OUTPUT_LIMIT = 200;
 
@@ -83,17 +79,8 @@ export function reportText(entries: readonly OutputEntry[]): string {
     .join('');
 }
 
-export async function writeOutputFile(
-  ports: Ports,
-  cwd: string,
-  text: string,
-): Promise<string | undefined> {
-  const written = await attempt(async () =>
-    promiseOfOp(writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text)),
-  );
-  if (written.kind === 'ok') return undefined;
-  return errorMessage(causeOf(written));
-}
+export const writeOutputFile: (ports: Ports, cwd: string, text: string) => Op<string | undefined> =
+  notImplemented;
 
 export function writeWarningLines(reason: string | undefined): readonly string[] {
   if (reason === undefined) return [];

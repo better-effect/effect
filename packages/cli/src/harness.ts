@@ -1,10 +1,10 @@
 import { arch, cpus, platform, totalmem } from 'node:os';
-import { join } from 'node:path';
 import { op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import type { Op } from '@better-effect/core';
 import { measureBundles, readEntries } from './bench/bundle.ts';
 import type { BundleSizes, EntryMap } from './bench/bundle.ts';
-import { RUNTIME_DEFAULTS, measureRuntime } from './bench/runtime.ts';
+import { measureRuntime } from './bench/runtime.ts';
 import type { RuntimeOptions, RuntimeSeries } from './bench/runtime.ts';
 import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
@@ -94,40 +94,13 @@ interface SideMeasure {
   readonly runtime: readonly RuntimeSeries[];
 }
 
-async function builtFile(side: Worktree, name: string, ports: Ports): Promise<string> {
-  for (const extension of ['.mjs', '.js', '.cjs']) {
-    const file = join(side.path, 'dist', `${name}${extension}`);
-    if (await ports.fs.exists(file)) return file;
-  }
-  return join(side.path, 'dist', `${name}.js`);
-}
-
-const measureSide = (
+const measureSide: (
   side: Worktree,
   entries: EntryMap,
   options: HarnessOptions,
   measures: HarnessMeasures,
   ports: Ports,
-) =>
-  op('measureSide')(async (ctx): Promise<SideMeasure> => {
-    const bundle = await ctx.use(measures.measureBundles(side, entries, ports));
-    const tests = await measures.runTests(side, options.runs, ports);
-    const typecheck = await measures.measureTypecheck(side, options.runs, ports);
-    const runtime: RuntimeSeries[] = [];
-    for (const name of Object.keys(entries)) {
-      const file = await builtFile(side, name, ports);
-      runtime.push(
-        await measures.measureRuntime(
-          side,
-          { name, file },
-          [],
-          ports,
-          options.runtime ?? RUNTIME_DEFAULTS,
-        ),
-      );
-    }
-    return { tests, bundle, typecheck, runtime };
-  });
+) => Op<SideMeasure> = notImplemented;
 
 function seriesOf(runtime: readonly RuntimeSeries[], entry: string): RuntimeSeries | undefined {
   return runtime.find((item) => item.entry === entry);

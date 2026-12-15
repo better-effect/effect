@@ -52,8 +52,10 @@ interface Scenario {
 function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
   const isAfter = (side: Worktree): boolean => side.path === AFTER.path;
   return {
-    runTests: async (side) =>
-      Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
+    runTests: (side) =>
+      op('fake-run-tests')(async () =>
+        Promise.resolve(testRun(isAfter(side) ? (scenario.afterTests ?? 'passed') : 'passed')),
+      ),
     readEntries: () =>
       op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
     measureBundles: (side) =>
@@ -64,7 +66,8 @@ function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
       ),
     measureTypecheck: async (side) =>
       Promise.resolve(typecheck(isAfter(side) ? (scenario.afterCheckMs ?? 100) : 100)),
-    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: (_side, entry) =>
+      op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
   };
 }
 

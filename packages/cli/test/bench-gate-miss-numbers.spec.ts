@@ -44,7 +44,7 @@ function bundle(sizes: Sizes): BundleSize {
 
 function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasures> {
   return {
-    runTests: async () => Promise.resolve(TESTS),
+    runTests: () => op('fake-run-tests')(async () => Promise.resolve(TESTS)),
     readEntries: () =>
       op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
     measureBundles: (side) =>
@@ -53,7 +53,8 @@ function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasu
         return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
       }),
     measureTypecheck: async () => Promise.resolve(TYPECHECK),
-    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: (_side, entry) =>
+      op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
   };
 }
 

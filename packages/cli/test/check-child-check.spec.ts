@@ -7,6 +7,7 @@ import type { CheckOptions } from '../src/check.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckFinding, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const PROJECT_DIR = '/work/project';
 
@@ -72,14 +73,16 @@ const replying = (result: ExecResult): ScriptedPorts =>
   scriptedPorts(async () => Promise.resolve(result));
 
 async function failureOf(scripted: ScriptedPorts, options: CheckOptions = LAX): Promise<unknown> {
-  const outcome = await attempt(async () => childCheck(PROJECT, options, scripted.ports));
+  const outcome = await attempt(async () =>
+    promiseOfOp(childCheck(PROJECT, options, scripted.ports)),
+  );
   return outcome.kind === 'ok' ? undefined : causeOf(outcome);
 }
 
 describe('childCheck starts one child process per check', () => {
   it('[CC-01] runs the CLI entry with check and json output in the project folder', async () => {
     const scripted = replying(answer(0, '[]'));
-    await childCheck(PROJECT, LAX, scripted.ports);
+    await promiseOfOp(childCheck(PROJECT, LAX, scripted.ports));
     expect(scripted.spawns).toHaveLength(1);
     const [spawn] = scripted.spawns;
     expect(spawn?.command).toBe(process.execPath);
@@ -89,7 +92,7 @@ describe('childCheck starts one child process per check', () => {
 
   it('[CC-01] asks the exec port for the large output limit', async () => {
     const scripted = replying(answer(0, '[]'));
-    await childCheck(PROJECT, LAX, scripted.ports);
+    await promiseOfOp(childCheck(PROJECT, LAX, scripted.ports));
     expect(scripted.spawns[0]?.options).toStrictEqual({ maxBuffer: CHILD_CHECK_OUTPUT_LIMIT });
     expect(CHILD_CHECK_OUTPUT_LIMIT).toBeGreaterThan(1024 * 1024);
   });
@@ -97,8 +100,8 @@ describe('childCheck starts one child process per check', () => {
   it('[CC-01] never adds --strict, also when the options are strict', async () => {
     const lax = replying(answer(0, '[]'));
     const strict = replying(answer(0, '[]'));
-    await childCheck(PROJECT, LAX, lax.ports);
-    await childCheck(PROJECT, STRICT, strict.ports);
+    await promiseOfOp(childCheck(PROJECT, LAX, lax.ports));
+    await promiseOfOp(childCheck(PROJECT, STRICT, strict.ports));
     expect(lax.spawns[0]?.args).not.toContain('--strict');
     expect(strict.spawns[0]?.args).not.toContain('--strict');
     expect(strict.spawns[0]?.args.slice(-2)).toStrictEqual(['check', '--format=json']);
@@ -108,27 +111,23 @@ describe('childCheck starts one child process per check', () => {
 
 describe('childCheck reads the findings a child prints', () => {
   it('[CC-02] returns the printed findings when the child exits 1', async () => {
-    const result = await childCheck(
-      PROJECT,
-      LAX,
-      replying(answer(1, JSON.stringify(FINDINGS))).ports,
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(1, JSON.stringify(FINDINGS))).ports),
     );
     expect(result.findings).toStrictEqual(FINDINGS);
     expect([result.clean, result.exitCode, result.warnings]).toStrictEqual([false, 1, []]);
   });
 
   it('[CC-02] is clean only when the printed array is empty', async () => {
-    const result = await childCheck(PROJECT, LAX, replying(answer(0, '[]\n')).ports);
+    const result = await promiseOfOp(childCheck(PROJECT, LAX, replying(answer(0, '[]\n')).ports));
     expect(result.findings).toStrictEqual([]);
     expect([result.clean, result.exitCode]).toStrictEqual([true, 0]);
   });
 
   it('[CC-02] keeps the order of the findings and a finding without a line', async () => {
     const reversed = [...FINDINGS].toReversed();
-    const result = await childCheck(
-      PROJECT,
-      LAX,
-      replying(answer(1, JSON.stringify(reversed))).ports,
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(1, JSON.stringify(reversed))).ports),
     );
     expect(result.findings).toStrictEqual(reversed);
   });
@@ -182,7 +181,9 @@ describe('childCheck fails loudly', () => {
 
   it('[CC-03] passes on the error when the process does not start', async () => {
     const scripted = scriptedPorts(async () => Promise.reject(new Error('spawn failed')));
-    const outcome = await attempt(async () => childCheck(PROJECT, LAX, scripted.ports));
+    const outcome = await attempt(async () =>
+      promiseOfOp(childCheck(PROJECT, LAX, scripted.ports)),
+    );
     expect(outcome.kind === 'ok').toBe(false);
     expect(outcome.kind === 'ok' ? '' : String(causeOf(outcome))).toContain('spawn failed');
   });
@@ -234,32 +235,32 @@ describe('childCheck reads the presets a child prints', () => {
 
   it('[CC-05] returns the presets and the findings of the object the child prints', async () => {
     const presets = ['migrate-from-effect', 'strict'];
-    const result = await childCheck(PROJECT, LAX, replying(answer(1, printed(presets))).ports);
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(1, printed(presets))).ports),
+    );
     expect(result.presets).toStrictEqual(presets);
     expect(result.findings).toStrictEqual(FINDINGS);
     expect([result.clean, result.exitCode]).toStrictEqual([false, 1]);
   });
 
   it('[CC-05] keeps the preset order the child prints', async () => {
-    const result = await childCheck(PROJECT, LAX, replying(answer(1, printed(['strict']))).ports);
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(1, printed(['strict']))).ports),
+    );
     expect(result.presets).toStrictEqual(['strict']);
   });
 
   it('[CC-05] is clean only when the printed findings are empty', async () => {
-    const result = await childCheck(
-      PROJECT,
-      LAX,
-      replying(answer(0, printed(['strict'], []))).ports,
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(0, printed(['strict'], []))).ports),
     );
     expect(result.findings).toStrictEqual([]);
     expect([result.clean, result.exitCode]).toStrictEqual([true, 0]);
   });
 
   it('[CC-05] [regression] a bare array of findings still reads, with no presets', async () => {
-    const result = await childCheck(
-      PROJECT,
-      LAX,
-      replying(answer(1, JSON.stringify(FINDINGS))).ports,
+    const result = await promiseOfOp(
+      childCheck(PROJECT, LAX, replying(answer(1, JSON.stringify(FINDINGS))).ports),
     );
     expect(result.presets).toBeUndefined();
     expect(result.findings).toStrictEqual(FINDINGS);

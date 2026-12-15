@@ -1,7 +1,7 @@
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
-import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset } from '../types.ts';
 import { isInScope } from './fix-agent-scope.ts';
@@ -47,16 +47,11 @@ export function choosePresets(
   return effectFiles.some((file) => isInScope(file, scope)) ? EFFECT_PRESETS : PLAIN_PRESETS;
 }
 
-export async function detectPresets(
+export const detectPresets: (
   cwd: string,
   ports: Ports,
   scope: readonly string[],
-): Promise<DetectedPresets> {
-  const listed = await promiseOfOp(listLintableFiles(cwd, ports));
-  const inside = listed.filter((file) => isInScope(file, scope));
-  const effectFiles = await promiseOfOp(filesImportingEffect(cwd, inside, ports));
-  return { presets: choosePresets(effectFiles, scope), effectFiles };
-}
+) => Op<DetectedPresets> = notImplemented;
 
 export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLevel {
   return LEVEL_RANK[left] >= LEVEL_RANK[right] ? left : right;

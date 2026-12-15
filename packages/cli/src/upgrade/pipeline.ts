@@ -2,26 +2,17 @@ import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { BenchError } from '../bench/types.ts';
-import type { check } from '../check.ts';
-import { UPGRADE_PRESETS } from '../check/presets.ts';
+import { notImplemented } from '@better-effect/kernel';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
 import { DEFAULT_HARNESS_RUNS } from '../harness.ts';
-import { batchOf, execPolishGit, PolishHarnessVersionError } from '../polish.ts';
-import type { PolishOutcome } from '../polish.ts';
 import { bundlerEntriesOf, effectStillImported, listSourceFiles, loadProject } from '../project.ts';
 import type { CheckResult, ProjectInfo } from '../types.ts';
-import type { UpgradePolish, UpgradeStages } from '../upgrade.ts';
+import type { UpgradeStages } from '../upgrade.ts';
 import { addBeforeWorktree } from '../worktree.ts';
 import { depSource, hashes, usedImports } from './files.ts';
-import {
-  formatChanged,
-  formatPolished,
-  formatRecord,
-  formatReports,
-  keptRounds,
-} from './format-stage.ts';
+import { formatChanged, formatRecord, formatReports } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
 import { StageFailure, exitCodeOf, stageFailureExit, writeRecord } from './run.ts';
 import type { Run } from './run.ts';
@@ -196,80 +187,7 @@ async function repairStage(
   return repaired;
 }
 
-function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode): ExitCode[] {
-  if (polishExit === ExitCode.TESTS_DIFFER) return [ExitCode.TESTS_DIFFER];
-  return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
-}
-
-async function startPolish(
-  run: Run,
-  call: () => ReturnType<UpgradeStages['polish']>,
-): Promise<PolishOutcome | undefined> {
-  const outcome = await attempt(call);
-  if (outcome.kind === 'ok') return outcome.value;
-  const failure = causeOf(outcome);
-  if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
-  run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
-  return undefined;
-}
-
-async function polishStage(
-  run: Run,
-  polish: UpgradePolish,
-  runCheck: () => ReturnType<typeof check>,
-  checked: CheckResult,
-): Promise<CheckResult> {
-  const { cwd, options } = run;
-  run.ran.push('polish');
-  const git = polish.git ?? execPolishGit(run.ports);
-  if ((await git.changes(cwd)).length > 0) {
-    await git.commit(cwd, 'better-effect: deterministic migration');
-  }
-  const polished = await startPolish(run, async () =>
-    run.stages.polish(
-      {
-        cwd,
-        harness: polish.harness.name,
-        reportDir: options.reportDir,
-      },
-      {
-        harness: polish.harness,
-        git,
-        batch: async () => batchOf(await runCheck()),
-        ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-      },
-    ),
-  );
-  if (polished === undefined) {
-    run.results.push(checked.exitCode);
-    return checked;
-  }
-  run.polished = polished;
-  for (const round of keptRounds(polished.result)) {
-    for (const file of round.filesChanged) run.changed.add(file);
-  }
-  await formatPolished(run, polished.result);
-  const after = await runCheck();
-  run.results.push(...polishCodes(polished.exitCode, after.exitCode));
-  return after;
-}
-
-async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
-  run.ran.push('check');
-  const runCheck = async (): ReturnType<typeof check> =>
-    run.stages.check(
-      project,
-      { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
-      run.ports,
-    );
-  const checked = await runCheck();
-  const { polish } = run.options;
-  if (polish === undefined || checked.clean) {
-    run.results.push(checked.exitCode);
-    return checked;
-  }
-  return polishStage(run, polish, runCheck, checked);
-}
+const checkStage: (run: Run, project: ProjectInfo) => Promise<CheckResult> = notImplemented;
 
 async function harnessStage(run: Run): Promise<void> {
   const { before } = run;

@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { CheckOptions, check } from '../check.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
@@ -6,11 +7,9 @@ import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset, CheckResult, ProjectInfo } from '../types.ts';
 import type { CheckFixHooks } from './fix.ts';
-import { commitFiles, gitRun } from './fix-agent-git.ts';
-import { runAgentStep, scopedCheck } from './fix-agent-loop.ts';
-import type { AgentRun, AgentTools } from './fix-agent-loop.ts';
-import { COMPANION_RULES, companionsOf } from './fix-agent-companions.ts';
-import { NO_REALPATH_LINE, isInScope, resolveScope } from './fix-agent-scope.ts';
+import { gitRun } from './fix-agent-git.ts';
+import type { AgentTools } from './fix-agent-loop.ts';
+import { NO_REALPATH_LINE, isInScope } from './fix-agent-scope.ts';
 import { CHECK_REPORT_FILE } from './output.ts';
 
 export { isInScope, scopeFixes } from './fix-agent-scope.ts';
@@ -71,8 +70,6 @@ const CODEX_STEP_FLAGS: readonly string[] = Object.freeze(['--sandbox', 'workspa
 const CODEX_PROGRAM = 'codex';
 
 const NO_ENV: DetectEnv = Object.freeze({});
-
-const STEP_ONE_MESSAGE = 'check --fix: step 1 mechanical fixes';
 
 const NO_LINK_LINE =
   "check --fix: the file system port has no link, so the isolated checkout cannot get the project's dependencies; nothing was written";
@@ -173,18 +170,6 @@ export async function gitRefusal(project: ProjectInfo, ports: Ports): Promise<st
   return (await untrackedOutputOnly(project, ports)) ? OUTPUT_FILE_LINE : DIRTY_LINE;
 }
 
-async function commitStepOne(
-  project: ProjectInfo,
-  ports: Ports,
-  files: readonly string[],
-): Promise<string | undefined> {
-  if (files.length === 0) return undefined;
-  const done = await commitFiles(ports, project.cwd, files, STEP_ONE_MESSAGE);
-  return done.ok
-    ? undefined
-    : `check --fix: step 1 wrote files but git could not commit them: ${done.cause}; step 2 did not start`;
-}
-
 export function scopedCount(result: CheckResult, scope: readonly string[]): number {
   return result.findings.filter((entry) => isInScope(entry.file, scope)).length;
 }
@@ -199,77 +184,4 @@ export function dogfoodLine(
   return `check --fix: DOGFOOD findings=${String(steps.findings)} fixed-by-tool=${String(byTool)} fixed-by-agent-step=${String(byAgent)} left=${String(left)} presets=${presets.join('+')}`;
 }
 
-const refused = (refusal: string): FixSteps => ({
-  refusal,
-  lines: [],
-  agent: false,
-  scope: [],
-  findings: 0,
-  afterStepOne: 0,
-});
-
-async function agentSteps(
-  input: FixInput,
-  scope: readonly string[],
-  chosen: { readonly agent: FixAgentName; readonly harness: PolishHarness },
-): Promise<FixSteps> {
-  const { options, project, ports, runCheck } = input;
-  const tools = agentToolsOf(ports);
-  if (typeof tools === 'string') return refused(tools);
-  const refusal = await gitRefusal(project, ports);
-  if (refusal !== undefined) return refused(refusal);
-  const run: AgentRun = {
-    project,
-    options,
-    ports,
-    harness: chosen.harness,
-    agent: chosen.agent,
-    flags: AGENT_STEP_FLAGS[chosen.agent],
-    scope,
-    allowed: [],
-    companions: [],
-    blockedRules: new Set(),
-    runCheck,
-    tools,
-  };
-  const findings = (await scopedCheck(run, project)).findings.length;
-  const one = await input.stepOne(scope);
-  const failure = await commitStepOne(project, ports, one.written);
-  if (failure !== undefined) {
-    return { lines: [...one.lines, failure], agent: true, scope, findings, afterStepOne: findings };
-  }
-  const first = await scopedCheck(run, project);
-  const companionRules = [...new Set(first.findings.map((finding) => finding.rule))]
-    .map((rule) => COMPANION_RULES[rule])
-    .filter((paths) => paths !== undefined);
-  const companions = [
-    ...new Set(companionRules.flatMap((paths) => [...paths.project, ...paths.repository])),
-  ].toSorted();
-  const allowed = await companionsOf(first.findings, project, ports);
-  const lines = await runAgentStep({ ...run, allowed, companions }, first);
-  return {
-    lines: [...one.lines, ...lines],
-    agent: true,
-    scope,
-    findings,
-    afterStepOne: first.findings.length,
-  };
-}
-
-export async function runFixSteps(input: FixInput): Promise<FixSteps> {
-  const { options, project, ports, hooks } = input;
-  const scoped = await resolveScope(project, ports, options.files ?? []);
-  if (!scoped.ok) return refused(scoped.line);
-  const choice = await chooseAgent(options.fixAgent, ports, hooks);
-  if (choice.agent === undefined || choice.harness === undefined) {
-    const one = await input.stepOne(scoped.scope);
-    return {
-      lines: [...choice.lines, ...one.lines],
-      agent: false,
-      scope: scoped.scope,
-      findings: 0,
-      afterStepOne: 0,
-    };
-  }
-  return agentSteps(input, scoped.scope, { agent: choice.agent, harness: choice.harness });
-}
+export const runFixSteps: (input: FixInput) => Promise<FixSteps> = notImplemented;

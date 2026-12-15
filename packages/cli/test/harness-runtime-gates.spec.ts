@@ -66,15 +66,17 @@ async function harness(
   checkAfter = 100,
 ) {
   const measures: Partial<HarnessMeasures> = {
-    runTests: async () => Promise.resolve(TESTS),
+    runTests: () => op('fake-run-tests')(async () => Promise.resolve(TESTS)),
     readEntries: () =>
       op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
     measureBundles: () => op('fake-measure-bundles')(async () => Promise.resolve({ lambda: SIZE })),
     measureTypecheck: async (side) =>
       Promise.resolve(typecheck(side.path === AFTER.path ? checkAfter : 100)),
-    measureRuntime: async (side) =>
-      Promise.resolve(
-        (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
+    measureRuntime: (side) =>
+      op('fake-measure-runtime')(async () =>
+        Promise.resolve(
+          (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
+        ),
       ),
   };
   return promiseOfOp(runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports));

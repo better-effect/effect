@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -69,7 +70,9 @@ describe('consistent dep names', () => {
         'package.json': PACKAGE,
         ...files,
       });
-      const whole = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+      const whole = await promiseOfOp(
+        check(await projectInfo(dir), { strict: false, json: false }, realPorts),
+      );
       expect(whole.exitCode).toBe(1);
       expect(whole.findings.map((f) => f.rule)).toContain(DEP_NAMES_RULE);
     },
