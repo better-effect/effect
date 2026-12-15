@@ -28,6 +28,10 @@ const FIXTURE_TEXT = [
   'export class AIFailure extends Error {}',
   'export const DEFAULT_ID = 1;',
   'export const jsonSchema = 2;',
+  'export interface IdSource {}',
+  'export const cryptoIds = 1;',
+  'export function fakeIds(): void {}',
+  'export interface FakeIdsOptions {}',
   '',
 ].join('\n');
 const NAME_IN_MESSAGE = /name `([^`]+)`/;
@@ -36,8 +40,7 @@ const NAMING_OPTIONS: readonly unknown[] = [
   {
     selector: 'default',
     format: null,
-    filter: { regex: '^(?:messageId|ruleId)$', match: false },
-    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk|Id)s?(?=[A-Z0-9_]|$)', match: false },
+    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)', match: false },
   },
   {
     selector: [
@@ -50,19 +53,19 @@ const NAMING_OPTIONS: readonly unknown[] = [
     types: ['boolean'],
     format: null,
     custom: {
-      regex: '^is[A-Z]|(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk|Id)s?(?=[A-Z0-9_]|$)',
+      regex: '^is[A-Z]|(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)',
       match: false,
     },
   },
   {
     selector: 'typeLike',
     format: ['PascalCase'],
-    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk|Id)s?(?=[A-Z0-9_]|$)', match: false },
+    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)', match: false },
   },
   {
     selector: 'function',
     format: ['camelCase'],
-    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk|Id)s?(?=[A-Z0-9_]|$)', match: false },
+    custom: { regex: '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk)s?(?=[A-Z0-9_]|$)', match: false },
   },
   {
     selector: [
@@ -81,7 +84,8 @@ const NAMING_OPTIONS: readonly unknown[] = [
   },
 ];
 
-const EXPECTED_NAMES = ['isOpen', 'userId', 'toJson', 'JsonValue', 'urlPattern'];
+const EXPECTED_NAMES = ['isOpen', 'toJson', 'JsonValue', 'urlPattern'];
+const ID_WORD_NAMES = ['userId', 'IdSource', 'cryptoIds', 'fakeIds', 'FakeIdsOptions'];
 const NEVER_REPORTED = [
   'closed',
   'userID',
@@ -94,6 +98,7 @@ const NEVER_REPORTED = [
   'HTTPStatus',
   'AIFailure',
   'DEFAULT_ID',
+  ...ID_WORD_NAMES,
 ];
 
 function entriesOf(tier: string): readonly FlatConfigEntry[] {
@@ -229,13 +234,20 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     }
   });
 
-  it('[NCB-7] ESLint with the repo config reports exactly the boolean property without is, the property userId, the function toJson, the type JsonValue and the type urlPattern', () => {
+  it('[NCB-7] ESLint with the repo config reports exactly the boolean property without is, the function toJson, the type JsonValue and the type urlPattern (invalid: userId is valid, Id is a word)', () => {
     expect(reported).toStrictEqual(EXPECTED_NAMES);
   });
 
-  it('[NCB-8] the same run reports none of closed, userID, toJSON, jsonSchema, isRedacted, messageId, ruleId, Content-Id, HTTPStatus, AIFailure and DEFAULT_ID (invalid: a boolean with a prefix is caught, the rest are valid)', () => {
+  it('[NCB-8] the same run reports none of closed, userID, toJSON, jsonSchema, isRedacted, messageId, ruleId, Content-Id, HTTPStatus, AIFailure, DEFAULT_ID, userId, IdSource, cryptoIds, fakeIds and FakeIdsOptions (invalid: a boolean with a prefix is caught, the rest are valid)', () => {
     expect(reported.length).toBeGreaterThan(0);
     for (const name of NEVER_REPORTED) {
+      expect(reported, name).not.toContain(name);
+    }
+  });
+
+  it('[NCB-9] Id is a word: none of userId, IdSource, cryptoIds, fakeIds and FakeIdsOptions is reported (valid) [DL-513]', () => {
+    expect(reported.length).toBeGreaterThan(0);
+    for (const name of ID_WORD_NAMES) {
       expect(reported, name).not.toContain(name);
     }
   });
