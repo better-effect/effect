@@ -1,5 +1,5 @@
-import { err, NamedError, ok, op, panic } from '@better-effect/kernel';
-import type { Op, OpResult } from '@better-effect/kernel';
+import { causeOf, NamedError, op, panic, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { git, mapIoError } from '@better-effect/tools-io';
 
 export const MAIN_REF = 'origin/main';
@@ -10,13 +10,15 @@ export class PlanBaseError extends NamedError('PlanBaseError')<{
   readonly cause?: unknown;
 }> {}
 
-function textOf(cwd: string, args: readonly string[]): OpResult<string, PlanBaseError> {
-  const answer = mapIoError(
-    git(cwd, args),
-    (error) => new PlanBaseError({ message: error.message, cause: error }),
-  );
-  if (answer.kind === 'ok') return ok(answer.value.toString('utf8'));
-  return answer.kind === 'failure' ? err(answer.error) : panic(answer.defect);
+function textOf(cwd: string, args: readonly string[]): Op<string, PlanBaseError> {
+  return op<{ errors: PlanBaseError }>('text-of')(async (ctx) => {
+    const answer = mapIoError(
+      git(cwd, args),
+      (error) => new PlanBaseError({ message: error.message, cause: error }),
+    );
+    if (answer.kind === 'ok') return Promise.resolve(answer.value.toString('utf8'));
+    return answer.kind === 'failure' ? ctx.fail(answer.error) : panic(answer.defect);
+  });
 }
 
 function succeeds(name: string, cwd: string, args: readonly string[]): Op<boolean> {
@@ -41,10 +43,11 @@ export function isOnMain(cwd: string, sha: string): Op<boolean> {
 
 export function changedPaths(cwd: string, sha: string): Op<readonly string[], PlanBaseError> {
   return op<{ errors: PlanBaseError }>('changed-paths')(async (ctx) => {
-    const listed = textOf(cwd, ['diff', '--name-only', '--no-renames', sha, MAIN_REF]);
-    if (listed.kind !== 'ok') return ctx.fail(listed.error);
+    const listed = await ctx.use(
+      textOf(cwd, ['diff', '--name-only', '--no-renames', sha, MAIN_REF]),
+    );
     return Promise.resolve(
-      listed.value
+      listed
         .split('\n')
         .filter((line) => line.length > 0)
         .toSorted(),
@@ -57,9 +60,12 @@ export function changingPullRequest(
   sha: string,
   file: string,
 ): Op<number | undefined> {
-  return op('changing-pull-request')(async () => {
-    const subject = textOf(cwd, ['log', '-1', '--format=%s', `${sha}..${MAIN_REF}`, '--', file]);
-    if (subject.kind !== 'ok') return undefined;
+  return op('changing-pull-request')(async (ctx) => {
+    const subject = await ctx.use(
+      settle(textOf(cwd, ['log', '-1', '--format=%s', `${sha}..${MAIN_REF}`, '--', file])),
+    );
+    if (subject.kind === 'failure') return undefined;
+    if (subject.kind !== 'ok') return panic(causeOf(subject));
     const found = PULL_REQUEST_SUBJECT.exec(subject.value.trim());
     return Promise.resolve(found?.[1] === undefined ? undefined : Number(found[1]));
   });
