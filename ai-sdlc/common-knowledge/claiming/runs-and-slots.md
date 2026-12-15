@@ -40,7 +40,7 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 
 ## The worktree of a run
 
-- When a run makes a worktree, it marks it at once with its run id: <action>vcs:mark-worktree-run</action>. The mark lives in the admin folder of the worktree, not in the tree, so a branch never holds it.
+- When a run makes a worktree, it marks it at once with its run id. This holds for each worktree of the run: the worktree of the item, and a scratch worktree for the pick or for a check too: <action>vcs:mark-worktree-run</action>. The mark lives in the admin folder of the worktree, not in the tree, so a branch never holds it.
 - A worktree belongs to the run whose id <action>vcs:read-worktree-run</action> prints. A run removes, commits in or pushes from only its own worktree.
 - A run that continues a paused claim of its slot reads the mark of the old worktree. The old worktree is a path from <action>vcs:list-worktrees</action> whose folder name is `<state>-<n>` or `<state>-<n>-<k>`, with the number of the issue. When it prints the run id of the paused run, and no process works in the worktree (<action>vcs:list-worktree-processes</action>), mark it with your run id and continue in it. Otherwise make your own worktree with the suffix `-2`.
 - A worktree with a process that this run did not start is not removed, also when the outcome removes it. Compare the start time of the process (<action>vcs:read-process-start</action>) with the start of your run. A daemon of the build tool is no process of a run. Name the worktree and the process in the trace note.
