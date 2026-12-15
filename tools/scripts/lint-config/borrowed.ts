@@ -1,4 +1,5 @@
-import type { InternalSetting, LintHost } from '../catalogue.ts';
+import { STRICT_BOOLEAN_OPTIONS, deepFreeze } from '@better-effect/lint/internal';
+import type { InternalSetting, LintHost } from '@better-effect/lint/internal';
 import {
   CHANGED_SOURCES,
   CODE,
@@ -15,17 +16,10 @@ import {
   TOOLS,
   TS,
   UNREACHABLE_SPEC,
-} from './scopes.ts';
-import type { Scope } from './scopes.ts';
+} from './scope-names.ts';
+import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
-import {
-  CHANGED_ON,
-  UNREACHABLE_REASON,
-  changedError,
-  deepFreeze,
-  rootOff,
-  testOff,
-} from './internal-settings.ts';
+import { CHANGED_ON, UNREACHABLE_REASON, changedError, on, rootOff, testOff } from './settings.ts';
 
 export type PresetSource =
   | 'typescript-eslint/strict-type-checked'
@@ -42,16 +36,6 @@ export interface BorrowedRow {
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
 const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
-export const STRICT_BOOLEAN_OPTIONS = Object.freeze({
-  allowString: false,
-  allowNumber: false,
-  allowNullableObject: true,
-  allowNullableBoolean: false,
-  allowNullableString: false,
-  allowNullableNumber: false,
-  allowNullableEnum: false,
-  allowAny: false,
-});
 const ARRAY_TYPE_OPTIONS = Object.freeze({ default: 'array' });
 const INFERRABLE_TYPE_OPTIONS = Object.freeze({ ignoreParameters: true });
 const MEMBER_ACCESS_OPTIONS = Object.freeze({ accessibility: 'no-public' });
@@ -92,10 +76,6 @@ const ESLINT_SELECTORS = Object.freeze([
     message: 'Use a top-level "export type" statement.',
   }),
 ]);
-
-function on(files: Scope, options?: readonly unknown[]): InternalSetting {
-  return { gate: 'root', level: 'error', files, ...(options === undefined ? {} : { options }) };
-}
 
 function plain(id: string, host: readonly LintHost[]): BorrowedRow {
   return { id, host, internal: [on(TS)] };

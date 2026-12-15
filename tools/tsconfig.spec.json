@@ -37,7 +37,7 @@
     "../packages/tools/lint-parity/src/**/*.ts",
     "../packages/tools/package-check/src/**/*.ts",
     "../packages/lint/test/support/effective-rules.ts",
-    "../packages/lint/test/support/root-coverage.ts"
+    "../packages/lint/test/support/catalogue-constants.ts"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

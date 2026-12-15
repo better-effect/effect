@@ -12,7 +12,7 @@ import { rowIdsOf } from '../lint-rule-rows.ts';
 export const SOURCE_GLOBS: readonly string[] = Object.freeze(['packages/*.ts', 'tools/*.ts']);
 export const OXLINT_BIN = 'node_modules/.bin/oxlint';
 export const CATALOGUE_FILE = 'packages/lint/src/catalogue.ts';
-export const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+export const BORROWED_FILE = 'tools/scripts/lint-config/borrowed.ts';
 export const ROOT_BLOCKS_FILE = 'tools/scripts/lint-config/blocks.ts';
 export const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024;
 

@@ -1,7 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import { CATALOGUE, presetMembers } from './catalogue.ts';
 import type { CatalogueRow, PresetName } from './catalogue.ts';
-import { STRICT_BOOLEAN_OPTIONS } from './catalogue/borrowed.ts';
+import { STRICT_BOOLEAN_OPTIONS } from './catalogue/strict-boolean.ts';
 import { NAMING_OPTIONS } from './catalogue/rows/naming.ts';
 import type { YagniRule } from './kit/create-rule.ts';
 import { hostSafe } from './kit/host-safe.ts';

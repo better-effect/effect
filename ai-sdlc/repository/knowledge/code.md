@@ -52,8 +52,10 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 ## No repository paths in published packages
 
 - The `src` of a published package holds no path of this repository. A published package is one whose `package.json` has no `"private": true`.
-- A path of this repository is a string or template literal whose first segment is a top-level folder, such as `packages/kernel` or `tools/scripts`.
-- Repository paths and globs live in `tools/scripts/lint-config/scopes.ts`. Code gets them as a rule option or a parameter.
+- The `src` of a published package also holds no knowledge of the repository layout: no folder name, no debt list, no fixture and no scope name of this repository.
+- A path of this repository is a string or template literal whose first segment is a top-level folder, such as `packages/kernel` or `tools/scripts`. In a regular expression, a top-level folder at the start of any path segment is a path too.
+- The lint package holds rules, rule options, presets and generic config builders only. Where a rule runs in this repository, with which files and options, lives in `tools/scripts/lint-config/`: the scopes and their globs in `scopes.ts`, the settings of each catalogue rule in `rule-settings.ts`, and the borrowed rules in `borrowed.ts`. Code gets a repository location as a rule option or a parameter.
+- Code finds a better-effect package by its package name, for example the `name` in the nearest `package.json`, never by its folder.
 - The lint rule `no-repo-paths` enforces this rule. It also reads regular expressions, every part of a template, built paths such as `path.join('packages', …)`, and GitHub file URLs of the form `https://github.com/<owner>/<repo>/blob/<branch>/<path>`.
 - A public doc link points at the docs site. While the docs site does not publish a page, a link to the file on GitHub is allowed with an inline disable that gives this reason.
 - A string that only looks like a path, such as the MCP method name `tools/call`, gets an inline disable with the reason. Do not build the string in pieces to hide it from the rule.

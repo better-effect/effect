@@ -1,7 +1,7 @@
-import type { LintHost } from '../catalogue.ts';
+import { deepFreeze } from '@better-effect/lint/internal';
+import type { LintHost } from '@better-effect/lint/internal';
 import type { BorrowedRow, PresetSource } from './borrowed.ts';
-import { TS } from './scopes.ts';
-import { deepFreeze } from './internal-settings.ts';
+import { TS } from './scope-names.ts';
 
 const STRICT_TYPE_CHECKED: PresetSource = 'typescript-eslint/strict-type-checked';
 const ESLINT_RECOMMENDED: PresetSource = 'typescript-eslint/eslint-recommended';

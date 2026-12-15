@@ -1,7 +1,5 @@
 import type { CatalogueRow } from '../../catalogue.ts';
-import { TS } from '../scopes.ts';
-import type { Scope } from '../scopes.ts';
-import { deepFreeze, rootOff } from '../internal-settings.ts';
+import { deepFreeze } from '../freeze.ts';
 import { plan } from './factory.ts';
 
 const INITIALISM_WORD = '(?:Json|Url|Http|Sql|Ai|Mcp|Rpc|Sdk|Id)s?(?=[A-Z0-9_]|$)';
@@ -54,8 +52,6 @@ export const NAMING_OPTIONS: readonly unknown[] = Object.freeze(
   ]),
 );
 
-const RENAME_DEBT: Scope = Object.freeze(['rename-debt'] as const);
-
 export const NAMING_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
@@ -71,10 +67,6 @@ export const NAMING_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'D1 DL-305 and DL-366',
       what: 'A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)',
       how: 'Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)',
-      internal: [
-        { gate: 'root', level: 'error', files: TS, options: NAMING_OPTIONS },
-        rootOff(RENAME_DEBT, 'temporary until #3138: the names of these files are renamed there'),
-      ],
     }),
   ),
 ]);

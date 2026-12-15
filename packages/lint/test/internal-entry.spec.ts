@@ -5,13 +5,13 @@ import { CATALOGUE } from '../src/catalogue.ts';
 import type { RepoConfigs } from '../src/internal/index.ts';
 import { plugin } from '../src/presets.ts';
 import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
-import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
+import type { RuleRow } from '../src/repo/rule-blocks.ts';
 import { REPO_ROOT, rulesFromBlocks } from './support/effective-rules.ts';
 import type { EffectiveRules } from './support/effective-rules.ts';
 import { repoConfigsFor } from '../src/internal/index.ts';
-import { FIXTURE_SCOPES } from './support/fixture-scopes.ts';
+import { FIXTURE_REPO } from './support/fixture-scopes.ts';
 
-const repoConfigs = repoConfigsFor(FIXTURE_SCOPES);
+const repoConfigs = repoConfigsFor(FIXTURE_REPO);
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const SOURCE_ENTRY = './src/internal/index.ts';
@@ -53,17 +53,12 @@ const subpathOf = (map: unknown, subpath: string): Readonly<Record<string, unkno
 
 const textOf = (file: string): string => readFileSync(path.join(REPO_ROOT, file), 'utf8');
 
-const isSetting = (value: unknown): value is InternalSetting =>
-  isRecord(value) && typeof value['gate'] === 'string' && typeof value['level'] === 'string';
-
 const ownRows = (): readonly RuleRow[] =>
-  CATALOGUE.filter((row) => row.kind !== 'borrowed').flatMap((row): RuleRow[] => {
-    const settings: unknown = Reflect.get(row, 'internal');
-    const hosts: unknown = Reflect.get(row, 'host');
-    return Array.isArray(settings) && Array.isArray(hosts)
-      ? [{ id: row.id, host: hosts.map(String), internal: settings.filter(isSetting) }]
-      : [];
-  });
+  CATALOGUE.filter((row) => row.kind !== 'borrowed').map((row) => ({
+    id: row.id,
+    host: row.host,
+    internal: FIXTURE_REPO.settingsOf(row),
+  }));
 
 const ownKeysOnly = (rules: EffectiveRules): EffectiveRules =>
   Object.fromEntries(
@@ -100,17 +95,20 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports the scope-taking config builders, the scope names, defineRow, findConflictingDepNames and findUndeclaredUses and nothing else at run time', async () => {
+  it('[IE-03][regression] ./internal exports the generic config builders, scopeRef, the shared rule options, deepFreeze, defineRow, findConflictingDepNames and findUndeclaredUses and nothing else at run time, and no scope name of a repository', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
     expect(Object.keys(loaded)).toStrictEqual([
-      'SCOPE_NAMES',
+      'NAMING_OPTIONS',
+      'STRICT_BOOLEAN_OPTIONS',
       'changedHints',
+      'deepFreeze',
       'defineRow',
       'findConflictingDepNames',
       'findUndeclaredUses',
       'gateBlocks',
       'repoConfigsFor',
       'rootBlocks',
+      'scopeRef',
     ]);
   });
 
@@ -133,7 +131,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(names.has('no-empty'), host).toBe(true);
       expect(names.has('consistent-type-imports'), host).toBe(false);
       expect(names.has('@typescript-eslint/no-empty'), host).toBe(false);
-      const blocks = buildHostBlocks(host, ownRows(), [], 'root', FIXTURE_SCOPES);
+      const blocks = buildHostBlocks(host, ownRows(), [], 'root', FIXTURE_REPO);
       for (const file of SAMPLE_FILES) {
         expect(ownKeysOnly(rulesFromBlocks(entries, file)), `${host} ${file}`).toStrictEqual(
           rulesFromBlocks(blocks, file),

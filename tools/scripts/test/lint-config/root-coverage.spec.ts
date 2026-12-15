@@ -3,16 +3,15 @@ import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
-import type {
-  CatalogueRow,
-  InternalSetting,
-  LintHost,
-} from '../../../../packages/lint/src/catalogue.ts';
-import { expandOptions, expandScope } from '../../../../packages/lint/src/catalogue/scopes.ts';
-import type { Scope } from '../../../../packages/lint/src/catalogue/scopes.ts';
+import type { CatalogueRow, LintHost } from '../../../../packages/lint/src/catalogue.ts';
+import type { InternalSetting } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { expandOptions, expandScope } from '../../../../packages/lint/src/repo/scopes.ts';
+import type { Scope } from '../../../../packages/lint/src/repo/scopes.ts';
+import { settingsOf } from '../../lint-config/rule-settings.ts';
 import { REPO_SCOPES, renderOxlintrc, repoRootBlocks as rootBlocks } from './repo-scopes.ts';
 import type { HostBlock } from '../../../../packages/lint/src/repo/rule-blocks.ts';
-import { uncovered } from '../../../../packages/lint/test/support/root-coverage.ts';
+import { uncovered } from './root-coverage.ts';
+import type { SettledRow } from './root-coverage.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const OXLINTRC = '.oxlintrc.json';
@@ -94,8 +93,12 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const ruleName = (id: string): string => `${PLUGIN_PREFIX}/${id}`;
 
-const rowById = (id: string): CatalogueRow => {
-  const found = CATALOGUE.find((candidate) => candidate.id === id);
+const settled = (row: CatalogueRow): SettledRow => ({ ...row, internal: settingsOf(row) });
+
+const SETTLED: readonly SettledRow[] = CATALOGUE.map(settled);
+
+const rowById = (id: string): SettledRow => {
+  const found = SETTLED.find((candidate) => candidate.id === id);
   if (found === undefined) fail(`the catalogue has no row ${id}`);
   return found;
 };
@@ -144,9 +147,9 @@ const lastPerFiles = (settings: readonly InternalSetting[]): readonly InternalSe
 const asRoot = (settings: readonly InternalSetting[]): readonly InternalSetting[] =>
   settings.map((setting) => ({ ...setting, gate: 'root' }));
 
-type ProbeFields = Partial<Omit<CatalogueRow, 'id'>> & { readonly id: string };
+type ProbeFields = Partial<Omit<SettledRow, 'id'>> & { readonly id: string };
 
-const probeRow = (fields: ProbeFields): CatalogueRow => {
+const probeRow = (fields: ProbeFields): SettledRow => {
   const { id, ...overrides } = fields;
   return {
     id,
@@ -168,7 +171,7 @@ const probeRow = (fields: ProbeFields): CatalogueRow => {
 
 describe('[root-coverage][DL-135] every built rule is on at the repository root or in the off-at-root table', () => {
   it('[RCV-01] no built rule with a host is left uncovered by the coverage helper', () => {
-    expect(uncovered(CATALOGUE)).toStrictEqual([]);
+    expect(uncovered(SETTLED)).toStrictEqual([]);
   });
 
   it('[RCV-02] the group B rules and the oxlint migrate rules are in the root oxlint blocks at the levels of their rows', () => {

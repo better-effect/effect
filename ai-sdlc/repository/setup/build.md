@@ -48,7 +48,7 @@
 - `write-vocabulary-table`: `node tools/scripts/vocabulary-check.ts --write` It regenerates `docs/naming/vocabulary-table.md` from `tools/scripts/vocabulary.json`.
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `lint-presets`: `pnpm --filter @better-effect/lint run gen:presets` It writes the generated oxlint presets of the lint package.
-- `lint-repo-config`: `pnpm run gen:lint-config` It writes `.oxlintrc.json` from the lint rows of `packages/lint` and the scopes in `tools/scripts/lint-config/scopes.ts`.
+- `lint-repo-config`: `pnpm run gen:lint-config` It writes `.oxlintrc.json` from the lint rows of `packages/lint` and the repository settings in `tools/scripts/lint-config/`.
 - `lint-catalogue`: `pnpm --filter @better-effect/lint run gen:catalogue` It writes the generated catalogue files of the lint package.
 - `migration-guide`: `pnpm nx run tools:migration-guide` It writes the migration guide and `docs/agent-guide/llms-migration.txt`.
 - `render-rules-page-check`: `node tools/scripts/render-rules-page.ts --check` The script needs `--check` or `--write`. Without one, it prints its usage and fails.

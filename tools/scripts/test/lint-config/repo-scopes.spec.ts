@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { rowOf } from '../../../../packages/lint/src/catalogue.ts';
-import { PUBLISHED_SRC, expandScope } from '../../../../packages/lint/src/catalogue/scopes.ts';
+import { expandScope } from '../../../../packages/lint/src/repo/scopes.ts';
+import { PUBLISHED_SRC } from '../../lint-config/scope-names.ts';
 import { topLevelFolders } from '../../lint-config/scopes.ts';
-import { REPO_ROOT, REPO_SCOPES, renderOxlintrc } from './repo-scopes.ts';
+import { REPO_ROOT, REPO_SCOPES, renderOxlintrc, repoRowOf as rowOf } from './repo-scopes.ts';
 
 const OXLINTRC = '.oxlintrc.json';
 const REGENERATE = 'pnpm run gen:lint-config';

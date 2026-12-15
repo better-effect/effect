@@ -1,3 +1,6 @@
+import { scopeRef } from '@better-effect/lint/internal';
+import type { ScopeRef } from '@better-effect/lint/internal';
+
 export const SCOPE_NAMES = Object.freeze([
   'ts',
   'code',
@@ -33,47 +36,17 @@ export const SCOPE_NAMES = Object.freeze([
   'airlock-modules',
   'unwrap-modules',
   'top-level-folders',
+  'sync-rule-reads',
 ] as const);
 
 export type ScopeName = (typeof SCOPE_NAMES)[number];
 
 export type Scope = readonly ScopeName[];
 
-export type Scopes = Readonly<Record<ScopeName, readonly string[]>>;
+export type RepoScopes = Readonly<Record<ScopeName, readonly string[]>>;
 
-export const SCOPE_KEY = '@better-effect/scope';
-
-export interface ScopeRef {
-  readonly [SCOPE_KEY]: ScopeName;
-}
-
-export function scopeRef(name: ScopeName): ScopeRef {
-  return Object.freeze({ [SCOPE_KEY]: name });
-}
-
-function scopeOf(value: object): ScopeName | undefined {
-  const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== SCOPE_KEY) return undefined;
-  const name: unknown = Reflect.get(value, SCOPE_KEY);
-  return SCOPE_NAMES.find((known) => known === name);
-}
-
-export function expandScope(scope: Scope, scopes: Scopes): readonly string[] {
-  return Object.freeze(scope.flatMap((name) => scopes[name]));
-}
-
-export function expandOptions(value: unknown, scopes: Scopes): unknown {
-  if (typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) {
-    return Object.freeze(value.map((child: unknown) => expandOptions(child, scopes)));
-  }
-  const name = scopeOf(value);
-  if (name !== undefined) return expandScope([name], scopes);
-  return Object.freeze(
-    Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [key, expandOptions(child, scopes)]),
-    ),
-  );
+export function ref(name: ScopeName): ScopeRef {
+  return scopeRef(name);
 }
 
 export const TS: Scope = Object.freeze(['ts'] as const);
@@ -98,6 +71,9 @@ export const TOOL_SCRIPTS: Scope = Object.freeze(['tool-scripts'] as const);
 export const TOOL_SCRIPT_TESTS: Scope = Object.freeze(['tool-script-tests'] as const);
 export const STRICT_BOOLEAN_SCOPE: Scope = Object.freeze(['strict-boolean-scope'] as const);
 export const PUBLISHED_SRC: Scope = Object.freeze(['published-src'] as const);
+export const SYNC_RULE_READS: Scope = Object.freeze(['sync-rule-reads'] as const);
+export const RENAME_DEBT: Scope = Object.freeze(['rename-debt'] as const);
+
 export const SCOPE_ORDER: readonly Scope[] = Object.freeze([
   TS,
   CODE,

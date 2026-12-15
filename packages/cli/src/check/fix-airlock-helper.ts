@@ -67,3 +67,22 @@ export function importPathOf(file: string, helper: string): string {
   const path = posix.relative(posix.dirname(file), helper);
   return path.startsWith('.') ? path : `./${path}`;
 }
+
+const MANIFEST = 'package.json';
+
+const TOP_FOLDERS: ReadonlySet<string> = new Set(['.', '', '/']);
+
+export async function owningPackageOf(
+  context: FixContext,
+  file: string,
+): Promise<string | undefined> {
+  for (let directory = posix.dirname(file); ; directory = posix.dirname(directory)) {
+    const text = await context.read(posix.join(directory, MANIFEST));
+    if (text !== undefined) {
+      const read = settleSync((): unknown => JSON.parse(text));
+      const name = read.kind === 'ok' && isRecord(read.value) ? read.value['name'] : undefined;
+      return typeof name === 'string' ? name : undefined;
+    }
+    if (TOP_FOLDERS.has(directory)) return undefined;
+  }
+}

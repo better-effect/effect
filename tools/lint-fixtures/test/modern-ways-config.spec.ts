@@ -9,7 +9,7 @@ type BlocksOf = (...args: readonly unknown[]) => unknown;
 type Entry = readonly [id: string, options: readonly unknown[]];
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+const BORROWED_FILE = 'tools/scripts/lint-config/borrowed.ts';
 const SCOPES_FILE = 'tools/scripts/lint-config/scopes.ts';
 const REPO_CONFIGS_FILE = 'tools/scripts/lint-config/blocks.ts';
 const ESLINT_CONFIG_FILE = 'eslint.config.ts';

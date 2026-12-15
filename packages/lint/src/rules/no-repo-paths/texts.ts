@@ -72,6 +72,31 @@ export function regexText(node: Node): string | undefined {
   return anchored.split('\\/').join(SEPARATOR);
 }
 
+const NAME_CHARACTER = Object.freeze(/[\w.@-]/u);
+
+function segmentStartsAt(text: string, at: number): boolean {
+  const before = at === 0 ? undefined : text[at - 1];
+  return before === undefined || !NAME_CHARACTER.test(before);
+}
+
+function firstSegmentAt(text: string, folder: string): number | undefined {
+  const needle = `${folder}${SEPARATOR}`;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    if (segmentStartsAt(text, at)) return at;
+  }
+  return undefined;
+}
+
+export function regexFolderOf(text: string, folders: readonly string[]): string | undefined {
+  const hosted = hostedFolderOf(text, folders);
+  if (hosted !== undefined) return hosted;
+  const found = folders.flatMap((folder) => {
+    const at = firstSegmentAt(text, folder);
+    return at === undefined ? [] : [{ folder, at }];
+  });
+  return found.toSorted((left, right) => left.at - right.at)[0]?.folder;
+}
+
 function nameOf(node: unknown): string | undefined {
   if (!isRecord(node)) return undefined;
   if (node['type'] === 'Identifier') {

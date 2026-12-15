@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Scopes } from '@better-effect/lint/internal';
+import type { RepoScopes } from './scope-names.ts';
 import { gitSync } from '../airlocks/git.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -254,7 +254,7 @@ const RENAME_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/vocabulary-parse.ts',
 ]);
 
-export function repoScopes(root: string): Scopes {
+export function repoScopes(root: string): RepoScopes {
   return Object.freeze({
     ts: ['**/*.ts'],
     code: ['packages/**/*.ts', 'tools/**/*.ts'],
@@ -320,7 +320,8 @@ export function repoScopes(root: string): Scopes {
     ],
     'unwrap-modules': ['packages/core/src/result', 'packages/core/src/index'],
     'top-level-folders': topLevelFolders(root),
+    'sync-rule-reads': ['packages/lint/src/rules/no-wire-deps.ts'],
   });
 }
 
-export const SCOPES: Scopes = repoScopes(REPO_ROOT);
+export const SCOPES: RepoScopes = repoScopes(REPO_ROOT);

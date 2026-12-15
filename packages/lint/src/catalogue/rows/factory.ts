@@ -2,7 +2,6 @@ import type {
   CatalogueMessage,
   CatalogueRow,
   CompilerFlagNeed,
-  InternalSetting,
   LintHost,
   PresetName,
   RuleEngine,
@@ -10,7 +9,7 @@ import type {
   RuleNeeds,
 } from '../../catalogue.ts';
 
-import { ROOT_ERROR, deepFreeze } from '../internal-settings.ts';
+import { deepFreeze } from '../freeze.ts';
 
 type Pair = readonly [what: string, fix: string];
 
@@ -74,7 +73,6 @@ interface RowInput {
   readonly status: CatalogueRow['status'];
   readonly renamedFrom?: string;
   readonly docRow: string;
-  readonly internal?: readonly InternalSetting[];
   readonly requires?: readonly CompilerFlagNeed[];
 }
 
@@ -84,16 +82,6 @@ function messagesOfPairs(
   const out: Record<string, CatalogueMessage> = {};
   for (const [key, [what, fix]] of Object.entries(pairs)) out[key] = Object.freeze({ what, fix });
   return Object.freeze(out);
-}
-
-function defaultSettings(
-  input: RowInput,
-  presets: readonly PresetName[],
-): readonly InternalSetting[] {
-  if (input.status !== 'built' || input.kind === 'borrowed') return [];
-  const changed: InternalSetting = { gate: 'changed', level: 'error' };
-  if (!presets.includes('recommended')) return [changed];
-  return [{ gate: 'root', level: input.severity }, changed];
 }
 
 function requirementsOf(input: RowInput): Partial<Pick<CatalogueRow, 'requires'>> {
@@ -121,7 +109,6 @@ function toRow(input: RowInput): CatalogueRow {
     engine: input.engine,
     presets: Object.freeze(input.letter === 'none' ? [] : presets),
     host: hostOf(input),
-    internal: deepFreeze([...defaultSettings(input, presets), ...(input.internal ?? [])]),
     ...requirementsOf(input),
     messages: messagesOfPairs(input.messages),
     status: input.status,
@@ -154,7 +141,6 @@ export function migrate(
     messages,
     status: 'built',
     docRow: MIGRATION,
-    internal: [ROOT_ERROR],
     ...(renamedFrom === undefined ? {} : { renamedFrom }),
   };
   return toRow(input);
@@ -172,7 +158,6 @@ interface PlanBase {
   readonly renamedFrom?: string;
   readonly kind?: CatalogueRow['kind'];
   readonly docRow?: string;
-  readonly internal?: readonly InternalSetting[];
   readonly requires?: readonly CompilerFlagNeed[];
 }
 
@@ -200,7 +185,6 @@ export function plan(input: PlanInput): CatalogueRow {
     status: input.status ?? 'backlog',
     docRow: input.docRow ?? PLAN,
     ...(input.renamedFrom === undefined ? {} : { renamedFrom: input.renamedFrom }),
-    ...(input.internal === undefined ? {} : { internal: input.internal }),
     ...(input.requires === undefined ? {} : { requires: input.requires }),
   };
   return toRow(row);

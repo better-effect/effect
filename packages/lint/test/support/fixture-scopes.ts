@@ -1,8 +1,9 @@
-import assert from 'node:assert/strict';
-import { SCOPE_NAMES } from '../../src/catalogue/scopes.ts';
-import type { ScopeName, Scopes } from '../../src/catalogue/scopes.ts';
+import type { CatalogueRow } from '../../src/catalogue.ts';
+import type { RepoSettings } from '../../src/repo/repo-configs.ts';
+import type { InternalSetting } from '../../src/repo/rule-blocks.ts';
+import type { RepoLayout, Scope, Scopes } from '../../src/repo/scopes.ts';
 
-const KNOWN: Readonly<Partial<Record<ScopeName, readonly string[]>>> = {
+export const FIXTURE_SCOPES = Object.freeze({
   ts: ['**/*.ts'],
   code: ['packages/**/*.ts', 'tools/**/*.ts'],
   src: ['packages/*/src/**/*.ts'],
@@ -13,16 +14,27 @@ const KNOWN: Readonly<Partial<Record<ScopeName, readonly string[]>>> = {
   test: ['**/test/**', '**/*.spec.ts'],
   'unreachable-spec': ['packages/core/test/unreachable.spec.ts'],
   'kernel-folder': ['packages/kernel'],
-};
+} as const satisfies Scopes);
 
-function isScopes(value: unknown): value is Scopes {
-  if (typeof value !== 'object' || value === null) return false;
-  return SCOPE_NAMES.every((name) => Array.isArray(Reflect.get(value, name)));
-}
+const FIXTURE_ORDER: readonly Scope[] = Object.freeze([
+  ['ts'],
+  ['code'],
+  ['src'],
+  ['src', 'tool-package-src'],
+  ['lib'],
+  ['kernel'],
+  ['tools'],
+  ['test'],
+]);
 
-const built: unknown = Object.freeze(
-  Object.fromEntries(SCOPE_NAMES.map((name) => [name, KNOWN[name] ?? [`fixture/${name}/**/*.ts`]])),
-);
-assert(isScopes(built), 'the fixture scopes miss a scope name');
+export const FIXTURE_LAYOUT: RepoLayout = Object.freeze({
+  scopes: FIXTURE_SCOPES,
+  order: FIXTURE_ORDER,
+});
 
-export const FIXTURE_SCOPES: Scopes = built;
+export const FIXTURE_REPO: RepoSettings = Object.freeze({
+  ...FIXTURE_LAYOUT,
+  settingsOf: (row: CatalogueRow): readonly InternalSetting[] =>
+    row.status === 'built' ? [{ gate: 'root', level: row.severity }] : [],
+  borrowed: [],
+});

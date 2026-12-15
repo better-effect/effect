@@ -1,5 +1,4 @@
 import { ALL_ROWS } from './catalogue/generated.ts';
-import type { Scope } from './catalogue/scopes.ts';
 
 export type PresetName =
   | 'recommended'
@@ -31,19 +30,6 @@ export interface CompilerFlagNeed {
   readonly value: boolean;
 }
 
-export type InternalGate = 'root' | 'changed';
-
-export type InternalLevel = 'error' | 'warn' | 'off';
-
-export interface InternalSetting {
-  readonly gate: InternalGate;
-  readonly level: InternalLevel;
-  readonly options?: readonly unknown[];
-  readonly files?: Scope;
-  readonly hosts?: readonly LintHost[];
-  readonly reason?: string;
-}
-
 export interface CatalogueRow {
   readonly id: string;
   readonly kind: RuleKind;
@@ -54,7 +40,6 @@ export interface CatalogueRow {
   readonly engine: RuleEngine;
   readonly presets: readonly PresetName[];
   readonly host: readonly LintHost[];
-  readonly internal: readonly InternalSetting[];
   readonly requires?: readonly CompilerFlagNeed[];
   readonly messages: Readonly<Record<string, CatalogueMessage>>;
   readonly status: 'built' | 'backlog';

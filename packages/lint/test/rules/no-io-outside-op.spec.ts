@@ -365,7 +365,7 @@ const invalid: InvalidCase[] = [
   ),
   reported(
     'IOO-13',
-    'the rule reads the sources of an AI SDLC tool package too',
+    'the rule reads the sources of a nested tool package too',
     lines(
       "import { ghCall } from './airlocks/gh.ts';",
       'declare function wrap<T>(value: T): T;',
@@ -374,7 +374,7 @@ const invalid: InvalidCase[] = [
       '}',
     ),
     [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
-    'packages/ai-sdlc/tools/pick/src/tracker.ts',
+    'libs/process/tools/pick/src/tracker.ts',
   ),
 ];
 
@@ -716,7 +716,7 @@ describe('[no-io-outside-op] message and row', () => {
     expect(texts).toStrictEqual([]);
   });
 
-  it('[IOO-10] the row is repo-only, on at the changed gate and off at the root with the conversion issue', () => {
+  it('[IOO-10] the row is repo-only: no preset, the oxlint host and no compiler flag', () => {
     const row = rowOf(ID);
     expect(row).toMatchObject({
       id: ID,
@@ -731,21 +731,5 @@ describe('[no-io-outside-op] message and row', () => {
       docRow: 'D1 DL-484 and #3123',
     });
     expect(row?.requires).toBeUndefined();
-  });
-
-  it('[IOO-10] the row scopes the changed gate to the sources without the kernel, and is off at the root with the conversion issue', () => {
-    const row = rowOf(ID);
-    expect(row?.internal).toHaveLength(4);
-    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'off' });
-    expect(row?.internal).toContainEqual({
-      gate: 'changed',
-      level: 'error',
-      files: ['src', 'tool-package-src'],
-    });
-    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    const rootOff = row?.internal.find((setting) => setting.gate === 'root');
-    expect(rootOff?.level).toBe('off');
-    expect(rootOff?.files).toBeUndefined();
-    expect(rootOff?.reason ?? '').toContain('#3130');
   });
 });

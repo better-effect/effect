@@ -1,7 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { rowOf } from '../../src/catalogue.ts';
-import { PUBLISHED_SRC, scopeRef } from '../../src/catalogue/scopes.ts';
-import { noRepoPathsRule, repoFolderOf } from '../../src/rules/no-repo-paths.ts';
+import { noRepoPathsRule, regexFolderOf, repoFolderOf } from '../../src/rules/no-repo-paths.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -10,8 +8,12 @@ import { optionsError } from '../support/options.ts';
 const NAME = 'no-repo-paths';
 const MESSAGE_ID = 'repoPath';
 const FILE = 'packages/cli/src/companions.ts';
-const FOLDERS: readonly string[] = ['ai-sdlc', 'docs', 'packages', 'tools'];
+const FOLDERS: readonly string[] = ['handbook', 'docs', 'packages', 'tools'];
 const OPTIONS: unknown[] = [{ folders: [...FOLDERS] }];
+const AIRLOCK_SOURCE_LEAK = String.raw`/(?:^|\/)packages\/(?:core|kernel)\/src\/(?:airlock|index)(?:\.[cm]?[jt]s)?$/u`;
+const AIRLOCK_SOURCE_PATH = String.raw`(?:^|/)packages/(?:core|kernel)/src/(?:airlock|index)(?:\.[cm]?[jt]s)?$`;
+const WIRE_DECLARED_LEAK = String.raw`/(?:@better-effect\/wire\/|packages\/wire\/)/`;
+const WIRE_DECLARED_PATH = '(?:@better-effect/wire/|packages/wire/)';
 
 const accepted = (name: string, code: string, options: unknown[] = OPTIONS): ValidCase => ({
   name: `[NRP-01] ${name}`,
@@ -51,6 +53,14 @@ const valid: readonly ValidCase[] = [
     "export const a = 'https://github.com/better-effect/effect/blob/main/README.md';",
   ),
   accepted('a regular expression that names no folder', 'export const a = /^src\\/airlocks\\//u;'),
+  accepted(
+    'a regular expression with a folder name inside a longer segment',
+    String.raw`export const a = /(?:^|\/)my-packages\/x\/|scope_tools\//u;`,
+  ),
+  accepted(
+    'a regular expression with a folder name and no separator after it',
+    String.raw`export const a = /\bpackages\b|(?:docs|tools)$/u;`,
+  ),
   accepted(
     'a path builder whose first string is no folder',
     "declare const root: string;\nexport const a = path.join(root, 'src', 'x.ts');",
@@ -130,6 +140,21 @@ const invalid: readonly InvalidCase[] = [
     [['/^packages', 'packages/(?:tools/)?[^/]+/src/', 'packages']],
   ),
   reported(
+    '[regression] the airlock-source pattern of cli: a folder after a group that starts with an anchor or a separator',
+    `export const AIRLOCK_SOURCE = ${AIRLOCK_SOURCE_LEAK};`,
+    [['/(?:^|', AIRLOCK_SOURCE_PATH, 'packages']],
+  ),
+  reported(
+    '[regression] the wire-declaration pattern of no-wire-deps: a folder after an alternation bar',
+    `const WIRE_DECLARED_IN = ${WIRE_DECLARED_LEAK};`,
+    [['/(?:@better', WIRE_DECLARED_PATH, 'packages']],
+  ),
+  reported(
+    'a regular expression with the folder in a later segment',
+    String.raw`export const a = /^lib\/(?:x|y)\/docs\/guide\.md$/u;`,
+    [['/^lib', String.raw`lib/(?:x|y)/docs/guide\.md$`, 'docs']],
+  ),
+  reported(
     'path.join, posix.join and resolve whose first string is a folder',
     "declare const root: string;\nexport const a = [path.join(root, 'packages', 'x'), posix.join('tools', 'y'), resolve('docs', 'z')];",
     [
@@ -148,8 +173,8 @@ const invalid: readonly InvalidCase[] = [
   ]),
   reported(
     'a ../ prefix is skipped, so a path that climbs to the repository root is found',
-    "export const a = '../../ai-sdlc/tasks/x.md';",
-    [["'../../ai-sdlc", '../../ai-sdlc/tasks/x.md', 'ai-sdlc']],
+    "export const a = '../../handbook/tasks/x.md';",
+    [["'../../handbook", '../../handbook/tasks/x.md', 'handbook']],
   ),
   reported(
     'each literal is one report',
@@ -179,6 +204,16 @@ describe(`${NAME} beyond the case table`, () => {
     expect(repoFolderOf('see https://github.com/o/r/blob/main/README.md', FOLDERS)).toBeUndefined();
   });
 
+  it('[NRP-05] regexFolderOf names a folder at the start of any segment of a pattern, and nothing inside a longer name', () => {
+    expect(regexFolderOf('(?:^|/)packages/(?:core|kernel)/src', FOLDERS)).toBe('packages');
+    expect(regexFolderOf('(?:@better-effect/wire/|packages/wire/)', FOLDERS)).toBe('packages');
+    expect(regexFolderOf('x/(docs/|tools/)', FOLDERS)).toBe('docs');
+    expect(regexFolderOf('[^/]+/packages/x', FOLDERS)).toBe('packages');
+    expect(regexFolderOf('my-packages/x|scope_tools/|v1.docs/', FOLDERS)).toBeUndefined();
+    expect(regexFolderOf(String.raw`\bpackages\b`, FOLDERS)).toBeUndefined();
+    expect(regexFolderOf('', FOLDERS)).toBeUndefined();
+  });
+
   it('[NRP-04] the options schema takes a list of folder names and nothing else', () => {
     expect(optionsError(NAME, noRepoPathsRule, [])).toBeUndefined();
     expect(optionsError(NAME, noRepoPathsRule, OPTIONS)).toBeUndefined();
@@ -188,15 +223,5 @@ describe(`${NAME} beyond the case table`, () => {
     expect(optionsError(NAME, noRepoPathsRule, [{ roots: ['x'] }])).toMatch(
       /should NOT have additional properties/,
     );
-  });
-
-  it('[NRP-05] the row is repository-only and scopes the rule to the published sources with the top-level folders', () => {
-    const row = rowOf(NAME);
-    expect(row?.presets).toStrictEqual([]);
-    const options = [{ folders: scopeRef('top-level-folders') }];
-    expect(row?.internal).toStrictEqual([
-      { gate: 'root', level: 'error', files: PUBLISHED_SRC, options },
-      { gate: 'changed', level: 'error', files: PUBLISHED_SRC, options },
-    ]);
   });
 });

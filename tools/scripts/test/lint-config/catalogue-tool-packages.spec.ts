@@ -1,15 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
-import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
-import {
-  SCOPE_ORDER,
-  expandOptions,
-  expandScope,
-} from '../../../../packages/lint/src/catalogue/scopes.ts';
 import { findBorder, isInBorder } from '../../../../packages/lint/src/kit/airlock-border.ts';
-import type { InternalSetting, RuleRow } from '../../../../packages/lint/src/repo/rule-blocks.ts';
-import { REPO_SCOPES } from './repo-scopes.ts';
+import type { InternalSetting } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { expandOptions, expandScope } from '../../../../packages/lint/src/repo/scopes.ts';
+import { SCOPE_ORDER } from '../../lint-config/scope-names.ts';
+import { REPO_SCOPES, repoRowOf as rowOf } from './repo-scopes.ts';
 
 const SRC_GLOB = 'packages/*/src/**/*.ts';
 const TOOL_SRC_GLOB = 'packages/tools/*/src/**/*.ts';
@@ -30,9 +25,6 @@ const ROOT_GATE_ROWS: readonly string[] = [
   'node/no-unpublished-import',
   'no-duplicate-error-name',
 ];
-
-const rowOf = (id: string): RuleRow | undefined =>
-  [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
 
 const settingsOf = (id: string, gate: InternalSetting['gate']): readonly InternalSetting[] =>
   (rowOf(id)?.internal ?? []).filter((setting) => setting.gate === gate);

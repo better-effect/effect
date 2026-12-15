@@ -1,6 +1,7 @@
-import type { InternalSetting } from '../catalogue.ts';
-import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './scopes.ts';
-import type { Scope } from './scopes.ts';
+import type { CatalogueRow } from '@better-effect/lint';
+import type { InternalSetting } from '@better-effect/lint/internal';
+import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './scope-names.ts';
+import type { Scope } from './scope-names.ts';
 
 export const TEST_SHAPES_REASON =
   'test code builds floating ops, Effect-shaped data and plain failure classes on purpose';
@@ -8,12 +9,6 @@ export const TEST_PROBES_REASON = 'T-990';
 export const OLD_TAG_REASON = 'T-1139';
 export const UNREACHABLE_REASON = 'T-1525';
 export const THROW_FIXTURES_REASON = 'rule fixtures throw on purpose (#2593)';
-
-export function deepFreeze<T>(value: T): T {
-  if (typeof value !== 'object' || value === null) return value;
-  for (const child of Object.values(value)) deepFreeze(child);
-  return Object.freeze(value);
-}
 
 export function rootOff(files: Scope, reason: string): InternalSetting {
   return Object.freeze({ gate: 'root', level: 'off', files, reason });
@@ -26,6 +21,10 @@ export function testOff(reason: string): InternalSetting {
 export function changedError(options: Readonly<Record<string, unknown>>): InternalSetting {
   const fixed = Object.freeze([Object.freeze(options)]);
   return Object.freeze({ gate: 'changed', level: 'error', options: fixed });
+}
+
+export function on(files: Scope, options?: readonly unknown[]): InternalSetting {
+  return { gate: 'root', level: 'error', files, ...(options === undefined ? {} : { options }) };
 }
 
 export const CHANGED_ON: InternalSetting = Object.freeze({ gate: 'changed', level: 'error' });
@@ -61,4 +60,11 @@ export const ROOT_WARN: InternalSetting = Object.freeze({ gate: 'root', level: '
 
 export function rootOffForRepo(reason: string): InternalSetting {
   return Object.freeze({ gate: 'root', level: 'off', reason });
+}
+
+export function defaultSettings(row: CatalogueRow): readonly InternalSetting[] {
+  if (row.status !== 'built' || row.kind === 'borrowed') return [];
+  if (row.kind === 'migrate') return [CHANGED_ON, ROOT_ERROR];
+  if (!row.presets.includes('recommended')) return [CHANGED_ON];
+  return [{ gate: 'root', level: row.severity }, CHANGED_ON];
 }

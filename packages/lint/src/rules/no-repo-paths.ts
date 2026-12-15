@@ -7,12 +7,13 @@ import { messagesOf } from '../catalogue.ts';
 import {
   builtFolder,
   isModuleSource,
+  regexFolderOf,
   regexText,
   repoFolderOf,
   templateTexts,
 } from './no-repo-paths/texts.ts';
 
-export { repoFolderOf } from './no-repo-paths/texts.ts';
+export { regexFolderOf, repoFolderOf } from './no-repo-paths/texts.ts';
 
 const RULE_NAME = 'no-repo-paths';
 
@@ -44,16 +45,20 @@ function createRule(): YagniRule {
       ],
       docs: {
         description:
-          'Report a string, template or regular expression literal, or a built path, whose first segment names a top-level folder of the repository.',
+          'Report a string or template literal or a built path whose first segment names a top-level folder of the repository, and a regular expression literal that names such a folder as a path segment anywhere.',
       },
       messages: messagesOf(RULE_NAME),
     },
     defaultOptions: [DEFAULT_NO_REPO_PATHS_OPTIONS],
     createOnce: (context) => {
       let folders: readonly string[] = [];
-      const judge = (node: Node, text: string | undefined): void => {
+      const judge = (
+        node: Node,
+        text: string | undefined,
+        folderOf: (text: string, folders: readonly string[]) => string | undefined = repoFolderOf,
+      ): void => {
         if (text === undefined || folders.length === 0) return;
-        const folder = repoFolderOf(text, folders);
+        const folder = folderOf(text, folders);
         if (folder === undefined) return;
         context.report({ node, messageId: 'repoPath', data: { path: text, folder } });
       };
@@ -67,7 +72,7 @@ function createRule(): YagniRule {
         Literal(node: Node): void {
           const value = asRecord(node)['value'];
           if (typeof value === 'string' && !isModuleSource(node)) judge(node, value);
-          else judge(node, regexText(node));
+          else judge(node, regexText(node), regexFolderOf);
         },
         TemplateLiteral(node: Node): void {
           const text = templateTexts(node).find(

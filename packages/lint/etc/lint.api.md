@@ -82,10 +82,6 @@ export interface CatalogueRow {
     readonly host: readonly LintHost[];
     // (undocumented)
     readonly id: string;
-    // Warning: (ae-forgotten-export) The symbol "InternalSetting" needs to be exported by the entry point index.d.ts
-    //
-    // (undocumented)
-    readonly internal: readonly InternalSetting[];
     // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)

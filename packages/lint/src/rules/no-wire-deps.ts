@@ -10,11 +10,10 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { ERASED_WRAPPERS } from '../kit/platform-globals.ts';
+import { packageNameOf } from '../airlocks/package-name.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
-
-const WIRE_DECLARED_IN: RegExp = Object.freeze(/(?:@better-effect\/wire\/|packages\/wire\/)/);
 
 const PEELED: ReadonlySet<string> = new Set([
   'ChainExpression',
@@ -119,13 +118,17 @@ function insideWireModule(node: TsNode): boolean {
   return insideWireModule(parent);
 }
 
+function isWireFile(fileName: string): boolean {
+  return packageNameOf(fileName) === WIRE_MODULE;
+}
+
 function symbolIsWire(symbol: TsSymbol | undefined): boolean {
   if (symbol?.getName() !== 'Wiring') return false;
   const declarations = symbol.getDeclarations();
   if (declarations === undefined) return false;
   return declarations.some(
     (declaration) =>
-      WIRE_DECLARED_IN.test(declaration.getSourceFile().fileName) || insideWireModule(declaration),
+      insideWireModule(declaration) || isWireFile(declaration.getSourceFile().fileName),
   );
 }
 

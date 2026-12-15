@@ -5,23 +5,11 @@ import { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
-import { expandScope } from '../src/catalogue/scopes.ts';
-import type { Scope } from '../src/catalogue/scopes.ts';
-import { gateBlocks as scopedGateBlocks } from '../src/repo/repo-configs.ts';
-import type { InternalGate, LintHost } from '../src/repo/rule-blocks.ts';
-import { FIXTURE_SCOPES } from './support/fixture-scopes.ts';
-
-const gateBlocks = (host: LintHost, gate: InternalGate, extra: readonly never[]) =>
-  scopedGateBlocks(host, gate, extra, FIXTURE_SCOPES);
-
-const globsOf = (files: Scope | undefined): readonly string[] =>
-  expandScope(files ?? [], FIXTURE_SCOPES);
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const ROW_ID = 'naming-convention';
 const RULE_ID = '@typescript-eslint/naming-convention';
-const TYPESCRIPT_FILES = ['**/*.ts'];
 const TYPE_CHECKED_TIERS = ['recommended-type-checked', 'strict-type-checked'] as const;
 const OTHER_TIERS = ['recommended', 'strict', 'migrate-from-effect', 'adopt'] as const;
 const OXLINT_PRESET_DIR = path.join(PACKAGE_ROOT, 'presets/oxlint');
@@ -118,10 +106,6 @@ function typescriptRules(tier: string): Readonly<Record<string, RuleEntry>> {
   return entries.at(-1)?.rules ?? {};
 }
 
-function ruleNamesOf(blocks: ReturnType<typeof gateBlocks>): readonly string[] {
-  return blocks.flatMap((block) => Object.keys(block.rules));
-}
-
 describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule', () => {
   let reported: readonly string[] = [];
 
@@ -152,41 +136,6 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     expect(found?.what ?? '').toMatch(/`is`/);
     expect(found?.what ?? '').toMatch(/initialism/i);
     expect(found?.fix ?? '').toContain('toJSON');
-  });
-
-  it('[NCB-3] its internal settings hold one root error setting for the TypeScript files with the exact options, and no changed setting', () => {
-    const settings = rowOf(ROW_ID)?.internal ?? [];
-    expect(settings[0]).toMatchObject({ gate: 'root', level: 'error' });
-    expect(globsOf(settings[0]?.files)).toEqual(TYPESCRIPT_FILES);
-    expect(settings[0]?.options).toEqual(NAMING_OPTIONS);
-    expect(settings.filter((setting) => setting.gate === 'changed')).toHaveLength(0);
-  });
-
-  it('[NCB-4] the root ESLint blocks carry the rule in two blocks under its ESLint spelling, at error with the options on the TypeScript files and at off on the debt files; the changed ESLint blocks and the oxlint root blocks carry no entry for it', () => {
-    const root = gateBlocks('eslint', 'root', []);
-    const named = root.filter((block) => Object.keys(block.rules).includes(RULE_ID));
-    expect(named).toHaveLength(2);
-    const errorBlock = named.find((block) => block.rules[RULE_ID] !== 'off');
-    const offBlock = named.find((block) => block.rules[RULE_ID] === 'off');
-    const offSetting = (rowOf(ROW_ID)?.internal ?? []).find(
-      (setting) => setting.gate === 'root' && setting.level === 'off',
-    );
-    expect(errorBlock?.files).toEqual(TYPESCRIPT_FILES);
-    expect(errorBlock?.rules[RULE_ID]).toEqual(['error', ...NAMING_OPTIONS]);
-    expect(globsOf(offSetting?.files).length).toBeGreaterThan(0);
-    expect(offBlock?.files).toEqual(globsOf(offSetting?.files));
-    expect(offBlock?.rules[RULE_ID]).toBe('off');
-    expect(ruleNamesOf(root).filter((name) => name.endsWith('naming-convention'))).toHaveLength(2);
-    expect(
-      ruleNamesOf(gateBlocks('eslint', 'changed', [])).filter((name) =>
-        name.endsWith('naming-convention'),
-      ),
-    ).toStrictEqual([]);
-    expect(
-      ruleNamesOf(gateBlocks('oxlint', 'root', [])).filter((name) =>
-        name.endsWith('naming-convention'),
-      ),
-    ).toStrictEqual([]);
   });
 
   it('[NCB-5] borrowed.typed holds the rule at error with the options and a note, right before no-unsafe-type-assertion (main #1929 keeps that rule last); each type-checked tier holds it at error and the options in its TypeScript-only entry', () => {
@@ -224,15 +173,6 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     for (const text of oxlintTexts) {
       expect(text).not.toMatch(/naming-convention"\s*:/);
     }
-  });
-
-  it('[NCB-6] the row has exactly one rootOff setting, its reason names #3138, and it names the rename-debt scope', () => {
-    const offs = (rowOf(ROW_ID)?.internal ?? []).filter(
-      (setting) => setting.gate === 'root' && setting.level === 'off',
-    );
-    expect(offs).toHaveLength(1);
-    expect(offs[0]?.reason ?? '').toContain('#3138');
-    expect(offs[0]?.files).toStrictEqual(['rename-debt']);
   });
 
   it('[NCB-7] ESLint with the repo config reports exactly the boolean property without is, the property userId, the function toJson, the type JsonValue and the type urlPattern', () => {

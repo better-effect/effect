@@ -3,9 +3,8 @@ import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { CATALOGUE } from '../src/catalogue.ts';
-import { borrowed } from '../src/presets.ts';
-import { scopeRef } from '../src/catalogue/scopes.ts';
-import type { Scope } from '../src/catalogue/scopes.ts';
+import { scopeRef } from '../src/repo/scopes.ts';
+import type { Scope } from '../src/repo/scopes.ts';
 import { buildHostBlocks as buildScopedBlocks } from '../src/repo/rule-blocks.ts';
 import type {
   HostBlock,
@@ -14,7 +13,7 @@ import type {
   LintHost,
   RuleRow,
 } from '../src/repo/rule-blocks.ts';
-import { FIXTURE_SCOPES } from './support/fixture-scopes.ts';
+import { FIXTURE_LAYOUT, FIXTURE_SCOPES } from './support/fixture-scopes.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const HOSTS: readonly LintHost[] = ['eslint', 'oxlint'];
@@ -45,7 +44,7 @@ const buildHostBlocks = (
   rows: readonly RuleRow[],
   borrowedRows: readonly RuleRow[],
   gate: InternalGate,
-): readonly HostBlock[] => buildScopedBlocks(host, rows, borrowedRows, gate, FIXTURE_SCOPES);
+): readonly HostBlock[] => buildScopedBlocks(host, rows, borrowedRows, gate, FIXTURE_LAYOUT);
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -109,25 +108,6 @@ const eslintSeverityAt = async (
 };
 
 const readRequires = (candidate: object): unknown => Reflect.get(candidate, 'requires');
-
-const listOf = (value: unknown): readonly unknown[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const list: readonly unknown[] = value;
-  return list;
-};
-
-const rootOptionsOf = (id: string): unknown => {
-  const found = CATALOGUE.find((candidate) => candidate.id === id);
-  const first = listOf(found === undefined ? undefined : Reflect.get(found, 'internal')).find(
-    (entry) => isRecord(entry) && entry['gate'] === 'root',
-  );
-  return isRecord(first) ? first['options'] : undefined;
-};
-
-const recommendedOptionsOf = (id: string): unknown =>
-  borrowed.recommended.find((candidate) => candidate.id === id)?.options;
 
 describe('[repo-config][DL-219] the repository lint config is generated from the rows', () => {
   it('[RC-01] a row limited to ESLint appears in the ESLint blocks only', () => {
@@ -303,19 +283,6 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     }
   });
 
-  it('[RC-18] the options of the root settings of no-empty and consistent-type-imports equal the ones of borrowed.recommended', () => {
-    const noEmpty = rootOptionsOf('no-empty');
-    expect(noEmpty).toStrictEqual([{ allowEmptyCatch: false }]);
-    expect(noEmpty).toStrictEqual(recommendedOptionsOf('no-empty'));
-    const typeImports = rootOptionsOf('consistent-type-imports');
-    expect(typeImports).toStrictEqual([
-      { prefer: 'type-imports', fixStyle: 'separate-type-imports' },
-    ]);
-    expect(typeImports).toStrictEqual(
-      recommendedOptionsOf('@typescript-eslint/consistent-type-imports'),
-    );
-  });
-
   it('[RC-20] a row names its files by scope and the scope map of the repository gives the globs', () => {
     const rows = [row('no-eval', [setting({ files: ['src', 'tool-package-src'] })])];
     const [block] = buildHostBlocks('eslint', [], rows, 'root');
@@ -324,7 +291,10 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
       ...FIXTURE_SCOPES['tool-package-src'],
     ]);
     const other = { ...FIXTURE_SCOPES, src: ['lib/**/*.ts'] };
-    const [moved] = buildScopedBlocks('eslint', [], rows, 'root', other);
+    const [moved] = buildScopedBlocks('eslint', [], rows, 'root', {
+      ...FIXTURE_LAYOUT,
+      scopes: other,
+    });
     expect(moved?.files).toStrictEqual(['lib/**/*.ts', ...FIXTURE_SCOPES['tool-package-src']]);
   });
 
@@ -332,7 +302,10 @@ describe('[repo-config][DL-219] the repository lint config is generated from the
     const options = [{ allowDirs: scopeRef('kernel-folder'), anywhere: true }];
     const rows = [row('airlock-at-edges', [setting({ options })])];
     const other = { ...FIXTURE_SCOPES, 'kernel-folder': ['lib/kernel'] };
-    const [block] = buildScopedBlocks('eslint', rows, [], 'root', other);
+    const [block] = buildScopedBlocks('eslint', rows, [], 'root', {
+      ...FIXTURE_LAYOUT,
+      scopes: other,
+    });
     expect(block?.rules[`${PLUGIN_PREFIX}/airlock-at-edges`]).toStrictEqual([
       'error',
       { allowDirs: ['lib/kernel'], anywhere: true },

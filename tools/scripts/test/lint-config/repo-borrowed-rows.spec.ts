@@ -1,14 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
-import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
-import {
-  SCOPE_NAMES,
-  expandOptions,
-  expandScope,
-} from '../../../../packages/lint/src/catalogue/scopes.ts';
 import type { InternalSetting, RuleRow } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { expandOptions, expandScope } from '../../../../packages/lint/src/repo/scopes.ts';
+import { SCOPE_NAMES } from '../../lint-config/scope-names.ts';
 import { effectiveRules } from '../../../../packages/lint/test/support/effective-rules.ts';
-import { REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
+import { REPO_ROWS, REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
 const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
@@ -95,7 +90,7 @@ interface ResolvedRow extends Omit<RuleRow, 'internal'> {
   readonly internal: readonly ResolvedSetting[];
 }
 
-const ROWS: readonly RuleRow[] = [...BORROWED_ROWS, ...CATALOGUE];
+const ROWS: readonly RuleRow[] = REPO_ROWS;
 
 function resolved({ files, options, ...rest }: InternalSetting): ResolvedSetting {
   return {
@@ -116,7 +111,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
   it('[BR-0] every row names its files by scope, and the repository lint config gives the globs', () => {
     const named = ROWS.flatMap((row) => row.internal.flatMap((setting) => setting.files ?? []));
     expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((name) => !SCOPE_NAMES.includes(name))).toStrictEqual([]);
+    expect(named.filter((name) => !SCOPE_NAMES.some((known) => known === name))).toStrictEqual([]);
     expect(named.filter((name) => name.includes('/'))).toStrictEqual([]);
     for (const name of SCOPE_NAMES) expect(REPO_SCOPES[name], name).toBeDefined();
   });

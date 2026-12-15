@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
 import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
+import { BORROWED_ROWS } from '../../lint-config/borrowed.ts';
+import { settingsOf } from '../../lint-config/rule-settings.ts';
 import { borrowedRuleId } from '../../../../packages/lint/src/repo/host-ids.ts';
 import {
   REPO_SCOPES,
@@ -59,7 +60,10 @@ const RENAMED_ESLINT_IDS = new Set([
   'no-misused-promises',
 ]);
 
-const entries = [...CATALOGUE, ...BORROWED_ROWS];
+const entries = [
+  ...CATALOGUE.map((row) => ({ ...row, internal: settingsOf(row) })),
+  ...BORROWED_ROWS,
+];
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
