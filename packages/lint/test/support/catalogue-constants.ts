@@ -196,6 +196,7 @@ export const DOC_ROWS: Readonly<Record<string, string>> = {
   'no-mixed-breakers': 'lint-and-tooling-plan §3.2d #62',
   'no-mixed-rate-limiters': 'lint-and-tooling-plan §3.2d #63',
   'no-hand-rolled-cache': 'D1 DL-34',
+  'no-io-outside-op': 'D1 DL-484 and #3123',
 };
 
 export function textsOf(id: string): readonly string[] {
@@ -219,6 +220,7 @@ export const REPO_ONLY_IDS: readonly string[] = [
   'airlock-at-edges',
   'no-magic-option-values',
   'no-weakmap-side-table',
+  'no-io-outside-op',
 ];
 
 export type MessageTable = Readonly<

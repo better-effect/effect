@@ -58,6 +58,7 @@ const GROUP_D_ISSUES: Readonly<Record<string, string>> = Object.freeze({
   'kernel-boundary': '#3126',
   'no-comments': '#3127',
   'suggest-extract': '#3128',
+  'no-io-outside-op': '#3130',
 });
 const GROUP_D: readonly string[] = Object.freeze(Object.keys(GROUP_D_ISSUES));
 
@@ -237,6 +238,10 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     });
     expect(changedSettingsOf('no-comments')).toContainEqual({ gate: 'changed', level: 'error' });
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
+      gate: 'changed',
+      level: 'error',
+    });
+    expect(changedSettingsOf('no-io-outside-op')).toContainEqual({
       gate: 'changed',
       level: 'error',
     });
