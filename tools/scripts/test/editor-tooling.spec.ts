@@ -392,5 +392,8 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     );
     expect(row).toMatchObject({ disposition: 'not needed', followUp: '#2342' });
     expect(row?.reason).toMatch(/^(?:(?!\. ).)+[^.]$/u);
+    expect(row?.reason).toBe(
+      'the source text and compiler errors already give the `wire` graph, so a command would print a second copy',
+    );
   });
 });
