@@ -43,7 +43,7 @@ An observer may do these operations:
 - Write the state of the tracker that its steps name: labels, markers, comments, new issues, and the close of an issue or a PR.
 - Update a branch that is behind with a merge of main. The merge holds no hand edit.
 - The sweep may post a review grant within the limits of the reviewer fallback file.
-- The watch and the sweep may restart a stuck slot within the limits of their steps.
+- The watch and the sweep may stop a stuck run within the limits of their steps. No observer starts, wakes or messages a session: `ai-sdlc/common-knowledge/staffing/observer-reports.md`.
 - An observer never writes an artifact, never posts a ready marker or a verdict, and never pushes a hand edit.
 
 No role does these operations. A person does them:

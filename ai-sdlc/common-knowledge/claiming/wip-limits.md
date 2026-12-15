@@ -15,7 +15,7 @@
 - A line of new work is held while its guarded stages are full: their count is equal to the limit or above it.
 - A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
 - A limit never holds a hand-off or a review. An author posts the ready marker and moves the label, also when the next stage is full. A reviewer reviews as usual.
-- The pick tool keeps its own copy of the two values. A change of the limits file reaches the check below, not the sort of the tool, until a Track 2 change makes the tool read the file.
+- The pick tool keeps its own copy of the two values. A change of the limits file reaches the check below, not the sort of the tool, until a later change makes the tool read the file.
 - A held line is a soft hold. It sorts after the lines that are not held, as the pick order says. It can still be taken when nothing else is free.
 
 ## What counts
@@ -58,6 +58,6 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 
 </setup>

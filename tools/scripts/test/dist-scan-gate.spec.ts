@@ -131,7 +131,9 @@ describe('dist scan gate wiring', () => {
   it('[DG-13] pnpm check and the local preflight run the target (valid)', () => {
     const scripts = recordOf(jsonOf('package.json')['scripts'], 'scripts');
     expect(targetList(CHECK_TARGETS, String(scripts['check']), ',')).toContain(TARGET);
-    expect(targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/setup/build.md'), ',')).toContain(TARGET);
+    expect(
+      targetList(PREFLIGHT_TARGETS, textOf('ai-sdlc/repository/setup/build.md'), ','),
+    ).toContain(TARGET);
   });
 
   it(

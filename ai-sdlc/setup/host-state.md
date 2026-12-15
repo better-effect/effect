@@ -13,7 +13,7 @@
 - `read-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && if test -d "$D/breaker/<scope>"; then echo "open $(cat "$D/breaker/<scope>/until" 2>/dev/null)"; else echo closed; fi` It prints `closed`, or `open` and the end of the cooldown. `open` with no time: the end is not written yet.
 - `take-probe`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && mkdir "$D/breaker/<scope>/probe"` Exit 0: this run probes. Any other exit: another run probes.
 - `probe-tracker-rest`: `gh api repos/$R --jq .id`
-- `probe-tracker-graphql`: `gh api graphql -f query='query{repository(owner:"better-effect",name:"effect"){id}}' --jq .data.repository.id`
+- `probe-tracker-graphql`: `gh api graphql -f query='query{repository(owner:"<owner>",name:"<repo>"){id}}' --jq .data.repository.id`
 - `probe-remote`: `git ls-remote origin HEAD`
 - `close-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -rf "$D/breaker/<scope>"`
 - `reopen-breaker`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && printf '%s\n' "<UTC end of cooldown>" > "$D/breaker/<scope>/until" && rmdir "$D/breaker/<scope>/probe"`

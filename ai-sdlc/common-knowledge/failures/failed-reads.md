@@ -29,7 +29,7 @@
 
 - The dependency read of issue 42 succeeds and prints nothing. The list is empty. No open issue blocks 42.
 - The dependency read of issue 42 prints page 1, then fails on page 2 with a 502. The read failed. The blocker list is unknown. Issue 42 is not pickable in this run, and the run takes the next line.
-- Before a push, the claim ref of the run exists, and the read of the newest claim marker fails with a timeout. Ownership is unknown. No push occurs. The run waits for the breaker. Its next read succeeds and shows a claim of worker-7 that took the expired lease. The outcome is `ownership-lost`. The run never pushes its commits.
+- Before a push, the claim ref of the run exists, and the read of the newest claim marker fails with a timeout. Ownership is unknown. No push occurs. The run waits for the breaker. The outcome is `ownership-lost`. The run never pushes its commits.
 
 <setup>
 

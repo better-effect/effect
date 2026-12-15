@@ -224,6 +224,16 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
   },
+  'no-io-outside-op': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A function that does I/O is an op, started by `run` (DL-484)',
+  },
 };
 
 export const CK05_IDS: readonly string[] = [

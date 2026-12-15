@@ -4,7 +4,7 @@
 
 - A slot is one worker of the team. Its agent id is the id in its brief. A slot lives as long as its scheduled task.
 - A run is one execution of a slot. It starts when the scheduled task fires or the prompt arrives, and it ends at its outcome. Two runs of one slot are two runs, also when they share the agent id, the thread or the session.
-- Each run makes its own run id at its start: `<agent id>@<UTC start time as YYYYMMDDTHHMMSSZ>`, for example `worker-10@20261214T104201Z`. Write it in a file in the scratchpad directory of your session. A run never takes the run id of another run, also not from the history of a kept session. A summary of the context, made when the conversation grows long, is no new start: the run goes on with the run id in the scratchpad file. When that file is lost, take the start time that the summary names, and name that choice in the trace note (#1538).
+- Each run makes its own run id at its start: `<agent id>@<UTC start time as YYYYMMDDTHHMMSSZ>`, for example `<agent id>@20260101T090000Z`. Write it in a file in the scratchpad directory of your session. A run never takes the run id of another run, also not from the history of a kept session. A summary of the context, made when the conversation grows long, is no new start: the run goes on with the run id in the scratchpad file. When that file is lost, take the start time that the summary names, and name that choice in the trace note.
 - The run id goes into each `claim`, `released` and `trace` marker of the run, as the field `run=`.
 - The claim belongs to the run, not to the slot. Your run holds a claim only when the newest `claim` or `released` marker of the item is a `claim` marker with your run id. Skip a stray `released` marker, as `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md` says.
 - A beat edits only the claim comment with your run id. Never beat, release or finish a claim with another run id, also when it has your agent id.
@@ -63,6 +63,6 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 
 - `ai-sdlc/setup/vcs.md`
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/setup/telemetry.md`
+- `ai-sdlc/repository/setup/telemetry.md`
 
 </setup>

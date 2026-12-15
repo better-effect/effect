@@ -3,7 +3,7 @@
 <when>
 
 - The change needs a file that the plan does not list. A frozen test that contradicts an approved criterion is such a file.
-- A frozen test fails only because the plan's own change adds or changes an output that the test pins, and the plan lists that test file in neither the RED files nor the GREEN files. That is a plan gap, not a dispute: the test agrees with main, and the plan missed the file (`[CN-15]` of #1824, 14 Dec).
+- A frozen test fails only because the plan's own change adds or changes an output that the test pins, and the plan lists that test file in neither the RED files nor the GREEN files. That is a plan gap, not a dispute: the test agrees with main, and the plan missed the file (`[CN-15]`).
 - The move-only split and the generator output do not cover it.
 - A one-line addition under a written convention does not cover it.
 
@@ -32,7 +32,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/scope/green-scope.md`
+- `ai-sdlc/repository/knowledge/scope.md`
 - `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
