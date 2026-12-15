@@ -1,5 +1,6 @@
+import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+import type { SessionTelemetry, SlowTool } from '../../../packages/tools/otel-report/src/index.ts';
 import {
   aliveByLink,
   aliveOf,
@@ -113,6 +114,33 @@ function link(more: Partial<SessionLink> = {}): SessionLink {
 }
 
 const codex = session({ key: { harness: 'codex', sessionID: 'c1' }, slot: undefined });
+
+function loopOfFive(call: SlowTool): ReturnType<typeof loopOf> {
+  const slow = session().slow;
+  return loopOf(
+    session({ slow: { ...slow, slowestTools: [call, call, call, call, call] } }),
+    LIMITS,
+  );
+}
+
+const WAITS_ON_PURPOSE: readonly (readonly [string, SlowTool])[] = [
+  ['a wait tool', { name: 'wait', duration: 60_000, detail: '{"seconds":60}' }],
+  ['a wait command', { name: 'Bash', duration: 60_000, detail: '{"command":"wait 4242"}' }],
+  [
+    'a sleep command under the key bash_command',
+    { name: 'exec', duration: 300_000, detail: '{"bash_command":"sleep 300"}' },
+  ],
+];
+
+const LOOKS_LIKE_A_WAIT: readonly (readonly [string, SlowTool])[] = [
+  ['a tool named foo_sleep', { name: 'foo_sleep', duration: 9000, detail: '{"seconds":3}' }],
+  ['a tool named Sleep', { name: 'Sleep', duration: 9000, detail: '{"seconds":3}' }],
+  ['the command SLEEP 3', { name: 'Bash', duration: 9000, detail: '{"command":"SLEEP 3"}' }],
+  [
+    'a command that names sleep after its first word',
+    { name: 'Bash', duration: 9000, detail: '{"command":"echo sleep 3"}' },
+  ],
+];
 
 describe('worker-report, the T3 data and the remaining verdicts', () => {
   it('[WRT-01] groups the T3 rows by slot, newest run first, with the fields of the thread', () => {
@@ -400,6 +428,28 @@ describe('worker-report, the T3 data and the remaining verdicts', () => {
       tool: 'Bash',
       repeats: 5,
     });
+  });
+
+  it.each(WAITS_ON_PURPOSE)('[WRV-06] five slow calls of %s are not a loop', (_label, call) => {
+    expect(loopOfFive(call)).toBeUndefined();
+  });
+
+  it.each(LOOKS_LIKE_A_WAIT)(
+    '[WRV-06] [regression] five slow calls of %s are a loop: only an exact lower-case wait is skipped',
+    (_label, call) => {
+      expect(loopOfFive(call)).toEqual({ kind: 'looping', tool: call.name, repeats: 5 });
+    },
+  );
+
+  it('[WRV-06] [regression] a tool name that cannot be read makes loopOf throw (exceptional)', () => {
+    const unreadable: SlowTool = {
+      get name(): string {
+        return panic(new Error('name cannot be read'));
+      },
+      duration: 9000,
+      detail: '{"command":"sleep 3"}',
+    };
+    expect(() => loopOfFive(unreadable)).toThrow('name cannot be read');
   });
 
   it('[WRV-03] tracked changes or local commits in the main clone give wrong-place', () => {
