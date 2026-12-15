@@ -66,3 +66,9 @@
 - `view-package`: `npm view <package>`
 
 </actions>
+
+<setup>
+
+- `ai-sdlc/setup/vcs.md`
+
+</setup>

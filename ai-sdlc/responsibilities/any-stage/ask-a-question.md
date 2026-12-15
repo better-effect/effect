@@ -10,7 +10,7 @@
 <do>
 
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
-- Otherwise post the question in the question format, with ranked options.
+- Otherwise post the question in the question format, with ranked options. Post it as a comment on the issue that the question blocks, with <action>tracker:post-comment</action>. The comment starts with the line of the <fact>tracker.markers:question</fact> marker, then an empty line, then the title of the question format.
 - Mark the issue as waiting on a person.
 - Push your work in progress.
 
@@ -29,6 +29,12 @@
 - Go back to your task.
 
 </then>
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>
 
 <knowledge>
 

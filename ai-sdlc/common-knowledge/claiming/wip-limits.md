@@ -21,7 +21,7 @@
 
 ## What counts
 
-- Count the open issues with the stage label of each counted stage: <action>tracker:list-issues-in-state</action>.
+- Count the open issues with the stage label of each counted stage: <action>tracker:count-issues-in-state</action>, once for each stage. Add the numbers. The action leaves out the issues of the next line, and its count is exact also above 100.
 - Do not count an issue with the label <fact>tracker.labels:waiting-on-a-person</fact>, <fact>tracker.labels:epic</fact>, <fact>tracker.labels:kind-tracking</fact> or <fact>tracker.labels:kind-process-polish</fact>.
 
 ## The check before a held line

@@ -14,6 +14,7 @@
 - `list-open-prs`: `gh pr list -R $R --state open --limit 100 --json number,title,headRefName,isDraft,mergeable,mergeStateStatus,reviewDecision,headRefOid,updatedAt,labels`
 - `list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
 - `list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
+- `count-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 1000 --json labels --jq '[.[] | select([.labels[].name] | any(. == "wait:owner" or . == "epic" or . == "kind:tracking" or . == "kind:process-polish") | not)] | length'` It prints one number: the open issues with the label `stage:<state>`, less the issues that a WIP limit does not count. It reads up to 1000 issues, so a count above 100 is exact. Run it once for each counted stage and add the numbers.
 - `read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments` It returns all comments. A REST call to `issues/<n>/comments` without `--paginate` returns only the first 30.
 - `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
