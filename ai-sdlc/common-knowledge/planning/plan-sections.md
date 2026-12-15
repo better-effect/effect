@@ -17,6 +17,8 @@
 - A system change: the gate that its tests break.
 - Name a process rule by its file under `ai-sdlc/`. An id of an older form of the process leads nowhere.
 - A finished plan has no template placeholder left.
+- The body stays under <fact>limits:issue-body</fact>. When the plan grows past it, shorten the prose and write a repeated command or case title once. Never drop a criterion or a file block.
+- Which files RED may change, and what RED may write in them: the RED scope rule in `ai-sdlc/repository/knowledge/scope.md`.
 
 <setup>
 
