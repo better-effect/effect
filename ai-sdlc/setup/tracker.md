@@ -16,6 +16,7 @@
 - `list-merge-queue`: `gh pr list -R $R --state open --search 'is:merge-queue' --limit 20 --json number,title`
 - `list-issues-in-state`: `gh issue list -R $R --state open --label "stage:<state>" --limit 500 --json number,title,labels,createdAt,assignees`
 - `read-issue`: `gh issue view <n> -R $R --json number,title,body,labels,state,comments` It returns all comments. A REST call to `issues/<n>/comments` without `--paginate` returns only the first 30.
+- `read-body-history`: `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:100){nodes{editedAt diff}}}}}' -f o=better-effect -f r=effect -F n=<n> --jq '.data.repository.issue.userContentEdits.nodes | sort_by(.editedAt) | .[] | "\(.editedAt)\n\(.diff)\n---"'` It prints each saved text of the body of issue <n>, the oldest first. The first entry is the body at creation; each later entry is the full body after one edit. An issue body with no edit prints nothing: its body is still the first text. A plan run on #2895 did not find the first text of a criterion (15 Dec).
 - `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
