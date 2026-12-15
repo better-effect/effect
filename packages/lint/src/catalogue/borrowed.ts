@@ -60,10 +60,6 @@ const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
 const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
 const PARAM_NAMES_REASON = 'temporary until #2756';
-const PREFER_FOR_OF_DEBT: readonly string[] = Object.freeze([
-  'packages/lint/src/rules/no-weakmap-side-table.ts',
-]);
-const PREFER_FOR_OF_REASON = 'temporary until #2748';
 const PROBE_FILES: readonly string[] = Object.freeze([
   'packages/tools/global-changes/src/global-changes-probe.ts',
 ]);
@@ -278,11 +274,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: '@typescript-eslint/prefer-for-of',
       host: ESLINT,
-      internal: [
-        on(TS),
-        rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON),
-        rootOff(PROBE_FILES, PROBE_REASON),
-      ],
+      internal: [on(TS), rootOff(PROBE_FILES, PROBE_REASON)],
     },
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),
