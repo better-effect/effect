@@ -21,12 +21,12 @@ function lineStarting(file: string, start: string): string {
   return found;
 }
 
-const GATES_FILE = 'ai-sdlc/setup/build.md';
+const GATES_FILE = 'ai-sdlc/repository/setup/build.md';
 const CHECK_OWNER = 'test-frozen-gates';
 const CHECK_FILTER = 'scripts/test/check-no-stubs';
 const WATCHED_FILES: readonly string[] = [
   'packages/core/src/index.ts',
-  'ai-sdlc/setup/build.md',
+  'ai-sdlc/repository/setup/build.md',
   'pnpm-lock.yaml',
   '.changeset/example.md',
   'tsconfig.base.json',

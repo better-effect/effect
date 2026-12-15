@@ -7,6 +7,8 @@ import {
   cyclesOf,
   EXIT_PASS,
   EXIT_USAGE,
+  extensionPoints,
+  extensionSteps,
   readProcessDocs,
   responsibilityProblems,
   run,
@@ -21,20 +23,44 @@ const TASK = 'ai-sdlc/tasks/run.md';
 const WORK = 'ai-sdlc/responsibilities/work/do.md';
 const FACT = 'ai-sdlc/common-knowledge/fact.md';
 const TRACKER = 'ai-sdlc/setup/tracker.md';
-const RULES = 'ai-sdlc/repository/knowledge/rules.md';
+const RULES = 'ai-sdlc/repository/knowledge/checks.md';
+const OWN_STEP = 'ai-sdlc/repository/responsibilities/green/convert.md';
+const GREEN_STEPS = 'ai-sdlc/repository/steps/green.md';
+const PLAN_STEPS = 'ai-sdlc/repository/steps/plan.md';
 const CONFIG = 'ai-sdlc/repository/config/models.md';
 const BUILD = 'ai-sdlc/repository/setup/build.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
+const WORK_TEXT = `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`;
+const ROUTE_TEXT = `# Route\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
+const stepsFile = (steps: readonly string[]): string =>
+  `# Task: do the steps of this repository\n\n<steps>\n\n${steps.map((step, index) => `${String(index + 1)}. \`${step}\``).join('\n')}\n\n</steps>\n`;
+const EXTENSIONS: Readonly<Record<string, string>> = Object.fromEntries(
+  extensionPoints().map((file) => {
+    const next = extensionSteps().get(file);
+    if (extensionSteps().has(file)) return [file, stepsFile(next === undefined ? [] : [next])];
+    return [file, '# Extension point\n'];
+  }),
+);
+const CONTINUATIONS: Readonly<Record<string, string>> = Object.fromEntries(
+  [...extensionSteps().values()]
+    .filter((next) => next !== undefined)
+    .map((next) => [next, next.includes('/routes/') ? ROUTE_TEXT : WORK_TEXT]),
+);
 const SAMPLE: Readonly<Record<string, string>> = {
+  ...EXTENSIONS,
+  ...CONTINUATIONS,
   [AGENTS]: `# AGENTS.md\n\n${SWITCH}`,
-  [TASK]: `# Task: run\n\n<steps>\n\n1. \`${WORK}\`\n\n</steps>\n`,
-  [WORK]: `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`,
+  [TASK]: stepsFile([WORK, ...extensionSteps().keys()]).replace(
+    '# Task: do the steps of this repository',
+    '# Task: run',
+  ),
+  [WORK]: WORK_TEXT,
   [FACT]: `# Fact\n\n- \`queue\`: Queue the PR: <action>tracker:queue-pr</action>.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
 
 const withKnowledge = (file: string): string =>
-  (SAMPLE[WORK] ?? '').replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
+  WORK_TEXT.replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
 
 function problemsOf(checks: readonly Check[]): Readonly<Record<string, readonly string[]>> {
   return Object.fromEntries(
@@ -303,8 +329,8 @@ describe('[process-doc] the process documents', () => {
         [RULES]: '# Rules\n\n- Read `ai-sdlc/repository/knowledge/gone.md`.\n',
       })['links'],
     ).toStrictEqual([`${RULES} names ai-sdlc/repository/knowledge/gone.md`]);
-    expect(failuresWith({ [RULES]: '# Rules\n' })).toStrictEqual({
-      'dead-files': [`${RULES} is dead`],
+    expect(failuresWith({ 'ai-sdlc/repository/config/alone.md': '# Alone\n' })).toStrictEqual({
+      'dead-files': ['ai-sdlc/repository/config/alone.md is dead'],
     });
   });
 
@@ -334,7 +360,7 @@ describe('[process-doc] the process documents', () => {
     const rules = `# Rules\n\n- \`row\`: one row.\n\n- See \`${CONFIG}\`.\n`;
     const config = '# Config\n\n- `plan`: a model.\n';
     expect(
-      failuresWith({ [WORK]: work('rules:row'), [RULES]: rules, [CONFIG]: config }),
+      failuresWith({ [WORK]: work('checks:row'), [RULES]: rules, [CONFIG]: config }),
     ).toStrictEqual({});
     expect(
       failuresWith({ [WORK]: work('models:plan'), [RULES]: rules, [CONFIG]: config }),
@@ -386,5 +412,52 @@ describe('[process-doc] the process documents', () => {
     expect(
       failuresWith({ [WORK]: work, [CONFIG]: '# Config\n\n- See #3058.\n' })['repository-values'],
     ).toStrictEqual([`${CONFIG}:3 holds #3058`]);
+  });
+
+  it('[PD-31] the core names the repository level only at an extension point, and each one exists', () => {
+    const other = 'ai-sdlc/repository/knowledge/other.md';
+    expect(
+      failuresWith({ [WORK]: withKnowledge(other), [other]: '# Other\n' })['extension-points'],
+    ).toStrictEqual([`${WORK} names ${other}, which is no extension point`]);
+    expect(
+      failuresWith({ [WORK]: withKnowledge(OWN_STEP), [OWN_STEP]: WORK_TEXT })['extension-points'],
+    ).toStrictEqual([`${WORK} names ${OWN_STEP}, which is no extension point`]);
+    const without = new Map(sampleWith({}));
+    without.delete(RULES);
+    expect(problemsOf(checkProcessDocs(without))['extension-points']).toStrictEqual([
+      `${RULES} is missing: every repository provides it`,
+    ]);
+  });
+
+  it('[PD-32] a steps file of the repository is a task, its own steps are responsibilities, and a steps file in a chain ends with the core step', () => {
+    expect(
+      failuresWith({ [GREEN_STEPS]: stepsFile([OWN_STEP]), [OWN_STEP]: WORK_TEXT }),
+    ).toStrictEqual({});
+    expect(
+      failuresWith({
+        [GREEN_STEPS]: stepsFile([OWN_STEP]),
+        [OWN_STEP]: '# Convert\n\n- Convert.\n',
+      })['responsibilities']?.[0],
+    ).toContain(OWN_STEP);
+    expect(failuresWith({ [GREEN_STEPS]: '# Steps\n\n- one\n' })['tasks']).toStrictEqual([
+      `${GREEN_STEPS}: no steps tags`,
+    ]);
+    expect(
+      failuresWith({ [PLAN_STEPS]: stepsFile([OWN_STEP]), [OWN_STEP]: WORK_TEXT })[
+        'extension-points'
+      ],
+    ).toStrictEqual([`${PLAN_STEPS} does not end with ${extensionSteps().get(PLAN_STEPS) ?? ''}`]);
+  });
+
+  it('[PD-33] the core and the setup level do not hold the name of the owner of the repository', () => {
+    const name = 'ai-sdlc/repository/config/repository.md';
+    const config = '# Repository\n\n- `R`: `acme/app`.\n';
+    expect(failuresWith({ [name]: config })).toStrictEqual({});
+    expect(
+      failuresWith({
+        [name]: config,
+        [TRACKER]: (SAMPLE[TRACKER] ?? '').replace('gh pr merge', 'gh pr merge -R acme/app'),
+      })['repository-values'],
+    ).toStrictEqual([`${TRACKER}:5 holds acme`]);
   });
 });
