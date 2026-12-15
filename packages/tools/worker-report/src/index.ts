@@ -61,3 +61,4 @@ export {
   workerReport,
 } from './worker-report.ts';
 export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';
+export { workerServerRow } from './server-row.ts';
