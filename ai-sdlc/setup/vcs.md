@@ -23,6 +23,9 @@
 - `add-worktree`: `git worktree add .worktrees/<name> <branch>`
 - `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
 - `add-worktree-detached`: `git worktree add --detach .worktrees/<name> origin/<branch>`
+- `find-removed-file`: `git log origin/main -M --diff-filter=DR --format=%h --name-status -- ai-sdlc | awk -v p="<path>" '/^[0-9a-f]+$/{c=$0} $2==p{print c; print; exit}'` The search covers the whole folder: a search on <path> alone shows a rename as `D`. It prints the commit of main that removed or renamed the file at <path>, then one line: `R<score>` with the old and the new path, or `D` with the old path. No output: main never had the file at that path.
+- `show-old-file`: `git show <commit>^:<path>` It prints the file at <path> as it was just before <commit>. The commit comes from <action>vcs:find-removed-file</action>.
+- `find-text-on-main`: `git grep -F -l "<text>" origin/main -- ai-sdlc` It prints each process file on main that holds <text>, as `origin/main:<path>`. Give a short sentence with no question id and no issue number: those were removed when the files moved.
 - `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`
 - `revert-green-source`: `git rev-list --no-merges <first GREEN commit>~1..HEAD --not origin/main | git revert --no-commit --stdin; git checkout HEAD -- ':(glob)**/test/**'` Run it in a detached scratch worktree on the head of the branch. It takes out only the changes of the branch's own commits, so the merges of main stay in the tree, and it keeps the spec files of the head. It commits nothing. A conflict can stay in a generated file: copy that file from main (`take-files-from`). A diff from the first GREEN commit to the head also reverses the merges of main.
 - `take-files-from`: `git checkout <commit> -- <paths>` Run it in the worktree. It copies the files of that commit into the worktree and the index.

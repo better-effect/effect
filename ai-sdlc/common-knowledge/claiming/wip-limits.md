@@ -31,7 +31,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 1. Read the limit that guards the line. When it is invalid, the line is held: see the section on valid limits.
 2. Count the guarded stages. When the count is below the limit, the line is not held. Claim it as usual.
 3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run <action>pick:next</action> once more, with the flag `--no-cache`.
-4. When that list has a free line that is not held, take it in place of the held line.
+4. When that list has a free line that is not held, take it in place of the held line. A line that a check before the claim skips is not free, for example a review that you may not work (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`).
 5. When it has none, claim the held line as usual. The hold is soft: a held line is better than no work.
 
 - Run the check once for each line. Do not wait for a free place.
