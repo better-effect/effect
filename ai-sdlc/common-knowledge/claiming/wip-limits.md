@@ -58,6 +58,6 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 
 </setup>

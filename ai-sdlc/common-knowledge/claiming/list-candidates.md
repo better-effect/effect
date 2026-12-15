@@ -23,7 +23,7 @@
 
 <setup>
 
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 - `ai-sdlc/setup/tracker.md`
 - `ai-sdlc/setup/vcs.md`
 

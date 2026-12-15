@@ -86,7 +86,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 
 - `ai-sdlc/repository/config/models.md`
 - `ai-sdlc/setup/sessions.md`
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 - `ai-sdlc/setup/tracker.md`
 
 </setup>

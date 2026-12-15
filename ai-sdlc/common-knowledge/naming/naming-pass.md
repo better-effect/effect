@@ -7,6 +7,6 @@
 
 <setup>
 
-- `ai-sdlc/setup/naming-pass.md`
+- `ai-sdlc/repository/setup/naming-pass.md`
 
 </setup>

@@ -48,6 +48,6 @@ Compare the other lines key by key, in this order. The first key in which they d
 
 <setup>
 
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 
 </setup>

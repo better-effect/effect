@@ -8,6 +8,10 @@ export const KNOWLEDGE = `${PROCESS_FOLDER}/common-knowledge`;
 export const SCHEMAS = `${KNOWLEDGE}/schemas`;
 export const SETUP = `${PROCESS_FOLDER}/setup`;
 export const INBOX = `${PROCESS_FOLDER}/inbox`;
+export const REPOSITORY = `${PROCESS_FOLDER}/repository`;
+export const REPOSITORY_KNOWLEDGE = `${REPOSITORY}/knowledge`;
+export const REPOSITORY_CONFIG = `${REPOSITORY}/config`;
+export const REPOSITORY_SETUP = `${REPOSITORY}/setup`;
 export const README = 'README.md';
 export const MAX_LINES = 400;
 export const SECTION_ORDER: readonly string[] = Object.freeze([
@@ -122,6 +126,7 @@ export const liveFiles = (docs: ProcessDocs): readonly string[] => [
   ...flowFiles(docs),
   ...under(docs, KNOWLEDGE),
   ...under(docs, SETUP),
+  ...under(docs, REPOSITORY),
 ];
 
 export function switchProblems(file: string, text: string): readonly string[] {
@@ -313,14 +318,68 @@ function looseFiles(docs: ProcessDocs): readonly string[] {
     .map((file) => `${file} is not in a folder`);
 }
 
-function definedActions(docs: ProcessDocs): ReadonlySet<string> {
-  return new Set(
-    under(docs, SETUP).flatMap((file) =>
-      [...(section(textOf(docs, file), 'actions') ?? '').matchAll(definitionPattern())].map(
-        ([, entry = '']) => `${path.basename(file, '.md')}:${entry}`,
-      ),
+const actionsOf = (docs: ProcessDocs, folder: string): readonly (readonly [string, string])[] =>
+  under(docs, folder).flatMap((file) =>
+    [...(section(textOf(docs, file), 'actions') ?? '').matchAll(definitionPattern())].map(
+      ([, entry = '']) => [`${path.basename(file, '.md')}:${entry}`, file] as const,
     ),
   );
+
+function definedActions(docs: ProcessDocs): ReadonlySet<string> {
+  return new Set(
+    [...actionsOf(docs, SETUP), ...actionsOf(docs, REPOSITORY_SETUP)].map(([action]) => action),
+  );
+}
+
+function actionsOnBothLevels(docs: ProcessDocs): readonly string[] {
+  const shared = new Map(actionsOf(docs, SETUP));
+  return actionsOf(docs, REPOSITORY_SETUP).flatMap(([action, file]) => {
+    const first = shared.get(action);
+    return first === undefined ? [] : [`${action} is in ${first} and in ${file}`];
+  });
+}
+
+const FACT_FOLDERS: readonly string[] = Object.freeze([
+  KNOWLEDGE,
+  REPOSITORY_KNOWLEDGE,
+  REPOSITORY_CONFIG,
+]);
+
+const holdsFact = (docs: ProcessDocs, where: string, key: string): boolean =>
+  FACT_FOLDERS.some((folder) => {
+    const target = `${folder}/${where.replaceAll('.', '/')}.md`;
+    return docs.has(target) && entryOf(key).test(textOf(docs, target));
+  });
+
+function levelProblems(docs: ProcessDocs): readonly string[] {
+  return under(docs, SETUP).flatMap((file) =>
+    linksIn(textOf(docs, file))
+      .filter((link) => link.startsWith(`${REPOSITORY}/`))
+      .filter((link) => !link.startsWith(`${REPOSITORY_CONFIG}/`))
+      .map((link) => `${file} names ${link}`),
+  );
+}
+
+const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+const anyValue = (): RegExp =>
+  new RegExp(`#\\d{2,}\\b|\\bQ\\d+\\b|\\b\\d{1,2} ${MONTH}\\b|\\b20\\d{2}-\\d{2}-\\d{2}\\b`, 'gu');
+const coreValue = (): RegExp =>
+  /\b(?:gpt|grok|glm|deepseek)-\d(?:[\w.-]*\w)?|\bclaude-(?:opus|sonnet|haiku)(?:[\w.-]*\w)?|\bworker-\d+\b/gu;
+
+const valuesIn = (line: string, patterns: readonly RegExp[]): readonly string[] =>
+  patterns.flatMap((pattern) => [...line.matchAll(pattern)].map(([value]) => value));
+
+function repositoryValues(docs: ProcessDocs): readonly string[] {
+  return [...docs.keys()]
+    .filter((file) => !file.startsWith(`${INBOX}/`))
+    .flatMap((file) => {
+      const patterns = file.startsWith(`${REPOSITORY}/`) ? [anyValue()] : [anyValue(), coreValue()];
+      return textOf(docs, file)
+        .split('\n')
+        .flatMap((line, index) =>
+          valuesIn(line, patterns).map((value) => `${file}:${String(index + 1)} holds ${value}`),
+        );
+    });
 }
 
 const actionsIn = (text: string): readonly string[] =>
@@ -336,12 +395,16 @@ function unknownActions(docs: ProcessDocs): readonly string[] {
 }
 
 function missingSetupLinks(docs: ProcessDocs): readonly string[] {
-  return under(docs, KNOWLEDGE).flatMap((file) => {
+  return [...under(docs, KNOWLEDGE), ...under(docs, REPOSITORY_KNOWLEDGE)].flatMap((file) => {
     const text = textOf(docs, file);
     const listed = linksIn(section(text, 'setup') ?? '');
     const tools = new Set(actionsIn(text).map((action) => action.split(':')[0] ?? ''));
     return [...tools]
-      .filter((tool) => !listed.includes(`${SETUP}/${tool}.md`))
+      .filter(
+        (tool) =>
+          !listed.includes(`${SETUP}/${tool}.md`) &&
+          !listed.includes(`${REPOSITORY_SETUP}/${tool}.md`),
+      )
       .map((tool) => `${file} does not list the setup file of ${tool}`);
   });
 }
@@ -349,10 +412,7 @@ function missingSetupLinks(docs: ProcessDocs): readonly string[] {
 function unknownFacts(docs: ProcessDocs): readonly string[] {
   return liveFiles(docs).flatMap((file) =>
     [...textOf(docs, file).matchAll(factPattern())]
-      .filter(([, where = '', key = '']) => {
-        const target = `${KNOWLEDGE}/${where.replaceAll('.', '/')}.md`;
-        return !docs.has(target) || !entryOf(key).test(textOf(docs, target));
-      })
+      .filter(([, where = '', key = '']) => !holdsFact(docs, where, key))
       .map(([, where = '', key = '']) => `${file} names ${where}:${key}`),
   );
 }
@@ -420,7 +480,7 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
       'setup-words',
       'only a setup file names a product or a model',
       liveFiles(docs)
-        .filter((file) => !file.startsWith(`${SETUP}/`))
+        .filter((file) => !file.startsWith(`${SETUP}/`) && !file.startsWith(`${REPOSITORY}/`))
         .filter((file) => SETUP_WORD.test(textOf(docs, file)))
         .map((file) => `${file} names a product or a model`),
     ),
@@ -440,6 +500,17 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .map((file) => `${file} holds a command`),
     ),
     check('actions', 'every named action is defined in a setup file', unknownActions(docs)),
+    check('action-levels', 'an action is defined on one level only', actionsOnBothLevels(docs)),
+    check(
+      'levels',
+      'a setup file names no file of the repository level but its config',
+      levelProblems(docs),
+    ),
+    check(
+      'repository-values',
+      'no file holds an issue number, a question id or a date, and only the repository level names a model or a slot',
+      repositoryValues(docs),
+    ),
     check('keys', 'a key is unique in its file', duplicateKeys(docs)),
     check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs)),
     check(

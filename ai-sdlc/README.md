@@ -28,8 +28,8 @@
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
 - `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:queue-pr</action>. It holds no command.
-- `ai-sdlc/repository/`: the level of this repository. `knowledge/` holds its rules: its code standards, its migration, its epics and its own checks. `config/` holds its values: the models and the slots. Another repository writes its own folder.
-- `ai-sdlc/setup/`: one file for each tool. It says which implementation the team uses and gives the command of each action.
+- `ai-sdlc/repository/`: the level of this repository. `knowledge/` holds its rules: its code standards, its migration, its epics and its own checks. `config/` holds its values: the models and the slots. `setup/` holds the actions of its own tools. Another repository writes its own folder.
+- `ai-sdlc/setup/`: one file for each tool that any repository can use. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.
 
