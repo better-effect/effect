@@ -25,7 +25,7 @@ import type {
   ProcessFileRead,
   SessionTelemetry,
 } from '../../../packages/tools/otel-report/src/index.ts';
-import { readProcessDocs } from '../../../packages/tools/process-docs/src/index.ts';
+import { readProcessDocs } from '../../../packages/ai-sdlc/tools/process-docs/src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;

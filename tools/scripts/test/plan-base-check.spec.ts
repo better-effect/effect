@@ -18,7 +18,7 @@ import {
   USAGE,
 } from '../../../packages/tools/plan-base-check/src/index.ts';
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
-import { GhRateLimitError } from '../../../packages/tools/pick/src/index.ts';
+import { GhRateLimitError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const roots: string[] = [];

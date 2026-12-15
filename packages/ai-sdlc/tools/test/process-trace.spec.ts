@@ -7,7 +7,7 @@ import {
   runTrace,
   TRACE_USAGE,
   traceReport,
-} from '../../../packages/tools/process-docs/src/index.ts';
+} from '../process-docs/src/index.ts';
 
 const TASK = 'ai-sdlc/tasks/run.md';
 const WORK = 'ai-sdlc/responsibilities/work/do.md';
@@ -59,6 +59,12 @@ describe('process trace', () => {
   it('[PT-06] a log line that is not JSON gives no read', () => {
     const log = `not json\n${JSON.stringify({ input: { path: TASK } })}\n`;
     expect(readsOfLog(SESSION, log)).toStrictEqual([{ session: SESSION, path: TASK }]);
+  });
+
+  it('[PT-08] a markdown file under packages/ai-sdlc is not a process file', () => {
+    expect(
+      pathsIn([{ name: 'Read', input: { file_path: '/repo/packages/ai-sdlc/tools/README.md' } }]),
+    ).toStrictEqual([]);
   });
 
   it('[PT-07] a run without a folder prints the usage line', () => {

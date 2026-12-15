@@ -1,5 +1,5 @@
 {
-  "extends": "../../../tsconfig.base.json",
+  "extends": "../../../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "out-tsc/lib",
@@ -9,10 +9,10 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../io/tsconfig.lib.json"
+      "path": "../../../tools/io/tsconfig.lib.json"
     },
     {
-      "path": "../../kernel/tsconfig.lib.json"
+      "path": "../../../kernel/tsconfig.lib.json"
     }
   ]
 }

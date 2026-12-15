@@ -40,7 +40,11 @@ export interface BorrowedRow {
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
-const FILE_WIDE_SCOPE: readonly string[] = Object.freeze([...SRC, ...TOOLS]);
+const FILE_WIDE_SCOPE: readonly string[] = Object.freeze([
+  ...SRC,
+  ...TOOLS,
+  'packages/ai-sdlc/tools/**/*.ts',
+]);
 export const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowString: false,
   allowNumber: false,

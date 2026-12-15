@@ -1,6 +1,6 @@
 import type { ProcessFileRead, ReadHow } from './model.ts';
 
-export const PROCESS_FILE = '(?:ai-sdlc/[\\w./-]+\\.md|AGENTS\\.md)';
+export const PROCESS_FILE = '(?:(?<!packages/)ai-sdlc/[\\w./-]+\\.md|AGENTS\\.md)';
 export const READ_TOOLS: readonly string[] = Object.freeze(['Read', 'read', 'read_file']);
 
 export function processFilesIn(text: string): readonly string[] {

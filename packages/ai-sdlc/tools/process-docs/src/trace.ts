@@ -10,7 +10,7 @@ export const INPUT_KEYS: readonly string[] = Object.freeze([
   'toolInput',
 ]);
 
-const processPath = (): RegExp => /ai-sdlc\/[\w./-]+\.md|\bAGENTS\.md/gu;
+const processPath = (): RegExp => /(?<!packages\/)ai-sdlc\/[\w./-]+\.md|\bAGENTS\.md/gu;
 
 export interface Read {
   readonly session: string;

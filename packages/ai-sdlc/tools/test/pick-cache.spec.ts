@@ -13,13 +13,8 @@ import {
   LOCK_WAIT,
   openCache,
   statsLine,
-} from '../../../packages/tools/pick/src/index.ts';
-import type {
-  Cache,
-  GhFailure,
-  Store,
-  StoredValue,
-} from '../../../packages/tools/pick/src/index.ts';
+} from '../pick/src/index.ts';
+import type { Cache, GhFailure, Store, StoredValue } from '../pick/src/index.ts';
 
 const START = Date.parse('2026-12-13T12:00:00Z');
 const MAX_AGE = 1000;

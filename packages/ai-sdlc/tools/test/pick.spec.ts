@@ -17,11 +17,11 @@ import {
   tokenOf,
   USAGE,
   vendorOf,
-} from '../../../packages/tools/pick/src/index.ts';
-import { isConflicted } from '../../../packages/tools/pick/src/model.ts';
-import { trackerDetails } from '../../../packages/tools/pick/src/tracker.ts';
-import { BOARD_MAX_AGE } from '../../../packages/tools/pick/src/cache.ts';
-import { PickError } from '../../../packages/tools/pick/src/airlocks/gh.ts';
+} from '../pick/src/index.ts';
+import { isConflicted } from '../pick/src/model.ts';
+import { trackerDetails } from '../pick/src/tracker.ts';
+import { BOARD_MAX_AGE } from '../pick/src/cache.ts';
+import { PickError } from '../pick/src/airlocks/gh.ts';
 import type {
   Blocker,
   Board,
@@ -35,8 +35,8 @@ import type {
   PullRequest,
   Sources,
   Worker,
-} from '../../../packages/tools/pick/src/index.ts';
-import { valueOf } from './support/api-map-results.ts';
+} from '../pick/src/index.ts';
+import { valueOf } from './support/results.ts';
 
 const NOW = Date.parse('2026-12-12T20:00:00Z');
 const FUTURE = '2026-12-12T20:30:00Z';

@@ -143,7 +143,11 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "packages/ai-sdlc/tools/*/src/**/*.ts"
+      ],
       "rules": {
         "@better-effect/core-mcwa-only": "error",
         "@better-effect/no-top-level-await": "error",
@@ -153,7 +157,12 @@
       }
     },
     {
-      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**"],
+      "files": [
+        "packages/cli/**",
+        "packages/lint/**",
+        "packages/tools/**",
+        "packages/ai-sdlc/tools/**"
+      ],
       "rules": {
         "@better-effect/core-mcwa-only": "off",
         "@better-effect/no-runtime-sniffing": "off"
@@ -198,7 +207,7 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts"],
+      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "packages/ai-sdlc/tools/**/*.ts"],
       "rules": {
         "local/no-file-wide-disable": "error"
       }

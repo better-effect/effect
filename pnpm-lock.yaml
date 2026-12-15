@@ -377,6 +377,33 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/ai-sdlc/tools/pick:
+    dependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../../cache
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../../schedule
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../tools/io
+
+  packages/ai-sdlc/tools/process-docs:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../tools/io
+
   packages/cache:
     devDependencies:
       '@better-effect/core':
@@ -566,7 +593,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
+        version: link:../../ai-sdlc/tools/pick
 
   packages/tools/global-changes:
     dependencies:
@@ -593,31 +620,13 @@ importers:
         version: link:../../kernel
       '@better-effect/tools-process-docs':
         specifier: workspace:*
-        version: link:../process-docs
+        version: link:../../ai-sdlc/tools/process-docs
 
   packages/tools/package-check:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../io
-
-  packages/tools/pick:
-    dependencies:
-      '@better-effect/cache':
-        specifier: workspace:*
-        version: link:../../cache
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      '@better-effect/schedule':
-        specifier: workspace:*
-        version: link:../../schedule
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -632,16 +641,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
-
-  packages/tools/process-docs:
-    dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../io
+        version: link:../../ai-sdlc/tools/pick
 
   packages/tools/release-version:
     dependencies:
@@ -662,7 +662,7 @@ importers:
         version: link:../otel-report
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../pick
+        version: link:../../ai-sdlc/tools/pick
 
   packages/wire:
     devDependencies:

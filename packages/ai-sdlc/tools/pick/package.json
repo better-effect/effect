@@ -1,9 +1,9 @@
 {
-  "name": "@better-effect/tools-process-docs",
+  "name": "@better-effect/tools-pick",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The process-docs check finds broken links, dead files, cycles and wrong forms in AGENTS.md and the files under ai-sdlc. The process-trace report compares the files that sessions read with the flows.",
-  "license": "MIT",
+  "description": "The pick tool lists the next items that a worker may take, in pick order, from the labels, claims and markers in the tracker.",
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -16,7 +16,10 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@better-effect/cache": "workspace:*",
+    "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
+    "@better-effect/schedule": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
   "engines": {

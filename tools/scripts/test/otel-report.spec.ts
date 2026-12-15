@@ -413,4 +413,10 @@ describe('otel-report', () => {
       'AGENTS.md',
     ]);
   });
+
+  it('[OTR-18] a markdown file under packages/ai-sdlc is not a process file', () => {
+    expect(processFilesIn('cat packages/ai-sdlc/tools/README.md ai-sdlc/a/b.md')).toEqual([
+      'ai-sdlc/a/b.md',
+    ]);
+  });
 });

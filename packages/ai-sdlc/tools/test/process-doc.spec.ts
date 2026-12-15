@@ -15,10 +15,10 @@ import {
   switchProblems,
   taskProblems,
   USAGE,
-} from '../../../packages/tools/process-docs/src/index.ts';
-import type { Check } from '../../../packages/tools/process-docs/src/index.ts';
+} from '../process-docs/src/index.ts';
+import type { Check } from '../process-docs/src/index.ts';
 
-const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
+const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
 const TASK = 'ai-sdlc/tasks/run.md';
 const WORK = 'ai-sdlc/responsibilities/work/do.md';
 const FACT = 'ai-sdlc/common-knowledge/fact.md';

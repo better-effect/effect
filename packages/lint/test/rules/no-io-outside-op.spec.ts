@@ -356,6 +356,19 @@ const invalid: InvalidCase[] = [
     [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
     'packages/tools/pick/src/tracker.ts',
   ),
+  reported(
+    'IOO-13',
+    'the rule reads the sources of an AI SDLC tool package too',
+    lines(
+      "import { ghCall } from './airlocks/gh.ts';",
+      'declare function wrap<T>(value: T): T;',
+      'export function ghCallWithRetry(args: string) {',
+      '  return wrap(ghCall(args));',
+      '}',
+    ),
+    [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
+    'packages/ai-sdlc/tools/pick/src/tracker.ts',
+  ),
 ];
 
 const valid: ValidCase[] = [

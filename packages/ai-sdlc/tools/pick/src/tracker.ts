@@ -40,11 +40,15 @@ export function ghCallWithRetry(
   args: readonly string[],
   options?: GhOptions,
 ): Op<string, GhFailure> {
-  return retry(ghCall(args, options), {
-    times: GH_RATE_LIMIT_RETRIES,
-    policy: (info) => GH_RATE_LIMIT_DELAY * 2 ** (info.attempt - 1),
-    retryOnError: 'GhRateLimitError',
-  });
+  return op<{ errors: GhFailure }>('gh-call-with-retry')(async (ctx) =>
+    ctx.use(
+      retry(ghCall(args, options), {
+        times: GH_RATE_LIMIT_RETRIES,
+        policy: (info) => GH_RATE_LIMIT_DELAY * 2 ** (info.attempt - 1),
+        retryOnError: 'GhRateLimitError',
+      }),
+    ),
+  );
 }
 
 function rows(output: string): OpResult<readonly Row[], PickError> {

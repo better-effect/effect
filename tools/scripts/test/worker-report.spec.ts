@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
-import { PickError } from '../../../packages/tools/pick/src/index.ts';
-import type { GhFailure } from '../../../packages/tools/pick/src/index.ts';
+import { PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import {
   claims,
   pullsByIssue,

@@ -1,7 +1,10 @@
 export const TS: readonly string[] = Object.freeze(['**/*.ts']);
 export const CODE: readonly string[] = Object.freeze(['packages/**/*.ts', 'tools/**/*.ts']);
 export const SRC: readonly string[] = Object.freeze(['packages/*/src/**/*.ts']);
-export const TOOL_PACKAGE_SRC: readonly string[] = Object.freeze(['packages/tools/*/src/**/*.ts']);
+export const TOOL_PACKAGE_SRC: readonly string[] = Object.freeze([
+  'packages/tools/*/src/**/*.ts',
+  'packages/ai-sdlc/tools/*/src/**/*.ts',
+]);
 export const CHANGED_SOURCES: readonly string[] = Object.freeze([...SRC, ...TOOL_PACKAGE_SRC]);
 export const DEPENDENCY_SCOPE: readonly string[] = Object.freeze([
   ...SRC,
@@ -15,6 +18,7 @@ export const TOOLING_PACKAGES: readonly string[] = Object.freeze([
   'packages/cli/**',
   'packages/lint/**',
   'packages/tools/**',
+  'packages/ai-sdlc/tools/**',
 ]);
 export const LIB: readonly string[] = Object.freeze([
   'packages/core/src/**/*.ts',

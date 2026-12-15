@@ -36,7 +36,7 @@ const ANONYMOUS_FUNCTION = 'the function';
 
 const KERNEL_FOLDER = 'packages/kernel/';
 
-const SOURCE_SCOPE = Object.freeze(/^packages\/(?:tools\/)?[^/]+\/src\//);
+const SOURCE_SCOPE = Object.freeze(/^packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+\/src\//);
 
 const OWN_SPECIFIER = Object.freeze(/^(?:\.{1,2}(?:\/|$)|[#~]|@better-effect\/)/);
 
