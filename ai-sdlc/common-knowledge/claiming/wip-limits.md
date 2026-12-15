@@ -11,6 +11,7 @@
 ## Which lines are held
 
 - New work is a line in plan or red on an issue with no open PR and a priority below P0.
+- A plan line that came back from plan review with a verdict that asks for changes is new work too: it is in plan and has no open PR.
 - The limit of plan review guards new work in plan. The limit of the four code stages guards new work in red.
 - A line of new work is held while its guarded stages are full: their count is equal to the limit or above it.
 - A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
