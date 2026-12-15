@@ -1,6 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
@@ -346,7 +347,7 @@ export async function applyMechanicalFixes(
   for (const [key, target] of fixes.targets) {
     const text = fixes.texts.get(key);
     if (text === undefined) continue;
-    const written = await attempt(async () => writeAtomic(ports, target, text));
+    const written = await attempt(async () => promiseOfOp(writeAtomic(ports, target, text)));
     if (written.kind !== 'ok') {
       return panic(
         new CheckFixError({ message: `could not write ${key}: ${errorMessage(causeOf(written))}` }),

@@ -2,6 +2,7 @@ import { causeOf } from '@better-effect/core';
 import { CHECK_DEFAULTS, rowOf } from '@better-effect/lint';
 import { join } from 'node:path';
 import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp } from './airlocks/op-promise.ts';
 import { PROBE_SUFFIX, checkAirlocks } from './check/airlocks.ts';
 import { checkConfigs } from './check/configs.ts';
 import { checkDepNames } from './check/dep-names.ts';
@@ -133,13 +134,13 @@ export async function checkWithLookup(
   plugin: FixMessagePlugin | undefined,
   lookup: CatalogueLookup,
 ): Promise<CheckResult> {
-  const lintable = await listLintableFiles(project.cwd, ports);
-  const effectFiles = await filesImportingEffect(project.cwd, lintable, ports);
+  const lintable = await promiseOfOp(listLintableFiles(project.cwd, ports));
+  const effectFiles = await promiseOfOp(filesImportingEffect(project.cwd, lintable, ports));
   const presets =
     options.presets ?? choosePresets(effectFiles, scopeOf(project.cwd, options.files ?? []));
   const source = await lintSources(project.cwd, presets);
-  const files = await listSourceFiles(project.cwd, ports);
-  const imported = new Set(await effectStillImported(project.cwd, files, ports));
+  const files = await promiseOfOp(listSourceFiles(project.cwd, ports));
+  const imported = new Set(await promiseOfOp(effectStillImported(project.cwd, files, ports)));
   const manifest = checkPackageJson(project.packageJson, 'package.json', imported);
   const lockfile = await lockfileFindings(project, ports);
   const configs = await checkConfigs(project.cwd, ports);

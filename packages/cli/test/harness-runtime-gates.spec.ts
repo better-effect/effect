@@ -1,3 +1,4 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import type { RuntimeSeries } from '../src/bench/runtime.ts';
@@ -5,6 +6,7 @@ import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import type { Worktree } from '../src/bench/types.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -65,8 +67,9 @@ async function harness(
 ) {
   const measures: Partial<HarnessMeasures> = {
     runTests: async () => Promise.resolve(TESTS),
-    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: async () => Promise.resolve({ lambda: SIZE }),
+    readEntries: () =>
+      op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
+    measureBundles: () => op('fake-measure-bundles')(async () => Promise.resolve({ lambda: SIZE })),
     measureTypecheck: async (side) =>
       Promise.resolve(typecheck(side.path === AFTER.path ? checkAfter : 100)),
     measureRuntime: async (side) =>
@@ -74,7 +77,7 @@ async function harness(
         (side.path === AFTER.path ? after : before)[0] ?? { entry: 'lambda', proxy: true },
       ),
   };
-  return runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports);
+  return promiseOfOp(runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports));
 }
 
 describe('harness runtime gates', () => {

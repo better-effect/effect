@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
-import { NamedError, panic } from '@better-effect/core';
+import { NamedError, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
+import { promiseOfOp } from './airlocks/op-promise.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
@@ -51,17 +53,24 @@ export function parseTscOutput(text: string): readonly TsDiagnostic[] {
   return found;
 }
 
-export async function tscCommand(
+export const tscCommand = async (
   cwd: string,
-): Promise<{ readonly command: string; readonly args: readonly string[] }> {
-  for (const root of [join(cwd, 'package.json'), import.meta.url]) {
-    const entry = await attempt(() =>
-      join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
-    );
-    if (entry.kind === 'ok') return { command: process.execPath, args: [entry.value] };
-  }
-  return { command: 'tsc', args: [] };
-}
+): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
+  const execPath = process.execPath;
+  return promiseOfOp(
+    op('tscCommand')(
+      async (): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
+        for (const root of [join(cwd, 'package.json'), import.meta.url]) {
+          const entry = await attempt(() =>
+            join(dirname(createRequire(root).resolve('typescript/package.json')), 'bin', 'tsc'),
+          );
+          if (entry.kind === 'ok') return { command: execPath, args: [entry.value] };
+        }
+        return { command: 'tsc', args: [] };
+      },
+    ),
+  );
+};
 
 export async function runTsc(
   project: Pick<ProjectInfo, 'cwd' | 'tsconfig'>,
@@ -107,17 +116,18 @@ function groupByFile(
   return groups;
 }
 
-type Rewriter = (file: string, fix: (source: string) => string | undefined) => Promise<boolean>;
+type Rewriter = (file: string, fix: (source: string) => string | undefined) => Op<boolean>;
 
 function rewriter(project: ProjectInfo, ports: Ports, changed: Set<string>): Rewriter {
-  return async (file, fix) => {
-    const path = join(project.cwd, file);
-    const next = fix(await ports.fs.readText(path));
-    if (next === undefined) return false;
-    await writeAtomic(ports, path, next);
-    changed.add(file);
-    return true;
-  };
+  return (file, fix) =>
+    op('rewrite')(async (ctx): Promise<boolean> => {
+      const path = join(project.cwd, file);
+      const next = fix(await ports.fs.readText(path));
+      if (next === undefined) return false;
+      await ctx.use(writeAtomic(ports, path, next));
+      changed.add(file);
+      return true;
+    });
 }
 
 function fixContextOf(project: ProjectInfo, file: string): FixContext {
@@ -134,67 +144,79 @@ function widening(found: FileUses, context: FixContext): (source: string) => str
   };
 }
 
-async function widenRounds(
-  project: ProjectInfo,
-  ports: Ports,
-  rewrite: Rewriter,
-  maxRounds: number,
-): Promise<{ readonly rounds: number; readonly diagnostics: readonly TsDiagnostic[] }> {
-  let rounds = 0;
-  let diagnostics = await typeCheck(project, ports);
-  while (diagnostics.length > 0 && rounds < maxRounds) {
-    let wrote = false;
-    const files = [...groupByFile(project, diagnostics).keys()];
-    for (const [file, found] of undeclaredUsesByFile(project, files)) {
-      if (await rewrite(file, widening(found, fixContextOf(project, file)))) wrote = true;
-    }
-    if (!wrote) break;
-    rounds += 1;
-    diagnostics = await typeCheck(project, ports);
-  }
-  return { rounds, diagnostics };
-}
+const widenRounds = (project: ProjectInfo, ports: Ports, rewrite: Rewriter, maxRounds: number) =>
+  op('widenRounds')(
+    async (
+      ctx,
+    ): Promise<{ readonly rounds: number; readonly diagnostics: readonly TsDiagnostic[] }> => {
+      let rounds = 0;
+      let diagnostics = await typeCheck(project, ports);
+      while (diagnostics.length > 0 && rounds < maxRounds) {
+        let wrote = false;
+        const files = [...groupByFile(project, diagnostics).keys()];
+        for (const [file, found] of undeclaredUsesByFile(project, files)) {
+          if (await ctx.use(rewrite(file, widening(found, fixContextOf(project, file))))) {
+            wrote = true;
+          }
+        }
+        if (!wrote) break;
+        rounds += 1;
+        diagnostics = await typeCheck(project, ports);
+      }
+      return { rounds, diagnostics };
+    },
+  );
 
-async function rewriteUnknownFailures(
+const rewriteUnknownFailures = (
   project: ProjectInfo,
   ports: Ports,
   rewrite: Rewriter,
   diagnostics: readonly TsDiagnostic[],
-): Promise<{
-  readonly sites: readonly { readonly file: string; readonly line: number }[];
-  readonly diagnostics: readonly TsDiagnostic[];
-}> {
-  const sites: { file: string; line: number }[] = [];
-  if (diagnostics.length === 0) return { sites, diagnostics };
-  for (const [file, group] of groupByFile(project, diagnostics)) {
-    await rewrite(file, (source) => {
-      const fixed = fixUnknownFailure(source, group, fixContextOf(project, file));
-      for (const line of fixed.unknownLines) sites.push({ file, line });
-      return fixed.text;
-    });
-  }
-  return { sites, diagnostics: sites.length > 0 ? await typeCheck(project, ports) : diagnostics };
-}
+) =>
+  op('rewriteUnknownFailures')(
+    async (
+      ctx,
+    ): Promise<{
+      readonly sites: readonly { readonly file: string; readonly line: number }[];
+      readonly diagnostics: readonly TsDiagnostic[];
+    }> => {
+      const sites: { file: string; line: number }[] = [];
+      if (diagnostics.length === 0) return { sites, diagnostics };
+      for (const [file, group] of groupByFile(project, diagnostics)) {
+        await ctx.use(
+          rewrite(file, (source) => {
+            const fixed = fixUnknownFailure(source, group, fixContextOf(project, file));
+            for (const line of fixed.unknownLines) sites.push({ file, line });
+            return fixed.text;
+          }),
+        );
+      }
+      return {
+        sites,
+        diagnostics: sites.length > 0 ? await typeCheck(project, ports) : diagnostics,
+      };
+    },
+  );
 
-export async function repairLoop(
+export const repairLoop = (
   project: ProjectInfo,
   ports: Ports,
   options?: { readonly maxRounds?: number },
-): Promise<RepairResult> {
-  const changed = new Set<string>();
-  const rewrite = rewriter(project, ports, changed);
-  const widened = await widenRounds(
-    project,
-    ports,
-    rewrite,
-    options?.maxRounds ?? MAX_REPAIR_ROUNDS,
-  );
-  const unknown = await rewriteUnknownFailures(project, ports, rewrite, widened.diagnostics);
-  return {
-    rounds: widened.rounds,
-    changedFiles: [...changed].toSorted(),
-    remaining: unknown.diagnostics,
-    unknownFailureSites: unknown.sites,
-    exitCode: unknown.diagnostics.length === 0 ? 0 : 3,
-  };
-}
+): Op<RepairResult> =>
+  op('repairLoop')(async (ctx): Promise<RepairResult> => {
+    const changed = new Set<string>();
+    const rewrite = rewriter(project, ports, changed);
+    const widened = await ctx.use(
+      widenRounds(project, ports, rewrite, options?.maxRounds ?? MAX_REPAIR_ROUNDS),
+    );
+    const unknown = await ctx.use(
+      rewriteUnknownFailures(project, ports, rewrite, widened.diagnostics),
+    );
+    return {
+      rounds: widened.rounds,
+      changedFiles: [...changed].toSorted(),
+      remaining: unknown.diagnostics,
+      unknownFailureSites: unknown.sites,
+      exitCode: unknown.diagnostics.length === 0 ? 0 : 3,
+    };
+  });

@@ -1,5 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckPreset } from '../types.ts';
@@ -51,9 +52,9 @@ export async function detectPresets(
   ports: Ports,
   scope: readonly string[],
 ): Promise<DetectedPresets> {
-  const listed = await listLintableFiles(cwd, ports);
+  const listed = await promiseOfOp(listLintableFiles(cwd, ports));
   const inside = listed.filter((file) => isInScope(file, scope));
-  const effectFiles = await filesImportingEffect(cwd, inside, ports);
+  const effectFiles = await promiseOfOp(filesImportingEffect(cwd, inside, ports));
   return { presets: choosePresets(effectFiles, scope), effectFiles };
 }
 

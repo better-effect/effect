@@ -25,6 +25,7 @@ import {
   loadMappingTable,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp, promisedOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -429,7 +430,12 @@ describe('[upgrade]', () => {
   it('[upgrade] deps keeps effect while a migrated source still imports it', async () => {
     const w = world();
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: promisedOp(applyDependencies),
+    };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
@@ -446,7 +452,12 @@ describe('[upgrade]', () => {
       },
     });
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: promisedOp(applyDependencies),
+    };
     await upgrade({ ...BASE, install: false, stages }, w.ports);
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
@@ -457,7 +468,12 @@ describe('[upgrade]', () => {
       files: { ...FILES, [`${CWD}/src/index.ts`]: 'export const x = 1;\n' },
     });
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: promisedOp(applyDependencies),
+    };
     expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBeUndefined();
@@ -491,7 +507,9 @@ describe('[upgrade]', () => {
           ...BASE,
           cwd: dir,
           install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+          stages: {
+            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+          },
         },
         ports,
       );
@@ -536,7 +554,9 @@ describe('[upgrade]', () => {
           ...BASE,
           cwd: dir,
           install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+          stages: {
+            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+          },
         },
         ports,
       );
@@ -586,7 +606,9 @@ describe('[upgrade real mapping]', () => {
           ...BASE,
           cwd: dir,
           install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+          stages: {
+            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+          },
         },
         ports,
       );
@@ -764,7 +786,9 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
           ...BASE,
           cwd: dir,
           install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+          stages: {
+            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+          },
         },
         ports,
       );
@@ -919,7 +943,7 @@ async function upgradeReal(
       ...BASE,
       cwd: dir,
       install: false,
-      stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+      stages: { codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)) },
     },
     ports,
   );

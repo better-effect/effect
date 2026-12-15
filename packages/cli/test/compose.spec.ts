@@ -10,6 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const CONFIG = [
   'export interface RouterConfig { readonly stage: string }',
@@ -156,7 +157,7 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(ROUTER_FILES);
       const project = await projectInfo(dir, { bundlerEntries: ['src/index.ts'] });
-      const result = await compose(project, realPorts);
+      const result = await promiseOfOp(compose(project, realPorts));
       expect(result.changedFiles).toStrictEqual(['src/index.ts']);
       expect(result.entries).toStrictEqual([
         { entry: 'src/index.ts', kind: 'lambda', factories: 2 },
@@ -186,7 +187,7 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
-      const result = await compose(project, realPorts);
+      const result = await promiseOfOp(compose(project, realPorts));
       expect(result.changedFiles.slice().toSorted()).toStrictEqual(['src/a.ts', 'src/b.ts']);
       expect(result.entries).toStrictEqual([
         { entry: 'src/a.ts', kind: 'main', factories: 1 },
@@ -208,12 +209,12 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(TWO_ENTRY_FILES);
       const project = await projectInfo(dir);
-      await compose(project, realPorts);
+      await promiseOfOp(compose(project, realPorts));
       const once = await snapshot(dir, ['src/a.ts', 'src/b.ts']);
       for (const text of Object.values(once)) {
         expect(text.match(/onBuildFailure/g)).toHaveLength(1);
       }
-      await compose(project, realPorts);
+      await promiseOfOp(compose(project, realPorts));
       expect(await snapshot(dir, ['src/a.ts', 'src/b.ts'])).toStrictEqual(once);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -229,7 +230,7 @@ describe('compose', () => {
           "wire(layer, { onBuildFailure: 'retry' })",
         ),
       });
-      const result = await compose(await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(compose(await projectInfo(dir), realPorts));
       expect(result.changedFiles).toContain('src/a.ts');
       const text = await readFileText(dir, 'src/a.ts');
       expect(text).toContain("wire(factories, { onBuildFailure: 'retry' })");
@@ -243,7 +244,7 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(CYCLE_FILES);
       const before = await snapshot(dir, ['src/x.ts', 'src/y.ts', 'src/index.ts']);
-      const result = await compose(await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(compose(await projectInfo(dir), realPorts));
       expect(result.changedFiles).toStrictEqual([]);
       expect(result.fallbacks).toStrictEqual([
         expect.objectContaining({ entry: 'src/index.ts', reason: 'cycle' }),
@@ -259,7 +260,7 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(LIBRARY_FILES);
       const before = await snapshot(dir, ['src/config.ts', 'src/lib.ts']);
-      const result = await compose(await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(compose(await projectInfo(dir), realPorts));
       expect(result.changedFiles).toStrictEqual([]);
       expect(result.entries).toStrictEqual([
         { entry: 'src/lib.ts', kind: 'library', factories: 0 },
@@ -274,14 +275,14 @@ describe('compose', () => {
     async () => {
       const dir = await makeProject(ROUTER_FILES);
       const project = await projectInfo(dir, { bundlerEntries: ['src/index.ts'] });
-      await compose(project, realPorts);
+      await promiseOfOp(compose(project, realPorts));
       const once = await snapshot(dir, [
         'src/index.ts',
         'src/config.ts',
         'src/aws.ts',
         'src/handler.ts',
       ]);
-      const second = await compose(project, realPorts);
+      const second = await promiseOfOp(compose(project, realPorts));
       expect(second.changedFiles).toStrictEqual([]);
       expect(await snapshot(dir, Object.keys(once))).toStrictEqual(once);
     },

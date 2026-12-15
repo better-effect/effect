@@ -1,5 +1,6 @@
 import type { CheckOptions, check } from '../check.ts';
 import type { HarnessName, PolishHarness } from '../polish.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
@@ -114,10 +115,8 @@ async function harnessOf(
   ports: Ports,
   hooks: CheckAgentHooks | undefined,
 ): Promise<PolishHarness | undefined> {
-  const found = await resolveHarness(
-    FIX_AGENTS[name],
-    stepPorts(ports),
-    hooks?.env ?? ports.env ?? NO_ENV,
+  const found = await promiseOfOp(
+    resolveHarness(FIX_AGENTS[name], stepPorts(ports), hooks?.env ?? ports.env ?? NO_ENV),
   );
   return found.harness === undefined ? undefined : (hooks?.harness ?? found.harness);
 }

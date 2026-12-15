@@ -1,6 +1,7 @@
 import { causeOf } from '@better-effect/core';
 import { join } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
@@ -87,7 +88,9 @@ export async function writeOutputFile(
   cwd: string,
   text: string,
 ): Promise<string | undefined> {
-  const written = await attempt(async () => writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text));
+  const written = await attempt(async () =>
+    promiseOfOp(writeAtomic(ports, join(cwd, CHECK_REPORT_FILE), text)),
+  );
   if (written.kind === 'ok') return undefined;
   return errorMessage(causeOf(written));
 }

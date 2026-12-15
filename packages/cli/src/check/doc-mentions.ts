@@ -1,6 +1,8 @@
 import { MAPPING } from '@better-effect/lint';
 import { join } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { listMarkdownFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 
@@ -19,11 +21,8 @@ function longestMention(line: string, pattern: RegExp): string | undefined {
 }
 
 async function textOf(ports: Ports, path: string): Promise<string> {
-  try {
-    return await ports.fs.readText(path);
-  } catch {
-    return '';
-  }
+  const read = await attempt(async () => ports.fs.readText(path));
+  return read.kind === 'ok' ? read.value : '';
 }
 
 function mentionsIn(file: string, text: string, pattern: RegExp): readonly CheckFinding[] {
@@ -38,7 +37,8 @@ function mentionsIn(file: string, text: string, pattern: RegExp): readonly Check
 export async function docMentions(cwd: string, ports: Ports): Promise<readonly CheckFinding[]> {
   const pattern = mentionPattern();
   const found: CheckFinding[] = [];
-  for (const file of await listMarkdownFiles(cwd, ports)) {
+  const listed = await promiseOfOp(listMarkdownFiles(cwd, ports));
+  for (const file of listed) {
     found.push(...mentionsIn(file, await textOf(ports, join(cwd, file)), pattern));
   }
   return found;

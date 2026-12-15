@@ -2,7 +2,7 @@
 
 <when>
 
-- Two agents on two vendors picked the same option of a decision issue.
+- Two counted picks of a decision issue name the same option, and yours is the newer one.
 
 </when>
 
@@ -30,6 +30,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/decisions/model-decisions.md`
+- `ai-sdlc/common-knowledge/decisions/decision-quorum.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 

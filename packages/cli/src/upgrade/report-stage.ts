@@ -1,9 +1,11 @@
 import { join, resolve } from 'node:path';
 import { attempt } from '../airlocks/attempt.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
 import { ExitCode } from '../exit-codes.ts';
+import type { ValueOf } from '@better-effect/core';
 import { OPS_SPANS_NOTE, definesOp } from '../op-definitions.ts';
 import { loadGeneratedNames, loadMappingTable } from '../mapping-table.ts';
 import type { MappingTable } from '../mapping-table.ts';
@@ -42,7 +44,7 @@ type ReportOf = Parameters<typeof buildReport>[0];
 function sitesOf(
   codemod: CodemodResult,
   table: MappingTable,
-  generatedNames: Awaited<ReturnType<typeof loadGeneratedNames>>,
+  generatedNames: ValueOf<ReturnType<typeof loadGeneratedNames>>,
 ): { readonly sites: SiteInput[]; readonly rows: Record<string, MappingRow> } {
   const rows: Record<string, MappingRow> = {};
   const siteOf = (draft: SiteDraft, fate: DraftFate): SiteInput => {
@@ -149,8 +151,8 @@ async function buildRunReport(
   inputs: ReportInputs,
 ): Promise<ReturnType<typeof buildReport>> {
   const finishedAt = new Date(wallNow(run.context)).toISOString();
-  const table = await loadMappingTable();
-  const generatedNames = await loadGeneratedNames();
+  const table = await promiseOfOp(loadMappingTable());
+  const generatedNames = await promiseOfOp(loadGeneratedNames());
   const emittedNames = generatedNames.filter((entry) =>
     inputs.generated.some((file) => file.module === entry.module),
   );
@@ -204,15 +206,19 @@ async function writeReports(
     await run.stages.writeReport(run.cwd, built, run.ports, scrub);
     return;
   }
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'report.json'),
-    scrub.json(`${JSON.stringify(built, null, 2)}\n`),
+  await promiseOfOp(
+    writeAtomic(
+      run.ports,
+      join(run.reportRoot, 'report.json'),
+      scrub.json(`${JSON.stringify(built, null, 2)}\n`),
+    ),
   );
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'report.md'),
-    scrub.markdown(renderMarkdown(built)),
+  await promiseOfOp(
+    writeAtomic(
+      run.ports,
+      join(run.reportRoot, 'report.md'),
+      scrub.markdown(renderMarkdown(built)),
+    ),
   );
 }
 
