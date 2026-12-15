@@ -105,10 +105,10 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   };
 }
 
-export function lineOf(pick: Pick): string {
-  const pull = pick.pull === undefined ? 'no-pr' : `pr=#${String(pick.pull)}`;
-  const hint = pick.hint === '' ? '' : ` (${pick.hint})`;
-  return `#${String(pick.number)} ${pick.state} ${pick.priority} ${pull} ${pick.title.slice(0, TITLE_LENGTH)}${hint}`;
+export function lineOf(item: Pick): string {
+  const pull = item.pull === undefined ? 'no-pr' : `pr=#${String(item.pull)}`;
+  const hint = item.hint === '' ? '' : ` (${item.hint})`;
+  return `#${String(item.number)} ${item.state} ${item.priority} ${pull} ${item.title.slice(0, TITLE_LENGTH)}${hint}`;
 }
 
 function readBoard(
