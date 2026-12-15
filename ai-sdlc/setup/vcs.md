@@ -38,7 +38,7 @@
 - `push-detached-to`: `git push origin HEAD:refs/heads/<branch>` It pushes a detached worktree to a branch that is not `issue-<n>`, for example the branch of a process PR.
 - `remove-worktree`: `git worktree remove <path>`
 - `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
-- `mark-worktree-run`: `printf '%s\n' "<run id>" > "$(git -C <worktree path> rev-parse --git-path run-id)"` It writes the run id into the admin folder of the worktree, outside the tree.
+- `mark-worktree-run`: `printf '%s\n' "<run id>" > "$(git -C <worktree path> rev-parse --git-path run-id)"` It writes the run id into the admin folder of the worktree, outside the tree. Give the absolute path of the worktree: a relative path such as `.worktrees/<name>` fails when the shell is already inside the worktree.
 - `read-worktree-run`: `cat "$(git -C <worktree path> rev-parse --git-path run-id)" 2>/dev/null` It prints the run id of the run that owns the worktree. No output: no run marked it.
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
