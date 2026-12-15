@@ -11,3 +11,4 @@
 - A cited `DL-<n>` that is not in the copy, not in a model-decision issue and not in an owner answer of the question queue is not found. Do not cite it, and do not guess whether it exists. A plan that rests on it has a decision finding: ask the owner with a question. A citation in another plan or issue does not count, also in an approved plan: find the entry itself.
 - A decision id is `DL-<n>`. Use the next free id. Read it from the log. Do not recall it.
 - A question id is `Q<n>`. The numbers continue across sessions. Read the last one from the question queue.
+- The number of a question id is not an issue number: issue #n is no lead for `Q<n>`. Find a cited `Q<n>` in the question queue, in the titles of the decision issues, or with the `DL-<n>` that its answer names.

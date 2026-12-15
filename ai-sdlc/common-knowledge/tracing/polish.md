@@ -14,6 +14,7 @@
 - A merge of main into the branch of the process PR in an older worktree can bring new packages. The pre-commit hook lints the merged files, and without their install it reports type errors in files outside `ai-sdlc/`. Run <action>build:install</action> in the worktree before you commit the merge.
 - When the process PR merged and the polish issue is still open, open a new process PR for the same issue. File a new polish issue only when no polish issue is open.
 - One open process PR at a time. A person's merge approves the fixes.
+- When the open process PR conflicts with main, and the merge of main needs more than the fixes of one pass, do not merge main and open no second PR. Make your fixes on a new branch `docs/polish-<YYYY-MM-DD>-<HHMM>` from main, run the process check, and push the branch with no PR. Ask a person once, with a question, whether to close the old PR and open the PR of the new branch. Name the branch in your marker. A later run pushes its fixes to that branch while the question is open.
 - The polish issue never gets a stage label or a priority label. Workers do not pick it. When it has one, remove it.
 
 <setup>
