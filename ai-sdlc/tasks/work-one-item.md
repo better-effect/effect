@@ -10,6 +10,7 @@
 6. `ai-sdlc/responsibilities/work/release-a-claim.md`
 7. `ai-sdlc/responsibilities/work/write-the-trace-note.md`
 8. `ai-sdlc/responsibilities/work/report-usage.md`
-9. Step 3 holds for the whole of step 4.
+9. `ai-sdlc/responsibilities/work/clear-your-session.md`
+10. Step 3 holds for the whole of step 4.
 
 </steps>

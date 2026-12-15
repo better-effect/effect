@@ -58,8 +58,6 @@ const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
 const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
-const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
-const PARAM_NAMES_REASON = 'temporary until #2756';
 const PROBE_FILES: readonly string[] = Object.freeze([
   'packages/tools/global-changes/src/global-changes-probe.ts',
 ]);
@@ -251,7 +249,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'promise/param-names',
       host: ESLINT,
-      internal: [on(TS), rootOff(PARAM_NAMES_DEBT, PARAM_NAMES_REASON)],
+      internal: [on(TS)],
     },
     plain('node/no-process-exit', ESLINT),
     plain('node/no-deprecated-api', ESLINT),
