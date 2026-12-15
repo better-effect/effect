@@ -1169,6 +1169,17 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
   - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
 
+## no-wire-deps
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `run(app.deps)` with `run(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `use(app.deps)` with `use(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `app.deps` with `app`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.

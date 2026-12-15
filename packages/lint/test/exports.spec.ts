@@ -143,6 +143,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
+  'no-wire-deps': true,
   'race-semantics': true,
   'bound-hard-deadlines': true,
   'no-undisposed-handle': true,

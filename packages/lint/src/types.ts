@@ -91,6 +91,7 @@ export type RuleName =
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
+  | 'no-wire-deps'
   | 'race-semantics'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
