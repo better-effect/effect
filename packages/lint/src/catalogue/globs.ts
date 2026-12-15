@@ -3,9 +3,6 @@ export const CODE: readonly string[] = Object.freeze(['packages/**/*.ts', 'tools
 export const SRC: readonly string[] = Object.freeze(['packages/*/src/**/*.ts']);
 export const TOOL_PACKAGE_SRC: readonly string[] = Object.freeze(['packages/tools/*/src/**/*.ts']);
 export const CHANGED_SOURCES: readonly string[] = Object.freeze([...SRC, ...TOOL_PACKAGE_SRC]);
-export const SOURCE_TO_OUTPUT = Object.freeze({
-  'src/**/*.ts': Object.freeze(['^src/(.+)\\.ts$', 'dist/$1.js']),
-});
 export const DEPENDENCY_SCOPE: readonly string[] = Object.freeze([
   ...SRC,
   'tools/lint-fixtures/violations/published-package/src/**/*.ts',
