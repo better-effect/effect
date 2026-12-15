@@ -1,5 +1,6 @@
-import { NamedError, notImplemented } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import { err, NamedError, ok, op, panic } from '@better-effect/kernel';
+import type { Op, OpResult } from '@better-effect/kernel';
+import { git, mapIoError } from '@better-effect/tools-io';
 
 export const MAIN_REF = 'origin/main';
 export const PULL_REQUEST_SUBJECT: Readonly<RegExp> = Object.freeze(/\(#(\d+)\)\s*$/);
@@ -9,19 +10,57 @@ export class PlanBaseError extends NamedError('PlanBaseError')<{
   readonly cause?: unknown;
 }> {}
 
-export const isInsideRepository: (cwd: string) => Op<boolean> = notImplemented;
+function textOf(cwd: string, args: readonly string[]): OpResult<string, PlanBaseError> {
+  const answer = mapIoError(
+    git(cwd, args),
+    (error) => new PlanBaseError({ message: error.message, cause: error }),
+  );
+  if (answer.kind === 'ok') return ok(answer.value.toString('utf8'));
+  return answer.kind === 'failure' ? err(answer.error) : panic(answer.defect);
+}
 
-export const hasMain: (cwd: string) => Op<boolean> = notImplemented;
+function succeeds(name: string, cwd: string, args: readonly string[]): Op<boolean> {
+  return op(name)(async () => Promise.resolve(git(cwd, args).kind === 'ok'));
+}
 
-export const isCommit: (cwd: string, sha: string) => Op<boolean> = notImplemented;
+export function isInsideRepository(cwd: string): Op<boolean> {
+  return succeeds('is-inside-repository', cwd, ['rev-parse', '--is-inside-work-tree']);
+}
 
-export const isOnMain: (cwd: string, sha: string) => Op<boolean> = notImplemented;
+export function hasMain(cwd: string): Op<boolean> {
+  return succeeds('has-main', cwd, ['rev-parse', '--verify', '--quiet', MAIN_REF]);
+}
 
-export const changedPaths: (cwd: string, sha: string) => Op<readonly string[], PlanBaseError> =
-  notImplemented;
+export function isCommit(cwd: string, sha: string): Op<boolean> {
+  return succeeds('is-commit', cwd, ['cat-file', '-e', `${sha}^{commit}`]);
+}
 
-export const changingPullRequest: (
+export function isOnMain(cwd: string, sha: string): Op<boolean> {
+  return succeeds('is-on-main', cwd, ['merge-base', '--is-ancestor', sha, MAIN_REF]);
+}
+
+export function changedPaths(cwd: string, sha: string): Op<readonly string[], PlanBaseError> {
+  return op<{ errors: PlanBaseError }>('changed-paths')(async (ctx) => {
+    const listed = textOf(cwd, ['diff', '--name-only', '--no-renames', sha, MAIN_REF]);
+    if (listed.kind !== 'ok') return ctx.fail(listed.error);
+    return Promise.resolve(
+      listed.value
+        .split('\n')
+        .filter((line) => line.length > 0)
+        .toSorted(),
+    );
+  });
+}
+
+export function changingPullRequest(
   cwd: string,
   sha: string,
   file: string,
-) => Op<number | undefined> = notImplemented;
+): Op<number | undefined> {
+  return op('changing-pull-request')(async () => {
+    const subject = textOf(cwd, ['log', '-1', '--format=%s', `${sha}..${MAIN_REF}`, '--', file]);
+    if (subject.kind !== 'ok') return undefined;
+    const found = PULL_REQUEST_SUBJECT.exec(subject.value.trim());
+    return Promise.resolve(found?.[1] === undefined ? undefined : Number(found[1]));
+  });
+}

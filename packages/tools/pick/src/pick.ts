@@ -1,9 +1,11 @@
-import { notImplemented } from '@better-effect/kernel';
+import { map, orElse } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { GhFailure } from './airlocks/gh.ts';
+import { choose } from './choose.ts';
 import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
-import { DEFAULT_REPOSITORY } from './tracker.ts';
-import type { GhFailure } from './airlocks/gh.ts';
+import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -109,6 +111,40 @@ export function lineOf(pick: Pick): string {
   return `#${String(pick.number)} ${pick.state} ${pick.priority} ${pull} ${pick.title.slice(0, TITLE_LENGTH)}${hint}`;
 }
 
-export const pick: (args: readonly string[], sources?: Sources) => Op<Outcome> = notImplemented;
+function readBoard(
+  sources: Sources,
+  options: Options,
+): Op<{ readonly board: Board } | { readonly failure: GhFailure }> {
+  return orElse(
+    map(sources.board(options.repository, options.fresh === true), (board) => ({ board })),
+    (failure) => op('board-unreadable')(async () => Promise.resolve({ failure })),
+  );
+}
 
-export const main: (args: readonly string[]) => number = notImplemented;
+export function pick(args: readonly string[], sources: Sources = trackerSources()): Op<Outcome> {
+  return op('pick')(async (ctx) => {
+    const options = parseOptions(args);
+    if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
+    const read = await ctx.use(readBoard(sources, options));
+    if ('failure' in read) {
+      return {
+        code: EXIT_FAILURE,
+        lines: [`${LINE_PREFIX} ${read.failure.message}`],
+        notes: sources.summary === undefined ? [] : [sources.summary()],
+      };
+    }
+    const picks = await ctx.use(
+      choose(
+        read.board,
+        options.worker,
+        sources.details(options.repository, options.fresh === true),
+        options.limit,
+      ),
+    );
+    return {
+      code: EXIT_PASS,
+      lines: picks.length === 0 ? [NOTHING] : picks.map(lineOf),
+      notes: sources.summary === undefined ? [] : [sources.summary()],
+    };
+  });
+}

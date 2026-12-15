@@ -8,9 +8,9 @@ import {
   textFlag,
 } from '@better-effect/tools-otel-report';
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
-import { notImplemented } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_REPOSITORY } from '@better-effect/tools-pick';
+import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
 import {
   inspectMainClone,
   inspectWorktree,
@@ -22,6 +22,7 @@ import {
 import { harnessProcesses } from './airlocks/processes.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
+import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
@@ -157,9 +158,19 @@ export interface TrackerFacts {
   readonly pulls: ReadonlyMap<number, number>;
 }
 
-const trackerFacts: (options: Options) => TrackerFacts = notImplemented;
+function emptyTracker(): TrackerFacts {
+  return { claims: undefined, pulls: new Map() };
+}
 
-export const readTracker: (options: Options, read?: GhRead) => Op<TrackerFacts> = notImplemented;
+export function readTracker(options: Options, read: GhRead = ghCall): Op<TrackerFacts> {
+  return op('read-tracker')(async (ctx) => {
+    if (!options.tracker) return emptyTracker();
+    const claimed = await ctx.use(settle(claims(options.repository, read)));
+    if (claimed.kind !== 'ok' && claimed.kind !== 'failure') return panic(causeOf(claimed));
+    const pulls = await ctx.use(pullsByIssue(options.repository, read));
+    return { claims: claimed.kind === 'ok' ? claimed.value : undefined, pulls };
+  });
+}
 
 function directoriesOf(
   sessions: readonly SessionTelemetry[],
@@ -222,7 +233,7 @@ function sessionsOf(
 export function gatherFacts(options: Options, environment: Environment): Facts {
   const sessions = sessionsOf(options, environment);
   const processes = harnessProcesses();
-  const tracker = trackerFacts(options);
+  const tracker = environment.tracker ?? emptyTracker();
   const wanted = new Set([
     ...(tracker.claims ?? []).map((claim) => claim.issue),
     ...tracker.pulls.keys(),
@@ -294,12 +305,11 @@ export function run(args: readonly string[], environment: Environment): Outcome 
   return { code: EXIT_PASS, text: textOfRows(diagnose(facts), facts, options) };
 }
 
-export function main(args: readonly string[], environment: Environment): number {
-  const outcome = run(args, environment);
-  const print = outcome.code === EXIT_PASS ? console.log : console.error;
-  print(outcome.text);
-  return outcome.code;
+export function workerReport(args: readonly string[], environment: Environment): Op<Outcome> {
+  return op('worker-report')(async (ctx) => {
+    const options = parseOptions(args);
+    if (options === undefined || options.self || !options.tracker) return run(args, environment);
+    const tracker = await ctx.use(readTracker(options, environment.read));
+    return run(args, { ...environment, tracker });
+  });
 }
-
-export const workerReport: (args: readonly string[], environment: Environment) => Op<Outcome> =
-  notImplemented;

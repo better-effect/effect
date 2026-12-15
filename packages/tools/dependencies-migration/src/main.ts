@@ -1,6 +1,17 @@
-import { argv } from 'node:process';
-import { notImplemented } from '@better-effect/kernel';
+import { argv, stderr, stdout } from 'node:process';
+import { NamedError, op, runMain } from '@better-effect/kernel';
+import { EXIT_PASS, migrateDependencies } from './dependencies-migration.ts';
 
-const report: (args: readonly string[]) => number = notImplemented;
+class MigrationExit extends NamedError('MigrationExit')<{ readonly code: number }> {}
 
-process.exitCode = report(argv.slice(2));
+runMain(
+  op<{ errors: MigrationExit }>('dependencies-migration-entry')(async (ctx) => {
+    const outcome = await ctx.use(migrateDependencies(argv.slice(2)));
+    const stream = outcome.code === EXIT_PASS ? stdout : stderr;
+    stream.write(`${outcome.lines.join('\n')}\n`);
+    return outcome.code === EXIT_PASS
+      ? outcome.code
+      : ctx.fail(new MigrationExit({ code: outcome.code }));
+  }),
+  { exitCode: (failure) => failure.code, report: false },
+);

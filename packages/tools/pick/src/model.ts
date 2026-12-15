@@ -244,9 +244,3 @@ export function byPickOrder(left: Candidate, right: Candidate): number {
   if (left.dependents !== right.dependents) return right.dependents - left.dependents;
   return left.issue.createdAt.localeCompare(right.issue.createdAt);
 }
-
-export const VERDICT_STATES: readonly string[] = Object.freeze([
-  'plan-review',
-  'red-review',
-  'code-review',
-]);

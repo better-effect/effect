@@ -1,6 +1,5 @@
 export {
   COLOR_VARIABLES,
-  gh,
   GH_OUTPUT_LIMIT,
   ghCall,
   GhRateLimitError,

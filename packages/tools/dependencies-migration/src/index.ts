@@ -1,4 +1,3 @@
-export { pause } from './airlocks/gh.ts';
 export {
   DEFAULT_REPOSITORY,
   EXIT_FAILURE,
@@ -22,7 +21,6 @@ export {
   PAGE,
   POST_TRIES,
   POST_WAIT,
-  RATE_LIMIT_TEXT,
   RATE_LIMIT_WAIT,
   TRACKER,
 } from './tracker.ts';
