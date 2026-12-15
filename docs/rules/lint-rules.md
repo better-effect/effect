@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 120 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 121 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -16,11 +16,12 @@ rslint --max-warnings 0 .
 
 ## Rules that are off at the repository root
 
-| Rule              | Reason                                              |
-| ----------------- | --------------------------------------------------- |
-| `kernel-boundary` | 8 findings in 7 files on main; turns on in #3126    |
-| `no-comments`     | 111 findings in 20 files on main; turns on in #3127 |
-| `suggest-extract` | 35 findings in 22 files on main; turns on in #3128  |
+| Rule               | Reason                                              |
+| ------------------ | --------------------------------------------------- |
+| `kernel-boundary`  | 8 findings in 7 files on main; turns on in #3126    |
+| `no-comments`      | 111 findings in 20 files on main; turns on in #3127 |
+| `no-io-outside-op` | 37 findings in 9 files on main; turns on in #3130   |
+| `suggest-extract`  | 35 findings in 22 files on main; turns on in #3128  |
 
 ## airlock-at-edges
 
@@ -776,6 +777,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - A retry of a network call has no delay, so a failing service is hit again at once
   - Fix: Add `delay: <milliseconds>` to the retry options
+
+## no-io-outside-op
+
+Severity: error. Autofix: none. Presets: none.
+
+- The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`
+  - Fix: make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
 
 ## no-leaked-secret
 
