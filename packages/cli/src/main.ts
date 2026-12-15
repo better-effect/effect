@@ -27,12 +27,12 @@ class CommandFailed extends NamedError('CommandFailed')<{ readonly code: number 
 export const exitCodeOf: (pending: Promise<number>, report: (text: string) => void) => Op<number> =
   notImplemented;
 
-const startCli: () => Op<number> = notImplemented;
+const startCli: () => Promise<number> = notImplemented;
 
 if (entryPath() === import.meta.filename) {
   runMain(
     op<{ errors: CommandFailed }>('better-effect')(async (context) => {
-      const code = await context.use(startCli());
+      const code = await startCli();
       return code === ExitCode.OK ? undefined : context.fail(new CommandFailed({ code }));
     }),
     { exitCode: ({ code }) => code, report: false, signals: [] },
