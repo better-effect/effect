@@ -1,5 +1,6 @@
+import { causeOf, op } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
+import { attempt } from './airlocks/attempt.ts';
 import { promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
@@ -18,6 +19,9 @@ import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
 import { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
+import { failRun, runPipeline } from './upgrade/pipeline.ts';
+import { newRun } from './upgrade/run.ts';
+import { removeWorktree } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
@@ -111,8 +115,16 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export const upgrade: (
+export const upgrade = (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-) => Op<ExitCode> = notImplemented;
+): Op<ExitCode> =>
+  op('upgrade')(async (ctx): Promise<ExitCode> => {
+    const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const finished = await attempt(async () => ctx.use(runPipeline(run)));
+    const code =
+      finished.kind === 'ok' ? finished.value : await ctx.use(failRun(run, causeOf(finished)));
+    if (run.before !== undefined) await ctx.use(removeWorktree(run.cwd, run.before.root, ports));
+    return code;
+  });

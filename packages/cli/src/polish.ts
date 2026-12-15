@@ -1,14 +1,16 @@
-import { panic } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp } from './airlocks/op-promise.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
-import { PolishGitError } from './polish/errors.ts';
+import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
+import { REWRITE_REASON, TEST_PATH, checkTestFile, removedAssertions } from './polish/fence.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
 
 export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
   polishStallLimit: 3,
@@ -100,59 +102,6 @@ export interface FenceReport {
   readonly assertionsRemoved: boolean;
 }
 
-const TEST_PATH = Object.freeze(/\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?)\//);
-const ASSERTION = Object.freeze(/\bexpect\b|\bassert\b/);
-const REWRITE_REASON = 'tied to the old library internals (marked by the codemod)';
-
-const skippedMarks = (): RegExp =>
-  /\b(?:it|test|describe)\.(?:skip|todo)\b|\b(?:xit|xtest|xdescribe)\b/g;
-const weakMatchers = (): RegExp =>
-  /\.(?:toBeTruthy|toBeFalsy|toBeDefined)\(|\bexpect\.(?:anything|any)\(/g;
-
-const countOf = (text: string, pattern: RegExp): number => text.match(pattern)?.length ?? 0;
-
-function assertionLines(text: string): Map<string, number> {
-  const lines = new Map<string, number>();
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (ASSERTION.test(line)) lines.set(line, (lines.get(line) ?? 0) + 1);
-  }
-  return lines;
-}
-
-function removedAssertions(before: string, after: string): boolean {
-  const kept = assertionLines(after);
-  for (const [line, count] of assertionLines(before)) {
-    if ((kept.get(line) ?? 0) < count) return true;
-  }
-  return false;
-}
-
-function checkTestFile(
-  file: string,
-  before: string,
-  after: string,
-  marked: ReadonlySet<string>,
-): {
-  readonly violations: readonly string[];
-  readonly removed: boolean;
-  readonly rewritten: boolean;
-} {
-  const violations: string[] = [];
-  if (countOf(after, skippedMarks()) > countOf(before, skippedMarks())) {
-    violations.push(`${file}: test skipped or marked todo`);
-  }
-  if (countOf(after, weakMatchers()) > countOf(before, weakMatchers()))
-    violations.push(`${file}: matcher loosened`);
-  const removed = removedAssertions(before, after);
-  if (removed && !marked.has(file)) violations.push(`${file}: assertion removed or changed`);
-  return {
-    violations,
-    removed,
-    rewritten: marked.has(file) && (removed || before !== after),
-  };
-}
-
 export function fenceCheck(
   changes: readonly FileChange[],
   marked: ReadonlySet<string>,
@@ -202,10 +151,11 @@ async function committedText(ports: Ports, cwd: string, file: string): Promise<s
   return shown.code === 0 ? shown.stdout : undefined;
 }
 
-async function workingText(ports: Ports, cwd: string, file: string): Promise<string | undefined> {
-  const read = await attempt(async () => ports.fs.readText(join(cwd, file)));
-  return read.kind === 'ok' ? read.value : undefined;
-}
+const workingText = (ports: Ports, cwd: string, file: string): Op<string | undefined> =>
+  op('workingText')(async (): Promise<string | undefined> => {
+    const read = await attempt(async () => ports.fs.readText(join(cwd, file)));
+    return read.kind === 'ok' ? read.value : undefined;
+  });
 
 export function execPolishGit(ports: Ports): PolishGit {
   const git = async (cwd: string, ...args: string[]): Promise<string> => {
@@ -225,7 +175,7 @@ export function execPolishGit(ports: Ports): PolishGit {
         const before = isNew ? undefined : await committedText(ports, cwd, entry.file);
         const after = entry.code.includes('D')
           ? undefined
-          : await workingText(ports, cwd, entry.file);
+          : await promiseOfOp(workingText(ports, cwd, entry.file));
         found.push({
           file: entry.file,
           ...(before === undefined ? {} : { before }),
@@ -246,7 +196,179 @@ export function execPolishGit(ports: Ports): PolishGit {
   };
 }
 
-export const runPolish: (
+function exitFor(
+  stoppedBecause: PolishResult['stoppedBecause'],
+  violations: readonly string[],
+  reportDir: string,
+): PolishOutcome['exitCode'] {
+  if (stoppedBecause === 'zero-findings') return 0;
+  if (stoppedBecause === 'harness-failed') return 3;
+  if (stoppedBecause === 'fence-violated') {
+    return violations.every((violation) => violation.startsWith(`${reportDir}/`)) ? 1 : 4;
+  }
+  return 1;
+}
+
+interface LoopState {
+  readonly rounds: readonly PolishRound[];
+  readonly testsRewritten: readonly TestRewrite[];
+  readonly violations: readonly string[];
+  readonly assertionsUnchanged: boolean;
+  readonly stoppedBecause: PolishResult['stoppedBecause'];
+  readonly batch: PolishBatch;
+  readonly stalled: number;
+  readonly done: boolean;
+}
+
+interface LoopContext {
+  readonly options: PolishOptions;
+  readonly deps: PolishDeps;
+  readonly reportDir: string;
+}
+
+interface Counted {
+  readonly round: PolishRound;
+  readonly removed: boolean;
+}
+
+type RoundResult =
+  | { readonly kind: 'harness-failed' }
+  | (Counted & { readonly kind: 'fence-violated'; readonly violations: readonly string[] })
+  | (Counted & { readonly kind: 'stalled' })
+  | (Counted & {
+      readonly kind: 'improved';
+      readonly after: PolishBatch;
+      readonly rewritten: readonly TestRewrite[];
+    });
+
+function withRewrites(
+  known: readonly TestRewrite[],
+  found: readonly TestRewrite[],
+): readonly TestRewrite[] {
+  const next = [...known];
+  for (const entry of found) {
+    if (!next.some((seen) => seen.file === entry.file)) next.push(entry);
+  }
+  return next;
+}
+
+function applyRound(state: LoopState, result: RoundResult): LoopState {
+  if (result.kind === 'harness-failed') {
+    return { ...state, stoppedBecause: 'harness-failed', done: true };
+  }
+  const next = {
+    ...state,
+    rounds: [...state.rounds, result.round],
+    assertionsUnchanged: state.assertionsUnchanged && !result.removed,
+  };
+  if (result.kind === 'fence-violated') {
+    const { violations } = result;
+    return { ...next, violations, stoppedBecause: 'fence-violated', done: true };
+  }
+  if (result.kind === 'stalled') {
+    const stalled = state.stalled + 1;
+    const done = stalled >= MIGRATION_DEFAULTS.polishStallLimit;
+    return { ...next, stalled, done, ...(done ? { stoppedBecause: 'no-progress' } : {}) };
+  }
+  const done = result.after.total === 0;
+  return {
+    ...next,
+    stalled: 0,
+    testsRewritten: withRewrites(state.testsRewritten, result.rewritten),
+    batch: result.after,
+    done,
+    ...(done ? { stoppedBecause: 'zero-findings' } : {}),
+  };
+}
+
+const runRound = (round: number, ctx: LoopContext, batch: PolishBatch): Op<RoundResult> =>
+  op('runRound')(async (): Promise<RoundResult> => {
+    const { harness, git, markedTests } = ctx.deps;
+    const { cwd } = ctx.options;
+    const fixed = await attempt(async () => harness.fix({ batch: batch.text, repo: cwd, round }));
+    if (fixed.kind !== 'ok') {
+      await git.discard(cwd);
+      return { kind: 'harness-failed' };
+    }
+    const changes = await git.changes(cwd);
+    const filesChanged = changes.map((change) => change.file).toSorted();
+    const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
+    const entry = (findingsAfter: number): PolishRound => ({
+      round,
+      findingsBefore: batch.total,
+      findingsAfter,
+      filesChanged,
+    });
+    if (fence.violations.length > 0) {
+      await git.discard(cwd);
+      const { violations } = fence;
+      return {
+        kind: 'fence-violated',
+        round: entry(batch.total),
+        removed: true,
+        violations,
+      };
+    }
+    const after = await ctx.deps.batch();
+    const removed = fence.assertionsRemoved;
+    if (after.total >= batch.total) {
+      await git.discard(cwd);
+      return { kind: 'stalled', round: entry(after.total), removed };
+    }
+    await git.commit(
+      cwd,
+      `polish round ${String(round)}: ${String(batch.total)} to ${String(after.total)} findings`,
+    );
+    const rewritten = fence.testsRewritten;
+    return { kind: 'improved', round: entry(after.total), removed, after, rewritten };
+  });
+
+export const runPolish = (
   options: PolishOptions,
   deps: PolishDeps,
-) => Op<PolishOutcome | undefined> = notImplemented;
+): Op<PolishOutcome | undefined> =>
+  op('runPolish')(async (context): Promise<PolishOutcome | undefined> => {
+    if (options.harness === undefined || options.harness === 'off') return undefined;
+    const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
+    const { harness, git } = deps;
+    const gitBeforePolish = await git.head(options.cwd);
+    const probed = await attempt(async () => harness.version());
+    if (probed.kind !== 'ok') {
+      return panic(
+        new PolishHarnessVersionError({
+          harness: harness.name,
+          message: errorMessage(causeOf(probed)),
+        }),
+      );
+    }
+    const harnessVersion = probed.value;
+    let state: LoopState = {
+      rounds: [],
+      testsRewritten: [],
+      violations: [],
+      assertionsUnchanged: true,
+      stoppedBecause: 'zero-findings',
+      batch: await deps.batch(),
+      stalled: 0,
+      done: false,
+    };
+    for (let round = 1; state.batch.total > 0 && !state.done; round += 1) {
+      state = applyRound(state, await context.use(runRound(round, ctx, state.batch)));
+    }
+    const { rounds, testsRewritten, violations, assertionsUnchanged, stoppedBecause } = state;
+    return {
+      result: {
+        harness: harness.name,
+        harnessVersion,
+        promptFile: harness.promptFile,
+        promptHash: harness.promptHash,
+        gitBeforePolish,
+        rounds,
+        stoppedBecause,
+        assertionsUnchanged,
+      },
+      testsRewritten,
+      violations,
+      exitCode: exitFor(stoppedBecause, violations, ctx.reportDir),
+    };
+  });
