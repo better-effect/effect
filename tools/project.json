@@ -359,6 +359,8 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/check-lint-rule-rows.ts",
+        "{projectRoot}/scripts/check-exception-lists.ts",
+        "{projectRoot}/scripts/exception-lists*.ts",
         "{projectRoot}/scripts/lint-rule-rows*.ts",
         "{projectRoot}/scripts/deviations-*.ts",
         "{projectRoot}/scripts/lint-host-run.ts",
@@ -371,13 +373,15 @@
         "{projectRoot}/scripts/test/lint-host-run*",
         "{projectRoot}/scripts/test/deviations-audit*",
         "{projectRoot}/scripts/test/check-lint-rule-rows*",
+        "{projectRoot}/scripts/test/check-exception-lists*",
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
-        "{projectRoot}/scripts/test/support/module-state-lint.ts"
+        "{projectRoot}/scripts/test/support/module-state-lint.ts",
+        "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/check-exception-lists scripts/test/render-rules-page",
         "cwd": "tools"
       }
     },
@@ -686,6 +690,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+      }
+    },
+    "exception-lists": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/check-exception-lists.ts"
       }
     },
     "built-globals": {
