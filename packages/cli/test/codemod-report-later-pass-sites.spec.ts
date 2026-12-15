@@ -165,7 +165,7 @@ describe('the report accounts for a site fixed in any pass', () => {
       nodeVersion: 'v24.0.0',
       stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
     };
-    await upgrade(options, ports);
+    await promiseOfOp(upgrade(options, ports));
     const report = reportOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
     expect(report.summary.sites).toBe(6);
     expect(report.summary.byOutcome['fallback']).toBe(1);

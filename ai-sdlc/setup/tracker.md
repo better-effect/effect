@@ -20,9 +20,10 @@
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
 - `link-pr`: use the session tool's `link_pull_request` action with the full PR URL, `https://github.com/better-effect/effect/pull/<n>`, after opening or taking over the PR. A repository with no owner, for example `effect`, is refused (#3122).
-- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link.
+- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE" and .name != "Verdict" and .name != "CI") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link. It leaves out `Verdict`, which fails until the code review approves the head, and `CI`, which fails with any other job. Each other failed job has its own line.
 - `read-failed-log`: `gh run view <run id> -R $R --log-failed` It prints the log of each failed step of the run. The run id comes from <action>tracker:list-pr-checks</action>.
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
+- `rerun-verdict`: `gh run rerun "$(gh run list -R $R --workflow ci.yml --commit <head sha> --limit 1 --json databaseId --jq '.[0].databaseId')" -R $R --failed` It re-runs the failed jobs of the newest CI run on the head, so `Verdict` reads the new `review/verdict` status and `CI` turns green.
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -F sub_issue_id="$(gh api repos/$R/issues/<new issue number> --jq .id)"` The value is the REST id of the new issue, not its number. It must go with `-F`: GitHub refuses a `-f` value with HTTP 422 "not of type integer". Run it once. When its output is unclear, for example after an error of a `--jq` filter, read the link with <action>tracker:list-sub-issues</action> before you run it again. HTTP 422 "duplicate sub-issues" means that the link exists already: the work is done (#773, 14 Dec).
@@ -77,5 +78,7 @@
 - `dismiss-review`: `gh api -X PUT repos/$R/pulls/<pr>/reviews/<review id>/dismissals -f event=DISMISS -f message="superseded by VERDICT: APPROVED ROUND <n> at <sha>"`
 - `read-newest-decision-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(QUESTION|ANSWER|MODELS DISAGREE|DECIDED BY MODELS)")) | "\(.created_at) \(.body | split("\n")[0] | split(" ")[0:2] | join(" "))"' | grep -v '^$' | sort | tail -1` It prints the time and the first two words of the newest question, answer, disagreement or agreement marker of issue <n>. It prints no option and no reason of a pick. No output means that the issue has none.
 - `read-issue-without-comments`: `gh issue view <n> -R $R --json number,title,body,labels,state` It returns no comment.
+- `list-claim-markers`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.created_at) \(.id) \(.html_url) \(.updated_at) \(.body | split("\n")[0])"' | grep -v '^$' | sort -k1,1 -k2,2n` It prints every claim and released marker of issue <n>, oldest first, in any state.
+- `find-own-pick`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select((.body | startswith("PICK ")) and (.body | split("\n")[0] | contains("run=<run id>"))) | .id'` It prints the id of each pick of your run on issue <n>, and nothing of any other comment. No output: your pick is not there.
 
 </actions>

@@ -232,15 +232,17 @@ describe('[report idempotent marks] upgrade', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          stages: {
-            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+      await promiseOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            stages: {
+              codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+            },
           },
-        },
-        ports,
+          ports,
+        ),
       );
       const written: unknown = JSON.parse(
         await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'),

@@ -721,7 +721,7 @@ export interface MachineInfo {
 }
 
 // @public (undocumented)
-export function main(args: readonly string[], io: Io): Promise<ExitCode>;
+export const main: (args: readonly string[], io: Io) => Op<ExitCode>;
 
 // @public (undocumented)
 export interface MappingRow {
@@ -1184,7 +1184,7 @@ export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, 
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 
 // @public (undocumented)
-export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
+export const runPolish: (options: PolishOptions, deps: PolishDeps) => Op<PolishOutcome | undefined>;
 
 // @public (undocumented)
 export const runTests: (side: Worktree, runs: number, ports: Ports) => Op<TestRun>;
@@ -1495,7 +1495,7 @@ export const UNKNOWN_GROUP = "unknown";
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
-export function upgrade(options: UpgradeOptions, ports: Ports, context?: RunContext): Promise<ExitCode>;
+export const upgrade: (options: UpgradeOptions, ports: Ports, context?: RunContext) => Op<ExitCode>;
 
 // @public (undocumented)
 export interface UpgradeOptions {
@@ -1573,11 +1573,11 @@ export interface UpgradeStages {
     // Warning: (ae-forgotten-export) The symbol "runInit" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
-    readonly init: typeof runInit;
+    readonly init: Promised<typeof runInit>;
     // (undocumented)
     readonly planDependencies: typeof planDependencies;
     // (undocumented)
-    readonly polish: typeof runPolish;
+    readonly polish: Promised<typeof runPolish>;
     // Warning: (ae-forgotten-export) The symbol "Promised" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)

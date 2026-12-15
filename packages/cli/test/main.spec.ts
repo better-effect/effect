@@ -8,6 +8,7 @@ import {
   makeProject,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -25,27 +26,27 @@ function capture(): { out: string[]; err: string[]; io: ReturnType<typeof nodeIo
 describe('better-effect router', () => {
   it('--help exits 0 with usage', async () => {
     const c = capture();
-    expect(await main(['--help'], c.io)).toBe(0);
+    expect(await promiseOfOp(main(['--help'], c.io))).toBe(0);
     expect(c.out.join('')).toBe(USAGE);
   });
 
   it('unknown command exits 2', async () => {
     const c = capture();
-    expect(await main(['frobnicate'], c.io)).toBe(2);
+    expect(await promiseOfOp(main(['frobnicate'], c.io))).toBe(2);
     expect(c.err.join('')).toContain('Unknown command: frobnicate');
     expect(c.err.join('')).toContain('Usage:');
   });
 
   it('no command exits 2', async () => {
     const c = capture();
-    expect(await main([], c.io)).toBe(2);
+    expect(await promiseOfOp(main([], c.io))).toBe(2);
     expect(c.err.join('')).toContain('Usage:');
   });
 
   it('every command is wired and rejects an unknown flag with exit 2', async () => {
     for (const command of ['upgrade', 'check']) {
       const c = capture();
-      expect(await main([command, '--frobnicate'], c.io)).toBe(2);
+      expect(await promiseOfOp(main([command, '--frobnicate'], c.io))).toBe(2);
       expect(c.err.join('')).toContain('--frobnicate');
     }
   });
@@ -58,7 +59,7 @@ describe('better-effect router', () => {
         'src/index.ts': 'export const one = 1;\n',
       });
       const c = capture();
-      expect(await main(['check'], { ...c.io, cwd: dir })).toBe(0);
+      expect(await promiseOfOp(main(['check'], { ...c.io, cwd: dir }))).toBe(0);
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
@@ -99,7 +100,7 @@ describe('better-effect router', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      const code = await main(['upgrade', '--no-bench'], io);
+      const code = await promiseOfOp(main(['upgrade', '--no-bench'], io));
       const lines = c.out
         .join('')
         .split('\n')

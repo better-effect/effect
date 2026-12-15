@@ -18,7 +18,7 @@
 <do>
 
 - When a released marker with your run id is on the item already (the hand-off releases before the label swap, or an earlier finish of this run), skip the delete and the marker.
-- Delete the claim with <action>tracker:delete-claim</action>. The claim ref is a branch on the tracker, not a local branch: <action>vcs:list-remote-claims</action> lists it (#337). When the claim ref is gone already, read the newest claim or released marker. When it is still your claim, skip the delete and post the released marker. When it is another agent's claim, post nothing.
+- Before the delete, read the claim markers, and take the case of the release in `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`. Delete the claim only when the newest claim marker is your claim. When it is the claim of another run, delete no ref and post nothing. When the claim ref is gone already and the claim is yours, skip the delete and post the released marker.
 - Post the <fact>tracker.markers:released</fact> marker with its reason, as a new comment. Do not edit your claim comment: only a beat edits it. An edit with the released text overwrote the claim marker of #2277 (14 Dec).
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
 - Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question (Q409 on #2205, for #1538, 14 Dec).
@@ -49,5 +49,6 @@
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
+- `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`
 
 </knowledge>

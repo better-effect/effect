@@ -133,7 +133,7 @@ async function upgradeOf(dir: string): Promise<readonly ReportFile[]> {
     nodeVersion: 'v24.0.0',
     stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await promiseOfOp(upgrade(options, ports));
   return reportFilesOf(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
 }
 

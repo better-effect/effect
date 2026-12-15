@@ -1,6 +1,6 @@
-import { ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
-import type { PickError } from './airlocks/gh.ts';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { GhFailure } from './airlocks/gh.ts';
 
 export const BOARD_MAX_AGE = 120_000;
 export const LOCK_STALE = 60_000;
@@ -29,53 +29,40 @@ export interface Cache {
   readonly remember: (
     key: string,
     maxAge: number | undefined,
-    load: () => SyncResult<string, PickError>,
+    load: () => Op<string, GhFailure>,
     fresh?: boolean,
-  ) => SyncResult<string, PickError>;
+  ) => Op<string, GhFailure>;
   readonly stats: () => CacheStats;
 }
 
-type Load = () => SyncResult<string, PickError>;
-
-function pause(milliseconds: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
-}
+type Load = () => Op<string, GhFailure>;
 
 export function statsLine(stats: CacheStats): string {
   return `cache: ${String(stats.hits)}/${String(stats.calls)}`;
 }
 
-export function openCache(
-  store: Store,
-  clock: () => number,
-  fresh: boolean,
-  sleep: (milliseconds: number) => void = pause,
-): Cache {
+function hitOf(
+  stored: StoredValue | undefined,
+  maxAge: number | undefined,
+  since: number,
+  now: number,
+): string | undefined {
+  if (stored === undefined || stored.writtenAt < since) return undefined;
+  if (maxAge !== undefined && now - stored.writtenAt >= maxAge) return undefined;
+  return stored.value;
+}
+
+export function openCache(store: Store, fresh: boolean): Cache {
   let hits = 0;
   let calls = 0;
 
-  const hitOf = (
-    stored: StoredValue | undefined,
-    maxAge: number | undefined,
-    since: number,
-  ): SyncResult<string, PickError> | undefined => {
-    if (stored === undefined || stored.writtenAt < since) return undefined;
-    if (maxAge !== undefined && clock() - stored.writtenAt >= maxAge) return undefined;
-    hits += 1;
-    return ok(stored.value);
-  };
-
-  const loadAndStore = (key: string, load: Load): SyncResult<string, PickError> => {
-    calls += 1;
-    const loaded = load();
-    if (loaded.kind === 'ok') store.write(key, loaded.value, clock());
-    return loaded;
-  };
-
-  const staleLock = (key: string): boolean => {
-    const lockedAt = store.lockedAt(key);
-    return lockedAt !== undefined && clock() - lockedAt > LOCK_STALE;
-  };
+  const loadAndStore = (key: string, load: Load): Op<string, GhFailure> =>
+    op<{ errors: GhFailure }>('cache-load')(async (ctx) => {
+      calls += 1;
+      const loaded = await ctx.use(load());
+      store.write(key, loaded, ctx.now());
+      return loaded;
+    });
 
   const lockedLoad = (
     key: string,
@@ -83,36 +70,48 @@ export function openCache(
     load: Load,
     started: number,
     since: number,
-  ): SyncResult<string, PickError> => {
-    for (;;) {
-      if (store.lock(key, clock())) {
-        const loaded = loadAndStore(key, load);
-        store.unlock(key);
-        return loaded;
+  ): Op<string, GhFailure> =>
+    op<{ errors: GhFailure }>('cache-locked-load')(async (ctx) => {
+      for (;;) {
+        if (store.lock(key, ctx.now())) {
+          try {
+            return await ctx.use(loadAndStore(key, load));
+          } finally {
+            store.unlock(key);
+          }
+        }
+        const lockedAt = store.lockedAt(key);
+        if (lockedAt !== undefined && ctx.now() - lockedAt > LOCK_STALE) {
+          store.unlock(key);
+          continue;
+        }
+        if (ctx.now() - started >= LOCK_WAIT) return await ctx.use(loadAndStore(key, load));
+        await ctx.sleep(LOCK_POLL);
+        const written = hitOf(store.read(key), maxAge, since, ctx.now());
+        if (written !== undefined) {
+          hits += 1;
+          return written;
+        }
       }
-      if (staleLock(key)) {
-        store.unlock(key);
-        continue;
-      }
-      if (clock() - started >= LOCK_WAIT) return loadAndStore(key, load);
-      sleep(LOCK_POLL);
-      const written = hitOf(store.read(key), maxAge, since);
-      if (written !== undefined) return written;
-    }
-  };
+    });
 
   const remember = (
     key: string,
     maxAge: number | undefined,
     load: Load,
     freshRead = false,
-  ): SyncResult<string, PickError> => {
-    const skipRead = fresh || freshRead;
-    const started = clock();
-    const since = skipRead ? started : Number.NEGATIVE_INFINITY;
-    const cached = skipRead ? undefined : hitOf(store.read(key), maxAge, since);
-    return cached ?? lockedLoad(key, maxAge, load, started, since);
-  };
+  ): Op<string, GhFailure> =>
+    op<{ errors: GhFailure }>('cache-remember')(async (ctx) => {
+      const skipRead = fresh || freshRead;
+      const started = ctx.now();
+      const since = skipRead ? started : Number.NEGATIVE_INFINITY;
+      const cached = skipRead ? undefined : hitOf(store.read(key), maxAge, since, started);
+      if (cached !== undefined) {
+        hits += 1;
+        return cached;
+      }
+      return await ctx.use(lockedLoad(key, maxAge, load, started, since));
+    });
 
   return { remember, stats: () => ({ hits, calls }) };
 }

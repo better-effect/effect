@@ -48,6 +48,12 @@
   - Evidence: the newest stage marker is a code verdict that approves, and a <fact>tracker.markers:implementation-ready</fact> marker is newer than the newest <fact>tracker.markers:tests-ready</fact> marker.
   - Event: none. No code change.
   - To: code review. Never merge: a head that changed after the approval needs a new review.
+- `green-handoff-swap-repair`: green to code review.
+  - From: green.
+  - Entry: `in-green` "green ready".
+  - Evidence: the newest stage marker is <fact>tracker.markers:implementation-ready</fact>, and its `sha=` is the head of the PR.
+  - Event: none. No code change and no second implementation ready marker.
+  - To: code review.
 
 ## Rows: code review
 

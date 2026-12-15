@@ -1,6 +1,6 @@
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { BenchError } from '../bench/types.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
@@ -22,7 +22,16 @@ import {
   keptRounds,
 } from './format-stage.ts';
 import { reportStage } from './report-stage.ts';
-import { StageFailure, exitCodeOf, stageFailureExit, writeRecord } from './run.ts';
+import {
+  StageFailure,
+  exitCodeOf,
+  recordBefore,
+  recordHarness,
+  recordNode,
+  recordPolished,
+  stageFailureExit,
+  writeRecord,
+} from './run.ts';
 import type { Run } from './run.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 
@@ -30,27 +39,32 @@ type Preflighted = Awaited<ReturnType<UpgradeStages['preflight']>>;
 type Plan = ReturnType<UpgradeStages['planDependencies']>;
 type Applied = Awaited<ReturnType<UpgradeStages['applyDependencies']>>;
 
-async function preflightStage(
+const preflightStage = (
   run: Run,
-): Promise<
-  { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
-> {
-  const { options, ports, cwd } = run;
-  const project = await promiseOfOp(
-    loadProject(cwd, options.importStyle, ports, await promiseOfOp(bundlerEntriesOf(cwd, ports))),
+): Op<{ readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }> =>
+  op('preflightStage')(
+    async (
+      ctx,
+    ): Promise<
+      { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
+    > => {
+      const { options, ports, cwd } = run;
+      const project = await ctx.use(
+        loadProject(cwd, options.importStyle, ports, await ctx.use(bundlerEntriesOf(cwd, ports))),
+      );
+      const refusal = await run.stages.preflight(project, ports, {
+        allowNodeMismatch: options.allowNodeMismatch,
+        ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
+      });
+      if (!refusal.ok) return { stop: refusal.exitCode };
+      run.ran.push('preflight');
+      recordNode(run, nodeOf(refusal));
+      run.notes.push(
+        `semantics: timeout=${options.timeout}, airlockTransient=${options.airlockTransient ?? 'preserve'} (recorded; the migrate rules take no option yet)`,
+      );
+      return { project, gitSha: refusal.gitSha };
+    },
   );
-  const refusal = await run.stages.preflight(project, ports, {
-    allowNodeMismatch: options.allowNodeMismatch,
-    ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
-  });
-  if (!refusal.ok) return { stop: refusal.exitCode };
-  run.ran.push('preflight');
-  run.node = nodeOf(refusal);
-  run.notes.push(
-    `semantics: timeout=${options.timeout}, airlockTransient=${options.airlockTransient ?? 'preserve'} (recorded; the migrate rules take no option yet)`,
-  );
-  return { project, gitSha: refusal.gitSha };
-}
 
 function nodeOf(refusal: Preflighted): Run['node'] {
   return {
@@ -120,32 +134,38 @@ function recordToolingChanges(run: Run, changes: NonNullable<Applied['tooling']>
   }
 }
 
-async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
-  const { cwd, ports, options } = run;
-  run.ran.push('deps');
-  const used = await usedImports(cwd, [...run.changed], ports);
-  const sourceFiles = await promiseOfOp(listSourceFiles(cwd, ports));
-  const residue = await promiseOfOp(effectStillImported(cwd, sourceFiles, ports));
-  const plan = run.stages.planDependencies(project, used, await depSource(options, ports), {
-    install: options.install,
-    stillImported: residue,
-    projectImports: await usedImports(cwd, sourceFiles, ports),
+const depsStage = (run: Run, project: ProjectInfo): Op<DepsResult> =>
+  op('depsStage')(async (ctx): Promise<DepsResult> => {
+    const { cwd, ports, options } = run;
+    run.ran.push('deps');
+    const used = await ctx.use(usedImports(cwd, [...run.changed], ports));
+    const sourceFiles = await ctx.use(listSourceFiles(cwd, ports));
+    const residue = await ctx.use(effectStillImported(cwd, sourceFiles, ports));
+    const plan = run.stages.planDependencies(
+      project,
+      used,
+      await ctx.use(depSource(options, ports)),
+      {
+        install: options.install,
+        stillImported: residue,
+        projectImports: await ctx.use(usedImports(cwd, sourceFiles, ports)),
+      },
+    );
+    if (plan.kept !== undefined) {
+      run.notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
+    }
+    run.notes.push(...(plan.notes ?? []));
+    const outcome = await run.stages.applyDependencies(project, plan, ports);
+    if (outcome.exitCode !== ExitCode.OK) {
+      return panic(new StageFailure({ message: `install failed: ${outcome.installOutput}` }));
+    }
+    if (outcome.changes.length > 0) run.changed.add('package.json');
+    recordToolingChanges(run, outcome.tooling ?? []);
+    const reloaded = await ctx.use(
+      loadProject(cwd, options.importStyle, ports, project.bundlerEntries),
+    );
+    return { project: reloaded, used, plan, outcome };
   });
-  if (plan.kept !== undefined) {
-    run.notes.push(`deps: kept ${plan.kept.join(', ')} because migrated sources still import it`);
-  }
-  run.notes.push(...(plan.notes ?? []));
-  const outcome = await run.stages.applyDependencies(project, plan, ports);
-  if (outcome.exitCode !== ExitCode.OK) {
-    return panic(new StageFailure({ message: `install failed: ${outcome.installOutput}` }));
-  }
-  if (outcome.changes.length > 0) run.changed.add('package.json');
-  recordToolingChanges(run, outcome.tooling ?? []);
-  const reloaded = await promiseOfOp(
-    loadProject(cwd, options.importStyle, ports, project.bundlerEntries),
-  );
-  return { project: reloaded, used, plan, outcome };
-}
 
 async function regenerateAfterRepair(
   run: Run,
@@ -200,150 +220,160 @@ function polishCodes(polishExit: PolishOutcome['exitCode'], checkExit: ExitCode)
   return polishExit === ExitCode.TYPE_ERRORS ? [ExitCode.TYPE_ERRORS, checkExit] : [checkExit];
 }
 
-async function startPolish(
+const startPolish = (
   run: Run,
   call: () => ReturnType<UpgradeStages['polish']>,
-): Promise<PolishOutcome | undefined> {
-  const outcome = await attempt(call);
-  if (outcome.kind === 'ok') return outcome.value;
-  const failure = causeOf(outcome);
-  if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
-  run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
-  return undefined;
-}
+): Op<PolishOutcome | undefined> =>
+  op('startPolish')(async (): Promise<PolishOutcome | undefined> => {
+    const outcome = await attempt(call);
+    if (outcome.kind === 'ok') return outcome.value;
+    const failure = causeOf(outcome);
+    if (!(failure instanceof PolishHarnessVersionError)) panic(failure);
+    run.notes.push(`Polish could not start ${failure.harness}: ${failure.message}`);
+    return undefined;
+  });
 
-async function polishStage(
+const polishStage = (
   run: Run,
   polish: UpgradePolish,
   runCheck: () => Promise<CheckResult>,
   checked: CheckResult,
-): Promise<CheckResult> {
-  const { cwd, options } = run;
-  run.ran.push('polish');
-  const git = polish.git ?? execPolishGit(run.ports);
-  if ((await git.changes(cwd)).length > 0) {
-    await git.commit(cwd, 'better-effect: deterministic migration');
-  }
-  const polished = await startPolish(run, async () =>
-    run.stages.polish(
-      {
-        cwd,
-        harness: polish.harness.name,
-        reportDir: options.reportDir,
-      },
-      {
-        harness: polish.harness,
-        git,
-        batch: async () => batchOf(await runCheck()),
-        ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
-      },
-    ),
-  );
-  if (polished === undefined) {
-    run.results.push(checked.exitCode);
-    return checked;
-  }
-  run.polished = polished;
-  for (const round of keptRounds(polished.result)) {
-    for (const file of round.filesChanged) run.changed.add(file);
-  }
-  await formatPolished(run, polished.result);
-  const after = await runCheck();
-  run.results.push(...polishCodes(polished.exitCode, after.exitCode));
-  return after;
-}
-
-async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
-  run.ran.push('check');
-  const runCheck = async (): Promise<CheckResult> =>
-    run.stages.check(
-      project,
-      { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
-      run.ports,
+): Op<CheckResult> =>
+  op('polishStage')(async (ctx): Promise<CheckResult> => {
+    const { cwd, options } = run;
+    run.ran.push('polish');
+    const git = polish.git ?? execPolishGit(run.ports);
+    if ((await git.changes(cwd)).length > 0) {
+      await git.commit(cwd, 'better-effect: deterministic migration');
+    }
+    const polished = await ctx.use(
+      startPolish(run, async () =>
+        run.stages.polish(
+          {
+            cwd,
+            harness: polish.harness.name,
+            reportDir: options.reportDir,
+          },
+          {
+            harness: polish.harness,
+            git,
+            batch: async () => batchOf(await runCheck()),
+            ...(polish.markedTests === undefined ? {} : { markedTests: polish.markedTests }),
+          },
+        ),
+      ),
     );
-  const checked = await runCheck();
-  const { polish } = run.options;
-  if (polish === undefined || checked.clean) {
-    run.results.push(checked.exitCode);
-    return checked;
-  }
-  return polishStage(run, polish, runCheck, checked);
-}
-
-async function harnessStage(run: Run): Promise<void> {
-  const { before } = run;
-  if (before === undefined) return;
-  run.ran.push('harness');
-  const outcome = await attempt(async () =>
-    run.stages.harness(
-      before,
-      { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd) },
-      { runs: DEFAULT_HARNESS_RUNS },
-      run.ports,
-    ),
-  );
-  if (outcome.kind === 'ok') {
-    run.harness = outcome.value;
-    run.results.push(outcome.value.exitCode);
-    return;
-  }
-  const cause = causeOf(outcome);
-  run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
-  run.notes.push(`harness: ${errorMessage(cause)}`);
-}
-
-export async function runPipeline(run: Run): Promise<ExitCode> {
-  const { cwd, ports } = run;
-  const preflighted = await preflightStage(run);
-  if ('stop' in preflighted) return preflighted.stop;
-  await initStage(run);
-  if (run.options.bench) {
-    run.before = await promiseOfOp(addBeforeWorktree(cwd, ports));
-    run.ran.push('worktree');
-  }
-  const sourceBefore = await promiseOfOp(listSourceFiles(cwd, ports));
-  const hashBefore = await hashes(cwd, sourceBefore, ports);
-  const codemod = await codemodStage(run, sourceBefore);
-  await composeStage(run, preflighted.project);
-  const firstGenerated = await generateStage(run, preflighted.project);
-  const deps = await depsStage(run, preflighted.project);
-  const repaired = await repairStage(run, deps.project);
-  const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
-  await formatChanged(run);
-  const checked = await checkStage(run, deps.project);
-  noteIdleRepair(run, repaired, checked);
-  await harnessStage(run);
-  run.ran.push('report');
-  const sourceAfter = await promiseOfOp(listSourceFiles(cwd, ports));
-  const hashAfter = await hashes(cwd, sourceAfter, ports);
-  const code = await reportStage(run, {
-    project: deps.project,
-    gitSha: preflighted.gitSha,
-    hashBefore,
-    sourceAfter,
-    hashAfter,
-    codemod,
-    used: deps.used,
-    plan: deps.plan,
-    outcome: deps.outcome,
-    generated,
-    repaired,
-    checked,
+    if (polished === undefined) {
+      run.results.push(checked.exitCode);
+      return checked;
+    }
+    recordPolished(run, polished);
+    for (const round of keptRounds(polished.result)) {
+      for (const file of round.filesChanged) run.changed.add(file);
+    }
+    await ctx.use(formatPolished(run, polished.result));
+    const after = await runCheck();
+    run.results.push(...polishCodes(polished.exitCode, after.exitCode));
+    return after;
   });
-  await formatReports(run);
-  await writeRecord(run, code);
-  await formatRecord(run);
-  return code;
-}
 
-export async function failRun(run: Run, cause: unknown): Promise<ExitCode> {
-  const code = exitCodeOf([
-    ...run.results,
-    cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
-  ]);
-  run.notes.push(errorMessage(cause));
-  await attempt(async () => formatChanged(run));
-  const written = await attempt(async () => writeRecord(run, code));
-  if (written.kind === 'ok') await attempt(async () => formatRecord(run));
-  return code;
-}
+const checkStage = (run: Run, project: ProjectInfo): Op<CheckResult> =>
+  op('checkStage')(async (ctx): Promise<CheckResult> => {
+    run.ran.push('check');
+    const runCheck = async (): Promise<CheckResult> =>
+      run.stages.check(
+        project,
+        { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },
+        run.ports,
+      );
+    const checked = await runCheck();
+    const { polish } = run.options;
+    if (polish === undefined || checked.clean) {
+      run.results.push(checked.exitCode);
+      return checked;
+    }
+    return ctx.use(polishStage(run, polish, runCheck, checked));
+  });
+
+const harnessStage = (run: Run): Op<void> =>
+  op('harnessStage')(async (): Promise<void> => {
+    const { before } = run;
+    if (before === undefined) return;
+    run.ran.push('harness');
+    const outcome = await attempt(async () =>
+      run.stages.harness(
+        before,
+        { path: run.cwd, gitSha: await run.ports.git.headSha(run.cwd) },
+        { runs: DEFAULT_HARNESS_RUNS },
+        run.ports,
+      ),
+    );
+    if (outcome.kind === 'ok') {
+      recordHarness(run, outcome.value);
+      run.results.push(outcome.value.exitCode);
+      return;
+    }
+    const cause = causeOf(outcome);
+    run.results.push(cause instanceof BenchError ? cause.exitCode : ExitCode.INTERNAL);
+    run.notes.push(`harness: ${errorMessage(cause)}`);
+  });
+
+export const runPipeline = (run: Run): Op<ExitCode> =>
+  op('runPipeline')(async (ctx): Promise<ExitCode> => {
+    const { cwd, ports } = run;
+    const preflighted = await ctx.use(preflightStage(run));
+    if ('stop' in preflighted) return preflighted.stop;
+    await initStage(run);
+    if (run.options.bench) {
+      recordBefore(run, await ctx.use(addBeforeWorktree(cwd, ports)));
+      run.ran.push('worktree');
+    }
+    const sourceBefore = await ctx.use(listSourceFiles(cwd, ports));
+    const hashBefore = await ctx.use(hashes(cwd, sourceBefore, ports));
+    const codemod = await codemodStage(run, sourceBefore);
+    await composeStage(run, preflighted.project);
+    const firstGenerated = await generateStage(run, preflighted.project);
+    const deps = await ctx.use(depsStage(run, preflighted.project));
+    const repaired = await repairStage(run, deps.project);
+    const generated = await regenerateAfterRepair(run, deps.project, repaired, firstGenerated);
+    await ctx.use(formatChanged(run));
+    const checked = await ctx.use(checkStage(run, deps.project));
+    noteIdleRepair(run, repaired, checked);
+    await ctx.use(harnessStage(run));
+    run.ran.push('report');
+    const sourceAfter = await ctx.use(listSourceFiles(cwd, ports));
+    const hashAfter = await ctx.use(hashes(cwd, sourceAfter, ports));
+    const code = await ctx.use(
+      reportStage(run, {
+        project: deps.project,
+        gitSha: preflighted.gitSha,
+        hashBefore,
+        sourceAfter,
+        hashAfter,
+        codemod,
+        used: deps.used,
+        plan: deps.plan,
+        outcome: deps.outcome,
+        generated,
+        repaired,
+        checked,
+      }),
+    );
+    await ctx.use(formatReports(run));
+    await ctx.use(writeRecord(run, code));
+    await ctx.use(formatRecord(run));
+    return code;
+  });
+
+export const failRun = (run: Run, cause: unknown): Op<ExitCode> =>
+  op('failRun')(async (ctx): Promise<ExitCode> => {
+    const code = exitCodeOf([
+      ...run.results,
+      cause instanceof StageFailure ? stageFailureExit(cause) : ExitCode.INTERNAL,
+    ]);
+    run.notes.push(errorMessage(cause));
+    await attempt(async () => ctx.use(formatChanged(run)));
+    const written = await attempt(async () => ctx.use(writeRecord(run, code)));
+    if (written.kind === 'ok') await attempt(async () => ctx.use(formatRecord(run)));
+    return code;
+  });
