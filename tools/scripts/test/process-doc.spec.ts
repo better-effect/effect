@@ -21,6 +21,9 @@ const TASK = 'ai-sdlc/tasks/run.md';
 const WORK = 'ai-sdlc/responsibilities/work/do.md';
 const FACT = 'ai-sdlc/common-knowledge/fact.md';
 const TRACKER = 'ai-sdlc/setup/tracker.md';
+const RULES = 'ai-sdlc/repository/knowledge/rules.md';
+const CONFIG = 'ai-sdlc/repository/config/models.md';
+const BUILD = 'ai-sdlc/repository/setup/build.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
 const SAMPLE: Readonly<Record<string, string>> = {
   [AGENTS]: `# AGENTS.md\n\n${SWITCH}`,
@@ -29,6 +32,9 @@ const SAMPLE: Readonly<Record<string, string>> = {
   [FACT]: `# Fact\n\n- \`queue\`: Queue the PR: <action>tracker:queue-pr</action>.\n\n<setup>\n\n- \`${TRACKER}\`\n\n</setup>\n`,
   [TRACKER]: '# Setup: the tracker\n\n<actions>\n\n- `queue-pr`: `gh pr merge`\n\n</actions>\n',
 };
+
+const withKnowledge = (file: string): string =>
+  (SAMPLE[WORK] ?? '').replace(`- \`${FACT}\``, `- \`${FACT}\`\n- \`${file}\``);
 
 function problemsOf(checks: readonly Check[]): Readonly<Record<string, readonly string[]>> {
   return Object.fromEntries(
@@ -288,5 +294,97 @@ describe('[process-doc] the process documents', () => {
         '<contract>\n\n- judgment:\n  - none.\n  - model: the code.\n\n</contract>\n',
       ),
     ).toStrictEqual(['w.md: the contract field judgment holds none with other items']);
+  });
+
+  it('[PD-25] a file of the repository level is live: a broken link and a dead file are reported', () => {
+    expect(
+      failuresWith({
+        [WORK]: withKnowledge(RULES),
+        [RULES]: '# Rules\n\n- Read `ai-sdlc/repository/knowledge/gone.md`.\n',
+      })['links'],
+    ).toStrictEqual([`${RULES} names ai-sdlc/repository/knowledge/gone.md`]);
+    expect(failuresWith({ [RULES]: '# Rules\n' })).toStrictEqual({
+      'dead-files': [`${RULES} is dead`],
+    });
+  });
+
+  it('[PD-26] an action of the repository setup resolves, and a key on both levels is reported', () => {
+    const fact = (action: string): string =>
+      `# Fact\n\n- \`queue\`: Build: <action>${action}</action>.\n\n<setup>\n\n- \`${BUILD}\`\n- \`${TRACKER}\`\n\n</setup>\n`;
+    const build = (key: string): string =>
+      `# Setup: the build\n\n<actions>\n\n- \`${key}\`: \`make\`\n\n</actions>\n`;
+    expect(failuresWith({ [FACT]: fact('build:all'), [BUILD]: build('all') })).toStrictEqual({});
+    expect(
+      failuresWith({ [FACT]: fact('build:none'), [BUILD]: build('all') })['actions'],
+    ).toStrictEqual([`${FACT} names build:none`]);
+    expect(
+      failuresWith({
+        [FACT]: fact('build:all'),
+        [BUILD]: build('all'),
+        'ai-sdlc/setup/build.md': build('all'),
+      })['action-levels'],
+    ).toStrictEqual([
+      'build:all is in ai-sdlc/setup/build.md and in ai-sdlc/repository/setup/build.md',
+    ]);
+  });
+
+  it('[PD-27] a fact of the repository knowledge or of the repository config resolves', () => {
+    const work = (fact: string): string =>
+      withKnowledge(RULES).replace('- Work.', `- Use <fact>${fact}</fact>.`);
+    const rules = '# Rules\n\n- `row`: one row.\n\n- See `${CONFIG}`.\n';
+    const config = '# Config\n\n- `plan`: a model.\n';
+    expect(
+      failuresWith({ [WORK]: work('rules:row'), [RULES]: rules, [CONFIG]: config }),
+    ).toStrictEqual({});
+    expect(
+      failuresWith({ [WORK]: work('models:plan'), [RULES]: rules, [CONFIG]: config }),
+    ).toStrictEqual({});
+    expect(
+      failuresWith({ [WORK]: work('models:gone'), [RULES]: rules, [CONFIG]: config })['facts'],
+    ).toStrictEqual([`${WORK} names models:gone`]);
+  });
+
+  it('[PD-28] a setup file links to the repository config, and to no other file of the repository level', () => {
+    const tracker = (link: string): string =>
+      `# Setup: the tracker\n\n- See \`${link}\`.\n\n<actions>\n\n- \`queue-pr\`: \`gh pr merge\`\n\n</actions>\n`;
+    const rules = '# Rules\n';
+    const config = '# Config\n';
+    expect(failuresWith({ [TRACKER]: tracker(CONFIG), [CONFIG]: config })).toStrictEqual({});
+    expect(failuresWith({ [TRACKER]: tracker(RULES), [RULES]: rules })['levels']).toStrictEqual([
+      `${TRACKER} names ${RULES}`,
+    ]);
+  });
+
+  it.each([
+    ['an issue number', 'See #3058.', '#3058'],
+    ['a question id', 'As Q113 says.', 'Q113'],
+    ['a date', 'Since 14 Dec.', '14 Dec'],
+    ['a date in the ISO form', 'Since 2026-12-14.', '2026-12-14'],
+    ['a model id', 'Run gpt-6-luna.', 'gpt-6-luna'],
+    ['a slot name', 'Ask worker-10.', 'worker-10'],
+  ])('[PD-29] a core file that holds %s is reported with its line', (_name, text, value) => {
+    expect(
+      failuresWith({ [FACT]: SAMPLE[FACT]?.replace('# Fact\n', `# Fact\n\n- ${text}\n`) ?? '' })[
+        'repository-values'
+      ],
+    ).toStrictEqual([`${FACT}:3 holds ${value}`]);
+  });
+
+  it('[PD-30] a placeholder is no value, and the repository level names a model but no issue', () => {
+    expect(
+      failuresWith({
+        [FACT]: SAMPLE[FACT]?.replace('# Fact\n', '# Fact\n\n- See #<n> and <slot>.\n') ?? '',
+      }),
+    ).toStrictEqual({});
+    const work = withKnowledge(CONFIG);
+    expect(
+      failuresWith({
+        [WORK]: work,
+        [CONFIG]: '# Config\n\n- The model: gpt-6-luna on Codex. The slot: worker-1.\n',
+      }),
+    ).toStrictEqual({});
+    expect(
+      failuresWith({ [WORK]: work, [CONFIG]: '# Config\n\n- See #3058.\n' })['repository-values'],
+    ).toStrictEqual([`${CONFIG}:3 holds #3058`]);
   });
 });
