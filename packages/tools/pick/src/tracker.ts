@@ -303,26 +303,30 @@ export function trackerDetails(
   };
 }
 
+function uncached(): Cache {
+  return {
+    remember: (_key, _maxAge, load) => load(),
+    stats: () => ({ hits: 0, calls: 0 }),
+  };
+}
+
 export function trackerSources(): Sources {
   let cache: Cache | undefined;
   let token: string | undefined;
   let board: Board | undefined;
-  const cacheFor = (fresh: boolean): Cache => {
-    cache ??= openCache(fileStore(cacheFolder()), fresh);
-    return cache;
-  };
   return {
     board: (repository, fresh = false) =>
       op<{ errors: GhFailure }>('board')(async (ctx) => {
         token ??= await ctx.use(tokenOf(env, readAuthToken));
-        const loaded = await ctx.use(loadBoard(repository, ctx.now(), cacheFor(fresh), token));
+        cache ??= openCache(fileStore(cacheFolder()), fresh);
+        const loaded = await ctx.use(loadBoard(repository, ctx.now(), cache, token));
         board = loaded;
         return loaded;
       }),
-    details: (repository, fresh = false) =>
+    details: (repository) =>
       trackerDetails(
         repository,
-        cacheFor(fresh),
+        cache ?? uncached(),
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
       ),
