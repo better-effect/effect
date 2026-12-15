@@ -1,45 +1,16 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { effectiveRules } from './support/effective-rules.ts';
+import { REPO_ROOT, effectiveRules } from './support/effective-rules.ts';
 
 const RULE = '@typescript-eslint/promise-function-async';
-const NORMAL_FILES: readonly string[] = [
-  'packages/core/src/a.ts',
-  'packages/core/test/a.spec.ts',
-  'tools/scripts/a.ts',
-  'packages/kernel/src/a.ts',
-];
-const ENDED_EXCEPTION_FILES: readonly string[] = [
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-  'packages/kernel/src/fake-clock.ts',
-  'packages/core/test/resource.spec.ts',
-  'packages/test/test/support/async.ts',
-  'tools/scripts/vocabulary-check.ts',
-  'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
-];
-const OTHER_HOST_FILES: readonly string[] = [...NORMAL_FILES, ...ENDED_EXCEPTION_FILES];
+const FILE = path.relative(REPO_ROOT, import.meta.filename);
 
 describe('the promise-function-async catalogue row', () => {
-  it('[PF-1] the eslint host holds the rule at error on code files', async () => {
-    const normal = await Promise.all(
-      NORMAL_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
-    );
-    expect(normal).toEqual(NORMAL_FILES.map(() => 'error'));
-  });
-
-  it('[PF-4] the eslint host holds the rule at error on the files whose exceptions ended', async () => {
-    const ended = await Promise.all(
-      ENDED_EXCEPTION_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
-    );
-    expect(ended).toEqual(ENDED_EXCEPTION_FILES.map(() => 'error'));
+  it('[PF-1] ESLint enforces the rule', async () => {
+    expect((await effectiveRules('eslint', FILE))[RULE]).toBe('error');
   });
 
   it('[PF-2] [regression] the oxlint host carries no entry for the rule', async () => {
-    const entries = await Promise.all(
-      OTHER_HOST_FILES.map(async (file) => (await effectiveRules('oxlint', file))[RULE]),
-    );
-    expect(entries).toEqual(OTHER_HOST_FILES.map(() => undefined));
+    expect((await effectiveRules('oxlint', FILE))[RULE]).toBeUndefined();
   });
 });

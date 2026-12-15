@@ -6,7 +6,6 @@ import {
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
   LIB,
-  SOURCE_TO_OUTPUT,
   SPEC_FILES,
   SRC,
   STRICT_BOOLEAN_SCOPE,
@@ -298,7 +297,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'node/no-unpublished-import',
       host: ESLINT,
-      internal: [on(DEPENDENCY_SCOPE, [{ convertPath: SOURCE_TO_OUTPUT }])],
+      internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),
