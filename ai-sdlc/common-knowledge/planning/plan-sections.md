@@ -15,6 +15,7 @@
 - Code review: the riskiest part of this issue.
 - Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. List only an issue whose merge this plan needs, for example for a file or an export. An open dependency also holds back the plan review. A soft order, such as a sibling issue that is better done first, goes in the Caveats. A decision issue whose answer is already on the item is no dependency, also when the decision issue stays open: the plan needs the answer, not a merge. Name the answer with its link and its decision id next to the spec and decision ids, not in the Dependencies (#355). The body names the spec and decision ids. The tracker shows the issues that this one blocks.
 - A system change: the gate that its tests break.
+- Measurements: the command or the script that gave each count of the plan. When the script is not committed, put its full text in the plan, under the count, so that a later round can run it again (#2025).
 - Name a process rule by its file under `ai-sdlc/`. Old ids, such as a row of the process PR, a section of `AGENTS.md` or `docs/process.md`, no longer lead anywhere.
 - A finished plan has no template placeholder left.
 
