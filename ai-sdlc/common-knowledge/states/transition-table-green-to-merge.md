@@ -23,7 +23,7 @@
   - Recovery: missing frozen evidence rejects the row. Take `stop-frozen-line-missing` or `stop-frozen-commit-missing`.
 - `green-dispute`: green to red.
   - From: green.
-  - Entry: `in-green` "failed check for frozen-tests, not ready or a verdict that requests changes, and the fix needs a change to a frozen path". The GREEN conflict step, when a frozen path conflicts or a frozen test fails after a merge of main.
+  - Entry: `in-green` "not ready or a verdict that requests changes, and the fix needs a change to a frozen path". The GREEN conflict step, when a frozen path conflicts or a frozen test fails after a merge of main.
   - Guards: the fix needs a change of a frozen path. The run changed and pushed no frozen path.
   - Event: <fact>tracker.markers:dispute</fact>, on the issue.
   - To: red.
@@ -145,8 +145,8 @@ The rows of merge are in the order of the route. A new head wins over every othe
 
 - `stop-frozen-line-missing`: green, code review or merge to red review.
   - From: green, code review, merge.
-  - Entry: `by-state` "an input of the state is missing, or the frozen-tests line disagrees with the frozen commit".
-  - Inputs: the frozen commit, from its authority, and the frozen-tests line.
+  - Entry: `by-state` "an input of the state is missing, or the tests-frozen line disagrees with the frozen commit".
+  - Inputs: the frozen commit, from its authority, and the tests-frozen line.
   - Guards: the frozen commit has an authority, and the line is missing or names another commit.
   - Event: <fact>tracker.markers:frozen-line-missing</fact>, with the frozen commit and the link of the approving test verdict.
   - To: red review.

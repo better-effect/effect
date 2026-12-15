@@ -174,19 +174,15 @@
         "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
         "{projectRoot}/scripts/clean-room-allow.json",
-        "{projectRoot}/scripts/test/check-pr-frozen*",
-        "{projectRoot}/scripts/test/check-tests-frozen*",
         "{projectRoot}/scripts/test/check-red-scope*",
         "{projectRoot}/scripts/test/frozen-*",
         "{projectRoot}/scripts/test/check-no-stubs*",
         "{projectRoot}/scripts/test/generated-paths*",
-        "{projectRoot}/scripts/test/gate-bundle*",
         "{projectRoot}/scripts/test/check-test-ids*",
         "{projectRoot}/scripts/test/test-id-map*",
         "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/red-scope-plan*.ts",
         "{projectRoot}/scripts/test/red-scope-plan*",
-        "{projectRoot}/scripts/test/support/check-tests-frozen.ts",
         "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
@@ -196,7 +192,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-pr-frozen scripts/test/check-tests-frozen scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/gate-bundle scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
+        "command": "rstest run scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
@@ -459,19 +455,6 @@
           "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
-      }
-    },
-    "gate-bundle": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": {
-        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
-      }
-    },
-    "frozen-tests": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts"
       }
     },
     "behaviour-coverage": {

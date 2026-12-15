@@ -16,7 +16,7 @@ The inputs that each state needs:
 The hand-off of a stopped item. Take the first line that is true:
 
 - The issue holds two or more stage labels: ask a person, as rule 4 of `ai-sdlc/common-knowledge/tracker/precedence-on-conflict.md` says. Release with the reason `blocked`.
-- The frozen commit has an authority, and the frozen-tests line is missing or names another commit: post the <fact>tracker.markers:frozen-line-missing</fact> marker with that commit and the approving test verdict, and move the issue to red review. The test review writes the line again with that commit, and moves the issue back to the state it was in before the marker. Release with the reason `handoff`.
+- The frozen commit has an authority, and the tests-frozen line is missing or names another commit: post the <fact>tracker.markers:frozen-line-missing</fact> marker with that commit and the approving test verdict, and move the issue to red review. The test review writes the line again with that commit, and moves the issue back to the state it was in before the marker. Release with the reason `handoff`.
 - The frozen commit has no authority: no approving test verdict reviewed the newest <fact>tracker.markers:tests-ready</fact> marker. Move the issue to red review. Release with the reason `handoff`.
 - Any other missing input: do not stop here. The route of the state handles it, for example a new head in merge. Go on to that route. An input that a `<contract>` names in its `inputs` field is not "any other": release with the reason `blocked`.
 

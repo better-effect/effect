@@ -21,7 +21,6 @@
 - A RED edit of a test that type-checks only against the new types: the type-only `src` change (declarations, no logic) is a RED file too, with its 5W1H line. The pre-push hook runs lint and the type check on the affected projects, so a RED push with the test edit alone fails.
 - A change to a public declaration in the tests: the API report, a changeset, the doc pages of the package and the API map files. All four go in RED, because their gates (`doc-pages-current.spec`, `api-map-check.spec`) fail once `src` exports the new declaration. Regenerate them as `ai-sdlc/repository/knowledge/checks.md` says.
 - A new or removed export of a package that `packages/kit` re-exports: the generated `packages/kit/src/<package>.ts`.
-- A change to `tools/scripts/check-pr-frozen.ts` or to a file that it imports: the generated `tools/gates/check-pr-frozen.mjs`.
 - A dogfood child that converts a source file: the changed-lint list, as an implementation file, with the path to add.
 - A dogfood child that converts only test files: nothing more.
 - A `packages/*/src` file or a top-level `tools/scripts/*.ts` file that RED stubs: a file block of the plan with its RED 5W1H line, not a line in the `red-files` block. The red-scope check allows those paths by default, and RED review checks them against the file blocks of the plan (`ai-sdlc/repository/knowledge/scope.md`). The block is only for the other paths that the hand-off of the plan names.

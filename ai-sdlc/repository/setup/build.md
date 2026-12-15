@@ -3,7 +3,7 @@
 - The build tool is Nx, run through pnpm. Repository checks are Node scripts.
 - The host has no `timeout` command (`ai-sdlc/repository/setup/toolchain.md`). Do not wrap an action in it: the wrapped run exits 127. Start a long action in the background and use the time limit of your session tool.
 - In the main clone, each Nx target can fail on duplicate project names: the session tool keeps its own worktrees under `.claude/worktrees/`, and Nx reads their projects too. Do not edit `.nxignore` or `.gitignore`: they are tracked files. Run the action in your worktree under `.worktrees/`, or in a detached one on `origin/main` (<action>vcs:add-worktree-at-commit</action>, then <action>build:install</action>).
-- The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `frozen-tests-check` runs a script, not a target.
+- The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `red-scope-check` runs a script, not a target.
 
 <actions>
 
@@ -32,7 +32,6 @@
 - `red-scope-check`: `node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>`
 - When checking files allowed by an approved `red-files` block, also set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` from that pull request.
 - `red-scope-check-with-plan`: `GITHUB_TOKEN="$(gh auth token)" GITHUB_REPOSITORY=better-effect/effect GITHUB_HEAD_REF=<PR branch> PR_BODY="$(gh pr view <pr> -R better-effect/effect --json body -q .body)" node --conditions=@better-effect/source tools/scripts/check-red-scope.ts <commit of the tests>` It sets all four variables in one command. A run that prints `the approved red-files list was not read` missed one of them: run it again.
-- `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed` Run it in a worktree on the head of the PR branch: it compares the commit of the tests with the checked-out head. From the main clone on `origin/main` it can exit 1 while the head passes.
 - `clean-room-check`: `pnpm nx run tools:clean-room`
 - `vocabulary-check`: `pnpm nx run-many -t vocabulary -p tools --output-style=static` The same command as the `Vocabulary check` step of CI. It reads the names of the source, the specs and the docs against `tools/scripts/vocabulary.json` and `tools/scripts/vocabulary-allow.json`.
 - `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
@@ -44,7 +43,6 @@
 - `doc-pages-check`: `pnpm nx run tools:doc-pages --output-style=static -- --check --package <folder>` It prints "doc-pages: 0 problems".
 - `api-report-write`: `pnpm nx run <project>:api-report-write` It writes the API report of one package. For several packages, use `run-targets` with the target `api-report-write`, for example for `lint` and `cli`.
 - `kit-reexports`: `node --conditions=@better-effect/source tools/scripts/kit-reexports.ts --write` It writes `packages/kit/src/<package>.ts` from the exports of each package. With `--check` in place of `--write`, it prints each stale file and exits 1.
-- `gate-bundle`: `pnpm nx run tools:gate-bundle` It rebuilds `tools/gates/check-pr-frozen.mjs` from its sources. `gate-bundle.spec` fails while the committed bundle differs.
 - `write-vocabulary-table`: `node tools/scripts/vocabulary-check.ts --write` It regenerates `docs/naming/vocabulary-table.md` from `tools/scripts/vocabulary.json`.
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `lint-presets`: `pnpm --filter @better-effect/lint run gen:presets` It writes the generated oxlint presets of the lint package.
@@ -52,7 +50,6 @@
 - `lint-catalogue`: `pnpm --filter @better-effect/lint run gen:catalogue` It writes the generated catalogue files of the lint package.
 - `migration-guide`: `pnpm nx run tools:migration-guide` It writes the migration guide and `docs/agent-guide/llms-migration.txt`.
 - `render-rules-page-check`: `node tools/scripts/render-rules-page.ts --check` The script needs `--check` or `--write`. Without one, it prints its usage and fails.
-- `pr-frozen-check`: `PR_BODY="$(gh pr view <pr> -R better-effect/effect --json body -q.body)" PR_DRAFT=false BASE_SHA="$(git rev-parse origin/main)" node tools/gates/check-pr-frozen.mjs` The same check as the frozen-tests job of CI. It reads the `RED-SHA` line of the PR body. Without the three variables it refuses to run. Fetch main first.
 - `banned-words-check`: `pnpm nx run tools:banned-words --output-style=static`
 - `behaviour-coverage-check`: `pnpm nx run tools:behaviour-coverage --output-style=static` It fails when a `[B-<id>]` test id has no row in the behaviour ledger.
 - `jscpd-check`: `pnpm nx run tools:jscpd --output-style=static`

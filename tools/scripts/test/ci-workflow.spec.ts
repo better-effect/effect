@@ -78,9 +78,8 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     expect(idle.map(targetsIn)).toStrictEqual(idle.map(() => []));
   });
 
-  it('[CI-04] pnpm check runs banned-words and leaves frozen-tests out', () => {
+  it('[CI-04] pnpm check runs banned-words', () => {
     expect(checkTargets()).toContain('banned-words');
-    expect(checkScript()).not.toContain('frozen-tests');
   });
 
   it('[CI-10] pnpm check runs changed-lint and the tools target compares with origin/main', () => {

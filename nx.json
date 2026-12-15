@@ -131,9 +131,6 @@
     "behaviour-owners": {
       "cache": false
     },
-    "frozen-tests": {
-      "cache": false
-    },
     "pack": {
       "cache": false
     }

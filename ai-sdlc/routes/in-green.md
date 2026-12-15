@@ -17,7 +17,7 @@ A <fact>tracker.markers:merge-withdrawn</fact> marker sends an item from merge b
 - When it is "conflict", or "merge withdrawn" with a reason that names a conflict: read `ai-sdlc/responsibilities/green/fix-a-merge-conflict.md`.
 - When it is a verdict that approves, and the newest GREEN READY marker is newer than the newest RED READY marker: read `ai-sdlc/responsibilities/green/finish-a-missed-approval.md`.
 - When it is "green ready", and its `sha=` is the head of the PR: the hand-off missed its label swap. Write no code. Read `ai-sdlc/responsibilities/green/finish-a-missed-approval.md`.
-- When it is "failed check" for `frozen-tests`, or "not ready" or a verdict that requests changes, and the fix needs a change to a frozen path: read `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
+- When it is "not ready" or a verdict that requests changes, and the fix needs a change to a frozen path: read `ai-sdlc/responsibilities/green/dispute-a-frozen-test.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - When it is "failed check", "not ready", "queue ejected", "merge check failed" or "merge withdrawn": read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - Otherwise: read `ai-sdlc/routes/in-green-by-kind-of-plan.md`.
