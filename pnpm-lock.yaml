@@ -552,9 +552,15 @@ importers:
 
   packages/tools/dependencies-migration:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../schedule
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
@@ -600,9 +606,18 @@ importers:
 
   packages/tools/pick:
     dependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../cache
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../schedule
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io

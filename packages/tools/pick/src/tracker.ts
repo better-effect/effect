@@ -1,9 +1,13 @@
-import { err, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import { memo } from '@better-effect/cache';
+import { map, orElse } from '@better-effect/core';
+import { err, ok, op } from '@better-effect/kernel';
+import type { Op, OpResult, Result } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { retry } from '@better-effect/schedule';
 import { parseJson } from '@better-effect/tools-io';
 import { env } from 'node:process';
-import { gh, PickError, readAuthToken, tokenOf } from './airlocks/gh.ts';
+import { ghCall, PickError, readAuthToken, tokenOf } from './airlocks/gh.ts';
+import type { GhFailure, GhOptions } from './airlocks/gh.ts';
 import { cacheFolder, fileStore } from './airlocks/store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
@@ -27,11 +31,23 @@ export const REF_PREFIX = 'refs/heads/';
 export const CLAIM_PREFIX = 'refs/heads/claim/';
 export const DONE_STATUS = 'completed';
 export const RUNNING_CHECKS = 'checks are still running';
+export const GH_RATE_LIMIT_RETRIES = 3;
+export const GH_RATE_LIMIT_DELAY = 1000;
 
-type Step<A> = SyncResult<A, PickError>;
 type Row = Readonly<Record<string, unknown>>;
 
-function rows(output: string): Step<readonly Row[]> {
+export function ghCallWithRetry(
+  args: readonly string[],
+  options?: GhOptions,
+): Op<string, GhFailure> {
+  return retry(ghCall(args, options), {
+    times: GH_RATE_LIMIT_RETRIES,
+    policy: (info) => GH_RATE_LIMIT_DELAY * 2 ** (info.attempt - 1),
+    retryOnError: 'GhRateLimitError',
+  });
+}
+
+function rows(output: string): OpResult<readonly Row[], PickError> {
   const out: Row[] = [];
   for (const line of output.split('\n')) {
     if (line.trim() === '') continue;
@@ -58,8 +74,11 @@ function labels(row: Row): readonly string[] {
   return isArray(value) ? value.filter((name) => typeof name === 'string') : [];
 }
 
-function rowsOf(out: Step<string>): Step<readonly Row[]> {
-  return out.kind === 'ok' ? rows(out.value) : out;
+function rowsOf(source: Op<string, GhFailure>): Op<readonly Row[], GhFailure> {
+  return op<{ errors: GhFailure }>('rows-of')(async (ctx) => {
+    const parsed = rows(await ctx.use(source));
+    return parsed.kind === 'ok' ? parsed.value : ctx.fail(parsed.error);
+  });
 }
 
 function read(
@@ -70,11 +89,11 @@ function read(
   filter: string,
   token: string,
   fresh = false,
-): Step<string> {
+): Op<string, GhFailure> {
   return cache.remember(
     key,
     maxAge,
-    () => gh(['api', '--paginate', path, '--jq', filter], token),
+    () => ghCallWithRetry(['api', '--paginate', path, '--jq', filter], { token }),
     fresh,
   );
 }
@@ -120,45 +139,50 @@ export function loadBoard(
   now: number,
   cache: Cache,
   token: string,
-): Step<Board> {
-  const issues = rowsOf(
-    read(
-      cache,
-      `${repository}/board-issues`,
-      BOARD_MAX_AGE,
-      `repos/${repository}/issues?state=open&${PAGE}`,
-      ISSUE_FIELDS,
-      token,
-    ),
-  );
-  if (issues.kind !== 'ok') return issues;
-  const pulls = rowsOf(
-    read(
-      cache,
-      `${repository}/board-pulls`,
-      BOARD_MAX_AGE,
-      `repos/${repository}/pulls?state=open&${PAGE}`,
-      PULL_FIELDS,
-      token,
-    ),
-  );
-  if (pulls.kind !== 'ok') return pulls;
-  const refs = read(
-    cache,
-    `${repository}/board-claims`,
-    BOARD_MAX_AGE,
-    `repos/${repository}/git/matching-refs/heads/claim`,
-    CLAIM_FIELDS,
-    token,
-  );
-  if (refs.kind !== 'ok') return refs;
-  const claimRefs = new Set(
-    refs.value
-      .split('\n')
-      .filter((line) => line.startsWith(CLAIM_PREFIX))
-      .map((line) => line.slice(REF_PREFIX.length)),
-  );
-  return ok({ issues: issues.value.map(toIssue), pulls: pulls.value.map(toPull), claimRefs, now });
+): Op<Board, GhFailure> {
+  return op<{ errors: GhFailure }>('load-board')(async (ctx) => {
+    const issues = await ctx.use(
+      rowsOf(
+        read(
+          cache,
+          `${repository}/board-issues`,
+          BOARD_MAX_AGE,
+          `repos/${repository}/issues?state=open&${PAGE}`,
+          ISSUE_FIELDS,
+          token,
+        ),
+      ),
+    );
+    const pulls = await ctx.use(
+      rowsOf(
+        read(
+          cache,
+          `${repository}/board-pulls`,
+          BOARD_MAX_AGE,
+          `repos/${repository}/pulls?state=open&${PAGE}`,
+          PULL_FIELDS,
+          token,
+        ),
+      ),
+    );
+    const refs = await ctx.use(
+      read(
+        cache,
+        `${repository}/board-claims`,
+        BOARD_MAX_AGE,
+        `repos/${repository}/git/matching-refs/heads/claim`,
+        CLAIM_FIELDS,
+        token,
+      ),
+    );
+    const claimRefs = new Set(
+      refs
+        .split('\n')
+        .filter((line) => line.startsWith(CLAIM_PREFIX))
+        .map((line) => line.slice(REF_PREFIX.length)),
+    );
+    return { issues: issues.map(toIssue), pulls: pulls.map(toPull), claimRefs, now };
+  });
 }
 
 function updatedTimes(board: Board): ReadonlyMap<number, string> {
@@ -166,6 +190,14 @@ function updatedTimes(board: Board): ReadonlyMap<number, string> {
   for (const item of [...board.issues, ...board.pulls])
     times.set(item.number, item.updatedAt ?? '');
   return times;
+}
+
+function keptWhenRead(result: Result<unknown, unknown>): number {
+  return result.kind === 'ok' ? Number.POSITIVE_INFINITY : 0;
+}
+
+function orValue<A>(source: Op<A, GhFailure>, value: A): Op<A> {
+  return orElse(source, () => op('fallback')(async () => Promise.resolve(value)));
 }
 
 export function trackerDetails(
@@ -176,101 +208,128 @@ export function trackerDetails(
 ): Details {
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
-  const commentsOf = (item: number, fresh: boolean): readonly Comment[] => {
-    const found = rowsOf(
-      read(
-        cache,
-        `${repository}/comments-${String(item)}-${updated.get(item) ?? ''}`,
-        undefined,
-        `repos/${repository}/issues/${String(item)}/comments?${PAGE}`,
-        COMMENT_FIELDS,
-        token,
-        fresh,
-      ),
-    );
-    return found.kind === 'ok' ? found.value.map(toComment) : [];
-  };
-  return {
-    blockers: (issue) => {
-      const found = rowsOf(
-        read(
-          cache,
-          `${repository}/blockers-${String(issue)}-${updated.get(issue) ?? ''}-${String(blockedBy.get(issue) ?? 0)}`,
-          undefined,
-          `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
-          BLOCKER_FIELDS,
-          token,
+  const stamp = (item: number): string => updated.get(item) ?? '';
+  const commentsOf = memo(
+    (item: number, fresh: boolean): Op<readonly Comment[], GhFailure> =>
+      map(
+        rowsOf(
+          read(
+            cache,
+            `${repository}/comments-${String(item)}-${stamp(item)}`,
+            undefined,
+            `repos/${repository}/issues/${String(item)}/comments?${PAGE}`,
+            COMMENT_FIELDS,
+            token,
+            fresh,
+          ),
         ),
-      );
-      return found.kind === 'ok' ? found.value.map(toBlocker) : [];
+        (found) => found.map(toComment),
+      ),
+    {
+      key: (item, fresh) => `${String(item)}:${stamp(item)}:${String(fresh)}`,
+      ttl: keptWhenRead,
     },
-    comments: (issue, pull, fresh = false) => [
-      ...commentsOf(issue, fresh),
-      ...(pull === undefined ? [] : commentsOf(pull, fresh)),
-    ],
-    conflicted: (pull) => {
-      const found = cache.remember(
-        `${repository}/merge-state-${String(pull.number)}-${pull.headSha}`,
-        BOARD_MAX_AGE,
-        () =>
-          gh(
-            ['api', `repos/${repository}/pulls/${String(pull.number)}`, '--jq', MERGE_STATE_FIELD],
+  );
+  const blockersOf = memo(
+    (issue: number): Op<readonly Blocker[], GhFailure> =>
+      map(
+        rowsOf(
+          read(
+            cache,
+            `${repository}/blockers-${String(issue)}-${stamp(issue)}-${String(blockedBy.get(issue) ?? 0)}`,
+            undefined,
+            `repos/${repository}/issues/${String(issue)}/dependencies/blocked_by?${PAGE}`,
+            BLOCKER_FIELDS,
             token,
           ),
-      );
-      return found.kind === 'ok' && isConflicted(found.value);
+        ),
+        (found) => found.map(toBlocker),
+      ),
+    {
+      key: (issue) => `${String(issue)}:${stamp(issue)}:${String(blockedBy.get(issue) ?? 0)}`,
+      ttl: keptWhenRead,
     },
-    checksDone: (sha) =>
-      cache.remember(`${repository}/checks-done-${sha}`, undefined, () => {
-        const out = gh(
-          [
-            'api',
-            '--paginate',
-            `repos/${repository}/commits/${sha}/check-runs?${PAGE}`,
-            '--jq',
-            CHECK_FIELDS,
-          ],
-          token,
-        );
-        if (out.kind !== 'ok') return out;
-        const done = out.value
-          .split('\n')
-          .filter((line) => line.trim() !== '')
-          .every((line) => line.trim() === DONE_STATUS);
-        return done ? ok(DONE_STATUS) : err(new PickError({ message: RUNNING_CHECKS }));
-      }).kind === 'ok',
+  );
+  const mergeStateOf = memo(
+    (pull: number, headSha: string): Op<boolean, GhFailure> =>
+      map(
+        cache.remember(`${repository}/merge-state-${String(pull)}-${headSha}`, BOARD_MAX_AGE, () =>
+          ghCallWithRetry(
+            ['api', `repos/${repository}/pulls/${String(pull)}`, '--jq', MERGE_STATE_FIELD],
+            { token },
+          ),
+        ),
+        isConflicted,
+      ),
+    { key: (pull, headSha) => `${String(pull)}:${headSha}`, ttl: keptWhenRead },
+  );
+  const checksOf = memo(
+    (sha: string): Op<boolean, GhFailure> =>
+      map(
+        cache.remember(`${repository}/checks-done-${sha}`, undefined, () =>
+          op<{ errors: GhFailure }>('checks-done')(async (ctx) => {
+            const out = await ctx.use(
+              ghCallWithRetry(
+                [
+                  'api',
+                  '--paginate',
+                  `repos/${repository}/commits/${sha}/check-runs?${PAGE}`,
+                  '--jq',
+                  CHECK_FIELDS,
+                ],
+                { token },
+              ),
+            );
+            const done = out
+              .split('\n')
+              .filter((line) => line.trim() !== '')
+              .every((line) => line.trim() === DONE_STATUS);
+            return done ? DONE_STATUS : ctx.fail(new PickError({ message: RUNNING_CHECKS }));
+          }),
+        ),
+        () => true,
+      ),
+    { key: (sha) => sha, ttl: keptWhenRead },
+  );
+  return {
+    blockers: (issue) => orValue(blockersOf(issue), []),
+    comments: (issue, pull, fresh = false) =>
+      op('comments')(async (ctx) => [
+        ...(await ctx.use(orValue(commentsOf(issue, fresh), []))),
+        ...(pull === undefined ? [] : await ctx.use(orValue(commentsOf(pull, fresh), []))),
+      ]),
+    conflicted: (pull) => orValue(mergeStateOf(pull.number, pull.headSha), false),
+    checksDone: (sha) => orValue(checksOf(sha), false),
   };
 }
 
-export function trackerSources(clock: () => number = Date.now): Sources {
-  let cache: Cache | undefined;
-  let token: Step<string> | undefined;
-  let board: Board | undefined;
-  const cacheFor = (fresh: boolean): Cache => {
-    cache ??= openCache(fileStore(cacheFolder()), clock, fresh);
-    return cache;
-  };
-  const tokenNow = (): Step<string> => {
-    token ??= tokenOf(env, readAuthToken);
-    return token;
-  };
+function uncached(): Cache {
   return {
-    board: (repository, fresh = false) => {
-      const found = tokenNow();
-      if (found.kind !== 'ok') return found;
-      const loaded = loadBoard(repository, clock(), cacheFor(fresh), found.value);
-      if (loaded.kind === 'ok') board = loaded.value;
-      return loaded;
-    },
-    details: (repository, fresh = false) => {
-      const found = tokenNow();
-      return trackerDetails(
+    remember: (_key, _maxAge, load) => load(),
+    stats: () => ({ hits: 0, calls: 0 }),
+  };
+}
+
+export function trackerSources(): Sources {
+  let cache: Cache | undefined;
+  let token: string | undefined;
+  let board: Board | undefined;
+  return {
+    board: (repository, fresh = false) =>
+      op<{ errors: GhFailure }>('board')(async (ctx) => {
+        token ??= await ctx.use(tokenOf(env, readAuthToken));
+        cache ??= openCache(fileStore(cacheFolder()), fresh);
+        const loaded = await ctx.use(loadBoard(repository, ctx.now(), cache, token));
+        board = loaded;
+        return loaded;
+      }),
+    details: (repository) =>
+      trackerDetails(
         repository,
-        cacheFor(fresh),
-        found.kind === 'ok' ? found.value : '',
-        board ?? { issues: [], pulls: [], claimRefs: new Set(), now: clock() },
-      );
-    },
+        cache ?? uncached(),
+        token ?? '',
+        board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
+      ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
   };
 }
