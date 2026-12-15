@@ -49,6 +49,7 @@
 - `push-branch`: `git push origin issue-<n>` When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to the folder `.nx/cache` of your own worktree, as an absolute path. The shared cache of the main clone fails again (#3118, 14 Dec). The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
 - `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
+- `read-generator-attribute`: `git check-attr generator gate -- <path>` It prints the `generator=` and the `gate=` value of the path, or `unspecified`.
 - `diff-without-whitespace`: `git diff -w`
 - `diff-moved`: `git diff --color-moved`
 - `fetch-clean-room-reference`: `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9`

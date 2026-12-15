@@ -8,6 +8,7 @@
 <actions>
 
 - `run-target`: `pnpm nx <target> <project>`
+- `run-manifest-script`: `pnpm --dir <folder of the manifest> run <script>` For `package.json` in the root, the folder is `.`.
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
 - `install`: `pnpm install --frozen-lockfile --prefer-offline` Run it in the root of the worktree that will run the next command, for example the pick worktree, never in the root of the main clone. Check the current folder first (#1156).
 - `stop-daemon`: `pnpm nx daemon --stop` Run it in the root of the worktree whose daemon you stop.
@@ -40,7 +41,7 @@
 - `api-map`: `pnpm nx run tools:api-map`
 - `export-migration`: `pnpm nx run tools:export-migration` It writes the pages of `docs/migration/exports` from the committed bundles. The spec `render-export-migration.spec.ts` (`[EM-13]`) fails while they are stale.
 - `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".
-- `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` The folder is the name of the folder under `packages/`, for example `wire`, not `packages/wire`. Give `--package` once for each package. The target builds `core` first.
+- `doc-pages`: `pnpm nx run tools:doc-pages --output-style=static -- --package <folder>` The folder is the name of the folder under `packages/`, for example `wire`, not `packages/wire`. Give `--package` once for each package. The target builds `core` first. When the target fails on a stale build, run the script directly from the root of the clone: `node --conditions=@better-effect/source tools/scripts/doc-pages.ts --package <folder>`. Add `--check` for the form of `doc-pages-check` (#2269).
 - `doc-samples-check`: `pnpm nx run tools:doc-samples --output-style=static` The same check as the `doc-samples` gate of CI. It type-checks and runs every TypeScript sample of `packages/*/docs/*.md` and `docs/recipes/**/*.md`. The target builds the packages first.
 - `doc-pages-check`: `pnpm nx run tools:doc-pages --output-style=static -- --check --package <folder>` It prints "doc-pages: 0 problems".
 - `api-report-write`: `pnpm nx run <project>:api-report-write` It writes the API report of one package. For several packages, use `run-targets` with the target `api-report-write`, for example for `lint` and `cli` (#3135, 14 Dec).
