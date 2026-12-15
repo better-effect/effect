@@ -31,6 +31,11 @@ Two 403 responses:
 - A 403 with the text "secondary rate limit" is `rate-limited`. It gets a wait and a retry.
 - A 403 with the text "Resource not accessible" is `permission-denied`. It gets no retry.
 
+A refusal by a connector:
+
+- A connector is a tool that the harness of your model brings. It is not an action of a setup file. Write to the tracker only with the actions of its setup file.
+- A refusal by a connector is no failure of your step and gets no class. Do the same write with the action of the setup file. A 403 from a connector is no `permission-denied`.
+
 ## The retry budget
 
 - Each class has a budget: <fact>limits:retry</fact>. The budget is the total number of attempts of one operation on one item, the first attempt included.
@@ -51,7 +56,7 @@ Each class has exactly one recovery line below, with the key `recover-` and the 
 - `recover-setup-named`: do what the line of the action says. Its numbers count against the budget of the class that this list gives the response when the setup line is ignored.
 - `recover-ownership-lost`: no retry. The outcome of the run is `ownership-lost` at once, and for good. Push nothing and write nothing more to the item. The run never takes the item back, also when a later read shows no other owner.
 - `recover-credentials-lost`: run <action>tracker:export-token</action> in the same shell, then attempt again. Used up: handle it as `permission-denied`.
-- `recover-rate-limited`: open the breaker of the scope of the call, with the time that the response names. Wait as the rules of the outage breaker say. When the setup of the tracker gives another form of the action in another scope, use that form while the breaker is open: it is a new call in that scope. Examples: <action>tracker:find-own-claim-comment-graphql</action>, <action>tracker:edit-comment-graphql</action> and <action>tracker:delete-claim-graphql</action>. Used up: as `outage`.
+- `recover-rate-limited`: open the breaker of the scope of the call, with the time that the response names. Wait as the rules of the outage breaker say. When the setup of the tracker gives another form of the action in another scope, use that form while the breaker is open: it is a new call in that scope. Examples: <action>tracker:find-own-claim-comment-graphql</action>, <action>tracker:edit-comment-graphql</action> and <action>tracker:delete-claim-graphql</action>. Used up: keep the claim and its worktree, write the `retry` line in the trace note, and end the run. The lease or the next run of your slot continues the item. A rate limit never makes the outcome `blocked`, never asks a person and never stops the slot.
 - `recover-permission-denied`: no retry. The outcome is `blocked`. Release as the release of a claim says for a call that only a person makes: post the owner question with the denied action and its response, and add the label <fact>tracker.labels:waiting-on-a-person</fact>. When the denied call is the release itself, end the run with no write, as `outage` used up says.
 - `recover-invalid-transition`: no retry. Verify your ownership with a read, as the rules of failed reads say. Ownership lost: as `ownership-lost`. Otherwise the outcome is `failed`: release with the reason `stopped`, and write a `stop` line that names the write and its response.
 - `recover-stale`: refresh. Read the copy again from its authority, for example a pick run with no cache, a fetch, or a new read of the item. Then decide the step again from the fresh read. Never send the old request again unchanged. Used up: the outcome is `failed`, release with the reason `stopped`.
