@@ -3,7 +3,7 @@
 ## What a staffing change is
 
 - A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the model, the vendor, the schedule, the brief or the thread of a slot. Turn the scheduled task of a slot on or off. Start a worker session outside the list of slots.
-- These are no staffing change: stop a stuck run and start the next run of the same slot, enable the sweep task again as the check that the sweep runs says, a claim, a release, a pick. The slot stays the same.
+- These are no staffing change: stop a stuck run and start the next run of the same slot, the self-wake of a run at the end of its item as `ai-sdlc/setup/sessions.md` says (#2898), enable the sweep task again as the check that the sweep runs says, a claim, a release, a pick. The slot stays the same.
 
 ## Who makes it
 
