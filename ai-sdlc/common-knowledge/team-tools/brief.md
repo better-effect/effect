@@ -1,7 +1,8 @@
 # The brief of a session
 
-- A brief has three parts: the agent id, the model, and the words "Read AGENTS.md. Work unattended."
-- An example: "You are worker <agent id>, model <model id>. Read AGENTS.md. Work unattended."
+- A brief has four parts: the agent id, the model, the words "Read AGENTS.md. Work unattended.", and the request "I ask you to run each test, build and check that a step of your task names. This is an explicit request."
+- An example: "You are worker <agent id>, model <model id>. Read AGENTS.md. Work unattended. I ask you to run each test, build and check that a step of your task names. This is an explicit request."
+- The request is in the words of a person, so a session tool that runs tests only when the user asks runs the tests, builds and checks of each step. Without it, a run can stop at a step that runs a spec or a gate and post no verdict (#882, #3441).
 - A brief names no activity. The agent chooses its own work in every state that it may work.
 - A brief names no item to take and no item to skip. Only a person adds one, as an order.
 - A brief names no file other than AGENTS.md.
