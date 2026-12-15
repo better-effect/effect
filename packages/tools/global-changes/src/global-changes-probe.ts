@@ -173,9 +173,10 @@ function propertyState(owner: object, key: PropertyKey): PropertyState {
 function ownerState(owner: object): OwnerState {
   const properties = new KeptMap<PropertyKey, PropertyState>();
   const keys = ownKeys(owner);
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- a replaced array iterator must not hide changes from the probe
-  for (let index = 0; index < keys.length; index += 1) {
+  let index = 0;
+  while (index < keys.length) {
     const key = keys[index];
+    index += 1;
     if (key !== undefined) store(properties, key, propertyState(owner, key));
   }
   return { prototype: getPrototypeOf(owner), extensible: isExtensible(owner), properties };
@@ -183,18 +184,20 @@ function ownerState(owner: object): OwnerState {
 
 export function snapshotObjects(objects: readonly object[]): Snapshot {
   const result = new KeptMap<object, OwnerState>();
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- a replaced array iterator must not hide changes from the probe
-  for (let index = 0; index < objects.length; index += 1) {
+  let index = 0;
+  while (index < objects.length) {
     const owner = objects[index];
+    index += 1;
     if (owner !== undefined) store(result, owner, ownerState(owner));
   }
   return result;
 }
 
 function differs(before: ComparedState, after: ComparedState | undefined): boolean {
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- a replaced array iterator must not hide changes from the probe
-  for (let index = 0; index < COMPARED_FIELDS.length; index += 1) {
+  let index = 0;
+  while (index < COMPARED_FIELDS.length) {
     const field = COMPARED_FIELDS[index];
+    index += 1;
     if (field !== undefined && !sameValue(before[field], after?.[field])) return true;
   }
   return false;
