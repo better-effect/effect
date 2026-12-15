@@ -8,6 +8,23 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - merge: main into the work branch, for a pinned value that main changed.
+  - commit: a new test commit after that merge.
+  - push: the work branch, only when the remote head lacks your last commit.
+  - marker: <fact>tracker.markers:tests-ready</fact>.
+  - comment: an answer, a note or a list of expected failures.
+  - label: the stage label, to red review.
+- outputs: marker <fact>tracker.markers:tests-ready</fact>, with the round and the `sha=` of the remote head. Red review reads that sha as the commit of the tests.
+- on-failure: a failed push, or a remote head that is not your last commit: post no <fact>tracker.markers:tests-ready</fact> marker.
+- retry: read-back: the branch log before a merge or a commit, the remote head before a push, the comments and the labels of the issue before a post or a swap.
+- done-when: <action>vcs:read-remote-head</action> prints your last local commit, and the newest <fact>tracker.markers:tests-ready</fact> marker on the issue holds that sha. A local commit alone does not finish the hand-off.
+- judgment: none. The round is a count: `ai-sdlc/common-knowledge/review/round-number.md`.
+
+</contract>
+
 <do>
 
 - Check with <action>vcs:read-remote-head</action> that the remote branch holds your last commit. When it does not, push again. When the push fails on conflicts in files that only GREEN changes, post no marker; release the claim with the reason `blocked`. GREEN carries the commits ("carry a test repair").

@@ -6,6 +6,14 @@
 
 </when>
 
+<contract>
+
+- changes: merge: the remote branch into yours, when its new commits only merge main.
+- outputs: result: the claim is yours and the push is free, or a stop.
+- retry: read-back: the branch log before a second merge.
+
+</contract>
+
 <do>
 
 - Read the issue again.

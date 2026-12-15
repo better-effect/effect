@@ -6,6 +6,12 @@
 
 </when>
 
+<contract>
+
+- judgment: model: whether each test file meets the standards rows of the issue.
+
+</contract>
+
 <do>
 
 - Run the clean-room check.

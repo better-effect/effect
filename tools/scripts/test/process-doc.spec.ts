@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import {
   AGENTS,
   checkProcessDocs,
+  contractProblems,
   cyclesOf,
   EXIT_PASS,
   EXIT_USAGE,
@@ -197,5 +198,95 @@ describe('[process-doc] the process documents', () => {
     expect(
       failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- \`queue\`: Queue it again.\n` }),
     ).toStrictEqual({ keys: [`${FACT} has the key queue twice`] });
+  });
+
+  it('[PD-17] a contract is optional and sits between when and do', () => {
+    const contract =
+      '<contract>\n\n- outputs: result: the count.\n- judgment: none.\n\n</contract>\n\n';
+    const text = SAMPLE[WORK] ?? '';
+    expect(failuresWith({ [WORK]: text.split('<do>').join(`${contract}<do>`) })).toStrictEqual({});
+    expect(
+      failuresWith({ [WORK]: text.split('<then>').join(`${contract}<then>`) })['responsibilities'],
+    ).toStrictEqual([`${WORK}: the tags are out of order`]);
+  });
+
+  it('[PD-18] an unknown field, an unknown kind and a line that is no field are reported with the file', () => {
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- outputs:\n  - marker: the tests ready marker.\n  - signal: the remote head.\n- owner: a person.\n- judgment: guess: the round.\nloose text\n\n</contract>\n',
+      ),
+    ).toStrictEqual([
+      'w.md: no contract field: loose text',
+      'w.md: unknown contract field: owner',
+      'w.md: unknown outputs kind: signal',
+      'w.md: unknown judgment kind: guess',
+    ]);
+  });
+
+  it('[PD-19] a file with a change must give its retry safety, and a read-only file need not', () => {
+    const changes = '- changes: push: the work branch.\n';
+    expect(contractProblems('w.md', `<contract>\n\n${changes}\n</contract>\n`)).toStrictEqual([
+      'w.md: a file with a change gives no retry',
+    ]);
+    expect(
+      contractProblems(
+        'w.md',
+        `<contract>\n\n${changes}- retry: read-back: the remote head.\n\n</contract>\n`,
+      ),
+    ).toStrictEqual([]);
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- changes: none.\n- outputs: report: the note.\n\n</contract>\n',
+      ),
+    ).toStrictEqual([]);
+    expect(
+      contractProblems('w.md', '<contract>\n\n- retry: again\n- retry:\n\n</contract>\n'),
+    ).toStrictEqual([
+      'w.md: the contract field retry is there twice',
+      'w.md: unknown retry kind: again',
+      'w.md: the contract field retry is empty',
+    ]);
+  });
+
+  it('[PD-20] a contract with CRLF line ends reads like one with LF line ends', () => {
+    const text =
+      '<contract>\r\n\r\n- changes: push: the work branch.\r\n- retry: read-back: the remote head.\r\n\r\n</contract>\r\n';
+    expect(contractProblems('w.md', text)).toStrictEqual([]);
+  });
+
+  it('[PD-21] a field with a value and nested items is reported once', () => {
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- outputs: result: the count.\n  - report: the note.\n  - result: the sum.\n\n</contract>\n',
+      ),
+    ).toStrictEqual(['w.md: the contract field outputs has a value and items']);
+  });
+
+  it('[PD-22] a second contract section is reported', () => {
+    const contract = '<contract>\n\n- judgment: none.\n\n</contract>\n';
+    expect(contractProblems('w.md', `${contract}${contract}`)).toStrictEqual([
+      'w.md: the contract section is there twice',
+    ]);
+  });
+
+  it('[PD-23] only a changes item whose first word is none counts as no change', () => {
+    expect(
+      contractProblems('w.md', '<contract>\n\n- changes: nonetheless: x.\n\n</contract>\n'),
+    ).toStrictEqual([
+      'w.md: unknown changes kind: nonetheless',
+      'w.md: a file with a change gives no retry',
+    ]);
+  });
+
+  it('[PD-24] a field that holds none with other items is reported', () => {
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- judgment:\n  - none.\n  - model: the code.\n\n</contract>\n',
+      ),
+    ).toStrictEqual(['w.md: the contract field judgment holds none with other items']);
   });
 });
