@@ -1,7 +1,7 @@
 # The format of a question to a person
 
 - Title: `## Q<n>: <title> (#issue, PR, priority)`.
-- The id `Q<n>`: one more than the number that <action>tracker:newest-question-id</action> prints. Many lines of the queue have no number; the action reads them all. Never leave the number out, and never use letters. See `ai-sdlc/common-knowledge/places/decision-log.md` and `ai-sdlc/common-knowledge/places/key-issues.md`.
+- The id `Q<n>`: one more than the number that <action>tracker:newest-question-id</action> prints. Many lines of the queue have no number; the action reads them all. Never leave the number out, and never use letters. See `ai-sdlc/common-knowledge/places/decision-log.md` and `ai-sdlc/specific-knowledge/places/key-issues.md`.
 - "In plain words": what is blocked and why, as short bullets. Define every term. Say what it blocks.
 - "Effect": how Effect does it, in our own words, with the docs URL or the source path. Or "none applies".
 - "JS / platform" and "Rust": a short sample each. Or "none applies".

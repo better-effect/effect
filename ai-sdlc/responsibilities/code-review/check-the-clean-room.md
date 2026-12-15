@@ -25,7 +25,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/commands/clean-room-check.md`
-- `ai-sdlc/common-knowledge/code/clean-room.md`
+- `ai-sdlc/specific-knowledge/commands/clean-room-check.md`
+- `ai-sdlc/specific-knowledge/code/clean-room.md`
 
 </knowledge>

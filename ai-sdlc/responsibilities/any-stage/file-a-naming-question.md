@@ -31,7 +31,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/naming/naming-pass.md`
-- `ai-sdlc/common-knowledge/code/naming-rule.md`
+- `ai-sdlc/specific-knowledge/code/naming-rule.md`
 - `ai-sdlc/common-knowledge/questions/ai-first.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`

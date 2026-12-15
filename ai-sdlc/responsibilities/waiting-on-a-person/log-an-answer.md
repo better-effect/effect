@@ -20,6 +20,6 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/places/key-issues.md`
+- `ai-sdlc/specific-knowledge/places/key-issues.md`
 
 </knowledge>

@@ -15,4 +15,4 @@ Each author step is followed by a review from another vendor ("hand off a plan"â
 
 Scaffold and tooling issues without upstream behaviour use the same RED â†’ GREEN split. The cases come straight from the issue's acceptance criteria.
 
-Each behaviour is described once, in its spec. There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry only the comments `ai-sdlc/common-knowledge/code/` allows: a `// workaround: <link>`, a tool directive with a reason, and the one `/** */` block a public export may carry (DL-217).
+Each behaviour is described once, in its spec. There is no BDD text: no `*.feature.md` file and no spec header comment. Code, tests and tools carry only the comments `ai-sdlc/specific-knowledge/code/` allows: a `// workaround: <link>`, a tool directive with a reason, and the one `/** */` block a public export may carry (DL-217).

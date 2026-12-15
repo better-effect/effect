@@ -2,7 +2,7 @@
 
 <when>
 
-- Your change adds a public export: a name that an entry of `PUBLIC_ENTRIES` exports, as `ai-sdlc/common-knowledge/code/doc-blocks-and-examples.md` says (today kernel and schema). An export of another package is not public for this file: write no doc block.
+- Your change adds a public export: a name that an entry of `PUBLIC_ENTRIES` exports, as `ai-sdlc/specific-knowledge/code/doc-blocks-and-examples.md` says (today kernel and schema). An export of another package is not public for this file: write no doc block.
 
 </when>
 
@@ -27,7 +27,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/code/no-comments-in-code-tests-or-tools.md`
-- `ai-sdlc/common-knowledge/code/doc-blocks-and-examples.md`
+- `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/specific-knowledge/code/doc-blocks-and-examples.md`
 
 </knowledge>

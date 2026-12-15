@@ -22,8 +22,8 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/migration/scope.md`
-- `ai-sdlc/common-knowledge/migration/convert-with-our-own-tools.md`
-- `ai-sdlc/common-knowledge/commands/dogfood-tool-steps.md`
+- `ai-sdlc/specific-knowledge/migration/scope.md`
+- `ai-sdlc/specific-knowledge/migration/convert-with-our-own-tools.md`
+- `ai-sdlc/specific-knowledge/commands/dogfood-tool-steps.md`
 
 </knowledge>

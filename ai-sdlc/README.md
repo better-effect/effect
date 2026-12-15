@@ -30,6 +30,7 @@ Draft. Not in use yet.
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
 - `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:queue-pr</action>. It holds no command.
+- `ai-sdlc/specific-knowledge/`: rules that fit only this repository: its code standards, its migration, its epics and its own checks. Another repository writes its own folder. A rule here names no issue, date, model or slot either.
 - `ai-sdlc/setup/`: one file for each tool. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.

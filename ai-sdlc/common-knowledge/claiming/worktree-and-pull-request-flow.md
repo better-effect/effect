@@ -1,7 +1,7 @@
 # Worktree and pull request flow
 
 1. <action>vcs:add-worktree</action> (RED creates the branch through the claim first, and later stages check it out).
-2. In the worktree: do not fetch the clean-room reference. The check reads the copy of the main clone, as `ai-sdlc/common-knowledge/commands/clean-room-check.md` says; fetch it there once when it is missing (command below). Then <action>build:install</action>, then <action>build:build-lint-plugin</action> (lint hosts load the built plugin), then <action>build:sync-website</action> (the website lint in the pre-push hook needs the generated `.astro` folder).
+2. In the worktree: do not fetch the clean-room reference. The check reads the copy of the main clone, as `ai-sdlc/specific-knowledge/commands/clean-room-check.md` says; fetch it there once when it is missing (command below). Then <action>build:install</action>, then <action>build:build-lint-plugin</action> (lint hosts load the built plugin), then <action>build:sync-website</action> (the website lint in the pre-push hook needs the generated `.astro` folder).
 3. Commit with explicit paths. RED: one `test(...)` commit. GREEN: one or more `feat(...)` / `fix(...)` commits. No amend, no force push.
 4. Preflight, then <action>vcs:push-branch</action>. Another session can push to `issue-<n>` during your claim, for example a merge of main. Before the push, fetch the branch. When it holds commits that you do not have, stop your push, merge the remote branch into your commits, run the gates again on the merged tree, and push without force.
 5. RED opens the PR as a draft ("open the draft pr"). GREEN marks it ready ("mark the pr ready"). A plan with no RED files: GREEN opens it ready ("open the pr without tests").

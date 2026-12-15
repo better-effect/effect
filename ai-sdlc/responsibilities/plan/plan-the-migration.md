@@ -20,8 +20,8 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/planning/migration-in-a-plan.md`
-- `ai-sdlc/common-knowledge/migration/convert-on-touch.md`
-- `ai-sdlc/common-knowledge/migration/border-folder.md`
+- `ai-sdlc/specific-knowledge/planning/migration-in-a-plan.md`
+- `ai-sdlc/specific-knowledge/migration/convert-on-touch.md`
+- `ai-sdlc/specific-knowledge/migration/border-folder.md`
 
 </knowledge>

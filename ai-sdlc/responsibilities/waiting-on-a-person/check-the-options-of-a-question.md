@@ -31,6 +31,6 @@
 
 - `ai-sdlc/common-knowledge/questions/what-an-option-must-follow.md`
 - `ai-sdlc/common-knowledge/questions/samples-in-a-question.md`
-- `ai-sdlc/common-knowledge/code/ai-first.md`
+- `ai-sdlc/specific-knowledge/code/ai-first.md`
 
 </knowledge>

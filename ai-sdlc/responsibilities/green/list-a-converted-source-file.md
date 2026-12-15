@@ -22,6 +22,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/commands/changed-lint.md`
-- `ai-sdlc/common-knowledge/migration/proof-of-no-finding.md`
+- `ai-sdlc/specific-knowledge/migration/proof-of-no-finding.md`
 
 </knowledge>
