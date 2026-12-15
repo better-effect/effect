@@ -1,9 +1,4 @@
-export interface KnownList {
-  readonly file: string;
-  readonly name: string;
-  readonly removedBy: string;
-  readonly rule?: string;
-}
+import type { KnownList } from './model.ts';
 
 const LINT_ROWS = 'packages/lint/src/catalogue/rows.ts';
 const LINT_BORROWED = 'packages/lint/src/catalogue/borrowed.ts';
@@ -12,7 +7,6 @@ const LINT_GLOBS = 'packages/lint/src/catalogue/globs.ts';
 export const KNOWN_LISTS: readonly KnownList[] = Object.freeze(
   [
     { file: 'packages/lint/src/catalogue/rows/naming.ts', name: 'RENAME_DEBT', removedBy: '#3138' },
-    { file: LINT_BORROWED, name: 'PARAM_NAMES_DEBT', removedBy: '#2756' },
     { file: LINT_BORROWED, name: 'PREFER_FOR_OF_DEBT', removedBy: '#2748' },
     { file: LINT_GLOBS, name: 'NAME_CLASS_EXEMPT', removedBy: '#3454' },
     { file: 'tools/scripts/api-report-docs.ts', name: 'DOC_GATE_PENDING', removedBy: '#3453' },
