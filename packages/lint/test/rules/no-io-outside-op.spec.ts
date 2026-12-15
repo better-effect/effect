@@ -687,7 +687,7 @@ function exampleSpans(fix: string): readonly string[] {
   return [...fix.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '');
 }
 
-describe('no-io-outside-op message and row', () => {
+describe('[no-io-outside-op] message and row', () => {
   it('[IOO-01] the message is the what, then Fix, then the op form that names the edge start', () => {
     const text = messagesOf(ID)[MESSAGE_ID] ?? '';
     expect(text).toBe(
