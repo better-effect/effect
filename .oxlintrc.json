@@ -174,12 +174,6 @@
       }
     },
     {
-      "files": ["packages/cli/src/**", "tools/scripts/**"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off"
-      }
-    },
-    {
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"

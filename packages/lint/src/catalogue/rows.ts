@@ -1,5 +1,5 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import { KERNEL, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -318,7 +318,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-name-class-mismatch',
-      internal: [testOff(TEST_SHAPES_REASON), rootOff(NAME_CLASS_EXEMPT, TEST_SHAPES_REASON)],
+      internal: [testOff(TEST_SHAPES_REASON)],
       docRow: 'lint-and-tooling-plan §3.1 #9',
       goal: 'A failure class and its tag agree (G1, QG-02)',
       severity: 'error',
