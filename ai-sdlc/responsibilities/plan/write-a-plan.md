@@ -9,7 +9,7 @@
 <do>
 
 - Read the issue and its epic.
-- Read each architecture section that the issue names.
+- Read each architecture section that the issue names. When a path that the issue names does not exist, search for its file name and use the path that you find. Correct the path in the plan. The conversion docs moved from `docs/architecture/conversion/` to `docs/conversion/`, and 12 open issues still name the old folder (#1230, 15 Dec).
 - Read the code that the change touches.
 - Run each command on the code, a measurement too, in a worktree of your claim, never in the session folder or the main checkout (`ai-sdlc/common-knowledge/worktree.md`). A planner measured in its session worktree (#3200, 13 Dec).
 - Fill every section of the plan in the issue body. When the body is still the empty issue template, write the plan into the headings of that template. Keep each table of sources that the body already has.
