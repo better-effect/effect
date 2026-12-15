@@ -189,6 +189,7 @@ describe('catalogue and the registered rules', () => {
       'prefer-promise-reject-errors',
       'preserve-caught-error',
       'return-await',
+      'strict-boolean-expressions',
       'switch-exhaustiveness-check',
       'use-unknown-in-catch-callback-variable',
     ]);

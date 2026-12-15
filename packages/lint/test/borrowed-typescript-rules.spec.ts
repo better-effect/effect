@@ -23,12 +23,26 @@ const FLOATING_ID = '@typescript-eslint/no-floating-promises';
 const MISUSED_ID = '@typescript-eslint/no-misused-promises';
 const NAMING_ID = '@typescript-eslint/naming-convention';
 const ASSERTION_ID = '@typescript-eslint/no-unsafe-type-assertion';
+const STRICT_BOOLEAN_ID = '@typescript-eslint/strict-boolean-expressions';
 const OXLINT_ID = 'typescript/consistent-type-imports';
 const OXLINT_CODE = 'typescript(consistent-type-imports)';
 const OPTIONS = { prefer: 'type-imports', fixStyle: 'separate-type-imports' };
 const VALUE = ['error', OPTIONS];
 const NAMING_OPTIONS_OF_TYPED: readonly unknown[] =
   borrowed.typed.find((rule) => rule.id === NAMING_ID)?.options ?? [];
+const STRICT_BOOLEAN_VALUE = [
+  'error',
+  {
+    allowString: false,
+    allowNumber: false,
+    allowNullableObject: true,
+    allowNullableBoolean: false,
+    allowNullableString: false,
+    allowNullableNumber: false,
+    allowNullableEnum: false,
+    allowAny: false,
+  },
+];
 const FLOATING_VALUE = ['error', { ignoreVoid: false, ignoreIIFE: false }];
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const USER_PRESETS = ['recommended', 'strict', 'migrate-from-effect'] as const;
@@ -274,7 +288,7 @@ describe('DL-166 generated presets', () => {
     expect(tiers['typed']).toBeUndefined();
   });
 
-  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules', () => {
+  it('[TP-01] each type-checked tier gets a TypeScript-only entry with the two promise rules and the seven typed-error rules, and strict-type-checked adds no-unsafe-type-assertion and strict-boolean-expressions', () => {
     const tiers: Readonly<Record<string, readonly FlatConfigEntry[] | undefined>> = configs;
     for (const name of ['recommended-type-checked', 'strict-type-checked'] as const) {
       const entries = tiers[name] ?? [];
@@ -289,7 +303,9 @@ describe('DL-166 generated presets', () => {
         [MISUSED_ID]: 'error',
         ...TYPED_ERROR_RULES,
         [NAMING_ID]: ['error', ...NAMING_OPTIONS_OF_TYPED],
-        ...(name === 'strict-type-checked' ? { [ASSERTION_ID]: 'error' } : {}),
+        ...(name === 'strict-type-checked'
+          ? { [ASSERTION_ID]: 'error', [STRICT_BOOLEAN_ID]: STRICT_BOOLEAN_VALUE }
+          : {}),
       });
     }
   });
