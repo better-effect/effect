@@ -10,4 +10,11 @@
 - A decision that two models agreed on, and that no person approved yet, is not in the log. It is an issue: `ai-sdlc/common-knowledge/decisions/model-decisions.md`. Search both places.
 - A cited `DL-<n>` that is not in the copy, not in a model-decision issue and not in an owner answer of the question queue is not found. Do not cite it, and do not guess whether it exists. A plan that rests on it has a decision finding: ask the owner with a question. A citation in another plan or issue does not count, also in an approved plan: find the entry itself. A plan review of #3231 accepted a decision only from two plans that cite it (14 Dec).
 - A decision id is `DL-<n>`. Use the next free id. Read it from the log. Do not recall it.
+- A row of the log names its question as `Q<n>`, often with no link. Find the issue of the question with <action>tracker:find-question</action>. Do not look for it in local folders. A run found no Q117 in local files and stopped its search; the answer was in #870 (#658, 15 Dec).
 - A question id is `Q<n>`. The numbers continue across sessions. Read the last one from the question queue.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>
