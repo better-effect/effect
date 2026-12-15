@@ -16,6 +16,7 @@
 <do-not>
 
 - Do not update a branch that has a conflict. A conflict stays with the author.
+- Do not update a branch whose issue is in red review, code review or merge. A new head has no verdict, and the merge queue tests the PR on top of the main branch. One PR was approved five times and merged with main six times before it merged (#839, 14 Dec).
 
 </do-not>
 
