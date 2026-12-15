@@ -1,7 +1,6 @@
-import { causeOf } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
-import { attempt } from './airlocks/attempt.ts';
-import { promiseOfOp, promisedOp } from './airlocks/op-promise.ts';
+import { notImplemented } from '@better-effect/kernel';
+import { promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -19,9 +18,6 @@ import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
 import { repairLoop } from './repair.ts';
 import type { ImportStyle } from './types.ts';
-import { failRun, runPipeline } from './upgrade/pipeline.ts';
-import { newRun } from './upgrade/run.ts';
-import { removeWorktree } from './worktree.ts';
 
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
@@ -33,7 +29,7 @@ export type Promised<F extends (...args: never[]) => Op<unknown>> = (
 
 export interface UpgradeStages {
   readonly preflight: Promised<typeof preflight>;
-  readonly init: typeof runInit;
+  readonly init: Promised<typeof runInit>;
   readonly codemod: Promised<typeof runCodemod>;
   readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
@@ -41,7 +37,7 @@ export interface UpgradeStages {
   readonly applyDependencies: Promised<typeof applyDependencies>;
   readonly repair: Promised<typeof repairLoop>;
   readonly check: Promised<typeof check>;
-  readonly polish: typeof runPolish;
+  readonly polish: Promised<typeof runPolish>;
   readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
   readonly writeReport: Promised<typeof writeReport>;
@@ -49,7 +45,7 @@ export interface UpgradeStages {
 
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   preflight: Object.freeze(promisedOp(preflight)),
-  init: runInit,
+  init: Object.freeze(promisedOp(runInit)),
   codemod: Object.freeze(promisedOp(runCodemod)),
   compose: Object.freeze(promisedOp(compose)),
   generate: generateModules,
@@ -57,7 +53,7 @@ export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   applyDependencies: Object.freeze(promisedOp(applyDependencies)),
   repair: Object.freeze(promisedOp(repairLoop)),
   check: Object.freeze(promisedOp(check)),
-  polish: runPolish,
+  polish: Object.freeze(promisedOp(runPolish)),
   harness: Object.freeze(promisedOp(runHarness)),
   buildReport,
   writeReport: Object.freeze(promisedOp(writeReport)),
@@ -115,14 +111,8 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-export async function upgrade(
+export const upgrade: (
   options: UpgradeOptions,
   ports: Ports,
   context?: RunContext,
-): Promise<ExitCode> {
-  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
-  const finished = await attempt(async () => runPipeline(run));
-  const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
-  if (run.before !== undefined) await promiseOfOp(removeWorktree(run.cwd, run.before.root, ports));
-  return code;
-}
+) => Op<ExitCode> = notImplemented;

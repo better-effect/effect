@@ -99,7 +99,7 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     nodeVersion: 'v24.0.0',
     stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await promiseOfOp(upgrade(options, ports));
   const json = reportJsonOf(await readFileText(dir, 'be-migration/report.json'));
   return {
     json,

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import ts from 'typescript';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { attempt } from '../airlocks/attempt.ts';
 import type { DepSource, UsedImport } from '../deps.ts';
 import type { Ports } from '../ports.ts';
@@ -15,29 +16,11 @@ async function readOr(ports: Ports, path: string, fallback: string): Promise<str
   return read.kind === 'ok' ? read.value : fallback;
 }
 
-const TEST_FILE = Object.freeze(
-  /(?:\.(?:test|spec)\.[cm]?[jt]sx?$)|(?:(?:^|\/)(?:test|tests|__tests__|__mocks__)\/)|(?:(?:^|\/)(?:vitest|jest|rstest)\.(?:setup|config)(?:\.[\w-]+)*\.[cm]?[jt]s$)|(?:(?:^|\/)test-setup\.[cm]?[jt]s$)/,
-);
-const TRACKED_SPECIFIER = Object.freeze(/^(?:@better-effect\/|zod(?:\/|$))/);
-
-export async function usedImports(
+export const usedImports: (
   cwd: string,
   files: readonly string[],
   ports: Ports,
-): Promise<readonly UsedImport[]> {
-  const production = new Map<string, boolean>();
-  for (const file of files) {
-    const text = await readOr(ports, join(cwd, file), '');
-    for (const { fileName: specifier } of ts.preProcessFile(text, true, true).importedFiles) {
-      if (!TRACKED_SPECIFIER.test(specifier)) continue;
-      production.set(specifier, (production.get(specifier) ?? false) || !TEST_FILE.test(file));
-    }
-  }
-  return [...production].map(([specifier, isProduction]) => ({
-    specifier,
-    production: isProduction,
-  }));
-}
+) => Op<readonly UsedImport[]> = notImplemented;
 
 export async function hashes(
   cwd: string,

@@ -240,18 +240,20 @@ describe('check removed exports', () => {
         'package.json': PACKAGE,
         'src/old.ts': REMOVED_IMPORTS,
       });
-      const code = await upgrade(
-        {
-          cwd: dir,
-          install: false,
-          bench: false,
-          reportDir: REPORT_DIR,
-          timeout: 'wait-for-cleanup',
-          importStyle: 'packages',
-          allowNodeMismatch: false,
-          stages: QUIET_STAGES,
-        },
-        QUIET_GIT,
+      const code = await promiseOfOp(
+        upgrade(
+          {
+            cwd: dir,
+            install: false,
+            bench: false,
+            reportDir: REPORT_DIR,
+            timeout: 'wait-for-cleanup',
+            importStyle: 'packages',
+            allowNodeMismatch: false,
+            stages: QUIET_STAGES,
+          },
+          QUIET_GIT,
+        ),
       );
       expect(code).toBe(1);
       const written: unknown = JSON.parse(

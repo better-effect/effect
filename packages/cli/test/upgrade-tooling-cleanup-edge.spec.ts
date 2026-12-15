@@ -197,7 +197,7 @@ async function formattedFirst(tooling: readonly ToolingChange[]): Promise<readon
     [`${CWD}/node_modules/.bin/oxfmt`]: '',
   };
   const world = fakeWorld({ files });
-  await upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports);
+  await promiseOfOp(upgrade({ ...BASE, stages: stagesWith(tooling) }, world.ports));
   const first = world.execCalls.find((call) => call.command === `${CWD}/node_modules/.bin/oxfmt`);
   return (first?.args ?? [])
     .filter((path) => !path.includes('/be-migration/'))
@@ -241,7 +241,9 @@ describe('[tooling-edge] report on disk', () => {
         headSha: async () => Promise.resolve('abc1234'),
       },
     };
-    const code = await upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports);
+    const code = await promiseOfOp(
+      upgrade({ ...BASE, cwd: dir, stages: stagesWith(tooling) }, ports),
+    );
     expect(code).toBe(0);
     const report = readJson(
       await readFileText(dir, 'be-migration/report.json'),

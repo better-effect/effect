@@ -1,5 +1,6 @@
 import { NamedError } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
@@ -8,7 +9,6 @@ import type { HarnessResult } from '../harness.ts';
 import type { PolishOutcome } from '../polish.ts';
 import type { Ports } from '../ports.ts';
 import type { BeforeWorktree } from '../worktree.ts';
-import { portableOf } from './portable.ts';
 import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
@@ -76,9 +76,7 @@ export function newRun(
   };
 }
 
-export async function portableFor(run: Run): Promise<Portable> {
-  return portableOf(run.cwd, run.ports, run.before);
-}
+export const portableFor: (run: Run) => Promise<Portable> = notImplemented;
 
 export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
   const filesRewritten = run.changed.size > 0 && code !== ExitCode.OK;

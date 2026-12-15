@@ -21,6 +21,7 @@ import {
 } from './support/json-read.ts';
 import type { Guarded } from './support/json-read.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const tops: string[] = [];
 
@@ -227,7 +228,7 @@ async function run(dir: string, choices: Choices): Promise<Outcome> {
     stages: stages(choices),
     ...(choices.polish === undefined ? {} : { polish: choices.polish }),
   };
-  const code = await upgrade(options, PORTS);
+  const code = await promiseOfOp(upgrade(options, PORTS));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, reportDir, name), 'utf8');
   const record = readJson(await read('upgrade.json'), isNotes, 'upgrade.json');

@@ -147,7 +147,7 @@ describe('upgrade-test-package-devdep', () => {
       files.map((file, index) => [file, `import { a } from '@better-effect/p${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
-    const found = await usedImports(dir, files, realPorts);
+    const found = await promiseOfOp(usedImports(dir, files, realPorts));
     expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/p${String(index)}`,
@@ -162,7 +162,7 @@ describe('upgrade-test-package-devdep', () => {
       files.map((file, index) => [file, `import { a } from '@better-effect/q${String(index)}';\n`]),
     );
     const dir = await makeProject(tree);
-    const found = await usedImports(dir, files, realPorts);
+    const found = await promiseOfOp(usedImports(dir, files, realPorts));
     expect(found).toEqual(
       files.map((_, index) => ({
         specifier: `@better-effect/q${String(index)}`,

@@ -14,6 +14,7 @@ import {
 } from './support/upgrade-format.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const ROOT = '/work/app';
 const CHOICES: StageChoices = { codemodChanged: [], generated: [], install: INSTALLED };
@@ -35,12 +36,12 @@ const manifest = (dependencies: Readonly<Record<string, string>>): string =>
   JSON.stringify({ name: 'app', dependencies });
 
 async function linesOf(world: FakeWorld): Promise<readonly string[]> {
-  const result = await runInit(ROOT, world.ports);
+  const result = await promiseOfOp(runInit(ROOT, world.ports));
   return result.lines;
 }
 
 async function expectBareProject(files: Readonly<Record<string, string>>): Promise<void> {
-  const { detections, lines } = await runInit(ROOT, worldWith(files).ports);
+  const { detections, lines } = await promiseOfOp(runInit(ROOT, worldWith(files).ports));
   expect(detections.map((found) => [found.id, found.value])).toEqual([
     ['layout', 'single-app'],
     ['platform', 'not detected'],
@@ -107,7 +108,7 @@ describe('[init-stage] inside upgrade', () => {
   it('[IN-24] upgrade runs init after preflight and before codemod and writes the lines into the notes of upgrade.json', async () => {
     const world = formatterWorld([], []);
     const stages = fakeStages([], { findings: 0 }, CHOICES);
-    await upgrade({ ...FAKE_BASE, stages }, world.ports);
+    await promiseOfOp(upgrade({ ...FAKE_BASE, stages }, world.ports));
     const ran = stagesIn(world);
     expect(ran.slice(0, 3)).toEqual(['preflight', 'init', 'codemod']);
     const notes = record(world).notes.filter((note) => note.startsWith('init: '));
@@ -128,7 +129,7 @@ describe('[init-stage] inside upgrade', () => {
       },
     };
     const stages = fakeStages([], { findings: 0 }, CHOICES);
-    expect(await upgrade({ ...FAKE_BASE, stages }, ports)).toBe(ExitCode.INTERNAL);
+    expect(await promiseOfOp(upgrade({ ...FAKE_BASE, stages }, ports))).toBe(ExitCode.INTERNAL);
     expect(stagesIn(world)).toEqual(['preflight', 'init']);
     expect(record(world).notes.join('\n')).toContain('disk gone');
   });

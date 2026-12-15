@@ -1,13 +1,14 @@
-import { causeOf, panic } from '@better-effect/core';
+import { panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
-import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
+import { PolishGitError } from './polish/errors.ts';
 import type { Ports } from './ports.ts';
 import type { CheckResult } from './types.ts';
-import { errorMessage } from '@better-effect/kernel/guards';
 
 export const MIGRATION_DEFAULTS: Readonly<{ readonly polishStallLimit: number }> = Object.freeze({
   polishStallLimit: 3,
@@ -245,137 +246,7 @@ export function execPolishGit(ports: Ports): PolishGit {
   };
 }
 
-function exitFor(
-  stoppedBecause: PolishResult['stoppedBecause'],
-  violations: readonly string[],
-  reportDir: string,
-): PolishOutcome['exitCode'] {
-  if (stoppedBecause === 'zero-findings') return 0;
-  if (stoppedBecause === 'harness-failed') return 3;
-  if (stoppedBecause === 'fence-violated') {
-    return violations.every((violation) => violation.startsWith(`${reportDir}/`)) ? 1 : 4;
-  }
-  return 1;
-}
-
-interface LoopState {
-  readonly rounds: PolishRound[];
-  readonly testsRewritten: TestRewrite[];
-  violations: readonly string[];
-  assertionsUnchanged: boolean;
-  stoppedBecause: PolishResult['stoppedBecause'];
-  batch: PolishBatch;
-  stalled: number;
-}
-
-interface LoopContext {
-  readonly options: PolishOptions;
-  readonly deps: PolishDeps;
-  readonly reportDir: string;
-}
-
-async function discardWithoutProgress(ctx: LoopContext, state: LoopState): Promise<boolean> {
-  await ctx.deps.git.discard(ctx.options.cwd);
-  state.stalled += 1;
-  if (state.stalled < MIGRATION_DEFAULTS.polishStallLimit) return true;
-  state.stoppedBecause = 'no-progress';
-  return false;
-}
-
-async function runRound(round: number, ctx: LoopContext, state: LoopState): Promise<boolean> {
-  const { harness, git, markedTests } = ctx.deps;
-  const { cwd } = ctx.options;
-  const { batch } = state;
-  const fixed = await attempt(async () => harness.fix({ batch: batch.text, repo: cwd, round }));
-  if (fixed.kind !== 'ok') {
-    await git.discard(cwd);
-    state.stoppedBecause = 'harness-failed';
-    return false;
-  }
-  const changes = await git.changes(cwd);
-  const filesChanged = changes.map((change) => change.file).toSorted();
-  const fence = fenceCheck(changes, markedTests ?? new Set(), ctx.reportDir);
-  if (fence.assertionsRemoved) state.assertionsUnchanged = false;
-  if (fence.violations.length > 0) {
-    state.assertionsUnchanged = false;
-    state.violations = fence.violations;
-    await git.discard(cwd);
-    state.rounds.push({
-      round,
-      findingsBefore: batch.total,
-      findingsAfter: batch.total,
-      filesChanged,
-    });
-    state.stoppedBecause = 'fence-violated';
-    return false;
-  }
-  const after = await ctx.deps.batch();
-  state.rounds.push({
-    round,
-    findingsBefore: batch.total,
-    findingsAfter: after.total,
-    filesChanged,
-  });
-  if (after.total >= batch.total) return discardWithoutProgress(ctx, state);
-  state.stalled = 0;
-  await git.commit(
-    cwd,
-    `polish round ${String(round)}: ${String(batch.total)} to ${String(after.total)} findings`,
-  );
-  for (const entry of fence.testsRewritten) {
-    if (!state.testsRewritten.some((known) => known.file === entry.file)) {
-      state.testsRewritten.push(entry);
-    }
-  }
-  state.batch = after;
-  if (after.total === 0) state.stoppedBecause = 'zero-findings';
-  return after.total !== 0;
-}
-
-export async function runPolish(
+export const runPolish: (
   options: PolishOptions,
   deps: PolishDeps,
-): Promise<PolishOutcome | undefined> {
-  if (options.harness === undefined || options.harness === 'off') return undefined;
-  const ctx: LoopContext = { options, deps, reportDir: options.reportDir ?? 'be-migration' };
-  const { harness, git } = deps;
-  const gitBeforePolish = await git.head(options.cwd);
-  const probed = await attempt(async () => harness.version());
-  if (probed.kind !== 'ok') {
-    return panic(
-      new PolishHarnessVersionError({
-        harness: harness.name,
-        message: errorMessage(causeOf(probed)),
-      }),
-    );
-  }
-  const harnessVersion = probed.value;
-  const state: LoopState = {
-    rounds: [],
-    testsRewritten: [],
-    violations: [],
-    assertionsUnchanged: true,
-    stoppedBecause: 'zero-findings',
-    batch: await deps.batch(),
-    stalled: 0,
-  };
-  for (let round = 1; state.batch.total > 0; round += 1) {
-    if (!(await runRound(round, ctx, state))) break;
-  }
-  const { rounds, testsRewritten, violations, assertionsUnchanged, stoppedBecause } = state;
-  return {
-    result: {
-      harness: harness.name,
-      harnessVersion,
-      promptFile: harness.promptFile,
-      promptHash: harness.promptHash,
-      gitBeforePolish,
-      rounds,
-      stoppedBecause,
-      assertionsUnchanged,
-    },
-    testsRewritten,
-    violations,
-    exitCode: exitFor(stoppedBecause, violations, ctx.reportDir),
-  };
-}
+) => Op<PolishOutcome | undefined> = notImplemented;

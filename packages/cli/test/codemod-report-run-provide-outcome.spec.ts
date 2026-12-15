@@ -188,7 +188,7 @@ async function reportOf(
     nodeVersion: 'v24.0.0',
     stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await promiseOfOp(upgrade(options, ports));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {
