@@ -46,7 +46,7 @@ const TYPED_ERROR_RULES = {
 } as const;
 const OXLINT_PRESETS = [
   ['recommended', 62],
-  ['migrate-from-effect', 76],
+  ['migrate-from-effect', 77],
 ] as const;
 
 const EMPTY_CATCH = ['error', { allowEmptyCatch: false }] as const;

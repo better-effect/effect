@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 118 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 119 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1168,6 +1168,17 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
   - Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`
 - `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
   - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
+
+## no-wire-deps
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `run(app.deps)` with `run(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `use(app.deps)` with `use(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `app.deps` with `app`
 
 ## only-throw-error
 

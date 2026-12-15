@@ -190,6 +190,20 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'return the op instead of calling `use`',
     ],
   },
+  'no-wire-deps': {
+    wireDepsRun: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `run(app.deps)` with `run(app)`',
+    ],
+    wireDepsUse: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `use(app.deps)` with `use(app)`',
+    ],
+    wireDepsRead: [
+      'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+      'Replace `app.deps` with `app`',
+    ],
+  },
   'race-semantics': {
     raceSemantics: [
       '`race` here means the first to settle; in code that came from Effect it meant the first to succeed',

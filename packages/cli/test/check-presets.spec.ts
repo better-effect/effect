@@ -420,6 +420,7 @@ describe('check: presets by Effect in scope', () => {
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
       'no-effect-import',
+      'no-wire-deps',
       'race-semantics',
     ]);
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
@@ -432,7 +433,7 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(69);
+    expect(asRuns(both)).toHaveLength(70);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
