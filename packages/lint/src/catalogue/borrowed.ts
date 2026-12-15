@@ -6,6 +6,7 @@ import {
   CONSOLE_SCOPE,
   DEPENDENCY_SCOPE,
   LIB,
+  SOURCE_TO_OUTPUT,
   SPEC_FILES,
   SRC,
   STRICT_BOOLEAN_SCOPE,
@@ -58,11 +59,6 @@ const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
 const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
-const PROBE_FILES: readonly string[] = Object.freeze([
-  'packages/tools/global-changes/src/global-changes-probe.ts',
-]);
-const PROBE_REASON =
-  'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -70,15 +66,6 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
-const PINNED_SYNC_FILES: readonly string[] = Object.freeze([
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-]);
-const PINNED_SYNC_REASON =
-  'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
 const GUARD_COPY_TESTS_REASON =
   'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
@@ -143,22 +130,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         ]),
       ],
     },
-    {
-      id: '@typescript-eslint/promise-function-async',
-      host: ESLINT,
-      internal: [on(TS), rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON)],
-    },
+    plain('@typescript-eslint/promise-function-async', ESLINT),
     plain('@typescript-eslint/no-implied-eval', ESLINT),
     {
       id: '@typescript-eslint/method-signature-style',
       host: ESLINT,
-      internal: [
-        on(TS, ['property']),
-        rootOff(
-          ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
-          'temporary until #2286 (DL-384)',
-        ),
-      ],
+      internal: [on(TS, ['property'])],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
@@ -269,11 +246,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/prefer-function-type', ESLINT),
     plain('@typescript-eslint/adjacent-overload-signatures', ESLINT),
     plain('@typescript-eslint/default-param-last', ESLINT),
-    {
-      id: '@typescript-eslint/prefer-for-of',
-      host: ESLINT,
-      internal: [on(TS), rootOff(PROBE_FILES, PROBE_REASON)],
-    },
+    plain('@typescript-eslint/prefer-for-of', ESLINT),
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),
     plain('prefer-object-has-own', ESLINT),
@@ -325,11 +298,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'node/no-unpublished-import',
       host: ESLINT,
-      internal: [
-        on(DEPENDENCY_SCOPE, [
-          { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
-        ]),
-      ],
+      internal: [on(DEPENDENCY_SCOPE, [{ convertPath: SOURCE_TO_OUTPUT }])],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method, @typescript-eslint/no-empty-object-type, @typescript-eslint/no-meaningless-void-operator, @typescript-eslint/no-unsafe-class-instance-assignment -- compile-time fixture: the ops are byte copies of the rule outputs, checked by the type checker only */
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-empty-object-type, @typescript-eslint/no-meaningless-void-operator, @typescript-eslint/no-unsafe-class-instance-assignment -- compile-time fixture: the ops are byte copies of the rule outputs, checked by the type checker only */
 import { NamedError } from '../src/named-error.ts';
 import { op } from '../src/op.ts';
 import type { OpContext } from '../src/types.ts';

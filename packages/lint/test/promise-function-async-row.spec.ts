@@ -8,32 +8,25 @@ const NORMAL_FILES: readonly string[] = [
   'tools/scripts/a.ts',
   'packages/kernel/src/a.ts',
 ];
-const FAKE_CLOCK = 'packages/kernel/src/fake-clock.ts';
-const EXCEPTION_FILES: readonly string[] = [
-  FAKE_CLOCK,
+const ENDED_EXCEPTION_FILES: readonly string[] = [
   'packages/kernel/src/internal/invoke.ts',
   'packages/kernel/test/fake-clock.spec.ts',
   'packages/test/test/fake-clock.spec.ts',
   'packages/core/test/transform.spec.ts',
-];
-const ENDED_EXCEPTION_FILES: readonly string[] = [
+  'packages/kernel/src/fake-clock.ts',
   'packages/core/test/resource.spec.ts',
   'packages/test/test/support/async.ts',
   'tools/scripts/vocabulary-check.ts',
   'packages/tools/behaviour-coverage/src/behaviour-coverage.ts',
 ];
-const OTHER_HOST_FILES: readonly string[] = [...NORMAL_FILES, FAKE_CLOCK];
+const OTHER_HOST_FILES: readonly string[] = [...NORMAL_FILES, ...ENDED_EXCEPTION_FILES];
 
 describe('the promise-function-async catalogue row', () => {
-  it('[PF-1] the eslint host holds the rule at error on code files and off on the five exception files', async () => {
+  it('[PF-1] the eslint host holds the rule at error on code files', async () => {
     const normal = await Promise.all(
       NORMAL_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
     );
     expect(normal).toEqual(NORMAL_FILES.map(() => 'error'));
-    const exceptions = await Promise.all(
-      EXCEPTION_FILES.map(async (file) => (await effectiveRules('eslint', file))[RULE]),
-    );
-    expect(exceptions).toEqual(EXCEPTION_FILES.map(() => undefined));
   });
 
   it('[PF-4] the eslint host holds the rule at error on the files whose exceptions ended', async () => {
