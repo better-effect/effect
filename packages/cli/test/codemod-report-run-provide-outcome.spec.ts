@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { MESSAGE_KEYS } from '@better-effect/lint';
+import { MESSAGE_KEYS } from '@better-effect/lint/internal';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
