@@ -13,7 +13,7 @@
 - When the fix of a critical finding is a plan gap, also post the <fact>tracker.markers:plan-gap</fact> marker on the issue: the files, and why the change needs them. Swap the label to `stage:plan`. The planner routes by the markers of the issue and does not read the review of the PR, and an inline comment of a review with an empty body is easy to miss. A plan review posts no plan-gap marker: its verdict is on the issue, and the planner routes by it.
 - Move the issue back to the state of its author: swap the review label to `stage:plan`, `stage:red` or `stage:green` with <action>tracker:swap-state-label</action>, and read the labels back.
 - When only a new verdict of an earlier review can fix the finding, swap to the label of that review instead. Sample: the red-scope check reads no plan approval from a `MEMBER` account, so the issue goes to `stage:plan-review`, not to `stage:red`.
-- Release the claim.
+- Release the claim after the label swap. Do it in this order: post the verdict, swap the label, release. A verdict swaps before it releases. Only the ready marker of an author releases before its swap.
 
 </do>
 
