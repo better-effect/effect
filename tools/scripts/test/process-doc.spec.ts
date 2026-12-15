@@ -331,7 +331,7 @@ describe('[process-doc] the process documents', () => {
   it('[PD-27] a fact of the repository knowledge or of the repository config resolves', () => {
     const work = (fact: string): string =>
       withKnowledge(RULES).replace('- Work.', `- Use <fact>${fact}</fact>.`);
-    const rules = '# Rules\n\n- `row`: one row.\n\n- See `${CONFIG}`.\n';
+    const rules = `# Rules\n\n- \`row\`: one row.\n\n- See \`${CONFIG}\`.\n`;
     const config = '# Config\n\n- `plan`: a model.\n';
     expect(
       failuresWith({ [WORK]: work('rules:row'), [RULES]: rules, [CONFIG]: config }),
