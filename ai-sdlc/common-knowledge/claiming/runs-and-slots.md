@@ -13,7 +13,7 @@
 ## One item for each run
 
 - A run works one item. When the item reaches its outcome, the run ends. It takes no second item, also when another line of the pick list is free. The next run of the slot takes the next item.
-- A rejected candidate is no item. It does not use up the run: take the next line of the pick list. A rejected candidate is a pick line that a check before the claim skips, a refused claim create, a claim that the stage check after the create gives back, and a claim that you release with the reason `stopped` before you did any work on the item.
+- A rejected candidate is no item. It does not use up the run: take the next line of the pick list. A rejected candidate is a pick line that a check before the claim skips, a live claim of another run of your slot, a refused claim create, a claim that the stage check after the create gives back, and a claim that you release with the reason `stopped` before you did any work on the item.
 
 ## The outcomes
 
@@ -33,9 +33,9 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 - Its run id is your run id: the claim is yours. Go on at its step.
 - Another run id, and a `trace` marker with that run id and `outcome=paused` is on the item: that run ended and gave the claim to your slot. Post your own new `claim` marker with your run id and the step of the old marker. Keep the claim ref: it has the same name. Do not edit the old claim comment. Take over its worktree as the worktree section below says.
 - Another run id, and a `trace` or `released` marker with that run id and any other outcome is on the item: that claim ended. Treat the line as any other line of the pick list.
-- Another run id, no such receipt, and the lease is in the future: that run is live. Do not beat it and do not take it over. The outcome of your run is `idle`.
+- Another run id, no such receipt, and the lease is in the future: that run is live. Do not beat it and do not take it over. The line is a rejected candidate: take the next line of the pick list. When no other line is free, the outcome of your run is `idle`.
 - Another run id, no such receipt, and the lease is in the past: take the claim over as any expired claim.
-- A claim marker with no `run=` field comes from before run ids. No receipt can name its run, so only its lease decides: live means `idle`, past means an expired claim.
+- A claim marker with no `run=` field comes from before run ids. No receipt can name its run, so only its lease decides: live means a live run, as the line above says, past means an expired claim.
 - One exception lets a claim go before its lease ends: a run that beats for two hours with no new commit and no new comment on the item is stuck (`ai-sdlc/common-knowledge/healing/signs.md`). Only the heal process stops it.
 
 ## The worktree of a run
