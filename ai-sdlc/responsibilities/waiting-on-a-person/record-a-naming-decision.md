@@ -21,7 +21,7 @@
 
 <knowledge>
 
-- `ai-sdlc/repository/knowledge/naming/vocabulary-list.md`
+- `ai-sdlc/repository/knowledge/naming.md`
 - `ai-sdlc/repository/setup/drive.md`
 
 </knowledge>

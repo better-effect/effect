@@ -44,6 +44,6 @@
 
 - `ai-sdlc/common-knowledge/commands/test-a-project.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
-- `ai-sdlc/repository/knowledge/commands/spec-files.md`
+- `ai-sdlc/repository/knowledge/checks.md`
 
 </knowledge>

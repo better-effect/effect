@@ -45,7 +45,6 @@
 - `read-attribute`: `git check-attr linguist-generated -- <path>`
 - `diff-without-whitespace`: `git diff -w`
 - `diff-moved`: `git diff --color-moved`
-- `fetch-clean-room-reference`: `git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-src && git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9`
 - `stash`: `git stash` Forbidden.
 - `reset`: `git reset` Forbidden, also with a path. To take one file out of the index, use `unstage`.
 - `unstage`: `git restore --staged -- <path>` It changes only the index entry of the path. The file keeps its changes.

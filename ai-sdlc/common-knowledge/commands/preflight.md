@@ -8,7 +8,7 @@
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 - `ai-sdlc/setup/vcs.md`
 
 </setup>

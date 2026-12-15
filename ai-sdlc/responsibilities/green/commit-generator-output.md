@@ -29,8 +29,8 @@
 
 <knowledge>
 
-- `ai-sdlc/repository/knowledge/commands/generators.md`
-- `ai-sdlc/repository/knowledge/scope/green-scope.md`
+- `ai-sdlc/repository/knowledge/checks.md`
+- `ai-sdlc/repository/knowledge/scope.md`
 - `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
 
 </knowledge>

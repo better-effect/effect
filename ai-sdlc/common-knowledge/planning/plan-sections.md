@@ -6,11 +6,11 @@
 - The criteria include "callers that did not change still work" and "the full check passes".
 - How: the complete list of files, test files first. Each file has a 5W1H block.
 - Readers: the files that read a changed file: importers, specs that name its exports, project and compiler config entries, generated files. Each one is in the file list, or one line says why it stays green.
-- Test ids: give each planned case an id that `ai-sdlc/repository/knowledge/commands/spec-files.md` allows. A `[B-<id>]` id needs a row in the behaviour ledger, or the behaviour-coverage gate fails. A spec with no ledger rows takes its own prefix.
+- Test ids: give each planned case an id that `ai-sdlc/repository/knowledge/checks.md` allows. A `[B-<id>]` id needs a row in the behaviour ledger, or the behaviour-coverage gate fails. A spec with no ledger rows takes its own prefix.
 - Hostile input: for each read of an object that a caller passes, what happens with a proxy, a getter that throws, and a value that changes between two reads.
 - Unconverted files: each listed file that does not pass the full rule set yet, with its count of changed-lint findings. Each such file has a conversion block, or the issue depends on its conversion issue.
 - Standards and patterns: each standards row that applies, and how.
-- The rows that every plan names: `ai-sdlc/repository/knowledge/planning/rows-every-plan-names.md`.
+- The rows that every plan names: `ai-sdlc/repository/knowledge/planning.md`.
 - A deviation states its reason and its end condition.
 - Code review: the riskiest part of this issue.
 - Dependencies: the issues that block this one, as dependencies in the tracker, added with <action>tracker:add-dependency</action>. List only an issue whose merge this plan needs, for example for a file or an export. An open dependency also holds back the plan review. A soft order, such as a sibling issue that is better done first, goes in the Caveats. The body names the spec and decision ids. The tracker shows the issues that this one blocks.

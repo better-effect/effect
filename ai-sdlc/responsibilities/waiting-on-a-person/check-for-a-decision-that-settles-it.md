@@ -24,6 +24,6 @@
 
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 - `ai-sdlc/common-knowledge/questions/settle-without-a-person.md`
-- `ai-sdlc/repository/knowledge/naming/vocabulary-list.md`
+- `ai-sdlc/repository/knowledge/naming.md`
 
 </knowledge>

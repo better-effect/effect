@@ -21,6 +21,6 @@
 
 <knowledge>
 
-- `ai-sdlc/repository/knowledge/pipeline/test-move.md`
+- `ai-sdlc/repository/knowledge/scope.md`
 
 </knowledge>

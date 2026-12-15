@@ -63,6 +63,6 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 
 - `ai-sdlc/setup/vcs.md`
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/setup/telemetry.md`
+- `ai-sdlc/repository/setup/telemetry.md`
 
 </setup>

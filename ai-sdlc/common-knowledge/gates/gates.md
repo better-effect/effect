@@ -24,7 +24,7 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 
 - <action>build:build-lint-plugin</action>
 - <action>build:affected</action>
-- <action>build:repository-gates</action> (a gate of this repository can need more than its exit code: `ai-sdlc/repository/knowledge/commands/clean-room-check.md`).
+- <action>build:repository-gates</action> (a gate of this repository can need more than its exit code: `ai-sdlc/repository/knowledge/checks.md`).
 - <action>build:no-stubs-check</action> (GREEN and later)
 - <action>build:red-scope-check</action> (RED and RED review)
 - <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A RED commit with a test line that it reports fails CI.)
@@ -32,7 +32,7 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 - `ai-sdlc/setup/tracker.md`
 - `ai-sdlc/setup/vcs.md`
 

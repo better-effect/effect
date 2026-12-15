@@ -25,14 +25,14 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/plan/plan-the-migration.md`, when the plan touches a file that is not converted. Otherwise `ai-sdlc/responsibilities/plan/check-the-size.md`.
+- Next: `ai-sdlc/repository/steps/plan.md`.
 
 </then>
 
 <knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
-- `ai-sdlc/repository/knowledge/planning/files-a-plan-must-list.md`
+- `ai-sdlc/repository/knowledge/planning.md`
 - `ai-sdlc/common-knowledge/pipeline/test-repair.md`
 - `ai-sdlc/common-knowledge/pipeline/rename-repair.md`
 

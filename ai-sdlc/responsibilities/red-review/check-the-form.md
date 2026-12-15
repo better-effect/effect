@@ -32,16 +32,16 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/red-review/check-the-rules.md`.
+- Next: `ai-sdlc/repository/steps/red-review.md`.
 
 </then>
 
 <knowledge>
 
-- `ai-sdlc/repository/knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/repository/knowledge/code.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
-- `ai-sdlc/repository/knowledge/commands/changed-lint.md`
-- `ai-sdlc/repository/knowledge/pipeline/red-scope.md`
+- `ai-sdlc/repository/knowledge/checks.md`
+- `ai-sdlc/repository/knowledge/scope.md`
 - `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
 
 </knowledge>

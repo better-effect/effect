@@ -24,6 +24,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/templates.md`
-- `ai-sdlc/repository/knowledge/sync/files.md`
+- `ai-sdlc/repository/knowledge/sources.md`
 
 </knowledge>

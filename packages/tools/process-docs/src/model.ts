@@ -12,6 +12,37 @@ export const REPOSITORY = `${PROCESS_FOLDER}/repository`;
 export const REPOSITORY_KNOWLEDGE = `${REPOSITORY}/knowledge`;
 export const REPOSITORY_CONFIG = `${REPOSITORY}/config`;
 export const REPOSITORY_SETUP = `${REPOSITORY}/setup`;
+export const REPOSITORY_STEPS = `${REPOSITORY}/steps`;
+export const REPOSITORY_RESPONSIBILITIES = `${REPOSITORY}/responsibilities`;
+export const REPOSITORY_NAME = `${REPOSITORY_CONFIG}/repository.md`;
+export const EXTENSION_KNOWLEDGE: readonly string[] = Object.freeze(
+  [
+    'checks',
+    'code',
+    'migration',
+    'naming',
+    'planning',
+    'questions',
+    'review',
+    'scope',
+    'sources',
+    'stubs',
+    'tracker',
+  ].map((topic) => `${REPOSITORY_KNOWLEDGE}/${topic}.md`),
+);
+export const extensionSteps = (): ReadonlyMap<string, string | undefined> =>
+  new Map([
+    [`${REPOSITORY_STEPS}/plan.md`, `${RESPONSIBILITIES}/plan/check-the-size.md`],
+    [`${REPOSITORY_STEPS}/red.md`, `${RESPONSIBILITIES}/red/add-the-stubs.md`],
+    [`${REPOSITORY_STEPS}/red-review.md`, `${ROUTES}/in-red-review-by-kind-of-work.md`],
+    [`${REPOSITORY_STEPS}/green.md`, undefined],
+    [`${REPOSITORY_STEPS}/code-review.md`, `${RESPONSIBILITIES}/code-review/review-security.md`],
+  ]);
+export const extensionPoints = (): readonly string[] => [
+  ...EXTENSION_KNOWLEDGE,
+  ...extensionSteps().keys(),
+  REPOSITORY_NAME,
+];
 export const README = 'README.md';
 export const MAX_LINES = 400;
 export const SECTION_ORDER: readonly string[] = Object.freeze([
@@ -113,11 +144,18 @@ const textOf = (docs: ProcessDocs, file: string): string => docs.get(file) ?? ''
 const isReadme = (file: string): boolean => file.endsWith(`/${README}`);
 
 export const responsibilityFiles = (docs: ProcessDocs): readonly string[] =>
-  under(docs, RESPONSIBILITIES).filter((file) => !isReadme(file));
+  [...under(docs, RESPONSIBILITIES), ...under(docs, REPOSITORY_RESPONSIBILITIES)].filter(
+    (file) => !isReadme(file),
+  );
+
+const taskFiles = (docs: ProcessDocs): readonly string[] => [
+  ...under(docs, TASKS),
+  ...under(docs, REPOSITORY_STEPS),
+];
 
 export const flowFiles = (docs: ProcessDocs): readonly string[] => [
   AGENTS,
-  ...under(docs, TASKS),
+  ...taskFiles(docs),
   ...under(docs, ROUTES),
   ...responsibilityFiles(docs),
 ];
@@ -126,7 +164,9 @@ export const liveFiles = (docs: ProcessDocs): readonly string[] => [
   ...flowFiles(docs),
   ...under(docs, KNOWLEDGE),
   ...under(docs, SETUP),
-  ...under(docs, REPOSITORY),
+  ...under(docs, REPOSITORY_KNOWLEDGE),
+  ...under(docs, REPOSITORY_CONFIG),
+  ...under(docs, REPOSITORY_SETUP),
 ];
 
 export function switchProblems(file: string, text: string): readonly string[] {
@@ -248,7 +288,9 @@ function flowLinks(file: string, text: string): readonly string[] {
   if (file === AGENTS || file.startsWith(`${ROUTES}/`)) {
     return linksIn(section(text, 'switch') ?? '');
   }
-  if (file.startsWith(`${TASKS}/`)) return linksIn(section(text, 'steps') ?? '');
+  if (file.startsWith(`${TASKS}/`) || file.startsWith(`${REPOSITORY_STEPS}/`)) {
+    return linksIn(section(text, 'steps') ?? '');
+  }
   return linksIn(section(text, 'then') ?? '');
 }
 
@@ -360,6 +402,51 @@ function levelProblems(docs: ProcessDocs): readonly string[] {
   );
 }
 
+const isCore = (file: string): boolean =>
+  file === AGENTS ||
+  [TASKS, ROUTES, RESPONSIBILITIES, KNOWLEDGE].some((folder) => file.startsWith(`${folder}/`));
+
+const lastStepOf = (text: string): string | undefined =>
+  linksIn(section(text, 'steps') ?? '').at(-1);
+
+function extensionProblems(docs: ProcessDocs): readonly string[] {
+  const points = extensionPoints();
+  const closed = [REPOSITORY_KNOWLEDGE, REPOSITORY_RESPONSIBILITIES, REPOSITORY_STEPS];
+  return [
+    ...points
+      .filter((file) => !docs.has(file))
+      .map((file) => `${file} is missing: every repository provides it`),
+    ...[...docs.keys()].filter(isCore).flatMap((file) =>
+      linksIn(textOf(docs, file))
+        .filter((link) => closed.some((folder) => link.startsWith(`${folder}/`)))
+        .filter((link) => !points.includes(link))
+        .map((link) => `${file} names ${link}, which is no extension point`),
+    ),
+    ...[...extensionSteps()].flatMap(([file, next]) =>
+      next === undefined || !docs.has(file) || lastStepOf(textOf(docs, file)) === next
+        ? []
+        : [`${file} does not end with ${next}`],
+    ),
+  ];
+}
+
+const ownerOf = (docs: ProcessDocs): string | undefined =>
+  /^- `R`: `([\w.-]+)\//mu.exec(docs.get(REPOSITORY_NAME) ?? '')?.[1];
+
+function productNames(docs: ProcessDocs): readonly string[] {
+  const owner = ownerOf(docs);
+  if (owner === undefined) return [];
+  return [...docs.keys()]
+    .filter((file) => isCore(file) || file.startsWith(`${SETUP}/`))
+    .flatMap((file) =>
+      textOf(docs, file)
+        .split('\n')
+        .flatMap((line, index) =>
+          line.includes(owner) ? [`${file}:${String(index + 1)} holds ${owner}`] : [],
+        ),
+    );
+}
+
 const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
 const anyValue = (): RegExp =>
   new RegExp(`#\\d{2,}\\b|\\bQ\\d+\\b|\\b\\d{1,2} ${MONTH}\\b|\\b20\\d{2}-\\d{2}-\\d{2}\\b`, 'gu');
@@ -431,6 +518,7 @@ function duplicateKeys(docs: ProcessDocs): readonly string[] {
 export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
   const links = allLinks(docs);
   const reached = reachedFrom(AGENTS, links);
+  const points = extensionPoints();
   const knowledge = under(docs, KNOWLEDGE).filter((file) => !file.startsWith(`${SCHEMAS}/`));
   const check = (id: string, title: string, problems: readonly string[]): Check => ({
     id,
@@ -448,7 +536,7 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
     check(
       'tasks',
       'every task is one numbered list inside the steps tags',
-      under(docs, TASKS).flatMap((file) => taskProblems(file, textOf(docs, file))),
+      taskFiles(docs).flatMap((file) => taskProblems(file, textOf(docs, file))),
     ),
     check(
       'responsibilities',
@@ -473,7 +561,7 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
       'dead-files',
       'links from AGENTS.md reach every live file',
       liveFiles(docs)
-        .filter((file) => !reached.has(file))
+        .filter((file) => !reached.has(file) && !points.includes(file))
         .map((file) => `${file} is dead`),
     ),
     check(
@@ -509,7 +597,12 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
     check(
       'repository-values',
       'no file holds an issue number, a question id or a date, and only the repository level names a model or a slot',
-      repositoryValues(docs),
+      [...repositoryValues(docs), ...productNames(docs)],
+    ),
+    check(
+      'extension-points',
+      'the core names the repository level only at its extension points, and each one exists',
+      extensionProblems(docs),
     ),
     check('keys', 'a key is unique in its file', duplicateKeys(docs)),
     check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs)),

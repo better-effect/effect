@@ -45,7 +45,7 @@
 
 <setup>
 
-- `ai-sdlc/setup/telemetry.md`
+- `ai-sdlc/repository/setup/telemetry.md`
 - `ai-sdlc/setup/vcs.md`
 
 </setup>

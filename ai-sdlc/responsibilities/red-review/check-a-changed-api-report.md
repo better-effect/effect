@@ -30,6 +30,6 @@
 
 <knowledge>
 
-- `ai-sdlc/repository/knowledge/commands/generators.md`
+- `ai-sdlc/repository/knowledge/checks.md`
 
 </knowledge>

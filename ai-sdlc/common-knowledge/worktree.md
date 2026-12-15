@@ -30,9 +30,9 @@
 
 <setup>
 
-- `ai-sdlc/setup/toolchain.md`
+- `ai-sdlc/repository/setup/toolchain.md`
 - `ai-sdlc/setup/vcs.md`
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 - `ai-sdlc/setup/tracker.md`
 
 </setup>

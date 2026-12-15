@@ -4,6 +4,6 @@ CI runs the full <action>build:full-check</action> (the workflow sets error mode
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 
 </setup>

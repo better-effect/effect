@@ -4,6 +4,6 @@ A cleanup repair is a test repair for a change in a frozen path that changes no 
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 
 </setup>
