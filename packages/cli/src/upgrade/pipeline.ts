@@ -2,7 +2,6 @@ import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { BenchError } from '../bench/types.ts';
-import type { check } from '../check.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
 import type { CodemodResult } from '../codemod.ts';
 import type { UsedImport } from '../deps.ts';
@@ -216,7 +215,7 @@ async function startPolish(
 async function polishStage(
   run: Run,
   polish: UpgradePolish,
-  runCheck: () => ReturnType<typeof check>,
+  runCheck: () => Promise<CheckResult>,
   checked: CheckResult,
 ): Promise<CheckResult> {
   const { cwd, options } = run;
@@ -256,7 +255,7 @@ async function polishStage(
 
 async function checkStage(run: Run, project: ProjectInfo): Promise<CheckResult> {
   run.ran.push('check');
-  const runCheck = async (): ReturnType<typeof check> =>
+  const runCheck = async (): Promise<CheckResult> =>
     run.stages.check(
       project,
       { strict: false, json: false, duplicates: false, presets: UPGRADE_PRESETS },

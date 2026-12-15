@@ -79,7 +79,9 @@ async function migrate(source: string): Promise<{
   const two = await promiseOfOp(runCodemod(options, realPorts));
   expect(two.errors).toStrictEqual([]);
   const second = await readFileText(dir, 'src/a.ts');
-  const result = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+  const result = await promiseOfOp(
+    check(await projectInfo(dir), { strict: false, json: false }, realPorts),
+  );
   const handles = result.findings.filter((finding) => finding.rule === HANDLE_RULE).length;
   return { first, second, handles };
 }

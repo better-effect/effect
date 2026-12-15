@@ -43,7 +43,7 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
     check: childCheck,
     ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
   };
-  const outcome = await runCheckCommand(args, project, io, hooks);
+  const outcome = await promiseOfOp(runCheckCommand(args, project, io, hooks));
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
   else io.out(text);

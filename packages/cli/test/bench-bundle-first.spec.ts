@@ -67,15 +67,17 @@ function recording(bundleError?: BenchError): {
           built.add(sideName(side));
           return Promise.resolve({ lambda: size() });
         }),
-      runTests: async (side) => {
-        log.push(`${sideName(side)}:tests`);
-        return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
-      },
+      runTests: (side) =>
+        op('fake-run-tests')(async () => {
+          log.push(`${sideName(side)}:tests`);
+          return Promise.resolve(testRun(built.has(sideName(side)) ? 'passed' : 'failed'));
+        }),
       measureTypecheck: async (side) => {
         log.push(`${sideName(side)}:typecheck`);
         return Promise.resolve(typecheck());
       },
-      measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+      measureRuntime: (_side, entry) =>
+        op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
     },
   };
 }

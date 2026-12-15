@@ -6,6 +6,7 @@ import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { realPorts } from '../support/project.ts';
+import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
 
 const SIDE: Worktree = { path: '/work/side', gitSha: 'aaa111' };
 
@@ -28,7 +29,7 @@ function portsFor(manifest: string, stdout: string): Ports {
 const manifestOf = (script: string): string => JSON.stringify({ scripts: { test: script } });
 
 async function read(script: string, stdout: string): Promise<TestRun> {
-  return runTests(SIDE, 1, portsFor(manifestOf(script), stdout));
+  return promiseOfOp(runTests(SIDE, 1, portsFor(manifestOf(script), stdout)));
 }
 
 const summary = (run: TestRun): readonly (readonly [string, string, number])[] =>
@@ -154,9 +155,11 @@ describe('bench tests characterization', () => {
   });
 
   it('[bench-tests-char] a manifest that is not readable is a usage error', async () => {
-    expect(await exitCodeOf(runTests(SIDE, 1, portsFor('not json', '')))).toBe(2);
-    expect(await exitCodeOf(runTests(SIDE, 1, portsFor('[]', '')))).toBe(2);
-    expect(await exitCodeOf(runTests(SIDE, 1, portsFor('{"scripts":{"test":4}}', '')))).toBe(2);
+    expect(await exitCodeOf(promiseOfOp(runTests(SIDE, 1, portsFor('not json', ''))))).toBe(2);
+    expect(await exitCodeOf(promiseOfOp(runTests(SIDE, 1, portsFor('[]', ''))))).toBe(2);
+    expect(
+      await exitCodeOf(promiseOfOp(runTests(SIDE, 1, portsFor('{"scripts":{"test":4}}', '')))),
+    ).toBe(2);
   });
 
   it('[bench-tests-char] the runner is found behind env assignments, paths and chained commands', async () => {

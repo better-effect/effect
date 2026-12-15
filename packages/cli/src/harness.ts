@@ -111,18 +111,20 @@ const measureSide = (
 ) =>
   op('measureSide')(async (ctx): Promise<SideMeasure> => {
     const bundle = await ctx.use(measures.measureBundles(side, entries, ports));
-    const tests = await measures.runTests(side, options.runs, ports);
+    const tests = await ctx.use(measures.runTests(side, options.runs, ports));
     const typecheck = await measures.measureTypecheck(side, options.runs, ports);
     const runtime: RuntimeSeries[] = [];
     for (const name of Object.keys(entries)) {
       const file = await builtFile(side, name, ports);
       runtime.push(
-        await measures.measureRuntime(
-          side,
-          { name, file },
-          [],
-          ports,
-          options.runtime ?? RUNTIME_DEFAULTS,
+        await ctx.use(
+          measures.measureRuntime(
+            side,
+            { name, file },
+            [],
+            ports,
+            options.runtime ?? RUNTIME_DEFAULTS,
+          ),
         ),
       );
     }

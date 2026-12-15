@@ -1,6 +1,8 @@
+import type { ValueOf } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',
@@ -15,14 +17,12 @@ const CORE_SCOPE = [
 
 async function checkFiles(files: Readonly<Record<string, string>>) {
   const dir = await makeProject({ ...files, 'package.json': PACKAGE_JSON });
-  return check(
-    await projectInfo(dir),
-    { strict: false, json: false, duplicates: false },
-    realPorts,
+  return promiseOfOp(
+    check(await projectInfo(dir), { strict: false, json: false, duplicates: false }, realPorts),
   );
 }
 
-function rulesIn(result: Awaited<ReturnType<typeof check>>, rule: string): readonly string[] {
+function rulesIn(result: ValueOf<ReturnType<typeof check>>, rule: string): readonly string[] {
   return result.findings.filter((finding) => finding.rule === rule).map((finding) => finding.file);
 }
 

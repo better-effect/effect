@@ -40,7 +40,7 @@ export interface UpgradeStages {
   readonly planDependencies: typeof planDependencies;
   readonly applyDependencies: Promised<typeof applyDependencies>;
   readonly repair: Promised<typeof repairLoop>;
-  readonly check: typeof check;
+  readonly check: Promised<typeof check>;
   readonly polish: typeof runPolish;
   readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
@@ -56,7 +56,7 @@ export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
   planDependencies,
   applyDependencies: Object.freeze(promisedOp(applyDependencies)),
   repair: Object.freeze(promisedOp(repairLoop)),
-  check,
+  check: Object.freeze(promisedOp(check)),
   polish: runPolish,
   harness: Object.freeze(promisedOp(runHarness)),
   buildReport,

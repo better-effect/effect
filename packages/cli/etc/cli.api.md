@@ -87,7 +87,7 @@ export interface BundleSize {
 export type BundleSizes = Readonly<Record<string, BundleSize>>;
 
 // @public (undocumented)
-export function check(project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin): Promise<CheckResult>;
+export const check: (project: ProjectInfo, options: CheckOptions, ports: Ports, plugin?: FixMessagePlugin) => Op<CheckResult>;
 
 // @public (undocumented)
 export interface CheckCommandOutcome {
@@ -761,7 +761,7 @@ export const MAX_RERUNS = 2;
 export const measureBundles: (side: Worktree, entries: EntryMap, ports: Ports, options?: BundleOptions) => Op<BundleSizes>;
 
 // @public (undocumented)
-export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions): Promise<RuntimeSeries>;
+export const measureRuntime: (side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions) => Op<RuntimeSeries>;
 
 // @public (undocumented)
 export function measureTypecheck(side: Worktree, runs: number, ports: Ports): Promise<TypecheckSeries>;
@@ -1169,7 +1169,7 @@ export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTab
 // Warning: (ae-forgotten-export) The symbol "CheckAgentHooks" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
+export const runCheckCommand: (args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks) => Op<CheckCommandOutcome>;
 
 // @public (undocumented)
 export const runCodemod: (options: CodemodOptions, ports: Ports) => Op<CodemodResult>;
@@ -1187,7 +1187,7 @@ export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
 export function runPolish(options: PolishOptions, deps: PolishDeps): Promise<PolishOutcome | undefined>;
 
 // @public (undocumented)
-export function runTests(side: Worktree, runs: number, ports: Ports): Promise<TestRun>;
+export const runTests: (side: Worktree, runs: number, ports: Ports) => Op<TestRun>;
 
 // @public (undocumented)
 export const RUNTIME_DEFAULTS: RuntimeOptions;
@@ -1561,7 +1561,7 @@ export interface UpgradeStages {
     // (undocumented)
     readonly buildReport: typeof buildReport;
     // (undocumented)
-    readonly check: typeof check;
+    readonly check: Promised<typeof check>;
     // (undocumented)
     readonly codemod: Promised<typeof runCodemod>;
     // (undocumented)

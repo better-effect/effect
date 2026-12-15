@@ -15,6 +15,7 @@ import {
   rewrite,
 } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 usePipelineTimeout();
 
@@ -31,7 +32,7 @@ const MECHANICAL = 'mechanical (allow-list)';
 const NOT_LISTED = `left for the agent: ${LEFT_NOT_ALLOW_LISTED}`;
 
 async function checkReport(dir: string): Promise<readonly string[]> {
-  const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+  const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
   return outcome.lines;
 }
 
@@ -123,15 +124,17 @@ describe('check --fix: site lines and agent step', () => {
     const original = awaitSource('async () => 1');
     const dir = await fixtureProject({ [FILE]: original });
     const questions: string[] = [];
-    const outcome = await runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
-      interaction: {
-        interactive: true,
-        ask: async (question) => {
-          questions.push(question);
-          return Promise.resolve('n');
+    const outcome = await promiseOfOp(
+      runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
+        interaction: {
+          interactive: true,
+          ask: async (question) => {
+            questions.push(question);
+            return Promise.resolve('n');
+          },
         },
-      },
-    });
+      }),
+    );
     expect(questions.join('\n')).toContain('require-await');
     expect(outcome.lines.join('\n')).not.toContain('fixed:');
     expect(await readFileText(dir, FILE)).toBe(original);
@@ -155,15 +158,17 @@ describe('check --fix: site lines and agent step', () => {
       },
     };
     const readBeforeAnswer: string[] = [];
-    const outcome = await runCheckCommand(['--fix', FILE], await projectInfo(dir), ports, {
-      interaction: {
-        interactive: true,
-        ask: async () => {
-          readBeforeAnswer.push(...reads);
-          return Promise.resolve('y');
+    const outcome = await promiseOfOp(
+      runCheckCommand(['--fix', FILE], await projectInfo(dir), ports, {
+        interaction: {
+          interactive: true,
+          ask: async () => {
+            readBeforeAnswer.push(...reads);
+            return Promise.resolve('y');
+          },
         },
-      },
-    });
+      }),
+    );
     expect(await readFileText(dir, FILE)).toContain('Promise.resolve(1)');
     expect(readBeforeAnswer.some((path) => path.endsWith('a.spec.ts'))).toBe(true);
     expect(readBeforeAnswer.filter((path) => path.endsWith('other.spec.ts'))).toHaveLength(1);
@@ -181,11 +186,11 @@ describe('check --fix: site lines and agent step', () => {
       const dir = await agentProject({ [FILE]: MECHANICAL_AND_LEFT });
       const { harness, batches } = recordingHarness();
       const bin = await makeProject({ claude: '', codex: '' });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', '--agent=claude'],
-        await projectInfo(dir),
-        quickPorts,
-        { harness, env: { PATH: bin } },
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), quickPorts, {
+          harness,
+          env: { PATH: bin },
+        }),
       );
       expect(batches.join('\n')).toMatch(/test\/a\.spec\.ts:14: /);
       const counts =
@@ -203,7 +208,7 @@ describe('check --fix: site lines and agent step', () => {
 
   it('[CFP-06] [regression] check alone does not report sites', async () => {
     const dir = await fixtureProject({ [FILE]: awaitSource('async () => 1') });
-    const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+    const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
     expect(outcome.lines.join('\n')).not.toContain('require-await');
   });
 
@@ -217,15 +222,17 @@ describe('check --fix: site lines and agent step', () => {
   it('[CFP-08] a file changed after the fixes were computed is not written', async () => {
     const original = awaitSource('async () => 1');
     const dir = await fixtureProject({ [FILE]: original });
-    const outcome = await runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
-      interaction: {
-        interactive: true,
-        ask: async () => {
-          await appendFile(join(dir, FILE), USER_EDIT);
-          return 'y';
+    const outcome = await promiseOfOp(
+      runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
+        interaction: {
+          interactive: true,
+          ask: async () => {
+            await appendFile(join(dir, FILE), USER_EDIT);
+            return 'y';
+          },
         },
-      },
-    });
+      }),
+    );
     expect(await readFileText(dir, FILE)).toBe(`${original}${USER_EDIT}`);
     expect(outcome.lines[0]).toBe(
       `check --fix: ${FILE} changed after the fixes were computed; no files changed. Run better-effect check --fix again.`,

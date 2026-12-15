@@ -88,12 +88,14 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] an entry that exports no handler is a recorded failure and does not reject', async () => {
     const dir = await makeProject({ 'lambda.mjs': 'export const other = 1;\n' });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    const series = await measureRuntime(
-      side,
-      { name: 'lambda', file: join(dir, 'lambda.mjs') },
-      [{ name: 'one', event: {} }],
-      realPorts,
-      SMALL,
+    const series = await promiseOfOp(
+      measureRuntime(
+        side,
+        { name: 'lambda', file: join(dir, 'lambda.mjs') },
+        [{ name: 'one', event: {} }],
+        realPorts,
+        SMALL,
+      ),
     );
     expect(series.failure).toBe('entry `lambda` exports no `handler` function');
     expect(series.proxy).toBe(false);

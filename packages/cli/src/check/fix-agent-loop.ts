@@ -1,4 +1,5 @@
-import { causeOf } from '@better-effect/core';
+import { causeOf, op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { CheckOptions, check } from '../check.ts';
@@ -90,15 +91,16 @@ const whileCheckedLine = (batch: number): string =>
 const stopped = (line: string, blockedRule?: string): BatchResult =>
   blockedRule === undefined ? { kind: 'stopped', line } : { kind: 'stopped', line, blockedRule };
 
-export async function scopedCheck(run: AgentRun, project: ProjectInfo): Promise<ScopedCheck> {
-  const result = await run.runCheck(project, run.options, run.ports);
-  const scoped = result.findings.filter((entry) => isInScope(entry.file, run.scope));
-  return {
-    result,
-    findings: scoped.filter((entry) => !run.blockedRules.has(entry.rule)),
-    total: scoped.length,
-  };
-}
+export const scopedCheck = (run: AgentRun, project: ProjectInfo): Op<ScopedCheck> =>
+  op('scopedCheck')(async (ctx): Promise<ScopedCheck> => {
+    const result = await ctx.use(run.runCheck(project, run.options, run.ports));
+    const scoped = result.findings.filter((entry) => isInScope(entry.file, run.scope));
+    return {
+      result,
+      findings: scoped.filter((entry) => !run.blockedRules.has(entry.rule)),
+      total: scoped.length,
+    };
+  });
 
 async function isUnchanged(run: AgentRun, start: string): Promise<boolean> {
   const { ports, project } = run;
@@ -163,115 +165,120 @@ async function linkDependencies(run: AgentRun, dir: string): Promise<void> {
   if (await run.ports.fs.exists(source)) await run.tools.linkDir(source, join(dir, NODE_MODULES));
 }
 
-async function publish(
+const publish = (
   run: AgentRun,
   ctx: BatchContext,
   tree: string,
   counts: { readonly before: number; readonly after: number },
-): Promise<BatchResult> {
-  const { ports, project } = run;
-  const message = `check --fix agent batch ${String(ctx.batch)}: ${String(counts.before)} to ${String(counts.after)} findings`;
-  const outcome = await publishTree(ports, project.cwd, {
-    tree,
-    start: ctx.start,
-    message,
-    batch: ctx.batch,
+) =>
+  op('publish')(async (opCtx): Promise<BatchResult> => {
+    const { ports, project } = run;
+    const message = `check --fix agent batch ${String(ctx.batch)}: ${String(counts.before)} to ${String(counts.after)} findings`;
+    const outcome = await publishTree(ports, project.cwd, {
+      tree,
+      start: ctx.start,
+      message,
+      batch: ctx.batch,
+    });
+    if (outcome.commit === undefined) return stopped(outcome.line ?? duringLine(ctx.batch));
+    const live = await opCtx.use(scopedCheck(run, project));
+    if (live.total < ctx.live.total) return { kind: 'kept', live };
+    const trouble = await rollBackTree(ports, project.cwd, {
+      commit: outcome.commit,
+      start: ctx.start,
+      batch: ctx.batch,
+    });
+    return stopped(trouble ?? noProgressLine(ctx.batch));
   });
-  if (outcome.commit === undefined) return stopped(outcome.line ?? duringLine(ctx.batch));
-  const live = await scopedCheck(run, project);
-  if (live.total < ctx.live.total) return { kind: 'kept', live };
-  const trouble = await rollBackTree(ports, project.cwd, {
-    commit: outcome.commit,
-    start: ctx.start,
-    batch: ctx.batch,
-  });
-  return stopped(trouble ?? noProgressLine(ctx.batch));
-}
 
-async function verified(run: AgentRun, ctx: BatchContext, before: number): Promise<BatchResult> {
-  const { ports, project } = run;
-  const snapshot = await snapshotOf(ports, ctx.dir, ctx.start);
-  if (!isSnapshot(snapshot)) {
-    return stopped(stoppedLine(ctx.batch, `the checkout could not be read: ${snapshot.cause}`));
-  }
-  const refusal = await refusalOf(run, ctx, snapshot.entries, ctx.live.findings);
-  if (refusal !== undefined)
-    return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
-  const after = (await scopedCheck(run, { ...project, cwd: ctx.dir })).total;
-  if (after >= before) return stopped(noProgressLine(ctx.batch));
-  if (!(await isUnchanged(run, ctx.start))) return stopped(whileCheckedLine(ctx.batch));
-  return publish(run, ctx, snapshot.tree, { before, after });
-}
-
-async function inCheckout(run: AgentRun, ctx: BatchContext): Promise<BatchResult> {
-  await linkDependencies(run, ctx.dir);
-  const before = ctx.live.total;
-  const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
-  const fixed = await attempt(async () =>
-    run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
-  );
-  if (fixed.kind !== 'ok') {
-    return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
-  }
-  if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
-  return verified(run, ctx, before);
-}
-
-async function oneBatch(run: AgentRun, live: ScopedCheck, batch: number): Promise<BatchResult> {
-  const { ports, project } = run;
-  if (!(await ports.git.isClean(project.cwd))) return stopped(BETWEEN_LINE);
-  const start = await ports.git.headSha(project.cwd);
-  const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
-  const dir = join(dirname(project.cwd), name);
-  const added = await addCheckout(ports, project.cwd, dir, start);
-  if (!added.ok) {
-    return stopped(stoppedLine(batch, `the isolated checkout could not be made: ${added.cause}`));
-  }
-  try {
-    return await inCheckout(run, { live, batch, start, dir });
-  } finally {
-    await removeCheckout(ports, project.cwd, dir);
-  }
-}
-
-export async function runAgentStep(run: AgentRun, first: ScopedCheck): Promise<readonly string[]> {
-  if (first.findings.length === 0) return [];
-  const lines: string[] = [confinementLine(run.agent, run.flags)];
-  if (run.allowed.length > 0) lines.push(companionLine(run.allowed));
-  let live = first;
-  const blocked = new Set<string>();
-  for (let batch = 1; live.findings.length > 0; batch += 1) {
-    const activeRun = {
-      project: run.project,
-      options: run.options,
-      ports: run.ports,
-      harness: run.harness,
-      agent: run.agent,
-      flags: run.flags,
-      scope: run.scope,
-      allowed: await companionsOf(live.findings, run.project, run.ports),
-      companions: run.companions,
-      blockedRules: blocked,
-      runCheck: run.runCheck,
-      tools: run.tools,
-    };
-    const step = await oneBatch(activeRun, live, batch);
-    if (step.kind === 'stopped') {
-      lines.push(step.line);
-      if (step.blockedRule === undefined) break;
-      blocked.add(step.blockedRule);
-      live = {
-        result: live.result,
-        findings: live.findings.filter((finding) => !blocked.has(finding.rule)),
-        total: live.total,
-      };
-      continue;
+const verified = (run: AgentRun, ctx: BatchContext, before: number) =>
+  op('verified')(async (opCtx): Promise<BatchResult> => {
+    const { ports, project } = run;
+    const snapshot = await snapshotOf(ports, ctx.dir, ctx.start);
+    if (!isSnapshot(snapshot)) {
+      return stopped(stoppedLine(ctx.batch, `the checkout could not be read: ${snapshot.cause}`));
     }
-    live = {
-      result: step.live.result,
-      findings: step.live.findings.filter((finding) => !blocked.has(finding.rule)),
-      total: step.live.total,
-    };
-  }
-  return lines;
-}
+    const refusal = await refusalOf(run, ctx, snapshot.entries, ctx.live.findings);
+    if (refusal !== undefined)
+      return stopped(stoppedLine(ctx.batch, refusal.line), refusal.blockedRule);
+    const after = (await opCtx.use(scopedCheck(run, { ...project, cwd: ctx.dir }))).total;
+    if (after >= before) return stopped(noProgressLine(ctx.batch));
+    if (!(await isUnchanged(run, ctx.start))) return stopped(whileCheckedLine(ctx.batch));
+    return opCtx.use(publish(run, ctx, snapshot.tree, { before, after }));
+  });
+
+const inCheckout = (run: AgentRun, ctx: BatchContext) =>
+  op('inCheckout')(async (opCtx): Promise<BatchResult> => {
+    await linkDependencies(run, ctx.dir);
+    const before = ctx.live.total;
+    const batch = batchOf({ ...ctx.live.result, findings: ctx.live.findings }).text;
+    const fixed = await attempt(async () =>
+      run.harness.fix({ batch, repo: ctx.dir, round: ctx.batch }),
+    );
+    if (fixed.kind !== 'ok') {
+      return stopped(stoppedLine(ctx.batch, `agent failed: ${errorMessage(causeOf(fixed))}`));
+    }
+    if (!(await isUnchanged(run, ctx.start))) return stopped(duringLine(ctx.batch));
+    return opCtx.use(verified(run, ctx, before));
+  });
+
+const oneBatch = (run: AgentRun, live: ScopedCheck, batch: number) =>
+  op('oneBatch')(async (ctx): Promise<BatchResult> => {
+    const { ports, project } = run;
+    if (!(await ports.git.isClean(project.cwd))) return stopped(BETWEEN_LINE);
+    const start = await ports.git.headSha(project.cwd);
+    const name = `${CHECKOUT_PREFIX}${randomUUID()}-${String(batch)}`;
+    const dir = join(dirname(project.cwd), name);
+    const added = await addCheckout(ports, project.cwd, dir, start);
+    if (!added.ok) {
+      return stopped(stoppedLine(batch, `the isolated checkout could not be made: ${added.cause}`));
+    }
+    try {
+      return await ctx.use(inCheckout(run, { live, batch, start, dir }));
+    } finally {
+      await removeCheckout(ports, project.cwd, dir);
+    }
+  });
+
+export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly string[]> =>
+  op('runAgentStep')(async (ctx): Promise<readonly string[]> => {
+    if (first.findings.length === 0) return [];
+    const lines: string[] = [confinementLine(run.agent, run.flags)];
+    if (run.allowed.length > 0) lines.push(companionLine(run.allowed));
+    let live = first;
+    const blocked = new Set<string>();
+    for (let batch = 1; live.findings.length > 0; batch += 1) {
+      const activeRun = {
+        project: run.project,
+        options: run.options,
+        ports: run.ports,
+        harness: run.harness,
+        agent: run.agent,
+        flags: run.flags,
+        scope: run.scope,
+        allowed: await companionsOf(live.findings, run.project, run.ports),
+        companions: run.companions,
+        blockedRules: blocked,
+        runCheck: run.runCheck,
+        tools: run.tools,
+      };
+      const step = await ctx.use(oneBatch(activeRun, live, batch));
+      if (step.kind === 'stopped') {
+        lines.push(step.line);
+        if (step.blockedRule === undefined) break;
+        blocked.add(step.blockedRule);
+        live = {
+          result: live.result,
+          findings: live.findings.filter((finding) => !blocked.has(finding.rule)),
+          total: live.total,
+        };
+        continue;
+      }
+      live = {
+        result: step.live.result,
+        findings: step.live.findings.filter((finding) => !blocked.has(finding.rule)),
+        total: step.live.total,
+      };
+    }
+    return lines;
+  });

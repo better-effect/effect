@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -70,7 +71,7 @@ async function observe(
       },
     },
   };
-  await runCheckCommand(args, await projectInfo(dir), ports, hooks);
+  await promiseOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
   return { reads, questions };
 }
 
@@ -119,11 +120,13 @@ describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TI
         'README.md': '# fixture\n',
       };
       const dir = await makeProject({ 'package.json': PACKAGE, ...files });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', scope],
-        await projectInfo(dir),
-        { ...realPorts, exec: quietExec },
-        { env: { PATH: '' } },
+      const outcome = await promiseOfOp(
+        runCheckCommand(
+          ['--fix', '--yes', scope],
+          await projectInfo(dir),
+          { ...realPorts, exec: quietExec },
+          { env: { PATH: '' } },
+        ),
       );
 
       expect(outcome.lines[0]).toBe(NO_FIXES);
