@@ -437,7 +437,7 @@ A tracer that exports to OpenTelemetry without being an OpenTelemetry tracer. Th
 
 Upstream purpose: Renders a snapshot of upstream's metric registry in the Prometheus text exposition format: name sanitising and optional prefix or custom name mapping, `# HELP` / `# TYPE` lines, labels from attributes, cumulative `_bucket` / `_sum` / `_count` series for histograms, quantile series for summaries, one series per value for frequency tables. A layer adds a `GET /metrics` route to the HTTP router.
 
-Module disposition: standard → the Prometheus exposition format via `PrometheusExporter` from `@opentelemetry/exporter-prometheus` (an OTel metric reader with a scrape endpoint), or `@prometheus-io/client` when the service is Prometheus-native (CC-07; C10 `Metric`)
+Module disposition: standard → the Prometheus exposition format via `PrometheusExporter` from `@opentelemetry/exporter-prometheus`, an OTel metric reader with a scrape endpoint (CC-07; C10 `Metric`)
 
 Package fate: see package summary (`observability/index`)
 
@@ -501,7 +501,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 | `OtlpResource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })` | See `observability/OtlpResource` |
 | `OtlpSerialization` | namespace-re-export | `standard` | `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP) | For protobuf use `@opentelemetry/exporter-trace-otlp-proto`; see [OtlpSerialization](OtlpSerialization.md) |
 | `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)` | See `observability/OtlpTracer` |
-| `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client` | See `observability/PrometheusMetrics` |
+| `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders` | For a Prometheus-native service with no OTel SDK use `@prometheus-io/client` and `await register.metrics()`; see [PrometheusMetrics](PrometheusMetrics.md) |
 
 ## You already have this
 
@@ -514,7 +514,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 - `observability.OtlpResource` → `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })`
 - `observability.OtlpSerialization` → `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)
 - `observability.OtlpTracer` → `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`
-- `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` in `metricReaders`, or `await register.metrics()` with `@prometheus-io/client`
+- `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders`
 
 **Not our product area; write this instead** (`out-of-scope`, 1)
 
