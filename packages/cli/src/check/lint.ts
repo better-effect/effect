@@ -1,12 +1,13 @@
-import { notImplemented } from '@better-effect/kernel';
 import { relative, resolve, sep } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { loadDefaultPlugin } from '../codemod.ts';
 import type { Ports } from '../ports.ts';
 import type { CheckFinding, CheckPreset } from '../types.ts';
-import { mergedLevels } from './presets.ts';
+import { detectPresets, mergedLevels } from './presets.ts';
 
 const NAMESPACE = 'be';
 
@@ -114,11 +115,48 @@ export interface LintFix {
   readonly text: string;
 }
 
-export const lintFixes: (
+function readingOnce(ports: Ports): Ports {
+  const texts = new Map<string, string>();
+  return {
+    ...ports,
+    fs: {
+      ...ports.fs,
+      readText: async (path) => {
+        const known = texts.get(path);
+        if (known !== undefined) return known;
+        const text = await ports.fs.readText(path);
+        texts.set(path, text);
+        return text;
+      },
+    },
+  };
+}
+
+export const lintFixes = (
   cwd: string,
   uncached: Ports,
   scope: readonly string[],
-) => Promise<ReadonlyMap<string, LintFix>> = notImplemented;
+): Op<ReadonlyMap<string, LintFix>> =>
+  op('lintFixes')(async (ctx): Promise<ReadonlyMap<string, LintFix>> => {
+    const ports = readingOnce(uncached);
+    const { presets } = await ctx.use(detectPresets(cwd, ports, scope));
+    const eslint = await sourceLinter(cwd, true, scope.length > 0, presets);
+    const inputs = scope.length === 0 ? [resolve(cwd)] : scope.map((entry) => resolve(cwd, entry));
+    const results = await eslint.lintFiles(inputs);
+    const candidates = results
+      .filter((result) => result.output !== undefined)
+      .map((result) => result.filePath)
+      .toSorted();
+    const fixes = new Map<string, LintFix>();
+    for (const filePath of candidates) {
+      if (!(await ports.fs.exists(filePath))) continue;
+      const base = await ports.fs.readText(filePath);
+      const [result] = await eslint.lintText(base, { filePath });
+      const text = result?.output;
+      if (text !== undefined && text !== base) fixes.set(toRelative(cwd, filePath), { base, text });
+    }
+    return fixes;
+  });
 
 export async function lintSources(
   cwd: string,

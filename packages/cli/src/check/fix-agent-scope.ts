@@ -1,6 +1,8 @@
+import { causeOf, op } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
-import { isAbsolute, relative, sep } from 'node:path';
+import { errorCode } from '@better-effect/kernel/guards';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { attempt } from '../airlocks/attempt.ts';
 import type { Ports } from '../ports.ts';
 import type { ProjectInfo } from '../types.ts';
 import type { MechanicalFixes } from './fix.ts';
@@ -48,8 +50,44 @@ export function insideOf(root: string, target: string): boolean {
   return !escapes(relative(root, target));
 }
 
-export const resolveScope: (
+const refusalOf = (
+  project: ProjectInfo,
+  ports: Ports,
+  realpath: (path: string) => Promise<string>,
+  argument: string,
+) =>
+  op('refusalOf')(async (): Promise<string | undefined> => {
+    const absolute = resolve(project.cwd, argument);
+    if (escapes(relative(project.cwd, absolute))) {
+      return `check --fix: ${argument} is outside the project; nothing was written`;
+    }
+    const probed = await attempt(async () => ports.fs.exists(absolute));
+    if (probed.kind !== 'ok') {
+      const code = errorCode(causeOf(probed)) ?? UNKNOWN_CODE;
+      return `check --fix: ${argument} cannot be read (${code}); nothing was written`;
+    }
+    if (!probed.value) return `check --fix: ${argument} does not exist; nothing was written`;
+    const inside = insideOf(await realpath(project.cwd), await realpath(absolute));
+    return inside
+      ? undefined
+      : `check --fix: ${argument} resolves outside the project through a symbolic link; nothing was written`;
+  });
+
+export const resolveScope = (
   project: ProjectInfo,
   ports: Ports,
   files: readonly string[],
-) => Op<ScopeResult> = notImplemented;
+): Op<ScopeResult> =>
+  op('resolveScope')(async (ctx): Promise<ScopeResult> => {
+    if (files.length === 0) return { ok: true, scope: [] };
+    const { realpath } = ports.fs;
+    if (realpath === undefined) return { ok: false, line: NO_REALPATH_LINE };
+    for (const argument of files) {
+      const line = await ctx.use(refusalOf(project, ports, realpath, argument));
+      if (line !== undefined) return { ok: false, line };
+    }
+    const scope = files.map((argument) =>
+      relative(project.cwd, resolve(project.cwd, argument)).split(sep).join('/'),
+    );
+    return { ok: true, scope };
+  });

@@ -1,8 +1,9 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 import type { FixContext, FixSite } from './fix.ts';
@@ -93,10 +94,11 @@ export function isTestFile(path: string): boolean {
   return segments.slice(0, -1).some((segment) => TEST_DIRECTORIES.includes(segment));
 }
 
-export async function testFilesOf(context: FixContext): Promise<readonly string[]> {
-  const files = await promiseOfOp(listSourceFiles(context.cwd, context.ports));
-  return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
-}
+export const testFilesOf = (context: FixContext): Op<readonly string[]> =>
+  op('testFilesOf')(async (ctx): Promise<readonly string[]> => {
+    const files = await ctx.use(listSourceFiles(context.cwd, context.ports));
+    return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
+  });
 
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   const ordered = [...edits].toSorted((a, b) =>

@@ -1,13 +1,13 @@
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { causeOf, NamedError, panic } from '@better-effect/core';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { causeOf, NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from '../airlocks/attempt.ts';
 import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
 import { requireAwaitFixes } from './fix-require-await.ts';
+import { lintFixes } from './lint.ts';
 import { missingNamedErrorGenerator } from './named-error-generator.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 
@@ -67,6 +67,8 @@ export const FIX_GENERATORS: readonly FixGenerator[] = Object.freeze([
 
 export const CONFIRM_ANSWERS: readonly string[] = Object.freeze(['y', 'yes']);
 
+const LINT_PRODUCER = 'lint';
+
 const DRIFT_ERROR_CODES: readonly string[] = Object.freeze([
   'ENOENT',
   'ENOTDIR',
@@ -91,6 +93,10 @@ function keyOf(cwd: string, file: string): string {
   return relative(cwd, resolve(cwd, file)).split(sep).join('/');
 }
 
+function isInside(key: string): boolean {
+  return key !== '' && key !== '..' && !key.startsWith('../') && !isAbsolute(key);
+}
+
 function isMissing(error: unknown): boolean {
   return errorCode(error) === 'ENOENT';
 }
@@ -100,12 +106,13 @@ function isVanished(error: unknown): boolean {
   return code !== undefined && DRIFT_ERROR_CODES.includes(code);
 }
 
-async function resolveTarget(realpath: Realpath, file: string): Promise<string> {
-  const resolved = await attempt(async () => realpath(file));
-  if (resolved.kind === 'ok') return resolved.value;
-  if (!isMissing(causeOf(resolved))) return panic(causeOf(resolved));
-  return join(await realpath(dirname(file)), basename(file));
-}
+const resolveTarget = (realpath: Realpath, file: string) =>
+  op('resolveTarget')(async (): Promise<string> => {
+    const resolved = await attempt(async () => realpath(file));
+    if (resolved.kind === 'ok') return resolved.value;
+    if (!isMissing(causeOf(resolved))) return panic(causeOf(resolved));
+    return join(await realpath(dirname(file)), basename(file));
+  });
 
 async function readIfPresent(ports: Ports, file: string): Promise<string | undefined> {
   return (await ports.fs.exists(file)) ? ports.fs.readText(file) : undefined;
@@ -129,12 +136,13 @@ function snapshotReader(
   collected: Collected,
   read: Set<string>,
 ): FixContext['read'] {
-  const firstRead = async (key: string, file: string): Promise<string | undefined> => {
-    const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
-    if (outcome.kind === 'ok') return outcome.value;
-    collected.snapshot.delete(key);
-    return panic(causeOf(outcome));
-  };
+  const firstRead = (key: string, file: string) =>
+    op('firstRead')(async (): Promise<string | undefined> => {
+      const outcome = await attempt(async () => readIfPresent(ports, resolve(cwd, file)));
+      if (outcome.kind === 'ok') return outcome.value;
+      collected.snapshot.delete(key);
+      return panic(causeOf(outcome));
+    });
   return async (file) => {
     const key = keyOf(cwd, file);
     const pending = collected.texts.get(key);
@@ -142,7 +150,7 @@ function snapshotReader(
       read.add(key);
       return pending;
     }
-    const base = collected.snapshot.get(key) ?? firstRead(key, file);
+    const base = collected.snapshot.get(key) ?? promiseOfOp(firstRead(key, file));
     collected.snapshot.set(key, base);
     const text = await base;
     read.add(key);
@@ -155,45 +163,46 @@ function addProducer(producers: Map<string, string[]>, key: string, id: string):
   if (!known.includes(id)) producers.set(key, [...known, id]);
 }
 
-async function runGenerator(
+const runGenerator = (
   cwd: string,
   ports: Ports,
   collected: Collected,
   scope: readonly string[],
   generator: FixGenerator,
-): Promise<void> {
-  const read = new Set<string>();
-  const generated = await attempt(async () =>
-    generator.generate({
-      cwd,
-      ports,
-      scope,
-      read: snapshotReader(cwd, ports, collected, read),
-      site: (site) => void collected.sites.push(site),
-    }),
-  );
-  if (generated.kind !== 'ok') {
-    return panic(
-      new CheckFixError({
-        message: `fix generator ${generator.id} failed: ${errorMessage(causeOf(generated))}`,
+) =>
+  op('runGenerator')(async (): Promise<void> => {
+    const read = new Set<string>();
+    const generated = await attempt(async () =>
+      generator.generate({
+        cwd,
+        ports,
+        scope,
+        read: snapshotReader(cwd, ports, collected, read),
+        site: (site) => void collected.sites.push(site),
       }),
     );
-  }
-  for (const edit of generated.value) {
-    const key = keyOf(cwd, edit.file);
-    if (!read.has(key)) {
+    if (generated.kind !== 'ok') {
       return panic(
         new CheckFixError({
-          message: `fix ${generator.id} edits ${key} without reading it through context.read`,
+          message: `fix generator ${generator.id} failed: ${errorMessage(causeOf(generated))}`,
         }),
       );
     }
-    const current = collected.texts.get(key) ?? (await collected.snapshot.get(key));
-    if (edit.text === current) continue;
-    collected.texts.set(key, edit.text);
-    addProducer(collected.producers, key, generator.id);
-  }
-}
+    for (const edit of generated.value) {
+      const key = keyOf(cwd, edit.file);
+      if (!read.has(key)) {
+        return panic(
+          new CheckFixError({
+            message: `fix ${generator.id} edits ${key} without reading it through context.read`,
+          }),
+        );
+      }
+      const current = collected.texts.get(key) ?? (await collected.snapshot.get(key));
+      if (edit.text === current) continue;
+      collected.texts.set(key, edit.text);
+      addProducer(collected.producers, key, generator.id);
+    }
+  });
 
 function emptyCollected(): Collected {
   return { texts: new Map(), producers: new Map(), snapshot: new Map(), sites: [] };
@@ -206,25 +215,96 @@ function sortedSites(sites: readonly FixSite[]): readonly FixSite[] {
   });
 }
 
-export const collectMechanicalFixes: (
+const targetsOf = (
   cwd: string,
-  ports: Ports,
-  generators: readonly FixGenerator[],
-  scope: readonly string[],
-) => Op<MechanicalFixes> = notImplemented;
+  realpath: Realpath,
+  producers: ReadonlyMap<string, readonly string[]>,
+) =>
+  op('targetsOf')(async (ctx): Promise<Map<string, string>> => {
+    const root = await realpath(cwd);
+    const targets = new Map<string, string>();
+    for (const key of [...producers.keys()].toSorted()) {
+      const producer = producers.get(key)?.[0] ?? LINT_PRODUCER;
+      if (!isInside(key)) {
+        return panic(
+          new CheckFixError({
+            message: `fix ${producer} targets ${key}, which is outside the project`,
+          }),
+        );
+      }
+      const target = await ctx.use(resolveTarget(realpath, join(cwd, key)));
+      if (!isInside(relative(root, target))) {
+        return panic(
+          new CheckFixError({
+            message: `fix ${producer} targets ${key}, which resolves outside the project to ${target}`,
+          }),
+        );
+      }
+      targets.set(key, target);
+    }
+    return targets;
+  });
 
-export async function scanFixSites(
+function refuseSharedTarget(targets: ReadonlyMap<string, string>): void {
+  const seen = new Map<string, string>();
+  for (const [key, target] of targets) {
+    const first = seen.get(target);
+    if (first !== undefined) {
+      return panic(
+        new CheckFixError({
+          message: `fixes for ${first} and ${key} resolve to the same file ${target}; edit it through one path only`,
+        }),
+      );
+    }
+    seen.set(target, key);
+  }
+}
+
+export const collectMechanicalFixes = (
   cwd: string,
   ports: Ports,
   generators: readonly FixGenerator[],
   scope: readonly string[],
-): Promise<readonly FixSite[]> {
-  const collected = emptyCollected();
-  for (const generator of generators) {
-    await runGenerator(cwd, ports, collected, scope, generator);
-  }
-  return sortedSites(collected.sites);
-}
+): Op<MechanicalFixes> =>
+  op('collectMechanicalFixes')(async (ctx): Promise<MechanicalFixes> => {
+    const realpath = realpathOf(ports);
+    const collected = emptyCollected();
+    for (const [key, fix] of await ctx.use(lintFixes(cwd, ports, scope))) {
+      collected.texts.set(key, fix.text);
+      collected.snapshot.set(key, Promise.resolve(fix.base));
+      collected.producers.set(key, [LINT_PRODUCER]);
+    }
+    for (const generator of generators) {
+      await ctx.use(runGenerator(cwd, ports, collected, scope, generator));
+    }
+    const targets = await ctx.use(targetsOf(cwd, realpath, collected.producers));
+    refuseSharedTarget(targets);
+    const originals = new Map<string, string | undefined>();
+    for (const key of collected.texts.keys()) {
+      originals.set(key, await collected.snapshot.get(key));
+    }
+    return {
+      texts: collected.texts,
+      producers: collected.producers,
+      originals,
+      targets,
+      sites: sortedSites(collected.sites),
+    };
+  });
+
+export const scanFixSites = (
+  cwd: string,
+  ports: Ports,
+  generators: readonly FixGenerator[],
+  scope: readonly string[],
+): Op<readonly FixSite[]> =>
+  op('scanFixSites')(async (ctx): Promise<readonly FixSite[]> => {
+    const collected = emptyCollected();
+    for (const generator of generators) {
+      await ctx.use(runGenerator(cwd, ports, collected, scope, generator));
+    }
+    return sortedSites(collected.sites);
+  });
 
 async function hasEntry(ports: Ports, target: string): Promise<boolean> {
   const { entryExists } = ports.fs;
@@ -232,55 +312,60 @@ async function hasEntry(ports: Ports, target: string): Promise<boolean> {
   return (await ports.fs.list(dirname(target))).includes(basename(target));
 }
 
-async function matchesOriginal(
+const matchesOriginal = (
   ports: Ports,
   file: string,
   target: string,
   original: string | undefined,
-): Promise<boolean> {
-  const now = await resolveTarget(realpathOf(ports), file);
-  if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
-  return original !== undefined || !(await hasEntry(ports, target));
-}
+) =>
+  op('matchesOriginal')(async (ctx): Promise<boolean> => {
+    const now = await ctx.use(resolveTarget(realpathOf(ports), file));
+    if (now !== target || (await readIfPresent(ports, target)) !== original) return false;
+    return original !== undefined || !(await hasEntry(ports, target));
+  });
 
-async function isUnchanged(
-  ports: Ports,
-  file: string,
-  target: string,
-  original: string | undefined,
-): Promise<boolean> {
-  const checked = await attempt(async () => matchesOriginal(ports, file, target, original));
-  if (checked.kind === 'ok') return checked.value;
-  return isVanished(causeOf(checked)) ? false : panic(causeOf(checked));
-}
+const isUnchanged = (ports: Ports, file: string, target: string, original: string | undefined) =>
+  op('isUnchanged')(async (ctx): Promise<boolean> => {
+    const checked = await attempt(async () =>
+      ctx.use(matchesOriginal(ports, file, target, original)),
+    );
+    if (checked.kind === 'ok') return checked.value;
+    return isVanished(causeOf(checked)) ? false : panic(causeOf(checked));
+  });
 
-async function changedFiles(cwd: string, ports: Ports, fixes: MechanicalFixes): Promise<string[]> {
-  const changed: string[] = [];
-  for (const [key, target] of fixes.targets) {
-    const original = fixes.originals.get(key);
-    if (!(await isUnchanged(ports, join(cwd, key), target, original))) changed.push(key);
-  }
-  return changed;
-}
+const changedFiles = (cwd: string, ports: Ports, fixes: MechanicalFixes) =>
+  op('changedFiles')(async (ctx): Promise<string[]> => {
+    const changed: string[] = [];
+    for (const [key, target] of fixes.targets) {
+      const original = fixes.originals.get(key);
+      if (!(await ctx.use(isUnchanged(ports, join(cwd, key), target, original)))) {
+        changed.push(key);
+      }
+    }
+    return changed;
+  });
 
-export async function applyMechanicalFixes(
+export const applyMechanicalFixes = (
   cwd: string,
   ports: Ports,
   fixes: MechanicalFixes,
-): Promise<AppliedFixes> {
-  const changed = await changedFiles(cwd, ports, fixes);
-  if (changed.length > 0) return { written: false, changed };
-  const lines: string[] = [];
-  for (const [key, target] of fixes.targets) {
-    const text = fixes.texts.get(key);
-    if (text === undefined) continue;
-    const written = await attempt(async () => promiseOfOp(writeAtomic(ports, target, text)));
-    if (written.kind !== 'ok') {
-      return panic(
-        new CheckFixError({ message: `could not write ${key}: ${errorMessage(causeOf(written))}` }),
-      );
+): Op<AppliedFixes> =>
+  op('applyMechanicalFixes')(async (ctx): Promise<AppliedFixes> => {
+    const changed = await ctx.use(changedFiles(cwd, ports, fixes));
+    if (changed.length > 0) return { written: false, changed };
+    const lines: string[] = [];
+    for (const [key, target] of fixes.targets) {
+      const text = fixes.texts.get(key);
+      if (text === undefined) continue;
+      const written = await attempt(async () => ctx.use(writeAtomic(ports, target, text)));
+      if (written.kind !== 'ok') {
+        return panic(
+          new CheckFixError({
+            message: `could not write ${key}: ${errorMessage(causeOf(written))}`,
+          }),
+        );
+      }
+      lines.push(`fixed: ${key} (${(fixes.producers.get(key) ?? []).join(', ')})`);
     }
-    lines.push(`fixed: ${key} (${(fixes.producers.get(key) ?? []).join(', ')})`);
-  }
-  return { written: true, lines };
-}
+    return { written: true, lines };
+  });

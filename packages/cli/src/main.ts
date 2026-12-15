@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 import { join, posix } from 'node:path';
 import { causeOf, NamedError, op, runMain } from '@better-effect/core';
-import { notImplemented } from '@better-effect/kernel';
 import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp } from './airlocks/op-promise.ts';
 import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
+import { runCheckCommand, parseCheckArgs } from './check.ts';
+import { childCheck } from './check/child-check.ts';
 import { ExitCode } from './exit-codes.ts';
 import type { Io } from './ports.ts';
+import { loadProject } from './project.ts';
 import type { DetectEnv } from './polish/launchers.ts';
 import { choosePolish } from './upgrade/polish-choice.ts';
 import { parseUpgradeArgs, upgrade } from './upgrade.ts';
@@ -28,7 +31,24 @@ Options:
   --help    show this text
 `;
 
-const runCheck: (args: readonly string[], io: Io) => Promise<ExitCode> = notImplemented;
+async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
+  const parsed = parseCheckArgs(args);
+  if (!parsed.ok) {
+    io.err(`${parsed.message}\n`);
+    return ExitCode.USAGE;
+  }
+  const project = await promiseOfOp(loadProject(io.cwd, 'packages', io));
+  const ask = io.ask;
+  const hooks = {
+    check: childCheck,
+    ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
+  };
+  const outcome = await promiseOfOp(runCheckCommand(args, project, io, hooks));
+  const text = `${outcome.lines.join('\n')}\n`;
+  if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
+  else io.out(text);
+  return outcome.exitCode;
+}
 
 async function runUpgrade(args: readonly string[], io: Io): Promise<ExitCode> {
   const parsed = parseUpgradeArgs(args);
