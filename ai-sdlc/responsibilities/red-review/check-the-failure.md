@@ -29,6 +29,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/commands/test-a-project.md`
-- `ai-sdlc/specific-knowledge/commands/spec-files.md`
+- `ai-sdlc/repository/knowledge/commands/spec-files.md`
 
 </knowledge>

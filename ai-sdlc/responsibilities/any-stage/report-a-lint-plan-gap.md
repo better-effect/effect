@@ -25,7 +25,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/markers.md`
-- `ai-sdlc/specific-knowledge/commands/changed-lint.md`
-- `ai-sdlc/specific-knowledge/migration/convert-on-touch.md`
+- `ai-sdlc/repository/knowledge/commands/changed-lint.md`
+- `ai-sdlc/repository/knowledge/migration/convert-on-touch.md`
 
 </knowledge>

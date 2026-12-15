@@ -32,6 +32,6 @@
 - `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
 - `ai-sdlc/common-knowledge/claiming/claiming-work.md`
-- `ai-sdlc/specific-knowledge/pipeline/red-scope.md`
+- `ai-sdlc/repository/knowledge/pipeline/red-scope.md`
 
 </knowledge>

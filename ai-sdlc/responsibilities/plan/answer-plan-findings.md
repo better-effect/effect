@@ -13,7 +13,7 @@
 - A finding marked as a follow-up needs no change in this round. When its fix is small and inside the plan's scope, you may make it; name it in the answer as a follow-up that you took in.
 - A finding can ask to fold an open follow-up issue into this plan. When the amended plan covers all of the follow-up, close the follow-up with <action>tracker:close-as-not-needed</action> and the link of the verdict. When the plan covers only a part, keep it open and name in it the part that this plan took.
 - When a separate prerequisite change blocks the plan, file a prerequisite issue, add it as a dependency of this issue with <action>tracker:add-dependency</action>, and give the prerequisite its own plan and PLAN READY marker.
-- A spec has no BDD text (`ai-sdlc/specific-knowledge/code/tests-have-no-bdd-text.md`). When the plan asks for a BDD header or a Given, When and Then comment in a spec, remove it from the plan in this round, also when no finding names it.
+- A spec has no BDD text (`ai-sdlc/repository/knowledge/code/tests-have-no-bdd-text.md`). When the plan asks for a BDD header or a Given, When and Then comment in a spec, remove it from the plan in this round, also when no finding names it.
 - Fix the plan in the issue body. Replace the old text. The body holds only the current plan and needs no round header. The round number goes only in the plan ready marker. When earlier rounds left "Round <n> changes" sections in the body, remove them: the answer comments keep that history.
 - A finding or a fix can touch a rule that a decision set (a public name, a return shape, a dependency). Search the decision log for it before you answer. When no decision settles it, say so in the answer, so that plan review can ask a person.
 - Run <action>build:plan-base-check</action> first: it lists each file of the plan that changed on main since the `Base:` sha, with the PR that changed it. When a finding names the Base, this first run is expected to list files: it shows what the new Base must cover. Run it again after you change the Base line; that second run must list no file. When it cannot run, use the fallback of `ai-sdlc/responsibilities/plan/hand-off-a-plan.md`.
@@ -36,7 +36,7 @@
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
-- `ai-sdlc/specific-knowledge/planning/files-a-plan-must-list.md`
+- `ai-sdlc/repository/knowledge/planning/files-a-plan-must-list.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>

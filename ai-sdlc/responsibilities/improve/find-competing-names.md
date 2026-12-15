@@ -33,7 +33,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/naming/naming-pass.md`
-- `ai-sdlc/specific-knowledge/code/naming-rule.md`
+- `ai-sdlc/repository/knowledge/code/naming-rule.md`
 - `ai-sdlc/common-knowledge/limits.md`
 
 </knowledge>

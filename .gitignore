@@ -13,6 +13,3 @@ coverage/
 out-tsc/
 .rslib/
 .worktrees/
-
-# Local team setup: models and slots (ai-sdlc/setup/team.env.example)
-.env

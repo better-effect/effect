@@ -16,7 +16,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 3. Run GREEN implementers (owner and teammates, VS Code)
 
-Open the repository in VS Code, start a session on the author model (`AI_SDLC_AUTHOR_MODEL` in your `.env`, `ai-sdlc/setup/models.md`), and paste:
+Open the repository in VS Code, start a session on the author model (`ai-sdlc/repository/config/models.md`), and paste:
 
 ```
 You are worker <login>/<machine>/green-<slot>, model <author model>. Activity: green.

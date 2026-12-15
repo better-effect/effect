@@ -25,6 +25,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/specific-knowledge/planning/migration-in-a-plan.md`
+- `ai-sdlc/repository/knowledge/planning/migration-in-a-plan.md`
 
 </knowledge>

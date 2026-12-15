@@ -11,7 +11,7 @@
 
 The slots:
 
-- The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
+- The names of the slots are in `ai-sdlc/repository/config/slots.md`, and the models in `ai-sdlc/repository/config/models.md`. The schedule of each slot lives only in the session tool, as its scheduled tasks.
 - Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it.
 - The brief of the sweep: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
 - The brief of the polish slot: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."

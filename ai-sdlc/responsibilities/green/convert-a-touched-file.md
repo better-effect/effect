@@ -22,7 +22,7 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/migration/convert-on-touch.md`
-- `ai-sdlc/specific-knowledge/migration/scope.md`
+- `ai-sdlc/repository/knowledge/migration/convert-on-touch.md`
+- `ai-sdlc/repository/knowledge/migration/scope.md`
 
 </knowledge>

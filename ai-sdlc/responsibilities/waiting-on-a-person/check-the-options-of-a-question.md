@@ -30,7 +30,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/questions/what-an-option-must-follow.md`
-- `ai-sdlc/specific-knowledge/questions/samples-in-a-question.md`
-- `ai-sdlc/specific-knowledge/code/ai-first.md`
+- `ai-sdlc/repository/knowledge/questions/samples-in-a-question.md`
+- `ai-sdlc/repository/knowledge/code/ai-first.md`
 
 </knowledge>

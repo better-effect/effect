@@ -21,7 +21,7 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/commands/stubs.md`
+- `ai-sdlc/repository/knowledge/commands/stubs.md`
 - `ai-sdlc/common-knowledge/commands/preflight.md`
 
 </knowledge>

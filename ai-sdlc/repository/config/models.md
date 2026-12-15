@@ -1,0 +1,11 @@
+# Repository config: the models
+
+- The plan model: `claude-opus-5-5`.
+- The author model of RED and GREEN: `claude-sonnet-5-5`.
+- The review model: `gpt-6-luna`, with reasoning effort `high`. Every GPT session runs it. Never start or wake another GPT model.
+- Every model may take every state. No model has a tier.
+- The fallback reviewers are Grok and DeepSeek.
+- A plan that an OpenAI model wrote goes to a Claude plan reviewer.
+- The team uses no Gemini.
+- Find the vendor by the start of the model id: `gpt-` is OpenAI, `claude-` is Anthropic, `grok-` is xAI, `deepseek-` is DeepSeek, `glm-` is Z.ai. A model id with another start has no vendor here: ask a person before you review.
+- Same-vendor reviewer: Anthropic. An Anthropic model may review work by an Anthropic model. Never review your own work still holds.

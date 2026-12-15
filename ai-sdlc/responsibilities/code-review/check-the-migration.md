@@ -24,15 +24,15 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/migration/border-folder.md`
-- `ai-sdlc/specific-knowledge/migration/code-migration-rules.md`
-- `ai-sdlc/specific-knowledge/migration/convert-on-touch.md`
-- `ai-sdlc/specific-knowledge/migration/convert-with-our-own-tools.md`
-- `ai-sdlc/specific-knowledge/migration/every-new-lint-rule-or-feature-lands-with-a-sweep-issue-unde.md`
-- `ai-sdlc/specific-knowledge/migration/proof-of-no-finding.md`
-- `ai-sdlc/specific-knowledge/migration/scope.md`
-- `ai-sdlc/specific-knowledge/commands/changed-lint.md`
-- `ai-sdlc/specific-knowledge/commands/dogfood-tool-steps.md`
+- `ai-sdlc/repository/knowledge/migration/border-folder.md`
+- `ai-sdlc/repository/knowledge/migration/code-migration-rules.md`
+- `ai-sdlc/repository/knowledge/migration/convert-on-touch.md`
+- `ai-sdlc/repository/knowledge/migration/convert-with-our-own-tools.md`
+- `ai-sdlc/repository/knowledge/migration/every-new-lint-rule-or-feature-lands-with-a-sweep-issue-unde.md`
+- `ai-sdlc/repository/knowledge/migration/proof-of-no-finding.md`
+- `ai-sdlc/repository/knowledge/migration/scope.md`
+- `ai-sdlc/repository/knowledge/commands/changed-lint.md`
+- `ai-sdlc/repository/knowledge/commands/dogfood-tool-steps.md`
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
 
 </knowledge>

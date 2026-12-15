@@ -30,9 +30,9 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/commands/stubs.md`
-- `ai-sdlc/specific-knowledge/pipeline/red-scope.md`
-- `ai-sdlc/specific-knowledge/commands/generators.md`
+- `ai-sdlc/repository/knowledge/commands/stubs.md`
+- `ai-sdlc/repository/knowledge/pipeline/red-scope.md`
+- `ai-sdlc/repository/knowledge/commands/generators.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
 - `ai-sdlc/responsibilities/green/report-a-plan-gap.md`
 

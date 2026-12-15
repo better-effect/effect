@@ -33,22 +33,22 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/standards.md`
+- `ai-sdlc/repository/knowledge/standards.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
-- `ai-sdlc/specific-knowledge/code/ai-first.md`
-- `ai-sdlc/specific-knowledge/code/clean-room.md`
-- `ai-sdlc/specific-knowledge/code/doc-blocks-and-examples.md`
-- `ai-sdlc/specific-knowledge/code/every-decision-is-enforced.md`
-- `ai-sdlc/specific-knowledge/code/general.md`
-- `ai-sdlc/specific-knowledge/code/languages.md`
-- `ai-sdlc/specific-knowledge/code/naming-rule.md`
-- `ai-sdlc/specific-knowledge/code/no-as-type-assertions.md`
-- `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
-- `ai-sdlc/specific-knowledge/code/no-wildcard-module-syntax-anywhere.md`
-- `ai-sdlc/specific-knowledge/code/tests-have-no-bdd-text.md`
-- `ai-sdlc/specific-knowledge/code/the-word-adapter.md`
-- `ai-sdlc/specific-knowledge/code/third-party-packages.md`
-- `ai-sdlc/specific-knowledge/code/where-code-and-prose-live.md`
-- `ai-sdlc/specific-knowledge/scope/breaking-changes-are-allowed.md`
+- `ai-sdlc/repository/knowledge/code/ai-first.md`
+- `ai-sdlc/repository/knowledge/code/clean-room.md`
+- `ai-sdlc/repository/knowledge/code/doc-blocks-and-examples.md`
+- `ai-sdlc/repository/knowledge/code/every-decision-is-enforced.md`
+- `ai-sdlc/repository/knowledge/code/general.md`
+- `ai-sdlc/repository/knowledge/code/languages.md`
+- `ai-sdlc/repository/knowledge/code/naming-rule.md`
+- `ai-sdlc/repository/knowledge/code/no-as-type-assertions.md`
+- `ai-sdlc/repository/knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/repository/knowledge/code/no-wildcard-module-syntax-anywhere.md`
+- `ai-sdlc/repository/knowledge/code/tests-have-no-bdd-text.md`
+- `ai-sdlc/repository/knowledge/code/the-word-adapter.md`
+- `ai-sdlc/repository/knowledge/code/third-party-packages.md`
+- `ai-sdlc/repository/knowledge/code/where-code-and-prose-live.md`
+- `ai-sdlc/repository/knowledge/scope/breaking-changes-are-allowed.md`
 
 </knowledge>

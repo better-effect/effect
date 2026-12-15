@@ -24,7 +24,7 @@
 
 <do-not>
 
-- Do not edit the spec mirror (`docs/architecture/**`, see `ai-sdlc/specific-knowledge/sync/files.md`).
+- Do not edit the spec mirror (`docs/architecture/**`, see `ai-sdlc/repository/knowledge/sync/files.md`).
 - Do not decide a missing decision yourself. Ask a question.
 - Do not leave a template placeholder.
 
@@ -40,8 +40,8 @@
 
 - `ai-sdlc/common-knowledge/planning/plan-sections.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
-- `ai-sdlc/specific-knowledge/scope/breaking-changes-are-allowed.md`
-- `ai-sdlc/specific-knowledge/standards.md`
+- `ai-sdlc/repository/knowledge/scope/breaking-changes-are-allowed.md`
+- `ai-sdlc/repository/knowledge/standards.md`
 - `ai-sdlc/common-knowledge/tracker/templates.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 - `ai-sdlc/common-knowledge/questions/follow-up-work.md`

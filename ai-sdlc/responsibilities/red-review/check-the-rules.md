@@ -22,9 +22,9 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/commands/clean-room-check.md`
-- `ai-sdlc/specific-knowledge/code/clean-room.md`
-- `ai-sdlc/specific-knowledge/standards.md`
-- `ai-sdlc/specific-knowledge/migration/scope.md`
+- `ai-sdlc/repository/knowledge/commands/clean-room-check.md`
+- `ai-sdlc/repository/knowledge/code/clean-room.md`
+- `ai-sdlc/repository/knowledge/standards.md`
+- `ai-sdlc/repository/knowledge/migration/scope.md`
 
 </knowledge>

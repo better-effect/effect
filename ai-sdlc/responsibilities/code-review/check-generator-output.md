@@ -21,6 +21,6 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/commands/generators.md`
+- `ai-sdlc/repository/knowledge/commands/generators.md`
 
 </knowledge>

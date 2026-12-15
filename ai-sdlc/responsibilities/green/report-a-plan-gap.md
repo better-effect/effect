@@ -32,7 +32,7 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/scope/green-scope.md`
+- `ai-sdlc/repository/knowledge/scope/green-scope.md`
 - `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`

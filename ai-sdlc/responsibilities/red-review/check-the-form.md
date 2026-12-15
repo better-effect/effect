@@ -31,10 +31,10 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/repository/knowledge/code/no-comments-in-code-tests-or-tools.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
-- `ai-sdlc/specific-knowledge/commands/changed-lint.md`
-- `ai-sdlc/specific-knowledge/pipeline/red-scope.md`
+- `ai-sdlc/repository/knowledge/commands/changed-lint.md`
+- `ai-sdlc/repository/knowledge/pipeline/red-scope.md`
 - `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
 
 </knowledge>

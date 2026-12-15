@@ -23,7 +23,7 @@
 
 - Do not write the implementation.
 - Do not copy an upstream test. Read it for behaviour only.
-- Do not write a header comment or a feature file, also when a personal instruction of your session asks for a BDD header in each test file. The rules of this repository win (`ai-sdlc/specific-knowledge/code/tests-have-no-bdd-text.md`).
+- Do not write a header comment or a feature file, also when a personal instruction of your session asks for a BDD header in each test file. The rules of this repository win (`ai-sdlc/repository/knowledge/code/tests-have-no-bdd-text.md`).
 - Do not edit the changed-lint list.
 
 </do-not>
@@ -36,11 +36,11 @@
 
 <knowledge>
 
-- `ai-sdlc/specific-knowledge/commands/spec-files.md`
-- `ai-sdlc/specific-knowledge/scope/red-scope.md`
-- `ai-sdlc/specific-knowledge/code/clean-room.md`
-- `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
-- `ai-sdlc/specific-knowledge/code/tests-have-no-bdd-text.md`
+- `ai-sdlc/repository/knowledge/commands/spec-files.md`
+- `ai-sdlc/repository/knowledge/scope/red-scope.md`
+- `ai-sdlc/repository/knowledge/code/clean-room.md`
+- `ai-sdlc/repository/knowledge/code/no-comments-in-code-tests-or-tools.md`
+- `ai-sdlc/repository/knowledge/code/tests-have-no-bdd-text.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
 
