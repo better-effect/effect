@@ -14,7 +14,7 @@ GREEN scope: any non-frozen path, but only the files in the approved plan's per-
 
 ## Breaking changes are allowed
 
-There are no consumers yet, so a change may break existing callers. Add no compatibility overloads, shims or aliases, and ask no person question about a break. Still write a changeset when an API report changes. Migration notes are optional until the first non-alpha release.
+There are no consumers yet, so a change may break existing callers. Add no compatibility overloads, shims or aliases, and ask no person question about a break. Still write a changeset when an API report changes. A change that changes no API report needs no changeset: the changeset gate (`tools/scripts/api-changeset.ts`) asks for one only when a report changes. Migration notes are optional until the first non-alpha release.
 
 ## Test move
 

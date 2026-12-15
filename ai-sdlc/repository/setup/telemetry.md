@@ -2,7 +2,7 @@
 
 - Each machine that runs slots has one local OpenTelemetry Collector. It listens on `127.0.0.1:4317` and `127.0.0.1:4318` only, and it writes to `~/.better-effect/otel/`. Nothing leaves the machine.
 - A person installs it: `ai-sdlc/humans-readme/telemetry.md`.
-- Two tools read it. They call no model and they change nothing. Read their output. Never read the files of the collector yourself: the traces grow by about 2 GB in an hour.
+- Two tools read it. They call no model and they change nothing. Neither is a command on the path: run each through its action below. Read their output. Never read the files of the collector yourself: the traces grow by about 2 GB in an hour.
 - `otel-report` gives one row for each session: its slot, its state (`tool <name>`, `model` or `idle`), and its verdict (`OK`, `HUNG-TOOL`, `HUNG-MODEL` or `PROVIDER-ERRORS`).
 - `worker-report` joins each session to its worker, issue, PR and worktree. It adds the verdicts `DIED`, `UNCOMMITTED`, `UNPUSHED`, `GIT-BROKEN`, `CLAIM-WITHOUT-WORKER`, `QUEUED-BEHIND-FAILED-RUN` and `FAILED-AT-START`. Its last line names each source as `ok` or `no-data`.
 - A source that a tool cannot read gives `no-data`. `no-data` is no verdict: the fallback limit decides.
