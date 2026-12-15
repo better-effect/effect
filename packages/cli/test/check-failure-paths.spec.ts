@@ -1,3 +1,4 @@
+import type { ValueOf } from '@better-effect/core';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -15,6 +16,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -98,10 +100,12 @@ async function fixRun(
     'package.json': PACKAGE,
     'src/a.ts': DURATION_SOURCE,
   },
-): ReturnType<typeof runCheckCommand> {
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
   const quiet: Ports = { ...ports, exec: { run: async () => Promise.resolve(OK) } };
-  return runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators });
+  return promiseOfOp(
+    runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators }),
+  );
 }
 
 describe('cli/check-failure-paths', () => {
@@ -126,7 +130,7 @@ describe('cli/check-failure-paths', () => {
         fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
       };
 
-      const result = await check(await projectInfo(dir), NO_DUPLICATES, ports);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_DUPLICATES, ports));
 
       expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
         'CK-06',
@@ -144,7 +148,7 @@ describe('cli/check-failure-paths', () => {
       fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
     };
 
-    const outcome = await checkDuplicates(await projectInfo(dir), ports);
+    const outcome = await promiseOfOp(checkDuplicates(await projectInfo(dir), ports));
 
     expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
@@ -152,14 +156,15 @@ describe('cli/check-failure-paths', () => {
   it('[regression] a report that is not JSON is one warning that says so', async () => {
     const dir = await makeProject({ 'src/a.ts': SOURCE, 'src/b.ts': SOURCE });
 
-    const outcome = await checkDuplicates(
-      await projectInfo(dir),
-      withExec(reportWriter('{ not json')),
+    const outcome = await promiseOfOp(
+      checkDuplicates(await projectInfo(dir), withExec(reportWriter('{ not json'))),
     );
 
     expect(outcome.duplicates).toStrictEqual([]);
     expect(outcome.unavailable).toHaveLength(1);
-    expect(outcome.unavailable[0]?.message).toContain('the jscpd report is not valid JSON');
+    expect(outcome.unavailable[0]?.message).toBe(
+      'The duplicate-code scan did not run (the jscpd report is not valid JSON). Install jscpd in the project (pnpm add -D jscpd) to enable it.',
+    );
   });
 
   it('[regression] the detector of the project is started with the running node', async () => {
@@ -170,7 +175,7 @@ describe('cli/check-failure-paths', () => {
     });
     const seen: string[] = [];
 
-    await checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen)));
+    await promiseOfOp(checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen))));
 
     expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,

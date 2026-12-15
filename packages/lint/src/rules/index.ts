@@ -16,6 +16,7 @@ import { migrateErrorHandlingRule } from './migrate-error-handling.ts';
 import { migrateGenRule } from './migrate-gen.ts';
 import { migrateImportsRule } from './migrate-imports.ts';
 import { migrateLoggingRule } from './migrate-logging.ts';
+import { migrateOptionRule } from './migrate-option.ts';
 import { migratePipeRule } from './migrate-pipe.ts';
 import { migratePromiseInteropRule } from './migrate-promise-interop.ts';
 import { migrateResourcesRule } from './migrate-resources.ts';
@@ -43,6 +44,7 @@ import { noForeignFailRule } from './no-foreign-fail.ts';
 import { noFloatingSpawnRule } from './no-floating-spawn.ts';
 import { noGeneratorOpsRule } from './no-generator-ops.ts';
 import { noGenericErrorRule } from './no-generic-error.ts';
+import { noHandRolledCacheRule } from './no-hand-rolled-cache.ts';
 import { noHandleInOpBodyRule } from './no-handle-in-op-body.ts';
 import { noIgnoredOutcomeRule } from './no-ignored-outcome.ts';
 import { noInstanceofFailureRule } from './no-instanceof-failure.ts';
@@ -87,6 +89,7 @@ import { noUntypedFailureRule } from './no-untyped-failure.ts';
 import { noUnusedDepsRule } from './no-unused-deps.ts';
 import { noUseInStreamCallbackRule } from './no-use-in-stream-callback.ts';
 import { noWeakmapSideTableRule } from './no-weakmap-side-table.ts';
+import { noWireDepsRule } from './no-wire-deps.ts';
 import { raceSemanticsRule } from './race-semantics.ts';
 import { boundHardDeadlinesRule } from './bound-hard-deadlines.ts';
 import { noUndisposedHandleRule } from './no-undisposed-handle.ts';
@@ -111,6 +114,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'migrate-gen': migrateGenRule,
   'migrate-imports': migrateImportsRule,
   'migrate-logging': migrateLoggingRule,
+  'migrate-option': migrateOptionRule,
   'migrate-pipe': migratePipeRule,
   'migrate-promise-interop': migratePromiseInteropRule,
   'migrate-resources': migrateResourcesRule,
@@ -138,6 +142,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-floating-spawn': noFloatingSpawnRule,
   'no-generator-ops': noGeneratorOpsRule,
   'no-generic-error': noGenericErrorRule,
+  'no-hand-rolled-cache': noHandRolledCacheRule,
   'no-handle-in-op-body': noHandleInOpBodyRule,
   'no-ignored-outcome': noIgnoredOutcomeRule,
   'no-instanceof-failure': noInstanceofFailureRule,
@@ -182,6 +187,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'no-unused-deps': noUnusedDepsRule,
   'no-use-in-stream-callback': noUseInStreamCallbackRule,
   'no-weakmap-side-table': noWeakmapSideTableRule,
+  'no-wire-deps': noWireDepsRule,
   'race-semantics': raceSemanticsRule,
   'bound-hard-deadlines': boundHardDeadlinesRule,
   'no-undisposed-handle': noUndisposedHandleRule,

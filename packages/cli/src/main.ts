@@ -2,6 +2,7 @@
 import { join, posix } from 'node:path';
 import { causeOf, NamedError, op, runMain } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp } from './airlocks/op-promise.ts';
 import { nodeIo } from './airlocks/node.ts';
 import { commandLineArgs, entryPath, workingDirectory, writeStderr } from './airlocks/process.ts';
 import { runCheckCommand, parseCheckArgs } from './check.ts';
@@ -36,13 +37,13 @@ async function runCheck(args: readonly string[], io: Io): Promise<ExitCode> {
     io.err(`${parsed.message}\n`);
     return ExitCode.USAGE;
   }
-  const project = await loadProject(io.cwd, 'packages', io);
+  const project = await promiseOfOp(loadProject(io.cwd, 'packages', io));
   const ask = io.ask;
   const hooks = {
     check: childCheck,
     ...(ask === undefined ? {} : { interaction: { interactive: io.interactive === true, ask } }),
   };
-  const outcome = await runCheckCommand(args, project, io, hooks);
+  const outcome = await promiseOfOp(runCheckCommand(args, project, io, hooks));
   const text = `${outcome.lines.join('\n')}\n`;
   if (outcome.exitCode === ExitCode.USAGE || outcome.exitCode === ExitCode.INTERNAL) io.err(text);
   else io.out(text);

@@ -7,6 +7,7 @@ import { gh, PickError, readAuthToken, tokenOf } from './airlocks/gh.ts';
 import { cacheFolder, fileStore } from './airlocks/store.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
+import { isConflicted } from './model.ts';
 import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
 import type { Sources } from './pick.ts';
 
@@ -21,6 +22,7 @@ export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
 export const OPEN_STATE = 'open';
 export const CLAIM_FIELDS = '.[].ref';
 export const CHECK_FIELDS = '.check_runs[] | .status';
+export const MERGE_STATE_FIELD = '.mergeable_state';
 export const REF_PREFIX = 'refs/heads/';
 export const CLAIM_PREFIX = 'refs/heads/claim/';
 export const DONE_STATUS = 'completed';
@@ -206,6 +208,18 @@ export function trackerDetails(
       ...commentsOf(issue, fresh),
       ...(pull === undefined ? [] : commentsOf(pull, fresh)),
     ],
+    conflicted: (pull) => {
+      const found = cache.remember(
+        `${repository}/merge-state-${String(pull.number)}-${pull.headSha}`,
+        BOARD_MAX_AGE,
+        () =>
+          gh(
+            ['api', `repos/${repository}/pulls/${String(pull.number)}`, '--jq', MERGE_STATE_FIELD],
+            token,
+          ),
+      );
+      return found.kind === 'ok' && isConflicted(found.value);
+    },
     checksDone: (sha) =>
       cache.remember(`${repository}/checks-done-${sha}`, undefined, () => {
         const out = gh(

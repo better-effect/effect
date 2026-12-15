@@ -38,6 +38,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const AGENT_TEST_TIMEOUT_MS = 300_000;
 
@@ -116,7 +117,7 @@ async function inProject(
   manifest: string = PLAIN_PACKAGE,
 ): Promise<CheckResult> {
   const dir = await makeProject({ ...files, 'package.json': manifest });
-  return check(await projectInfo(dir), options, realPorts);
+  return promiseOfOp(check(await projectInfo(dir), options, realPorts));
 }
 
 const rulesIn = (result: CheckResult, file: string): readonly string[] =>
@@ -263,13 +264,13 @@ describe('check: presets by Effect in scope', () => {
       };
       const dir = await makeProject({ ...files, 'package.json': PLAIN_PACKAGE });
       const project = await projectInfo(dir);
-      const byFile = await check(
-        project,
-        { ...NO_FLAGS, files: ['src/effect/late.ts'] },
-        realPorts,
+      const byFile = await promiseOfOp(
+        check(project, { ...NO_FLAGS, files: ['src/effect/late.ts'] }, realPorts),
       );
-      const byFolder = await check(project, { ...NO_FLAGS, files: ['src/effect'] }, realPorts);
-      const whole = await check(project, NO_FLAGS, realPorts);
+      const byFolder = await promiseOfOp(
+        check(project, { ...NO_FLAGS, files: ['src/effect'] }, realPorts),
+      );
+      const whole = await promiseOfOp(check(project, NO_FLAGS, realPorts));
       expect(byFile.presets).toStrictEqual(BOTH);
       expect(byFolder.presets).toStrictEqual(BOTH);
       expect(whole.presets).toStrictEqual(BOTH);
@@ -285,10 +286,8 @@ describe('check: presets by Effect in scope', () => {
         'src/plain.ts': DURATION_SOURCE,
         'src/late.ts': EFFECT_SOURCE,
       });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', 'src/plain.ts'],
-        await projectInfo(dir),
-        realPorts,
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--fix', '--yes', 'src/plain.ts'], await projectInfo(dir), realPorts),
       );
       expect(await readFileText(dir, 'src/plain.ts')).toBe(NAPPED_SOURCE);
       expect(await readFileText(dir, 'src/late.ts')).toBe(EFFECT_SOURCE);
@@ -324,10 +323,10 @@ describe('check: presets by Effect in scope', () => {
         'src/plain.ts': CLEAN_SOURCE,
         'src/late.ts': EFFECT_SOURCE,
       });
-      const whole = await detectPresets(dir, realPorts, []);
+      const whole = await promiseOfOp(detectPresets(dir, realPorts, []));
       expect(whole.presets).toStrictEqual(BOTH);
       expect(whole.effectFiles).toStrictEqual(['src/late.ts']);
-      const plain = await detectPresets(dir, realPorts, ['src/plain.ts']);
+      const plain = await promiseOfOp(detectPresets(dir, realPorts, ['src/plain.ts']));
       expect(plain.presets).toStrictEqual(STRICT_ONLY);
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -399,7 +398,7 @@ describe('check: presets by Effect in scope', () => {
     expect(mergedLevels({ configs: 'none' }, BOTH).size).toBe(0);
   });
 
-  it('[CP-05] mergedLevels reads the real plugin: 58 shared plugin rules, none with different levels, eight strict-only rules', async () => {
+  it('[CP-05] mergedLevels reads the real plugin: 59 shared plugin rules, none with different levels, eight strict-only rules', async () => {
     const plugin = await loadDefaultPlugin();
     const known = Object.keys(plugin.rules ?? {});
     const asRuns = (levels: ReadonlyMap<string, PresetLevel>): readonly string[] =>
@@ -416,10 +415,11 @@ describe('check: presets by Effect in scope', () => {
     const migrateRuns = asRuns(migrate);
     const strictRuns = asRuns(strict);
     const shared = migrateRuns.filter((name) => strictRuns.includes(name));
-    expect(shared).toHaveLength(58);
+    expect(shared).toHaveLength(59);
     expect(shared.filter((name) => migrate.get(name) !== strict.get(name))).toStrictEqual([]);
     expect(migrateRuns.filter((name) => !strictRuns.includes(name))).toStrictEqual([
       'no-effect-import',
+      'no-wire-deps',
       'race-semantics',
     ]);
     expect(strictRuns.filter((name) => !migrateRuns.includes(name))).toStrictEqual([
@@ -432,7 +432,7 @@ describe('check: presets by Effect in scope', () => {
       'no-untyped-failure',
       'suggest-extract',
     ]);
-    expect(asRuns(both)).toHaveLength(68);
+    expect(asRuns(both)).toHaveLength(70);
     expect(both.get('preserve-caught-error')).toBe('warn');
     expect(
       [...both]
@@ -445,7 +445,9 @@ describe('check: presets by Effect in scope', () => {
     '[CP-06] --format=json prints presets and findings as one object, also with no findings',
     async () => {
       const dir = await makeProject({ 'package.json': PLAIN_PACKAGE, 'src/ok.ts': CLEAN_SOURCE });
-      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+      );
       expect(outcome).toStrictEqual({
         exitCode: 0,
         lines: ['{"presets":["strict"],"findings":[]}'],
@@ -454,7 +456,9 @@ describe('check: presets by Effect in scope', () => {
         'package.json': PLAIN_PACKAGE,
         'src/late.ts': EFFECT_SOURCE,
       });
-      const found = await runCheckCommand(['--format=json'], await projectInfo(late), realPorts);
+      const found = await promiseOfOp(
+        runCheckCommand(['--format=json'], await projectInfo(late), realPorts),
+      );
       expect(found.lines).toHaveLength(1);
       expect(JSON.parse(found.lines[0] ?? '')).toStrictEqual({
         presets: BOTH,
@@ -473,7 +477,7 @@ describe('check: presets by Effect in scope', () => {
         'package.json': PLAIN_PACKAGE,
         'src/late.ts': EFFECT_SOURCE,
       });
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       const at = outcome.lines.findIndex((line) => line.startsWith('presets: '));
       expect(outcome.lines.filter((line) => line.startsWith('presets: '))).toStrictEqual([
         'presets: migrate-from-effect, strict',
@@ -481,7 +485,7 @@ describe('check: presets by Effect in scope', () => {
       expect(outcome.lines[at + 1]).toMatch(/^1 of \d+ files still use Effect$/);
       expect(outcome.lines.slice(at + 2)).toHaveLength(1);
       const plain = await makeProject({ 'package.json': PLAIN_PACKAGE, 'src/ok.ts': CLEAN_SOURCE });
-      const clean = await runCheckCommand([], await projectInfo(plain), realPorts);
+      const clean = await promiseOfOp(runCheckCommand([], await projectInfo(plain), realPorts));
       expect(clean.lines[0]).toBe('presets: strict');
     },
     PIPELINE_TEST_TIMEOUT_MS,
@@ -495,8 +499,8 @@ describe('check: presets by Effect in scope', () => {
         'src/late.ts': EFFECT_SOURCE,
       });
       const project = await projectInfo(dir);
-      const result = await check(project, NO_FLAGS, realPorts);
-      await runCheckCommand([], project, realPorts);
+      const result = await promiseOfOp(check(project, NO_FLAGS, realPorts));
+      await promiseOfOp(runCheckCommand([], project, realPorts));
       const text = await readFileText(dir, 'be-check.jsonl');
       const entries = text.trimEnd().split('\n');
       expect(entries).toHaveLength(result.findings.length + result.warnings.length);
@@ -528,11 +532,11 @@ describe('check: presets by Effect in scope', () => {
           writeTree(request.repo, { 'src/late.ts': 'export const later = 1;\n' }),
       };
       const bin = await makeProject({ claude: '', codex: '' });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', '--agent=claude'],
-        await projectInfo(dir),
-        quickPorts,
-        { harness, env: { PATH: bin } },
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), quickPorts, {
+          harness,
+          env: { PATH: bin },
+        }),
       );
       expect(outcome.lines.at(-1)).toBe(
         'check --fix: DOGFOOD findings=1 fixed-by-tool=0 fixed-by-agent-step=1 left=0 presets=strict',
@@ -599,13 +603,17 @@ describe('check: presets by Effect in scope', () => {
         'package.json': PLAIN_PACKAGE,
         'src/late.ts': EFFECT_SOURCE,
       });
-      const agent = await runCheckCommand(['--format=agent'], await projectInfo(late), realPorts);
+      const agent = await promiseOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(late), realPorts),
+      );
       expect(agent.exitCode).toBe(1);
       expect(agent.lines).toHaveLength(2);
       expect(agent.lines[0]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
       expect(agent.lines[1]).toContain('better-effect check --format=agent');
       const plain = await makeProject({ 'package.json': PLAIN_PACKAGE, 'src/ok.ts': CLEAN_SOURCE });
-      const clean = await runCheckCommand(['--format=agent'], await projectInfo(plain), realPorts);
+      const clean = await promiseOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(plain), realPorts),
+      );
       expect(clean.exitCode).toBe(0);
       expect(clean.lines.some((line) => line.startsWith('presets'))).toBe(false);
     },

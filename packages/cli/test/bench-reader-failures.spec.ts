@@ -8,6 +8,7 @@ import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import type { ExecResult, Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const SIDE: Worktree = Object.freeze({ path: '/work/side', gitSha: 'abc123' });
 const PACKAGE_PREFIX = 'cannot read /work/side/package.json: ';
@@ -35,7 +36,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
 }
 
 async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined> {
-  const result = await attempt(async () => await runTests(SIDE, runs, ports));
+  const result = await attempt(async () => await promiseOfOp(runTests(SIDE, runs, ports)));
   expect(result.kind === 'ok').toBe(false);
   const failure = result.kind === 'ok' ? undefined : causeOf(result);
   expect(failure).toBeInstanceOf(BenchError);
@@ -150,7 +151,9 @@ describe('cli/bench-reader-failures', () => {
     });
     const error = await failureOf(ports);
     expect(error).toMatchObject({ code: 'output/unreadable', exitCode: 7 });
-    expect(error?.message).toContain('Expected property name');
+    expect(error?.message).toBe(
+      "cannot read the vitest result (exit 0): Expected property name or '}' in JSON at position 1 (line 1 column 2); ",
+    );
   });
 
   it('[regression] an unreadable second run prevents the third run', async () => {

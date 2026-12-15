@@ -4,6 +4,7 @@ import type { OpResult, Result } from '../result.ts';
 
 export const MAX_SYNC_DEPTH = 1000;
 
+// eslint-disable-next-line local/no-module-state -- the one process-wide counter that bounds nested synchronous invokes (DL-159, DL-183)
 let depth = 0;
 
 export function invoke<A, E, D, C>(

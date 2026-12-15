@@ -25,6 +25,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'forward-signal',
     'migrate-concurrency',
     'migrate-gen',
+    'migrate-option',
     'migrate-promise-interop',
     'no-floating-op',
     'no-leaky-failure-body',
@@ -34,6 +35,7 @@ const TYPE_READERS: ReadonlySet<string> = Object.freeze(
     'no-tag-on-data',
     'no-undeclared-use',
     'no-unmapped-failure',
+    'no-wire-deps',
   ]),
 );
 

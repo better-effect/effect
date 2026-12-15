@@ -14,6 +14,7 @@ const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const RULE_NAME = 'no-unsafe-type-assertion';
 const RULE_ID = `@typescript-eslint/${RULE_NAME}`;
+const STRICT_BOOLEAN_ID = '@typescript-eslint/strict-boolean-expressions';
 const TYPESCRIPT_FILES = ['**/*.ts'];
 const CHILD_TIMEOUT_MS = 120_000;
 const CASE_TIMEOUT_MS = 180_000;
@@ -145,12 +146,15 @@ describe('strict-type-checked no-unsafe-type-assertion', () => {
     expect(borrowed.typed.filter((rule) => rule.id === RULE_ID)).toHaveLength(1);
   });
 
-  it('[UA-02] strict-type-checked enables it in its TypeScript-only entry; recommended-type-checked, strict, recommended, migrate-from-effect and adopt do not', () => {
+  it('[UA-02][regression] strict-type-checked enables it in its TypeScript-only entry; recommended-type-checked, strict, recommended, migrate-from-effect and adopt do not', () => {
     const strict = entriesOf('strict-type-checked').at(-1);
     expect(strict?.name).toBe('@better-effect/strict-type-checked/typescript');
     expect(strict?.files).toStrictEqual(TYPESCRIPT_FILES);
     expect(typescriptRules('strict-type-checked')[RULE_ID]).toBe('error');
-    expect(Object.keys(typescriptRules('strict-type-checked')).at(-1)).toBe(RULE_ID);
+    const others = Object.keys(typescriptRules('strict-type-checked')).filter(
+      (id) => id !== STRICT_BOOLEAN_ID,
+    );
+    expect(others.at(-1)).toBe(RULE_ID);
     expect(allRuleIds('strict-type-checked').filter((id) => id === RULE_ID)).toHaveLength(1);
     for (const tier of OTHER_TIERS) {
       expect(allRuleIds(tier), tier).not.toContain(RULE_ID);

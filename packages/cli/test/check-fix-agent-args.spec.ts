@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
 const DURATION_SOURCE = [
@@ -80,7 +81,7 @@ async function runAgent(
   hooks: CheckAgentHooks,
   ports = realPorts,
 ) {
-  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+  return promiseOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const withoutMember = (member: 'realpath' | 'link'): Ports => ({

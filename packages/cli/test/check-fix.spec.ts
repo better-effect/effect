@@ -1,3 +1,4 @@
+import type { ValueOf } from '@better-effect/core';
 import { appendFile, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -60,8 +62,8 @@ async function run(
   args: readonly string[],
   hooks: CheckFixHooks = {},
   ports: Ports = quiet,
-): ReturnType<typeof runCheckCommand> {
-  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
+  return promiseOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const source = async (dir: string): Promise<string> => readFileText(dir, 'src/a.ts');

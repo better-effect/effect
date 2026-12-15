@@ -1,5 +1,6 @@
 import { posix, relative, sep } from 'node:path';
 import type { ESLint, Rule, Scope, SourceCode } from 'eslint';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
 import { HELPER_FILE, helperFor, importPathOf } from './fix-airlock-helper.ts';
 import {
@@ -352,7 +353,7 @@ async function editOf(
 export const airlockFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'airlock',
   generate: async (context) => {
-    const files = (await testFilesOf(context)).filter(
+    const files = (await promiseOfOp(testFilesOf(context))).filter(
       (file) => posix.basename(file) !== HELPER_FILE,
     );
     if (files.length === 0) return [];

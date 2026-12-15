@@ -1,6 +1,7 @@
 import { causeOf } from '@better-effect/core';
-import type { RunContext } from '@better-effect/core';
+import type { Op, RunContext, ValueOf } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
+import { promiseOfOp, promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -26,36 +27,40 @@ export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
+export type Promised<F extends (...args: never[]) => Op<unknown>> = (
+  ...args: Parameters<F>
+) => Promise<ValueOf<ReturnType<F>>>;
+
 export interface UpgradeStages {
-  readonly preflight: typeof preflight;
+  readonly preflight: Promised<typeof preflight>;
   readonly init: typeof runInit;
-  readonly codemod: typeof runCodemod;
-  readonly compose: typeof compose;
+  readonly codemod: Promised<typeof runCodemod>;
+  readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
   readonly planDependencies: typeof planDependencies;
-  readonly applyDependencies: typeof applyDependencies;
-  readonly repair: typeof repairLoop;
-  readonly check: typeof check;
+  readonly applyDependencies: Promised<typeof applyDependencies>;
+  readonly repair: Promised<typeof repairLoop>;
+  readonly check: Promised<typeof check>;
   readonly polish: typeof runPolish;
-  readonly harness: typeof runHarness;
+  readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
-  readonly writeReport: typeof writeReport;
+  readonly writeReport: Promised<typeof writeReport>;
 }
 
 export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
-  preflight,
+  preflight: Object.freeze(promisedOp(preflight)),
   init: runInit,
-  codemod: runCodemod,
-  compose,
+  codemod: Object.freeze(promisedOp(runCodemod)),
+  compose: Object.freeze(promisedOp(compose)),
   generate: generateModules,
   planDependencies,
-  applyDependencies,
-  repair: repairLoop,
-  check,
+  applyDependencies: Object.freeze(promisedOp(applyDependencies)),
+  repair: Object.freeze(promisedOp(repairLoop)),
+  check: Object.freeze(promisedOp(check)),
   polish: runPolish,
-  harness: runHarness,
+  harness: Object.freeze(promisedOp(runHarness)),
   buildReport,
-  writeReport,
+  writeReport: Object.freeze(promisedOp(writeReport)),
 });
 
 export interface UpgradePolish {
@@ -118,6 +123,6 @@ export async function upgrade(
   const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
   const finished = await attempt(async () => runPipeline(run));
   const code = finished.kind === 'ok' ? finished.value : await failRun(run, causeOf(finished));
-  if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
+  if (run.before !== undefined) await promiseOfOp(removeWorktree(run.cwd, run.before.root, ports));
   return code;
 }

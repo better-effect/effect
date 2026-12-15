@@ -1,4 +1,5 @@
 import type { HarnessName } from '../polish.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { HARNESS_PROGRAM, resolveHarness } from '../polish/launchers.ts';
 import type { DetectEnv } from '../polish/launchers.ts';
 import type { Ports } from '../ports.ts';
@@ -19,7 +20,7 @@ export async function choosePolish(
   ports: Ports,
   env: DetectEnv,
 ): Promise<PolishChoice> {
-  const resolved = await resolveHarness(choice, ports, env);
+  const resolved = await promiseOfOp(resolveHarness(choice, ports, env));
   if (resolved.harness === undefined) {
     const report = resolved.report ?? NO_REPORT;
     return { options: { polishUnavailable: report }, line: report };

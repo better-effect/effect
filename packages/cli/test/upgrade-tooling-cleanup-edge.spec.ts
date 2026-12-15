@@ -16,6 +16,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -40,7 +41,7 @@ async function applyTo(files: Readonly<Record<string, string>>) {
   const project = await projectInfo(dir);
   const plan = planDependencies(project, [], { kind: 'registry' }, { install: false });
   const ports: Ports = { ...realPorts, exec: { run: async () => Promise.resolve(DEFAULT_RUN) } };
-  const outcome: DependencyOutcome = await applyDependencies(project, plan, ports);
+  const outcome: DependencyOutcome = await promiseOfOp(applyDependencies(project, plan, ports));
   return { dir, outcome };
 }
 

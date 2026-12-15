@@ -1601,6 +1601,33 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'no-wire-deps',
+      internal: [ROOT_ERROR],
+      goal: 'A wire() result is the op, so a read of .deps is removed (DL-221)',
+      severity: 'error',
+      needs: 'syntax-subset',
+      fix: 'fix',
+      letter: 'M',
+      docRow: 'D1 DL-221',
+      messages: {
+        wireDepsRun: [
+          'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+          'Replace `run(app.deps)` with `run(app)`',
+        ],
+        wireDepsUse: [
+          'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+          'Replace `use(app.deps)` with `use(app)`',
+        ],
+        wireDepsRead: [
+          'The wiring is the op, so a `wire()` result has no `.deps` (DL-221)',
+          'Replace `app.deps` with `app`',
+        ],
+      },
+      status: 'built',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'race-semantics',
       internal: [ROOT_WARN],
       goal: 'Every `race` is confirmed as first-to-settle (⚑ LB-01, DV-11)',
@@ -1871,6 +1898,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       docRow: 'lint-and-tooling-plan §4.1',
       what: 'A string is passed where a function is expected, so it is run as code',
       how: 'Pass a function, as in `() => work()`, instead of a string',
+    }),
+  ),
+  Object.freeze(
+    plan({
+      id: 'strict-boolean-expressions',
+      goal: 'Borrowed: a condition is a boolean, so an empty string, a zero or a nullable value cannot pick the branch',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'TS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'D1 DL-464',
+      what: 'A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness',
+      how: 'Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`',
     }),
   ),
   Object.freeze(

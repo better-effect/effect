@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { beforeAll, describe, expect, it } from '@rstest/core';
@@ -7,20 +6,9 @@ import type { ModuleStateFinding } from '../module-state-report.ts';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const RULES_FOLDER = 'packages/lint/src/rules/';
-const OPAQUE_VALUE = 'opaqueValue';
 const REPORT_TIMEOUT_MS = 300_000;
-const RULE_FACTORY_CALLS: readonly string[] = ['defineYagniRule('];
 
 const findings: ModuleStateFinding[] = [];
-
-function sourceLine(finding: ModuleStateFinding): string {
-  const text = readFileSync(path.join(WORKSPACE, finding.file), 'utf8');
-  return text.split('\n')[finding.line - 1] ?? '';
-}
-
-const isRuleObject = (finding: ModuleStateFinding): boolean =>
-  finding.messageId === OPAQUE_VALUE &&
-  RULE_FACTORY_CALLS.some((call) => sourceLine(finding).includes(call));
 
 describe('the module state of the lint rules', () => {
   beforeAll(async () => {
@@ -31,19 +19,9 @@ describe('the module state of the lint rules', () => {
     );
   }, REPORT_TIMEOUT_MS);
 
-  it('[MR-01] [regression] the report reads the lint rules', () => {
-    expect(findings.length).toBeGreaterThan(0);
-  });
-
-  it('[MR-01] every finding below packages/lint/src/rules is a rule object made by defineYagniRule', () => {
-    const others = findings.filter((finding) => !isRuleObject(finding));
+  it('[MR-01] the report finds no module state in the lint rules', () => {
     expect(
-      others.map((finding) => `${finding.file}:${String(finding.line)} ${finding.messageId}`),
+      findings.map((finding) => `${finding.file}:${String(finding.line)} ${finding.messageId}`),
     ).toEqual([]);
-  });
-
-  it('[MR-01] no literal, regular expression or collection of the rules is left unfrozen', () => {
-    const kinds = new Set(findings.map((finding) => finding.messageId));
-    expect([...kinds].filter((kind) => kind !== OPAQUE_VALUE)).toEqual([]);
   });
 });

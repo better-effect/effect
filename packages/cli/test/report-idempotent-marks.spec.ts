@@ -18,6 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -137,7 +138,9 @@ async function migrate(source: string): Promise<{
 }> {
   const dir = await makeProject({ 'src/a.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts);
+  const result = await promiseOfOp(
+    runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts),
+  );
   return { marks: result.idempotentMarks ?? [], text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -233,7 +236,9 @@ describe('[report idempotent marks] upgrade', () => {
         {
           ...BASE,
           cwd: dir,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
+          stages: {
+            codemod: async (options, p) => promiseOfOp(runCodemod({ ...options, plugin }, p)),
+          },
         },
         ports,
       );

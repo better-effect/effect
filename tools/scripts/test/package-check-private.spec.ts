@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import type { PackageFinding } from '../package-check.ts';
+import type { PackageFinding } from '../../../packages/tools/package-check/src/index.ts';
 import { valueOf } from './support/api-map-results.ts';
 import {
   ADD_TYPES,

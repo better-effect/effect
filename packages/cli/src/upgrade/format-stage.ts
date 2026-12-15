@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { PolishResult } from '../polish.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { formatFiles } from '../tidy.ts';
 import type { FormatOutcome } from '../tidy.ts';
 import type { Run } from './run.ts';
@@ -15,7 +16,7 @@ async function formatPresent(run: Run, files: Iterable<string>): Promise<void> {
   for (const file of files) {
     if (await run.ports.fs.exists(join(run.cwd, file))) present.push(file);
   }
-  noteFailure(run, await formatFiles(run.cwd, present, run.ports));
+  noteFailure(run, await promiseOfOp(formatFiles(run.cwd, present, run.ports)));
 }
 
 export async function formatChanged(run: Run): Promise<void> {
@@ -32,11 +33,11 @@ export async function formatPolished(run: Run, result: PolishResult): Promise<vo
 
 export async function formatReports(run: Run): Promise<void> {
   const reports = ['report.json', 'report.md'].map((name) => join(run.reportRoot, name));
-  noteFailure(run, await formatFiles(run.cwd, reports, run.ports));
+  noteFailure(run, await promiseOfOp(formatFiles(run.cwd, reports, run.ports)));
 }
 
 export async function formatRecord(run: Run): Promise<void> {
   const files = [join(run.reportRoot, 'upgrade.json')];
   if (run.harness !== undefined) files.push(join(run.reportRoot, 'harness.json'));
-  await formatFiles(run.cwd, files, run.ports);
+  await promiseOfOp(formatFiles(run.cwd, files, run.ports));
 }
