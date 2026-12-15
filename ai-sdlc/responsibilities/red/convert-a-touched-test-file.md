@@ -6,6 +6,14 @@
 
 </when>
 
+<contract>
+
+- changes: artifact: each touched test file that the plan marks for conversion, on the work branch.
+- retry: read-back: the files of your worktree before a second write.
+- judgment: model: the converted form of each file.
+
+</contract>
+
 <do>
 
 - This file is for a test file that you touch and that the plan marks for conversion. When there is none: do nothing here.

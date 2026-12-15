@@ -6,6 +6,13 @@
 
 </when>
 
+<contract>
+
+- outputs: finding: each criterion or path with no case, and each case of no criterion.
+- judgment: model: whether a case covers its criterion.
+
+</contract>
+
 <do>
 
 - Check that each acceptance criterion has at least one case.

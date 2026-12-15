@@ -1,5 +1,8 @@
 # List your candidates
 
+- You choose your own item from your own pick list. No agent and no note gives you an item. Two workers can see the same lines. Only the claim decides who gets a line.
+- Sample: two workers see #42 and #43, and the other worker wins the claim of #42. You claim #43.
+- Sample: a worker whose prompt names only red skips a line in green.
 - Run <action>pick:next</action> with your agent id and your model. When the prompt names activities, add their states to the args of the first run: planning is `plan`, plan review is `plan-review`, red is `red`, red review is `red-review`, green is `green`, code review is `code-review` and `merge`. Both forms of the action take `--states`. A run without them lists lines of all states: four runs of planning and code-review workers got red and green lines (13 Dec). Skip each line in a state that is not yours.
 - When the prompt names no activity, add every state and `decide` to the args, as `ai-sdlc/common-knowledge/decisions/decision-quorum.md` says. A run without `decide` lists no decision issue.
 - A line that ends with `(your claim: continue at its step)` is a claim of your slot. It can belong to this run, to an earlier run that paused, or to an earlier run that is still alive. The run id of its claim marker decides, as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. Such a line means your slot holds the item: take no other line of the list. When that section makes the outcome `idle`, end the run with no trace note.

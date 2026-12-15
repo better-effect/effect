@@ -3,14 +3,23 @@
 ## What a staffing change is
 
 - A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the model, the vendor, the schedule, the brief or the thread of a slot. Turn the scheduled task of a slot on or off. Start a worker session outside the list of slots.
-- These are no staffing change: stop a stuck run and start the next run of the same slot, enable the sweep task again as the check that the sweep runs says, a claim, a release, a pick. The slot stays the same.
+- These are no staffing change: stop a stuck run, a claim, a release, a pick, and disable the watch task when the goal is done. The slot stays the same.
 
 ## Who makes it
 
 - A person makes each staffing change.
 - An agent makes a staffing change only with an authorization of a person, and only as the next section says. Without one, an agent makes no staffing change.
-- A shortage alone changes zero slots. A stage is short when it has pickable work and fewer sessions than its target, or when the targets call for one more session. On a shortage, name the stage, the pickable count and the sessions that run in your sweep note or watch note, with your recommendation. Change no slot and start no session.
+
+## A shortage
+
+- A stage is short when one of these is true:
+  - It has pickable work, and no eligible session can take it.
+  - Fewer eligible sessions run than its target.
+  - The targets call for one more session.
 - A full WIP limit is no shortage.
+- A shortage is an observation. It changes zero slots, starts no session and wakes no session. The scheduler of the slots adds capacity.
+- Write one shortage line for each short stage in your sweep note or watch note: the stage, the pickable count, the eligible sessions that run, and your recommendation. The count of items does not change the count of lines.
+- When the list of slots or sessions does not load in full (a page is missing), the count of sessions is unknown. Write `unknown` for it. Start nothing, and base no recommendation on it.
 
 ## An authorization
 
@@ -25,6 +34,8 @@
 
 ## Samples
 
+- Three reviews wait in code review, and no eligible reviewer runs. The sweep writes one shortage line: code review, 3 pickable, 0 eligible sessions. Zero sessions start.
+- The list of slots does not load. The watch writes the sessions of each stage as `unknown`. Zero sessions start.
 - Code review has 8 pickable items and fewer sessions than its target for three sweeps. The sweep recommends one more code review session in its note. Zero slots change.
 - An authorization names the code review slot `worker-3`, the change "set the model to `<model id>`", and the end time 18:00 UTC. At 17:40 UTC an agent changes the model of `worker-3` only. The code review slot `worker-4` is short too, and it stays as it is.
 - The same authorization is read at 18:05 UTC. It is expired. The agent rejects it, changes no slot, and asks a person.

@@ -9,6 +9,7 @@
 - List the slots and the runs of each: <action>sessions:list-slots</action>.
 - Stop a stuck run: <action>sessions:stop-run</action>. Start the run of a slot now: <action>sessions:run-now</action>.
 - Before a fresh wake, check that the session runs no turn and no background task.
+- An observer never uses the actions that start, wake or message a session: `ai-sdlc/common-knowledge/staffing/observer-reports.md`. A request of a person to start agents may use them.
 
 <setup>
 
