@@ -52,7 +52,7 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 
 1. Read the newest `claim` or `released` marker of the item, and skip a stray `released` marker. When it is not your claim and you posted no `released` marker with your run id, the outcome is `ownership-lost`.
 2. Release, when the outcome releases. Skip when a `released` marker with your run id is on the item.
-3. Remove the worktree, when the outcome removes it. Skip when <action>vcs:list-worktrees</action> does not list its path. Skip when <action>vcs:read-worktree-run</action> does not print your run id: a worktree at that path is then a new worktree of another run. Skip as the worktree section above says for a process or uncommitted edits. This step is about the worktree of the item. A scratch worktree of a measurement or of the pick is removed when its measurement ends, also before step 2. That order breaks no rule of the finish.
+3. Remove the worktree, when the outcome removes it. Skip when <action>vcs:list-worktrees</action> does not list its path. Skip when <action>vcs:read-worktree-run</action> does not print your run id: a worktree at that path is then a new worktree of another run. Skip as the worktree section above says for a process or uncommitted edits. Before the removal, run <action>build:stop-daemon</action> in the worktree: a daemon of the build tool that your run started there is yours, and it keeps a process in the removed folder. This step is about the worktree of the item. A scratch worktree of a measurement or of the pick is removed when its measurement ends, also before step 2. That order breaks no rule of the finish.
 4. Post the trace note with your run id and the outcome. Skip when a `trace` marker with your run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Report usage once, and end the run. Return no second time.
 
@@ -64,5 +64,6 @@ Each run ends with exactly one outcome. The outcome sets the lease, the worktree
 - `ai-sdlc/setup/vcs.md`
 - `ai-sdlc/setup/tracker.md`
 - `ai-sdlc/repository/setup/telemetry.md`
+- `ai-sdlc/repository/setup/build.md`
 
 </setup>
