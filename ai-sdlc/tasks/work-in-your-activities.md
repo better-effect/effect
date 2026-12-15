@@ -6,6 +6,6 @@
 2. `ai-sdlc/responsibilities/work/update-your-copy.md`
 3. `ai-sdlc/responsibilities/work/pick-an-item-of-your-activities.md`
 4. `ai-sdlc/tasks/work-one-item.md`
-5. End the run only after step 4 is done. Step 4 is done only after its last step, the usage report. Before that, a message to nobody is no reason to stop: go on with the next step. The next run of the slot starts at 1.
+5. End the run only after step 4 is done. Step 4 is done only after its last step, clear your session. Before that, a message to nobody is no reason to stop: go on with the next step. The next run of the slot starts at 1.
 
 </steps>
