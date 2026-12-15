@@ -3,7 +3,9 @@
 No summary yet.
 
 ```dts
-export declare function yieldNow(): Promise<void>;
+export declare const yieldNow: (options?: {
+    readonly signal?: AbortSignal;
+}) => Promise<void>;
 ```
 
 ## Examples

@@ -6,6 +6,7 @@ import { invoke } from './internal/invoke.ts';
 import { detachedSignalOf, sinkOf } from './internal/join.ts';
 import { DIRECT, throughHook } from './internal/run-hook.ts';
 import type { HookEntry } from './internal/run-hook.ts';
+import { notImplemented } from './not-implemented.ts';
 import { settle } from './outcome.ts';
 import { panic } from './panic.ts';
 import { err, ok } from './result.ts';
@@ -166,6 +167,7 @@ export function op<Spec extends OpSpec = {}>(
             options?.signal === null ? undefined : (options?.signal ?? resolved.signal);
           await resolved.clock.sleep(ms, { signal });
         },
+        yield: notImplemented,
         random: () => resolved.random(),
       };
       let pending: Promise<A>;

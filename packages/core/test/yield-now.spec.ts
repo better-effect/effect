@@ -43,20 +43,20 @@ afterAll(() => {
 });
 
 describe('core/yield-now', () => {
-  it('[DL-19] the entry exports yieldNow as the same function', async () => {
+  it('[DL-429] the entry exports yieldNow as the same function', async () => {
     const ns: Record<string, unknown> = { ...(await import('../src/index.ts')) };
     expect(ns['yieldNow']).toBe(yieldNow);
-    expect(yieldNow).toHaveLength(0);
+    expect(yieldNow).toHaveLength(1);
     expect(Object.keys(ns).toSorted()).toStrictEqual([...NAMES, 'yieldNow'].toSorted());
   });
 
-  it('[DL-19] the type is a function of no arguments returning Promise<void>', () => {
-    expectEqual<typeof yieldNow, () => Promise<void>>();
+  it('[DL-429] the type takes optional options with a signal and returns Promise<void>', () => {
+    expectEqual<typeof yieldNow, (options?: { readonly signal?: AbortSignal }) => Promise<void>>();
     typeOnly(() => [
-      // @ts-expect-error -- yieldNow takes no options
-      yieldNow({ signal: abortController().signal }),
+      // @ts-expect-error -- the signal must be an AbortSignal
+      yieldNow({ signal: 1 }),
     ]);
-    expect(yieldNow).toHaveLength(0);
+    expect(yieldNow).toHaveLength(1);
   });
 
   const hosts: readonly (readonly [string, unknown])[] = [
@@ -182,13 +182,70 @@ describe('core/yield-now', () => {
         });
       }
 
-      it('[DL-19] an argument signal is ignored', async () => {
-        removeScheduler();
+      it('[DL-429] an aborted signal rejects with its reason after the yield', async () => {
+        const reason = Symbol('halt');
+        const aborted = abortController();
+        aborted.abort(reason);
+        await expect(yieldNow({ signal: aborted.signal })).rejects.toBe(reason);
+      });
+
+      it('[DL-429] a signal aborted during the yield rejects with its reason', async () => {
+        const reason = Symbol('halt');
+        const controller = abortController();
+        afterTask(() => {
+          controller.abort(reason);
+        });
+        await expect(yieldNow({ signal: controller.signal })).rejects.toBe(reason);
+      });
+
+      it('[DL-429] a signal that is not aborted resolves', async () => {
+        await expect(yieldNow({ signal: abortController().signal })).resolves.toBeUndefined();
+      });
+
+      it('[DL-429] no options or empty options only yield', async () => {
+        await expect(yieldNow()).resolves.toBeUndefined();
+        await expect(yieldNow({})).resolves.toBeUndefined();
+      });
+
+      it('[DL-429] the signal is read once at the call, so a later change has no effect', async () => {
+        const options: { signal?: AbortSignal } = { signal: abortController().signal };
+        const pending = yieldNow(options);
         const aborted = abortController();
         aborted.abort('stop');
-        await expect(
-          Reflect.apply(yieldNow, undefined, [{ signal: aborted.signal }]),
-        ).resolves.toBeUndefined();
+        options.signal = aborted.signal;
+        await expect(pending).resolves.toBeUndefined();
+      });
+
+      it('[DL-429] a proxy of the options is asked for the signal one time', async () => {
+        const keys: PropertyKey[] = [];
+        const options = new Proxy<{ readonly signal?: AbortSignal }>(
+          { signal: abortController().signal },
+          {
+            get(target, key, receiver) {
+              keys.push(key);
+              const value: unknown = Reflect.get(target, key, receiver);
+              return value;
+            },
+          },
+        );
+        await expect(yieldNow(options)).resolves.toBeUndefined();
+        expect(keys).toStrictEqual(['signal']);
+      });
+
+      it('[DL-429] a signal getter that throws rejects before any yield', async () => {
+        const reason = Symbol('getter');
+        const options = {
+          get signal(): AbortSignal {
+            return throwNow(reason);
+          },
+        };
+        const spy = rs.spyOn(globalThis, 'setTimeout');
+        try {
+          await expect(yieldNow(options)).rejects.toBe(reason);
+          expect(spy).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
       });
 
       it('[DL-19] the fallback leaves no timer behind', async () => {

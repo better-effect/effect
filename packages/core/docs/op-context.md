@@ -10,6 +10,7 @@ export interface OpContext<E, R> {
     fail(error: E): never;
     now(): number;
     sleep(ms: number, options?: SleepOptions): Promise<void>;
+    yield(): Promise<void>;
     random(): number;
     readonly attempt: number;
     waitUntil(sub: Op<unknown, unknown, R>): void;

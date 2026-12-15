@@ -273,6 +273,8 @@ export interface OpContext<E, R> {
     use<A>(sub: Op<A, E, R>): Promise<A>;
     // (undocumented)
     waitUntil(sub: Op<unknown, unknown, R>): void;
+    // (undocumented)
+    yield(): Promise<void>;
 }
 
 // @public (undocumented)
@@ -509,7 +511,9 @@ export type ValuesOf<T> = {
 export type Work = Promise<Result<unknown, unknown>>;
 
 // @public (undocumented)
-export function yieldNow(): Promise<void>;
+export const yieldNow: (options?: {
+    readonly signal?: AbortSignal;
+}) => Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 
