@@ -1875,6 +1875,22 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   ),
   Object.freeze(
     plan({
+      id: 'strict-boolean-expressions',
+      goal: 'Borrowed: a condition is a boolean, so an empty string, a zero or a nullable value cannot pick the branch',
+      severity: 'error',
+      needs: 'types',
+      fix: 'none',
+      engine: 'L2',
+      letter: 'TS',
+      kind: 'borrowed',
+      status: 'built',
+      docRow: 'D1 DL-464',
+      what: 'A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness',
+      how: 'Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`',
+    }),
+  ),
+  Object.freeze(
+    plan({
       id: 'no-namespace',
       internal: [CHANGED_ON],
       goal: 'Borrowed: namespaces are not erasable syntax',
