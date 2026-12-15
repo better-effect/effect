@@ -16,7 +16,10 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@better-effect/cache": "workspace:*",
+    "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
+    "@better-effect/schedule": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
   "engines": {
