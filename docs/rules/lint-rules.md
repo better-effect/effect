@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 118 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 119 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -1212,6 +1212,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: Write `@see {{origin}}/api/<package>/<export>` with https, that origin, no query, no fragment and no trailing slash
 - This @see link points to a doc page that does not exist: {{link}}
   - Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+
+## strict-boolean-expressions
+
+Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
+
+- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+  - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
 
 ## suggest-extract
 
