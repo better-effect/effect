@@ -1,7 +1,5 @@
-export { main, parseAllowList, scan, todayUtc } from './banned-words.ts';
-export { AllowListError } from './errors.ts';
+export { main, scan } from './banned-words.ts';
 export {
-  ALLOW_LIST_FILE,
   BANNED_WORDS,
   DOC_DIRECTORIES,
   FINDING_ID,
@@ -9,4 +7,4 @@ export {
   MAPPING_DIRECTORY,
   SKIPPED_DIRECTORIES,
 } from './model.ts';
-export type { AllowEntry, BannedWord, Finding, ScanOptions } from './model.ts';
+export type { BannedWord, Finding, ScanOptions } from './model.ts';
