@@ -17,7 +17,7 @@ Take the first line that is true. The class of the failure is its key.
 
 - `setup-named`: the line of the action in its setup file names this response and says what it means. Do what that line says. When that line says to handle it as a refused write, go on to the next line of this list.
 - `ownership-lost`: a read that succeeded shows that the newest `claim` or `released` marker of the item is not your claim with your run id. Or the remote refuses your claim create because the ref exists.
-- `credentials-lost`: the call went without your token. The status is 401, or the text says that the rate limit is used up for an IP address, or a tool says that it has no token.
+- `credentials-lost`: the call went without your token. The status is 401, or the text says that the rate limit is used up for an IP address, or a tool says that it has no token. Or the status is 403 with the text "Resource not accessible by integration", and the same action succeeded earlier in your run: the right did not go away, the call went with another credential. A run on #318 beat its claim comment at 04:42, got this 403 on the next beat at 04:48, and asked a person (Q425, 15 Dec).
 - `rate-limited`: the status is 429. Or the status is 403 and the text holds the words "rate limit". Or the response names a time to wait before the next call.
 - `permission-denied`: the status is 403, and the text does not hold the words "rate limit". Or the remote refuses a push for a right or a rule of the branch, not because the branch moved.
 - `invalid-transition`: the status is 422. Or the write would move an item from a state that its stage label does not hold.
@@ -29,7 +29,7 @@ Take the first line that is true. The class of the failure is its key.
 Two 403 responses:
 
 - A 403 with the text "secondary rate limit" is `rate-limited`. It gets a wait and a retry.
-- A 403 with the text "Resource not accessible" is `permission-denied`. It gets no retry.
+- A 403 with the text "Resource not accessible" is `permission-denied`. It gets no retry. One exception: the same action succeeded earlier in your run. Then it is `credentials-lost`: export the token, then attempt once more with the action of the setup file, not a tool of your session.
 
 ## The retry budget
 
@@ -69,6 +69,7 @@ Each class has exactly one recovery line below, with the key `recover-` and the 
 
 - A pick run fails with a 403 and the text "You have exceeded a secondary rate limit". The class is `rate-limited`: the text holds "rate limit". The breaker of its scope opens.
 - A label swap fails with a 403 and the text "Resource not accessible by integration". The class is `permission-denied`. No retry. The run asks a person.
+- A beat of the claim comment fails with a 403 and the text "Resource not accessible by integration". The run edited the same comment 6 minutes before. The class is `credentials-lost`. The run exports the token and edits once more. Only when that edit fails too, the class is `permission-denied`.
 - A read of the dependencies exits with 0 and prints a page of HTML. The output has another form. The class is `unrecognized`. The read failed: it is no empty list.
 - A post of a `RED READY` marker gets a timeout after the request was sent. The class is `ambiguous-write`. The run reads the comments of the issue first. It finds the marker with its run id: the post succeeded, and the run posts no second marker.
 - A push is refused because the remote branch moved. The class is `stale`. The run fetches, reads the newest claim marker and the branch again, and decides the step again.
