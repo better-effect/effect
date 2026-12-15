@@ -12,17 +12,8 @@
 The slots:
 
 - The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
-- Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it. One exception: the self-wake of a worker, below.
+- Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it. One exception: a worker adds and deletes its own self-wake tasks (actions `self-wake` and `delete-task` below).
 
-Clear the session between items:
-
-- A worker clears its session between items, never inside one item. When a run ends an item (it wrote the trace note, and its slot holds no live claim), its last acts are:
-  1. Delete each of its own self-wake tasks whose run time is in the past, with `delete_scheduled_task`. Delete no other task.
-  2. `schedule_task` with the title `self-wake <agent id>`, `schedule: {type: "once", runAt: <now + 30 seconds>}`, `bindToCurrentThread: true`, `freshSession: true`, and the brief of the slot as the prompt.
-  3. End the turn.
-- The one-shot starts the next item in a cleared session. A run that continues a claim keeps its context.
-- A run in a fresh session does not end its turn before it writes a claim, a ready or verdict marker, or a released line.
-- A run without `schedule_task` writes `SELF-WAKE: no schedule_task tool` in its final message, and the next firing of its slot continues.
 - The brief of the sweep: the fetch line, then "Read AGENTS.md again from the disk. Run a sweep."
 - The brief of the polish slot: the fetch line, then "Read AGENTS.md again from the disk. Polish the process from the traces."
 - The brief of the heal slot: the fetch line, then "Read AGENTS.md again from the disk. Heal the process."
@@ -43,5 +34,8 @@ Clear the session between items:
 - `list-slots`: `list_scheduled_tasks`. Each task gives its bound thread; `t3_thread_read` with `runLimit: 3` gives the runs of that thread with their state and times.
 - `stop-run`: `t3_thread_interrupt` with the `runId` and `stop: true`.
 - `run-now`: `run_scheduled_task_now` with the id of the task.
+- `list-own-self-wakes`: `list_scheduled_tasks`, then keep the tasks titled `self-wake <agent id>` whose run time is in the past.
+- `delete-task`: `delete_scheduled_task` with the id of the task.
+- `self-wake`: `schedule_task` with the title `self-wake <agent id>`, `schedule: {type: "once", runAt: <now + 30 seconds, ISO time>}`, `bindToCurrentThread: true`, `freshSession: true`, and the prompt of the run that ends as the prompt.
 
 </actions>
