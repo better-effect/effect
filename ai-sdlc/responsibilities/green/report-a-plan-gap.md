@@ -13,7 +13,7 @@
 <do>
 
 - Post the <fact>tracker.markers:plan-gap</fact> marker: the files, and why the change needs them.
-- Keep the branch and the PR. Convert the PR to draft.
+- Keep the branch and the PR. Convert the PR to draft. When no PR is open, for example when RED stops before it opens the draft PR, open no PR: keep the branch when you pushed it, and name in the marker that no PR is open (#2776).
 - Move the issue back to plan. Release the claim.
 
 </do>
