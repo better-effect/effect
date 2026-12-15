@@ -54,5 +54,7 @@
 - `amend`: `git commit --amend` Forbidden.
 - `stage-all`: `git add -A` Forbidden.
 - `commit-without-hooks`: `git commit -n` Forbidden. So are `HUSKY=0` and `--no-verify`, except the one push of a system change.
+- `file-at-commit`: `git fetch origin <full sha>`, then `git cat-file -e <full sha>:<path>`. Run the fetch first, on its own. Exit 0: the file exists at that commit. The fetch fails: it is a failed read of its class, not a missing file. The fetch succeeds and the check fails: the file does not exist at that commit.
+- `text-at-commit`: `git fetch origin <full sha>`, then `git show <full sha>:<path> | grep -q -F -- "<text>"`. Run the fetch first, on its own. Exit 0: the file holds the text at that commit. The fetch fails: it is a failed read of its class. The fetch succeeds and the check fails: the file does not hold the text at that commit.
 
 </actions>

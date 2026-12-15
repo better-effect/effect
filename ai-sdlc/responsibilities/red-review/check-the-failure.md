@@ -6,6 +6,13 @@
 
 </when>
 
+<contract>
+
+- outputs: finding: each failure that no stub causes, each case that a wrong implementation passes, each measured value that differs, and each passing case that is no regression case.
+- judgment: model: whether a stub causes a failure, and whether a wrong implementation passes a case.
+
+</contract>
+
 <do>
 
 - Run the spec. This step is an explicit request to run the tests. A verdict on the failure needs the output of a run, not only a read of the code.

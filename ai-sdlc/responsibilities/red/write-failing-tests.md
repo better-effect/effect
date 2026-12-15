@@ -7,6 +7,17 @@
 
 </when>
 
+<contract>
+
+- inputs: the approved plan, and the red-files block of its <fact>tracker.markers:plan-ready</fact> marker: the issue.
+- changes:
+  - merge: main into the work branch.
+  - artifact: the test files and the stubs that the plan lists, on the work branch.
+- retry: read-back: the branch log before a second merge, and the files of your worktree before a second write.
+- judgment: model: one case for each behaviour of the acceptance criteria.
+
+</contract>
+
 <do>
 
 - Set up your worktree on the work branch of the issue.

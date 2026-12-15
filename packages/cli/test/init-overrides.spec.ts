@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { INIT_OVERRIDE_KEY, readInitOverrides } from '../src/init/overrides.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 import { runInit } from '../src/init/stage.ts';
 import type { InitResult } from '../src/init/stage.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
@@ -17,7 +18,7 @@ async function runWith(init: unknown, marker: string): Promise<InitResult> {
       [at(ROOT, marker)]: '{}',
     },
   });
-  return runInit(ROOT, world.ports);
+  return promiseOfOp(runInit(ROOT, world.ports));
 }
 
 describe('[init-overrides] a valid override', () => {

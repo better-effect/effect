@@ -27,6 +27,7 @@ Rules of the migrate-from-effect preset:
 - migrate-gen
 - migrate-imports
 - migrate-logging
+- migrate-option
 - migrate-pipe
 - migrate-promise-interop
 - migrate-resources
@@ -53,6 +54,7 @@ Rules of the migrate-from-effect preset:
 - no-foreign-fail
 - no-generator-ops
 - no-generic-error
+- no-hand-rolled-cache
 - no-handle-in-op-body
 - no-ignored-outcome
 - no-instanceof-failure
@@ -89,6 +91,7 @@ Rules of the migrate-from-effect preset:
 - no-unused-deps
 - no-use-in-stream-callback
 - no-wildcard-module-syntax
+- no-wire-deps
 - race-semantics
 - transient-flag
 - unwrap-at-edges

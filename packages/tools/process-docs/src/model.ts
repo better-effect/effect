@@ -12,18 +12,59 @@ export const README = 'README.md';
 export const MAX_LINES = 400;
 export const SECTION_ORDER: readonly string[] = Object.freeze([
   'when',
+  'contract',
   'do',
   'do-not',
   'then',
   'knowledge',
 ]);
 export const REQUIRED_SECTIONS: readonly string[] = Object.freeze(['when', 'do', 'then']);
+export const CONTRACT_FIELDS: readonly string[] = Object.freeze([
+  'inputs',
+  'changes',
+  'outputs',
+  'invariants',
+  'on-failure',
+  'retry',
+  'done-when',
+  'judgment',
+]);
+export const CHANGE_KINDS: readonly string[] = Object.freeze([
+  'artifact',
+  'commit',
+  'push',
+  'merge',
+  'pull-request',
+  'pr-body-line',
+  'marker',
+  'verdict',
+  'label',
+  'dependency',
+  'comment',
+  'issue',
+  'close',
+  'run-stop',
+]);
+export const OUTPUT_KINDS: readonly string[] = Object.freeze([
+  ...CHANGE_KINDS,
+  'finding',
+  'result',
+  'report',
+]);
+const FIRST_WORDS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['changes', [...CHANGE_KINDS, 'none']],
+  ['outputs', OUTPUT_KINDS],
+  ['retry', ['read-back', 'stable-key']],
+  ['judgment', ['model', 'person', 'none']],
+]);
 
 const linkPattern = (): RegExp => /`(ai-sdlc\/[^`\s]*\.md)`/gu;
 const SWITCH_LINE = Object.freeze(/^- (?:When|Otherwise)\b/u);
 const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
 const STEP_LINE = Object.freeze(/^\d+\. /u);
 const HEADING = Object.freeze(/^#{2,} /u);
+const FIELD_LINE = Object.freeze(/^- ([a-z-]+):(.*)$/u);
+const ITEM_LINE = Object.freeze(/^ {2}- (.*)$/u);
 const SETUP_WORD = Object.freeze(
   /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI|GitHub|Nx|pnpm|[Gg]it)\b|gpt-/u,
 );
@@ -108,6 +149,78 @@ export function taskProblems(file: string, text: string): readonly string[] {
   ];
 }
 
+interface Field {
+  readonly name: string;
+  readonly items: string[];
+  readonly inline: boolean;
+}
+
+const fieldOf = (name: string, raw: string): Field => {
+  const value = raw.trim();
+  return { name, items: value === '' ? [] : [value], inline: value !== '' };
+};
+
+function contractFields(file: string, body: string): { fields: Field[]; problems: string[] } {
+  const fields: Field[] = [];
+  const problems: string[] = [];
+  const lines = body.split('\n').map((each) => each.replace(/\r$/u, ''));
+  for (const line of lines.filter((each) => each.trim() !== '')) {
+    const field = FIELD_LINE.exec(line);
+    const item = ITEM_LINE.exec(line);
+    const last = fields.at(-1);
+    if (field !== null) {
+      fields.push(fieldOf(field[1] ?? '', field[2] ?? ''));
+    } else if (item === null || last === undefined) {
+      problems.push(`${file}: no contract field: ${line.trim()}`);
+    } else {
+      if (last.inline)
+        problems.push(`${file}: the contract field ${last.name} has a value and items`);
+      last.items.push(item[1] ?? '');
+    }
+  }
+  return { fields, problems: [...new Set(problems)] };
+}
+
+const firstWord = (item: string): string => item.split(/[\s:.,]/u)[0] ?? '';
+
+export function contractProblems(file: string, text: string): readonly string[] {
+  const body = section(text, 'contract');
+  if (body === undefined) return [];
+  const { fields, problems } = contractFields(file, body);
+  const names = fields.map((field) => field.name);
+  const changes = fields.find((field) => field.name === 'changes');
+  const changed = changes?.items.some((item) => firstWord(item) !== 'none') ?? false;
+  const second = text.indexOf('<contract>', text.indexOf('<contract>') + 1);
+  return [
+    ...problems,
+    ...(second === -1 ? [] : [`${file}: the contract section is there twice`]),
+    ...names
+      .filter((name) => !CONTRACT_FIELDS.includes(name))
+      .map((name) => `${file}: unknown contract field: ${name}`),
+    ...[...new Set(names.filter((name, index) => names.indexOf(name) !== index))].map(
+      (name) => `${file}: the contract field ${name} is there twice`,
+    ),
+    ...fields.flatMap((field) =>
+      field.items
+        .map(firstWord)
+        .filter((word) => {
+          const allowed = FIRST_WORDS.get(field.name);
+          return allowed !== undefined && !allowed.includes(word);
+        })
+        .map((word) => `${file}: unknown ${field.name} kind: ${word}`),
+    ),
+    ...fields
+      .filter((field) => field.items.length > 1 && field.items.map(firstWord).includes('none'))
+      .map((field) => `${file}: the contract field ${field.name} holds none with other items`),
+    ...fields
+      .filter((field) => field.items.length === 0)
+      .map((field) => `${file}: the contract field ${field.name} is empty`),
+    ...(changed && !names.includes('retry')
+      ? [`${file}: a file with a change gives no retry`]
+      : []),
+  ];
+}
+
 export function responsibilityProblems(file: string, text: string): readonly string[] {
   const found = SECTION_ORDER.filter((tag) => section(text, tag) !== undefined);
   const places = found.map((tag) => text.indexOf(`<${tag}>`));
@@ -122,6 +235,7 @@ export function responsibilityProblems(file: string, text: string): readonly str
       .split('\n')
       .filter((line) => HEADING.test(line))
       .map((line) => `${file}: heading in place of tags: ${line}`),
+    ...contractProblems(file, text),
   ];
 }
 

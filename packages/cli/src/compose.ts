@@ -1,6 +1,8 @@
 import { join, posix, relative, sep } from 'node:path';
 import { createProgram, parseJsonConfigFileContent, readConfigFile, sys } from 'typescript';
 import type { Program } from 'typescript';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { writeAtomic } from './atomic-write.ts';
 import { analyseEntry } from './compose/analysis.ts';
 import type { EntryAnalysis } from './compose/analysis.ts';
@@ -140,50 +142,52 @@ function unusable(analysis: EntryAnalysis): Unusable | undefined {
   return { fallback: { reason: 'cycle', detail } };
 }
 
-async function composeEntry(
+const composeEntry = (
   project: ProjectInfo,
   ports: Ports,
   program: Program,
   item: { readonly entry: string; readonly absolute: string },
   acc: ComposeAccumulator,
-): Promise<void> {
-  const { entry, absolute } = item;
-  const analysis = analyseEntry(program, absolute);
-  const kind = entryKind(analysis);
-  const blocked = unusable(analysis);
-  if (blocked !== undefined) {
-    if (blocked.fallback !== undefined) acc.fallbacks.push({ entry, ...blocked.fallback });
-    acc.entries.push({ entry, kind, factories: 0 });
-    return;
-  }
-  acc.entries.push({ entry, kind, factories: analysis.graph.factories.length });
-  if (isComposed(analysis)) return;
-  const outcome = rewriteEntry(project, entry, analysis, kind === 'lambda');
-  if (outcome.kind === 'unchanged') {
-    if (outcome.reason !== undefined) {
-      acc.fallbacks.push({ entry, reason: 'unrecognised', detail: outcome.reason });
+) =>
+  op('composeEntry')(async (ctx): Promise<void> => {
+    const { entry, absolute } = item;
+    const analysis = analyseEntry(program, absolute);
+    const kind = entryKind(analysis);
+    const blocked = unusable(analysis);
+    if (blocked !== undefined) {
+      if (blocked.fallback !== undefined) acc.fallbacks.push({ entry, ...blocked.fallback });
+      acc.entries.push({ entry, kind, factories: 0 });
+      return;
     }
-    return;
-  }
-  if (kind === 'lambda' && !outcome.text.includes('lambdaHandler(')) {
-    acc.fallbacks.push({ entry, reason: 'unrecognised', detail: LAMBDA_NOT_REWIRED });
-  }
-  await writeAtomic(ports, absolute, outcome.text);
-  acc.changedFiles.push(toRelative(project.cwd, absolute));
-}
+    acc.entries.push({ entry, kind, factories: analysis.graph.factories.length });
+    if (isComposed(analysis)) return;
+    const outcome = rewriteEntry(project, entry, analysis, kind === 'lambda');
+    if (outcome.kind === 'unchanged') {
+      if (outcome.reason !== undefined) {
+        acc.fallbacks.push({ entry, reason: 'unrecognised', detail: outcome.reason });
+      }
+      return;
+    }
+    if (kind === 'lambda' && !outcome.text.includes('lambdaHandler(')) {
+      acc.fallbacks.push({ entry, reason: 'unrecognised', detail: LAMBDA_NOT_REWIRED });
+    }
+    await ctx.use(writeAtomic(ports, absolute, outcome.text));
+    acc.changedFiles.push(toRelative(project.cwd, absolute));
+  });
 
-export async function compose(project: ProjectInfo, ports: Ports): Promise<ComposeResult> {
-  const found = findEntries(project).map((entry) => ({
-    entry: entry.file,
-    absolute: join(project.cwd, entry.file),
-  }));
-  const present: typeof found = [];
-  for (const item of found) if (await ports.fs.exists(item.absolute)) present.push(item);
-  const program = projectProgram(
-    project,
-    present.map((item) => item.absolute),
-  );
-  const acc: ComposeAccumulator = { changedFiles: [], entries: [], fallbacks: [] };
-  for (const item of present) await composeEntry(project, ports, program, item, acc);
-  return acc;
-}
+export const compose = (project: ProjectInfo, ports: Ports): Op<ComposeResult> =>
+  op('compose')(async (ctx): Promise<ComposeResult> => {
+    const found = findEntries(project).map((entry) => ({
+      entry: entry.file,
+      absolute: join(project.cwd, entry.file),
+    }));
+    const present: typeof found = [];
+    for (const item of found) if (await ports.fs.exists(item.absolute)) present.push(item);
+    const program = projectProgram(
+      project,
+      present.map((item) => item.absolute),
+    );
+    const acc: ComposeAccumulator = { changedFiles: [], entries: [], fallbacks: [] };
+    for (const item of present) await ctx.use(composeEntry(project, ports, program, item, acc));
+    return acc;
+  });

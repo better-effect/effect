@@ -13,7 +13,7 @@
 9. `ai-sdlc/responsibilities/open-pr/update-a-branch-that-is-behind.md`
 10. `ai-sdlc/responsibilities/any-stage/return-a-broken-pr-before-code-review.md`
 11. `ai-sdlc/responsibilities/sessions/report-a-hanging-session.md`
-12. `ai-sdlc/responsibilities/sessions/restart-a-stuck-slot.md`
+12. `ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md`
 13. `ai-sdlc/responsibilities/backlog/give-an-issue-a-priority.md`
 14. `ai-sdlc/responsibilities/backlog/take-an-issue-into-planning.md`
 15. `ai-sdlc/responsibilities/any-stage/close-a-finished-epic.md`

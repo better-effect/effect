@@ -83,7 +83,7 @@ The route lines that move no stage:
 - The default postconditions of each row:
   - The event of the row is on the item once, after the claim marker of the run.
   - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
-  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A row of the sweep or of the question desk holds no claim and releases nothing.
+  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
   - Each line of the After field of the row holds.
 - A row is complete when each postcondition holds.
 - A row is pending when its event is on the item and another postcondition does not hold. A pending row is no new state. The label still names the source.
@@ -97,6 +97,7 @@ The route lines that move no stage:
 - After a lost response, read the authority of the postcondition that the write sets, before a second attempt. When the read shows the write, the write is done: go on to the next write of the row. When it does not, verify your ownership and attempt again within the budget.
 - When the read shows a fact that changes a guard of the row, for example a new head, do not attempt again. Start the route of the state again at its first line.
 - The recovery of the queue is in the row `merge-queue`.
+- A missed move of each stage is repaired one way, and a second pass writes nothing: `ai-sdlc/common-knowledge/states/reconciliation-of-a-missed-move.md`.
 
 ## Known differences with the stage record
 
@@ -136,14 +137,14 @@ In these moves the route moves the label, but no stage marker records the move. 
 - `agreed-pick`: decide to approval.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count.
+  - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The class of the decision is reversible.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
   - After: on each item that waited for it, the "decided by" line replaces the dependency. The decision issue stays open.
 - `picks-differ`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
-  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide. A void pick or an unreachable quorum never gives this row.
+  - Guards: after its own post, two counted picks name two options, and its own pick is the newer. Or the question is on the list of what models never decide, also when two counted picks agree on a class that is not reversible. A void pick or an unreachable quorum never gives this row.
   - Event: <fact>tracker.markers:models-disagree</fact>.
   - To: decide.
   - After: the issue holds <fact>tracker.labels:waiting-on-a-person</fact>. The items that wait for it keep their dependency.
@@ -328,7 +329,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Inputs: the newest <fact>tracker.markers:tests-ready</fact> marker and its `sha=`.
   - Guards: no open dependency. The eligibility policy lets the reviewer review the tests, on a fresh read before the verdict. No critical finding.
   - Evidence, for the repair source only: the tests-ready marker that the verdict names is the newest stage marker before the verdict.
-  - Event: <fact>tracker.markers:verdict-approved</fact> on the PR, with `stage=red-review` and the `sha=` of the newest tests-ready marker. A later merge of main is not that sha.
+  - Event: <fact>tracker.markers:verdict-approved</fact> on the PR, with `stage=red-review` and the `sha=` of the newest tests-ready marker. A later merge of main is not that sha. When the review finds this verdict already there, the event is none: the row writes only the missing postconditions.
   - To: green.
   - After: the frozen-tests line names that sha. The findings that are not critical are in one follow-up issue.
 - `tests-changes`: red review to red.

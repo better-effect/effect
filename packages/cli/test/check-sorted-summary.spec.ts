@@ -22,6 +22,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const MISSING_RULE = 'be/catalogue-missing';
 
@@ -129,13 +130,13 @@ describe('check sorted output and summary', () => {
     '[CS-01] the text output orders errors by file and prints warnings after them',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.file)).toStrictEqual([
         'src/late.ts',
         'package.json',
       ]);
       expect(result.warnings.map((warning) => warning.rule)).toStrictEqual(['CK-03']);
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines[0]).toMatch(/^package\.json: CK-02: /);
       expect(outcome.lines[1]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
       expect(outcome.lines[2]).toMatch(/^warning: pnpm-lock\.yaml: CK-03: /);
@@ -166,8 +167,8 @@ describe('check sorted output and summary', () => {
     '[CS-03] the output ends with the progress line and a summary without a next step',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `1 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 0 autofixable.',
@@ -180,11 +181,11 @@ describe('check sorted output and summary', () => {
     '[CS-03] the summary names the fix command when a finding is autofixable and no file uses Effect',
     async () => {
       const dir = await makeProject({ 'src/tag.ts': TAG_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-underscore-tag',
       ]);
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `0 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
@@ -197,7 +198,7 @@ describe('check sorted output and summary', () => {
     '[CS-04] a clean project prints the progress line and an empty summary',
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const outcome = await runCheckCommand([], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome).toStrictEqual({
         exitCode: 0,
         lines: [
@@ -228,7 +229,9 @@ describe('check sorted output and summary', () => {
     '[CS-06] the json output is sorted like the text output',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+      );
       expect(parseFindings(outcome.lines[0]).map((found) => found.file)).toStrictEqual([
         'package.json',
         'src/late.ts',
@@ -241,15 +244,17 @@ describe('check sorted output and summary', () => {
     '[CS-06b] [regression] the json output holds the findings of the check',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-      const outcome = await runCheckCommand(['--format=json'], await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
+      );
       expect(outcome.lines).toHaveLength(1);
       expect(asSet(parseFindings(outcome.lines[0]))).toStrictEqual(asSet(result.findings));
     },
     PIPELINE_TEST_TIMEOUT_MS,
   );
 
-  it('[CS-07] each rule without a catalogue row gives one finding that says to add the row', () => {
+  it('[CS-07] [regression] each rule without a catalogue row gives one finding that says to add the row', () => {
     const missing = catalogueMissingFindings(
       [
         finding('@better-effect/made-up'),
@@ -264,9 +269,9 @@ describe('check sorted output and summary', () => {
       `${MISSING_RULE} @better-effect/made-up-too`,
     ]);
     for (const found of missing) {
-      expect(found.message).toContain(found.file);
-      expect(found.message).toMatch(/add a row/i);
-      expect(found.message).toMatch(/catalogue/i);
+      expect(found.message).toBe(
+        `Rule ${found.file} has no row in the catalogue of @better-effect/lint, so it has no agreed message. Add a row for it to the catalogue.`,
+      );
     }
   });
 
@@ -294,12 +299,8 @@ describe('check sorted output and summary', () => {
     '[CS-10] a check whose catalogue lacks the rule of a finding fails with one more error',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await checkWithLookup(
-        await projectInfo(dir),
-        NO_FLAGS,
-        realPorts,
-        undefined,
-        NO_ROWS,
+      const result = await promiseOfOp(
+        checkWithLookup(await projectInfo(dir), NO_FLAGS, realPorts, undefined, NO_ROWS),
       );
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-effect-import',
@@ -324,8 +325,10 @@ describe('check sorted output and summary', () => {
     '[CS-11a] [regression] the agent output keeps its batch and last line',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
-      const outcome = await runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await promiseOfOp(
+        runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts),
+      );
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding).toSorted(),
         'This batch holds the last 2 findings; fix them, commit, then run `better-effect check --format=agent` again to confirm that none remain.',
@@ -338,7 +341,7 @@ describe('check sorted output and summary', () => {
     '[CS-11b] [regression] a run whose rules are all in the catalogue reports no missing row',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await check(await projectInfo(dir), NO_FLAGS, realPorts);
+      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-effect-import',
       ]);

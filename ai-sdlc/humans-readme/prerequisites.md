@@ -29,7 +29,7 @@ Repository settings: only squash merging is allowed, auto-merge is allowed, head
    git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `713030e`, 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
+   This pin (Effect `713030e`, 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
    A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. The pin is Effect 4.2.0, commit `713030e` (`main` of 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 

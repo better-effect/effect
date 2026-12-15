@@ -1,0 +1,268 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import {
+  AUTHOR_STATES,
+  candidates,
+  claimRef,
+  DECISION_LABEL,
+  DEFAULT_LIMIT,
+  LATE_ROUND,
+  OWN_HINT,
+  STALE_HINT,
+  vendorOf,
+} from './model.ts';
+import type { Board, Candidate, Comment, Details, Pick, Worker } from './model.ts';
+
+const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
+const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^(PLAN READY|RED READY|GREEN READY|MERGE WITHDRAWN|CLAIM|RELEASED)\b/u,
+);
+const VERDICT_PREFIX = 'VERDICT:';
+const VERDICT_STATES: readonly string[] = Object.freeze([
+  'plan-review',
+  'red-review',
+  'code-review',
+]);
+
+interface Marker {
+  readonly word: string;
+  readonly createdAt: string;
+  readonly fields: ReadonlyMap<string, string>;
+  readonly round: number | undefined;
+}
+
+interface Read {
+  readonly markers: readonly Marker[];
+  readonly claim: string;
+}
+
+const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ['plan-review', ['PLAN READY', 'planner']],
+  ['red-review', ['RED READY', 'worker']],
+  ['code-review', ['GREEN READY', 'worker']],
+  ['merge', ['GREEN READY', 'worker']],
+]);
+
+function markerOf(comment: Comment): Marker {
+  const firstLine = comment.body.split('\n', 1)[0] ?? '';
+  const word = firstLine.startsWith(VERDICT_PREFIX)
+    ? 'VERDICT'
+    : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
+  const fields = new Map<string, string>();
+  for (const found of firstLine.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
+    fields.set(found[1] ?? '', found[2] ?? '');
+  }
+  const round = ROUND_PATTERN.exec(comment.body)?.[1];
+  return {
+    word,
+    createdAt: comment.createdAt,
+    fields,
+    round: round === undefined ? undefined : Number(round),
+  };
+}
+
+function newest(markers: readonly Marker[], word: string, state?: string): Marker | undefined {
+  let last: Marker | undefined;
+  for (const marker of markers) {
+    if (marker.word !== word) continue;
+    if (state !== undefined && marker.fields.get('stage') !== state) continue;
+    if (last === undefined || marker.createdAt >= last.createdAt) last = marker;
+  }
+  return last;
+}
+
+function sameWorker(id: string | undefined, worker: Worker): boolean {
+  return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
+}
+
+function claimState(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  board: Board,
+  worker: Worker,
+): string {
+  const ref = claimRef(candidate.state, candidate.issue.number);
+  const hasRef = board.claimRefs.has(ref);
+  const claim = newest(markers, 'CLAIM', candidate.state);
+  const released = newest(markers, 'RELEASED', candidate.state);
+  const lease = Date.parse(claim?.fields.get('lease-until') ?? '');
+  const live =
+    claim !== undefined &&
+    (released === undefined || claim.createdAt > released.createdAt) &&
+    lease > board.now;
+  if (!live) return hasRef ? 'stale' : 'free';
+  return sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
+}
+
+function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
+  const round = Math.max(0, ...markers.map((marker) => marker.round ?? 0)) + 1;
+  return (
+    round >= LATE_ROUND &&
+    markers.some(
+      (marker) =>
+        marker.word === 'CLAIM' &&
+        marker.fields.get('stage') === candidate.state &&
+        sameWorker(marker.fields.get('worker'), worker),
+    )
+  );
+}
+
+function claimIsNewest(candidate: Candidate, markers: readonly Marker[]): boolean {
+  const claim = newest(markers, 'CLAIM', candidate.state);
+  const released = newest(markers, 'RELEASED', candidate.state);
+  return claim !== undefined && (released === undefined || claim.createdAt > released.createdAt);
+}
+
+function reviewRefused(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
+  const author = AUTHOR_MARKERS.get(candidate.state);
+  if (author === undefined) return false;
+  const ready = newest(markers, author[0]);
+  const model = ready?.fields.get('model');
+  return (
+    sameWorker(ready?.fields.get(author[1]), worker) ||
+    (model !== undefined && vendorOf(model) === worker.vendor) ||
+    reviewedBefore(candidate, markers, worker)
+  );
+}
+
+function reviewDone(candidate: Candidate, markers: readonly Marker[]): boolean {
+  if (!VERDICT_STATES.includes(candidate.state)) return false;
+  const author = AUTHOR_MARKERS.get(candidate.state);
+  const ready = author === undefined ? undefined : newest(markers, author[0]);
+  const verdict = newest(markers, 'VERDICT');
+  if (ready === undefined || verdict === undefined || verdict.createdAt <= ready.createdAt) {
+    return false;
+  }
+  const withdrawn = newest(markers, 'MERGE WITHDRAWN');
+  return withdrawn === undefined || withdrawn.createdAt <= verdict.createdAt;
+}
+
+function testsRefused(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
+  return (
+    candidate.state === 'green' &&
+    sameWorker(newest(markers, 'RED READY')?.fields.get('worker'), worker)
+  );
+}
+
+function conflictFirst(listed: readonly Candidate[], details: Details): Op<readonly Candidate[]> {
+  return op('conflict-first')(async (ctx) => {
+    const conflicted = details.conflicted;
+    if (conflicted === undefined) return listed;
+    const first: Candidate[] = [];
+    for (const candidate of listed) {
+      if (candidate.pull === undefined || candidate.pull.draft) continue;
+      if (await ctx.use(conflicted(candidate.pull))) first.push(candidate);
+    }
+    const firstSet = new Set(first);
+    return [...first, ...listed.filter((candidate) => !firstSet.has(candidate))];
+  });
+}
+
+function blockedFor(candidate: Candidate, details: Details): Op<boolean> {
+  return op('blocked-for')(async (ctx) => {
+    if (candidate.issue.blockedBy === 0) return false;
+    if (!AUTHOR_STATES.includes(candidate.state)) return true;
+    const found = await ctx.use(details.blockers(candidate.issue.number));
+    return (
+      found.length === 0 ||
+      found.some((blocker) => blocker.open && !blocker.labels.includes(DECISION_LABEL))
+    );
+  });
+}
+
+function pullReady(candidate: Candidate, details: Details): Op<boolean> {
+  return op('pull-ready')(async (ctx) => {
+    if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
+    const pull = candidate.pull;
+    return pull !== undefined && !pull.draft && (await ctx.use(details.checksDone(pull.headSha)));
+  });
+}
+
+function markersAndClaim(
+  candidate: Candidate,
+  board: Board,
+  worker: Worker,
+  details: Details,
+): Op<Read> {
+  return op('markers-and-claim')(async (ctx) => {
+    const read = async (fresh: boolean): Promise<readonly Marker[]> =>
+      (await ctx.use(details.comments(candidate.issue.number, candidate.pull?.number, fresh)))
+        .map(markerOf)
+        .filter((marker) => marker.word !== '');
+    const cached = await read(false);
+    const claim = claimState(candidate, cached, board, worker);
+    if (claim !== 'stale' || !claimIsNewest(candidate, cached)) return { markers: cached, claim };
+    const markers = await read(true);
+    return { markers, claim: claimState(candidate, markers, board, worker) };
+  });
+}
+
+function pickFrom(candidate: Candidate, hint: string): Pick {
+  return {
+    number: candidate.issue.number,
+    state: candidate.state,
+    priority: candidate.priority,
+    pull: candidate.pull?.number,
+    title: candidate.issue.title,
+    hint,
+  };
+}
+
+function pickOf(
+  candidate: Candidate,
+  board: Board,
+  worker: Worker,
+  details: Details,
+): Op<Pick | undefined> {
+  return op('pick-of')(async (ctx) => {
+    if (await ctx.use(blockedFor(candidate, details))) return undefined;
+    const { markers, claim } = await ctx.use(markersAndClaim(candidate, board, worker, details));
+    if (claim === 'live') return undefined;
+    if (claim === 'mine') return pickFrom(candidate, OWN_HINT);
+    if (
+      reviewRefused(candidate, markers, worker) ||
+      testsRefused(candidate, markers, worker) ||
+      reviewDone(candidate, markers)
+    ) {
+      return undefined;
+    }
+    if (!(await ctx.use(pullReady(candidate, details)))) return undefined;
+    return pickFrom(candidate, claim === 'stale' ? STALE_HINT : '');
+  });
+}
+
+export function choose(
+  board: Board,
+  worker: Worker,
+  details: Details,
+  limit: number = DEFAULT_LIMIT,
+): Op<readonly Pick[]> {
+  return op('choose')(async (ctx) => {
+    const listed = await ctx.use(conflictFirst(candidates(board, worker), details));
+    const found = new Map<number, Pick | undefined>();
+    const pickFor = async (candidate: Candidate): Promise<Pick | undefined> => {
+      if (!found.has(candidate.issue.number)) {
+        found.set(candidate.issue.number, await ctx.use(pickOf(candidate, board, worker, details)));
+      }
+      return found.get(candidate.issue.number);
+    };
+    const claimed = listed.filter((candidate) =>
+      board.claimRefs.has(claimRef(candidate.state, candidate.issue.number)),
+    );
+    const own: (Pick | undefined)[] = [];
+    for (const candidate of claimed) own.push(await pickFor(candidate));
+    const picks: Pick[] = own
+      .filter((pick) => pick?.hint === OWN_HINT)
+      .filter((pick) => pick !== undefined);
+    const taken = new Set(picks.map((pick) => pick.number));
+    for (const candidate of listed) {
+      if (picks.length >= limit) break;
+      if (taken.has(candidate.issue.number)) continue;
+      const pick = await pickFor(candidate);
+      if (pick !== undefined) picks.push(pick);
+    }
+    const mine = picks.filter((pick) => pick.hint === OWN_HINT);
+    const others = picks.filter((pick) => pick.hint !== OWN_HINT);
+    return [...mine, ...others].slice(0, limit);
+  });
+}

@@ -9,7 +9,7 @@
 <do>
 
 - Post the <fact>tracker.markers:rejected-by-a-person</fact> marker on the decision issue, with the reason and the decision of the person.
-- File a new issue for the change that the rejection needs.
+- File a new issue for the change that the rejection needs. Name each merged PR that used the decision, the compensating change and the check that proves it.
 - Move each open item that used the decision back to plan. Name the new issue on it.
 - Close the decision issue as rejected. Keep the picks in it.
 
@@ -19,6 +19,7 @@
 
 - Do not delete the rejected pick.
 - Do not undo merged work yourself. The new issue carries that work.
+- Do not edit or delete a marker of the decision issue. The record stays whole.
 
 </do-not>
 

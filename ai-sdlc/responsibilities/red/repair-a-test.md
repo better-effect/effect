@@ -6,6 +6,16 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - commit: the failing case, then the fix of the test, on the work branch.
+  - pr-body-line: one line for each gate in the gate results.
+- retry: read-back: the branch log before a second commit, and the PR body before a second line.
+- judgment: model: whether the new case shows the bug of the plan.
+
+</contract>
+
 <do>
 
 - First commit: add the failing case that shows the bug. Prove that it fails.

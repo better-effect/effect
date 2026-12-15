@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -91,7 +92,9 @@ async function projectWith(files: Readonly<Record<string, string>>): Promise<str
 }
 
 async function codemodOf(dir: string, files: readonly string[]): Promise<CodemodResult> {
-  const result = await runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts);
+  const result = await promiseOfOp(
+    runCodemod({ cwd: dir, files, plugin: await loadRealPlugin() }, realPorts),
+  );
   expect(result.errors).toStrictEqual([]);
   return result;
 }
@@ -183,9 +186,9 @@ async function reportOf(
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: async (opts, p) => runCodemod({ ...opts, plugin }, p) },
+    stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await upgrade(options, ports);
+  await promiseOfOp(upgrade(options, ports));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   return {

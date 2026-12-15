@@ -11,6 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './project.ts';
+import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
 
 export { cleanupProjects };
 
@@ -75,10 +76,8 @@ export async function rewrite(
   file: string,
   extra: readonly string[] = [],
 ): Promise<Rewritten> {
-  const outcome = await runCheckCommand(
-    ['--fix', '--yes', ...extra],
-    await projectInfo(dir),
-    realPorts,
+  const outcome = await promiseOfOp(
+    runCheckCommand(['--fix', '--yes', ...extra], await projectInfo(dir), realPorts),
   );
   return { text: await readFileText(dir, file), lines: outcome.lines, exitCode: outcome.exitCode };
 }

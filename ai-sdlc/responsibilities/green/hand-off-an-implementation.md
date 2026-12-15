@@ -10,6 +10,7 @@
 
 <do>
 
+- Read the PR. When it is a draft, mark it ready with <action>tracker:mark-pr-ready</action> first. A draft cannot enter the merge queue, and the pick tool does not move a draft first.
 - Post the <fact>tracker.markers:implementation-ready</fact> marker.
 - Release the claim before the label swap, with the reason `handoff`. Remove the worktree. A reviewer can claim a few seconds after the swap. A released marker after its claim reads as the end of its claim.
 - Move the issue to code review (<fact>tracker.labels:swap</fact>).

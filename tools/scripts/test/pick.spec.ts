@@ -1,30 +1,42 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { ok, op, run as runOp } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import {
   choose,
   CODE_QUEUE_LIMIT,
+  EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
+  lineOf,
   NO_TOKEN,
   NOTHING,
   OWN_HINT,
   parseOptions,
+  pick,
   PLAN_REVIEW_LIMIT,
-  run,
   tokenOf,
   USAGE,
   vendorOf,
 } from '../../../packages/tools/pick/src/index.ts';
+import { isConflicted } from '../../../packages/tools/pick/src/model.ts';
+import { trackerDetails } from '../../../packages/tools/pick/src/tracker.ts';
+import { BOARD_MAX_AGE } from '../../../packages/tools/pick/src/cache.ts';
+import { PickError } from '../../../packages/tools/pick/src/airlocks/gh.ts';
 import type {
   Blocker,
   Board,
+  Cache,
   Comment,
   Details,
+  GhFailure,
   Issue,
+  Outcome,
+  Pick,
   PullRequest,
   Sources,
   Worker,
 } from '../../../packages/tools/pick/src/index.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const NOW = Date.parse('2026-12-12T20:00:00Z');
 const FUTURE = '2026-12-12T20:30:00Z';
@@ -73,15 +85,38 @@ function board(
   return { issues, pulls, claimRefs: new Set(refs), now: NOW };
 }
 
+function resolved<A>(value: A): Op<A> {
+  return op('resolved')(async () => Promise.resolve(value));
+}
+
+function failing(message: string): Op<never, GhFailure> {
+  return op<{ errors: GhFailure }>('failing')(async (ctx) =>
+    Promise.resolve(ctx.fail(new PickError({ message }))),
+  );
+}
+
+async function chosen(
+  found: Board,
+  worker: Worker,
+  from: Details,
+  limit?: number,
+): Promise<readonly Pick[]> {
+  return valueOf(await runOp(choose(found, worker, from, limit)));
+}
+
+async function outcomeOf(args: readonly string[], sources?: Sources): Promise<Outcome> {
+  return valueOf(await runOp(pick(args, sources)));
+}
+
 function details(
   comments: ReadonlyMap<number, readonly Comment[]> = new Map(),
   running: readonly string[] = [],
   blockers: ReadonlyMap<number, readonly Blocker[]> = new Map(),
 ): Details {
   return {
-    comments: (number) => comments.get(number) ?? [],
-    checksDone: (sha) => !running.includes(sha),
-    blockers: (number) => blockers.get(number) ?? [],
+    comments: (number) => resolved(comments.get(number) ?? []),
+    checksDone: (sha) => resolved(!running.includes(sha)),
+    blockers: (number) => resolved(blockers.get(number) ?? []),
   };
 }
 
@@ -93,19 +128,19 @@ const numbers = (picked: readonly { number: number }[]): readonly number[] =>
   picked.map((item) => item.number);
 
 describe('pick', () => {
-  it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', () => {
+  it('[PK-01] lists an issue with an open PR first, then by priority, then the oldest', async () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P2'], '2026-11-01'),
       issue(2, ['stage:plan', 'priority:P0'], '2026-12-05'),
       issue(3, ['stage:red', 'priority:P3']),
       issue(4, ['stage:plan', 'priority:P0'], '2026-12-01'),
     ];
-    expect(numbers(choose(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
+    expect(numbers(await chosen(board(issues, [pull(30, 3)]), LUNA, details()))).toStrictEqual([
       3, 4, 2, 1,
     ]);
   });
 
-  it('[PK-02] skips an issue that waits on a person, is a polish, tracking or epic issue, or is in a state the worker does not take', () => {
+  it('[PK-02] skips an issue that waits on a person, is a polish, tracking or epic issue, or is in a state the worker does not take', async () => {
     const issues = [
       issue(1, ['stage:plan', 'wait:owner']),
       issue(2, ['stage:green']),
@@ -114,10 +149,10 @@ describe('pick', () => {
       issue(5, ['stage:plan', 'epic']),
     ];
     const planner: Worker = { ...LUNA, states: ['plan'] };
-    expect(numbers(choose(board(issues), planner, details()))).toStrictEqual([3]);
+    expect(numbers(await chosen(board(issues), planner, details()))).toStrictEqual([3]);
   });
 
-  it('[PK-03] skips an issue that GitHub shows as blocked, except an author state whose open blockers are all decisions', () => {
+  it('[PK-03] skips an issue that GitHub shows as blocked, except an author state whose open blockers are all decisions', async () => {
     const issues = [
       issue(1, ['stage:plan'], '2026-12-01', 1),
       issue(2, ['stage:plan'], '2026-12-02', 1),
@@ -134,12 +169,12 @@ describe('pick', () => {
       ],
       [3, [{ number: 8, open: true, labels: ['kind:decision'] }]],
     ]);
-    expect(numbers(choose(board(issues), LUNA, details(new Map(), [], blockers)))).toStrictEqual([
-      2,
-    ]);
+    expect(
+      numbers(await chosen(board(issues), LUNA, details(new Map(), [], blockers))),
+    ).toStrictEqual([2]);
   });
 
-  it('[PK-04] skips a live claim and offers a released or expired claim with a hint', () => {
+  it('[PK-04] skips a live claim and offers a released or expired claim with a hint', async () => {
     const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
     const comments = new Map([
       [
@@ -175,12 +210,12 @@ describe('pick', () => {
       ],
     ]);
     const refs = ['claim/plan-1', 'claim/plan-2', 'claim/plan-3'];
-    const picked = choose(board(issues, [], refs), LUNA, details(comments));
+    const picked = await chosen(board(issues, [], refs), LUNA, details(comments));
     expect(numbers(picked)).toStrictEqual([2, 3]);
     expect(picked.every((item) => item.hint.includes('delete it'))).toBe(true);
   });
 
-  it('[PK-05] skips a review of work by the same worker or by a model of the same vendor', () => {
+  it('[PK-05] skips a review of work by the same worker or by a model of the same vendor', async () => {
     const issues = [
       issue(1, ['stage:plan-review']),
       issue(2, ['stage:plan-review']),
@@ -191,10 +226,10 @@ describe('pick', () => {
       [2, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=vl-luna-2 model=gpt-6-luna')]],
       [3, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-5 model=grok-4.6')]],
     ]);
-    expect(numbers(choose(board(issues), LUNA, details(comments)))).toStrictEqual([3]);
+    expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([3]);
   });
 
-  it('[PK-06] skips the implementation of an issue whose tests the worker wrote', () => {
+  it('[PK-06] skips the implementation of an issue whose tests the worker wrote', async () => {
     const issues = [issue(1, ['stage:green']), issue(2, ['stage:green'])];
     const comments = new Map([
       [
@@ -216,10 +251,10 @@ describe('pick', () => {
         ],
       ],
     ]);
-    expect(numbers(choose(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
+    expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
   });
 
-  it('[PK-07] skips a code review whose PR is a draft, has running checks or is missing', () => {
+  it('[PK-07] skips a code review whose PR is a draft, has running checks or is missing', async () => {
     const issues = [
       issue(1, ['stage:code-review']),
       issue(2, ['stage:code-review']),
@@ -228,29 +263,29 @@ describe('pick', () => {
     ];
     const pulls = [pull(10, 1, true), pull(20, 2), pull(30, 3)];
     expect(
-      numbers(choose(board(issues, pulls), LUNA, details(new Map(), ['sha-20']))),
+      numbers(await chosen(board(issues, pulls), LUNA, details(new Map(), ['sha-20']))),
     ).toStrictEqual([3]);
   });
 
-  it('[PK-08] prints at most the limit, says when nothing is free, and shows usage for bad arguments', () => {
+  it('[PK-08] prints at most the limit, says when nothing is free, and shows usage for bad arguments', async () => {
     const issues = [1, 2, 3, 4, 5, 6, 7].map((number) => issue(number, ['stage:plan']));
     const sources = (listed: readonly Issue[]): Sources => ({
-      board: () => ok(board(listed)),
+      board: () => resolved(board(listed)),
       details: () => details(),
     });
     const args = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
-    const full = run(args, sources(issues));
+    const full = await outcomeOf(args, sources(issues));
     expect(full.code).toBe(EXIT_PASS);
     expect(full.lines).toHaveLength(5);
     expect(full.lines[0]).toBe('#1 plan priority:P2 no-pr issue 1');
-    expect(run(args, sources([])).lines).toStrictEqual([NOTHING]);
-    expect(run(['--worker', 'worker-1'], sources(issues))).toStrictEqual({
+    expect((await outcomeOf(args, sources([]))).lines).toStrictEqual([NOTHING]);
+    expect(await outcomeOf(['--worker', 'worker-1'], sources(issues))).toStrictEqual({
       code: EXIT_USAGE,
       lines: [USAGE],
     });
     expect(vendorOf('claude-opus-5-5')).toBe('Anthropic');
   });
-  it('[PK-09] reads dependencies from GitHub, not from the issue text, and lists an issue that blocks more first', () => {
+  it('[PK-09] reads dependencies from GitHub, not from the issue text, and lists an issue that blocks more first', async () => {
     const issues = [
       {
         ...issue(1, ['stage:plan'], '2026-12-01'),
@@ -259,12 +294,12 @@ describe('pick', () => {
       issue(2, ['stage:plan'], '2026-12-05', 0, 3),
       issue(3, ['stage:plan'], '2026-12-02', 2),
     ];
-    expect(numbers(choose(board(issues), { ...LUNA, states: ['plan'] }, details()))).toStrictEqual([
-      2, 1,
-    ]);
+    expect(
+      numbers(await chosen(board(issues), { ...LUNA, states: ['plan'] }, details())),
+    ).toStrictEqual([2, 1]);
   });
 
-  it('[PK-10] lists the live claim of the worker first, with a hint to continue it', () => {
+  it('[PK-10] lists the live claim of the worker first, with a hint to continue it', async () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P0']),
       issue(2, ['stage:plan', 'priority:P3']),
@@ -280,19 +315,21 @@ describe('pick', () => {
         ],
       ],
     ]);
-    const picked = choose(board(issues, [], ['claim/plan-2']), LUNA, details(comments));
+    const picked = await chosen(board(issues, [], ['claim/plan-2']), LUNA, details(comments));
     expect(numbers(picked)).toStrictEqual([2, 1]);
     expect(picked[0]?.hint).toBe(OWN_HINT);
   });
-  it('[PK-11] puts a P0 PR before a hotfix issue without a PR, and a hotfix issue before a P0 issue', () => {
+  it('[PK-11] puts a P0 PR before a hotfix issue without a PR, and a hotfix issue before a P0 issue', async () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P0'], '2026-11-01'),
       issue(2, ['stage:red', 'priority:P0'], '2026-12-01'),
       issue(3, ['stage:plan', 'priority:hotfix'], '2026-12-10'),
     ];
-    expect(numbers(choose(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([2, 3, 1]);
+    expect(numbers(await chosen(board(issues, [pull(20, 2)]), LUNA, details()))).toStrictEqual([
+      2, 3, 1,
+    ]);
   });
-  it('[PK-25] lists the stage that is closest to done first inside one priority, with and without a PR', () => {
+  it('[PK-25] lists the stage that is closest to done first inside one priority, with and without a PR', async () => {
     const issues = [
       issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
       issue(2, ['stage:plan-review', 'priority:P1'], '2026-11-02'),
@@ -307,11 +344,11 @@ describe('pick', () => {
       [6, [said(PAST, 'VERDICT: APPROVED\nROUND: 1\nstage=code-review reviewer=worker-9')]],
     ]);
     expect(
-      numbers(choose(board(issues, pulls), LUNA, details(comments), EVERY_LINE)),
+      numbers(await chosen(board(issues, pulls), LUNA, details(comments), EVERY_LINE)),
     ).toStrictEqual([6, 4, 5, 3, 2, 1]);
   });
 
-  it('[PK-26] gives a PR line the priority of its issue: PR lines order by priority, then by stage', () => {
+  it('[PK-26] gives a PR line the priority of its issue: PR lines order by priority, then by stage', async () => {
     const issues = [
       issue(1, ['stage:green', 'priority:P2'], '2026-11-01'),
       issue(2, ['stage:red', 'priority:P1'], '2026-11-02'),
@@ -319,12 +356,12 @@ describe('pick', () => {
       issue(4, ['stage:plan', 'priority:hotfix'], '2026-11-04'),
     ];
     const pulls = [pull(10, 1), pull(20, 2), pull(30, 3)];
-    expect(numbers(choose(board(issues, pulls), LUNA, details(), EVERY_LINE))).toStrictEqual([
+    expect(numbers(await chosen(board(issues, pulls), LUNA, details(), EVERY_LINE))).toStrictEqual([
       3, 2, 1, 4,
     ]);
   });
 
-  it('[PK-27] holds new work behind every other line while the stages after it are full, but never P0 or hotfix', () => {
+  it('[PK-27] holds new work behind every other line while the stages after it are full, but never P0 or hotfix', async () => {
     const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
       issue(100 + index, ['stage:plan-review', 'priority:P3']),
     );
@@ -335,37 +372,106 @@ describe('pick', () => {
       ...reviews,
     ];
     const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
-    const listed = numbers(choose(board(full), planner, details(), EVERY_LINE));
+    const listed = numbers(await chosen(board(full), planner, details(), EVERY_LINE));
     expect(listed.slice(0, 2)).toStrictEqual([3, 2]);
     expect(listed.at(-1)).toBe(1);
     const under = [full[0], ...reviews.slice(1)].filter((item) => item !== undefined);
-    expect(numbers(choose(board(under), planner, details(), EVERY_LINE))[0]).toBe(1);
+    expect(numbers(await chosen(board(under), planner, details(), EVERY_LINE))[0]).toBe(1);
 
     const queue = Array.from({ length: CODE_QUEUE_LIMIT }, (_unused, index) =>
       issue(200 + index, ['stage:green', 'priority:P3']),
     );
     const coder: Worker = { ...LUNA, states: ['red', 'green'] };
     const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
-    expect(numbers(choose(board(code), coder, details(), EVERY_LINE)).at(-1)).toBe(4);
+    expect(numbers(await chosen(board(code), coder, details(), EVERY_LINE)).at(-1)).toBe(4);
     const waiting = queue.map((item) => ({ ...item, labels: [...item.labels, 'wait:owner'] }));
     const idle = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...waiting];
-    expect(numbers(choose(board(idle), coder, details(), EVERY_LINE))).toStrictEqual([4]);
+    expect(numbers(await chosen(board(idle), coder, details(), EVERY_LINE))).toStrictEqual([4]);
   });
 
-  it('[PK-28] still lists a held line when no other line is free for the worker', () => {
+  it('[PK-28] still lists a held line when no other line is free for the worker', async () => {
     const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
       issue(100 + index, ['stage:plan-review', 'priority:P2']),
     );
     const planOnly: Worker = { ...LUNA, states: ['plan'] };
     const issues = [issue(1, ['stage:plan', 'priority:P2']), ...reviews];
-    expect(numbers(choose(board(issues), planOnly, details()))).toStrictEqual([1]);
+    expect(numbers(await chosen(board(issues), planOnly, details()))).toStrictEqual([1]);
   });
 
-  it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', () => {
+  it('[PK-29] lists a ready PR that conflicts with main before every other line, but not a draft', async () => {
+    const issues = [
+      issue(1, ['stage:green', 'priority:hotfix'], '2026-11-01'),
+      issue(2, ['stage:red', 'priority:P3'], '2026-11-02'),
+      issue(3, ['stage:green', 'priority:P2'], '2026-11-03'),
+      issue(4, ['stage:plan', 'priority:hotfix'], '2026-11-04'),
+    ];
+    const pulls = [pull(10, 1), pull(20, 2), pull(30, 3, true)];
+    const conflicts = new Set([20, 30]);
+    const found: Details = {
+      ...details(),
+      conflicted: (item) => resolved(conflicts.has(item.number)),
+    };
+    expect(numbers(await chosen(board(issues, pulls), LUNA, found, EVERY_LINE))).toStrictEqual([
+      2, 1, 3, 4,
+    ]);
+    expect(numbers(await chosen(board(issues, pulls), LUNA, details(), EVERY_LINE))).toStrictEqual([
+      1, 3, 2, 4,
+    ]);
+  });
+
+  it('[PK-30] reads only the merge state dirty as a conflict', () => {
+    expect(isConflicted('dirty')).toBe(true);
+    expect(isConflicted('dirty\n')).toBe(true);
+    for (const state of ['clean', 'unknown', 'blocked', 'behind', 'unstable', 'draft', '']) {
+      expect(isConflicted(state)).toBe(false);
+    }
+  });
+
+  it('[PK-31] reads the merge state of a pull through the cache under its head, and reads dirty as a conflict and a failed read as none', async () => {
+    function mergeStateCache(answer: Op<string, GhFailure>): {
+      cache: Cache;
+      call: { key?: string; maxAge?: number | undefined; handedLoader?: boolean };
+    } {
+      const call: { key?: string; maxAge?: number | undefined; handedLoader?: boolean } = {};
+      const cache: Cache = {
+        remember: (key, maxAge, load) => {
+          call.key = key;
+          call.maxAge = maxAge;
+          call.handedLoader = typeof load === 'function';
+          return answer;
+        },
+        stats: () => ({ hits: 0, calls: 1 }),
+      };
+      return { cache, call };
+    }
+    const pullOfIssue = pull(20, 2);
+    const cachedKey = 'better-effect/effect/merge-state-20-sha-20';
+    const empty = board([]);
+    const conflictedOf = (cache: Cache): Details['conflicted'] =>
+      trackerDetails('better-effect/effect', cache, 'token', empty).conflicted;
+    const readConflict = async (cache: Cache): Promise<boolean | undefined> => {
+      const read = conflictedOf(cache);
+      return read === undefined ? undefined : valueOf(await runOp(read(pullOfIssue)));
+    };
+    const dirty = mergeStateCache(resolved('dirty'));
+    expect(conflictedOf(dirty.cache)).toBeTypeOf('function');
+    expect(await readConflict(dirty.cache)).toBe(true);
+    expect(dirty.call.key).toBe(cachedKey);
+    expect(dirty.call.maxAge).toBe(BOARD_MAX_AGE);
+    expect(dirty.call.handedLoader).toBe(true);
+    const clean = mergeStateCache(resolved('clean'));
+    expect(await readConflict(clean.cache)).toBe(false);
+    expect(clean.call.key).toBe(cachedKey);
+    const failed = mergeStateCache(failing('gh api repos/better-effect/effect/pulls/20: failed'));
+    expect(await readConflict(failed.cache)).toBe(false);
+    expect(failed.call.key).toBe(cachedKey);
+  });
+
+  it('[PK-12] reads a --states list as one comma word or as several words, as Nx passes it', async () => {
     const base = ['--worker', 'worker-1', '--model', 'claude-sonnet-5-5'];
     const listed = [issue(1, ['stage:red']), issue(2, ['stage:green']), issue(3, ['stage:plan'])];
     const sources: Sources = {
-      board: () => ok(board(listed)),
+      board: () => resolved(board(listed)),
       details: () => details(),
     };
     const numbersOf = (lines: readonly string[]): readonly string[] =>
@@ -383,25 +489,23 @@ describe('pick', () => {
       'green',
       'merge',
     ]);
-    expect(numbersOf(run([...base, '--states', 'red,green'], sources).lines)).toStrictEqual([
-      '#1',
-      '#2',
-    ]);
-    expect(numbersOf(run([...base, '--states', 'red', 'green'], sources).lines)).toStrictEqual([
-      '#1',
-      '#2',
-    ]);
+    expect(
+      numbersOf((await outcomeOf([...base, '--states', 'red,green'], sources)).lines),
+    ).toStrictEqual(['#1', '#2']);
+    expect(
+      numbersOf((await outcomeOf([...base, '--states', 'red', 'green'], sources)).lines),
+    ).toStrictEqual(['#1', '#2']);
     expect(parseOptions([...base, '--states'])).toBeUndefined();
     expect(parseOptions([...base, '--states', 'red', 'bogus'])).toBeUndefined();
     expect(parseOptions([...base, '--states', 'red,'])).toBeUndefined();
     expect(parseOptions(['--worker', 'a', 'b', '--model', 'claude-sonnet-5-5'])).toBeUndefined();
     expect(parseOptions(['x', ...base])).toBeUndefined();
-    expect(run([...base, '--states'], sources)).toStrictEqual({
+    expect(await outcomeOf([...base, '--states'], sources)).toStrictEqual({
       code: EXIT_USAGE,
       lines: [USAGE],
     });
   });
-  it('[PK-17] reads a live claim marker with no claim ref: the claim of another worker hides the item, the claim of the worker lists it first with the own hint', () => {
+  it('[PK-17] reads a live claim marker with no claim ref: the claim of another worker hides the item, the claim of the worker lists it first with the own hint', async () => {
     const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
     const comments = new Map([
       [
@@ -423,21 +527,21 @@ describe('pick', () => {
         ],
       ],
     ]);
-    const picked = choose(board(issues), LUNA, details(comments));
+    const picked = await chosen(board(issues), LUNA, details(comments));
     expect(numbers(picked)).toStrictEqual([3, 2]);
     expect(picked[0]?.hint).toBe(OWN_HINT);
   });
 
-  it('[PK-18][regression] skips a plan review whose newest plan-ready marker names the worker as planner', () => {
+  it('[PK-18][regression] skips a plan review whose newest plan-ready marker names the worker as planner', async () => {
     const issues = [issue(1, ['stage:plan-review']), issue(2, ['stage:plan-review'])];
     const comments = new Map([
       [1, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-1 model=claude-opus-5-5')]],
       [2, [said('2026-12-12T19:00', 'PLAN READY round=2 planner=worker-9 model=claude-opus-5-5')]],
     ]);
-    expect(numbers(choose(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
+    expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([2]);
   });
 
-  it('[PK-19] skips a review whose newest verdict, on the issue or its PR, is newer than its ready marker, but never a merge', () => {
+  it('[PK-19] skips a review whose newest verdict, on the issue or its PR, is newer than its ready marker, but never a merge', async () => {
     const issues = [
       issue(1, ['stage:plan-review']),
       issue(2, ['stage:red-review']),
@@ -488,13 +592,16 @@ describe('pick', () => {
     ]);
     const both: Details = {
       ...details(),
-      comments: (number, pullNumber) => [
-        ...(onIssue.get(number) ?? []),
-        ...(pullNumber === undefined ? [] : (onPull.get(pullNumber) ?? [])),
-      ],
+      comments: (number, pullNumber) =>
+        resolved([
+          ...(onIssue.get(number) ?? []),
+          ...(pullNumber === undefined ? [] : (onPull.get(pullNumber) ?? [])),
+        ]),
     };
     expect(
-      numbers(choose(board(issues, pulls), LUNA, both)).toSorted((left, right) => left - right),
+      numbers(await chosen(board(issues, pulls), LUNA, both)).toSorted(
+        (left, right) => left - right,
+      ),
     ).toStrictEqual([3, 4]);
   });
 
@@ -506,35 +613,40 @@ describe('pick', () => {
     expect(parseOptions([...base, '--limit', '1', '--limit', '2'])?.limit).toBe(2);
   });
 
-  it('[PK-21] reads --no-cache as a fresh run, passes it to the sources, and adds the cache line as a note', () => {
+  it('[PK-21] reads --no-cache as a fresh run, passes it to the sources, and adds the cache line as a note', async () => {
     const base = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
     expect(parseOptions([...base, '--no-cache'])?.fresh).toBe(true);
     expect(parseOptions(base)?.fresh).toBe(false);
     const seen: boolean[] = [];
     const sources: Sources = {
-      board: (_repository, fresh) => {
-        seen.push(fresh === true);
-        return ok(board([issue(1, ['stage:plan'])]));
-      },
+      board: (_repository, fresh) =>
+        op('board')(async () => {
+          seen.push(fresh === true);
+          return Promise.resolve(board([issue(1, ['stage:plan'])]));
+        }),
       details: () => details(),
       summary: () => 'cache: 3/2',
     };
-    const outcome = run([...base, '--no-cache'], sources);
+    const outcome = await outcomeOf([...base, '--no-cache'], sources);
     expect(seen).toStrictEqual([true]);
     expect(outcome.notes).toStrictEqual(['cache: 3/2']);
   });
 
-  it('[PK-22] takes GH_TOKEN, then GITHUB_TOKEN, then the token of gh auth, and names the fix when there is none', () => {
-    const auth = (token: string) => () => ok(token);
-    expect(tokenOf({ GH_TOKEN: 'a', GITHUB_TOKEN: 'b' }, auth('c'))).toStrictEqual(ok('a'));
-    expect(tokenOf({ GITHUB_TOKEN: 'b' }, auth('c'))).toStrictEqual(ok('b'));
-    expect(tokenOf({}, auth('c\n'))).toStrictEqual(ok('c'));
-    const none = tokenOf({ GH_TOKEN: '' }, auth(''));
+  it('[PK-22] takes GH_TOKEN, then GITHUB_TOKEN, then the token of gh auth, and names the fix when there is none', async () => {
+    const auth = (token: string) => () => resolved(token);
+    expect(await runOp(tokenOf({ GH_TOKEN: 'a', GITHUB_TOKEN: 'b' }, auth('c')))).toStrictEqual(
+      ok('a'),
+    );
+    expect(await runOp(tokenOf({ GITHUB_TOKEN: 'b' }, auth('c')))).toStrictEqual(ok('b'));
+    expect(await runOp(tokenOf({}, auth('c\n')))).toStrictEqual(ok('c'));
+    const none = await runOp(tokenOf({ GH_TOKEN: '' }, auth('')));
     expect(none.kind).toBe('failure');
     expect(none.kind === 'failure' ? none.error.message : '').toBe(NO_TOKEN);
+    const unreadable = await runOp(tokenOf({}, () => failing('gh auth token: not logged in')));
+    expect(unreadable.kind === 'failure' ? unreadable.error.message : '').toBe(NO_TOKEN);
   });
 
-  it('[PK-23] reads the comments of an item again with fresh only when its cached newest claim has an expired lease, and each item once', () => {
+  it('[PK-23] reads the comments of an item again with fresh only when its cached newest claim has an expired lease, and each item once', async () => {
     const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
     const reads: string[] = [];
     const other = 'CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5';
@@ -555,17 +667,20 @@ describe('pick', () => {
     const beaten = [said('2026-12-12T18:50', `${other} lease-until=${FUTURE}`)];
     const recording: Details = {
       ...details(),
-      comments: (number, _pull, fresh) => {
-        reads.push(`${String(number)}:${String(fresh === true)}`);
-        return fresh === true && number === 1 ? beaten : (cached.get(number) ?? []);
-      },
+      comments: (number, _pull, fresh) =>
+        op('comments')(async () => {
+          reads.push(`${String(number)}:${String(fresh === true)}`);
+          return Promise.resolve(
+            fresh === true && number === 1 ? beaten : (cached.get(number) ?? []),
+          );
+        }),
     };
     const refs = ['claim/plan-1', 'claim/plan-2', 'claim/plan-3'];
-    expect(numbers(choose(board(issues, [], refs), LUNA, recording))).toStrictEqual([2]);
+    expect(numbers(await chosen(board(issues, [], refs), LUNA, recording))).toStrictEqual([2]);
     expect(reads.toSorted()).toStrictEqual(['1:false', '1:true', '2:false', '3:false']);
   });
 
-  it('[PK-24] lists a code review again when a merge withdrawal is newer than the newest verdict', () => {
+  it('[PK-24] lists a code review again when a merge withdrawal is newer than the newest verdict', async () => {
     const issues = [issue(1, ['stage:code-review']), issue(2, ['stage:code-review'])];
     const ready = said(
       '2026-12-12T19:00',
@@ -576,7 +691,109 @@ describe('pick', () => {
       [1, [ready, verdict, said('2026-12-12T19:20', 'MERGE WITHDRAWN: a new commit on the head')]],
       [2, [said('2026-12-12T18:50', 'MERGE WITHDRAWN: an older one'), ready, verdict]],
     ]);
-    const picked = choose(board(issues, [pull(10, 1), pull(20, 2)]), LUNA, details(comments));
+    const picked = await chosen(board(issues, [pull(10, 1), pull(20, 2)]), LUNA, details(comments));
     expect(numbers(picked)).toStrictEqual([1]);
+  });
+
+  it('[PK-32] reads the details of one item once in a run, reads again with fresh, and never keeps a failed read', async () => {
+    const stamped = { ...issue(1, ['stage:plan']), updatedAt: '2026-12-12T19:00:00Z' };
+    const found = board([stamped], [pull(20, 1)]);
+    const rowLine = JSON.stringify({ created_at: '2026-12-12T19:00:00Z', body: 'hello' });
+    function recording(answers: readonly Op<string, GhFailure>[]): {
+      cache: Cache;
+      keys: string[];
+    } {
+      const keys: string[] = [];
+      const cache: Cache = {
+        remember: (key) =>
+          op<{ errors: GhFailure }>('remember')(async (ctx) => {
+            const answer = answers[Math.min(keys.length, answers.length - 1)] ?? resolved('');
+            keys.push(key);
+            return ctx.use(answer);
+          }),
+        stats: () => ({ hits: 0, calls: keys.length }),
+      };
+      return { cache, keys };
+    }
+    const same = recording([resolved(rowLine)]);
+    const fetched = trackerDetails('better-effect/effect', same.cache, 'token', found);
+    const first = valueOf(await runOp(fetched.comments(1, undefined)));
+    expect(first).toStrictEqual([{ createdAt: '2026-12-12T19:00:00Z', body: 'hello' }]);
+    expect(valueOf(await runOp(fetched.comments(1, undefined)))).toStrictEqual(first);
+    expect(same.keys).toHaveLength(1);
+    valueOf(await runOp(fetched.comments(1, undefined, true)));
+    expect(same.keys).toHaveLength(2);
+
+    const flaky = recording([failing('gh api: HTTP 502'), resolved(rowLine)]);
+    const again = trackerDetails('better-effect/effect', flaky.cache, 'token', found);
+    expect(valueOf(await runOp(again.comments(1, undefined)))).toStrictEqual([]);
+    expect(valueOf(await runOp(again.comments(1, undefined)))).toHaveLength(1);
+    expect(flaky.keys).toHaveLength(2);
+
+    const merge = recording([resolved('dirty')]);
+    const conflicts = trackerDetails(
+      'better-effect/effect',
+      merge.cache,
+      'token',
+      found,
+    ).conflicted;
+    expect(conflicts).toBeTypeOf('function');
+    if (conflicts === undefined) return;
+    expect(valueOf(await runOp(conflicts(pull(20, 1))))).toBe(true);
+    expect(valueOf(await runOp(conflicts(pull(20, 1))))).toBe(true);
+    expect(merge.keys).toHaveLength(1);
+  });
+
+  it('[PK-33] prints the lines of a released claim and an expired claim with their hint', async () => {
+    const issues = [issue(1, ['stage:plan']), issue(2, ['stage:plan']), issue(3, ['stage:plan'])];
+    const live = `CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5 lease-until=${FUTURE}`;
+    const comments = new Map([
+      [1, [said('2026-12-12T19:50', live)]],
+      [
+        2,
+        [
+          said('2026-12-12T19:50', live),
+          said('2026-12-12T19:55', 'RELEASED stage=plan worker=worker-3 lease-until=none'),
+        ],
+      ],
+      [
+        3,
+        [
+          said(
+            '2026-12-12T18:50',
+            `CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5 lease-until=${PAST}`,
+          ),
+        ],
+      ],
+    ]);
+    const refs = ['claim/plan-1', 'claim/plan-2', 'claim/plan-3'];
+    const picks = await chosen(board(issues, [], refs), LUNA, details(comments));
+    expect(picks.map((item) => lineOf(item))).toStrictEqual([
+      '#2 plan priority:P2 no-pr issue 2 (free claim ref: delete it, then claim)',
+      '#3 plan priority:P2 no-pr issue 3 (free claim ref: delete it, then claim)',
+    ]);
+  });
+
+  it('[PK-34] ends a run with code 0 when the board is read, 1 when it cannot be read, and 2 for bad arguments', async () => {
+    const args = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
+    const readable: Sources = {
+      board: () => resolved(board([issue(1, ['stage:plan'])])),
+      details: () => details(),
+    };
+    const unreadable: Sources = {
+      board: () => failing('gh api repos/better-effect/effect/issues: HTTP 502'),
+      details: () => details(),
+      summary: () => 'cache: 0/1',
+    };
+    expect((await outcomeOf(args, readable)).code).toBe(EXIT_PASS);
+    expect(await outcomeOf(args, unreadable)).toStrictEqual({
+      code: EXIT_FAILURE,
+      lines: ['pick: gh api repos/better-effect/effect/issues: HTTP 502'],
+      notes: ['cache: 0/1'],
+    });
+    expect(await outcomeOf(['--worker'], readable)).toStrictEqual({
+      code: EXIT_USAGE,
+      lines: [USAGE],
+    });
   });
 });

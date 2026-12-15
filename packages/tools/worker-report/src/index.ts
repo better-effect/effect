@@ -12,6 +12,7 @@ export {
 export type { RunFacts } from './airlocks/runs.ts';
 export { directoryIn } from './airlocks/session-files.ts';
 export { claimOf } from './airlocks/tracker.ts';
+export type { GhRead } from './airlocks/tracker.ts';
 export {
   DEFAULT_DIAGNOSIS_LIMITS,
   aliveOf,
@@ -52,10 +53,11 @@ export {
   EXIT_PASS,
   EXIT_USAGE,
   USAGE,
-  main,
   noData,
   parseOptions,
+  readTracker,
   run,
   textOfRows,
+  workerReport,
 } from './worker-report.ts';
-export type { Environment, Options, Outcome } from './worker-report.ts';
+export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';

@@ -3,7 +3,7 @@
 <when>
 
 - You picked an item.
-- Another agent has a claim on it, and the lease of that claim is in the past, or a newer <fact>tracker.markers:released</fact> marker ended it.
+- Another agent has a claim on it, and the lease of that claim is in the past. A claim that a matching <fact>tracker.markers:released</fact> marker ended needs no takeover: its ref goes as the claim refs file says for a released ref.
 
 </when>
 

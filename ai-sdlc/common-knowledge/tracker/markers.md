@@ -39,8 +39,8 @@
 - `queue-ejected`: `QUEUE EJECTED <job>`.
 - `merge-check-failed`: `MERGE CHECK FAILED <target>`.
 - `merge-withdrawn`: `MERGE WITHDRAWN: <reason>`.
-- `pick`: `PICK option=<letter> vendor=<vendor> model=<model id>: <reason>`.
-- `decided-by-models`: `DECIDED BY MODELS option=<letter>`.
+- `pick`: `PICK option=<id> vendor=<vendor> model=<model id> run=<run id> order=<ids in the shown order, with commas> confidence=<low|medium|high>: <reason>`, then the lists `Evidence:` and `Assumptions:`. The decision policy file says how to read an older pick, which names a letter or a text.
+- `decided-by-models`: `DECIDED BY MODELS option=<id>`.
 - `models-disagree`: `MODELS DISAGREE: <option and reason> | <option and reason>`.
 - `approved-by-a-person`: `APPROVED BY A PERSON <decision id>`.
 - `rejected-by-a-person`: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
@@ -60,7 +60,7 @@
 - `trace`: `TRACE worker=<agent id> model=<model id> run=<run id> outcome=<completed|handed-off|blocked|paused|failed|ownership-lost> off-path=<n> tokens=<n or unknown> cost=<USD or unknown>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
 - `polish`: `POLISH until=<UTC time of the newest trace read> fix=<n> watch=<n> not-process=<n> ask=<n> dropped=<n>`, then one line for each trace finding: `<kind> <file>: <what was missing> (<links of the trace notes>)`. The kind is `fix` (changed in the process PR), `watch` (seen, not fixed yet), `not-process` (a cause in code or tools; name the issue), `ask` (a person decides; name the issue) or `dropped` (fixed already, or a misread).
 - `sweep-note-end`: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
-- `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> <epic name>: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`. It has one `<epic name>: <closed>/<total>` part for each standing epic of `ai-sdlc/repository/knowledge/places/key-issues.md`.
+- `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> <epic name>: <closed>/<total> open-prs=<n> queued=<n> stopped=<n> shortages=<n> intake=<n> blockers=<n>`. It has one `<epic name>: <closed>/<total>` part for each standing epic of `ai-sdlc/repository/knowledge/places/key-issues.md`.
 - `team-idle`: `TEAM IDLE <UTC>: <n> questions waiting`.
 - `morning-report`: `MORNING REPORT`.
 - `goal-done`: `DOGFOOD + LINT COMPLETE`.

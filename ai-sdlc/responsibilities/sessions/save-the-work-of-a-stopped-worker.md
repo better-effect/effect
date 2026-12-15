@@ -15,7 +15,7 @@
 - A row with no worker: change nothing in its worktree.
 - `UNPUSHED` that does not meet the conditions above: push nothing.
 - Log each push and each comment in the watch note.
-- Name each other row that holds a verdict in the watch note once: the slot or `-`, the issue, the worktree and each verdict. This covers `GIT-BROKEN`, `CLAIM-WITHOUT-WORKER`, `QUEUED-BEHIND-FAILED-RUN`, `FAILED-AT-START`, an `UNPUSHED` that you did not push, and each verdict that a newer tool adds. The restart step logs `HUNG-TOOL`, `HUNG-MODEL` and `DIED`.
+- Name each other row that holds a verdict in the watch note once: the slot or `-`, the issue, the worktree and each verdict. This covers `GIT-BROKEN`, `CLAIM-WITHOUT-WORKER`, `QUEUED-BEHIND-FAILED-RUN`, `FAILED-AT-START`, an `UNPUSHED` that you did not push, and each verdict that a newer tool adds. The stop step (`ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md`) logs `HUNG-TOOL`, `HUNG-MODEL` and `DIED`.
 
 </do>
 

@@ -9,6 +9,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { diagnostic, locate, scriptedTsc } from './support/repair-fixtures.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const NOT_FOUND_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -39,7 +40,7 @@ describe('repair', () => {
   it('[repair] a clean project needs no round', async () => {
     const dir = await makeProject({ 'src/a.ts': NOT_FOUND_SOURCE });
     const { ports, calls } = scriptedTsc(['']);
-    const result = await repairLoop(await projectInfo(dir), ports);
+    const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports));
     expect(result).toEqual({
       rounds: 0,
       changedFiles: [],
@@ -60,7 +61,7 @@ describe('repair', () => {
       "Type 'string' is not assignable to type 'number'.",
     );
     const { ports } = scriptedTsc([out]);
-    const result = await repairLoop(await projectInfo(dir), ports);
+    const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports));
     expect(result.exitCode).toBe(3);
     expect(result.rounds).toBe(0);
     expect(result.changedFiles).toEqual([]);
@@ -86,7 +87,7 @@ describe('repair', () => {
       "Type 'unknown' is not assignable to type 'FetchFailed'.",
     );
     const { ports } = scriptedTsc([out, '']);
-    const result = await repairLoop(await projectInfo(dir), ports);
+    const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports));
     const text = await readFileText(dir, 'src/a.ts');
     expect(text).toMatch(/classify: \(cause\) => new UnknownFailure\(\{ cause \}\)/);
     expect(text).toMatch(/import \{ UnknownFailure \} from '[./]*airlocks\/unknown\.ts';/);
@@ -101,7 +102,7 @@ describe('repair', () => {
     };
     const project = await projectInfo(dir);
     await expect(
-      Promise.resolve().then(async () => repairLoop(project, { ...realPorts, exec })),
+      Promise.resolve().then(async () => promiseOfOp(repairLoop(project, { ...realPorts, exec }))),
     ).rejects.toThrow(/ENOENT/);
   });
 

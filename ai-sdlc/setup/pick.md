@@ -3,6 +3,7 @@
 - The pick tool is the package `packages/tools/pick`. It reads the labels, the GitHub dependencies, the claims and the markers in the tracker.
 - It applies the rules of what you may work, what is pickable and the pick order. You do not apply them again.
 - One exception: the tool reads the claim ref, not the claim markers. It can list an item, or print `free claim ref: delete it, then claim`, while a claim marker of another agent is live. Before you claim a line, read the newest claim or released marker of the item with <action>tracker:read-newest-claim-marker</action>. When it is a live claim of another agent, take the next line. Do not touch its ref.
+- The tool deletes no ref. It prints `free claim ref: delete it, then claim` for each claim ref of the line's state that has no live claim marker of that state: an expired claim, a released claim, or no claim marker at all. It reads only the markers of the line's state, so it lists a line while a claim of another state is live. It ends a claim at each newer released marker of that state, also a stray one. It hides a review line whose verdict is newer than its author marker, also when the label swap was missed. Before you act on a line, read the holder and sort the ref as `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md` says.
 
 <actions>
 

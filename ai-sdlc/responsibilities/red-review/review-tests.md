@@ -7,9 +7,17 @@
 
 </when>
 
+<contract>
+
+- inputs: the commit of the tests: the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker on the issue.
+- judgment: model: each finding, and the criterion or the rule that it breaks.
+
+</contract>
+
 <do>
 
 - When the newest stage marker is a <fact>tracker.markers:frozen-line-missing</fact> marker, do not review the tests again: read `ai-sdlc/responsibilities/red-review/freeze-the-tests.md`.
+- When the newest stage marker is a test verdict that approves the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker, the review missed its label swap. Do not review the tests again: read `ai-sdlc/responsibilities/red-review/freeze-the-tests.md`.
 - Check out the branch in a worktree.
 - Review the commit that the <fact>tracker.markers:tests-ready</fact> marker names.
 - Do these checks in order: the coverage, the failure, the form, the rules. After the rules, `ai-sdlc/routes/in-red-review-by-kind-of-work.md` names the next steps, such as the check of a changed API report, the verdict and the freeze. Do not list the folder to find them.

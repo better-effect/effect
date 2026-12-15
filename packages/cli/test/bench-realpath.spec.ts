@@ -6,6 +6,7 @@ import type { Exec, Fs, Ports } from '../src/ports.ts';
 import { addBeforeWorktree } from '../src/worktree.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { realPorts } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const SIDE: Worktree = { path: '/var/x', gitSha: 'aaa111' };
 
@@ -29,7 +30,7 @@ function portsReporting(files: readonly string[], realpath: Fs['realpath']): Por
 }
 
 async function idsOf(files: readonly string[], realpath: Fs['realpath']): Promise<string[]> {
-  const run = await runTests(SIDE, 1, portsReporting(files, realpath));
+  const run = await promiseOfOp(runTests(SIDE, 1, portsReporting(files, realpath)));
   return run.cases.map((c) => c.id);
 }
 
@@ -65,7 +66,7 @@ describe('bench test ids under a symlinked temp directory', () => {
       ...w.ports.fs,
       realpath: async (path) => Promise.resolve(path === tmpdir() ? '/real-tmp' : path),
     };
-    const before = await addBeforeWorktree('/repo', { ...w.ports, fs });
+    const before = await promiseOfOp(addBeforeWorktree('/repo', { ...w.ports, fs }));
     const add = w.execCalls.find((c) => c.args.includes('worktree') && c.args.includes('add'));
     expect(addedRoot(add?.args ?? []).startsWith('/real-tmp/be-before-')).toBe(true);
     expect(before.root.startsWith('/real-tmp/be-before-')).toBe(true);
@@ -74,7 +75,7 @@ describe('bench test ids under a symlinked temp directory', () => {
   it('[bench-tmpdir-realpath] an unresolvable temp directory falls back to the plain temp directory', async () => {
     const w = fakeWorld();
     const fs: Fs = { ...w.ports.fs, realpath: async () => Promise.reject(new Error('EACCES')) };
-    const before = await addBeforeWorktree('/repo', { ...w.ports, fs });
+    const before = await promiseOfOp(addBeforeWorktree('/repo', { ...w.ports, fs }));
     expect(before.root.startsWith(`${tmpdir()}/be-before-`)).toBe(true);
   });
 });

@@ -1,4 +1,6 @@
+import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';
@@ -42,19 +44,24 @@ function bundle(sizes: Sizes): BundleSize {
 
 function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasures> {
   return {
-    runTests: async () => Promise.resolve(TESTS),
-    readEntries: async () => Promise.resolve({ lambda: 'src/index.ts' }),
-    measureBundles: async (side) => {
-      const sizes = side.path === AFTER.path ? after : before;
-      return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
-    },
+    runTests: () => op('fake-run-tests')(async () => Promise.resolve(TESTS)),
+    readEntries: () =>
+      op('fake-read-entries')(async () => Promise.resolve({ lambda: 'src/index.ts' })),
+    measureBundles: (side) =>
+      op('fake-measure-bundles')(async () => {
+        const sizes = side.path === AFTER.path ? after : before;
+        return Promise.resolve(sizes === undefined ? {} : { lambda: bundle(sizes) });
+      }),
     measureTypecheck: async () => Promise.resolve(TYPECHECK),
-    measureRuntime: async (_side, entry) => Promise.resolve({ entry: entry.name, proxy: true }),
+    measureRuntime: (_side, entry) =>
+      op('fake-measure-runtime')(async () => Promise.resolve({ entry: entry.name, proxy: true })),
   };
 }
 
 const run = async (before: Sizes, after: Sizes | undefined) =>
-  runHarness(BEFORE, AFTER, { runs: 1, measures: measures(before, after) }, fakeWorld().ports);
+  promiseOfOp(
+    runHarness(BEFORE, AFTER, { runs: 1, measures: measures(before, after) }, fakeWorld().ports),
+  );
 
 describe('[bench-gate-miss-numbers]', () => {
   it('[bench-gate-miss-numbers] only the minified size grows: one min miss with the min numbers', async () => {

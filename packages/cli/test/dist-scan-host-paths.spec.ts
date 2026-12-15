@@ -2,6 +2,7 @@ import type { PlatformPath } from 'node:path';
 import { describe, expect, it, rs } from '@rstest/core';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFs, EntryKind } from '../src/dist-scan.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 rs.mock('node:path', () => {
   const { win32 } = rs.requireActual<{ readonly win32: PlatformPath }>('node:path');
@@ -56,7 +57,7 @@ describe('scanDist under the path rules of Windows', () => {
   it('[HP-01] [regression] the scan builds and compares paths in the form of the host', async () => {
     const fs = windowsFs(FILES);
     const message: unknown = expect.any(String);
-    expect(await scanDist(PKG, fs)).toEqual([
+    expect(await promiseOfOp(scanDist(PKG, fs))).toEqual([
       {
         id: 'be/no-top-level-await',
         file: 'dist/nested/late.js',

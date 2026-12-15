@@ -2,12 +2,18 @@ export { readProcessDocs } from './files.ts';
 export {
   AGENTS,
   checkProcessDocs,
+  CONTRACT_FIELDS,
+  contractProblems,
   cyclesOf,
   linksIn,
   liveFiles,
+  OUTPUT_KINDS,
   responsibilityProblems,
+  ROUTES,
+  section,
   switchProblems,
   taskProblems,
+  TASKS,
 } from './model.ts';
 export type { Check, ProcessDocs } from './model.ts';
 export {

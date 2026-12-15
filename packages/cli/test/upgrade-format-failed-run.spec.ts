@@ -23,6 +23,7 @@ import {
   sourceTree,
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -41,9 +42,8 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
   it('[upgrade-format-failrun] formats the written files, then upgrade.json after it was written', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) },
-      w.ports,
+    const code = await promiseOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) }, w.ports),
     );
     expect(code).toBe(ExitCode.INTERNAL);
     const args = formattedArgs(w);
@@ -57,9 +57,8 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt'], BOOM);
     const choices: StageChoices = { ...FAILING_CHOICES, generated: [] };
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, choices) },
-      w.ports,
+    const code = await promiseOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, choices) }, w.ports),
     );
     expect(code).toBe(ExitCode.INTERNAL);
     const notes = record(w).notes.join('\n');
@@ -71,9 +70,8 @@ describe('[upgrade-format-failrun] a failed run with fake ports', () => {
   it('[upgrade-format-failrun] starts no formatter and keeps the plain record without a formatter', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, []);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) },
-      w.ports,
+    const code = await promiseOfOp(
+      upgrade({ ...FAKE_BASE, stages: fakeStages(log, { findings: 0 }, FAILING_CHOICES) }, w.ports),
     );
     expect(code).toBe(ExitCode.INTERNAL);
     expect(formatterCalls(w)).toStrictEqual([]);
@@ -92,7 +90,7 @@ describe('[upgrade-format-failrun] with the real oxfmt', () => {
       const dir = await oxfmtProject();
       expect((await formatCheck(dir)).code).toBe(0);
       const ports = projectPorts();
-      expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
+      expect(await promiseOfOp(upgrade(failingOptions(dir, ports), ports))).toBe(ExitCode.INTERNAL);
       expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
       await expectFormatCheckPasses(dir);
     },
@@ -104,9 +102,9 @@ describe('[upgrade-format-failrun] with the real oxfmt', () => {
     async () => {
       const dir = await oxfmtProject();
       const ports = projectPorts();
-      await upgrade(failingOptions(dir, ports), ports);
+      await promiseOfOp(upgrade(failingOptions(dir, ports), ports));
       const first = await sourceTree(dir);
-      expect(await upgrade(failingOptions(dir, ports), ports)).toBe(ExitCode.INTERNAL);
+      expect(await promiseOfOp(upgrade(failingOptions(dir, ports), ports))).toBe(ExitCode.INTERNAL);
       expect(await sourceTree(dir)).toStrictEqual(first);
       await expectFormatCheckPasses(dir);
     },

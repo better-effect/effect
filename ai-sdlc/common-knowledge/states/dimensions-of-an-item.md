@@ -38,7 +38,7 @@ Sample:
 
 - The author states are plan, red and green. The review states are plan review, red review, code review and merge.
 - Stage backlog: blocks every worker state. No worker picks a backlog issue.
-- Ownership held by a live claim of another run: blocks that state for every other run. It does not block another state.
+- Ownership held by a live claim of another run: blocks every state of the issue for every other run. An issue has one lease in all states together: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
 - Availability waiting on a person: blocks every state.
 - Availability blocked by an open dependency: blocks every state, the author states and the review states.
 - Decision pending: blocks the review states. It does not block the author states. This is the decision exception: an author may work while a decision issue is open. One limit holds. When the newest `claim` or `released` marker is a `released` marker with the reason `blocked`, and a decision issue that blocks the item is still open, the author state is blocked too.

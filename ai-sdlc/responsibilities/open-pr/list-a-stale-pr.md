@@ -1,4 +1,4 @@
-# Wake the mover of a stale PR
+# List a stale PR
 
 <when>
 
@@ -9,13 +9,14 @@
 
 <do>
 
-- Wake its mover: the author, or a fresh reviewer.
-- For a PR with a conflict: wake its author to merge the main branch.
+- Name the PR in the watch note: its age, what it waits on (a conflict, a fix by the author, a verdict or a check) and its mover.
+- Send no session a message.
 
 </do>
 
 <do-not>
 
+- Do not wake its author, a reviewer or any other session.
 - Do not merge or queue the PR yourself.
 
 </do-not>
@@ -30,6 +31,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 
 </knowledge>

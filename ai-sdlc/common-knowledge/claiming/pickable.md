@@ -3,7 +3,7 @@
 - An issue is pickable for an agent when all of these hold. Each condition reads one dimension of the item. Which value of each dimension blocks which state: `ai-sdlc/common-knowledge/states/dimensions-of-an-item.md`.
 - It is open and in a state that the agent works. The stage label is the state. An issue with no stage label is not pickable, also when an open PR closes it. A process PR (`docs(process)`) is not an item. When a marker or a verdict on the PR seems to say another state, the label still decides the pick and the route. A difference between the label and the stage record is a finding of the heal pass: `ai-sdlc/common-knowledge/tracker/stage-record.md`. Code review covers the states code-review and merge.
 - It does not wait on a person.
-- No agent holds a live claim for that state.
+- No other run holds a live claim on the issue, in any state.
 - The tracker shows no open issue that blocks it: <action>tracker:list-dependencies</action>. The author states (plan, red, green) ignore an open decision issue that blocks it. Review states never ignore it.
 - For code review: the PR is ready and its checks have finished.
 - Each read of these checks succeeded: `ai-sdlc/common-knowledge/failures/failed-reads.md`.
