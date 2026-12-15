@@ -197,7 +197,7 @@ Converts a private metrics registry into OpenTelemetry on a timer. Or: create th
 
 Upstream purpose: A relay for browser telemetry: POST routes `/v1/traces`, `/v1/logs` and `/v1/metrics` on the application's HTTP router that forward the raw OTLP body (JSON or protobuf) to a collector, adding server-side headers such as credentials. It checks the content type, limits the body size (10 MiB by default), applies a timeout, maps upstream failures to 502 / 504, passes `Retry-After` back, and does not trace its own forwarding request.
 
-Module disposition: out-of-scope → a forwarding route in the framework behind the Hono recipe (`airlocks/hono.ts`) / the Fastify recipe (`airlocks/fastify.ts`) (`proxy` from `hono/proxy`, `@fastify/http-proxy`), or no application code at all: the OpenTelemetry Collector's OTLP/HTTP receiver with CORS
+Module disposition: out-of-scope → a forwarding route in the framework behind the Hono recipe (`airlocks/hono.ts`), using `proxy` from `hono/proxy`
 
 Package fate: see package summary (`observability/index`)
 
@@ -497,7 +497,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 | `OtlpExporter` | namespace-re-export | `standard` | `new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }))` | See `observability/OtlpExporter`; flushing is Q-C24-01 |
 | `OtlpLogger` | namespace-re-export | `standard` | `new BatchLogRecordProcessor(new OTLPLogExporter({ url }))`; emit with `logs.getLogger('billing').emit({ severityNumber, body })` | See `observability/OtlpLogger` |
 | `OtlpMetrics` | namespace-re-export | `standard` | `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })` | See `observability/OtlpMetrics` |
-| `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`, or the Collector's own OTLP receiver | See `observability/OtlpProxy` |
+| `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy` | For Fastify use `@fastify/http-proxy`; to write no route, run the Collector's OTLP/HTTP receiver with CORS; see [OtlpProxy](OtlpProxy.md) |
 | `OtlpResource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })` | See `observability/OtlpResource` |
 | `OtlpSerialization` | namespace-re-export | `standard` | `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP) | For protobuf use `@opentelemetry/exporter-trace-otlp-proto`; see [OtlpSerialization](OtlpSerialization.md) |
 | `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)` | See `observability/OtlpTracer` |
@@ -518,7 +518,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 
 **Not our product area; write this instead** (`out-of-scope`, 1)
 
-- `observability.OtlpProxy` → `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`, or the Collector's own OTLP receiver
+- `observability.OtlpProxy` → `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy`
 
 ## Use these instead
 
