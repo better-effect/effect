@@ -123,13 +123,14 @@ describe('[ci-workflow] CI workflow runs the pnpm check gates', () => {
     ]);
   });
 
-  it('[CI-07] every pull request to main is checked with the full history', () => {
+  it('[CI-07] every pull request to main and every merge group is checked with the full history', () => {
     const text = workflow();
     const triggers = under(yamlLines(text), 'on');
-    expect(ownKeys(triggers)).toStrictEqual(['pull_request']);
+    expect(ownKeys(triggers)).toStrictEqual(['pull_request', 'merge_group']);
     const filters = under(triggers, 'pull_request');
     expect(ownKeys(filters)).toStrictEqual(['branches']);
     expect(valueOf(filters, 'branches')).toBe('[main]');
+    expect(valueOf(under(triggers, 'merge_group'), 'types')).toBe('[checks_requested]');
     const checkouts = stepsOf(text).filter((step) => step.uses.startsWith('actions/checkout@'));
     const setups = stepsOf(text).filter((step) => step.uses.startsWith('./.github/actions/setup'));
     expect(checkouts.length).toBeGreaterThan(1);

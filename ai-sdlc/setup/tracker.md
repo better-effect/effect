@@ -19,9 +19,10 @@
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
 - `link-pr`: use the session tool's `link_pull_request` action with the PR URL after opening or taking over the PR.
-- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link.
+- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE" and .name != "Verdict" and .name != "CI") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link. It leaves out `Verdict`, which fails until the code review approves the head, and `CI`, which fails with any other job. Each other failed job has its own line.
 - `read-failed-log`: `gh run view <run id> -R $R --log-failed` It prints the log of each failed step of the run. The run id comes from <action>tracker:list-pr-checks</action>.
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
+- `rerun-verdict`: `gh run rerun "$(gh run list -R $R --workflow ci.yml --commit <head sha> --limit 1 --json databaseId --jq '.[0].databaseId')" -R $R --failed` It re-runs the failed jobs of the newest CI run on the head, so `Verdict` reads the new `review/verdict` status and `CI` turns green.
 - `compare-with-main`: `gh api repos/$R/compare/main...<branch> --jq '"behind=\(.behind_by) ahead=\(.ahead_by)"'`
 - `file-issue`: `gh issue create -R $R --title "<title>" --body-file <file> --label "<labels>"`
 - `add-sub-issue`: `gh api repos/$R/issues/<epic>/sub_issues -F sub_issue_id="$(gh api repos/$R/issues/<new issue number> --jq .id)"` The value is the REST id of the new issue, not its number. It must go with `-F`: GitHub refuses a `-f` value with HTTP 422 "not of type integer". Run it once. When its output is unclear, for example after an error of a `--jq` filter, read the link with <action>tracker:list-sub-issues</action> before you run it again. HTTP 422 "duplicate sub-issues" means that the link exists already: the work is done (#773, 14 Dec).
