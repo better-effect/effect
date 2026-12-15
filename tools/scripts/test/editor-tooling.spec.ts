@@ -385,4 +385,15 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`beta`']);
     expect(rowsOf(sample, 'Mapping').map((row) => row.item)).toEqual(['`alpha`']);
   });
+
+  it('[ET-13] the overview and layerinfo row is not needed, with the reason of #2342', () => {
+    const row = rowsOf(read(PAGE), 'Mapping').find(
+      (candidate) => candidate.item === 'CLI `overview` / `layerinfo`',
+    );
+    expect(row).toMatchObject({ disposition: 'not needed', followUp: '#2342' });
+    expect(row?.reason).toMatch(/^(?:(?!\. ).)+[^.]$/u);
+    expect(row?.reason).toBe(
+      'the source text and compiler errors already give the `wire` graph, so a command would print a second copy',
+    );
+  });
 });
