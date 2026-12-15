@@ -12,7 +12,7 @@
 - Check that the size is within the limit.
 - Check that the dependencies are named and not circular.
 - Check that the migration rules for a plan hold.
-- A step that labels the PR `risk-path`, or that waits for an owner merge, is stale. A decision of the owner (#1057) removed the label. Only the exceptions that it names wait for a person's merge (`ai-sdlc/inbox/not-placed.md`). It is a finding.
+- A step that labels the PR `risk-path`, or that waits for an owner merge, is stale. A decision of the owner (#1057) removed the label. It is a finding. One exception waits for a person's merge: the PR that adds the development-only running-ops registry of core (#466). Its plan states that wait in an acceptance criterion, and the merge step hands the PR to a person (`ai-sdlc/responsibilities/merge/queue-a-merge.md`). That is no finding.
 
 </do>
 

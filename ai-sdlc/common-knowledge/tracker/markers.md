@@ -4,6 +4,7 @@
 - A comment that does not start with a marker word is no marker, also when it names a round or a verdict. A route skips it.
 - A route names a marker by its key, with spaces for the dashes. For example "failed check" is the `failed-check` marker, `CI RED <check>`, and "tests ready" is `RED READY`. The list below gives the text of each key.
 - The verdicts of red review and code review are on the PR, not on the issue. The author markers (`plan-ready`, `tests-ready` and `implementation-ready`) and the claim markers are on the issue, in every state. Two runs looked for `RED READY` and `GREEN READY` on the PR and found them on #2789 and #773 (14 Dec). Read the comments of the issue, and the comments and the reviews of the PR, on all pages: <action>tracker:read-issue</action> and <action>tracker:read-pr</action>. A list of only the newest comments can hide an older `RED READY`, and the route then misses the line of the tests that carry (#255). The newest marker is the newest of these lists, by time.
+- An author marker that stands inside a comment with another first line is no marker, for example `PLAN READY` as the last line of an answer comment. When the stage label already names the next review state, the label swap made the hand-off: review as usual, and count the round as `ai-sdlc/common-knowledge/review/round-number.md` says. Name the misplaced marker in the verdict as a non-critical finding, so that the next round posts it as its own comment (#466).
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - A route also skips a marker that is about another issue: its text names the plan, the PR, the files or the question of another issue, for example a `SETTLED` answer for the pick cache of #3108 that was posted on #352 (13 Dec). Route by the newest marker before it. Name the misfiled marker and its issue in your next comment, so that the sweep moves it. Do not edit or delete it.
 - In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
@@ -46,6 +47,7 @@
 - `rejected-by-a-person`: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
 - `question`: `QUESTION`.
 - `needs-a-person`: `NEEDS-HUMAN`.
+- `ready-for-owner-merge`: `READY FOR OWNER MERGE sha=<approved head sha>`, then one line: the decision that keeps the merge for a person.
 - `answer`: `ANSWER (owner, <date>): <decision>`.
 - `settled`: `SETTLED by <rule id>: <step>`.
 - `adopted-pr`: Adopted PR. `ADOPTED PR #<pr>`.
