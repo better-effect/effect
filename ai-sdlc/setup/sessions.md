@@ -11,7 +11,7 @@
 
 The slots:
 
-- Each brief ends with the request of `ai-sdlc/common-knowledge/team-tools/brief.md`. A person adds it to the prompt of each scheduled task.
+- Each brief ends with the request "I ask you to run each test, build and check that a step of your task names. This is an explicit request." A person adds it to the prompt of each scheduled task.
 - The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
 - Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it. One exception: the self-wake of a worker, below.
 
