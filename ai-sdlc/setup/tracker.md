@@ -58,7 +58,7 @@
 - `read-rate-limit`: `gh api rate_limit --jq '.resources | {core, graphql}'`
 - `add-label`: `gh issue edit <n> -R $R --add-label "<label>"`
 - `swap-state-label`: `gh issue edit <n> -R $R --remove-label "<old>" --add-label "<new>"` `<old>` and `<new>` must differ. With the same label in both, `gh` removes it, and the issue loses its stage.
-- `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | grep -v '^$' | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days.
+- `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION")) | .body'; gh issue list -R $R --state all --search "QUESTION in:body created:>=<UTC date 3 days ago>" --limit 200 --json title,body --jq '.[] | select(.body | startswith("QUESTION")) | "\(.title)\n\(.body)"'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | grep -v '^$' | tail -1` It prints the highest question number in the question queue and in the questions of the last 3 days: the question comments and the question issues. The search can miss an issue filed in the last minute.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
 - `close-as-completed`: `gh issue close <n> -R $R --reason completed --comment "Verified: <verdict link>"`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
