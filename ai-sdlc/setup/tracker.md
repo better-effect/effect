@@ -19,7 +19,7 @@
 - `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
-- `link-pr`: use the session tool's `link_pull_request` action with the PR URL after opening or taking over the PR.
+- `link-pr`: use the session tool's `link_pull_request` action with the full PR URL, `https://github.com/better-effect/effect/pull/<n>`, after opening or taking over the PR. A repository with no owner, for example `effect`, is refused (#3122).
 - `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link.
 - `read-failed-log`: `gh run view <run id> -R $R --log-failed` It prints the log of each failed step of the run. The run id comes from <action>tracker:list-pr-checks</action>.
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
