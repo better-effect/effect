@@ -1,12 +1,25 @@
 import { execFileSync } from 'node:child_process';
-import { airlockSync, err, NamedError, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import { airlockSync, NamedError, notImplemented } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export class PickError extends NamedError('PickError')<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}
+
+export class GhRateLimitError extends NamedError('GhRateLimitError')<{
+  readonly message: string;
+  readonly cause?: unknown;
+  readonly transient: true;
+}> {}
+
+export type GhFailure = PickError | GhRateLimitError;
+
+export interface GhOptions {
+  readonly token?: string;
+  readonly command?: string;
+}
 
 export const GH_OUTPUT_LIMIT = 268_435_456;
 export const COLOR_VARIABLES: readonly string[] = Object.freeze([
@@ -35,24 +48,17 @@ export function gh(args: readonly string[], token = ''): SyncResult<string, Pick
   );
 }
 
+export const ghCall: (args: readonly string[], options?: GhOptions) => Op<string, GhFailure> =
+  notImplemented;
+
 export const NO_TOKEN =
   'no GitHub token. Fix: export GH_TOKEN=$(gh auth token), then run pick again.';
 
 export const TOKEN_VARIABLES: readonly string[] = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN']);
 
-export function tokenOf(
+export const tokenOf: (
   env: Readonly<Record<string, string | undefined>>,
-  readAuth: () => SyncResult<string, PickError>,
-): SyncResult<string, PickError> {
-  for (const name of TOKEN_VARIABLES) {
-    const value = env[name]?.trim() ?? '';
-    if (value !== '') return ok(value);
-  }
-  const read = readAuth();
-  const token = read.kind === 'ok' ? read.value.trim() : '';
-  return token === '' ? err(new PickError({ message: NO_TOKEN })) : ok(token);
-}
+  readAuth: () => Op<string, GhFailure>,
+) => Op<string, PickError> = notImplemented;
 
-export function readAuthToken(): SyncResult<string, PickError> {
-  return gh(['auth', 'token']);
-}
+export const readAuthToken: () => Op<string, GhFailure> = notImplemented;

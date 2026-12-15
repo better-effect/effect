@@ -8,6 +8,8 @@ import {
   textFlag,
 } from '@better-effect/tools-otel-report';
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
+import { notImplemented } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY } from '@better-effect/tools-pick';
 import {
   inspectMainClone,
@@ -20,7 +22,7 @@ import {
 import { harnessProcesses } from './airlocks/processes.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
-import { claims, pullsByIssue } from './airlocks/tracker.ts';
+import type { GhRead } from './airlocks/tracker.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
@@ -52,6 +54,8 @@ export interface Environment {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly cwd: string;
   readonly now: number;
+  readonly tracker?: TrackerFacts;
+  readonly read?: GhRead;
 }
 
 export interface Outcome {
@@ -148,19 +152,14 @@ function gitFacts(cwd: string, wanted: ReadonlySet<number>): GitFacts {
   };
 }
 
-interface TrackerFacts {
+export interface TrackerFacts {
   readonly claims: readonly Claim[] | undefined;
   readonly pulls: ReadonlyMap<number, number>;
 }
 
-function trackerFacts(options: Options): TrackerFacts {
-  if (!options.tracker) return { claims: undefined, pulls: new Map() };
-  const claimed = claims(options.repository);
-  return {
-    claims: claimed.kind === 'ok' ? claimed.value : undefined,
-    pulls: pullsByIssue(options.repository),
-  };
-}
+const trackerFacts: (options: Options) => TrackerFacts = notImplemented;
+
+export const readTracker: (options: Options, read?: GhRead) => Op<TrackerFacts> = notImplemented;
 
 function directoriesOf(
   sessions: readonly SessionTelemetry[],
@@ -301,3 +300,6 @@ export function main(args: readonly string[], environment: Environment): number 
   print(outcome.text);
   return outcome.code;
 }
+
+export const workerReport: (args: readonly string[], environment: Environment) => Op<Outcome> =
+  notImplemented;

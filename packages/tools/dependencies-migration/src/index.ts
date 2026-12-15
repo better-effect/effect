@@ -5,8 +5,8 @@ export {
   EXIT_PASS,
   EXIT_USAGE,
   LINE_PREFIX,
+  migrateDependencies,
   parseOptions,
-  run,
   SHOWN_LINKS,
   USAGE,
 } from './dependencies-migration.ts';

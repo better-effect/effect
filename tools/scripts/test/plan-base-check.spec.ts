@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { ok, err } from '@better-effect/kernel';
+import { op, run as runOp } from '@better-effect/kernel';
 import {
   EXIT_FAILURE,
   EXIT_PASS,
@@ -12,12 +12,14 @@ import {
   LINE_PREFIX,
   MAIN_REF,
   parseOptions,
+  planBaseCheck,
   PlanBaseError,
   readBase,
-  run,
   USAGE,
 } from '../../../packages/tools/plan-base-check/src/index.ts';
-import type { PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
+import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
+import { GhRateLimitError } from '../../../packages/tools/pick/src/index.ts';
+import { valueOf } from './support/api-map-results.ts';
 
 const roots: string[] = [];
 
@@ -80,19 +82,26 @@ function commit(
 }
 
 function fakeSource(text: string): PlanSource {
-  return () => ok(text);
+  return () => op('source')(async () => Promise.resolve(text));
 }
 
-function failingSource(): PlanSource {
-  return () => err(new PlanBaseError({ message: 'cannot read the plan' }));
+function failingSource(message = 'cannot read the plan', cause?: unknown): PlanSource {
+  return () =>
+    op<{ errors: PlanBaseError }>('source')(async (ctx) =>
+      Promise.resolve(ctx.fail(new PlanBaseError({ message, cause }))),
+    );
+}
+
+async function runCheck(args: readonly string[], source: PlanSource): Promise<Outcome> {
+  return valueOf(await runOp(planBaseCheck(args, source)));
 }
 
 function plan(base: string | undefined, body: readonly string[]): string {
   return [...(base === undefined ? [] : [`Base: ${base}`]), '', ...body].join('\n');
 }
 
-function check(root: string, text: string) {
-  return run(['--file', 'plan.md', '--cwd', root], fakeSource(text));
+async function check(root: string, text: string): Promise<Outcome> {
+  return runCheck(['--file', 'plan.md', '--cwd', root], fakeSource(text));
 }
 
 function short(sha: string): string {
@@ -103,12 +112,12 @@ const FIX_LINE =
   'Fix: read each file on origin/main, update its block in the plan, then set "Base:" to the new sha.';
 
 describe('plan-base-check', () => {
-  it('[PB-01] exits 1 and prints a listed path that changed after the base, with the PR number of its squash commit', () => {
+  it('[PB-01] exits 1 and prints a listed path that changed after the base, with the PR number of its squash commit', async () => {
     const root = repository();
     const base = commit(root, { 'packages/kernel/src/retry.ts': 'v1\n' }, 'feat(kernel): retry');
     commit(root, { 'packages/kernel/src/retry.ts': 'v2\n' }, 'feat(kernel): retry the call (#12)');
 
-    const outcome = check(root, plan(base, ['- `packages/kernel/src/retry.ts`']));
+    const outcome = await check(root, plan(base, ['- `packages/kernel/src/retry.ts`']));
 
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.lines).toStrictEqual([
@@ -119,11 +128,11 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-02] exits 0 with one stdout line when no listed file changed after the base', () => {
+  it('[PB-02] exits 0 with one stdout line when no listed file changed after the base', async () => {
     const root = repository();
     const base = commit(root, { 'src/a.ts': 'v1\n' }, 'feat: a');
 
-    const outcome = check(root, plan(base, ['- `src/a.ts`']));
+    const outcome = await check(root, plan(base, ['- `src/a.ts`']));
 
     expect(outcome.code).toBe(EXIT_PASS);
     expect(outcome.lines).toStrictEqual([
@@ -131,11 +140,11 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-03] exits 1 and says to add a Base line when the plan has none', () => {
+  it('[PB-03] exits 1 and says to add a Base line when the plan has none', async () => {
     const root = repository();
     commit(root, { 'src/a.ts': 'v1\n' }, 'feat: a');
 
-    const outcome = check(root, plan(undefined, ['- `src/a.ts`']));
+    const outcome = await check(root, plan(undefined, ['- `src/a.ts`']));
 
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.lines).toStrictEqual([
@@ -145,11 +154,11 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-04] exits 1 and says to set Base to a sha on origin/main when the sha is unknown', () => {
+  it('[PB-04] exits 1 and says to set Base to a sha on origin/main when the sha is unknown', async () => {
     const root = repository();
     commit(root, { 'src/a.ts': 'v1\n' }, 'feat: a');
 
-    const outcome = check(root, plan('1234abcd', ['- `src/a.ts`']));
+    const outcome = await check(root, plan('1234abcd', ['- `src/a.ts`']));
 
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.lines).toStrictEqual([
@@ -159,7 +168,7 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-05] gives the PB-04 message for a commit on a side branch that is not an ancestor of origin/main', () => {
+  it('[PB-05] gives the PB-04 message for a commit on a side branch that is not an ancestor of origin/main', async () => {
     const root = repository();
     commit(root, { 'src/a.ts': 'v1\n' }, 'feat: a');
     git(root, ['checkout', '-q', '-b', 'side']);
@@ -167,7 +176,7 @@ describe('plan-base-check', () => {
     git(root, ['checkout', '-q', 'main']);
     commit(root, { 'src/main.ts': 'main\n' }, 'feat: main work');
 
-    const outcome = check(root, plan(sideSha, ['- `src/a.ts`']));
+    const outcome = await check(root, plan(sideSha, ['- `src/a.ts`']));
 
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.lines).toStrictEqual([
@@ -177,12 +186,12 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-06] ignores a changed file that the plan does not list, and a listed file that is in neither tree', () => {
+  it('[PB-06] ignores a changed file that the plan does not list, and a listed file that is in neither tree', async () => {
     const root = repository();
     const base = commit(root, { 'src/a.ts': 'v1\n' }, 'feat: a');
     commit(root, { 'src/unlisted.ts': 'v1\n' }, 'feat: unlisted');
 
-    const outcome = check(root, plan(base, ['- `src/a.ts`', '- `src/missing-new.ts`']));
+    const outcome = await check(root, plan(base, ['- `src/a.ts`', '- `src/missing-new.ts`']));
 
     expect(outcome.code).toBe(EXIT_PASS);
     expect(outcome.lines).toStrictEqual([
@@ -190,7 +199,7 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-07] counts a code span and a heading with a line suffix, and not a path that only appears in prose', () => {
+  it('[PB-07] counts a code span and a heading with a line suffix, and not a path that only appears in prose', async () => {
     const root = repository();
     const base = commit(
       root,
@@ -203,7 +212,7 @@ describe('plan-base-check', () => {
       'feat: touch four files',
     );
 
-    const outcome = check(
+    const outcome = await check(
       root,
       plan(base, [
         'The change touches a.ts in prose only.',
@@ -223,12 +232,12 @@ describe('plan-base-check', () => {
     ]);
   });
 
-  it('[PB-08] counts a deleted file and the old name of a renamed file as changed', () => {
+  it('[PB-08] counts a deleted file and the old name of a renamed file as changed', async () => {
     const root = repository();
     const base = commit(root, { 'gone.ts': 'v1\n', 'old.ts': 'v1\n' }, 'feat: two files');
     commit(root, { 'gone.ts': null, 'old.ts': null, 'new.ts': 'v1\n' }, 'refactor: move files');
 
-    const outcome = check(root, plan(base, ['- `gone.ts`', '- `old.ts`']));
+    const outcome = await check(root, plan(base, ['- `gone.ts`', '- `old.ts`']));
 
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.lines).toStrictEqual([
@@ -251,14 +260,14 @@ describe('plan-base-check', () => {
     expect(readBase('The base is 1234567 in prose.')).toBeUndefined();
   });
 
-  it('[PB-10] says "1 listed file changed" for one file and "3 listed files changed" for three', () => {
+  it('[PB-10] says "1 listed file changed" for one file and "3 listed files changed" for three', async () => {
     const root = repository();
     const base = commit(root, { 'a.ts': 'v1\n', 'b.ts': 'v1\n', 'c.ts': 'v1\n' }, 'feat: three');
     commit(root, { 'a.ts': 'v2\n' }, 'feat: one');
-    const one = check(root, plan(base, ['- `a.ts`', '- `b.ts`', '- `c.ts`']));
+    const one = await check(root, plan(base, ['- `a.ts`', '- `b.ts`', '- `c.ts`']));
 
     commit(root, { 'b.ts': 'v2\n', 'c.ts': 'v2\n' }, 'feat: two more');
-    const three = check(root, plan(base, ['- `a.ts`', '- `b.ts`', '- `c.ts`']));
+    const three = await check(root, plan(base, ['- `a.ts`', '- `b.ts`', '- `c.ts`']));
 
     expect(one.lines[0]).toBe(
       `${LINE_PREFIX} 1 listed file changed on main since the plan base ${short(base)}.`,
@@ -268,30 +277,33 @@ describe('plan-base-check', () => {
     );
   });
 
-  it('[PB-11] exits 2 with the usage line, and never reads the plan, for wrong or missing options', () => {
-    expect(run([], failingSource())).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
-    expect(run(['--file', 'plan.md', '--issue', '5'], failingSource())).toStrictEqual({
+  it('[PB-11] exits 2 with the usage line, and never reads the plan, for wrong or missing options', async () => {
+    expect(await runCheck([], failingSource())).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
+    expect(await runCheck(['--file', 'plan.md', '--issue', '5'], failingSource())).toStrictEqual({
       code: EXIT_USAGE,
       lines: [USAGE],
     });
-    expect(run(['--file', 'plan.md', '--bogus'], failingSource())).toStrictEqual({
+    expect(await runCheck(['--file', 'plan.md', '--bogus'], failingSource())).toStrictEqual({
       code: EXIT_USAGE,
       lines: [USAGE],
     });
-    expect(run(['--issue'], failingSource())).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
+    expect(await runCheck(['--issue'], failingSource())).toStrictEqual({
+      code: EXIT_USAGE,
+      lines: [USAGE],
+    });
     expect(parseOptions(['--issue'])).toBeUndefined();
   });
 
-  it('[PB-12] exits 1 with one message that names the cause, for a failing source, a folder that is not a repository, or no origin/main', () => {
+  it('[PB-12] exits 1 with one message that names the cause, for a failing source, a folder that is not a repository, or no origin/main', async () => {
     expect(MAIN_REF).toBe('origin/main');
 
     const root = repository();
-    const failed = run(['--file', 'plan.md', '--cwd', root], failingSource());
+    const failed = await runCheck(['--file', 'plan.md', '--cwd', root], failingSource());
     expect(failed.code).toBe(EXIT_FAILURE);
     expect(failed.lines).toHaveLength(1);
     expect(failed.lines.join('\n')).toContain('cannot read the plan');
 
-    const notRepository = run(
+    const notRepository = await runCheck(
       ['--file', 'plan.md', '--cwd', tempFolder()],
       fakeSource(plan('abcdef1', [])),
     );
@@ -303,7 +315,7 @@ describe('plan-base-check', () => {
     git(unpublished, ['init', '-q', '-b', 'main']);
     git(unpublished, ['commit', '-q', '--allow-empty', '-m', 'chore: start']);
     const sha = git(unpublished, ['rev-parse', 'HEAD']);
-    const noMain = run(
+    const noMain = await runCheck(
       ['--file', 'plan.md', '--cwd', unpublished],
       fakeSource(plan(sha, ['- `a.ts`'])),
     );
@@ -312,21 +324,38 @@ describe('plan-base-check', () => {
     expect(noMain.lines.join('\n')).toContain('origin/main');
   });
 
-  it('[PB-13] prints the PR number of the newest commit that changed the path, and the bare path when the subject has no (#n)', () => {
+  it('[PB-13] prints the PR number of the newest commit that changed the path, and the bare path when the subject has no (#n)', async () => {
     const root = repository();
     const base = commit(root, { 'a.ts': 'v1\n' }, 'feat: first');
     commit(root, { 'a.ts': 'v2\n' }, 'fix: older change (#7)');
     commit(root, { 'a.ts': 'v3\n' }, 'feat: newest change (#9)');
 
-    const withPr = check(root, plan(base, ['- `a.ts`']));
+    const withPr = await check(root, plan(base, ['- `a.ts`']));
     expect(withPr.lines).toContain('  a.ts (changed in #9)');
 
     const plainRoot = repository();
     const plainBase = commit(plainRoot, { 'a.ts': 'v1\n' }, 'feat: first');
     commit(plainRoot, { 'a.ts': 'v2\n' }, 'feat: plain change');
 
-    const withoutPr = check(plainRoot, plan(plainBase, ['- `a.ts`']));
+    const withoutPr = await check(plainRoot, plan(plainBase, ['- `a.ts`']));
     expect(withoutPr.lines).toContain('  a.ts');
     expect(withoutPr.lines.join('\n')).not.toContain('(changed in');
+  });
+
+  it('[PB-14] prints one line and exits 1 when the issue body cannot be read after a rate limit', async () => {
+    const limited = new GhRateLimitError({
+      message: 'gh issue view 7: HTTP 403: API rate limit exceeded',
+      transient: true,
+    });
+    const source = failingSource(`cannot read issue 7: ${limited.message}`, limited);
+
+    const outcome = await runCheck(['--issue', '7', '--cwd', repository()], source);
+
+    expect(outcome).toStrictEqual({
+      code: EXIT_FAILURE,
+      lines: [
+        `${LINE_PREFIX} cannot read issue 7: gh issue view 7: HTTP 403: API rate limit exceeded.`,
+      ],
+    });
   });
 });

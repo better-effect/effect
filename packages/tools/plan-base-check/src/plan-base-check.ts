@@ -1,19 +1,6 @@
-import { causeOf, err } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
-import type { SyncResult } from '@better-effect/kernel';
-import { mapIoError, readText } from '@better-effect/tools-io';
-import { gh } from '@better-effect/tools-pick';
-import { listedPaths, readBase } from './plan.ts';
-import {
-  changedPaths,
-  changingPullRequest,
-  hasMain,
-  isCommit,
-  isInsideRepository,
-  isOnMain,
-  MAIN_REF,
-  PlanBaseError,
-} from './repository.ts';
+import { notImplemented } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { PlanBaseError } from './repository.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -48,41 +35,9 @@ export interface Outcome {
   readonly lines: readonly string[];
 }
 
-export type PlanSource = (options: Options) => SyncResult<string, PlanBaseError>;
+export type PlanSource = (options: Options) => Op<string, PlanBaseError>;
 
-function fileSource(path: string): SyncResult<string, PlanBaseError> {
-  return mapIoError(
-    readText(path),
-    (error) =>
-      new PlanBaseError({ message: `cannot read ${path}: ${error.message}`, cause: error }),
-  );
-}
-
-function issueSource(number: number, repository: string): SyncResult<string, PlanBaseError> {
-  const body = gh([
-    'issue',
-    'view',
-    String(number),
-    '-R',
-    repository,
-    '--json',
-    'body',
-    '-q',
-    '.body',
-  ]);
-  if (body.kind === 'ok') return body;
-  return err(
-    new PlanBaseError({
-      message: `cannot read issue ${String(number)}: ${errorMessage(causeOf(body))}`,
-      cause: causeOf(body),
-    }),
-  );
-}
-
-export const SOURCE: PlanSource = (options) =>
-  options.input.kind === 'file'
-    ? fileSource(options.input.path)
-    : issueSource(options.input.number, options.input.repository);
+export const SOURCE: PlanSource = notImplemented;
 
 function optionsOf(values: ReadonlyMap<string, string>): Options | undefined {
   const file = values.get('--file');
@@ -106,54 +61,5 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   return optionsOf(values);
 }
 
-function failure(lines: readonly string[]): Outcome {
-  return { code: EXIT_FAILURE, lines };
-}
-
-function countWord(count: number): string {
-  return count === 1 ? 'file' : 'files';
-}
-
-function changedLine(path: string, pullRequest: number | undefined): string {
-  return pullRequest === undefined ? `  ${path}` : `  ${path} (changed in #${String(pullRequest)})`;
-}
-
-function checkPlan(cwd: string, text: string): Outcome {
-  if (!isInsideRepository(cwd)) return failure([`${LINE_PREFIX} ${cwd} is not a git repository.`]);
-  if (!hasMain(cwd))
-    return failure([`${LINE_PREFIX} there is no ${MAIN_REF} ref. Fix: run git fetch origin.`]);
-  const base = readBase(text);
-  if (base === undefined) return failure([NO_BASE_LINE, ADD_BASE_FIX, `Guide: ${GUIDE}`]);
-  if (!isCommit(cwd, base) || !isOnMain(cwd, base)) {
-    return failure([
-      `${LINE_PREFIX} "Base:" names ${base}, which is not a commit on ${MAIN_REF}.`,
-      UNKNOWN_BASE_FIX,
-      `Guide: ${GUIDE}`,
-    ]);
-  }
-  const changed = changedPaths(cwd, base);
-  if (changed.kind !== 'ok') return failure([`${LINE_PREFIX} ${errorMessage(causeOf(changed))}.`]);
-  const shortBase = base.slice(0, SHORT_SHA_LENGTH);
-  const listed = listedPaths(text, changed.value);
-  if (listed.length === 0) {
-    return {
-      code: EXIT_PASS,
-      lines: [`${LINE_PREFIX} no listed file changed on main since the plan base ${shortBase}.`],
-    };
-  }
-  const details = listed.map((path) => changedLine(path, changingPullRequest(cwd, base, path)));
-  return failure([
-    `${LINE_PREFIX} ${String(listed.length)} listed ${countWord(listed.length)} changed on main since the plan base ${shortBase}.`,
-    FIX_LINE,
-    ...details,
-    `Guide: ${GUIDE}`,
-  ]);
-}
-
-export function run(args: readonly string[], source: PlanSource = SOURCE): Outcome {
-  const options = parseOptions(args);
-  if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
-  const text = source(options);
-  if (text.kind !== 'ok') return failure([`${LINE_PREFIX} ${errorMessage(causeOf(text))}.`]);
-  return checkPlan(options.cwd, text.value);
-}
+export const planBaseCheck: (args: readonly string[], source?: PlanSource) => Op<Outcome> =
+  notImplemented;

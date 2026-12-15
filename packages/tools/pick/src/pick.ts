@@ -1,10 +1,9 @@
-import { causeOf } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
-import { choose, DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
+import { notImplemented } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
-import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
-import type { SyncResult } from '@better-effect/kernel';
-import type { PickError } from './airlocks/gh.ts';
+import { DEFAULT_REPOSITORY } from './tracker.ts';
+import type { GhFailure } from './airlocks/gh.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -23,7 +22,7 @@ export interface Options {
 }
 
 export interface Sources {
-  readonly board: (repository: string, fresh?: boolean) => SyncResult<Board, PickError>;
+  readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
   readonly details: (repository: string, fresh?: boolean) => Details;
   readonly summary?: () => string;
 }
@@ -110,36 +109,6 @@ export function lineOf(pick: Pick): string {
   return `#${String(pick.number)} ${pick.state} ${pick.priority} ${pull} ${pick.title.slice(0, TITLE_LENGTH)}${hint}`;
 }
 
-export function run(args: readonly string[], sources: Sources = trackerSources()): Outcome {
-  const options = parseOptions(args);
-  if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
-  const fresh = options.fresh === true;
-  const board = sources.board(options.repository, fresh);
-  const notes = sources.summary === undefined ? [] : [sources.summary()];
-  if (board.kind !== 'ok') {
-    return {
-      code: EXIT_FAILURE,
-      lines: [`${LINE_PREFIX} ${errorMessage(causeOf(board))}`],
-      notes,
-    };
-  }
-  const picks = choose(
-    board.value,
-    options.worker,
-    sources.details(options.repository, fresh),
-    options.limit,
-  );
-  return {
-    code: EXIT_PASS,
-    lines: picks.length === 0 ? [NOTHING] : picks.map(lineOf),
-    notes: sources.summary === undefined ? [] : [sources.summary()],
-  };
-}
+export const pick: (args: readonly string[], sources?: Sources) => Op<Outcome> = notImplemented;
 
-export function main(args: readonly string[]): number {
-  const outcome = run(args);
-  const print = outcome.code === EXIT_PASS ? console.log : console.error;
-  print(outcome.lines.join('\n'));
-  for (const note of outcome.notes ?? []) console.error(note);
-  return outcome.code;
-}
+export const main: (args: readonly string[]) => number = notImplemented;

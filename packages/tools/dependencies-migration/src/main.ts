@@ -1,11 +1,6 @@
-import { argv, stderr, stdout } from 'node:process';
-import { EXIT_PASS, run } from './dependencies-migration.ts';
+import { argv } from 'node:process';
+import { notImplemented } from '@better-effect/kernel';
 
-function report(args: readonly string[]): number {
-  const outcome = run(args);
-  const stream = outcome.code === EXIT_PASS ? stdout : stderr;
-  stream.write(`${outcome.lines.join('\n')}\n`);
-  return outcome.code;
-}
+const report: (args: readonly string[]) => number = notImplemented;
 
 process.exitCode = report(argv.slice(2));
