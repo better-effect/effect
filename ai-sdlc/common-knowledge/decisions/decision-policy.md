@@ -42,7 +42,7 @@ These rules say which decisions models may take, how a picker sees the options, 
 ## The shown order
 
 - Each picker weighs the options in its own shown order. No tool makes the order yet. Make it by hand from your run id.
-- The seed is the seconds of the start time in the run id: the two digits before the `Z`. For `worker-10@20261214T104207Z` the seed is 7.
+- The seed is the seconds of the start time in the run id: the two digits before the `Z`. For `<slot>@20260101T090007Z` the seed is 7.
 - Make the shown order in three steps:
   1. Sort the ids by their characters, from A to Z.
   2. When the seed is odd, reverse the list.

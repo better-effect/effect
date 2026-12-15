@@ -13,6 +13,6 @@
 
 <setup>
 
-- `ai-sdlc/setup/models.md`
+- `ai-sdlc/repository/config/models.md`
 
 </setup>

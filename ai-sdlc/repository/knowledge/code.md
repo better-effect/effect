@@ -1,0 +1,100 @@
+# Code rules of this repository
+
+## General
+
+- TypeScript only, ESM, erasable syntax only (no enums, namespaces or parameter properties). Libraries have zero runtime dependencies. Never Python.
+- Strict TypeScript (all flags in `tsconfig.base.json`): no `any`, no non-null `!`, `import type` for type-only imports.
+- `AnyOp = Op<unknown, unknown, never>`.
+- Every default is a named exported constant (CC-15).
+- Never say "adapter" for our own things; say airlock, recipe or recipe package.
+- Tests use rstest: one `it('[B-id] …')` per behaviour with a plain-words title, no BDD text. Cover valid, invalid and exceptional paths.
+- Commands go through the build tool: <action>build:run-target</action>. Never `npx`; use <action>build:run-package-binary</action> when needed.
+- No secrets in code, issues, comments or logs.
+
+## Languages
+
+- TypeScript only, in every example and recommendation.
+- Rust only where TypeScript does not fit.
+- Never Python, also not in vendored tools.
+- Our code uses erasable syntax only: no enums, no namespaces, no parameter properties.
+
+## Imports
+
+- Inside a package: relative `.ts` paths.
+- Across packages: `@better-effect/<pkg>`.
+
+## Naming rule
+
+Pick a public name in this order, and write the reason next to every rename (audit: `docs/naming-audit/`):
+
+1. The platform or JS standard name, when the concept is the same.
+2. Else Effect's name, when a JS developer without an FP background reads it correctly and the meaning is the same (it helps migration).
+3. Else Rust's name, when it is clearer than both.
+4. A new name only with a written reason: Scala/FP vocabulary (`flatMap`, `Layer`, `Fiber`…), different semantics, a shape change (a function became an option), or a clash with a platform name (`TimeoutLimitError`).
+
+## The word "adapter"
+
+- Never use the word "adapter" for our own things.
+- Say airlock, recipe or recipe package.
+
+## No as type assertions
+
+No `as` type assertions in `packages/*/src`, `tools/scripts` or tests. Only `as const` and `satisfies` are allowed. Narrow an unknown value with a type guard that tests the shape. A type-test fixture states an expected type with `satisfies` or a typed helper.
+
+## No wildcard module syntax anywhere
+
+No wildcard module syntax anywhere: no `import * as`, `export * from`, `export type * from` or `export * as`, in `src`, tests, tools, docs, recipes and code samples (conversion pages show Effect's side as `import { Effect } from 'effect'`). Named imports and exports only. Validators: `import { z } from 'zod/mini'`. A lint rule and a docs check enforce it. Effect code held as test input strings is data. A string that a `migrate-*` rule reads as test input may contain `import * as`, and a reviewer does not flag it.
+
+## No comments in code, tests or tools
+
+No comments in code, tests or tools, except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. A code exception to a lint rule is an inline disable at that place with a reason, never a config-level rule off. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example`. Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
+
+## Tests have no BDD text
+
+- One behaviour has one `it('[B-id] …')` with a title in plain words.
+- A test has no BDD text.
+
+## Doc blocks and examples
+
+- A public export is a name that an entry in `PUBLIC_ENTRIES` of `tools/scripts/changed-lint-public.ts` exports: today the kernel and schema entries. Read that list. Other packages have no public exports for this rule.
+- A public export can have one `/** */` block.
+- The block holds one summary sentence, the tags `@deprecated`, `@internal` or `@mirrors <target>`, and `@see` to its doc page.
+- The block has no `@example`.
+- Examples live only in doc pages and recipes.
+- CI type-checks and runs every code sample.
+
+## Third-party packages
+
+- Pick only real, maintained packages. Verify each one with <action>build:view-package</action>.
+- A shipped dependency has one of these licences: MIT, ISC, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD.
+- A dev or toolchain dependency can also have Zlib, BlueOak-1.0.0, Python-2.0 or CC-BY-4.0.
+- Never copyleft. Never source-available.
+- A licence that the gate cannot read fails.
+
+## Where code and prose live
+
+- Code lives only in the repository.
+- Drive holds prose: decisions, architecture, plans.
+- Docs are Google Docs written in Markdown. Diagrams are Mermaid. English only.
+- `docs/architecture/**` is synced from Drive. Edit on Drive first.
+- `docs/specs/**` and `docs/conversion/**` have their master in the repository. A change to them is an ordinary PR.
+
+## Clean room
+
+Never copy code, comments or doc text from upstream Effect. Describe behaviour in our own words. Familiar public names for the same concept are fine. The clean-room check (<action>build:clean-room-check</action>) fails on any normalised line of 40 or more characters shared with upstream. Never rename an export or rewrite a line only to dodge that check. When the shared line is a generic TypeScript-compiler-API or plain-JS idiom, add one exact entry to `tools/scripts/clean-room-allow.json` with the reason `generic TS-API idiom; #<issue>` (or `generic JS idiom; #<issue>`); never a pattern. A TypeScript-annotated form of such an idiom gets the same exact entry with the reason `generic TS idiom; #<issue>`. Any other overlap is a `QUESTION` (`ai-sdlc/common-knowledge/questions/`), and a person decides.
+
+## AI first
+
+- Judge every API, error name, lint message and option by one test first.
+- The test: an agent reads only the types, the error name, the lint message and the doc page. It picks the right action.
+- A lint finding names the fix and links the guide.
+
+## Every decision is enforced
+
+Every decision is enforced by a lint rule or CI check (an issue under the lint epic, `ai-sdlc/repository/knowledge/sources.md`) or by a process rule here; the sweep files those issues and updates process docs through the normal pipeline without person review.
+
+<setup>
+
+- `ai-sdlc/repository/setup/build.md`
+
+</setup>

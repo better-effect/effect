@@ -3,7 +3,7 @@
 - The session tool is T3 Code.
 - A slot is one line: the agent id, the model, the vendor, the provider of the session tool, and the schedule.
 - Each slot has one thread and one scheduled task in the session tool. The scheduled task is bound to the thread. A Claude, Grok or OpenCode slot starts a fresh session at each run: the claim and the markers of an item hold its state, and the next run continues from the claim. A Codex slot keeps its session, because a fresh Codex session ends its turn after a few minutes without doing the work: each run continues where the last one stopped. Each firing is still a new run with a new run id, also in a kept session. A stuck Codex run is stopped by `stop-a-stuck-run.md`, like any other run, and the scheduler starts the next run. Their ids live only in the session tool, never in the repository.
-- Each machine that runs slots runs the local telemetry collector: `ai-sdlc/setup/telemetry.md`.
+- Each machine that runs slots runs the local telemetry collector. The setup of the repository level gives its actions.
 - The main clone is not updated by itself. So each prompt starts with `git fetch origin && git checkout --detach origin/main`.
 - The brief of a worker: "First run: git fetch origin && git checkout --detach origin/main. Then: you are worker <agent id>, model <model id>. Read AGENTS.md again from the disk. Work unattended."
 - The brief of a Codex worker: "You are worker <agent id>, model <model id>. Each firing is a new run: make a new run id, as `ai-sdlc/responsibilities/work/update-your-copy.md` says. git fetch origin && git checkout --detach origin/main, read AGENTS.md again from the disk, and work unattended. Continue a claim of your slot only as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. Work one item, then end the turn."
@@ -11,7 +11,7 @@
 
 The slots:
 
-- The list of slots is local, like an `.env` file. It lives only in the session tool, as its scheduled tasks. It is never committed: no slot, model or schedule is named in the repository.
+- The names of the slots are in `ai-sdlc/repository/config/slots.md`, and the models in `ai-sdlc/repository/config/models.md`. The schedule of each slot lives only in the session tool, as its scheduled tasks.
 - Read the list with the tool `list_scheduled_tasks` of the session tool. Only a person changes it. One exception: the self-wake of a worker, below.
 
 Clear the session between items:

@@ -5,6 +5,8 @@ export {
   CONTRACT_FIELDS,
   contractProblems,
   cyclesOf,
+  extensionPoints,
+  extensionSteps,
   linksIn,
   liveFiles,
   OUTPUT_KINDS,

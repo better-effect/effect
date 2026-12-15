@@ -28,7 +28,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/scope/green-scope.md`
+- `ai-sdlc/repository/knowledge/scope.md`
 - `ai-sdlc/common-knowledge/limits.md`
 - `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
 

@@ -1,6 +1,6 @@
 # Merge-ready
 
-("fully ready", person, 3 Dec 2026 12:31, the one guard of a removed step, "withdraw a merge that is not ready", "return a pr with open threads", "queue a merge", "return a pr that failed to merge", a removed step), all on the current head:
+("fully ready", person, 2026 12:31, the one guard of a removed step, "withdraw a merge that is not ready", "return a pr with open threads", "queue a merge", "return a pr that failed to merge", a removed step), all on the current head:
 
 1. every expected check passed and no check failed ("A check failed" above, the same rule as "return a pr with a failed check"). For an person merge only, a failed check also counts as passed when a person commented `OWNER ACCEPTS <check> sha=<head>` for that check on that head.
 2. a `VERDICT: APPROVED` for this head and `review/verdict` success on it. The `Verdict` job of CI passed after that status: when it is still red, run <action>tracker:rerun-verdict</action> and wait for it. The final code review verdict comes from an account with the association `MEMBER` or `OWNER`. A verdict from a `COLLABORATOR` account is not the final verdict: a reviewer on a member account reviews the head again.

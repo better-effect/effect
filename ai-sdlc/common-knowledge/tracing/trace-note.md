@@ -9,7 +9,7 @@
 - A guess: no file said what to do, and you chose. A search: you looked for a file that no file named. A stop: you could not go on.
 - A `retry` line records the attempts of one operation, as the failure classes say. It is no place off the path.
 - A note with no place off the path still lists the paths.
-- This file and `ai-sdlc/common-knowledge/usage.md` are all that a trace note needs. The other files of this folder are for the polish run. Do not read the folder by a glob: a run on #2220 did it twice (14 Dec).
+- This file and `ai-sdlc/common-knowledge/usage.md` are all that a trace note needs. The other files of this folder are for the polish run. Do not read the folder by a glob.
 
 <setup>
 

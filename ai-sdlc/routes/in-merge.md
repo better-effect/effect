@@ -1,6 +1,6 @@
 # Route: in merge, by the condition of the PR
 
-- The approved commit is the `sha=` value of the newest `VERDICT: APPROVED` comment on the PR (`ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`). The verdict is a plain comment of the PR, as <action>tracker:read-pr</action> lists it in `comments`. It is not a formal review and not a review comment. A merge run looked in the reviews first and found none (#678, 14 Dec).
+- The approved commit is the `sha=` value of the newest `VERDICT: APPROVED` comment on the PR (`ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`). The verdict is a plain comment of the PR, as <action>tracker:read-pr</action> lists it in `comments`. It is not a formal review and not a review comment. A merge run looked in the reviews first and found none.
 
 <switch>
 

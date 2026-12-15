@@ -28,7 +28,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
   3. The newest claim marker is the claim of another run: your claim ended. Delete no ref and post no marker. The ref has the same name and serves that claim. The outcome is `ownership-lost`.
 - A run can take your claim over between your read and your delete, when your lease ended. Then your delete removes its ref, and your released marker is stray: it ends nothing.
 - At each beat, the holder reads its claim ref with <action>vcs:list-remote-claims</action>. When the holder is your claim and your ref is gone, create the ref again. When that create is refused, read the claim markers again and follow the holder.
-- Sample: run A holds `claim/red-42`, and its lease ends. Run B posts the released marker `lease-expired` with A's run id, deletes the ref, creates it again and posts its claim. A replays its release. Its read shows B's claim as the newest claim marker: case 3, A writes nothing. B stays the holder.
+- Sample: run A holds `claim/red-<n>`, and its lease ends. Run B posts the released marker `lease-expired` with A's run id, deletes the ref, creates it again and posts its claim. A replays its release. Its read shows B's claim as the newest claim marker: case 3, A writes nothing. B stays the holder.
 - Sample: in the same race, A's delete and A's released marker land after B's claim. The released marker names A's run, and the newest claim marker before it is B's claim: it is stray. B skips it at its next beat and stays the holder. B finds its ref gone and creates it again.
 - Sample: A releases, and the response of the post is lost. A retries the release and reads the markers. A released marker with A's run id matches A's claim: case 1. The history holds one released marker.
 
@@ -40,7 +40,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - After your create succeeds and before you post your marker, read the stage label and the claim markers again. When the label is not the state of your claim, or the holder is a claim of another run in any state, delete your ref, post no marker, and take the next line. Your create made that ref, so it goes.
 - A ref of another state with no live claim marker behind it does not block your claim. When its state has no claim marker at all, it is a ref that waits for its marker, or a quarantined ref. The check after its own create gives a waiting ref back, because only one state is the state of the label.
 - When two live claims of two states stand on one issue all the same, the newest claim marker holds. The other run follows the rules of claiming work for a claim of another state.
-- Sample: a RED run holds `claim/red-42`, and its lease is in the future. A green worker gets a green line for issue 42 from an old pick. Its read before the create shows the RED claim: it takes the next line. When it created `claim/green-42` before that read, the read after the create shows the RED claim. It deletes `claim/green-42` and posts no marker. The RED run stays the holder.
+- Sample. A green worker gets a green line for issue 42 from an old pick. Its read before the create shows the RED claim: it takes the next line. When it created `claim/green-<n>` before that read, the read after the create shows the RED claim. It deletes `claim/green-<n>` and posts no marker. The RED run stays the holder.
 - Sample: issue 42 of the upstream repository has a claim ref of its own. The green worker reads only `R`. That claim does not block issue 42 of `R`.
 
 ## Claim refs that go and claim refs that stay
@@ -62,7 +62,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
   - A released ref, after the wait and the second read.
   - A quarantined ref, by a person.
 - Each other ref stays.
-- Sample: the ref `claim/red-42` appears, and the issue holds no red claim marker. Run W has a pick line that ends with `(free claim ref: delete it, then claim)`. W sorts the ref as ambiguous. It deletes nothing and takes the next line. One minute later the creator posts its claim marker. The ref is owned now, and the next pick skips the issue as claimed. When no marker comes, the ref stays and the heal pass lists it.
+- Sample: the ref `claim/red-<n>` appears, and the issue holds no red claim marker. Run W has a pick line that ends with `(free claim ref: delete it, then claim)`. W sorts the ref as ambiguous. It deletes nothing and takes the next line. One minute later the creator posts its claim marker. The ref is owned now, and the next pick skips the issue as claimed. When no marker comes, the ref stays and the heal pass lists it.
 
 <setup>
 

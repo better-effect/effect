@@ -18,7 +18,7 @@ import {
 } from './support/ci-workflow-test-support.ts';
 import type { Step } from './support/ci-workflow-test-support.ts';
 
-const PROCESS_FILE = 'ai-sdlc/setup/vcs.md';
+const PROCESS_FILE = 'ai-sdlc/repository/setup/upstream.md';
 
 const CLONE = /^git clone [^;|]* ai-plans\/upstream\/effect-src$/;
 
