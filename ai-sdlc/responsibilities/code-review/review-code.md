@@ -34,7 +34,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/review/reviews.md`
-- `ai-sdlc/common-knowledge/review/code-review-rules.md`
+- `ai-sdlc/specific-knowledge/review/code-review-rules.md`
 - `ai-sdlc/common-knowledge/review/reviewer-fallback.md`
 - `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`
 - `ai-sdlc/common-knowledge/commands/pr-state.md`

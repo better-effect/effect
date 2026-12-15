@@ -32,8 +32,8 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/sync/files.md`
+- `ai-sdlc/specific-knowledge/sync/files.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
-- `ai-sdlc/common-knowledge/sources.md`
+- `ai-sdlc/specific-knowledge/sources.md`
 
 </knowledge>

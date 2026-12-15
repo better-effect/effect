@@ -62,7 +62,7 @@ Each class has exactly one recovery line below, with the key `recover-` and the 
 ## Completeness
 
 - The list of classes, the list of recoveries and the budgets of <fact>limits:retry</fact> name the same classes, each exactly once.
-- A class with no recovery line or no budget, or a recovery line or a budget with no class, is a defect of the process. A Track 2 change adds the check that fails on it. Until then, the change that adds a class adds its recovery and its budget in the same change.
+- A class with no recovery line or no budget, or a recovery line or a budget with no class, is a defect of the process. A later change adds the check that fails on it. Until then, the change that adds a class adds its recovery and its budget in the same change.
 - A new kind of failure gets the class of the first line of the list that is true for it. When it needs another recovery, add a class, its recovery line and its budget in one change.
 
 ## Samples

@@ -37,7 +37,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/gates/gates.md`
-- `ai-sdlc/common-knowledge/scope/green-scope.md`
+- `ai-sdlc/specific-knowledge/scope/green-scope.md`
 - `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
 - `ai-sdlc/specific-knowledge/code/ai-first.md`
@@ -54,7 +54,7 @@
 - `ai-sdlc/specific-knowledge/code/the-word-adapter.md`
 - `ai-sdlc/specific-knowledge/code/third-party-packages.md`
 - `ai-sdlc/specific-knowledge/code/where-code-and-prose-live.md`
-- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/specific-knowledge/standards.md`
 - `ai-sdlc/specific-knowledge/migration/border-folder.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`

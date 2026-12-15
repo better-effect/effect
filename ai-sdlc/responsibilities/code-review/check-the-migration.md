@@ -31,7 +31,7 @@
 - `ai-sdlc/specific-knowledge/migration/every-new-lint-rule-or-feature-lands-with-a-sweep-issue-unde.md`
 - `ai-sdlc/specific-knowledge/migration/proof-of-no-finding.md`
 - `ai-sdlc/specific-knowledge/migration/scope.md`
-- `ai-sdlc/common-knowledge/commands/changed-lint.md`
+- `ai-sdlc/specific-knowledge/commands/changed-lint.md`
 - `ai-sdlc/specific-knowledge/commands/dogfood-tool-steps.md`
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
 

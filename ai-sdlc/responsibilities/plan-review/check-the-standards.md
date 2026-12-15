@@ -24,7 +24,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/specific-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
 
 </knowledge>

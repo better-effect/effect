@@ -32,7 +32,7 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
-- `ai-sdlc/common-knowledge/planning/files-a-plan-must-list.md`
+- `ai-sdlc/specific-knowledge/planning/files-a-plan-must-list.md`
 - `ai-sdlc/common-knowledge/pipeline/test-repair.md`
 - `ai-sdlc/common-knowledge/pipeline/rename-repair.md`
 

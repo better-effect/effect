@@ -4,7 +4,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 
 ## Before the replay tool exists
 
-- No tool replays a fixture yet. A Track 2 issue builds it. Until that tool is on main, these sections do not apply: "Evidence that a fresh checkout reproduces", "A regression case comes before the change", and the fixture lines of "Rules link to their incidents".
+- No tool replays a fixture yet. A later tool builds it. Until that tool is on main, these sections do not apply: "Evidence that a fresh checkout reproduces", "A regression case comes before the change", and the fixture lines of "Rules link to their incidents".
 - Until then, a change of an instruction puts its evidence in the PR body: the class of each finding, and the trace notes or the comments that show the incident. When the change has a measurable target, state it as the section "Success criteria are set before the run" says.
 - Until then, the verdict of that section does not apply. A candidate has no runs before it is merged, so no sample can reach a minimum. The person who merges judges the evidence.
 - The other sections apply now.

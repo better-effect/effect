@@ -33,8 +33,8 @@
 
 - `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
 - `ai-sdlc/common-knowledge/commands/red-scope-check.md`
-- `ai-sdlc/common-knowledge/commands/changed-lint.md`
-- `ai-sdlc/common-knowledge/pipeline/red-scope.md`
+- `ai-sdlc/specific-knowledge/commands/changed-lint.md`
+- `ai-sdlc/specific-knowledge/pipeline/red-scope.md`
 - `ai-sdlc/common-knowledge/pipeline/one-line-additions.md`
 
 </knowledge>

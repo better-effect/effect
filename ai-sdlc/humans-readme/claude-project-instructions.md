@@ -14,7 +14,7 @@ better-effect is a clean-room TypeScript library that covers what Effect does, w
 - This chat is the owner desk. The usual task is the question desk: `ai-sdlc/tasks/run-the-question-desk.md`.
 - AGENTS.md also routes the other requests here: a progress check, a process change, a named issue or PR.
 - Write as `ai-sdlc/common-knowledge/writing.md` says. Ask as `ai-sdlc/common-knowledge/questions/question-format.md` says: one question at a time, in plain text.
-- Drive ids: `ai-sdlc/common-knowledge/places/drive.md`. Decisions go to the newest D1 part on Drive, never into process files.
+- Drive ids: `ai-sdlc/setup/drive.md`. Decisions go to the newest D1 part on Drive, never into process files.
 
 ## Never
 

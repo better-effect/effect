@@ -24,7 +24,7 @@
 
 ## Every route line maps to a row
 
-- Until a Track 2 tool checks the inventory, it is a manual check: the validation pass compares each route line with the rows by reading.
+- Until a tool checks the inventory, it is a manual check: the validation pass compares each route line with the rows by reading.
 - An entry quotes the start of the condition of its route line verbatim, without code marks and without fact codes.
 
 - Each line of each route maps to at least one row, or to one action of the list below that moves no stage.

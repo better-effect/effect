@@ -1,7 +1,7 @@
 # Repository values
 
 - The process is reusable across repositories. Three parts change from one repository to the next. The rest is the core: `AGENTS.md` and every file under `ai-sdlc/` outside these three parts and `ai-sdlc/inbox/`.
-- `ai-sdlc/specific-knowledge/`: the knowledge of this repository. It is no setup: it holds rules, not commands or values. Examples: the code standards, the migration, the epics and the clean-room check.
+- `ai-sdlc/specific-knowledge/`: the knowledge of this repository. It is no setup: it holds rules, not commands or values. Examples: the code standards, the migration, the epics and its own checks.
 - `ai-sdlc/setup/`: the configuration of this repository, one file for each tool, with the command of each action.
 - The local `.env` file of each machine: the models and the slots.
 - The core holds no value of one repository: no issue or PR number, no question id, no decision id, no date, no story of a run, no model id and no slot name.

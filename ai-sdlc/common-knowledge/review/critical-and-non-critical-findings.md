@@ -1,6 +1,6 @@
 # Critical and non-critical findings
 
-. Only a critical finding blocks approval:
+Only a critical finding blocks approval:
 
 1. a correctness bug in behaviour the change adds or touches.
 2. security: secrets, permissions, untrusted input, supply chain.

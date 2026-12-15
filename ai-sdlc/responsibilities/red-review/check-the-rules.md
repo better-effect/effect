@@ -24,7 +24,7 @@
 
 - `ai-sdlc/specific-knowledge/commands/clean-room-check.md`
 - `ai-sdlc/specific-knowledge/code/clean-room.md`
-- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/specific-knowledge/standards.md`
 - `ai-sdlc/specific-knowledge/migration/scope.md`
 
 </knowledge>

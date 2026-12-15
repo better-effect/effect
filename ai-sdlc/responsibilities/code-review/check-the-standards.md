@@ -33,7 +33,7 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/standards.md`
+- `ai-sdlc/specific-knowledge/standards.md`
 - `ai-sdlc/common-knowledge/planning/names-an-agent-can-read.md`
 - `ai-sdlc/specific-knowledge/code/ai-first.md`
 - `ai-sdlc/specific-knowledge/code/clean-room.md`
@@ -49,6 +49,6 @@
 - `ai-sdlc/specific-knowledge/code/the-word-adapter.md`
 - `ai-sdlc/specific-knowledge/code/third-party-packages.md`
 - `ai-sdlc/specific-knowledge/code/where-code-and-prose-live.md`
-- `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
+- `ai-sdlc/specific-knowledge/scope/breaking-changes-are-allowed.md`
 
 </knowledge>

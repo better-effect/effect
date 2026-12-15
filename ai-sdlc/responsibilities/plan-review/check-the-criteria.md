@@ -30,6 +30,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/planning/plan-sections.md`
-- `ai-sdlc/common-knowledge/scope/breaking-changes-are-allowed.md`
+- `ai-sdlc/specific-knowledge/scope/breaking-changes-are-allowed.md`
 
 </knowledge>

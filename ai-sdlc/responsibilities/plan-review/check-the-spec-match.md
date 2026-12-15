@@ -22,6 +22,6 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/sources.md`
+- `ai-sdlc/specific-knowledge/sources.md`
 
 </knowledge>

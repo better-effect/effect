@@ -23,6 +23,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/commands/pr-state.md`
-- `ai-sdlc/common-knowledge/scope/green-scope.md`
+- `ai-sdlc/specific-knowledge/scope/green-scope.md`
 
 </knowledge>

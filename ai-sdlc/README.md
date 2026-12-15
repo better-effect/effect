@@ -1,7 +1,5 @@
 # AI SDLC
 
-Draft. Not in use yet.
-
 ## How it works
 
 - `AGENTS.md` is a switch on the prompt. It names one task.

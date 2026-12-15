@@ -36,8 +36,8 @@
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/commands/spec-files.md`
-- `ai-sdlc/common-knowledge/scope/red-scope.md`
+- `ai-sdlc/specific-knowledge/commands/spec-files.md`
+- `ai-sdlc/specific-knowledge/scope/red-scope.md`
 - `ai-sdlc/specific-knowledge/code/clean-room.md`
 - `ai-sdlc/specific-knowledge/code/no-comments-in-code-tests-or-tools.md`
 - `ai-sdlc/specific-knowledge/code/tests-have-no-bdd-text.md`

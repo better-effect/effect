@@ -36,7 +36,7 @@
 - `ai-sdlc/common-knowledge/review/critical-and-non-critical-findings.md`
 - `ai-sdlc/common-knowledge/review/acceptance-criterion-rewording.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
-- `ai-sdlc/common-knowledge/planning/files-a-plan-must-list.md`
+- `ai-sdlc/specific-knowledge/planning/files-a-plan-must-list.md`
 - `ai-sdlc/common-knowledge/places/decision-log.md`
 
 </knowledge>
