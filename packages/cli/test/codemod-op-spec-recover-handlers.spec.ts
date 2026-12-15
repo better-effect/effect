@@ -13,6 +13,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -107,16 +108,16 @@ async function migrate(): Promise<Migrated> {
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await promiseOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await runCodemod(options, realPorts);
+  await promiseOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await repairLoop(await projectInfo(dir), realPorts);
+  const repaired = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,

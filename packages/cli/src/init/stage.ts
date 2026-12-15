@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { Ports } from '../ports.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { readPackageJson } from '../project.ts';
 import { KIT_PACKAGE } from '../templates/imports.ts';
 import {
@@ -33,7 +34,7 @@ async function snapshotOf(cwd: string, ports: Ports): Promise<ProjectSnapshot> {
   );
   return {
     files: SNAPSHOT_FILES.filter((_, index) => present[index] === true),
-    manifest: await readPackageJson(cwd, ports),
+    manifest: await promiseOfOp(readPackageJson(cwd, ports)),
   };
 }
 

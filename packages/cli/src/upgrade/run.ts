@@ -1,6 +1,7 @@
 import { NamedError } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import { join } from 'node:path';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
 import type { HarnessResult } from '../harness.ts';
@@ -96,15 +97,19 @@ export async function writeRecord(run: Run, code: ExitCode): Promise<void> {
     ...(run.polished === undefined ? {} : { polish: run.polished.result }),
   };
   const portable = await portableFor(run);
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'upgrade.json'),
-    `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
+  await promiseOfOp(
+    writeAtomic(
+      run.ports,
+      join(run.reportRoot, 'upgrade.json'),
+      `${portable.scrubJson(JSON.stringify(record, null, 2))}\n`,
+    ),
   );
   if (run.harness === undefined) return;
-  await writeAtomic(
-    run.ports,
-    join(run.reportRoot, 'harness.json'),
-    `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
+  await promiseOfOp(
+    writeAtomic(
+      run.ports,
+      join(run.reportRoot, 'harness.json'),
+      `${portable.scrubJson(JSON.stringify(run.harness, null, 2))}\n`,
+    ),
   );
 }

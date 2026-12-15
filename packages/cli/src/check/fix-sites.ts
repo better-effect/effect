@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import type { Linter, Scope, SourceCode } from 'eslint';
 import { parser } from 'typescript-eslint';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { listSourceFiles } from '../project.ts';
 import type { CheckFinding } from '../types.ts';
 import type { FixContext, FixSite } from './fix.ts';
@@ -93,7 +94,7 @@ export function isTestFile(path: string): boolean {
 }
 
 export async function testFilesOf(context: FixContext): Promise<readonly string[]> {
-  const files = await listSourceFiles(context.cwd, context.ports);
+  const files = await promiseOfOp(listSourceFiles(context.cwd, context.ports));
   return files.filter((file) => isTestFile(file) && isInScope(file, context.scope));
 }
 

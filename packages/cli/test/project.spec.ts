@@ -8,6 +8,7 @@ import {
   loadProject,
   readPackageJson,
 } from '../src/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 import type { Ports } from '../src/ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
@@ -26,19 +27,22 @@ const unreadable = async (): Promise<never> => Promise.reject(new TypeError('EAC
 
 describe('readPackageJson', () => {
   it('[PJ-01] [regression] a missing file, invalid JSON and a JSON array each give an empty object', async () => {
-    await expect(readPackageJson(ROOT, withFiles({}))).resolves.toStrictEqual({});
-    await expect(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))).resolves.toStrictEqual(
-      {},
-    );
+    await expect(promiseOfOp(readPackageJson(ROOT, withFiles({})))).resolves.toStrictEqual({});
     await expect(
-      readPackageJson(ROOT, withFiles({ 'package.json': '[1]' })),
+      promiseOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))),
+    ).resolves.toStrictEqual({});
+    await expect(
+      promiseOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '[1]' }))),
     ).resolves.toStrictEqual({});
   });
 
   it('[PJ-02] [regression] a valid file gives its object', async () => {
     const ports = withFiles({ 'package.json': '{"name":"x","private":true}' });
 
-    await expect(readPackageJson(ROOT, ports)).resolves.toStrictEqual({ name: 'x', private: true });
+    await expect(promiseOfOp(readPackageJson(ROOT, ports))).resolves.toStrictEqual({
+      name: 'x',
+      private: true,
+    });
   });
 });
 
@@ -47,8 +51,10 @@ describe('bundlerEntriesOf', () => {
     const readable = withFiles({ 'package.json': '{"main":"dist/server.js"}' });
     const broken: Ports = { ...readable, fs: { ...readable.fs, exists: unreadable } };
 
-    await expect(bundlerEntriesOf(ROOT, readable)).resolves.toStrictEqual(['src/server.ts']);
-    await expect(bundlerEntriesOf(ROOT, broken)).resolves.toStrictEqual([]);
+    await expect(promiseOfOp(bundlerEntriesOf(ROOT, readable))).resolves.toStrictEqual([
+      'src/server.ts',
+    ]);
+    await expect(promiseOfOp(bundlerEntriesOf(ROOT, broken))).resolves.toStrictEqual([]);
   });
 });
 
@@ -65,7 +71,7 @@ describe('file lists of a project', () => {
       'main.mts': '',
     });
 
-    await expect(listSourceFiles(dir, realPorts)).resolves.toStrictEqual([
+    await expect(promiseOfOp(listSourceFiles(dir, realPorts))).resolves.toStrictEqual([
       'main.mts',
       'src/a/inner.tsx',
       'src/b.ts',
@@ -82,13 +88,13 @@ describe('file lists of a project', () => {
       },
     };
 
-    await expect(listSourceFiles(ROOT, partly)).resolves.toStrictEqual(['open/a.ts']);
+    await expect(promiseOfOp(listSourceFiles(ROOT, partly))).resolves.toStrictEqual(['open/a.ts']);
   });
 
   it('[PJ-05] [regression] markdown files are found in nested folders', async () => {
     const ports = withFiles({ 'README.md': '', 'docs/guide/start.md': '', 'docs/code.ts': '' });
 
-    await expect(listMarkdownFiles(ROOT, ports)).resolves.toStrictEqual([
+    await expect(promiseOfOp(listMarkdownFiles(ROOT, ports))).resolves.toStrictEqual([
       'README.md',
       'docs/guide/start.md',
     ]);
@@ -105,8 +111,12 @@ describe('effectStillImported', () => {
     const files = ['a.ts', 'b.ts', 'gone.ts'];
     const expected = ['@effect/platform', 'effect'];
 
-    await expect(effectStillImported(ROOT, files, ports)).resolves.toStrictEqual(expected);
-    await expect(effectStillImported(ROOT, files, ports)).resolves.toStrictEqual(expected);
+    await expect(promiseOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
+      expected,
+    );
+    await expect(promiseOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
+      expected,
+    );
   });
 
   it('[CP-03] [regression] an Effect import inside a source string does not count as an import', async () => {
@@ -114,7 +124,9 @@ describe('effectStillImported', () => {
       'a.ts': `const example = "import { Schedule } from 'effect/Schedule';";`,
     });
 
-    await expect(filesImportingEffect(ROOT, ['a.ts'], ports)).resolves.toStrictEqual([]);
+    await expect(promiseOfOp(filesImportingEffect(ROOT, ['a.ts'], ports))).resolves.toStrictEqual(
+      [],
+    );
   });
 });
 
@@ -122,7 +134,9 @@ describe('loadProject', () => {
   it('[PJ-07] [regression] the project carries its tsconfig, extension and the given bundler entries', async () => {
     const ports = withFiles({ 'package.json': '{"name":"x"}' });
 
-    await expect(loadProject(ROOT, 'packages', ports, ['src/index.ts'])).resolves.toStrictEqual({
+    await expect(
+      promiseOfOp(loadProject(ROOT, 'packages', ports, ['src/index.ts'])),
+    ).resolves.toStrictEqual({
       cwd: ROOT,
       tsconfig: 'tsconfig.json',
       packageJson: { name: 'x' },

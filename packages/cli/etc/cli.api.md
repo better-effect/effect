@@ -7,14 +7,16 @@
 import type { ESLint } from 'eslint';
 import type { FixMessagePlugin } from '@better-effect/lint';
 import { NamedErrorConstructor } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
 import type { RunContext } from '@better-effect/core';
+import type { ValueOf } from '@better-effect/core';
 
 // @public (undocumented)
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
 // @public (undocumented)
-export function applyDependencies(project: ProjectInfo, plan: DependencyPlan, ports: Ports): Promise<DependencyOutcome>;
+export const applyDependencies: (project: ProjectInfo, plan: DependencyPlan, ports: Ports) => Op<DependencyOutcome>;
 
 // @public (undocumented)
 export interface AssertionChange {
@@ -218,7 +220,7 @@ export const COMMANDS: readonly string[];
 export function compareTests(before: TestRun, after: TestRun): TestComparison;
 
 // @public (undocumented)
-export function compose(project: ProjectInfo, ports: Ports): Promise<ComposeResult>;
+export const compose: (project: ProjectInfo, ports: Ports) => Op<ComposeResult>;
 
 // @public (undocumented)
 export interface ComposeFallback {
@@ -341,7 +343,7 @@ export type DepSource = {
 export type DetectEnv = Readonly<Record<string, string | undefined>>;
 
 // @public (undocumented)
-export function detectHarness(ports: Ports, env: DetectEnv): Promise<HarnessName | undefined>;
+export const detectHarness: (ports: Ports, env: DetectEnv) => Op<HarnessName | undefined>;
 
 // @public (undocumented)
 export type DraftFate = 'applied' | 'residual';
@@ -756,7 +758,7 @@ export const MAX_RERUNS = 2;
 // Warning: (ae-forgotten-export) The symbol "BundleOptions" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export function measureBundles(side: Worktree, entries: EntryMap, ports: Ports, options?: BundleOptions): Promise<BundleSizes>;
+export const measureBundles: (side: Worktree, entries: EntryMap, ports: Ports, options?: BundleOptions) => Op<BundleSizes>;
 
 // @public (undocumented)
 export function measureRuntime(side: Worktree, entry: RuntimeEntry, fixtures: readonly RuntimeFixture[], ports: Ports, options?: RuntimeOptions): Promise<RuntimeSeries>;
@@ -1017,7 +1019,7 @@ export interface PolishRound {
 export type Ports = Pick<Io, 'exec' | 'fs' | 'git' | 'env'>;
 
 // @public (undocumented)
-export function preflight(project: ProjectInfo, ports: Ports, options?: PreflightOptions): Promise<PreflightResult>;
+export const preflight: (project: ProjectInfo, ports: Ports, options?: PreflightOptions) => Op<PreflightResult>;
 
 // @public (undocumented)
 export interface PreflightOptions {
@@ -1066,7 +1068,7 @@ export interface ProjectInfo {
 }
 
 // @public (undocumented)
-export function readEntries(side: Worktree, ports: Ports): Promise<EntryMap>;
+export const readEntries: (side: Worktree, ports: Ports) => Op<EntryMap>;
 
 // @public (undocumented)
 export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
@@ -1075,9 +1077,9 @@ export const RELEASE_VERSIONS: Readonly<Record<string, string>>;
 export function renderMarkdown(report: MigrationReport): string;
 
 // @public (undocumented)
-export function repairLoop(project: ProjectInfo, ports: Ports, options?: {
+export const repairLoop: (project: ProjectInfo, ports: Ports, options?: {
     readonly maxRounds?: number;
-}): Promise<RepairResult>;
+}) => Op<RepairResult>;
 
 // @public (undocumented)
 export interface RepairResult {
@@ -1157,7 +1159,7 @@ export interface ResolvedSite {
 }
 
 // @public (undocumented)
-export function resolveHarness(choice: 'off' | 'auto' | HarnessName, ports: Ports, env: DetectEnv): Promise<HarnessChoice>;
+export const resolveHarness: (choice: "off" | "auto" | HarnessName, ports: Ports, env: DetectEnv) => Op<HarnessChoice>;
 
 // Warning: (ae-forgotten-export) The symbol "MappingTable" needs to be exported by the entry point index.d.ts
 //
@@ -1170,10 +1172,10 @@ export function resolveSite(draft: SiteDraft, fate: DraftFate, table: MappingTab
 export function runCheckCommand(args: readonly string[], project: ProjectInfo, ports: Ports, hooks?: CheckAgentHooks): Promise<CheckCommandOutcome>;
 
 // @public (undocumented)
-export function runCodemod(options: CodemodOptions, ports: Ports): Promise<CodemodResult>;
+export const runCodemod: (options: CodemodOptions, ports: Ports) => Op<CodemodResult>;
 
 // @public (undocumented)
-export function runHarness(before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports): Promise<HarnessResult>;
+export const runHarness: (before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports) => Op<HarnessResult>;
 
 // @public (undocumented)
 export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunContext): Promise<DriveResult>;
@@ -1555,19 +1557,19 @@ export interface UpgradeRecord {
 // @public (undocumented)
 export interface UpgradeStages {
     // (undocumented)
-    readonly applyDependencies: typeof applyDependencies;
+    readonly applyDependencies: Promised<typeof applyDependencies>;
     // (undocumented)
     readonly buildReport: typeof buildReport;
     // (undocumented)
     readonly check: typeof check;
     // (undocumented)
-    readonly codemod: typeof runCodemod;
+    readonly codemod: Promised<typeof runCodemod>;
     // (undocumented)
-    readonly compose: typeof compose;
+    readonly compose: Promised<typeof compose>;
     // (undocumented)
     readonly generate: typeof generateModules;
     // (undocumented)
-    readonly harness: typeof runHarness;
+    readonly harness: Promised<typeof runHarness>;
     // Warning: (ae-forgotten-export) The symbol "runInit" needs to be exported by the entry point index.d.ts
     //
     // (undocumented)
@@ -1576,12 +1578,14 @@ export interface UpgradeStages {
     readonly planDependencies: typeof planDependencies;
     // (undocumented)
     readonly polish: typeof runPolish;
+    // Warning: (ae-forgotten-export) The symbol "Promised" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    readonly preflight: typeof preflight;
+    readonly preflight: Promised<typeof preflight>;
     // (undocumented)
-    readonly repair: typeof repairLoop;
+    readonly repair: Promised<typeof repairLoop>;
     // (undocumented)
-    readonly writeReport: typeof writeReport;
+    readonly writeReport: Promised<typeof writeReport>;
 }
 
 // @public (undocumented)
@@ -1610,10 +1614,10 @@ export interface Worktree {
 }
 
 // @public (undocumented)
-export function writeReport(dir: string, report: MigrationReport, ports: Ports, scrub?: {
+export const writeReport: (dir: string, report: MigrationReport, ports: Ports, scrub?: {
     readonly json: (text: string) => string;
     readonly markdown: (text: string) => string;
-}): Promise<{
+}) => Op<{
     readonly json: string;
     readonly markdown: string;
 }>;

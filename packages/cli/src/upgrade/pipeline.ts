@@ -1,5 +1,6 @@
 import { causeOf, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
+import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { BenchError } from '../bench/types.ts';
 import type { check } from '../check.ts';
 import { UPGRADE_PRESETS } from '../check/presets.ts';
@@ -36,11 +37,8 @@ async function preflightStage(
   { readonly stop: ExitCode } | { readonly project: ProjectInfo; readonly gitSha: string }
 > {
   const { options, ports, cwd } = run;
-  const project = await loadProject(
-    cwd,
-    options.importStyle,
-    ports,
-    await bundlerEntriesOf(cwd, ports),
+  const project = await promiseOfOp(
+    loadProject(cwd, options.importStyle, ports, await promiseOfOp(bundlerEntriesOf(cwd, ports))),
   );
   const refusal = await run.stages.preflight(project, ports, {
     allowNodeMismatch: options.allowNodeMismatch,
@@ -127,8 +125,8 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   const { cwd, ports, options } = run;
   run.ran.push('deps');
   const used = await usedImports(cwd, [...run.changed], ports);
-  const sourceFiles = await listSourceFiles(cwd, ports);
-  const residue = await effectStillImported(cwd, sourceFiles, ports);
+  const sourceFiles = await promiseOfOp(listSourceFiles(cwd, ports));
+  const residue = await promiseOfOp(effectStillImported(cwd, sourceFiles, ports));
   const plan = run.stages.planDependencies(project, used, await depSource(options, ports), {
     install: options.install,
     stillImported: residue,
@@ -144,7 +142,9 @@ async function depsStage(run: Run, project: ProjectInfo): Promise<DepsResult> {
   }
   if (outcome.changes.length > 0) run.changed.add('package.json');
   recordToolingChanges(run, outcome.tooling ?? []);
-  const reloaded = await loadProject(cwd, options.importStyle, ports, project.bundlerEntries);
+  const reloaded = await promiseOfOp(
+    loadProject(cwd, options.importStyle, ports, project.bundlerEntries),
+  );
   return { project: reloaded, used, plan, outcome };
 }
 
@@ -299,10 +299,10 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   if ('stop' in preflighted) return preflighted.stop;
   await initStage(run);
   if (run.options.bench) {
-    run.before = await addBeforeWorktree(cwd, ports);
+    run.before = await promiseOfOp(addBeforeWorktree(cwd, ports));
     run.ran.push('worktree');
   }
-  const sourceBefore = await listSourceFiles(cwd, ports);
+  const sourceBefore = await promiseOfOp(listSourceFiles(cwd, ports));
   const hashBefore = await hashes(cwd, sourceBefore, ports);
   const codemod = await codemodStage(run, sourceBefore);
   await composeStage(run, preflighted.project);
@@ -315,7 +315,7 @@ export async function runPipeline(run: Run): Promise<ExitCode> {
   noteIdleRepair(run, repaired, checked);
   await harnessStage(run);
   run.ran.push('report');
-  const sourceAfter = await listSourceFiles(cwd, ports);
+  const sourceAfter = await promiseOfOp(listSourceFiles(cwd, ports));
   const hashAfter = await hashes(cwd, sourceAfter, ports);
   const code = await reportStage(run, {
     project: deps.project,

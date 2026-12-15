@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const TARBALL_FILES = ['core', 'wire', 'cache', 'schedule', 'test'].map(
@@ -92,7 +93,7 @@ describe('upgrade-test-package-devdep', () => {
       { kind: 'tarballs', dir: join(dir, 'vendor/better-effect'), files: TARBALL_FILES },
       { install: false },
     );
-    const outcome = await applyDependencies(await projectInfo(dir), plan, realPorts);
+    const outcome = await promiseOfOp(applyDependencies(await projectInfo(dir), plan, realPorts));
     expect(outcome.changes.filter((change) => change.action === 'removed')).toHaveLength(1);
     expect(outcome.changes.filter((change) => change.action === 'added')).toHaveLength(1);
     const after = readJson(await readFileText(dir, 'package.json'), isManifest, 'package.json');
@@ -127,7 +128,7 @@ describe('upgrade-test-package-devdep', () => {
     });
     const used: readonly UsedImport[] = [{ specifier: '@better-effect/test', production: false }];
     const first = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
-    await applyDependencies(await projectInfo(dir), first, realPorts);
+    await promiseOfOp(applyDependencies(await projectInfo(dir), first, realPorts));
     expect(first.changes).not.toEqual([]);
     const second = planDependencies(await projectInfo(dir), used, REGISTRY, { install: false });
     expect(second.changes).toEqual([]);
