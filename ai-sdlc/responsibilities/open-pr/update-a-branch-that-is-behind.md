@@ -7,6 +7,14 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - merge: main into the branch of a pushed PR that is behind and has no conflict, with no hand edit.
+- retry: read-back: the remote head of the branch before a second merge.
+
+</contract>
+
 <do>
 
 - Update the branch of the PR.

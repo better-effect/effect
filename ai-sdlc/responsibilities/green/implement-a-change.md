@@ -7,6 +7,17 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - artifact: the files that the plan lists, on the work branch.
+  - issue: a new issue for a larger clean-up.
+- invariants: the frozen paths: their digest equals their digest at the frozen commit (`ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`). A changed frozen fixture fails the exit check. The same change with the same digest passes.
+- retry: read-back: the files of your worktree and the open issues, before a second attempt.
+- judgment: model: the code of each listed file, and whether a clean-up is larger.
+
+</contract>
+
 <do>
 
 - Set up your worktree on the work branch of the issue.

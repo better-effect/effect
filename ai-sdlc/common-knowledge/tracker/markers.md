@@ -62,7 +62,7 @@
 - `trace`: `TRACE worker=<agent id> model=<model id> run=<run id> outcome=<completed|handed-off|blocked|paused|failed|ownership-lost> off-path=<n> tokens=<n or unknown> cost=<USD or unknown>`, then the line `read: <paths in order>`, then one line `<guess|search|stop> in <file>: <what was missing>` for each place.
 - `polish`: `POLISH until=<UTC time of the newest trace read> fix=<n> watch=<n> not-process=<n> ask=<n> dropped=<n>`, then one line for each trace finding: `<kind> <file>: <what was missing> (<links of the trace notes>)`. The kind is `fix` (changed in the process PR), `watch` (seen, not fixed yet), `not-process` (a cause in code or tools; name the issue), `ask` (a person decides; name the issue) or `dropped` (fixed already, or a misread).
 - `sweep-note-end`: `PASS <UTC> open-prs=<n> hanging=<n> intake=<n> waiting-on-a-person=<n> new-questions=<n>`.
-- `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> woke=<n> restarted=<n> intake=<n> blockers=<n>`.
+- `watch-note`: `WATCHDOG <UTC> P0=<open> P1=<open> dogfood: <closed>/<total> lint: <closed>/<total> open-prs=<n> queued=<n> stopped=<n> shortages=<n> intake=<n> blockers=<n>`.
 - `team-idle`: `TEAM IDLE <UTC>: <n> questions waiting`.
 - `morning-report`: `MORNING REPORT`.
 - `goal-done`: `DOGFOOD + LINT COMPLETE`.

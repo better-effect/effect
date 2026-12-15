@@ -7,6 +7,16 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - pr-body-line: <fact>tracker.markers:tests-frozen-a-line-in-the-pr-body</fact>.
+  - label: the stage label, as the row `tests-approve` or `frozen-line-restore` says.
+- outputs: pr-body-line <fact>tracker.markers:tests-frozen-a-line-in-the-pr-body</fact>, with the frozen commit: the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker that the approving verdict names. GREEN reads it as the frozen commit.
+- retry: read-back: the PR body and the labels of the issue.
+
+</contract>
+
 <do>
 
 - The commit is the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker that you reviewed: the last RED commit. This holds also when GREEN commits of an earlier round come before it on the branch (a repair after a dispute), and when the branch holds two RED commits (a test repair). It is not the branch head when GREEN commits follow it.

@@ -7,6 +7,14 @@
 
 </when>
 
+<contract>
+
+- changes: artifact: the RED changes of the plan and the regression marks of cases, on the work branch.
+- outputs: result: the failing cases, the gate results and the test-scope result, for the PR body.
+- retry: read-back: the files of your worktree before a second write.
+
+</contract>
+
 <do>
 
 - Run the tests of the project. Each new case must fail because of a stub. When the branch holds GREEN commits of an earlier round, run them as `test-a-project.md` says for that case. Cases that pass at the branch head because GREEN code is there are no stop: the run on the earlier tests commit is the proof, and the hand-off posts RED READY.
