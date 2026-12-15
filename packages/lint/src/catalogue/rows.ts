@@ -1,5 +1,6 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './scopes.ts';
+import type { ScopeRef } from './scopes.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -23,14 +24,23 @@ import { SCHEMA_ROWS } from './rows/migrate/schema.ts';
 import { SOURCE_FORM_ROWS } from './rows/migrate/source-forms.ts';
 import { NAMING_ROWS } from './rows/naming.ts';
 
-const BORDER: readonly string[] = Object.freeze(['packages/kernel']);
+const BORDER: ScopeRef = Object.freeze({ '@better-effect/scope': 'kernel-folder' } as const);
 
-const NAMED_ERROR_MODULES: readonly string[] = Object.freeze([
-  '@better-effect/kernel',
-  'packages/kernel/src/named-error',
-]);
+const NAMED_ERROR_MODULES: ScopeRef = Object.freeze({
+  '@better-effect/scope': 'named-error-modules',
+} as const);
 
-const TOOLS_BORDER: readonly string[] = Object.freeze(['tools/scripts/airlocks']);
+const TOOLS_BORDER: ScopeRef = Object.freeze({ '@better-effect/scope': 'tools-border' } as const);
+
+const AIRLOCK_MODULES: ScopeRef = Object.freeze({
+  '@better-effect/scope': 'airlock-modules',
+} as const);
+
+const UNWRAP_MODULES: ScopeRef = Object.freeze({
+  '@better-effect/scope': 'unwrap-modules',
+} as const);
+
+const GENERIC_ERROR_OPTIONS = Object.freeze([Object.freeze({ kernelDirs: BORDER })]);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
@@ -793,6 +803,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
       messages: {
         untypedFailure: [
           "The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name",
+          // oxlint-disable-next-line @better-effect/no-repo-paths -- the docs site does not publish this page yet, so the public link points at the file on GitHub
           'Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure',
         ],
       },
@@ -979,6 +990,10 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-generic-error',
+      internal: [
+        { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
+        { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
+      ],
       docRow: 'lint-and-tooling-plan §3.2 #39',
       goal: 'A created error carries a name to recover by (G1, DL-122)',
       severity: 'error',
@@ -1579,7 +1594,13 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'airlock-at-edges',
-      internal: bothGates([changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER })]),
+      internal: bothGates([
+        changedError({
+          allowDirs: BORDER,
+          airlockDirs: TOOLS_BORDER,
+          airlockModules: AIRLOCK_MODULES,
+        }),
+      ]),
       goal: '`airlock` is called only in a border folder (`airlocks/**`) or the kernel (DL-196)',
       severity: 'error',
       needs: 'syntax',
@@ -1648,7 +1669,15 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'unwrap-at-edges',
-      internal: [changedError({ allowDirs: BORDER, airlockDirs: TOOLS_BORDER, anywhere: true })],
+      internal: [
+        changedError({
+          allowDirs: BORDER,
+          airlockDirs: TOOLS_BORDER,
+          anywhere: true,
+          unwrapModules: UNWRAP_MODULES,
+        }),
+        { gate: 'root', level: 'error', options: [{ unwrapModules: UNWRAP_MODULES }] },
+      ],
       goal: '`unwrap` is for edges, never inside an op (⚑ LB-02, DL-62); with `anywhere`, only a border folder or the kernel calls it (DL-196)',
       severity: 'error',
       needs: 'syntax-subset',

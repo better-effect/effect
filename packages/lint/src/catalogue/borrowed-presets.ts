@@ -1,6 +1,6 @@
 import type { LintHost } from '../catalogue.ts';
 import type { BorrowedRow, PresetSource } from './borrowed.ts';
-import { TS } from './globs.ts';
+import { TS } from './scopes.ts';
 import { deepFreeze } from './internal-settings.ts';
 
 const STRICT_TYPE_CHECKED: PresetSource = 'typescript-eslint/strict-type-checked';

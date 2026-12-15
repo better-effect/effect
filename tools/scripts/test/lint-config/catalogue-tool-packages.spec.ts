@@ -1,15 +1,20 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../src/catalogue.ts';
-import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
-import { GLOB_ORDER } from '../src/catalogue/globs.ts';
-import { findBorder, isInBorder } from '../src/kit/airlock-border.ts';
-import type { InternalSetting, RuleRow } from '../src/repo/rule-blocks.ts';
+import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
+import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
+import {
+  SCOPE_ORDER,
+  expandOptions,
+  expandScope,
+} from '../../../../packages/lint/src/catalogue/scopes.ts';
+import { findBorder, isInBorder } from '../../../../packages/lint/src/kit/airlock-border.ts';
+import type { InternalSetting, RuleRow } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { REPO_SCOPES } from './repo-scopes.ts';
 
 const SRC_GLOB = 'packages/*/src/**/*.ts';
 const TOOL_SRC_GLOB = 'packages/tools/*/src/**/*.ts';
 const AI_SDLC_TOOL_SRC_GLOB = 'packages/ai-sdlc/tools/*/src/**/*.ts';
-const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 const TOOL_AIRLOCK_FILE = 'packages/tools/io/src/airlocks/io.ts';
 const TOOL_SOURCE_FILE = 'packages/tools/release-version/src/release.ts';
 const KERNEL_DIR = 'packages/kernel';
@@ -36,7 +41,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
 
 function dirsOf(setting: InternalSetting, option: string): readonly string[] {
-  const first = setting.options?.[0];
+  const first = expandOptions(setting.options?.[0], REPO_SCOPES);
   const dirs = isRecord(first) ? first[option] : undefined;
   return Array.isArray(dirs) ? dirs.filter((dir): dir is string => typeof dir === 'string') : [];
 }
@@ -48,7 +53,11 @@ const missingFrom = (expected: readonly string[], actual: readonly string[]): re
   expected.filter((item) => !actual.includes(item));
 
 const globsOf = (settings: readonly InternalSetting[]): readonly string[] =>
-  settings.flatMap((setting) => setting.files ?? []);
+  settings.flatMap((setting) => expandScope(setting.files ?? [], REPO_SCOPES));
+
+const GLOB_ORDER: readonly (readonly string[])[] = SCOPE_ORDER.map((scope) =>
+  expandScope(scope, REPO_SCOPES),
+);
 
 const orderOf = (globs: readonly string[]): number =>
   GLOB_ORDER.findIndex((known) => JSON.stringify(known) === JSON.stringify(globs));

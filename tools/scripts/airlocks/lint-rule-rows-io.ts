@@ -13,7 +13,7 @@ export const SOURCE_GLOBS: readonly string[] = Object.freeze(['packages/*.ts', '
 export const OXLINT_BIN = 'node_modules/.bin/oxlint';
 export const CATALOGUE_FILE = 'packages/lint/src/catalogue.ts';
 export const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
-export const ROOT_BLOCKS_FILE = 'packages/lint/src/repo/repo-configs.ts';
+export const ROOT_BLOCKS_FILE = 'tools/scripts/lint-config/blocks.ts';
 export const OUTPUT_LIMIT_BYTES = 16 * 1024 * 1024;
 
 const door = (label: string): Airlock<LintRuleRowsError> =>

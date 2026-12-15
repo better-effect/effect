@@ -1,5 +1,6 @@
-import { join, posix } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { settleSync } from '@better-effect/core';
+import { AIRLOCK_RULE, listedCompanions, repositoryRoot } from './fix-agent-companions.ts';
 import type { FixContext } from './fix.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 
@@ -9,21 +10,22 @@ export const HELPER_PATH = `test/support/${HELPER_FILE}`;
 
 export const SPEC_CONFIG = 'tsconfig.spec.json';
 
-export const KERNEL_DIRECTORY = 'kernel';
-
-async function referencesKernel(context: FixContext, directory: string): Promise<boolean> {
+async function references(
+  context: FixContext,
+  directory: string,
+  target: string,
+): Promise<boolean> {
   const config = await context.read(posix.join(directory, SPEC_CONFIG));
   if (config === undefined) return false;
   const read = settleSync((): unknown => JSON.parse(config));
   const parsed: unknown = read.kind === 'ok' ? read.value : undefined;
-  const references = isRecord(parsed) ? parsed['references'] : undefined;
-  if (!Array.isArray(references)) return false;
-  const kernel = posix.join(posix.dirname(directory), KERNEL_DIRECTORY);
-  return references.some((entry: unknown) => {
+  const listed = isRecord(parsed) ? parsed['references'] : undefined;
+  if (!Array.isArray(listed)) return false;
+  return listed.some((entry: unknown) => {
     const path = isRecord(entry) ? entry['path'] : undefined;
     if (typeof path !== 'string') return false;
-    const target = posix.normalize(posix.join(directory, path));
-    return target === kernel || target === posix.join(kernel, SPEC_CONFIG);
+    const resolved = posix.normalize(posix.join(directory, path));
+    return resolved === target || resolved === posix.join(target, SPEC_CONFIG);
   });
 }
 
@@ -34,14 +36,31 @@ async function packageDirectoryOf(context: FixContext, file: string): Promise<st
   }
 }
 
+export async function sharedHelpers(context: FixContext): Promise<readonly string[]> {
+  const root = await repositoryRoot(context.cwd, context.ports);
+  const listed = await listedCompanions(root, context.ports);
+  const paths: unknown = isRecord(listed) ? listed[AIRLOCK_RULE] : undefined;
+  if (!Array.isArray(paths)) return [];
+  return paths
+    .filter((path): path is string => typeof path === 'string')
+    .filter((path) => path.endsWith(`/${HELPER_PATH}`))
+    .map((path) => relative(context.cwd, join(root, path)).split(sep).join('/'))
+    .filter((path) => !path.startsWith('../'));
+}
+
 export async function helperFor(context: FixContext, file: string): Promise<string | undefined> {
   const directory = await packageDirectoryOf(context, file);
   if (directory === undefined) return undefined;
   const own = posix.join(directory, HELPER_PATH);
   if (await context.ports.fs.exists(join(context.cwd, own))) return own;
-  if (!(await referencesKernel(context, directory))) return undefined;
-  const sibling = posix.join(posix.dirname(directory), KERNEL_DIRECTORY, HELPER_PATH);
-  return (await context.ports.fs.exists(join(context.cwd, sibling))) ? sibling : undefined;
+  for (const helper of await sharedHelpers(context)) {
+    const owner = helper.slice(0, -(HELPER_PATH.length + 1));
+    const usable =
+      (await references(context, directory, owner)) &&
+      (await context.ports.fs.exists(join(context.cwd, helper)));
+    if (usable) return helper;
+  }
+  return undefined;
 }
 
 export function importPathOf(file: string, helper: string): string {

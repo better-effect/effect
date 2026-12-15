@@ -373,11 +373,13 @@
         "{projectRoot}/scripts/test/check-lint-rule-rows*",
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
-        "{projectRoot}/scripts/test/support/module-state-lint.ts"
+        "{projectRoot}/scripts/test/support/module-state-lint.ts",
+        "{projectRoot}/scripts/lint-config/**/*",
+        "{projectRoot}/scripts/test/lint-config/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page scripts/test/lint-config/",
         "cwd": "tools"
       }
     },

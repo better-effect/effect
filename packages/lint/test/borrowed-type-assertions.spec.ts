@@ -5,7 +5,12 @@ import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, plugin } from '../src/presets.ts';
-import { changedHints, gateBlocks } from '../src/repo/repo-configs.ts';
+import { changedHints, gateBlocks as scopedGateBlocks } from '../src/repo/repo-configs.ts';
+import type { InternalGate, LintHost } from '../src/repo/rule-blocks.ts';
+import { FIXTURE_SCOPES } from './support/fixture-scopes.ts';
+
+const gateBlocks = (host: LintHost, gate: InternalGate, extra: readonly never[]) =>
+  scopedGateBlocks(host, gate, extra, FIXTURE_SCOPES);
 import { effectiveRules } from './support/effective-rules.ts';
 
 const ID = 'consistent-type-assertions';
@@ -89,7 +94,7 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
 
   it('[CR-3] its internal is one root setting at error on every TypeScript file with the option assertionStyle never and no changed setting', () => {
     expect(settingsOf(rowOf(ID))).toEqual([
-      { gate: 'root', level: 'error', files: ['**/*.ts'], options: [NEVER] },
+      { gate: 'root', level: 'error', files: ['ts'], options: [NEVER] },
     ]);
   });
 

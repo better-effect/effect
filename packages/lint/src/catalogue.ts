@@ -1,4 +1,5 @@
 import { ALL_ROWS } from './catalogue/generated.ts';
+import type { Scope } from './catalogue/scopes.ts';
 
 export type PresetName =
   | 'recommended'
@@ -38,7 +39,7 @@ export interface InternalSetting {
   readonly gate: InternalGate;
   readonly level: InternalLevel;
   readonly options?: readonly unknown[];
-  readonly files?: readonly string[];
+  readonly files?: Scope;
   readonly hosts?: readonly LintHost[];
   readonly reason?: string;
 }

@@ -1,10 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../src/catalogue.ts';
-import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
-import { SPEC_FILES } from '../src/catalogue/globs.ts';
-import { gateBlocks } from '../src/repo/repo-configs.ts';
-import type { RuleRow } from '../src/repo/rule-blocks.ts';
-import { effectiveRules } from './support/effective-rules.ts';
+import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
+import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
+import {
+  SCOPE_NAMES,
+  expandOptions,
+  expandScope,
+} from '../../../../packages/lint/src/catalogue/scopes.ts';
+import type { InternalSetting, RuleRow } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { effectiveRules } from '../../../../packages/lint/test/support/effective-rules.ts';
+import { REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
 const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
 const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
@@ -44,6 +48,7 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowAny: false,
 };
 const EVERY_TS: readonly string[] = ['**/*.ts'];
+const SPEC_FILES: readonly string[] = ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'];
 const OUTCOME_LOSS_RULES: readonly string[] = [
   'no-unsafe-finally',
   'no-promise-executor-return',
@@ -82,10 +87,40 @@ const ONE_WAY_TYPE_RULES: readonly (readonly [string, readonly unknown[]])[] = [
   ['@typescript-eslint/explicit-member-accessibility', [{ accessibility: 'no-public' }]],
   ['@typescript-eslint/class-literal-property-style', ['fields']],
 ];
-const rowOf = (id: string): RuleRow | undefined =>
-  [...BORROWED_ROWS, ...CATALOGUE].find((candidate) => candidate.id === id);
+interface ResolvedSetting extends Omit<InternalSetting, 'files'> {
+  readonly files?: readonly string[];
+}
+
+interface ResolvedRow extends Omit<RuleRow, 'internal'> {
+  readonly internal: readonly ResolvedSetting[];
+}
+
+const ROWS: readonly RuleRow[] = [...BORROWED_ROWS, ...CATALOGUE];
+
+function resolved({ files, options, ...rest }: InternalSetting): ResolvedSetting {
+  return {
+    ...rest,
+    ...(options === undefined
+      ? {}
+      : { options: options.map((option) => expandOptions(option, REPO_SCOPES)) }),
+    ...(files === undefined ? {} : { files: [...expandScope(files, REPO_SCOPES)] }),
+  };
+}
+
+const rowOf = (id: string): ResolvedRow | undefined => {
+  const row = ROWS.find((candidate) => candidate.id === id);
+  return row === undefined ? undefined : { ...row, internal: row.internal.map(resolved) };
+};
 
 describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by hand', () => {
+  it('[BR-0] every row names its files by scope, and the repository lint config gives the globs', () => {
+    const named = ROWS.flatMap((row) => row.internal.flatMap((setting) => setting.files ?? []));
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((name) => !SCOPE_NAMES.includes(name))).toStrictEqual([]);
+    expect(named.filter((name) => name.includes('/'))).toStrictEqual([]);
+    for (const name of SCOPE_NAMES) expect(REPO_SCOPES[name], name).toBeDefined();
+  });
+
   it('[BR-1] local/no-module-state is an eslint-only row that is on for the sources at both gates', () => {
     const found = rowOf(MODULE_STATE);
     expect(found?.host).toStrictEqual(['eslint']);

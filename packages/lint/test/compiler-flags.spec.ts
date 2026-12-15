@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
-import { SRC, TS } from '../src/catalogue/globs.ts';
+import { SRC, TS } from '../src/catalogue/scopes.ts';
 import { rootOff } from '../src/catalogue/internal-settings.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';

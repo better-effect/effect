@@ -1,5 +1,6 @@
 import type { CatalogueRow } from '../../catalogue.ts';
 import { rootOffForRepo } from '../../catalogue/internal-settings.ts';
+import { CHANGED_SOURCES, KERNEL } from '../../catalogue/scopes.ts';
 import { defineRow } from '../../internal/define-row.ts';
 
 export const row: CatalogueRow = Object.freeze(
@@ -13,7 +14,9 @@ export const row: CatalogueRow = Object.freeze(
     presets: [],
     host: ['oxlint'],
     internal: [
-      { gate: 'changed', level: 'error' },
+      { gate: 'changed', level: 'off' },
+      { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
+      { gate: 'changed', level: 'off', files: KERNEL },
       rootOffForRepo('37 findings in 9 files on main; turns on in #3130'),
     ],
     status: 'built',

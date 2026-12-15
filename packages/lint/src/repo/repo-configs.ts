@@ -4,6 +4,7 @@ import { BORROWED_ROWS } from '../catalogue/borrowed.ts';
 import { deepFreeze } from '../catalogue/internal-settings.ts';
 import { PLUGIN_PREFIX, plugin } from '../presets.ts';
 import type { FlatConfigEntry } from '../presets.ts';
+import type { Scopes } from '../catalogue/scopes.ts';
 import { TYPESCRIPT_ESLINT_PREFIX } from './host-ids.ts';
 import { buildHostBlocks } from './rule-blocks.ts';
 import type { HostBlock, RuleRow } from './rule-blocks.ts';
@@ -31,12 +32,13 @@ export function gateBlocks(
   host: LintHost,
   gate: InternalGate,
   extraRows: readonly RuleRow[],
+  scopes: Scopes,
 ): readonly HostBlock[] {
   const ours = CATALOGUE.filter((row) => row.kind !== 'borrowed');
   const catalogued: readonly RuleRow[] = CATALOGUE.filter((row) => row.kind === 'borrowed').map(
     (row) => ({ id: fullIdOf(row.id), host: row.host, internal: row.internal }),
   );
-  return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS, ...extraRows], gate);
+  return buildHostBlocks(host, ours, [...catalogued, ...BORROWED_ROWS, ...extraRows], gate, scopes);
 }
 
 export function changedHints(): Readonly<Record<string, string>> {
@@ -50,13 +52,13 @@ export function changedHints(): Readonly<Record<string, string>> {
   return Object.freeze(hints);
 }
 
-export function rootBlocks(host: LintHost): readonly HostBlock[] {
-  return gateBlocks(host, 'root', []);
+export function rootBlocks(host: LintHost, scopes: Scopes): readonly HostBlock[] {
+  return gateBlocks(host, 'root', [], scopes);
 }
 
-function entriesFor(host: LintHost): readonly FlatConfigEntry[] {
+function entriesFor(host: LintHost, scopes: Scopes): readonly FlatConfigEntry[] {
   return Object.freeze(
-    rootBlocks(host).map((block, index) =>
+    rootBlocks(host, scopes).map((block, index) =>
       Object.freeze({
         name: `${PLUGIN_PREFIX}/repo/${host}/${String(index)}`,
         ...(block.files === undefined ? {} : { files: deepFreeze(block.files) }),
@@ -67,6 +69,6 @@ function entriesFor(host: LintHost): readonly FlatConfigEntry[] {
   );
 }
 
-export const repoConfigs: RepoConfigs = Object.freeze({
-  eslint: Object.freeze(entriesFor('eslint')),
-});
+export function repoConfigsFor(scopes: Scopes): RepoConfigs {
+  return Object.freeze({ eslint: Object.freeze(entriesFor('eslint', scopes)) });
+}

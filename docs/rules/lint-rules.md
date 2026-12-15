@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 121 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 122 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -944,6 +944,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 - `{{from}}` is the old name of `{{to}}`
   - Fix: Write `{{to}}`
+
+## no-repo-paths
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{path}}` starts with `{{folder}}`, a top-level folder of the repository, so the published package depends on the layout of the repository
+  - Fix: move `{{path}}` to the repository config and pass it in as an option
 
 ## no-result-in-factory
 

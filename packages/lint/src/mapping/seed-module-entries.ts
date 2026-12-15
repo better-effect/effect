@@ -42,7 +42,7 @@ function moduleEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-time',
       anchor: 'time',
-      source: 'docs/architecture/arc42/G1.md',
+      source: 'G1',
     }),
     ...many('Duration', ['millis', 'seconds', 'minutes'], {
       replacement: 'a number of milliseconds',
@@ -171,7 +171,7 @@ function moduleEntries(): readonly MappingEntry[] {
       rule: 'migrate-option',
       anchor: 'rule-migrate-option',
       type: true,
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
     ...many('Option', ['some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'], {
       replacement: 'T | undefined or a tagged some/none data union, based on the type of T',
@@ -179,7 +179,7 @@ function moduleEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-option',
       anchor: 'rule-migrate-option',
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
     build('Context', 'Service', {
       replacement: 'an interface plus a key in the deps type',
@@ -200,14 +200,14 @@ function moduleEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-services',
       anchor: 'services-wire',
-      source: 'docs/conversion/C08-effect-core-01.md',
+      source: 'C08',
     }),
     ...many('Context', ['Tag'], {
       replacement: 'an interface plus a key in the deps type',
       fix: 'auto',
       rule: 'migrate-services',
       anchor: 'services-wire',
-      source: 'docs/architecture/arc42/G3.md',
+      source: 'G3',
     }),
     ...many(
       'Layer',

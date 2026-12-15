@@ -1,16 +1,19 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
-import { CATALOGUE } from '../src/catalogue.ts';
-import { TS } from '../src/catalogue/globs.ts';
-import { borrowedRuleId } from '../src/repo/host-ids.ts';
-import { rootBlocks, gateBlocks } from '../src/repo/repo-configs.ts';
-import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
-import { sameFiles } from '../src/repo/rule-blocks.ts';
-import { PLUGIN_PREFIX } from '../src/presets.ts';
+import { BORROWED_ROWS } from '../../../../packages/lint/src/catalogue/borrowed.ts';
+import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
+import { borrowedRuleId } from '../../../../packages/lint/src/repo/host-ids.ts';
+import {
+  REPO_SCOPES,
+  renderOxlintrc,
+  repoGateBlocks as gateBlocks,
+  repoRootBlocks as rootBlocks,
+} from './repo-scopes.ts';
+import { sameFiles } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { PLUGIN_PREFIX } from '../../../../packages/lint/src/presets.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const KNOWN_HOSTS = ['eslint', 'oxlint'] as const;
 const OXC_RULES = [
   'oxc/no-accumulating-spread',
@@ -142,11 +145,11 @@ describe('repository lint rule hosts', () => {
     const blocks = rootBlocks('oxlint');
     const expectedRules = Object.fromEntries(
       blocks
-        .filter(({ files }) => files === undefined || sameFiles(files, TS))
+        .filter(({ files }) => files === undefined || sameFiles(files, REPO_SCOPES.ts))
         .flatMap(({ rules: blockRules }) => Object.entries(blockRules)),
     );
     const expectedOverrides = blocks
-      .filter(({ files }) => files !== undefined && !sameFiles(files, TS))
+      .filter(({ files }) => files !== undefined && !sameFiles(files, REPO_SCOPES.ts))
       .map(({ files, rules: blockRules }) => ({ files, rules: blockRules }));
     expect({
       correctness: isRecord(record['categories']) ? record['categories']['correctness'] : undefined,

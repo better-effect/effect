@@ -1,5 +1,6 @@
 import type { InternalSetting } from '../catalogue.ts';
-import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './globs.ts';
+import { CHANGED_SOURCES, TEST, TOOLING_PACKAGES } from './scopes.ts';
+import type { Scope } from './scopes.ts';
 
 export const TEST_SHAPES_REASON =
   'test code builds floating ops, Effect-shaped data and plain failure classes on purpose';
@@ -14,7 +15,7 @@ export function deepFreeze<T>(value: T): T {
   return Object.freeze(value);
 }
 
-export function rootOff(files: readonly string[], reason: string): InternalSetting {
+export function rootOff(files: Scope, reason: string): InternalSetting {
   return Object.freeze({ gate: 'root', level: 'off', files, reason });
 }
 

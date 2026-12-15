@@ -1,11 +1,21 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
-import { gateBlocks } from '../src/repo/repo-configs.ts';
+import { expandScope } from '../src/catalogue/scopes.ts';
+import type { Scope } from '../src/catalogue/scopes.ts';
+import { gateBlocks as scopedGateBlocks } from '../src/repo/repo-configs.ts';
+import type { InternalGate, LintHost } from '../src/repo/rule-blocks.ts';
+import { FIXTURE_SCOPES } from './support/fixture-scopes.ts';
+
+const gateBlocks = (host: LintHost, gate: InternalGate, extra: readonly never[]) =>
+  scopedGateBlocks(host, gate, extra, FIXTURE_SCOPES);
+
+const globsOf = (files: Scope | undefined): readonly string[] =>
+  expandScope(files ?? [], FIXTURE_SCOPES);
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -146,7 +156,8 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
 
   it('[NCB-3] its internal settings hold one root error setting for the TypeScript files with the exact options, and no changed setting', () => {
     const settings = rowOf(ROW_ID)?.internal ?? [];
-    expect(settings[0]).toMatchObject({ gate: 'root', level: 'error', files: TYPESCRIPT_FILES });
+    expect(settings[0]).toMatchObject({ gate: 'root', level: 'error' });
+    expect(globsOf(settings[0]?.files)).toEqual(TYPESCRIPT_FILES);
     expect(settings[0]?.options).toEqual(NAMING_OPTIONS);
     expect(settings.filter((setting) => setting.gate === 'changed')).toHaveLength(0);
   });
@@ -162,8 +173,8 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     );
     expect(errorBlock?.files).toEqual(TYPESCRIPT_FILES);
     expect(errorBlock?.rules[RULE_ID]).toEqual(['error', ...NAMING_OPTIONS]);
-    expect(offSetting?.files?.length).toBeGreaterThan(0);
-    expect(offBlock?.files).toEqual(offSetting?.files);
+    expect(globsOf(offSetting?.files).length).toBeGreaterThan(0);
+    expect(offBlock?.files).toEqual(globsOf(offSetting?.files));
     expect(offBlock?.rules[RULE_ID]).toBe('off');
     expect(ruleNamesOf(root).filter((name) => name.endsWith('naming-convention'))).toHaveLength(2);
     expect(
@@ -215,18 +226,13 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
     }
   });
 
-  it('[NCB-6] the row has exactly one rootOff setting, its reason names #3138, and each listed path is an existing TypeScript file', () => {
+  it('[NCB-6] the row has exactly one rootOff setting, its reason names #3138, and it names the rename-debt scope', () => {
     const offs = (rowOf(ROW_ID)?.internal ?? []).filter(
       (setting) => setting.gate === 'root' && setting.level === 'off',
     );
     expect(offs).toHaveLength(1);
     expect(offs[0]?.reason ?? '').toContain('#3138');
-    const files = offs[0]?.files ?? [];
-    expect(files.length).toBeGreaterThan(0);
-    for (const file of files) {
-      expect(file.endsWith('.ts'), file).toBe(true);
-      expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true);
-    }
+    expect(offs[0]?.files).toStrictEqual(['rename-debt']);
   });
 
   it('[NCB-7] ESLint with the repo config reports exactly the boolean property without is, the property userId, the function toJson, the type JsonValue and the type urlPattern', () => {

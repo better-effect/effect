@@ -1,7 +1,6 @@
-import { TS } from '../catalogue/globs.ts';
-import { rootBlocks } from './repo-configs.ts';
-import { sameFiles } from './rule-blocks.ts';
-import type { HostBlock } from './rule-blocks.ts';
+import type { HostBlock } from '@better-effect/lint/internal';
+import { rootBlocks } from './blocks.ts';
+import { SCOPES } from './scopes.ts';
 
 const PRINT_WIDTH = 100;
 const STEP = '  ';
@@ -87,7 +86,7 @@ export const OXLINT_OPTIONS = Object.freeze({
 });
 
 function isTopLevel({ files }: HostBlock): boolean {
-  return files === undefined || sameFiles(files, TS);
+  return files === undefined || JSON.stringify(files) === JSON.stringify(SCOPES.ts);
 }
 
 export function renderOxlintrc(): string {

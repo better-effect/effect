@@ -2,16 +2,21 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { CATALOGUE } from '../src/catalogue.ts';
-import type { CatalogueRow, InternalSetting, LintHost } from '../src/catalogue.ts';
-import { renderOxlintrc } from '../src/repo/oxlint-config.ts';
-import { rootBlocks } from '../src/repo/repo-configs.ts';
-import type { HostBlock } from '../src/repo/rule-blocks.ts';
-import { uncovered } from './support/root-coverage.ts';
+import { CATALOGUE } from '../../../../packages/lint/src/catalogue.ts';
+import type {
+  CatalogueRow,
+  InternalSetting,
+  LintHost,
+} from '../../../../packages/lint/src/catalogue.ts';
+import { expandOptions, expandScope } from '../../../../packages/lint/src/catalogue/scopes.ts';
+import type { Scope } from '../../../../packages/lint/src/catalogue/scopes.ts';
+import { REPO_SCOPES, renderOxlintrc, repoRootBlocks as rootBlocks } from './repo-scopes.ts';
+import type { HostBlock } from '../../../../packages/lint/src/repo/rule-blocks.ts';
+import { uncovered } from '../../../../packages/lint/test/support/root-coverage.ts';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const OXLINTRC = '.oxlintrc.json';
-const REGENERATE = 'pnpm --filter @better-effect/lint gen:repo-config';
+const REGENERATE = 'pnpm run gen:lint-config';
 const PLUGIN_PREFIX = '@better-effect';
 
 const GROUP_A: readonly string[] = Object.freeze([
@@ -97,7 +102,9 @@ const rowById = (id: string): CatalogueRow => {
 
 const entryOf = (setting: InternalSetting): unknown => {
   const options = setting.options ?? [];
-  return options.length === 0 ? setting.level : [setting.level, ...options];
+  return options.length === 0
+    ? setting.level
+    : [setting.level, ...options.map((option) => expandOptions(option, REPO_SCOPES))];
 };
 
 const blockWithFiles = (
@@ -108,8 +115,11 @@ const blockWithFiles = (
   return blocks.find((block) => JSON.stringify(block.files ?? null) === wanted);
 };
 
-const entryAt = (host: LintHost, id: string, files: readonly string[] | undefined): unknown =>
-  blockWithFiles(rootBlocks(host), files)?.rules[ruleName(id)];
+const entryAt = (host: LintHost, id: string, files: Scope | undefined): unknown =>
+  blockWithFiles(
+    rootBlocks(host),
+    files === undefined ? undefined : expandScope(files, REPO_SCOPES),
+  )?.rules[ruleName(id)];
 
 const topEntryAt = (host: LintHost, id: string): unknown => entryAt(host, id, undefined);
 
@@ -234,8 +244,9 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     expect(changedSettingsOf('kernel-boundary')).toContainEqual({
       gate: 'changed',
       level: 'off',
-      files: ['packages/kernel/**'],
+      files: ['kernel'],
     });
+    expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
     expect(changedSettingsOf('no-comments')).toContainEqual({ gate: 'changed', level: 'error' });
     expect(changedSettingsOf('suggest-extract')).toContainEqual({
       gate: 'changed',
@@ -244,6 +255,7 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
     expect(changedSettingsOf('no-io-outside-op')).toContainEqual({
       gate: 'changed',
       level: 'error',
+      files: ['src', 'tool-package-src'],
     });
   });
 
@@ -268,9 +280,7 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
   it('[RCV-07] a root off setting for a file list or without an issue reference is no table entry', () => {
     const filed = probeRow({
       id: 'probe-filed',
-      internal: [
-        { gate: 'root', level: 'off', files: ['packages/kernel/**'], reason: 'turns on in #3126' },
-      ],
+      internal: [{ gate: 'root', level: 'off', files: ['kernel'], reason: 'turns on in #3126' }],
     });
     const withoutIssue = probeRow({
       id: 'probe-without-issue',

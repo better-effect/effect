@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { rootBlocks } from '../src/repo/repo-configs.ts';
+import { repoRootBlocks as rootBlocks } from './repo-scopes.ts';
 import {
   HOST_NAMES,
   appliesTo,
@@ -12,9 +12,12 @@ import {
   rulesFromBlocks,
   sampleFileOf,
   sampleFilesOf,
-} from './support/effective-rules.ts';
+} from '../../../../packages/lint/test/support/effective-rules.ts';
 
-const BASELINE_FILE = path.resolve(import.meta.dirname, 'fixtures/root-config-baseline.json');
+const BASELINE_FILE = path.resolve(
+  import.meta.dirname,
+  '../../../../packages/lint/test/fixtures/root-config-baseline.json',
+);
 
 describe('[repo-config-resolved][DL-361] the root configs are checked against the generator', () => {
   it('[RC-23] [regression] every rule the generator resolves for a sample file is in the tool config at the same level', async () => {
@@ -97,9 +100,9 @@ describe('[repo-config-resolved][DL-361] the root configs are checked against th
       });
     }
     for (const host of HOST_NAMES) {
-      const blocks = rootBlocks(host);
-      const resolved = sampleFilesOf(blocks).flatMap((file) =>
-        Object.keys(rulesFromBlocks(blocks, file)),
+      const hostBlocks = rootBlocks(host);
+      const resolved = sampleFilesOf(hostBlocks).flatMap((file) =>
+        Object.keys(rulesFromBlocks(hostBlocks, file)),
       );
       expect({ host, resolved: resolved.length > 0 }).toStrictEqual({ host, resolved: true });
     }

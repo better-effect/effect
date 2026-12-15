@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { cwd } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { rowOf } from '../../src/catalogue.ts';
+import { scopeRef } from '../../src/catalogue/scopes.ts';
 import { configs } from '../../src/presets.ts';
 import { noDuplicateErrorNameRule } from '../../src/rules/no-duplicate-error-name.ts';
 import type { RuleOptions } from '../../src/types.ts';
@@ -361,13 +362,13 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     } satisfies RuleOptions['no-duplicate-error-name']).toStrictEqual(REPO[0]);
   });
 
-  it('[no-duplicate-error-name] [DEN-22] the catalogue row sets the option on package sources only', () => {
+  it('[no-duplicate-error-name] [DEN-22] the catalogue row sets the option on package sources only, by scope name and scope reference', () => {
     expect(rowOf(RULE)?.internal.filter((setting) => setting.files !== undefined)).toStrictEqual([
       {
         gate: 'root',
         level: 'error',
-        files: [SOURCE_GLOB],
-        options: [{ platformNames: 'all', namedErrorModules: REPO_MODULES }],
+        files: ['src'],
+        options: [{ platformNames: 'all', namedErrorModules: scopeRef('named-error-modules') }],
       },
     ]);
   });

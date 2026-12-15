@@ -180,6 +180,17 @@ describe('check --fix: test-local airlock constructions', () => {
     expect(result.lines.some((line) => line.includes(LEFT_HELPER_UNREACHABLE))).toBe(true);
   });
 
+  it('[CFL-13] a helper of another package comes only from better-effect.companions in the root package.json', async () => {
+    const original = source('airlock({ classify })');
+    const dir = await fixtureProject({
+      'package.json': JSON.stringify({ name: 'fixture' }),
+      [FILE]: original,
+    });
+    const result = await rewrite(dir, FILE);
+    expect(result.text).toBe(original);
+    expect(result.lines.some((line) => line.includes(LEFT_HELPER_UNREACHABLE))).toBe(true);
+  });
+
   it('[CFL-11] [regression] ignores another package, the helper and non-test files', async () => {
     const other = source('airlock({ classify })', "import { airlock } from 'other-lib';");
     const dir = await fixtureProject({

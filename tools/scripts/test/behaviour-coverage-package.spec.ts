@@ -14,7 +14,7 @@ const PROCESS_TIMEOUT_MS = 60_000;
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
   '.oxlintrc.json',
-  'packages/lint/src/catalogue/globs.ts',
+  'tools/scripts/lint-config/scopes.ts',
 ]);
 
 function textOf(file: string): string {

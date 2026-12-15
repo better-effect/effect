@@ -148,6 +148,6 @@ describe('check-boundaries tool package', () => {
   it('[BDP-07] the old script is gone and no lint list names it', () => {
     expect(existsSync(path.join(ROOT, OLD_SCRIPT))).toBe(false);
     expect(readRepoText('.oxlintrc.json')).not.toContain(OLD_SCRIPT);
-    expect(readRepoText('packages/lint/src/catalogue/globs.ts')).not.toContain(OLD_SCRIPT);
+    expect(readRepoText('tools/scripts/lint-config/scopes.ts')).not.toContain(OLD_SCRIPT);
   });
 });

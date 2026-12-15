@@ -63,7 +63,7 @@ interface FileRecord {
   readonly text: string;
 }
 
-export { HELPER_FILE, HELPER_PATH, KERNEL_DIRECTORY, SPEC_CONFIG } from './fix-airlock-helper.ts';
+export { HELPER_FILE, HELPER_PATH, SPEC_CONFIG } from './fix-airlock-helper.ts';
 
 export const HELPER_NAME = 'classifyingAirlock';
 

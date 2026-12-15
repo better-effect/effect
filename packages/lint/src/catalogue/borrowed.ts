@@ -15,7 +15,8 @@ import {
   TOOLS,
   TS,
   UNREACHABLE_SPEC,
-} from './globs.ts';
+} from './scopes.ts';
+import type { Scope } from './scopes.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
 import {
   CHANGED_ON,
@@ -40,11 +41,7 @@ export interface BorrowedRow {
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
-const FILE_WIDE_SCOPE: readonly string[] = Object.freeze([
-  ...SRC,
-  ...TOOLS,
-  'packages/ai-sdlc/tools/**/*.ts',
-]);
+const FILE_WIDE_SCOPE: Scope = Object.freeze([...SRC, ...TOOLS, 'ai-sdlc-tool-files'] as const);
 export const STRICT_BOOLEAN_OPTIONS = Object.freeze({
   allowString: false,
   allowNumber: false,
@@ -62,15 +59,11 @@ const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
 const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
-const PARAM_NAMES_DEBT: readonly string[] = Object.freeze(['packages/wire/test/support/async.ts']);
+const PARAM_NAMES_DEBT: Scope = Object.freeze(['param-names-debt'] as const);
 const PARAM_NAMES_REASON = 'temporary until #2756';
-const PREFER_FOR_OF_DEBT: readonly string[] = Object.freeze([
-  'packages/lint/src/rules/no-weakmap-side-table.ts',
-]);
+const PREFER_FOR_OF_DEBT: Scope = Object.freeze(['prefer-for-of-debt'] as const);
 const PREFER_FOR_OF_REASON = 'temporary until #2748';
-const PROBE_FILES: readonly string[] = Object.freeze([
-  'packages/tools/global-changes/src/global-changes-probe.ts',
-]);
+const PROBE_FILES: Scope = Object.freeze(['probe-files'] as const);
 const PROBE_REASON =
   'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
@@ -80,13 +73,7 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
-const PINNED_SYNC_FILES: readonly string[] = Object.freeze([
-  'packages/kernel/src/fake-clock.ts',
-  'packages/kernel/src/internal/invoke.ts',
-  'packages/kernel/test/fake-clock.spec.ts',
-  'packages/test/test/fake-clock.spec.ts',
-  'packages/core/test/transform.spec.ts',
-]);
+const PINNED_SYNC_FILES: Scope = Object.freeze(['pinned-sync-files'] as const);
 const PINNED_SYNC_REASON =
   'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
 const GUARD_COPY_TESTS_REASON =
@@ -106,7 +93,7 @@ const ESLINT_SELECTORS = Object.freeze([
   }),
 ]);
 
-function on(files: readonly string[], options?: readonly unknown[]): InternalSetting {
+function on(files: Scope, options?: readonly unknown[]): InternalSetting {
   return { gate: 'root', level: 'error', files, ...(options === undefined ? {} : { options }) };
 }
 
@@ -164,10 +151,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: ESLINT,
       internal: [
         on(TS, ['property']),
-        rootOff(
-          ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
-          'temporary until #2286 (DL-384)',
-        ),
+        rootOff(['method-signature-debt'], 'temporary until #2286 (DL-384)'),
       ],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },

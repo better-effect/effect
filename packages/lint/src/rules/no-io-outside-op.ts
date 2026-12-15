@@ -34,10 +34,6 @@ const NODE_PREFIX = 'node:';
 
 const ANONYMOUS_FUNCTION = 'the function';
 
-const KERNEL_FOLDER = 'packages/kernel/';
-
-const SOURCE_SCOPE = Object.freeze(/^packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+\/src\//);
-
 const OWN_SPECIFIER = Object.freeze(/^(?:\.{1,2}(?:\/|$)|[#~]|@better-effect\/)/);
 
 const MEMBER_HOLDERS: ReadonlySet<string> = new Set(['MethodDefinition', 'Property']);
@@ -54,12 +50,7 @@ interface Reading {
 
 function isOutOfScope(context: Context): boolean {
   const path = projectRelativePath(context.filename, context.cwd);
-  return (
-    !SOURCE_SCOPE.test(path) ||
-    path.startsWith(KERNEL_FOLDER) ||
-    isTestFile(path) ||
-    isEdgeFile(context.filename, context.cwd, DEFAULT_EDGE_DIRS)
-  );
+  return isTestFile(path) || isEdgeFile(context.filename, context.cwd, DEFAULT_EDGE_DIRS);
 }
 
 function readFile(context: Context, program: Node): Reading {

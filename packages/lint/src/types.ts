@@ -80,6 +80,7 @@ export type RuleName =
   | 'no-top-level-await'
   | 'kernel-boundary'
   | 'no-io-outside-op'
+  | 'no-repo-paths'
   | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'

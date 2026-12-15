@@ -5,7 +5,8 @@ import type {
   InternalSetting as CatalogueSetting,
   LintHost,
 } from '../catalogue.ts';
-import { GLOB_ORDER } from '../catalogue/globs.ts';
+import { SCOPE_NAMES, SCOPE_ORDER, expandOptions, expandScope } from '../catalogue/scopes.ts';
+import type { Scope, Scopes } from '../catalogue/scopes.ts';
 import { PLUGIN_PREFIX } from '../presets.ts';
 import type { RuleEntry } from '../presets.ts';
 import { borrowedRuleId } from './host-ids.ts';
@@ -41,7 +42,7 @@ interface NamedRow {
 }
 
 interface Draft {
-  readonly files?: readonly string[];
+  readonly files?: Scope;
   readonly rules: Record<string, RuleEntry>;
 }
 
@@ -55,6 +56,9 @@ function problemOf(row: RuleRow): string | undefined {
   if (host !== undefined) return `unknown host "${host}"`;
   const gate = row.internal.find((setting) => !KNOWN_GATES.includes(setting.gate));
   if (gate !== undefined) return `unknown gate "${gate.gate}"`;
+  const names: readonly string[] = row.internal.flatMap((setting) => setting.files ?? []);
+  const scope = names.find((name) => !SCOPE_NAMES.some((known) => known === name));
+  if (scope !== undefined) return `unknown scope "${scope}"`;
   const contradicts = row.internal.some(
     (setting) => setting.level === 'off' && setting.options !== undefined,
   );
@@ -66,8 +70,9 @@ function checked(row: RuleRow): void {
   if (problem !== undefined) fail(`rule row "${row.id}" has ${problem}`);
 }
 
-function entryOf({ level, options = [] }: InternalSetting): RuleEntry {
-  return options.length === 0 ? level : [level, ...options];
+function entryOf({ level, options = [] }: InternalSetting, scopes: Scopes): RuleEntry {
+  if (options.length === 0) return level;
+  return [level, ...options.map((option) => expandOptions(option, scopes))];
 }
 
 function settingsFor(row: RuleRow, host: LintHost, gate: InternalGate): readonly InternalSetting[] {
@@ -87,11 +92,11 @@ export function sameFiles(
 
 function rankOf({ files }: Draft): number {
   if (files === undefined) return EVERY_FILE;
-  const at = GLOB_ORDER.findIndex((known) => sameFiles(known, files));
-  return at === EVERY_FILE ? GLOB_ORDER.length : at;
+  const at = SCOPE_ORDER.findIndex((known) => sameFiles(known, files));
+  return at === EVERY_FILE ? SCOPE_ORDER.length : at;
 }
 
-function draftFor(drafts: Map<string, Draft>, files: readonly string[] | undefined): Draft {
+function draftFor(drafts: Map<string, Draft>, files: Scope | undefined): Draft {
   const key = JSON.stringify(files ?? null);
   const found = drafts.get(key);
   if (found !== undefined) return found;
@@ -105,6 +110,7 @@ export function buildHostBlocks(
   rows: readonly RuleRow[],
   borrowedRows: readonly RuleRow[],
   gate: InternalGate,
+  scopes: Scopes,
 ): readonly HostBlock[] {
   const named: readonly NamedRow[] = [
     ...rows.map((row) => ({ name: `${PLUGIN_PREFIX}/${row.id}`, row })),
@@ -114,8 +120,12 @@ export function buildHostBlocks(
   for (const { name, row } of named) {
     checked(row);
     for (const setting of settingsFor(row, host, gate)) {
-      draftFor(drafts, setting.files).rules[name] = entryOf(setting);
+      draftFor(drafts, setting.files).rules[name] = entryOf(setting, scopes);
     }
   }
-  return [...drafts.values()].toSorted((left, right) => rankOf(left) - rankOf(right));
+  return [...drafts.values()]
+    .toSorted((left, right) => rankOf(left) - rankOf(right))
+    .map(({ files, rules }) =>
+      files === undefined ? { rules } : { files: expandScope(files, scopes), rules },
+    );
 }

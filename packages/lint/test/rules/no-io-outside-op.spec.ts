@@ -277,6 +277,13 @@ const invalid: InvalidCase[] = [
     'packages/tools/pick/src/deep/tracker.ts',
   ),
   reported(
+    'IOO-05',
+    'the rule holds no folder list: a file in any folder that the config gives it is judged',
+    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
+    [{ needle: 'attempt(', fn: 'download', call: 'attempt' }],
+    'src/download.ts',
+  ),
+  reported(
     'IOO-09',
     'the name of a function that is a constant, a method and a default export that has no name',
     lines(
@@ -496,24 +503,6 @@ const valid: ValidCase[] = [
   ),
   silent(
     'IOO-05',
-    'a call in a file of a package source folder that is outside the scope paths is not judged',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'packages/cli/scripts/download.ts',
-  ),
-  silent(
-    'IOO-05',
-    'a file in the tools folder is outside the scope paths',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'tools/scripts/download.ts',
-  ),
-  silent(
-    'IOO-05',
-    'an app source folder is outside the scope paths',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'apps/website/src/download.ts',
-  ),
-  silent(
-    'IOO-05',
     'a spec file inside a source folder is skipped',
     lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
     'packages/cli/src/download.spec.ts',
@@ -547,19 +536,6 @@ const valid: ValidCase[] = [
       '}',
     ),
     'packages/tools/pick/src/airlocks/gh.ts',
-  ),
-  silent(
-    'IOO-05',
-    'the kernel is the raw layer and is skipped',
-    lines(
-      "import { airlock } from './airlock.ts';",
-      EDGE_ATTEMPT,
-      'export function build() {',
-      '  attempt();',
-      "  return airlock({ classify: () => 'defect' });",
-      '}',
-    ),
-    'packages/kernel/src/build.ts',
   ),
   silent(
     'IOO-09',
@@ -755,8 +731,18 @@ describe('[no-io-outside-op] message and row', () => {
       docRow: 'D1 DL-484 and #3123',
     });
     expect(row?.requires).toBeUndefined();
-    expect(row?.internal).toHaveLength(2);
-    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'error' });
+  });
+
+  it('[IOO-10] the row scopes the changed gate to the sources without the kernel, and is off at the root with the conversion issue', () => {
+    const row = rowOf(ID);
+    expect(row?.internal).toHaveLength(4);
+    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'off' });
+    expect(row?.internal).toContainEqual({
+      gate: 'changed',
+      level: 'error',
+      files: ['src', 'tool-package-src'],
+    });
+    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
     const rootOff = row?.internal.find((setting) => setting.gate === 'root');
     expect(rootOff?.level).toBe('off');
     expect(rootOff?.files).toBeUndefined();
