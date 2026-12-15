@@ -2,6 +2,7 @@
 
 - A code is a tag around an id. Each tag has one meaning, and each id leads to exactly one entry.
 - The id is the file, a colon, then the key of the entry. In the file part, each dot is a folder.
+- The file part starts at the folder of the tag, never at the folder of the file that holds the code. A code in a file under `claiming/` that names `limits` reads the limits file at the top of the knowledge folder, not a file in `claiming/`.
 - `<action>` looks in the folder `ai-sdlc/setup/`, and in `ai-sdlc/repository/setup/` when that folder has no file of the name. Its entry is a shell command. Run it.
 - The `<setup>` block at the end of the file that holds the code names the exact path of each setup file. Read the path there. Do not guess the folder.
 - `<fact>` looks in the folder `ai-sdlc/common-knowledge/`. Its entry is one value. Use it.
