@@ -90,7 +90,7 @@ describe('upgrade-deps-optional-peer', () => {
       'src/d.test.ts': "import * as z from 'zod/v4';\n",
     });
     const files = ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.test.ts'];
-    const found = await usedImports(dir, files, realPorts);
+    const found = await promiseOfOp(usedImports(dir, files, realPorts));
     const bySpecifier = new Map(found.map((item) => [item.specifier, item.production]));
     expect(bySpecifier.get('zod/mini')).toBe(true);
     expect(bySpecifier.get('zod')).toBe(true);

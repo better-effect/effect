@@ -592,7 +592,7 @@ describe('check: presets by Effect in scope', () => {
         return Promise.resolve(withFindings(0));
       },
     };
-    await upgrade({ ...FAKE_BASE, stages }, formatterWorld([], []).ports);
+    await promiseOfOp(upgrade({ ...FAKE_BASE, stages }, formatterWorld([], []).ports));
     expect(seen.map((options) => options.presets)).toStrictEqual([['migrate-from-effect']]);
   });
 

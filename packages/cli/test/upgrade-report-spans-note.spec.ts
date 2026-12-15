@@ -13,6 +13,7 @@ import {
   writeTree,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const NOTE =
   'Every migrated op is named where it is defined and now records a span of that name; the old code recorded spans only where it asked for them, so with tracing on a trace holds more spans than before.';
@@ -115,19 +116,21 @@ interface Outcome {
 }
 
 async function migrate(dir: string, scenario: Scenario): Promise<Outcome> {
-  const code = await upgrade(
-    {
-      cwd: dir,
-      install: false,
-      bench: false,
-      reportDir: 'be-migration',
-      timeout: 'wait-for-cleanup',
-      importStyle: 'packages',
-      allowNodeMismatch: false,
-      nodeVersion: 'v24.0.0',
-      stages: stages(dir, scenario),
-    },
-    scenario.ports ?? PORTS,
+  const code = await promiseOfOp(
+    upgrade(
+      {
+        cwd: dir,
+        install: false,
+        bench: false,
+        reportDir: 'be-migration',
+        timeout: 'wait-for-cleanup',
+        importStyle: 'packages',
+        allowNodeMismatch: false,
+        nodeVersion: 'v24.0.0',
+        stages: stages(dir, scenario),
+      },
+      scenario.ports ?? PORTS,
+    ),
   );
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
