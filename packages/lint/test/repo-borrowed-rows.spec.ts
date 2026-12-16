@@ -1,13 +1,21 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { BORROWED_ROWS } from '../src/catalogue/borrowed.ts';
-import { SPEC_FILES } from '../src/catalogue/globs.ts';
+import {
+  SPEC_FILES,
+  SRC,
+  TOOL_PACKAGE_SRC,
+  STRICT_BOOLEAN_SCOPE,
+  TOOLS,
+  TS,
+  UNREACHABLE_SPEC,
+} from '../src/catalogue/globs.ts';
 import { gateBlocks } from '../src/repo/repo-configs.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
 import { effectiveRules } from './support/effective-rules.ts';
 
-const UNREACHABLE_SPEC_FILE = 'packages/core/test/unreachable.spec.ts';
-const SIBLING_SPEC_FILE = 'packages/core/test/index.spec.ts';
+const [UNREACHABLE_SPEC_FILE = ''] = UNREACHABLE_SPEC;
+const SIBLING_SPEC_FILE = UNREACHABLE_SPEC_FILE.replace('.spec.ts', '-sibling.spec.ts');
 const NO_RESTRICTED_SYNTAX = 'no-restricted-syntax';
 const REQUIRE_AWAIT = '@typescript-eslint/require-await';
 const NAMING_RULE = '@typescript-eslint/naming-convention';
@@ -17,18 +25,6 @@ const MODULE_STATE = 'local/no-module-state';
 const FILE_WIDE = 'local/no-file-wide-disable';
 const EXACT_MESSAGE = 'local/exact-message-assertion';
 const ABUSIVE = 'unicorn/no-abusive-eslint-disable';
-const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
-const TOOL_PACKAGE_SRC: readonly string[] = ['packages/tools/*/src/**/*.ts'];
-const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
-  'packages/**/*.ts',
-  'tools/scripts/**/*.ts',
-  'tools/lint-local/**/*.ts',
-  'tools/lint-fixtures/test/**/*.ts',
-  'tools/lint-fixtures/clean/**/*.ts',
-  'tools/lint-fixtures/violations/**/*.ts',
-  'tools/rstest.config.ts',
-];
-const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -39,7 +35,6 @@ const STRICT_BOOLEAN_OPTIONS = {
   allowNullableEnum: false,
   allowAny: false,
 };
-const EVERY_TS: readonly string[] = ['**/*.ts'];
 const OUTCOME_LOSS_RULES: readonly string[] = [
   'no-unsafe-finally',
   'no-promise-executor-return',
@@ -100,16 +95,11 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       {
         gate: 'root',
         level: 'error',
-        files: STRICT_BOOLEAN_ROOT_FILES,
+        files: STRICT_BOOLEAN_SCOPE,
         options: [STRICT_BOOLEAN_OPTIONS],
       },
     ]);
     expect(settings.some(({ gate, level }) => gate === 'changed' && level === 'error')).toBe(false);
-    expect(
-      settings.some(
-        ({ level, files }) => level === 'off' && files?.includes('tools/scripts/test/**') === true,
-      ),
-    ).toBe(false);
   });
 
   it('[BR-3] local/no-export-all is not a row, and the oxlint root config enables the catalogue rule', () => {
@@ -166,22 +156,26 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
   it('[BR-9] unicorn/no-abusive-eslint-disable is an oxlint-only row at error for every ts file', () => {
     const found = rowOf(ABUSIVE);
     expect(found?.host).toStrictEqual(['oxlint']);
-    expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+    expect(found?.internal).toMatchObject([{ gate: 'root', level: 'error', files: TS }]);
     expect(found?.internal).toHaveLength(1);
   });
 
-  it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
-    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
-    expect(found).toMatchObject([
-      { gate: 'root', level: 'error', options: ['property'] },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
-        reason: 'temporary until #2286 (DL-384)',
-      },
+  it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
+    expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: TS, options: ['property'] },
     ]);
-    expect(found).toHaveLength(2);
+  });
+
+  it('[PF-4] promise-function-async applies to all TypeScript files in ESLint only', () => {
+    const row = rowOf('@typescript-eslint/promise-function-async');
+    expect(row?.host).toStrictEqual(['eslint']);
+    expect(row?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: TS }]);
+  });
+
+  it('prefer-for-of has no file exceptions', () => {
+    expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: TS },
+    ]);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {
@@ -189,7 +183,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
       const found = rowOf(id);
       expect(found?.host, id).toStrictEqual(['eslint']);
       expect(found?.internal, id).toMatchObject([
-        { gate: 'root', level: 'error', files: EVERY_TS },
+        { gate: 'root', level: 'error', files: TS },
         { gate: 'changed', level: 'error' },
       ]);
     }
@@ -236,9 +230,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
 
   it('[BR-1496-2] [regression] require-await is off for the unreachable spec only, in one root setting', () => {
     const found = rowOf(REQUIRE_AWAIT)?.internal;
-    expect(found).toMatchObject([
-      { gate: 'root', level: 'off', files: ['packages/core/test/unreachable.spec.ts'] },
-    ]);
+    expect(found).toMatchObject([{ gate: 'root', level: 'off', files: UNREACHABLE_SPEC }]);
     expect(found).toHaveLength(1);
   });
 
