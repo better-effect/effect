@@ -26,7 +26,7 @@ describe('[polish]', () => {
     expect(f.commits).toHaveLength(1);
     expect(testsRewritten).toHaveLength(1);
     expect(testsRewritten[0]?.file).toBe(file);
-    expect(testsRewritten[0]?.testId).not.toBe('');
+    expect(testsRewritten[0]?.testID).not.toBe('');
     expect(testsRewritten[0]?.reason).not.toBe('');
     expect(result.assertionsUnchanged).toBe(false);
   });

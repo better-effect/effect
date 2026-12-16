@@ -21,7 +21,7 @@ export interface UsedImport {
 }
 
 export interface DependencyPlan {
-  readonly packageJsonPath: string;
+  readonly packageJSONPath: string;
   readonly changes: readonly DependencyChange[];
   readonly install: boolean;
   readonly kept?: readonly string[];

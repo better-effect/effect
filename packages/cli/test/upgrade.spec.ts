@@ -125,7 +125,7 @@ function fakes(choices: FakeChoices = {}): Fakes {
         importStyle: project.importStyle,
       });
       return {
-        packageJsonPath: 'package.json',
+        packageJSONPath: 'package.json',
         changes: [],
         install: options?.install ?? true,
       };

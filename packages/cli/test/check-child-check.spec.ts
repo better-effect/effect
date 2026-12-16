@@ -14,7 +14,7 @@ const PROJECT_DIR = '/work/project';
 const PROJECT: ProjectInfo = {
   cwd: PROJECT_DIR,
   tsconfig: `${PROJECT_DIR}/tsconfig.json`,
-  packageJson: {},
+  packageJSON: {},
   bundlerEntries: [],
   importStyle: 'packages',
   extension: '.ts',

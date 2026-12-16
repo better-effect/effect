@@ -297,7 +297,7 @@ export interface DependencyPlan {
     // (undocumented)
     readonly notes?: readonly string[];
     // (undocumented)
-    readonly packageJsonPath: string;
+    readonly packageJSONPath: string;
     // (undocumented)
     readonly removedTooling?: readonly string[];
     // Warning: (ae-forgotten-export) The symbol "ScriptEdit" needs to be exported by the entry point index.d.ts
@@ -1062,7 +1062,7 @@ export interface ProjectInfo {
     // (undocumented)
     readonly importStyle: ImportStyle;
     // (undocumented)
-    readonly packageJson: Readonly<Record<string, unknown>>;
+    readonly packageJSON: Readonly<Record<string, unknown>>;
     // (undocumented)
     readonly tsconfig: string;
 }
@@ -1413,7 +1413,7 @@ export interface TestRewrite {
     // (undocumented)
     readonly reason: string;
     // (undocumented)
-    readonly testId: string;
+    readonly testID: string;
 }
 
 // @public (undocumented)

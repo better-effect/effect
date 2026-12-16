@@ -85,7 +85,7 @@ export interface PolishResult {
 
 export interface TestRewrite {
   readonly file: string;
-  readonly testId: string;
+  readonly testID: string;
   readonly reason: string;
 }
 
@@ -122,7 +122,7 @@ export function fenceCheck(
       const checked = checkTestFile(file, before, after, marked);
       violations.push(...checked.violations);
       assertionsRemoved ||= checked.removed;
-      if (checked.rewritten) testsRewritten.push({ file, testId: file, reason: REWRITE_REASON });
+      if (checked.rewritten) testsRewritten.push({ file, testID: file, reason: REWRITE_REASON });
     }
   }
   return { violations, testsRewritten, assertionsRemoved };

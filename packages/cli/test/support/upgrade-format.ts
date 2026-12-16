@@ -67,7 +67,7 @@ export function fakeStages(
     codemod: async () => Promise.resolve(codemodResult(choices.codemodChanged)),
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
     generate: async () => Promise.resolve(choices.generated),
-    planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+    planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () => Promise.resolve(choices.install),
     repair: async () => Promise.resolve(repairResult()),
     check: async () => {
@@ -231,7 +231,7 @@ export function realStages(dir: string, ports: Ports, install: Applied): Partial
       return codemodResult(['src/index.ts']);
     },
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+    planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () => Promise.resolve(install),
     repair: async () => Promise.resolve(repairResult()),
     check: async () => withFindings((await ports.fs.exists(polished)) ? 0 : 1),

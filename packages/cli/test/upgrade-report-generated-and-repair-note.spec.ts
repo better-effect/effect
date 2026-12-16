@@ -123,7 +123,7 @@ function stages(choices: Choices): Partial<UpgradeStages> {
   return {
     codemod: async () => Promise.resolve(choices.codemod ?? TRY_PROMISE()),
     compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
-    planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+    planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
     applyDependencies: async (_project, plan) =>
       Promise.resolve({
         changes: plan.changes,

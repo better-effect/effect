@@ -176,7 +176,7 @@ function stagesWith(tooling: readonly ToolingChange[]): Partial<UpgradeStages> {
         unknownFailureSites: [],
         exitCode: 0,
       }),
-    planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+    planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
     applyDependencies: async () =>
       Promise.resolve({
         changes: [],

@@ -60,7 +60,7 @@ export const loadProject = (
     return {
       cwd,
       tsconfig: 'tsconfig.json',
-      packageJson: await ctx.use(readPackageJson(cwd, ports)),
+      packageJSON: await ctx.use(readPackageJson(cwd, ports)),
       bundlerEntries,
       importStyle,
       extension: '.ts',

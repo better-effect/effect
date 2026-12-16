@@ -52,7 +52,7 @@ describe('[polish] inside upgrade', () => {
       codemod: async () => Promise.resolve(CODEMOD),
       compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
       generate: async () => Promise.resolve([]),
-      planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+      planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
       applyDependencies: async (_project, plan) =>
         Promise.resolve({
           changes: plan.changes,

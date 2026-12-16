@@ -139,7 +139,7 @@ describe('loadProject', () => {
     ).resolves.toStrictEqual({
       cwd: ROOT,
       tsconfig: 'tsconfig.json',
-      packageJson: { name: 'x' },
+      packageJSON: { name: 'x' },
       bundlerEntries: ['src/index.ts'],
       importStyle: 'packages',
       extension: '.ts',

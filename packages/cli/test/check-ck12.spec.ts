@@ -119,7 +119,7 @@ const QUIET_STAGES: Partial<UpgradeStages> = {
     }),
   compose: async () => Promise.resolve({ changedFiles: [], entries: [], fallbacks: [] }),
   generate: async () => Promise.resolve([]),
-  planDependencies: () => ({ packageJsonPath: 'package.json', changes: [], install: false }),
+  planDependencies: () => ({ packageJSONPath: 'package.json', changes: [], install: false }),
   applyDependencies: async () =>
     Promise.resolve({ changes: [], installCode: undefined, installOutput: '', exitCode: 0 }),
   repair: async () =>
