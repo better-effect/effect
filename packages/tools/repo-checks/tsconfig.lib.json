@@ -24,10 +24,16 @@
       "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
     },
     {
+      "path": "../preflight/tsconfig.lib.json"
+    },
+    {
       "path": "../lint-config/tsconfig.lib.json"
     },
     {
       "path": "../io/tsconfig.lib.json"
+    },
+    {
+      "path": "../hooks/tsconfig.lib.json"
     },
     {
       "path": "../exception-lists/tsconfig.lib.json"

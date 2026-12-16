@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ok } from '@better-effect/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { isNothingToCheck, main, parsePushedRefs, resolveBase } from '../push-checks.ts';
-import type { PushedRef, Tools } from '../push-checks.ts';
+import { isNothingToCheck, main, parsePushedRefs, resolveBase } from '../src/push-checks.ts';
+import type { PushedRef, Tools } from '../src/push-checks.ts';
 import {
   commitAll,
   fixtureGit,
@@ -12,10 +12,13 @@ import {
 } from '@better-effect/tools-test-support/isolated-git';
 import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const PRE_PUSH_FILE = '.husky/pre-push';
-const PRE_PUSH_LINE =
-  'node --conditions=@better-effect/source tools/scripts/run-push-checks.ts "$@"';
+const BASE = 'origin/main';
+const SETTINGS = {
+  base: BASE,
+  buildProject: 'lint',
+  pushTargets: 'lint,typecheck',
+  redScopeScript: 'scripts/check-red-scope.ts',
+};
 const BUILD_COMMAND = 'pnpm nx run-many -t build -p lint --output-style=static';
 const AFFECTED_COMMAND =
   'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static';
@@ -111,7 +114,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const source = remote();
       const work = clone(source);
       renameSync(source.origin, path.join(source.folder, 'moved.git'));
-      expect(await resolveBase(work, source.environment)).toEqual({
+      expect(await resolveBase(work, source.environment, BASE)).toEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -124,7 +127,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const work = withoutBase(source);
-      expect(await resolveBase(work, source.environment)).toEqual({
+      expect(await resolveBase(work, source.environment, BASE)).toEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -149,11 +152,11 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const source = remote();
       const work = withoutBase(source);
       renameSync(source.origin, path.join(source.folder, 'moved.git'));
-      const resolved = await resolveBase(work, source.environment);
+      const resolved = await resolveBase(work, source.environment, BASE);
       expect(resolved.ok).toBe(false);
       expect(resolved.ok ? '' : resolved.reason.trimEnd()).toMatch(/run: git fetch origin main$/);
       const { tools, commands } = recorder();
-      const status = await main([], work, tools, source.environment, BRANCH_PUSH);
+      const status = await main([], work, tools, source.environment, BRANCH_PUSH, SETTINGS);
       expect(status).toBe(EXIT_SETUP);
       expect(stderr.join('\n').trimEnd().endsWith(FETCH_HINT)).toBe(true);
       expect(commands).toEqual([]);
@@ -166,7 +169,14 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
-      const status = await main([], clone(source), tools, source.environment, DELETE_PUSH);
+      const status = await main(
+        [],
+        clone(source),
+        tools,
+        source.environment,
+        DELETE_PUSH,
+        SETTINGS,
+      );
       expect(status).toBe(EXIT_CLEAN);
       expect(commands).toEqual([]);
     },
@@ -178,7 +188,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
-      const status = await main([], clone(source), tools, source.environment, TAG_PUSH);
+      const status = await main([], clone(source), tools, source.environment, TAG_PUSH, SETTINGS);
       expect(status).toBe(EXIT_CLEAN);
       expect(commands).toEqual([]);
     },
@@ -190,7 +200,14 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
-      const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
+      const status = await main(
+        [],
+        clone(source),
+        tools,
+        source.environment,
+        BRANCH_PUSH,
+        SETTINGS,
+      );
       expect(status).toBe(EXIT_CLEAN);
       expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
@@ -202,7 +219,14 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder({ [AFFECTED_COMMAND]: 3 });
-      const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
+      const status = await main(
+        [],
+        clone(source),
+        tools,
+        source.environment,
+        BRANCH_PUSH,
+        SETTINGS,
+      );
       expect(status).toBe(3);
       expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
@@ -214,7 +238,14 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder({ [BUILD_COMMAND]: 5 });
-      const status = await main([], clone(source), tools, source.environment, BRANCH_PUSH);
+      const status = await main(
+        [],
+        clone(source),
+        tools,
+        source.environment,
+        BRANCH_PUSH,
+        SETTINGS,
+      );
       expect(status).toBe(5);
       expect(commands).toEqual([BUILD_COMMAND]);
     },
@@ -228,7 +259,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
       const work = clone(source);
       const linked = path.join(source.folder, 'linked');
       fixtureGit(work, ['worktree', 'add', '--quiet', linked, '-b', 'linked'], source.environment);
-      expect(await resolveBase(linked, source.environment)).toEqual({
+      expect(await resolveBase(linked, source.environment, BASE)).toEqual({
         ok: true,
         base: 'origin/main',
       });
@@ -241,7 +272,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
-      await main([], clone(source), tools, source.environment, NEW_BRANCH_PUSH);
+      await main([], clone(source), tools, source.environment, NEW_BRANCH_PUSH, SETTINGS);
       expect(commands).toEqual([
         'pnpm nx run-many -t build -p lint --output-style=static',
         'pnpm nx affected -t lint,typecheck --base=origin/main --output-style=static',
@@ -255,7 +286,7 @@ describe('[push-checks] the pre-push hook resolves the base and runs the affecte
     async () => {
       const source = remote();
       const { tools, commands } = recorder();
-      const status = await main([], clone(source), tools, source.environment, '');
+      const status = await main([], clone(source), tools, source.environment, '', SETTINGS);
       expect(status).toBe(EXIT_CLEAN);
       expect(commands).toEqual([BUILD_COMMAND, AFFECTED_COMMAND]);
     },
@@ -278,16 +309,5 @@ describe('[push-checks] reading the refs git feeds to the hook', () => {
     expect(isNothingToCheck(parsePushedRefs(`${DELETE_PUSH}${TAG_PUSH}`))).toBe(true);
     expect(isNothingToCheck(parsePushedRefs(`${DELETE_PUSH}${BRANCH_PUSH}`))).toBe(false);
     expect(isNothingToCheck([])).toBe(false);
-  });
-});
-
-describe('[push-checks] the husky pre-push file', () => {
-  it('[PK-13] .husky/pre-push is exactly the one line that runs tools/scripts/run-push-checks.ts with --conditions=@better-effect/source and "$@"', () => {
-    expect(readFileSync(path.join(REPO_ROOT, PRE_PUSH_FILE), 'utf8')).toBe(`${PRE_PUSH_LINE}\n`);
-  });
-
-  it('[PK-14] the pre-push file holds no no-verify, stash or HUSKY=0', () => {
-    const hook = readFileSync(path.join(REPO_ROOT, PRE_PUSH_FILE), 'utf8');
-    expect(hook).not.toMatch(/--no-verify|stash|HUSKY=0/);
   });
 });

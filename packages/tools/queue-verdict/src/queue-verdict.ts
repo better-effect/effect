@@ -10,12 +10,12 @@ export const GITHUB_API_ORIGIN = 'https://api.github.com';
 export const EXIT_PASS = 0;
 export const EXIT_MISSING = 1;
 export const EXIT_UNREADABLE = 2;
-export const REPOSITORY_PATTERN = /^[\w.-]+\/[\w.-]+$/u;
-export const SHA_PATTERN = /^[0-9a-f]{40,64}$/u;
-export const PR_NUMBER_PATTERN = /^[1-9]\d*$/u;
+export const REPOSITORY_PATTERN = Object.freeze(/^[\w.-]+\/[\w.-]+$/u);
+export const SHA_PATTERN = Object.freeze(/^[0-9a-f]{40,64}$/u);
+export const PR_NUMBER_PATTERN = Object.freeze(/^[1-9]\d*$/u);
 export const PR_NUMBER_VARIABLE = 'VERDICT_PR_NUMBER';
-export const SUFFIX_NUMBER_PATTERN = /\(#(\d+)\)\s*$/u;
-export const MERGE_NUMBER_PATTERN = /^Merge pull request #(\d+)(?:\s|$)/u;
+export const SUFFIX_NUMBER_PATTERN = Object.freeze(/\(#(\d+)\)\s*$/u);
+export const MERGE_NUMBER_PATTERN = Object.freeze(/^Merge pull request #(\d+)(?:\s|$)/u);
 export const STATUS_PAGE_SIZE = 100;
 export const STATE_SUCCESS = 'success';
 export const STATE_NONE = 'none';
@@ -53,21 +53,21 @@ interface Variable {
   readonly pattern: RegExp | undefined;
 }
 
-const SHARED_VARIABLES: readonly Variable[] = [
-  { name: 'GITHUB_REPOSITORY', pattern: REPOSITORY_PATTERN },
-  { name: 'GITHUB_TOKEN', pattern: undefined },
-];
+const SHARED_VARIABLES: readonly Variable[] = Object.freeze([
+  Object.freeze({ name: 'GITHUB_REPOSITORY', pattern: REPOSITORY_PATTERN }),
+  Object.freeze({ name: 'GITHUB_TOKEN', pattern: undefined }),
+]);
 
-const QUEUE_VARIABLES: readonly Variable[] = [
+const QUEUE_VARIABLES: readonly Variable[] = Object.freeze([
   ...SHARED_VARIABLES,
-  { name: 'QUEUE_BASE_SHA', pattern: SHA_PATTERN },
-  { name: 'QUEUE_HEAD_SHA', pattern: SHA_PATTERN },
-];
+  Object.freeze({ name: 'QUEUE_BASE_SHA', pattern: SHA_PATTERN }),
+  Object.freeze({ name: 'QUEUE_HEAD_SHA', pattern: SHA_PATTERN }),
+]);
 
-const PULL_VARIABLES: readonly Variable[] = [
+const PULL_VARIABLES: readonly Variable[] = Object.freeze([
   ...SHARED_VARIABLES,
-  { name: PR_NUMBER_VARIABLE, pattern: PR_NUMBER_PATTERN },
-];
+  Object.freeze({ name: PR_NUMBER_VARIABLE, pattern: PR_NUMBER_PATTERN }),
+]);
 
 function pullNumberOf(env: Variables): string | undefined {
   const value = env[PR_NUMBER_VARIABLE];

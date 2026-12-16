@@ -170,7 +170,6 @@
         "{projectRoot}/scripts/test/generated-paths*",
         "{projectRoot}/scripts/test/check-test-ids*",
         "{projectRoot}/scripts/test/test-id-map*",
-        "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/red-scope-plan*.ts",
         "{projectRoot}/scripts/test/red-scope-plan*",
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
@@ -193,27 +192,16 @@
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
         "{projectRoot}/scripts/size-exceptions.ts",
-        "{projectRoot}/scripts/queue-verdict.ts",
-        "{projectRoot}/scripts/run-queue-verdict.ts",
-        "{projectRoot}/scripts/push-checks.ts",
-        "{projectRoot}/scripts/push-red-scope.ts",
-        "{projectRoot}/scripts/run-push-checks.ts",
-        "{projectRoot}/scripts/staged-checks.ts",
-        "{projectRoot}/scripts/staged-files.ts",
-        "{projectRoot}/scripts/run-staged-checks.ts",
-        "{projectRoot}/scripts/preflight*.ts",
         "{projectRoot}/scripts/changed-lint-files.ts",
         "{projectRoot}/scripts/vocabulary.json",
         "{projectRoot}/scripts/test/pr-size*",
-        "{projectRoot}/scripts/test/queue-verdict*",
-        "{projectRoot}/scripts/test/push-checks*",
-        "{projectRoot}/scripts/test/staged-checks*",
+        "{projectRoot}/scripts/test/push-checks-red*",
+        "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/otel-report*",
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
         "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
-        "{projectRoot}/scripts/test/preflight-model*",
         "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
@@ -222,7 +210,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -592,7 +580,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
+        "command": "nx run tools-queue-verdict:run"
       }
     },
     "doc-pages": {
