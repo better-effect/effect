@@ -456,7 +456,9 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       'claude-haiku-5-5',
       'claude-opus-5-5',
       'claude-sonnet-5-5',
+      'glm-5.3-flash',
       'gpt-6-luna',
+      'gpt-6.3-astra',
     ]);
     expect(prices?.models['claude-opus-5-5']).toStrictEqual({
       input: 4,
