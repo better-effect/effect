@@ -6,7 +6,6 @@ import type { InternalSetting } from '@better-effect/lint/internal';
 import {
   CHANGED_SOURCES,
   KERNEL,
-  NAME_CLASS_EXEMPT,
   PACKAGE_SRC,
   RENAME_DEBT,
   SRC,
@@ -17,12 +16,10 @@ import {
 } from './scope-names.ts';
 import {
   CHANGED_ON,
-  OLD_TAG_REASON,
   ROOT_ERROR,
   ROOT_WARN,
   RUNTIME_SOURCES_ONLY,
   SOURCES_ONLY,
-  TEST_PROBES_REASON,
   TEST_SHAPES_REASON,
   THROW_FIXTURES_REASON,
   bothGates,
@@ -47,35 +44,23 @@ const REPO_PATHS_OPTIONS = Object.freeze([
 ]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
-  'explicit-return-type': [rootOff(TS, 'DL-379'), on(SRC)],
-  'no-floating-op': [testOff(TEST_SHAPES_REASON)],
-  'forward-signal': [testOff(TEST_SHAPES_REASON)],
-  'no-nonexhaustive-switch': [testOff(TEST_PROBES_REASON)],
+  'explicit-return-type': [on(SRC)],
   'no-duplicate-error-name': [
     on(SRC, [{ platformNames: 'all', namedErrorModules: ref('named-error-modules') }]),
   ],
-  'no-instanceof-failure': [testOff(TEST_PROBES_REASON)],
-  'no-name-class-mismatch': [
-    testOff(TEST_SHAPES_REASON),
-    rootOff(NAME_CLASS_EXEMPT, TEST_SHAPES_REASON),
-  ],
+  'no-name-class-mismatch': [testOff(TEST_SHAPES_REASON)],
   'no-tag-on-data': [ROOT_WARN],
-  'no-ignored-outcome': [testOff(TEST_PROBES_REASON)],
-  'no-promise-all-in-op': [testOff(TEST_PROBES_REASON)],
   'no-unbounded-capacity': [ROOT_WARN],
   'no-unlisted-secret': [ROOT_WARN],
   'no-dynamic-span-name': [ROOT_WARN],
   'no-untyped-failure': [ROOT_ERROR],
   'no-leaky-failure-body': [ROOT_WARN],
-  'no-orphan-promise': [testOff(TEST_PROBES_REASON)],
   'no-generic-error': [
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
   'no-comments': [rootOffForRepo('111 findings in 20 files on main; turns on in #3127')],
   'see-link-resolves': [ROOT_ERROR],
-  'no-shared-op-state': [testOff(TEST_PROBES_REASON)],
-  'name-your-ops': [testOff(TEST_PROBES_REASON)],
   'suggest-extract': [rootOffForRepo('35 findings in 22 files on main; turns on in #3128')],
   'no-effect-import': [ROOT_ERROR],
   'no-effect-data-shape': [testOff(TEST_SHAPES_REASON)],
@@ -111,7 +96,6 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     }),
     { gate: 'root', level: 'error', options: [{ unwrapModules: ref('unwrap-modules') }] },
   ],
-  'no-underscore-tag': [testOff(OLD_TAG_REASON)],
   'no-floating-promises': [
     on(TS, [{ ignoreVoid: false, ignoreIIFE: false }]),
     changedError({ ignoreVoid: false, ignoreIIFE: false }),

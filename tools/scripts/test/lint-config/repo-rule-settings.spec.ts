@@ -14,8 +14,8 @@ import {
   settingsOf,
   unknownSettingIDs,
 } from '../../lint-config/rule-settings.ts';
-import { PACKAGE_SRC, SRC, TS } from '../../lint-config/scope-names.ts';
-import { defaultSettings, rootOff } from '../../lint-config/settings.ts';
+import { PACKAGE_SRC, SRC } from '../../lint-config/scope-names.ts';
+import { defaultSettings } from '../../lint-config/settings.ts';
 import { REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
 const NAMING_ROW = 'naming-convention';
@@ -174,7 +174,9 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
     );
     expect(onSource?.level).toBe('error');
-    expect(settings).toContainEqual(rootOff(TS, 'DL-379'));
+    expect(settings.some((setting) => setting.gate === 'root' && setting.level === 'off')).toBe(
+      false,
+    );
     expect(settings).toContainEqual({ gate: 'changed', level: 'error' });
     expect(settings.some((setting) => setting.gate === 'changed' && setting.level === 'off')).toBe(
       false,

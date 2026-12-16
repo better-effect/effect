@@ -18,7 +18,6 @@ export const SCOPE_NAMES = Object.freeze([
   'spec-files',
   'strict-equal-specs',
   'unreachable-spec',
-  'name-class-exempt',
   'config-files',
   'tool-scripts',
   'tool-script-tests',
@@ -61,7 +60,6 @@ export const TEST: Scope = Object.freeze(['test'] as const);
 export const SPEC_FILES: Scope = Object.freeze(['spec-files'] as const);
 export const STRICT_EQUAL_SPECS: Scope = Object.freeze(['strict-equal-specs'] as const);
 export const UNREACHABLE_SPEC: Scope = Object.freeze(['unreachable-spec'] as const);
-export const NAME_CLASS_EXEMPT: Scope = Object.freeze(['name-class-exempt'] as const);
 export const CONFIG_FILES: Scope = Object.freeze(['config-files'] as const);
 export const TOOL_SCRIPTS: Scope = Object.freeze(['tool-scripts'] as const);
 export const TOOL_SCRIPT_TESTS: Scope = Object.freeze(['tool-script-tests'] as const);

@@ -300,7 +300,6 @@ export function repoScopes(root: string): RepoScopes {
     'spec-files': ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'],
     'strict-equal-specs': ['packages/core/test/**'],
     'unreachable-spec': ['packages/core/test/unreachable.spec.ts'],
-    'name-class-exempt': ['packages/cli/src/**', 'tools/scripts/**'],
     'config-files': ['**/*.config.ts', 'packages/lint/src/index.ts', 'tools/lint-local/plugin.ts'],
     'tool-scripts': ['tools/scripts/**/*.ts'],
     'tool-script-tests': ['tools/scripts/test/**'],
