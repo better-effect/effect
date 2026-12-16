@@ -1,8 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
-import { SRC, TS } from '../src/catalogue/globs.ts';
-import { rootOff } from '../src/catalogue/internal-settings.ts';
+import { SRC } from '../src/catalogue/globs.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';
@@ -232,7 +231,9 @@ describe('compiler flag filter', () => {
       (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
     );
     expect(onSource?.level).toBe('error');
-    expect(settings).toContainEqual(rootOff(TS, 'DL-379'));
+    expect(settings.some((setting) => setting.gate === 'root' && setting.level === 'off')).toBe(
+      false,
+    );
     expect(settings).toContainEqual({ gate: 'changed', level: 'error' });
     expect(settings.some((setting) => setting.gate === 'changed' && setting.level === 'off')).toBe(
       false,

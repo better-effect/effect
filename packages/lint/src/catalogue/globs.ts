@@ -37,10 +37,6 @@ export const STRICT_EQUAL_SPECS: readonly string[] = Object.freeze(['packages/co
 export const UNREACHABLE_SPEC: readonly string[] = Object.freeze([
   'packages/core/test/unreachable.spec.ts',
 ]);
-export const NAME_CLASS_EXEMPT: readonly string[] = Object.freeze([
-  'packages/cli/src/**',
-  'tools/scripts/**',
-]);
 export const CONFIG_FILES: readonly string[] = Object.freeze([
   '**/*.config.ts',
   'packages/lint/src/index.ts',

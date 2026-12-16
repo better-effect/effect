@@ -51,14 +51,13 @@ const NINE_BORROWED: readonly (readonly [string, readonly unknown[]])[] = [
   ['no-misused-promises', []],
   ['no-floating-promises', [{ ignoreVoid: false, ignoreIIFE: false }]],
 ];
-const ROOT_OFF_RULES: readonly string[] = [
+const ROOT_OFF_RULES: readonly string[] = ['no-effect-data-shape', 'no-name-class-mismatch'];
+const NO_OFF_RULES: readonly string[] = [
   'forward-signal',
   'name-your-ops',
-  'no-effect-data-shape',
   'no-floating-op',
   'no-ignored-outcome',
   'no-instanceof-failure',
-  'no-name-class-mismatch',
   'no-nonexhaustive-switch',
   'no-orphan-promise',
   'no-promise-all-in-op',
@@ -128,6 +127,13 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
         offs.filter((setting) => setting.gate !== 'root'),
         id,
       ).toStrictEqual([]);
+    }
+  });
+
+  it('[BR-5b][regression] the rows that had a test-file off have no off setting', () => {
+    for (const id of NO_OFF_RULES) {
+      const offs = (rowOf(id)?.internal ?? []).filter((setting) => setting.level === 'off');
+      expect(offs, id).toStrictEqual([]);
     }
   });
 

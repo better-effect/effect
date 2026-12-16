@@ -162,21 +162,8 @@
     {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
-        "@better-effect/no-nonexhaustive-switch": "off",
-        "@better-effect/no-instanceof-failure": "off",
         "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-ignored-outcome": "off",
-        "@better-effect/no-promise-all-in-op": "off",
-        "@better-effect/no-shared-op-state": "off",
-        "@better-effect/name-your-ops": "off",
-        "@better-effect/no-effect-data-shape": "off",
-        "@better-effect/no-underscore-tag": "off"
-      }
-    },
-    {
-      "files": ["packages/cli/src/**", "tools/scripts/**"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off"
+        "@better-effect/no-effect-data-shape": "off"
       }
     },
     {
