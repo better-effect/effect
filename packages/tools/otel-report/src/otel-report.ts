@@ -1,9 +1,9 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, op } from '@better-effect/kernel';
 import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
-import type { SyncResult } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
@@ -110,35 +110,42 @@ export function parseOptions(
   };
 }
 
-function eventsOf(
-  files: readonly string[],
-  since: number,
-): SyncResult<SessionEvent[], OtelReportError> {
-  const events: SessionEvent[] = [];
-  for (const file of files) {
-    const read = readLines(file, (line) => {
-      if (line === '') return;
-      for (const record of logRecordsOf(parseLine(line))) {
-        if (record.time < since) continue;
-        const event = sessionEventOf(record);
-        if (event !== undefined) events.push(event);
-      }
-    });
-    if (read.kind !== 'ok') return read;
-  }
-  return ok(events.toSorted((first, second) => first.time - second.time));
-}
+type Read<A> = SyncResult<A, OtelReportError>;
 
-function compared(result: Report, options: Options): Report {
-  const { layout } = options;
-  if (options.compare !== true || layout === undefined) return result;
-  const root = options.processRoot ?? defaultProcessRoot();
-  const docs = readProcessDocs(root, layout);
-  if (docs.kind !== 'ok') {
-    return { ...result, compareProblem: `the process files cannot be read under ${root}` };
-  }
-  return { ...result, sessions: withComparison(docs.value, result.sessions, placesOf(layout)) };
-}
+const eventsOf = (files: readonly string[], since: number): Op<Read<SessionEvent[]>> =>
+  op('eventsOf')(async () => {
+    const events: SessionEvent[] = [];
+    for (const file of files) {
+      const read = readLines(file, (line) => {
+        if (line === '') return;
+        for (const record of logRecordsOf(parseLine(line))) {
+          if (record.time < since) continue;
+          const event = sessionEventOf(record);
+          if (event !== undefined) events.push(event);
+        }
+      });
+      if (read.kind !== 'ok') return Promise.resolve(read);
+    }
+    return Promise.resolve(ok(events.toSorted((first, second) => first.time - second.time)));
+  });
+
+const compared = (result: Report, options: Options): Op<Report> =>
+  op('compared')(async () => {
+    const { layout } = options;
+    if (options.compare !== true || layout === undefined) return Promise.resolve(result);
+    const root = options.processRoot ?? defaultProcessRoot();
+    const docs = readProcessDocs(root, layout);
+    if (docs.kind !== 'ok') {
+      return Promise.resolve({
+        ...result,
+        compareProblem: `the process files cannot be read under ${root}`,
+      });
+    }
+    return Promise.resolve({
+      ...result,
+      sessions: withComparison(docs.value, result.sessions, placesOf(layout)),
+    });
+  });
 
 function compareTail(result: Report, options: Options): readonly string[] {
   if (options.compare !== true) return [];
@@ -146,46 +153,58 @@ function compareTail(result: Report, options: Options): readonly string[] {
   return comparisonSummary(result.sessions);
 }
 
-function allEvents(
+const allEvents = (
   files: readonly string[],
   since: number,
   sources: readonly EventSource[],
-): SyncResult<SessionEvent[], OtelReportError> {
-  const logged = eventsOf(files, since);
-  if (logged.kind !== 'ok') return logged;
-  const more = sources.flatMap((source) => source(since));
-  return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
-}
+): Op<Read<SessionEvent[]>> =>
+  op('allEvents')(async (ctx) => {
+    const logged = await ctx.use(eventsOf(files, since));
+    if (logged.kind !== 'ok') return logged;
+    const more = sources.flatMap((source) => source(since));
+    return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
+  });
 
-export function report(
+const sessionsOf = (
   options: Options,
   now: number,
-  sources: readonly EventSource[] = [],
-): SyncResult<Report, OtelReportError> {
-  const since = now - options.window;
-  const files = logFilesSince(options.directory, since);
-  if (files.kind !== 'ok' && sources.length === 0) return files;
-  const logs = files.kind === 'ok' ? files.value : [];
-  const events = allEvents(logs, since, sources);
-  if (events.kind !== 'ok') return events;
-  if (logs.length === 0 && events.value.length === 0) {
-    return err(
-      new OtelReportError({
-        message: `no log file changed in the window under ${options.directory}`,
-      }),
-    );
-  }
+  events: readonly SessionEvent[],
+): readonly SessionTelemetry[] => {
   const folder = sessionFolder(options.layout);
-  for (const event of events.value) folder.add(event);
-  const sessions = folder
+  for (const event of events) folder.add(event);
+  return folder
     .sessions(now, options.limits)
     .filter((session) => options.slot === undefined || session.slot === options.slot)
     .filter(
       (session) =>
         options.session === undefined || session.key.sessionID.startsWith(options.session),
     );
-  return ok(compared({ now, window: options.window, files: logs, sessions }, options));
-}
+};
+
+export const report = (
+  options: Options,
+  now: number,
+  sources: readonly EventSource[] = [],
+): Op<Read<Report>> =>
+  op('report')(async (ctx) => {
+    const since = now - options.window;
+    const files = logFilesSince(options.directory, since);
+    if (files.kind !== 'ok' && sources.length === 0) return files;
+    const logs = files.kind === 'ok' ? files.value : [];
+    const events = await ctx.use(allEvents(logs, since, sources));
+    if (events.kind !== 'ok') return events;
+    if (logs.length === 0 && events.value.length === 0) {
+      return err(
+        new OtelReportError({
+          message: `no log file changed in the window under ${options.directory}`,
+        }),
+      );
+    }
+    const sessions = sessionsOf(options, now, events.value);
+    return ok(
+      await ctx.use(compared({ now, window: options.window, files: logs, sessions }, options)),
+    );
+  });
 
 export function textOf(result: Report, options: Options): string {
   if (options.json) return JSON.stringify(result, undefined, 1);
@@ -212,22 +231,23 @@ export function textOf(result: Report, options: Options): string {
   ].join('\n');
 }
 
-export function main(
+export const main = (
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   now: number,
-): number {
-  const options = parseOptions(args, env);
-  if (options === undefined) {
-    console.error(USAGE);
-    return EXIT_USAGE;
-  }
-  const result = report(options, now, harnessSources(env));
-  if (result.kind !== 'ok') {
-    const reason = result.kind === 'failure' ? result.error.message : String(result.defect);
-    console.error(`${LINE_PREFIX} ${reason}`);
-    return EXIT_FAILURE;
-  }
-  console.log(textOf(result.value, options));
-  return EXIT_PASS;
-}
+): Op<number> =>
+  op('otel-report')(async (ctx) => {
+    const options = parseOptions(args, env);
+    if (options === undefined) {
+      console.error(USAGE);
+      return EXIT_USAGE;
+    }
+    const result = await ctx.use(report(options, now, harnessSources(env)));
+    if (result.kind !== 'ok') {
+      const reason = result.kind === 'failure' ? result.error.message : String(result.defect);
+      console.error(`${LINE_PREFIX} ${reason}`);
+      return EXIT_FAILURE;
+    }
+    console.log(textOf(result.value, options));
+    return EXIT_PASS;
+  });

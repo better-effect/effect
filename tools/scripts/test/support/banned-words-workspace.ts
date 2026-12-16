@@ -35,10 +35,7 @@ export function field(value: unknown, key: string): unknown {
 
 export const BANNED_ARGS: readonly string[] = nxRunArgs('packages/tools/banned-words');
 
-export const ALLOW_LIST_FILE = flagValue(BANNED_ARGS, '--allow');
-
 export const BANNED_LOCATIONS: Locations = {
-  allowList: ALLOW_LIST_FILE,
   packages: flagValue(BANNED_ARGS, '--packages'),
   mapping: flagValue(BANNED_ARGS, '--mapping'),
   docs: flagValues(BANNED_ARGS, '--docs'),

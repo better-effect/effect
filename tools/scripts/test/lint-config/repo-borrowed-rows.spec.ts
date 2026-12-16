@@ -204,18 +204,22 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal).toHaveLength(1);
   });
 
-  it('[BR-6] method-signature-style is off for exactly the two files of DL-384, each with its removal issue', () => {
-    const found = rowOf('@typescript-eslint/method-signature-style')?.internal;
-    expect(found).toMatchObject([
-      { gate: 'root', level: 'error', options: ['property'] },
-      {
-        gate: 'root',
-        level: 'off',
-        files: ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
-        reason: 'temporary until #2286 (DL-384)',
-      },
+  it('[BR-6] method-signature-style requires properties across TypeScript files', () => {
+    expect(rowOf('@typescript-eslint/method-signature-style')?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: EVERY_TS, options: ['property'] },
     ]);
-    expect(found).toHaveLength(2);
+  });
+
+  it('[PF-4] promise-function-async applies to all TypeScript files in ESLint only', () => {
+    const row = rowOf('@typescript-eslint/promise-function-async');
+    expect(row?.host).toStrictEqual(['eslint']);
+    expect(row?.internal).toStrictEqual([{ gate: 'root', level: 'error', files: EVERY_TS }]);
+  });
+
+  it('prefer-for-of has no file exceptions', () => {
+    expect(rowOf('@typescript-eslint/prefer-for-of')?.internal).toStrictEqual([
+      { gate: 'root', level: 'error', files: EVERY_TS },
+    ]);
   });
 
   it('[BR-1792-1] the three outcome-loss rules are ESLint rows with a root and a changed setting at error and no off', () => {

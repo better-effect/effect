@@ -1,5 +1,5 @@
 import { ok } from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -20,9 +20,6 @@ const PARAM_NAMES_RULE = 'promise/param-names';
 const OXLINT_FOR_EACH = 'unicorn/no-array-for-each';
 const TS_FILES: readonly string[] = ['**/*.ts'];
 const TEST_FILES: readonly string[] = ['**/test/**', '**/*.spec.ts'];
-const PARAM_NAMES_FILES: readonly string[] = ['packages/wire/test/support/async.ts'];
-const PARAM_NAMES_REASON = 'temporary until #2756';
-const GLOB_CHARACTERS: readonly string[] = ['*', '?', '[', '{'];
 const GLOBALS: readonly string[] = ['__dirname', '__filename', 'exports', 'module', 'require'];
 const ENTRIES: readonly Entry[] = [
   ['unicorn/no-for-each', []],
@@ -121,11 +118,6 @@ const sameList = (value: unknown, expected: readonly string[]): boolean => {
   return list.length === expected.length && expected.every((entry, index) => list[index] === entry);
 };
 
-const isExactFile = (entry: unknown): boolean =>
-  typeof entry === 'string' &&
-  !GLOB_CHARACTERS.some((character) => entry.includes(character)) &&
-  statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() === true;
-
 const optionsOrNone = (options: readonly unknown[]): readonly unknown[] | undefined =>
   options.length === 0 ? undefined : options;
 
@@ -188,12 +180,8 @@ describe('modern-way rules in the root configs', () => {
     expect(String(offs[0]?.['reason']).length).toBeGreaterThan(0);
   });
 
-  it('[MW-04] promise/param-names is off for exactly one existing file, with the follow-up as reason', async () => {
-    const offs = await offSettingsOf(PARAM_NAMES_RULE);
-    expect(offs).toHaveLength(1);
-    expect(offs[0]?.['files']).toStrictEqual(PARAM_NAMES_FILES);
-    expect(asList(offs[0]?.['files']).filter((entry) => !isExactFile(entry))).toStrictEqual([]);
-    expect(offs[0]?.['reason']).toBe(PARAM_NAMES_REASON);
+  it('[MW-04] promise/param-names has no off setting', async () => {
+    expect(await offSettingsOf(PARAM_NAMES_RULE)).toStrictEqual([]);
   });
 
   it('[MW-05] [regression] the root oxlint blocks hold none of the 13 rules', async () => {

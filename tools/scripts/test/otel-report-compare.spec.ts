@@ -15,7 +15,6 @@ import {
   nextFiles,
   sharedFiles,
   parseOptions,
-  report,
   stepFiles,
   textOf,
 } from '../../../packages/tools/otel-report/src/index.ts';
@@ -29,6 +28,7 @@ import {
   placesOf,
   readProcessDocs,
 } from '../../../packages/ai-sdlc/tools/process-docs/src/index.ts';
+import { reportOf } from './support/otel-report-ops.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
@@ -404,8 +404,8 @@ describe('otel-report compare', () => {
       };
     }
 
-    it('[OTC-11] without --compare the report and its text hold no compare', () => {
-      const result = report(options(), NOW);
+    it('[OTC-11] without --compare the report and its text hold no compare', async () => {
+      const result = await reportOf(options(), NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();
@@ -414,11 +414,11 @@ describe('otel-report compare', () => {
       expect(parseOptions(LAYOUT_ARGS, {})).not.toHaveProperty('compare');
     });
 
-    it('[OTC-12] with --compare the detail of a slot, the table and the JSON hold the compare', () => {
+    it('[OTC-12] with --compare the detail of a slot, the table and the JSON hold the compare', async () => {
       const parsed = parseOptions([...LAYOUT_ARGS, '--compare', '--process', root], {});
       expect(parsed).toMatchObject({ compare: true, processRoot: root });
       const chosen = options({ compare: true, processRoot: root });
-      const result = report(chosen, NOW);
+      const result = await reportOf(chosen, NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toMatchObject({ entry: WORK, skipped: [CLAIM] });
@@ -433,9 +433,9 @@ describe('otel-report compare', () => {
       expect(json).toMatchObject({ sessions: [{ compare: { entry: WORK, skipped: [CLAIM] } }] });
     });
 
-    it('[OTC-13] a process folder that cannot be read gives one line and no compare', () => {
+    it('[OTC-13] a process folder that cannot be read gives one line and no compare', async () => {
       const chosen = options({ compare: true, processRoot: path.join(root, 'none') });
-      const result = report(chosen, NOW);
+      const result = await reportOf(chosen, NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();

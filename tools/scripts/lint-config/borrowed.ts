@@ -43,13 +43,6 @@ const CATCH_NAME_OPTIONS = Object.freeze({ name: 'error' });
 const FILENAME_OPTIONS = Object.freeze({ case: 'kebabCase' });
 const THEN_IN_TESTS_REASON =
   'tests watch a promise settle without blocking, build thenables on purpose and drive fake clocks; #2757 replaces this exemption';
-const PARAM_NAMES_DEBT: Scope = Object.freeze(['param-names-debt'] as const);
-const PARAM_NAMES_REASON = 'temporary until #2756';
-const PREFER_FOR_OF_DEBT: Scope = Object.freeze(['prefer-for-of-debt'] as const);
-const PREFER_FOR_OF_REASON = 'temporary until #2748';
-const PROBE_FILES: Scope = Object.freeze(['probe-files'] as const);
-const PROBE_REASON =
-  'the probe keeps index loops so a replaced array iterator cannot hide a change; #1802';
 const IN_PLACE_OPTIONS = Object.freeze({ allowExpressionStatement: false });
 const SORT_COMPARE_OPTIONS = Object.freeze({ ignoreStringArrays: true });
 const SHADOW_OPTIONS = Object.freeze({
@@ -57,9 +50,6 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
-const PINNED_SYNC_FILES: Scope = Object.freeze(['pinned-sync-files'] as const);
-const PINNED_SYNC_REASON =
-  'a spec pins a synchronous throw, a finally order, a promise identity or a rejection timing';
 const GUARD_COPY_TESTS_REASON =
   'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
@@ -120,19 +110,12 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
         ]),
       ],
     },
-    {
-      id: '@typescript-eslint/promise-function-async',
-      host: ESLINT,
-      internal: [on(TS), rootOff(PINNED_SYNC_FILES, PINNED_SYNC_REASON)],
-    },
+    plain('@typescript-eslint/promise-function-async', ESLINT),
     plain('@typescript-eslint/no-implied-eval', ESLINT),
     {
       id: '@typescript-eslint/method-signature-style',
       host: ESLINT,
-      internal: [
-        on(TS, ['property']),
-        rootOff(['method-signature-debt'], 'temporary until #2286 (DL-384)'),
-      ],
+      internal: [on(TS, ['property'])],
     },
     { id: 'import/no-cycle', host: OXLINT, internal: [on(TS, [{ ignoreTypes: true }])] },
     {
@@ -223,7 +206,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'promise/param-names',
       host: ESLINT,
-      internal: [on(TS), rootOff(PARAM_NAMES_DEBT, PARAM_NAMES_REASON)],
+      internal: [on(TS)],
     },
     plain('node/no-process-exit', ESLINT),
     plain('node/no-deprecated-api', ESLINT),
@@ -243,15 +226,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     plain('@typescript-eslint/prefer-function-type', ESLINT),
     plain('@typescript-eslint/adjacent-overload-signatures', ESLINT),
     plain('@typescript-eslint/default-param-last', ESLINT),
-    {
-      id: '@typescript-eslint/prefer-for-of',
-      host: ESLINT,
-      internal: [
-        on(TS),
-        rootOff(PREFER_FOR_OF_DEBT, PREFER_FOR_OF_REASON),
-        rootOff(PROBE_FILES, PROBE_REASON),
-      ],
-    },
+    plain('@typescript-eslint/prefer-for-of', ESLINT),
     plain('object-shorthand', ESLINT),
     plain('prefer-template', ESLINT),
     plain('prefer-object-has-own', ESLINT),
@@ -303,11 +278,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
     {
       id: 'node/no-unpublished-import',
       host: ESLINT,
-      internal: [
-        on(DEPENDENCY_SCOPE, [
-          { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
-        ]),
-      ],
+      internal: [on(DEPENDENCY_SCOPE)],
     },
     { id: 'no-console', host: ESLINT, internal: [on(CONSOLE_SCOPE)] },
     specRule('jest/expect-expect', [{ assertFunctionNames: ['expect', 'expect*'] }]),

@@ -11,11 +11,18 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { causeOf, unreachable } from '@better-effect/core';
+import { causeOf, run, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { expect } from '@rstest/core';
-import { treeArgs, treeOf } from '../../../../packages/tools/release-version/src/index.ts';
-import type { ReleaseTree } from '../../../../packages/tools/release-version/src/index.ts';
+import {
+  releaseVersion,
+  treeArgs,
+  treeOf,
+} from '../../../../packages/tools/release-version/src/index.ts';
+import type {
+  ReleaseTree,
+  VersionRunner,
+} from '../../../../packages/tools/release-version/src/index.ts';
 import { nxRunArgs } from './nx-run-args.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -253,12 +260,16 @@ export function stepValue<A>(step: Result<A, unknown>): A {
     : unreachable(`expected the step to be ok, got ${step.kind}`);
 }
 
-export function caughtFrom(action: () => Result<unknown, unknown>): unknown {
-  const outcome = action();
+export function caughtFrom(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): unknown {
+  const outcome = typeof action === 'function' ? action() : action;
   return outcome.kind === 'ok' ? unreachable('expected the call to fail') : causeOf(outcome);
 }
 
-export function errorOf(action: () => Result<unknown, unknown>): string {
+export function errorOf(
+  action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
+): string {
   const thrown = caughtFrom(action);
   return thrown instanceof Error ? thrown.message : String(thrown);
 }
@@ -299,4 +310,12 @@ export function treeAt(root: string): ReleaseTree {
   return parsed === undefined
     ? unreachable('the run target of release-version names no packages or sites')
     : treeOf(root, parsed);
+}
+
+export async function releaseOf(
+  root: string,
+  runner?: VersionRunner,
+): Promise<Result<string, unknown>> {
+  const outcome = await run(releaseVersion(treeAt(root), runner));
+  return outcome.kind === 'ok' ? outcome.value : outcome;
 }

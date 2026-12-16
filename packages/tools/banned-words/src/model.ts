@@ -11,11 +11,9 @@ export interface Finding {
   readonly line: number;
   readonly word: string;
   readonly fix: string;
-  readonly expired?: string;
 }
 
 export interface Locations {
-  readonly allowList: string;
   readonly packages: string;
   readonly docs: readonly string[];
   readonly generated: readonly string[];
@@ -24,14 +22,6 @@ export interface Locations {
 
 export interface ScanOptions extends Locations {
   readonly root: string;
-  readonly today: string;
-}
-
-export interface AllowEntry {
-  readonly file: string;
-  readonly text: string;
-  readonly reason: string;
-  readonly expires: string;
 }
 
 export interface Hit {
@@ -99,8 +89,6 @@ export const CODE_FENCE_LANGUAGES: readonly string[] = Object.freeze([
 export const MAPPING_DATA_KEYS: readonly string[] = Object.freeze(['member', 'from']);
 
 export const SCOPE_CALL = 'scope(';
-
-export const DATE = Object.freeze(/^\d{4}-\d{2}-\d{2}$/);
 
 export const OWN_SCOPE = '@better-effect/';
 

@@ -5,7 +5,7 @@ No summary yet.
 ```dts
 export interface Task<A, E> {
     readonly done: Promise<Result<A, E>>;
-    abort(reason?: unknown): void;
+    readonly abort: (reason?: unknown) => void;
 }
 ```
 

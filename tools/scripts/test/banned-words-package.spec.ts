@@ -53,7 +53,7 @@ describe('banned-words package', () => {
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
     expect(field(field(target, 'options'), 'command')).toMatch(
-      /^node packages\/tools\/banned-words\/src\/main\.ts --allow /u,
+      /^node packages\/tools\/banned-words\/src\/main\.ts --packages /u,
     );
   });
 

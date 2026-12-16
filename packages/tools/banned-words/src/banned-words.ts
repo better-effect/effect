@@ -1,6 +1,6 @@
-import { causeOf, err, ok, panic } from '@better-effect/kernel';
+import { causeOf, ok, panic } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { entryKind, listEntries, mapIoError, parseJson, readText } from '@better-effect/tools-io';
+import { entryKind, listEntries, readText } from '@better-effect/tools-io';
 import type { DirectoryEntry, EntryKind, ToolIoError } from '@better-effect/tools-io';
 import path from 'node:path';
 import {
@@ -11,22 +11,19 @@ import {
   parseSource,
   sourceLines,
 } from './code-hits.ts';
-import { AllowListError } from './errors.ts';
 import { locationsOf } from './locations.ts';
 import {
-  DATE,
   DOC_CODE_EXTENSIONS,
   DOC_EXTENSIONS,
   FINDING_ID,
   SKIPPED_DIRECTORIES,
   SOURCE_EXTENSIONS,
 } from './model.ts';
-import type { AllowEntry, Finding, Hit, ScanOptions } from './model.ts';
+import type { Finding, Hit, ScanOptions } from './model.ts';
 import { onExitProseHits, proseHits } from './prose-hits.ts';
 import ts from 'typescript';
-import { isRecord } from '@better-effect/kernel/guards';
 
-type Step<A> = SyncResult<A, AllowListError>;
+type Step<A> = SyncResult<A, never>;
 
 function unreadable<A>(result: SyncResult<A, ToolIoError>): Step<A> {
   return result.kind === 'failure' ? { kind: 'defect', defect: result.error } : result;
@@ -34,10 +31,6 @@ function unreadable<A>(result: SyncResult<A, ToolIoError>): Step<A> {
 
 function pathKind(target: string): Step<EntryKind> {
   return unreadable(entryKind(target, true));
-}
-
-function toPosix(relative: string): string {
-  return relative.split(path.sep).join('/');
 }
 
 function entryFiles(
@@ -229,112 +222,33 @@ function collectHits(where: ScanOptions): Step<readonly Hit[]> {
   return ok([...fromPackages.value, ...fromDocs.value]);
 }
 
-function allowEntryOf(entry: unknown, index: number): Step<AllowEntry> {
-  const value = (key: string): unknown => (isRecord(entry) ? entry[key] : undefined);
-  const file = value('file');
-  const match = value('text');
-  const reason = value('reason');
-  const expires = value('expires');
-  if (
-    typeof file !== 'string' ||
-    typeof match !== 'string' ||
-    match === '' ||
-    typeof reason !== 'string' ||
-    typeof expires !== 'string' ||
-    !DATE.test(expires)
-  ) {
-    return err(
-      new AllowListError({
-        message: `invalid banned-words allow-list: entry ${String(index)} needs file, text, reason and expires (YYYY-MM-DD)`,
-      }),
-    );
-  }
-  return ok({ file, text: match, reason, expires });
-}
-
-export function parseAllowList(text: string): Step<readonly AllowEntry[]> {
-  const parsed = mapIoError(
-    parseJson(text, 'invalid banned-words allow-list: not valid JSON'),
-    (failure) => new AllowListError({ message: failure.message }),
-  );
-  if (parsed.kind !== 'ok') {
-    return parsed;
-  }
-  const data = parsed.value;
-  if (!Array.isArray(data)) {
-    return err(
-      new AllowListError({ message: 'invalid banned-words allow-list: expected an array' }),
-    );
-  }
-  const entries: AllowEntry[] = [];
-  for (const [index, entry] of data.entries()) {
-    const checked = allowEntryOf(entry, index);
-    if (checked.kind !== 'ok') {
-      return checked;
-    }
-    entries.push(checked.value);
-  }
-  return ok(entries);
-}
-
-function readAllowList(where: ScanOptions): Step<readonly AllowEntry[]> {
-  const text = readExisting(where.root, where.allowList);
-  if (text.kind !== 'ok') {
-    return text;
-  }
-  return text.value === undefined ? ok([]) : parseAllowList(text.value);
-}
-
 export function scan(options: ScanOptions): Step<readonly Finding[]> {
-  const allowList = readAllowList(options);
-  if (allowList.kind !== 'ok') {
-    return allowList;
-  }
   const hits = collectHits(options);
   if (hits.kind !== 'ok') {
     return hits;
   }
-  const findings: Finding[] = [];
-  for (const hit of hits.value) {
-    const entry = allowList.value.find(
-      (candidate) => candidate.file === toPosix(hit.file) && hit.source.includes(candidate.text),
-    );
-    if (entry !== undefined && entry.expires >= options.today) {
-      continue;
-    }
-    const finding: Finding = {
+  return ok(
+    hits.value.map((hit) => ({
       id: FINDING_ID,
       file: hit.file,
       line: hit.line,
       word: hit.word.word,
       fix: hit.word.fix,
-    };
-    findings.push(entry === undefined ? finding : { ...finding, expired: entry.expires });
-  }
-  return ok(findings);
+    })),
+  );
 }
 
 function formatFinding(finding: Finding): string {
-  const note =
-    finding.expired === undefined ? '' : ` (allow-list entry expired ${finding.expired})`;
-  return `${finding.file}:${String(finding.line)}: ${finding.id} "${finding.word}": ${finding.fix}${note}`;
+  return `${finding.file}:${String(finding.line)}: ${finding.id} "${finding.word}": ${finding.fix}`;
 }
 
-export function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function main(args: readonly string[], cwd: string, today: string = todayUtc()): number {
+export function main(args: readonly string[], cwd: string): number {
   const parsed = locationsOf(args);
   if (typeof parsed === 'string') {
     console.error(parsed);
     return 2;
   }
-  const result = scan({ ...parsed.locations, root: cwd, today });
-  if (result.kind === 'failure') {
-    console.error(result.error.message);
-    return 2;
-  }
+  const result = scan({ ...parsed.locations, root: cwd });
   if (result.kind !== 'ok') return panic(causeOf(result));
   const findings = result.value;
   if (parsed.json) {

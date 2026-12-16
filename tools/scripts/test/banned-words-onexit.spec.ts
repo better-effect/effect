@@ -1,10 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main } from '../../../packages/tools/banned-words/src/index.ts';
-import {
-  ALLOW_LIST_FILE,
-  BANNED_ARGS,
-  useBannedWorkspaces,
-} from './support/banned-words-workspace.ts';
+import { BANNED_ARGS, useBannedWorkspaces } from './support/banned-words-workspace.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
@@ -12,14 +8,13 @@ interface Output {
   readonly text: string;
 }
 
-const TODAY = '2026-11-30';
 const FIX_HINT = 'use onShutdown';
 const capture = useConsoleCapture();
 const workspace = useBannedWorkspaces();
 
 function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const code = main([...BANNED_ARGS, ...args], root, TODAY);
+  const code = main([...BANNED_ARGS, ...args], root);
   return { code, text: capture.lines.join('\n') };
 }
 
@@ -239,21 +234,6 @@ describe('banned-words onExit', () => {
     });
     const result = run(root);
     expect(result.code).toBe(0);
-  });
-
-  it('[OE-17] an allow-list entry hides a known onExit hit until it expires (exceptional)', () => {
-    const files = {
-      'docs/migration/guide.md': lines('The onExit callback runs last'),
-    };
-    const entry = (expires: string): string =>
-      JSON.stringify([
-        { file: 'docs/migration/guide.md', text: 'onExit callback', reason: 'quote', expires },
-      ]);
-    const live = run(workspace({ ...files, [ALLOW_LIST_FILE]: entry('2099-01-01') }));
-    expect(live.code).toBe(0);
-    const expired = run(workspace({ ...files, [ALLOW_LIST_FILE]: entry('2000-01-01') }));
-    expect(expired.code).toBe(1);
-    expect(expired.text).toContain('allow-list entry expired 2000-01-01');
   });
 
   it('[OE-18] [regression] the word list has an onExit entry that points to onShutdown (valid)', () => {

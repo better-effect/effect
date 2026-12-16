@@ -1,4 +1,5 @@
-import { ok } from '@better-effect/kernel';
+import { ok, op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { callRunner, runChangesetVersion } from './airlocks/changeset-process.ts';
 import {
   ALPHA_VERSION_PATTERN,
@@ -18,7 +19,7 @@ import { majorChangesets, markdownFiles } from './changesets.ts';
 import { readVersionConstants, syncVersionConstants } from './literals.ts';
 import { members, readGroupVersion, readJson, writeManifestVersion } from './manifests.ts';
 import type { Member } from './manifests.ts';
-import { restoringOnFailure } from './restore.ts';
+import { restoringOnFailure, restoringOnFailureOf } from './restore.ts';
 
 function checkNeverCommits({ root }: ReleaseTree): Step<void> {
   const config = readJson(root, CONFIG_FILE);
@@ -83,26 +84,32 @@ function checkReleaseStart(tree: ReleaseTree): Step<void> {
   return ok(undefined);
 }
 
-export function releaseVersion(
-  tree: ReleaseTree,
-  run: VersionRunner = runChangesetVersion,
-): Step<string> {
-  const started = checkReleaseStart(tree);
-  if (started.kind !== 'ok') return started;
-  return restoringOnFailure(tree, () => {
+const versioned = (tree: ReleaseTree, run: VersionRunner): Op<Step<string>> =>
+  op('changeset-version')(async () => {
     const ran = callRunner(run, tree.root);
-    if (ran.kind !== 'ok') return ran;
+    if (ran.kind !== 'ok') return Promise.resolve(ran);
     const next = readGroupVersion(tree);
-    if (next.kind !== 'ok') return next;
+    if (next.kind !== 'ok') return Promise.resolve(next);
     if (!ALPHA_VERSION_PATTERN.test(next.value)) {
-      return fail(
-        `changeset version produced ${next.value}, which is off the 0.1.0-alpha.N line; the tree is restored`,
+      return Promise.resolve(
+        fail(
+          `changeset version produced ${next.value}, which is off the 0.1.0-alpha.N line; the tree is restored`,
+        ),
       );
     }
     const synced = syncVersionConstants(tree, next.value);
-    return synced.kind === 'ok' ? ok(next.value) : synced;
+    return Promise.resolve(synced.kind === 'ok' ? ok(next.value) : synced);
   });
-}
+
+export const releaseVersion = (
+  tree: ReleaseTree,
+  run: VersionRunner = runChangesetVersion,
+): Op<Step<string>> =>
+  op('release-version')(async (ctx) => {
+    const started = checkReleaseStart(tree);
+    if (started.kind !== 'ok') return started;
+    return ctx.use(restoringOnFailureOf(tree, versioned(tree, run)));
+  });
 
 function checkBootstrapStart(tree: ReleaseTree): Step<readonly Member[]> {
   const mode = checkPrereleaseMode(tree);

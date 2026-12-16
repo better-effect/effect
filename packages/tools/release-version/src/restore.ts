@@ -1,4 +1,5 @@
-import { causeOf, err, ok } from '@better-effect/kernel';
+import { causeOf, err, ok, op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import {
   listEntries,
@@ -117,9 +118,19 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
 export function restoringOnFailure<A>(tree: ReleaseTree, write: () => Step<A>): Step<A> {
   const snapshot = takeSnapshot(tree);
   if (snapshot.kind !== 'ok') return snapshot;
-  const done = write();
+  return restoredAfter(tree, snapshot.value, write());
+}
+
+export const restoringOnFailureOf = <A>(tree: ReleaseTree, write: Op<Step<A>>): Op<Step<A>> =>
+  op('restoringOnFailure')(async (ctx) => {
+    const snapshot = takeSnapshot(tree);
+    if (snapshot.kind !== 'ok') return snapshot;
+    return restoredAfter(tree, snapshot.value, await ctx.use(write));
+  });
+
+function restoredAfter<A>(tree: ReleaseTree, snapshot: Snapshot, done: Step<A>): Step<A> {
   if (done.kind === 'ok') return done;
-  const failures = restore(tree.root, snapshot.value);
+  const failures = restore(tree.root, snapshot);
   if (failures.length === 0) return done;
   const thrown = causeOf(done);
   const failed = failures.map((failure) => failure.message).join('; ');

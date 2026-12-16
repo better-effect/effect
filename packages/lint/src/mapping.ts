@@ -107,7 +107,6 @@ export interface ModuleFate {
     | 'not-needed'
     | 'out-of-scope'
     | 'new-in-be'
-    | 'adapter'
     | 'tooling'
     | 'open';
   readonly target: string;
