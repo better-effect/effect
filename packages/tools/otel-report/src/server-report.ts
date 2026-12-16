@@ -1,8 +1,9 @@
-import { op, yieldNow } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { logFilesSince, parseLine, readLines, traceFilesSince } from './airlocks/otel-files.ts';
+import { parseLine } from './airlocks/otel-files.ts';
 import { parseOptions } from './otel-report.ts';
 import { logRecordsOf } from './otlp.ts';
+import { scanWindow } from './scan.ts';
 import {
   SERVER_SERVICE,
   serverFolder,
@@ -27,24 +28,20 @@ function addSpans(parsed: unknown, since: number, server: ServerFolder): void {
 }
 
 export function serverReport(directory: string, since: number): Op<ServerTelemetry | undefined> {
-  return op('server-report')(async ({ signal }) => {
+  return op('server-report')(async (ctx) => {
     const server = serverFolder();
-    const logs = logFilesSince(directory, since);
-    const traces = traceFilesSince(directory, since);
-    for (const file of logs.kind === 'ok' ? logs.value : []) {
-      if (signal.aborted) break;
-      await yieldNow();
-      readLines(file, (line) => {
-        if (line.includes(SERVER_SERVICE)) addStalls(parseLine(line), since, server);
-      });
-    }
-    for (const file of traces.kind === 'ok' ? traces.value : []) {
-      if (signal.aborted) break;
-      await yieldNow();
-      readLines(file, (line) => {
-        if (line.includes(TOOL_SPAN_PREFIX)) addSpans(parseLine(line), since, server);
-      });
-    }
+    await ctx.use(
+      scanWindow(
+        directory,
+        since,
+        (line) => {
+          if (line.includes(SERVER_SERVICE)) addStalls(parseLine(line), since, server);
+        },
+        (line) => {
+          if (line.includes(TOOL_SPAN_PREFIX)) addSpans(parseLine(line), since, server);
+        },
+      ),
+    );
     return server.result();
   });
 }
