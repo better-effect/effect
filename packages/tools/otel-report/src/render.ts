@@ -1,4 +1,6 @@
 import type { SessionState, SessionTelemetry, Verdict } from './model.ts';
+import { spanLines, t3Text } from './slow.ts';
+import type { SlowExtras } from './slow.ts';
 
 export const MILLIS_IN_SECOND = 1000;
 export const SECONDS_IN_MINUTE = 60;
@@ -73,9 +75,9 @@ const HEADER: readonly string[] = Object.freeze([
   'cost',
 ]);
 
-export function tableOf(sessions: readonly SessionTelemetry[], now: number): string {
-  const rows = [HEADER, ...sessions.map((session) => cells(session, now))];
-  const widths = HEADER.map((_, column) =>
+export function columnsText(rows: readonly (readonly string[])[]): string {
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  const widths = Array.from({ length: width }, (_, column) =>
     Math.max(...rows.map((row) => (row[column] ?? '').length)),
   );
   return rows
@@ -88,20 +90,32 @@ export function tableOf(sessions: readonly SessionTelemetry[], now: number): str
     .join('\n');
 }
 
+export function tableOf(sessions: readonly SessionTelemetry[], now: number): string {
+  return columnsText([HEADER, ...sessions.map((session) => cells(session, now))]);
+}
+
 function clock(time: number): string {
   return new Date(time).toISOString().slice(11, 19);
 }
 
-export function detailOf(session: SessionTelemetry, now: number): string {
+function extraLines(extras: SlowExtras | undefined): readonly string[] {
+  if (extras === undefined || extras.spans.length === 0) return [];
+  return ['  slowest spans:', ...spanLines(extras.spans)];
+}
+
+export function detailOf(session: SessionTelemetry, now: number, extras?: SlowExtras): string {
+  const t3 =
+    extras === undefined ? '' : t3Text(extras.stalls, session.firstEventAt, session.lastEventAt);
   const lines = [
     `${session.slot ?? '-'}  ${session.key.harness}  session ${session.key.sessionID}  model ${session.model ?? '-'}`,
     `  brief: ${session.brief ?? '-'}`,
     `  state: ${stateText(session.state, now)}${session.state.kind === 'tool' ? `  ${session.state.detail}` : ''}`,
     `  verdict: ${verdictText(session.verdict)}`,
-    `  slow: ${slowText(session)}`,
+    `  slow: ${slowText(session)}${t3}`,
     ...session.slow.slowestTools.map(
       (tool) => `    ${ageText(tool.duration).padStart(4)}  ${tool.name}  ${tool.detail}`,
     ),
+    ...extraLines(extras),
     `  process files read: ${String(session.reads.length)}`,
     ...session.reads.map((read) => `    ${clock(read.time)}  ${read.how.padEnd(5)}  ${read.path}`),
   ];

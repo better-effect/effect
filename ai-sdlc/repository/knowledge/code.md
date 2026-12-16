@@ -51,17 +51,18 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 
 ## No repository paths in packages
 
-- No package under `packages/` holds a path of this repository or knowledge of its layout. This holds for a published package and for a private one, such as a tool package.
+- No package under `packages/` holds a path of this repository or knowledge of its layout. This holds for a published package and for a private one, such as a tool package. The one exception is `packages/tools/repo-checks`.
 - Layout knowledge is a folder name, a root file name such as `AGENTS.md` or `nx.json`, a debt list, a fixture, a scope name, or the depth of a package below the root.
 - A path of this repository is a string or template literal whose first segment is a top-level folder, such as `packages/kernel` or `tools/scripts`. In a regular expression, a top-level folder at the start of any path segment is a path too. A string with a backslash or a group counts as a regular expression.
-- A package gets each location from its caller, as a command argument or an option. The repository config gives the value: the Nx target in the `project.json` of the package, or `tools/scripts/lint-config/` for a lint rule. A package holds no default location.
+- A package gets each location from its caller, as a command argument or an option. The repository config gives the value: the Nx target in the `project.json` of the package, or `tools/config/lint/` for a lint rule. A package holds no default location.
 - A command in a doc that starts a tool with `node` passes the same arguments as its Nx target.
-- The lint package holds rules, rule options, presets and generic config builders only. Where a rule runs in this repository, with which files and options, lives in `tools/scripts/lint-config/`: the scopes and their globs in `scopes.ts`, the settings of each catalogue rule in `rule-settings.ts`, and the borrowed rules in `borrowed.ts`.
+- The lint package holds rules, rule options, presets and generic config builders only. Where a rule runs in this repository, with which files and options, lives in `tools/config/lint/`: the scopes and their globs in `scopes.ts`, the settings of each catalogue rule in `rule-settings.ts`, and the borrowed rules in `borrowed.ts`. The logic that joins them is in `packages/tools/lint-config`.
+- `tools/config/` holds the data of this repository only: paths, globs, debt lists, allow lists and JSON configs. It declares no function and holds no test.
 - Code finds a better-effect package by its package name, for example the `name` in the nearest `package.json`, never by its folder.
-- The lint rule `no-repo-paths` enforces this rule on the `src` of every workspace package under `packages/`. The repository config computes that list from the workspace and gives the rule the top-level folders and the root files. The rule also reads every part of a template, built paths such as `path.join('packages', …)`, and GitHub file URLs of the form `https://github.com/<owner>/<repo>/blob/<branch>/<path>`.
+- The lint rule `no-repo-paths` enforces this rule on the `src` of every workspace package under `packages/`, except `packages/tools/repo-checks`. The repository config computes that list from the workspace and gives the rule the top-level folders and the root files. The rule also reads every part of a template, built paths such as `path.join('packages', …)`, and GitHub file URLs of the form `https://github.com/<owner>/<repo>/blob/<branch>/<path>`.
 - A public doc link points at the docs site. While the docs site does not publish a page, a link to the file on GitHub is allowed with an inline disable that gives this reason.
 - A string that only looks like a path or a root file, such as the MCP method name `tools/call` or a marker file of a user project, gets an inline disable with the reason. Do not build the string in pieces to hide it from the rule.
-- Tests under `packages/` may hold fixture paths, but they do not read this repository. A test that checks this repository goes in `tools/scripts/test/`.
+- Tests under `packages/` may hold fixture paths. A new test that checks the layout or the config of this repository goes in `packages/tools/repo-checks/test/`. Some tests in other packages still read this repository. They move to `packages/tools/repo-checks` in the next migration PR, and no new reader joins them.
 
 ## Tests have no BDD text
 

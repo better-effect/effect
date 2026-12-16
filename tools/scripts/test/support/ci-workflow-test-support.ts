@@ -18,10 +18,11 @@ export const GATE_COMMANDS: readonly string[] = [
   SYNC_COMMAND,
   'pnpm nx run-many -t build -p lint',
   'pnpm nx affected -t lint,typecheck,build,size,dist-scan,api-report --base=origin/main',
-  'pnpm nx affected -t test --exclude=cli,tools --base=origin/main',
+  'pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main',
   'pnpm nx run cli:test',
   'pnpm nx run cli:e2e',
   'pnpm nx run tools:test',
+  'pnpm nx run tools-repo-checks:test',
   TOOLS_COMMAND,
 ];
 

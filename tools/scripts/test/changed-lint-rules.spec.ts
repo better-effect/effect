@@ -5,11 +5,13 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
-import { gateBlocks } from '../lint-config/blocks.ts';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../../config/lint/index.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
+const { gateBlocks } = repoLint(ROOT, LINT_CONFIG);
 const ERROR = 2;
 const WARN = 1;
 const OFF = 0;

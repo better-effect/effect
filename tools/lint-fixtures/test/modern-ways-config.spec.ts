@@ -9,9 +9,9 @@ type BlocksOf = (...args: readonly unknown[]) => unknown;
 type Entry = readonly [id: string, options: readonly unknown[]];
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const BORROWED_FILE = 'tools/scripts/lint-config/borrowed.ts';
-const SCOPES_FILE = 'tools/scripts/lint-config/scopes.ts';
-const REPO_CONFIGS_FILE = 'tools/scripts/lint-config/blocks.ts';
+const BORROWED_FILE = 'tools/config/lint/borrowed.ts';
+const SCOPES_FILE = 'packages/tools/repo-checks/test/support/repo-lint.ts';
+const REPO_CONFIGS_FILE = 'packages/tools/repo-checks/test/support/repo-lint.ts';
 const ESLINT_CONFIG_FILE = 'eslint.config.ts';
 const CATCH_FIXTURE = 'tools/lint-fixtures/violations/catch-name.ts';
 const CATCH_RULE = 'unicorn/catch-error-name';

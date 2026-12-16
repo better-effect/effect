@@ -25,8 +25,9 @@
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
       "{workspaceRoot}/tools/lint-local/**/*",
-      "{workspaceRoot}/tools/scripts/lint-config/**/*",
-      "{workspaceRoot}/tools/scripts/airlocks/git.ts",
+      "{workspaceRoot}/tools/config/lint/**/*",
+      "{workspaceRoot}/packages/tools/lint-config/src/**/*",
+      "{workspaceRoot}/packages/tools/io/src/**/*",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/packages/*/package.json"
     ]
@@ -65,7 +66,7 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "inputs": ["default", "lintConfig", "^production"]
     },
     "size": {

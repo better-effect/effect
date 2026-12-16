@@ -30,7 +30,7 @@ export function stallOf(record: LogRecord): number | undefined {
   return millis === undefined ? undefined : Number(millis);
 }
 
-function listOf(value: UnknownRecord, key: string): readonly UnknownRecord[] {
+export function listOf(value: UnknownRecord, key: string): readonly UnknownRecord[] {
   const list = value[key];
   return isArray(list) ? list.filter((entry) => isRecord(entry)) : [];
 }
