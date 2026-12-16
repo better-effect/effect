@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { SessionState, SessionTelemetry, Verdict } from './model.ts';
 import { spanLines, t3Text } from './slow.ts';
 import type { SlowExtras } from './slow.ts';
@@ -18,6 +19,8 @@ export function stateText(state: SessionState, now: number): string {
   if (state.kind === 'tool') return `tool ${state.name} ${age}`;
   return `${state.kind} ${age}`;
 }
+
+export const limitNameOf: (status: string) => string | undefined = notImplemented;
 
 export function verdictText(verdict: Verdict): string {
   if (verdict.kind === 'hung-tool') return `HUNG-TOOL ${verdict.tool} ${ageText(verdict.age)}`;
