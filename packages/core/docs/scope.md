@@ -14,8 +14,8 @@ No summary yet.
 
 ```dts
 export interface Scope<E, R> {
-    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
-    abort(reason?: unknown): Promise<void>;
+    readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
+    readonly abort: (reason?: unknown) => Promise<void>;
     readonly size: number;
     readonly signal: AbortSignal;
 }
