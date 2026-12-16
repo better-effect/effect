@@ -21,7 +21,7 @@ export const LEASE_MARGIN = 7_200_000;
 export const DESK_BRIEF = Object.freeze(/question desk|questions are open/iu);
 export const DESK_SLOT = 'desk';
 export const LINE_PREFIX = 'worker-report:';
-export const PULL_CONCURRENCY = 8;
+export const PULL_CONCURRENCY = 16;
 
 export interface CostTelemetry {
   readonly sessions: readonly SessionTelemetry[];
