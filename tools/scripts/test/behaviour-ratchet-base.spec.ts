@@ -2,11 +2,9 @@ import { readFileSync, renameSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
+  CORE_ROWS,
   DEFAULT_ALLOW_FILE,
   DEFAULT_ROWS_DIR,
-} from '../../../packages/tools/behaviour-coverage/src/index.ts';
-import {
-  CORE_ROWS,
   DEMO,
   DEMO_SPEC,
   DEMO_SPEC_PATH,
@@ -32,6 +30,7 @@ import {
 import type { Output } from './support/behaviour-ratchet.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
+import { nxRunArgs } from './support/nx-run-args.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -178,15 +177,10 @@ describe('behaviour ratchet: reading the base', () => {
         'behaviour-coverage': { options: { command: 'nx run tools-behaviour-coverage:run' } },
       },
     });
-    expect(await read('packages/tools/behaviour-coverage/project.json')).toMatchObject({
-      targets: {
-        run: {
-          options: {
-            command: 'node packages/tools/behaviour-coverage/src/main.ts --base origin/main',
-          },
-        },
-      },
-    });
+    expect(nxRunArgs('packages/tools/behaviour-coverage').slice(-2)).toStrictEqual([
+      '--base',
+      'origin/main',
+    ]);
     expect(await read('nx.json')).toMatchObject({
       targetDefaults: { 'behaviour-coverage': { cache: false } },
     });

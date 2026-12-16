@@ -12,7 +12,7 @@ import {
 } from './airlocks/lint-parity-io.ts';
 import { LintParityError } from './errors.ts';
 import { CLI, hostConfig, oxlintRules, toPosix } from './hosts.ts';
-import { HOSTS, MAX_FIX_PASSES, REPO_NODE_MODULES } from './model.ts';
+import { HOSTS, MAX_FIX_PASSES } from './model.ts';
 import type {
   AllowList,
   FileTree,
@@ -20,6 +20,7 @@ import type {
   HostName,
   ParityDifference,
   ParityFinding,
+  ParityPlaces,
   ParityReport,
   RunMode,
 } from './model.ts';
@@ -42,9 +43,10 @@ export const prepareHostProject = (
   fixture: FixtureName,
   destDir: string,
   fixtureRoot: string,
+  places: ParityPlaces,
 ): Op<Result<string, LintParityError>> =>
   op('prepareHostProject')(async (ctx) => {
-    const bin = resolveHostBin(host, REPO_NODE_MODULES);
+    const bin = resolveHostBin(host, places.nodeModules);
     if (bin.kind !== 'ok') return bin;
     const created = await makeDirectory(destDir);
     if (created.kind !== 'ok') return created;
@@ -53,9 +55,9 @@ export const prepareHostProject = (
       path.join(destDir, 'src'),
     );
     if (copied.kind !== 'ok') return copied;
-    const rules = await ctx.use(oxlintRules(fixture));
+    const rules = await ctx.use(oxlintRules(fixture, places.oxlintPresets));
     if (rules.kind !== 'ok') return rules;
-    const config = await ctx.use(hostConfig(host, fixture, rules.value));
+    const config = await ctx.use(hostConfig(host, fixture, rules.value, places));
     if (config.kind !== 'ok') return config;
     const written = await writeTextFile(path.join(destDir, config.value[0]), config.value[1]);
     if (written.kind !== 'ok') return written;
@@ -87,9 +89,10 @@ export const runHost = (
   host: HostName,
   cwd: string,
   mode: RunMode,
+  nodeModules: string,
 ): Op<Result<readonly ParityFinding[], LintParityError>> =>
   op('runHost')(async (ctx) => {
-    const bin = resolveHostBin(host, REPO_NODE_MODULES);
+    const bin = resolveHostBin(host, nodeModules);
     if (bin.kind !== 'ok') return bin;
     const cli = CLI[host];
     const once = async (): Promise<Result<readonly ParityFinding[], LintParityError>> => {

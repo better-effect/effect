@@ -22,6 +22,11 @@ export function usePipelineTimeout(): void {
 export const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',
   dependencies: { '@better-effect/core': '1.0.0' },
+  'better-effect': {
+    companions: {
+      '@better-effect/airlock-at-edges': ['packages/kernel/test/support/classifying-airlock.ts'],
+    },
+  },
 });
 
 export const SPEC_TSCONFIG = JSON.stringify({

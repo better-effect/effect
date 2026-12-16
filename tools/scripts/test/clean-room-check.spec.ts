@@ -21,6 +21,7 @@ interface Layout {
 }
 
 const ALLOW_FILE = path.join(import.meta.dirname, '..', 'clean-room-allow.json');
+const SIZE_FILE = path.resolve(import.meta.dirname, '../../..', '.jscpd.json');
 const BLOCK = [
   'export function planRetryWindow(attempts: number, base: number): number[] {',
   '  const windows: number[] = [];',
@@ -68,7 +69,17 @@ async function run(layout: Layout, extra: readonly string[] = []): Promise<Outpu
   const code = valueOf(
     await runOp(
       main(
-        ['--upstream', layout.upstream, '--root', layout.ours, '--allow', layout.allow, ...extra],
+        [
+          '--upstream',
+          layout.upstream,
+          '--root',
+          layout.ours,
+          '--allow',
+          layout.allow,
+          '--size',
+          SIZE_FILE,
+          ...extra,
+        ],
         layout.tmp,
       ),
     ),
@@ -136,5 +147,24 @@ describe('clean-room-check', () => {
     expect(result.code).toBe(2);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('invalid allow file');
+  });
+
+  it('[CRJ-14] the upstream, the allow file, the size file and at least one root are required', async () => {
+    const layout = makeLayout();
+    const complete = ['--upstream', layout.upstream, '--allow', layout.allow, '--size', SIZE_FILE];
+    const cases: readonly (readonly [readonly string[], string])[] = [
+      [complete, 'missing roots'],
+      [[...complete.slice(2), '--root', layout.ours], 'missing option: --upstream'],
+      [
+        [...complete.slice(0, 2), ...complete.slice(4), '--root', layout.ours],
+        'missing option: --allow',
+      ],
+      [[...complete.slice(0, 4), '--root', layout.ours], 'missing option: --size'],
+    ];
+    for (const [args, message] of cases) {
+      clearOutput();
+      expect(valueOf(await runOp(main(args, layout.tmp)))).toBe(2);
+      expect(outputText()).toContain(message);
+    }
   });
 });

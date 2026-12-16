@@ -6,6 +6,13 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { serverLine, serverReport, serverRow, serverSpansOf, stallOf } from '../src/index.ts';
 import type { ServerTelemetry } from '../src/index.ts';
 
+const LAYOUT_ARGS: readonly string[] = [
+  '--process-folder',
+  'handbook',
+  '--process-entry',
+  'GUIDE.md',
+];
+
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const NANOS = 1_000_000n;
@@ -74,7 +81,9 @@ describe('[otel-report-server] the row of the session tool server', () => {
   }
 
   async function rowOf(args: readonly string[]): Promise<string | undefined> {
-    const result = await run(serverRow(['--dir', directory, '--window', '240', ...args], {}, NOW));
+    const result = await run(
+      serverRow([...LAYOUT_ARGS, '--dir', directory, '--window', '240', ...args], {}, NOW),
+    );
     expect(result.kind).toBe('ok');
     return result.kind === 'ok' ? result.value : undefined;
   }

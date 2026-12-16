@@ -23,6 +23,7 @@ const FILE = 'packages/core/test/a.spec.ts';
 const HELPER =
   "import { classifyingAirlock } from '../../kernel/test/support/classifying-airlock.ts';";
 const NO_FIXES = 'check --fix: no mechanical fixes';
+const KERNEL_MANIFEST = JSON.stringify({ name: '@better-effect/kernel' });
 
 function source(
   body: string,
@@ -129,8 +130,9 @@ describe('check --fix: test-local airlock constructions', () => {
     expect(text).toContain("import { airlock } from '@better-effect/core';");
   });
 
-  it('[CFL-06] imports the helper relative to a kernel test file', async () => {
+  it('[CFL-06] imports the helper relative to a kernel test file, whose relative airlock import names the kernel package by its package.json', async () => {
     const dir = await fixtureProject({
+      'packages/kernel/package.json': KERNEL_MANIFEST,
       'packages/kernel/test/b.spec.ts': source(
         'airlock({ classify })',
         "import { airlock } from '../src/airlock.ts';",
@@ -140,6 +142,32 @@ describe('check --fix: test-local airlock constructions', () => {
     expect(text).toContain(
       "import { classifyingAirlock } from './support/classifying-airlock.ts';",
     );
+  });
+
+  it('[CFL-14] [regression] leaves a relative airlock import whose package is not core or kernel, wherever its folder is', async () => {
+    const file = 'packages/kernel/test/b.spec.ts';
+    const original = source(
+      'airlock({ classify })',
+      "import { airlock } from '../src/airlock.ts';",
+    );
+    const dir = await fixtureProject({
+      'packages/kernel/package.json': JSON.stringify({ name: 'other-airlocks' }),
+      [file]: original,
+    });
+    expect((await rewrite(dir, file)).text).toBe(original);
+  });
+
+  it('[CFL-15] a relative airlock import is a site in a kernel package under any folder name', async () => {
+    const file = 'libs/base/test/b.spec.ts';
+    const dir = await fixtureProject({
+      'libs/base/package.json': KERNEL_MANIFEST,
+      'libs/base/tsconfig.spec.json': JSON.stringify({
+        extends: '../../tsconfig.json',
+        references: [{ path: '../../packages/kernel/tsconfig.spec.json' }],
+      }),
+      [file]: source('airlock({ classify })', "import { airlock } from '../src/airlock.ts';"),
+    });
+    expect((await rewrite(dir, file)).text).toContain('classifyingAirlock(classify)');
   });
 
   it('[CFL-07] treats a kernel import as a site', async () => {
@@ -176,6 +204,17 @@ describe('check --fix: test-local airlock constructions', () => {
       [file]: original,
     });
     const result = await rewrite(dir, file);
+    expect(result.text).toBe(original);
+    expect(result.lines.some((line) => line.includes(LEFT_HELPER_UNREACHABLE))).toBe(true);
+  });
+
+  it('[CFL-13] a helper of another package comes only from better-effect.companions in the root package.json', async () => {
+    const original = source('airlock({ classify })');
+    const dir = await fixtureProject({
+      'package.json': JSON.stringify({ name: 'fixture' }),
+      [FILE]: original,
+    });
+    const result = await rewrite(dir, FILE);
     expect(result.text).toBe(original);
     expect(result.lines.some((line) => line.includes(LEFT_HELPER_UNREACHABLE))).toBe(true);
   });

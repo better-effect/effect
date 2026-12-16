@@ -42,10 +42,7 @@ export const DEFAULT_UNWRAP_ANYWHERE = false;
 
 export const DEFAULT_UNWRAP_ALLOW_DIRS: readonly string[] = Object.freeze([]);
 
-export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([
-  'packages/core/src/result',
-  'packages/core/src/index',
-]);
+export const DEFAULT_UNWRAP_MODULES: readonly string[] = Object.freeze([]);
 
 export const DEFAULT_UNWRAP_AT_EDGES_OPTIONS: UnwrapAtEdgesOptions = Object.freeze({
   edgeDirs: DEFAULT_EDGE_DIRS,

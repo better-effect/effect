@@ -15,7 +15,6 @@ import {
   nextFiles,
   sharedFiles,
   parseOptions,
-  report,
   stepFiles,
   textOf,
 } from '../../../packages/tools/otel-report/src/index.ts';
@@ -25,14 +24,26 @@ import type {
   ProcessFileRead,
   SessionTelemetry,
 } from '../../../packages/tools/otel-report/src/index.ts';
-import { readProcessDocs } from '../../../packages/tools/process-docs/src/index.ts';
+import {
+  placesOf,
+  readProcessDocs,
+} from '../../../packages/ai-sdlc/tools/process-docs/src/index.ts';
+import { reportOf } from './support/otel-report-ops.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const NANOS = 1_000_000n;
 const WINDOW = 240 * MINUTE;
 
-const AGENTS = 'AGENTS.md';
+const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
+const LAYOUT_ARGS: readonly string[] = [
+  '--process-folder',
+  LAYOUT.folder,
+  '--process-entry',
+  LAYOUT.entry,
+];
+const PLACES = placesOf(LAYOUT);
+const AGENTS = LAYOUT.entry;
 const WORK = 'ai-sdlc/tasks/work.md';
 const WATCH = 'ai-sdlc/tasks/watch.md';
 const INNER = 'ai-sdlc/tasks/inner.md';
@@ -118,16 +129,16 @@ describe('otel-report compare', () => {
   });
 
   function compared(...entries: readonly string[]): ReturnType<typeof compareReads> {
-    const docs = readProcessDocs(root);
+    const docs = readProcessDocs(root, LAYOUT);
     expect(docs.kind).toBe('ok');
-    return compareReads(docs.kind === 'ok' ? docs.value : new Map(), reads(...entries));
+    return compareReads(docs.kind === 'ok' ? docs.value : new Map(), reads(...entries), PLACES);
   }
 
   it('[OTC-01] builds the expected path from the steps of a task, the branches of a route, the next files of a step and the steps of a nested task', () => {
-    const docs = readProcessDocs(root);
+    const docs = readProcessDocs(root, LAYOUT);
     expect(docs.kind).toBe('ok');
     if (docs.kind !== 'ok') return;
-    const expected = expectedPath(docs.value, WORK);
+    const expected = expectedPath(docs.value, WORK, PLACES);
     expect(expected).toBeDefined();
     if (expected === undefined) return;
     const node = (file: string): PathNode | undefined => expected.nodes.get(file);
@@ -153,14 +164,14 @@ describe('otel-report compare', () => {
   });
 
   it('[OTC-14] an unknown task has no expected path; the steps, the branches and the next files are read from the tags', () => {
-    const docs = readProcessDocs(root);
+    const docs = readProcessDocs(root, LAYOUT);
     expect(docs.kind).toBe('ok');
     if (docs.kind !== 'ok') return;
-    expect(expectedPath(docs.value, 'ai-sdlc/tasks/none.md')).toBeUndefined();
-    expect(stepFiles(TREE[WORK] ?? '')).toHaveLength(4);
-    expect(branchFiles(TREE[ROUTE] ?? '')).toEqual([RED, REVIEW, RELEASE, INNER]);
-    expect(nextFiles(TREE[RED] ?? '')).toEqual([INNER]);
-    expect(nextFiles(TREE[UPDATE] ?? '')).toEqual([]);
+    expect(expectedPath(docs.value, 'ai-sdlc/tasks/none.md', PLACES)).toBeUndefined();
+    expect(stepFiles(TREE[WORK] ?? '', PLACES)).toHaveLength(4);
+    expect(branchFiles(TREE[ROUTE] ?? '', PLACES)).toEqual([RED, REVIEW, RELEASE, INNER]);
+    expect(nextFiles(TREE[RED] ?? '', PLACES)).toEqual([INNER]);
+    expect(nextFiles(TREE[UPDATE] ?? '', PLACES)).toEqual([]);
   });
 
   it('[OTC-15] a branch that the next files of another read branch lead to is not a second branch, and its steps count', () => {
@@ -175,10 +186,10 @@ describe('otel-report compare', () => {
   });
 
   it('[OTC-16] a file that AGENTS.md names outside its switch is on every path; a task of another switch line is not', () => {
-    const docs = readProcessDocs(root);
+    const docs = readProcessDocs(root, LAYOUT);
     expect(docs.kind).toBe('ok');
     if (docs.kind !== 'ok') return;
-    expect(sharedFiles(docs.value)).toEqual([CODES]);
+    expect(sharedFiles(docs.value, PLACES)).toEqual([CODES]);
     const found = compared(AGENTS, CODES, WORK, UPDATE, WATCH);
     expect(found.offPath).toEqual([WATCH]);
   });
@@ -215,7 +226,7 @@ describe('otel-report compare', () => {
       outOfOrder: [],
     });
     expect(hasDeviation(found)).toBe(false);
-    expect(comparisonLines(found)).toEqual([
+    expect(comparisonLines(found, AGENTS)).toEqual([
       `  compare: entry ${WORK}, reached step 4 of 4`,
       '    follows the path',
     ]);
@@ -226,7 +237,7 @@ describe('otel-report compare', () => {
     expect(found.skipped).toEqual([CLAIM]);
     expect(found.reachedSteps).toBe(3);
     expect(hasDeviation(found)).toBe(true);
-    expect(comparisonLines(found)).toContain(`    skipped: ${CLAIM}`);
+    expect(comparisonLines(found, AGENTS)).toContain(`    skipped: ${CLAIM}`);
     expect(compared(AGENTS, WORK, UPDATE).skipped).toEqual([]);
   });
 
@@ -251,7 +262,9 @@ describe('otel-report compare', () => {
       RELEASE,
     );
     expect(found.twoBranches).toEqual([{ route: ROUTE, branches: [REVIEW, INNER] }]);
-    expect(comparisonLines(found)).toContain(`    two branches of ${ROUTE}: ${REVIEW}, ${INNER}`);
+    expect(comparisonLines(found, AGENTS)).toContain(
+      `    two branches of ${ROUTE}: ${REVIEW}, ${INNER}`,
+    );
     const twice = compared(AGENTS, WORK, UPDATE, CLAIM, ROUTE, REVIEW, ROUTE, INNER, GREEN, CHECK);
     expect(twice.twoBranches).toEqual([]);
     expect(compared(AGENTS, WORK, UPDATE, CLAIM, ROUTE, RELEASE).skipped).toEqual([]);
@@ -269,13 +282,13 @@ describe('otel-report compare', () => {
       'ai-sdlc/tasks/gone.md',
     );
     expect(found.offPath).toEqual([LOOK, 'ai-sdlc/tasks/gone.md']);
-    expect(comparisonLines(found)).toContain(`    off the path: ${LOOK}`);
+    expect(comparisonLines(found, AGENTS)).toContain(`    off the path: ${LOOK}`);
   });
 
   it('[OTC-07] a read out of the order of the steps is named; a shell read is never out of order', () => {
     const found = compared(AGENTS, WORK, CLAIM, UPDATE, ROUTE, RED, RELEASE);
     expect(found.outOfOrder).toEqual([{ file: CLAIM, before: UPDATE }]);
-    expect(comparisonLines(found)).toContain(`    out of order: ${CLAIM} before ${UPDATE}`);
+    expect(comparisonLines(found, AGENTS)).toContain(`    out of order: ${CLAIM} before ${UPDATE}`);
     const shell = compared(
       AGENTS,
       WORK,
@@ -293,20 +306,20 @@ describe('otel-report compare', () => {
     const none = compared(LIMITS, TRACKER);
     expect(none).toMatchObject({ entry: undefined, agentsRead: false, skipped: [], offPath: [] });
     expect(hasDeviation(none)).toBe(false);
-    expect(comparisonLines(none)).toEqual([
+    expect(comparisonLines(none, AGENTS)).toEqual([
       '  compare: no entry (the session read no task file of this process)',
     ]);
     expect(compared().entry).toBeUndefined();
-    expect(comparisonLines(undefined)).toEqual([]);
+    expect(comparisonLines(undefined, AGENTS)).toEqual([]);
   });
 
   it('[OTC-09] the entry is the first task read after AGENTS.md; without AGENTS.md the first task read, and the line says so', () => {
-    expect(entryTaskOf(reads(WATCH, AGENTS, WORK))).toBe(WORK);
-    expect(entryTaskOf(reads(WATCH, UPDATE))).toBe(WATCH);
-    expect(entryTaskOf(reads(UPDATE))).toBeUndefined();
+    expect(entryTaskOf(reads(WATCH, AGENTS, WORK), PLACES)).toBe(WORK);
+    expect(entryTaskOf(reads(WATCH, UPDATE), PLACES)).toBe(WATCH);
+    expect(entryTaskOf(reads(UPDATE), PLACES)).toBeUndefined();
     const found = compared(WATCH, UPDATE, LOOK);
     expect(found).toMatchObject({ entry: WATCH, agentsRead: false, skipped: [], offPath: [] });
-    expect(comparisonLines(found)[0]).toBe(
+    expect(comparisonLines(found, AGENTS)[0]).toBe(
       `  compare: entry ${WATCH}, reached step 2 of 2, AGENTS.md not read`,
     );
     expect(compared(AGENTS, 'ai-sdlc/tasks/gone.md', UPDATE)).toMatchObject({
@@ -386,25 +399,26 @@ describe('otel-report compare', () => {
         session: undefined,
         all: false,
         json: false,
+        layout: LAYOUT,
         ...more,
       };
     }
 
-    it('[OTC-11] without --compare the report and its text hold no compare', () => {
-      const result = report(options(), NOW);
+    it('[OTC-11] without --compare the report and its text hold no compare', async () => {
+      const result = await reportOf(options(), NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();
       expect(textOf(result.value, options())).not.toContain('compare');
       expect(textOf(result.value, options({ slot: 'worker-13' }))).not.toContain('compare');
-      expect(parseOptions([], {})).not.toHaveProperty('compare');
+      expect(parseOptions(LAYOUT_ARGS, {})).not.toHaveProperty('compare');
     });
 
-    it('[OTC-12] with --compare the detail of a slot, the table and the JSON hold the compare', () => {
-      const parsed = parseOptions(['--compare', '--process', root], {});
+    it('[OTC-12] with --compare the detail of a slot, the table and the JSON hold the compare', async () => {
+      const parsed = parseOptions([...LAYOUT_ARGS, '--compare', '--process', root], {});
       expect(parsed).toMatchObject({ compare: true, processRoot: root });
       const chosen = options({ compare: true, processRoot: root });
-      const result = report(chosen, NOW);
+      const result = await reportOf(chosen, NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toMatchObject({ entry: WORK, skipped: [CLAIM] });
@@ -419,9 +433,9 @@ describe('otel-report compare', () => {
       expect(json).toMatchObject({ sessions: [{ compare: { entry: WORK, skipped: [CLAIM] } }] });
     });
 
-    it('[OTC-13] a process folder that cannot be read gives one line and no compare', () => {
+    it('[OTC-13] a process folder that cannot be read gives one line and no compare', async () => {
       const chosen = options({ compare: true, processRoot: path.join(root, 'none') });
-      const result = report(chosen, NOW);
+      const result = await reportOf(chosen, NOW);
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();

@@ -5,7 +5,7 @@ import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { borrowed, plugin } from '../src/presets.ts';
-import { changedHints, gateBlocks } from '../src/repo/repo-configs.ts';
+import { changedHints } from '../src/repo/repo-configs.ts';
 import { effectiveRules } from './support/effective-rules.ts';
 
 const ID = 'consistent-type-assertions';
@@ -25,20 +25,6 @@ const ASSERTED_FILES: readonly string[] = [
 ];
 const NOT_ASSERTED: readonly string[] = ['no-eval', `@typescript-eslint/no-floating-promises`];
 
-type Blocks = ReturnType<typeof gateBlocks>;
-
-const fieldOf = (found: object | undefined, key: string): unknown =>
-  found === undefined ? undefined : Reflect.get(found, key);
-
-const settingsOf = (found: object | undefined): readonly unknown[] => {
-  const value = fieldOf(found, 'internal');
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const list: readonly unknown[] = value;
-  return list;
-};
-
 const listOf = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
     return [];
@@ -52,9 +38,6 @@ const ruleNamesOf = (blocks: readonly unknown[]): readonly string[] =>
     const rules = isRecord(block) ? block['rules'] : undefined;
     return isRecord(rules) ? Object.keys(rules) : [];
   });
-
-const entryOf = (blocks: Blocks, name: string): unknown =>
-  blocks.map((block) => block.rules[name]).findLast((entry) => entry !== undefined);
 
 const loadRootConfig = async (file: string): Promise<readonly unknown[]> => {
   const loaded: unknown = await import(pathToFileURL(path.join(REPO_ROOT, file)).href);
@@ -85,12 +68,6 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     expect(what).not.toBe('');
     expect(fix).toMatch(/type guard/);
     expect(fix).toMatch(/as const/);
-  });
-
-  it('[CR-3] its internal is one root setting at error on every TypeScript file with the option assertionStyle never and no changed setting', () => {
-    expect(settingsOf(rowOf(ID))).toEqual([
-      { gate: 'root', level: 'error', files: ['**/*.ts'], options: [NEVER] },
-    ]);
   });
 
   it('[CR-4] [regression] the generated oxlint config and the shipped oxlint presets hold no entry for the ban', () => {
@@ -131,15 +108,6 @@ describe('[borrowed-type-assertions] the as ban is a catalogue row', () => {
     for (const sentence of Object.values(hints)) {
       expect(internalOnly).toContain(sentence);
     }
-  });
-
-  it('[CR-7] the root blocks of ESLint carry the ban once under its ESLint spelling with its option, and the changed blocks carry none', () => {
-    const root = gateBlocks('eslint', 'root', []);
-    expect(entryOf(root, ESLINT_ID)).toEqual(['error', NEVER]);
-    expect(ruleNamesOf(root).filter((name) => name.endsWith(ID))).toEqual([ESLINT_ID]);
-    expect(
-      ruleNamesOf(gateBlocks('eslint', 'changed', [])).filter((name) => name.endsWith(ID)),
-    ).toEqual([]);
   });
 
   it('[CR-8] eslint.config.ts holds the ban once, at error with its option, after the generated repo blocks load', async () => {

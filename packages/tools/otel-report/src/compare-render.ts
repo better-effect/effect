@@ -3,12 +3,15 @@ import type { ReadComparison, SessionTelemetry } from './model.ts';
 
 export const SHOWN_COUNTS = 15;
 
-export function comparisonLines(comparison: ReadComparison | undefined): readonly string[] {
+export function comparisonLines(
+  comparison: ReadComparison | undefined,
+  entryFile: string,
+): readonly string[] {
   if (comparison === undefined) return [];
   if (comparison.entry === undefined) {
     return ['  compare: no entry (the session read no task file of this process)'];
   }
-  const head = `  compare: entry ${comparison.entry}, reached step ${String(comparison.reachedSteps)} of ${String(comparison.steps)}${comparison.agentsRead ? '' : ', AGENTS.md not read'}`;
+  const head = `  compare: entry ${comparison.entry}, reached step ${String(comparison.reachedSteps)} of ${String(comparison.steps)}${comparison.agentsRead ? '' : `, ${entryFile} not read`}`;
   if (!hasDeviation(comparison)) return [head, '    follows the path'];
   return [
     head,

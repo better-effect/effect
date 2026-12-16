@@ -10,7 +10,7 @@
       "executor": "nx:run-commands",
       "cache": false,
       "options": {
-        "command": "node packages/tools/exception-lists/src/main.ts",
+        "command": "node packages/tools/exception-lists/src/main.ts --known-lists packages/tools/exception-lists/known-lists.json --known-scripts packages/tools/exception-lists/known-scripts.json --scripts tools/scripts --setting-factory tools/scripts/lint-config/settings.ts --skip .git --skip .nx --skip .astro --skip .worktrees --skip node_modules --skip dist --skip out-tsc --skip coverage --skip fixtures --skip __fixtures__ --skip lint-fixtures",
         "cwd": "{workspaceRoot}"
       }
     },

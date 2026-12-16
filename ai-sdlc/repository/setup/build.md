@@ -13,7 +13,7 @@
 - `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `build-core`: `pnpm nx run-many -t build -p core` A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
-- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error.
+- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` For an AI SDLC tool, the path is `packages/ai-sdlc/tools/<tool>/tsconfig.lib.json`. Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json` or `packages/ai-sdlc/tools/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error.
 - `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
 - `test-project`: `pnpm nx test <project>` It takes one project. `pnpm nx test a b c` runs `a:test` and gives the other words to the test runner as filters.
 - `build-projects`: `pnpm nx run-many -t build -p <project>,<project>` It builds several projects. `pnpm nx build <a> <b>` is wrong: the build tool gets `<b>` as an argument and refuses it.
@@ -35,7 +35,7 @@
 - `frozen-tests-check`: `node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts <commit of the tests> --committed` Run it in a worktree on the head of the PR branch: it compares the commit of the tests with the checked-out head. From the main clone on `origin/main` it can exit 1 while the head passes.
 - `clean-room-check`: `pnpm nx run tools:clean-room`
 - `vocabulary-check`: `pnpm nx run-many -t vocabulary -p tools --output-style=static` The same command as the `Vocabulary check` step of CI. It reads the names of the source, the specs and the docs against `tools/scripts/vocabulary.json` and `tools/scripts/vocabulary-allow.json`.
-- `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
+- `clean-room-check-in-a-worktree`: `node packages/tools/clean-room/src/main.ts --upstream <main clone>/ai-plans/upstream/effect-src --allow tools/scripts/clean-room-allow.json --size .jscpd.json packages tools` The skip prints `warning: upstream not found at <path>; clean-room check skipped` and exits 0. The tool imports the built `@better-effect/kernel`: run `build-lint-plugin` in the worktree first. Without the build, it fails on a missing `dist`.
 - `api-map`: `pnpm nx run tools:api-map`
 - `export-migration`: `pnpm nx run tools:export-migration` It writes the pages of `docs/migration/exports` from the committed bundles. The spec `render-export-migration.spec.ts` (`[EM-13]`) fails while they are stale.
 - `api-map-check`: `node --conditions=@better-effect/source tools/scripts/api-map.ts --check` It prints "api-map: <n> files in docs/api-map are current".
@@ -48,7 +48,7 @@
 - `write-vocabulary-table`: `node tools/scripts/vocabulary-check.ts --write` It regenerates `docs/naming/vocabulary-table.md` from `tools/scripts/vocabulary.json`.
 - `render-rules-page`: `node tools/scripts/render-rules-page.ts --write`
 - `lint-presets`: `pnpm --filter @better-effect/lint run gen:presets` It writes the generated oxlint presets of the lint package.
-- `lint-repo-config`: `pnpm --filter @better-effect/lint run gen:repo-config` It writes `.oxlintrc.json`.
+- `lint-repo-config`: `pnpm run gen:lint-config` It writes `.oxlintrc.json` from the lint rows of `packages/lint` and the repository settings in `tools/scripts/lint-config/`.
 - `lint-catalogue`: `pnpm --filter @better-effect/lint run gen:catalogue` It writes the generated catalogue files of the lint package.
 - `migration-guide`: `pnpm nx run tools:migration-guide` It writes the migration guide and `docs/agent-guide/llms-migration.txt`.
 - `render-rules-page-check`: `node tools/scripts/render-rules-page.ts --check` The script needs `--check` or `--write`. Without one, it prints its usage and fails.
@@ -61,7 +61,7 @@
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
 - When a pre-push hook fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Put that folder in your scratchpad directory, outside the worktree: a folder inside the worktree makes the format check fail on it. Do not skip the hook.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
-- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/tools/process-docs`.
+- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `packages/ai-sdlc/tools/process-docs`.
 - `view-package`: `npm view <package>`
 
 </actions>

@@ -7,7 +7,6 @@ import {
   INLINE_SETTING,
   ROOT_OFF_FILES,
   ROOT_OFF_REPO,
-  SETTING_FACTORY,
   WHOLE_LANGUAGE,
 } from './model.ts';
 import type { DetectedList, ListKind } from './model.ts';
@@ -32,6 +31,7 @@ function propertyNamed(node: ts.ObjectLiteralExpression, name: string): ts.Expre
 
 function ruleOf(node: ts.Node): string | undefined {
   if (ts.isSourceFile(node)) return undefined;
+  if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name)) return node.name.text;
   const id = ts.isObjectLiteralExpression(node) ? propertyNamed(node, 'id') : undefined;
   const value = id === undefined ? undefined : stringValue(id);
   return value ?? ruleOf(node.parent);
@@ -70,7 +70,7 @@ function isRootOff(node: ts.ObjectLiteralExpression): boolean {
   );
 }
 
-function listAt(file: string, node: ts.Node): DetectedList | undefined {
+function listAt(file: string, node: ts.Node, settingFactory: string): DetectedList | undefined {
   if (
     ts.isVariableDeclaration(node) &&
     ts.isIdentifier(node.name) &&
@@ -78,7 +78,7 @@ function listAt(file: string, node: ts.Node): DetectedList | undefined {
   ) {
     return listOf(file, node.name.text, 'constant', node);
   }
-  if (isTestFile(file) || file === SETTING_FACTORY) return undefined;
+  if (isTestFile(file) || file === settingFactory) return undefined;
   if (ts.isCallExpression(node)) return callAt(file, node);
   if (ts.isObjectLiteralExpression(node) && isRootOff(node)) {
     return listOf(file, INLINE_SETTING, 'rule-off', node);
@@ -86,11 +86,15 @@ function listAt(file: string, node: ts.Node): DetectedList | undefined {
   return undefined;
 }
 
-export function listsInSource(file: string, text: string): readonly DetectedList[] {
+export function listsInSource(
+  file: string,
+  text: string,
+  settingFactory: string,
+): readonly DetectedList[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const found: DetectedList[] = [];
   const visit = (node: ts.Node): void => {
-    const hit = listAt(file, node);
+    const hit = listAt(file, node, settingFactory);
     if (hit !== undefined) found.push(hit);
     ts.forEachChild(node, visit);
   };

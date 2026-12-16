@@ -40,6 +40,6 @@ export function formatUnknown(list: DetectedList): string {
   return `${list.file}: ${describe(list)} is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner`;
 }
 
-export function formatStale(list: KnownList): string {
-  return `${list.file}: ${describe(list)} is on KNOWN_LISTS but the list no longer exists (removed by ${list.removedBy}): remove it from KNOWN_LISTS in packages/tools/exception-lists/src/known-lists.ts`;
+export function formatStale(list: KnownList, knownLists: string): string {
+  return `${list.file}: ${describe(list)} is on the known lists but the list no longer exists (removed by ${list.removedBy}): remove it from ${knownLists}`;
 }
