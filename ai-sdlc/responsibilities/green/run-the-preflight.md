@@ -9,7 +9,7 @@
 <do>
 
 - Commit the change with explicit paths first. The PR size gate reads only commits. Push only after every check passes.
-- Run the local preflight: the affected projects and the repository gates.
+- Run the local preflight: the affected projects and the repository gates. This step is an explicit request to run the checks and their tests (`ai-sdlc/responsibilities/work/follow-the-orders-in-your-prompt.md`).
 - Run the stub check.
 - Fix the code until every check passes.
 - When a known flake fails, or a spec fails under load: run that spec file alone (<action>build:test-files-with-node</action>) before you report it.

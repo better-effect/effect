@@ -18,6 +18,7 @@
 - For example, worker A writes round 1 of a plan. Worker B writes round 2. A may not review round 2 or a later round, also with a new model. Worker C is no contributor: C may review when the vendor rules below allow it.
 - Never write the implementation of an item when your worker id is a contributor of its tests. A newer writer of the tests does not lift this limit.
 - A verdict that requests changes has findings. Its worker id never authors a later round of that item, in any state. Never answer findings that you wrote.
+- The author of an artifact may write its later rounds, also after another worker posted the verdict of a round. Only the limits of this section stop it.
 - A verdict that approves with no finding: its worker id may author a later round of that item only in a later run (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`).
 - From round 3 of a review stage, a worker id that posted a verdict of that stage on the item may not review the item again in that stage. A verdict of another stage does not count. A different worker id may review, also with the same model.
 - Only a posted verdict counts as a review. A claim, a `released` marker or a trace marker of a review with no verdict excludes nobody.

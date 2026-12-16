@@ -56,5 +56,6 @@
 - `ai-sdlc/repository/knowledge/migration.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
+- `ai-sdlc/common-knowledge/pipeline/rename-repair.md`
 
 </knowledge>

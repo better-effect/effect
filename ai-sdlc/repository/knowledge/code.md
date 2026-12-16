@@ -49,6 +49,20 @@ No wildcard module syntax anywhere: no `import * as`, `export * from`, `export t
 
 No comments in code, tests or tools, except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. A code exception to a lint rule is an inline disable at that place with a reason, never a config-level rule off. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example`. Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
 
+## No repository paths in packages
+
+- No package under `packages/` holds a path of this repository or knowledge of its layout. This holds for a published package and for a private one, such as a tool package.
+- Layout knowledge is a folder name, a root file name such as `AGENTS.md` or `nx.json`, a debt list, a fixture, a scope name, or the depth of a package below the root.
+- A path of this repository is a string or template literal whose first segment is a top-level folder, such as `packages/kernel` or `tools/scripts`. In a regular expression, a top-level folder at the start of any path segment is a path too. A string with a backslash or a group counts as a regular expression.
+- A package gets each location from its caller, as a command argument or an option. The repository config gives the value: the Nx target in the `project.json` of the package, or `tools/scripts/lint-config/` for a lint rule. A package holds no default location.
+- A command in a doc that starts a tool with `node` passes the same arguments as its Nx target.
+- The lint package holds rules, rule options, presets and generic config builders only. Where a rule runs in this repository, with which files and options, lives in `tools/scripts/lint-config/`: the scopes and their globs in `scopes.ts`, the settings of each catalogue rule in `rule-settings.ts`, and the borrowed rules in `borrowed.ts`.
+- Code finds a better-effect package by its package name, for example the `name` in the nearest `package.json`, never by its folder.
+- The lint rule `no-repo-paths` enforces this rule on the `src` of every workspace package under `packages/`. The repository config computes that list from the workspace and gives the rule the top-level folders and the root files. The rule also reads every part of a template, built paths such as `path.join('packages', …)`, and GitHub file URLs of the form `https://github.com/<owner>/<repo>/blob/<branch>/<path>`.
+- A public doc link points at the docs site. While the docs site does not publish a page, a link to the file on GitHub is allowed with an inline disable that gives this reason.
+- A string that only looks like a path or a root file, such as the MCP method name `tools/call` or a marker file of a user project, gets an inline disable with the reason. Do not build the string in pieces to hide it from the rule.
+- Tests under `packages/` may hold fixture paths, but they do not read this repository. A test that checks this repository goes in `tools/scripts/test/`.
+
 ## Tests have no BDD text
 
 - One behaviour has one `it('[B-id] …')` with a title in plain words.
@@ -57,8 +71,9 @@ No comments in code, tests or tools, except a `// workaround: <link>` to the iss
 ## Doc blocks and examples
 
 - A public export is a name that an entry in `PUBLIC_ENTRIES` of `tools/scripts/changed-lint-public.ts` exports: today the kernel and schema entries. Read that list. Other packages have no public exports for this rule.
+- A `/** */` block on any other name fails the lint rule `no-comments` with the message id `docNotPublic` (`packages/lint/src/rules/no-comments.ts`). Measure it with <action>build:changed-lint</action> on the file; do not plan a doc block there.
 - A public export can have one `/** */` block.
-- The block holds one summary sentence, the tags `@deprecated`, `@internal` or `@mirrors <target>`, and `@see` to its doc page.
+- The block holds one summary sentence, the tags `@deprecated`, `@internal` or `@mirrors <target>`, and `@see` to its doc page. The link has the form `https://better-effect.dev/api/<package>/<name>`, with no query and no fragment. The lint rule `see-link-resolves` (`packages/lint/src/rules/see-link-resolves/judge.ts`) reports any other form as malformed, and a link to a page that its page list does not hold as dead. The repository config gives the rule no page list yet, so each `@see` link is dead today.
 - The block has no `@example`.
 - Examples live only in doc pages and recipes.
 - CI type-checks and runs every code sample.

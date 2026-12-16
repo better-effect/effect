@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import {
-  DEFAULT_PACKAGES_ROOT,
-  DEFAULT_ROWS_DIR,
-} from '../../../packages/tools/behaviour-coverage/src/index.ts';
-import {
   ADDED,
   CORE_ROWS,
+  DEFAULT_PACKAGES_ROOT,
+  DEFAULT_ROWS_DIR,
   DEMO,
   DEMO_SPEC,
   DEMO_SPEC_PATH,

@@ -225,15 +225,20 @@
         "{projectRoot}/scripts/test/husky-hooks*",
         "{projectRoot}/scripts/test/nx-inputs*",
         "{projectRoot}/scripts/test/jscpd-gate*",
-        "{projectRoot}/scripts/test/process-doc*",
-        "{projectRoot}/scripts/test/process-trace*",
-        "{projectRoot}/scripts/test/pick*",
         "{projectRoot}/scripts/test/otel-report*",
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
+        "{projectRoot}/scripts/test/repo-tool-targets*",
+        "{projectRoot}/scripts/test/support/nx-run-args.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
+        "{workspaceRoot}/packages/tools/exception-lists/src/**/*.ts",
+        "{workspaceRoot}/packages/tools/exception-lists/*.json",
         "{projectRoot}/scripts/test/preflight-model*",
         "{projectRoot}/scripts/test/tools-test-groups*",
+        "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
         "{projectRoot}/scripts/test/tools-test-shards*",
         "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/nx-input-coverage.ts",
@@ -242,7 +247,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/repo-tool-targets scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
         "cwd": "tools"
       }
     },
@@ -369,11 +374,13 @@
         "{projectRoot}/scripts/test/check-lint-rule-rows*",
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
-        "{projectRoot}/scripts/test/support/module-state-lint.ts"
+        "{projectRoot}/scripts/test/support/module-state-lint.ts",
+        "{projectRoot}/scripts/lint-config/**/*",
+        "{projectRoot}/scripts/test/lint-config/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page",
+        "command": "rstest run scripts/test/no-module-state scripts/test/no-file-wide-disable scripts/test/exact-message-assertion scripts/test/module-state-io scripts/test/lint-host-run scripts/test/deviations-audit scripts/test/check-lint-rule-rows scripts/test/render-rules-page scripts/test/lint-config/",
         "cwd": "tools"
       }
     },
@@ -669,6 +676,13 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
+      }
+    },
+    "exception-lists": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-exception-lists:run"
       }
     },
     "built-globals": {

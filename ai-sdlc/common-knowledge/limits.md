@@ -1,7 +1,7 @@
 # Limits
 
 - `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
-- `module-lines`: A module has at most 400 lines.
+- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
 - `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.
 - `sweep-note-lines`: A sweep note has at most 12 lines.
@@ -28,3 +28,9 @@
 - `retry`: The total attempts of one operation on one item, across all runs, the first attempt included: outage 4, rate-limited 4, ambiguous-write 3, stale 3, credentials-lost 2, unrecognized 2, ownership-lost 1, permission-denied 1, invalid-transition 1. A count of 1 is no retry. setup-named: the budget of the class that the response gets when the setup line is left out.
 - `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
 - `quorum-passes`: 3. A decision issue whose vendor diversity is short in this many sweep passes goes to a person.
+
+<setup>
+
+- `ai-sdlc/repository/setup/build.md`
+
+</setup>

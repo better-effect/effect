@@ -2,7 +2,7 @@
 
 <when>
 
-- A module that the plan lists would pass <fact>limits:module-lines</fact>.
+- The planned code pushes a module that the plan lists past <fact>limits:module-lines</fact>. Count the lines of the module on the main branch first. A module that is over the limit on main already is not split in GREEN: its split is the work of its own issue.
 
 </when>
 

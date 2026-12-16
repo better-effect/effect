@@ -10,12 +10,6 @@ import { openRatchet } from './ratchet.ts';
 import type { Comparison } from './ratchet.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
-export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
-export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
-export const DEFAULT_ALLOW_FILE = 'docs/specs/out-of-scope.json';
-export const DEFAULT_ENFORCED_FILE = 'tools/scripts/coverage-enforced.json';
-export const DEFAULT_PACKAGES_ROOT = 'packages';
-
 const EXIT_PASSED = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
@@ -29,13 +23,23 @@ const VALUE_FLAGS: readonly string[] = Object.freeze([
   '--base',
 ]);
 
-function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Options {
+const REQUIRED_FLAGS: readonly string[] = Object.freeze([
+  '--rows',
+  '--ledger',
+  '--allow',
+  '--enforced',
+  '--packages-root',
+]);
+
+function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Options | string {
+  const missing = REQUIRED_FLAGS.find((flag) => !values.has(flag));
+  if (missing !== undefined) return `missing argument: ${missing}`;
   return {
-    rows: values.get('--rows') ?? DEFAULT_ROWS_DIR,
-    ledger: values.get('--ledger') ?? DEFAULT_LEDGER,
-    allow: values.get('--allow') ?? DEFAULT_ALLOW_FILE,
-    enforced: values.get('--enforced') ?? DEFAULT_ENFORCED_FILE,
-    packagesRoot: values.get('--packages-root') ?? DEFAULT_PACKAGES_ROOT,
+    rows: values.get('--rows') ?? '',
+    ledger: values.get('--ledger') ?? '',
+    allow: values.get('--allow') ?? '',
+    enforced: values.get('--enforced') ?? '',
+    packagesRoot: values.get('--packages-root') ?? '',
     base: values.get('--base'),
     json,
   };

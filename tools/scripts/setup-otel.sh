@@ -26,7 +26,8 @@ BIN="$BIN_DIR/otelcol-contrib"
 CONF="$BASE/config.yaml"
 BACKUPS="$BASE/backups"
 LABEL="dev.better-effect.otelcol"
-# A span shorter than this is dropped. The short spans of OpenCode and of the T3 server were most of 2 GB an hour.
+# A span shorter than this is dropped, unless its status is an error. The short spans of OpenCode and of the T3 server
+# were most of 2 GB an hour. A failed tool call is often short, and the reports count the failed calls.
 MIN_SPAN_NANOS="${BE_OTEL_MIN_SPAN_NANOS:-100000000}"
 GRPC="127.0.0.1:4317"
 HTTP="127.0.0.1:4318"
@@ -276,7 +277,7 @@ processors:
     error_mode: ignore
     traces:
       span:
-        - (end_time_unix_nano - start_time_unix_nano) < $MIN_SPAN_NANOS
+        - (end_time_unix_nano - start_time_unix_nano) < $MIN_SPAN_NANOS and status.code != STATUS_CODE_ERROR
 exporters:
   file/logs:
     path: $BASE/logs.jsonl

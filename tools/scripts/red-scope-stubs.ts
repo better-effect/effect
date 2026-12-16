@@ -29,7 +29,7 @@ const WHITESPACE = /\s+/gu;
 const ARROW_END = /\s*=>$/u;
 
 export function isSourcePath(file: string): boolean {
-  return /^packages\/(?:tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
+  return /^packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
 }
 
 export function isToolScript(file: string): boolean {

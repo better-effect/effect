@@ -1,4 +1,3 @@
-import { repoConfigs } from '@better-effect/lint/internal';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { importX } from 'eslint-plugin-import-x';
 import jest from 'eslint-plugin-jest';
@@ -7,6 +6,7 @@ import promise from 'eslint-plugin-promise';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 import { localEslintPlugin } from './tools/lint-local/eslint-plugin.ts';
+import { repoConfigs } from './tools/scripts/lint-config/blocks.ts';
 import { sideTableDisables } from './tools/lint-local/side-table-disables.ts';
 
 const COMMONJS_GLOBALS = {
@@ -31,7 +31,10 @@ export default defineConfig([
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
     plugins: { jest },
-    settings: { jest: { globalPackage: '@rstest/core' } },
+    settings: {
+      jest: { globalPackage: '@rstest/core' },
+      node: { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
+    },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
