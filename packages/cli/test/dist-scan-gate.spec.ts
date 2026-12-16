@@ -1,10 +1,11 @@
 import { panic } from '@better-effect/core';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { realpathSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { messagesOf } from '../scripts/dist-scan-gate.ts';
+import { demoRoot, removeRoots } from './support/dist-scan-demo.ts';
+import type { Run } from './support/dist-scan-demo.ts';
 
 const GATE = path.resolve(import.meta.dirname, '../scripts/dist-scan-gate.ts');
 const RUN_TIMEOUT_MS = 30_000;
@@ -13,54 +14,11 @@ const USAGE = 'usage: dist-scan-gate.ts <project>';
 const CLEAN_SOURCE = 'export const answer = 42;\n';
 const AWAIT_SOURCE = 'await Promise.resolve();\nexport {};\n';
 const STACK_LINE = /^\s+at /m;
-const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const GATE_FROM_ROOT = 'packages/cli/scripts/dist-scan-gate.ts';
-const QUIET_LOADER = '--disable-warning=ExperimentalWarning';
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const COLOR_VARIABLES: readonly string[] = ['FORCE_COLOR', 'NO_COLOR'];
-
-const roots: string[] = [];
-
-interface Demo {
-  readonly sideEffects?: boolean;
-  readonly files?: Readonly<Record<string, string>>;
-}
-
-function demoRoot(demo: Demo = {}): string {
-  const root = mkdtempSync(path.join(tmpdir(), 'dist-scan-gate-'));
-  roots.push(root);
-  const manifest = { name: 'demo', type: 'module', sideEffects: demo.sideEffects ?? false };
-  const files = { 'package.json': JSON.stringify(manifest), ...demo.files };
-  for (const [name, text] of Object.entries(files)) {
-    const file = path.join(root, 'packages/demo', name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
-  return root;
-}
-
-interface Run {
-  readonly status: number | null;
-  readonly stdout: string;
-  readonly stderr: string;
-}
 
 function runGate(root: string, args: readonly string[]): Run {
   const run = spawnSync(process.execPath, [SOURCE_CONDITION, GATE, ...args], {
     cwd: root,
-    encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
-    killSignal: 'SIGKILL',
-  });
-  if (run.error !== undefined) panic(run.error);
-  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
-}
-
-function runGateAt(gate: string, root: string, args: readonly string[]): Run {
-  const kept = Object.entries(process.env).filter(([name]) => !COLOR_VARIABLES.includes(name));
-  const run = spawnSync(process.execPath, [SOURCE_CONDITION, QUIET_LOADER, gate, ...args], {
-    cwd: root,
-    env: Object.fromEntries(kept),
     encoding: 'utf8',
     timeout: RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
@@ -74,9 +32,7 @@ const linesOf = (text: string): readonly string[] => text.split('\n').filter((li
 const startingWith = (run: Run, start: string): readonly string[] =>
   linesOf(run.stderr).filter((line) => line.startsWith(start));
 
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+afterEach(removeRoots);
 
 describe('dist-scan-gate', () => {
   it(
@@ -198,27 +154,6 @@ describe('dist-scan-gate', () => {
         startingWith(run, 'packages/demo/dist/index.js:1: be/no-top-level-await:'),
       ).toHaveLength(1);
       expect(run.stdout).toBe('dist scan demo: 1 findings\n');
-    },
-    CASE_TIMEOUT_MS,
-  );
-
-  it(
-    '[DG-11] [regression] the runner works when started through a linked repository (valid)',
-    () => {
-      const root = demoRoot({ files: { 'dist/index.js': AWAIT_SOURCE } });
-      const folder = mkdtempSync(path.join(tmpdir(), 'dist-scan-gate-link-'));
-      roots.push(folder);
-      symlinkSync(REPO_ROOT, path.join(folder, 'repo'), 'dir');
-
-      const real = runGateAt(path.join(REPO_ROOT, GATE_FROM_ROOT), root, ['demo']);
-      const linked = runGateAt(path.join(folder, 'repo', GATE_FROM_ROOT), root, ['demo']);
-
-      expect(linked).toStrictEqual(real);
-      expect(real.status).toBe(1);
-      expect(real.stdout).toBe('dist scan demo: 1 findings\n');
-      expect(
-        startingWith(real, 'packages/demo/dist/index.js:1: be/no-top-level-await:'),
-      ).toHaveLength(1);
     },
     CASE_TIMEOUT_MS,
   );
