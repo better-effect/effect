@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { SessionState, SessionTelemetry, Verdict } from './model.ts';
 import { spanLines, t3Text } from './slow.ts';
 import type { SlowExtras } from './slow.ts';
@@ -20,11 +19,22 @@ export function stateText(state: SessionState, now: number): string {
   return `${state.kind} ${age}`;
 }
 
-export const limitNameOf: (status: string) => string | undefined = notImplemented;
+export const PROVIDER_LIMITS: Readonly<Record<string, string>> = Object.freeze({
+  '402': 'spend limit',
+  '429': 'rate or usage limit',
+});
+
+export function limitNameOf(status: string): string | undefined {
+  return PROVIDER_LIMITS[status];
+}
 
 export function verdictText(verdict: Verdict): string {
   if (verdict.kind === 'hung-tool') return `HUNG-TOOL ${verdict.tool} ${ageText(verdict.age)}`;
   if (verdict.kind === 'hung-model') return `HUNG-MODEL ${ageText(verdict.age)}`;
+  if (verdict.kind === 'provider-stopped') {
+    const limit = limitNameOf(verdict.status);
+    return `PROVIDER-STOPPED ${verdict.status}${limit === undefined ? '' : ` (${limit})`}`;
+  }
   if (verdict.kind === 'provider-errors') {
     return `PROVIDER-ERRORS ${verdict.status} x${String(verdict.count)}`;
   }
