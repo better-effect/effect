@@ -55,6 +55,66 @@ function eachLine(file: string, onLine: (line: string) => void): void {
   }
 }
 
+const NEWLINE = 10;
+
+function earliest(found: number, at: number): number {
+  return at !== -1 && (found === -1 || at < found) ? at : found;
+}
+
+function marksIn(body: Buffer, marks: readonly Buffer[], onLine: (line: string) => void): void {
+  const next = marks.map((mark) => body.indexOf(mark));
+  let position = 0;
+  for (;;) {
+    let found = -1;
+    for (const [index, mark] of marks.entries()) {
+      const at = next[index] ?? -1;
+      next[index] = at !== -1 && at < position ? body.indexOf(mark, position) : at;
+      found = earliest(found, next[index] ?? -1);
+    }
+    if (found === -1) return;
+    const start = body.lastIndexOf(NEWLINE, found) + 1;
+    const stop = body.indexOf(NEWLINE, found);
+    onLine(body.toString('utf8', start, stop === -1 ? body.length : stop));
+    if (stop === -1) return;
+    position = stop + 1;
+  }
+}
+
+function eachMarkedLine(
+  file: string,
+  marks: readonly string[],
+  onLine: (line: string) => void,
+): void {
+  const descriptor = openSync(file, 'r');
+  const needles = marks.map((mark) => Buffer.from(mark, 'utf8'));
+  const buffer = Buffer.alloc(CHUNK_SIZE);
+  let rest = Buffer.alloc(0);
+  try {
+    for (;;) {
+      const count = readSync(descriptor, buffer, 0, CHUNK_SIZE, null);
+      if (count === 0) break;
+      const data = Buffer.concat([rest, buffer.subarray(0, count)]);
+      const cut = data.lastIndexOf(NEWLINE) + 1;
+      marksIn(data.subarray(0, cut), needles, onLine);
+      rest = Buffer.from(data.subarray(cut));
+    }
+    marksIn(rest, needles, onLine);
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+export function readMarkedLines(
+  file: string,
+  marks: readonly string[],
+  onLine: (line: string) => void,
+): SyncResult<undefined, OtelReportError> {
+  return airlockSync(() => {
+    eachMarkedLine(file, marks, onLine);
+    return undefined;
+  }, failureOf);
+}
+
 export function readLines(
   file: string,
   onLine: (line: string) => void,

@@ -139,8 +139,12 @@ function query(file: string, text: string): unknown {
   return output.trim() === '' ? [] : JSON.parse(output);
 }
 
+export function linksQueryFor(now: number, window: number): string {
+  return `${LINKS_QUERY}'${new Date(now - Math.max(LINK_WINDOW, window)).toISOString()}'`;
+}
+
 export function linksQuery(now: number): string {
-  return `${LINKS_QUERY}'${new Date(now - LINK_WINDOW).toISOString()}'`;
+  return linksQueryFor(now, LINK_WINDOW);
 }
 
 function versioned(file: string, error: WorkerReportError): WorkerReportError {
@@ -149,12 +153,16 @@ function versioned(file: string, error: WorkerReportError): WorkerReportError {
   return new WorkerReportError({ message: withStoreVersion(error.message, named), cause: error });
 }
 
-export function runsOfDatabase(file: string, now: number): SyncResult<RunFacts, WorkerReportError> {
+export function runsOfDatabase(
+  file: string,
+  now: number,
+  window: number = LINK_WINDOW,
+): SyncResult<RunFacts, WorkerReportError> {
   if (!existsSync(file)) return err(new WorkerReportError({ message: `no T3 data at ${file}` }));
   const runs = airlockSync(() => slotRunsOfRows(query(file, RUNS_QUERY)), failureOf);
   if (runs.kind === 'failure') return err(versioned(file, runs.error));
   if (runs.kind !== 'ok') return runs;
-  const links = airlockSync(() => linksOf(query(file, linksQuery(now))), failureOf);
+  const links = airlockSync(() => linksOf(query(file, linksQueryFor(now, window))), failureOf);
   return {
     kind: 'ok',
     value: { runs: runs.value, links: links.kind === 'ok' ? links.value : undefined },
