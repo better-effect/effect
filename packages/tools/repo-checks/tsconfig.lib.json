@@ -9,7 +9,13 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../exception-lists/tsconfig.lib.json"
+      "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../cli/tsconfig.lib.json"
+    },
+    {
+      "path": "../../core/tsconfig.lib.json"
     },
     {
       "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
@@ -18,10 +24,10 @@
       "path": "../lint-config/tsconfig.lib.json"
     },
     {
-      "path": "../../lint/tsconfig.lib.json"
+      "path": "../exception-lists/tsconfig.lib.json"
     },
     {
-      "path": "../../core/tsconfig.lib.json"
+      "path": "../../lint/tsconfig.lib.json"
     }
   ]
 }

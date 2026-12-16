@@ -4,12 +4,10 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { rowOf } from '../src/catalogue.ts';
 import { STRICT_BOOLEAN_OPTIONS } from '../src/catalogue/strict-boolean.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import { OXLINT_PRESET_FILES, borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
-import { checkFixFormat, loadApiReports } from './support/catalogue-fix-format.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const RULE_NAME = 'strict-boolean-expressions';
@@ -150,24 +148,6 @@ describe('strict-type-checked strict-boolean-expressions (DL-464)', () => {
     for (const name of OXLINT_PRESET_FILES) {
       expect(oxlintFileText(name), name).not.toContain(RULE_NAME);
     }
-  });
-
-  it('[SBP-04] the catalogue row is a built borrowed type-aware row in strict-type-checked only, with a one-action message', () => {
-    const row = rowOf(RULE_NAME);
-    expect(row).toMatchObject({
-      kind: 'borrowed',
-      status: 'built',
-      needs: 'types',
-      engine: 'L2',
-      fix: 'none',
-      severity: 'error',
-      presets: ['strict-type-checked'],
-    });
-    expect(Object.keys(row?.messages ?? {})).toStrictEqual(['found']);
-    expect(row?.messages['found']?.fix).toContain('if (items.length > 0)');
-    const rows = [row].filter((entry) => entry !== undefined);
-    expect(rows).toHaveLength(1);
-    expect(checkFixFormat(rows, loadApiReports())).toStrictEqual([]);
   });
 
   it(

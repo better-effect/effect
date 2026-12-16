@@ -11,7 +11,11 @@ import {
   writeOxfmtBlock,
 } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
-import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
+import {
+  stepsOf,
+  targetsOfStep,
+  workflow,
+} from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 
 type Files = Readonly<Record<string, string | null>>;
