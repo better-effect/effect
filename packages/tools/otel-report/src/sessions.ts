@@ -43,6 +43,7 @@ interface Fold {
   waitingSince: number | undefined;
   errorsInRow: number;
   lastErrorStatus: string;
+  lastErrorAt: number;
   modelCalls: number;
   toolCalls: number;
   apiErrors: number;
@@ -84,6 +85,7 @@ function newFold(event: SessionEvent): Fold {
     waitingSince: undefined,
     errorsInRow: 0,
     lastErrorStatus: '',
+    lastErrorAt: Number.NEGATIVE_INFINITY,
     modelCalls: 0,
     toolCalls: 0,
     apiErrors: 0,
@@ -171,6 +173,7 @@ function addEvent(fold: Fold, event: SessionEvent, layout: ProcessLayout | undef
       fold.apiErrors += 1;
       fold.errorsInRow += 1;
       fold.lastErrorStatus = event.status;
+      fold.lastErrorAt = event.time;
       break;
     case 'first-token':
       addFirstToken(fold, event.firstToken);
@@ -211,6 +214,7 @@ export function verdictOf(
   lastEventAt: number,
   now: number,
   limits: Limits,
+  endedOnError = false,
 ): Verdict {
   if (state.kind === 'tool' && now - state.since > limits.hungTool) {
     return { kind: 'hung-tool', tool: state.name, age: now - state.since };
@@ -219,7 +223,9 @@ export function verdictOf(
     return { kind: 'provider-errors', status: lastErrorStatus, count: errorsInRow };
   }
   if (state.kind === 'model' && now - lastEventAt > limits.hungModel) {
-    return { kind: 'hung-model', age: now - lastEventAt };
+    return endedOnError
+      ? { kind: 'provider-stopped', status: lastErrorStatus, age: now - lastEventAt }
+      : { kind: 'hung-model', age: now - lastEventAt };
   }
   return { kind: 'ok' };
 }
@@ -249,6 +255,7 @@ function telemetryOf(fold: Fold, now: number, limits: Limits): SessionTelemetry 
       fold.lastEventAt,
       now,
       limits,
+      fold.lastErrorAt >= fold.lastEventAt,
     ),
     counts: {
       modelCalls: fold.modelCalls,
