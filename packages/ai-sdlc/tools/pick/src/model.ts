@@ -43,6 +43,8 @@ export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
 export const PICKED_BY_PREFIX = 'picked-by:';
+export const DECIDE_STATE = 'decide';
+export const BLOCKED_REASON = 'blocked';
 export const SKIPPED_KINDS: readonly string[] = Object.freeze([
   'kind:process-polish',
   'kind:tracking',
@@ -164,6 +166,31 @@ export function issueOfPull(pull: PullRequest): number | undefined {
   return branch?.[1] === undefined ? undefined : Number(branch[1]);
 }
 
+function knownVendor(name: string): string | undefined {
+  const wanted = name.toLowerCase();
+  return VENDOR_PREFIXES.map(([, vendor]) => vendor).find(
+    (vendor) => vendor.toLowerCase() === wanted,
+  );
+}
+
+export function askerVendor(body: string): string | undefined {
+  const named = new Set<string | undefined>();
+  for (const found of body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu))
+    named.add(knownVendor(found[1] ?? ''));
+  const [only] = named;
+  return named.size === 1 ? only : undefined;
+}
+
+function represented(issue: Issue, vendor: string): boolean {
+  const label = `${PICKED_BY_PREFIX}${vendor}`.toLowerCase();
+  return issue.labels.some((name) => name.toLowerCase() === label);
+}
+
+export function mayDecide(issue: Issue, worker: Worker): boolean {
+  const asker = askerVendor(issue.body);
+  return asker !== undefined && asker !== worker.vendor && !represented(issue, worker.vendor);
+}
+
 function stateOf(issue: Issue): string | undefined {
   const label = issue.labels.find((name) => name.startsWith(STAGE_PREFIX));
   return label?.slice(STAGE_PREFIX.length);
@@ -188,7 +215,8 @@ function takes(issue: Issue, state: string | undefined, worker: Worker): state i
     worker.states.includes(state) &&
     !issue.labels.includes(WAIT_LABEL) &&
     !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
-    !issue.labels.includes(`${PICKED_BY_PREFIX}${worker.vendor}`)
+    !represented(issue, worker.vendor) &&
+    (state !== DECIDE_STATE || mayDecide(issue, worker))
   );
 }
 
