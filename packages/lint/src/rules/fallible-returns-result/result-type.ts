@@ -1,7 +1,12 @@
 import { isRecord, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 
-export const RESULT_TYPE_NAMES: ReadonlySet<string> = new Set(['Result', 'SyncResult', 'Op']);
+export const RESULT_TYPE_NAMES: ReadonlySet<string> = new Set([
+  'Result',
+  'SyncResult',
+  'Op',
+  'Airlock',
+]);
 
 export type TypeAliases = ReadonlyMap<string, unknown>;
 

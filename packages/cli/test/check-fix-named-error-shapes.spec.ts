@@ -24,7 +24,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -207,7 +207,7 @@ describe(
           return [{ file: 'src/find.ts', text: text.replace("'user-1'", '42') }];
         },
       };
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietPorts, {
           generators: [stage, missingNamedErrorGenerator],
         }),
@@ -230,12 +230,12 @@ describe(
 
     it('[NE-15] the default registry fixes the file once and a second run fixes nothing', async () => {
       const dir = await coreProject({ 'src/find.ts': FIND_SOURCE });
-      const first = await promiseOfOp(
+      const first = await valueOfOp(
         runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietPorts),
       );
       expect(first.lines[0]).toBe('fixed: src/find.ts (missing-named-error)');
       expect(await readFileText(dir, 'src/find.ts')).toBe(NE01_TEXT);
-      const second = await promiseOfOp(
+      const second = await valueOfOp(
         runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quietPorts),
       );
       expect(second.lines[0]).toBe('check --fix: no mechanical fixes');

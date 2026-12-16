@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
-import { fencedBlocks, sampleShapes } from './airlocks/docs-samples-ts.ts';
+import { fencedBlocks, sampleShapes } from './doc-sample-blocks.ts';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name';
 

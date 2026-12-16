@@ -8,7 +8,7 @@ import type { CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { isRecord, readJson } from './support/json-read.ts';
 import { CWD, SPEC_BEFORE, TEST_FILE } from './support/polish-fake.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 describe('[polish] inside upgrade', () => {
   const FILES: Readonly<Record<string, string>> = {
@@ -114,7 +114,7 @@ describe('[polish] inside upgrade', () => {
     const state = { findings: 3 };
     const log: string[] = [];
     const p = polishFake(state, { file: 'src/index.ts', before: 'a', after: 'b' });
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade(
         { ...BASE, stages: stages(state, log), polish: { harness: p.harness, git: p.git } },
         w.ports,
@@ -133,7 +133,7 @@ describe('[polish] inside upgrade', () => {
   it('[DL-31] upgrade without polish options leaves the run unchanged', async () => {
     const w = fakeWorld({ files: FILES });
     const state = { findings: 3 };
-    const code = await promiseOfOp(upgrade({ ...BASE, stages: stages(state, []) }, w.ports));
+    const code = await valueOfOp(upgrade({ ...BASE, stages: stages(state, []) }, w.ports));
     expect(code).toBe(ExitCode.FINDINGS);
     expect(reportOf(w)['polish']).toBeUndefined();
   });
@@ -142,7 +142,7 @@ describe('[polish] inside upgrade', () => {
     const w = fakeWorld({ files: FILES });
     const state = { findings: 3 };
     const p = polishFake(state, { file: TEST_FILE, before: SPEC_BEFORE, after: undefined });
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade(
         { ...BASE, stages: stages(state, []), polish: { harness: p.harness, git: p.git } },
         w.ports,

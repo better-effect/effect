@@ -6,7 +6,7 @@ import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -72,7 +72,7 @@ function measures(scenario: Scenario = {}): Partial<HarnessMeasures> {
 }
 
 const run = async (scenario: Scenario) =>
-  promiseOfOp(
+  valueOfOp(
     runHarness(BEFORE, AFTER, { runs: 1, measures: measures(scenario) }, fakeWorld().ports),
   );
 

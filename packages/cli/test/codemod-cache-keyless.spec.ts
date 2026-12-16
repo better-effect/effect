@@ -9,7 +9,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -54,7 +54,7 @@ async function migrate(file: string, source: string): Promise<{ dir: string; tex
   const dir = await makeProject({ [file]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const plugin = await loadRealPlugin();
-  const result = await promiseOfOp(runCodemod({ cwd: dir, files: [file], plugin }, realPorts));
+  const result = await valueOfOp(runCodemod({ cwd: dir, files: [file], plugin }, realPorts));
   expect(result.errors).toStrictEqual([]);
   return { dir, text: await readFileText(dir, file) };
 }
@@ -77,7 +77,7 @@ describe('codemod over a key-less cache lookup', () => {
     expect(text).toContain('memo(() => queryRows()');
     expect(text).toContain('cache()');
     expect(text).not.toContain("cache('active')");
-    const again = await promiseOfOp(
+    const again = await valueOfOp(
       runCodemod({ cwd: dir, files: ['src/d.ts'], plugin: await loadRealPlugin() }, realPorts),
     );
     expect(again.changedFiles).toStrictEqual([]);

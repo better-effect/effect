@@ -8,7 +8,7 @@ import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import type { ExecResult, Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const SIDE: Worktree = Object.freeze({ path: '/work/side', gitSha: 'abc123' });
 const PACKAGE_PREFIX = 'cannot read /work/side/package.json: ';
@@ -36,7 +36,7 @@ function portsFor({ readText, outputs = [] }: Script): { ports: Ports; calls: st
 }
 
 async function failureOf(ports: Ports, runs = 1): Promise<BenchError | undefined> {
-  const result = await attempt(async () => await promiseOfOp(runTests(SIDE, runs, ports)));
+  const result = await attempt(async () => await valueOfOp(runTests(SIDE, runs, ports)));
   expect(result.kind === 'ok').toBe(false);
   const failure = result.kind === 'ok' ? undefined : causeOf(result);
   expect(failure).toBeInstanceOf(BenchError);

@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -33,7 +33,7 @@ async function run(
   strict = false,
 ): Promise<{ readonly result: CheckResult; readonly mine: CheckResult['findings'] }> {
   const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-  const result = await promiseOfOp(
+  const result = await valueOfOp(
     check(await projectInfo(dir), { strict, json: false }, realPorts, plugin),
   );
   return { result, mine: result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING) };
@@ -46,7 +46,7 @@ describe('check fix messages', () => {
     '[DL-49] the shipped plugin has a fix in every message',
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         check(await projectInfo(dir), { strict: false, json: false }, realPorts),
       );
       expect(result.findings.filter((f) => f.rule === FIX_MESSAGE_MISSING)).toStrictEqual([]);

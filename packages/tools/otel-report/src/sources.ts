@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { grokSessionFiles, queryRows } from './airlocks/harness-files.ts';
-import { parseLine, readLines } from './airlocks/otel-files.ts';
+import { readLines } from './airlocks/otel-files.ts';
+import { parseLine } from './parse-line.ts';
 import { grokEvents } from './grok.ts';
 import type { SessionEvent } from './model.ts';
 import { messagesQuery, opencodeEvents, partsQuery } from './opencode.ts';

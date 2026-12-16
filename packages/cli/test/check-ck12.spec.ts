@@ -16,7 +16,7 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
@@ -87,7 +87,7 @@ const OWN_NAMES: Readonly<Record<string, string>> = {
 
 async function checked(files: Readonly<Record<string, string>>): Promise<CheckResult> {
   const dir = await makeProject({ 'package.json': PACKAGE, ...files });
-  return promiseOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
+  return valueOfOp(check(await projectInfo(dir), OPTIONS, realPorts));
 }
 
 function removed(findings: readonly CheckFinding[]): readonly CheckFinding[] {
@@ -173,7 +173,7 @@ describe('check removed exports', () => {
           "export { used } from './x.ts';\nimport { deferred } from '@better-effect/core';\n",
         'src/x.ts': 'export const used = 1;\n',
       });
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines.filter((line) => line.startsWith('src/old.ts:2: CK-12: '))).toHaveLength(
         1,
@@ -240,7 +240,7 @@ describe('check removed exports', () => {
         'package.json': PACKAGE,
         'src/old.ts': REMOVED_IMPORTS,
       });
-      const code = await promiseOfOp(
+      const code = await valueOfOp(
         upgrade(
           {
             cwd: dir,

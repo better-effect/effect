@@ -10,7 +10,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -44,7 +44,7 @@ async function repaired(): Promise<Repaired> {
       'package.json': '{"type":"module"}',
     });
     await linkWorkspace(dir, ['core']);
-    const result = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
+    const result = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
     return { result, dir, text: await readFileText(dir, 'src/a.ts') };
   })();
   return pending;
@@ -77,7 +77,7 @@ describe('cli/repair-timeout-error-import', () => {
     '[DL-114] a second repair changes nothing',
     async () => {
       const { dir, text } = await repaired();
-      const again = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
+      const again = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toStrictEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);

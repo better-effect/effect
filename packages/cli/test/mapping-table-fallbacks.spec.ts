@@ -7,7 +7,7 @@ import type {
   loadMessageKeys,
   loadMessageKeyWins,
 } from '../src/mapping-table.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 interface Loaders {
   readonly loadMappingTable: typeof loadMappingTable;
@@ -33,10 +33,10 @@ async function loadersWith(lint: () => Readonly<Record<string, unknown>>): Promi
 
 async function everyValueOf(loaders: Loaders): Promise<unknown> {
   return {
-    table: await promiseOfOp(loaders.loadMappingTable()),
-    keys: await promiseOfOp(loaders.loadMessageKeys()),
-    wins: await promiseOfOp(loaders.loadMessageKeyWins()),
-    names: await promiseOfOp(loaders.loadGeneratedNames()),
+    table: await valueOfOp(loaders.loadMappingTable()),
+    keys: await valueOfOp(loaders.loadMessageKeys()),
+    wins: await valueOfOp(loaders.loadMessageKeyWins()),
+    names: await valueOfOp(loaders.loadGeneratedNames()),
   };
 }
 
@@ -71,7 +71,7 @@ describe('[mapping-table] fallbacks', () => {
         },
       ],
     }));
-    const { rows } = await promiseOfOp(loaders.loadMappingTable());
+    const { rows } = await valueOfOp(loaders.loadMappingTable());
     expect([...rows]).toStrictEqual([
       [
         'kept',
@@ -101,8 +101,8 @@ describe('[mapping-table] fallbacks', () => {
         { name: 'b', module: 'm', typeOnly: true },
       ],
     }));
-    expect((await promiseOfOp(loaders.loadMappingTable())).hash).toBe('unavailable');
-    expect(await promiseOfOp(loaders.loadGeneratedNames())).toStrictEqual([
+    expect((await valueOfOp(loaders.loadMappingTable())).hash).toBe('unavailable');
+    expect(await valueOfOp(loaders.loadGeneratedNames())).toStrictEqual([
       { name: 'a', module: 'm', typeOnly: false },
       { name: 'b', module: 'm', typeOnly: true },
     ]);

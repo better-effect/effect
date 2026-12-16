@@ -14,7 +14,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -106,7 +106,7 @@ describe('check', () => {
     '[check] a clean migrated project exits 0',
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings).toStrictEqual([]);
       expect(result.warnings).toStrictEqual([]);
       expect(result.clean).toBe(true);
@@ -124,7 +124,7 @@ describe('check', () => {
         'src/late.ts': LATE_SOURCE,
         'package.json': CLEAN_PACKAGE,
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.exitCode).toBe(1);
       expect(result.clean).toBe(false);
       expect(result.findings).toHaveLength(1);
@@ -142,7 +142,7 @@ describe('check', () => {
         'src/a.ts': CLEAN_SOURCE,
         'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.exitCode).toBe(1);
       expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
         'CK-02',
@@ -160,7 +160,7 @@ describe('check', () => {
         'src/late.ts': LATE_SOURCE,
         'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
       expect(result.findings.map((f) => f.file)).toStrictEqual(['src/late.ts']);
       expect(result.findings[0]?.rule).toContain('no-effect-import');
@@ -176,7 +176,7 @@ describe('check', () => {
         'src/a.test.ts': "import { it } from 'effect/testing';\nit('x', () => {});\n",
         'package.json': JSON.stringify({ name: 'fixture', devDependencies: { effect: '3.0.0' } }),
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
       expect(result.findings.some((f) => f.file === 'src/a.test.ts')).toBe(true);
     },
@@ -194,7 +194,7 @@ describe('check', () => {
           dependencies: { '@effect/platform': '0.1.0' },
         }),
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((f) => f.rule)).not.toContain('CK-02');
       expect(result.findings.some((f) => f.file === 'src/late.ts')).toBe(true);
     },
@@ -208,7 +208,7 @@ describe('check', () => {
         'src/a.ts': CLEAN_SOURCE,
         'package.json': JSON.stringify({ name: 'fixture', dependencies: { effect: '3.0.0' } }),
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
         'CK-02',
         'package.json',
@@ -225,7 +225,7 @@ describe('check', () => {
         'package.json': CLEAN_PACKAGE,
         'pnpm-lock.yaml': LOCKFILE,
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings).toStrictEqual([]);
       expect(result.exitCode).toBe(0);
       expect(result.warnings).toHaveLength(1);
@@ -245,7 +245,7 @@ describe('check', () => {
         'package.json': CLEAN_PACKAGE,
         'pnpm-lock.yaml': LOCKFILE,
       });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         check(await projectInfo(dir), { strict: true, json: false }, realPorts),
       );
       expect(result.exitCode).toBe(1);
@@ -274,11 +274,11 @@ describe('check', () => {
         message:
           'Effect package in the dependency tree: some-lib@1.0.0 > @effect/platform@0.1.0. Remove or replace the package that pulls it in.',
       };
-      const lenient = await promiseOfOp(check(project, NO_FLAGS, realPorts));
+      const lenient = await valueOfOp(check(project, NO_FLAGS, realPorts));
       expect(lenient.warnings).toStrictEqual([entry]);
       expect(lenient.findings).toStrictEqual([]);
       expect(lenient.exitCode).toBe(0);
-      const strict = await promiseOfOp(check(project, { strict: true, json: false }, realPorts));
+      const strict = await valueOfOp(check(project, { strict: true, json: false }, realPorts));
       expect(strict.findings).toStrictEqual([entry]);
       expect(strict.warnings).toStrictEqual([]);
       expect(strict.exitCode).toBe(1);
@@ -294,7 +294,7 @@ describe('check', () => {
         'package.json': CLEAN_PACKAGE,
         'rslib.config.ts': "export default { output: { externals: ['effect'] } };\n",
       });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.exitCode).toBe(1);
       expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
         'CK-04',
@@ -316,7 +316,7 @@ describe('check', () => {
       const tsc = fixedTsc(
         `${probe}(3,1): error TS2322: Type '{ kind: "other"; }' is not assignable to type 'HttpError'.\n`,
       );
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, tsc.ports));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, tsc.ports));
       expect(result.exitCode).toBe(1);
       expect(result.findings.map((f) => [f.rule, f.file])).toContainEqual([
         'CK-06',
@@ -336,7 +336,7 @@ describe('check', () => {
         'airlocks/http.ts': AIRLOCK_SOURCE,
       });
       const tsc = fixedTsc('');
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, tsc.ports));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, tsc.ports));
       expect(result.findings.filter((f) => f.rule === 'CK-06')).toStrictEqual([]);
       expect(tsc.calls.filter((call) => call.includes('--noEmit'))).toHaveLength(1);
     },
@@ -359,14 +359,14 @@ describe('check', () => {
         'src/late.ts': LATE_SOURCE,
         'package.json': CLEAN_PACKAGE,
       });
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
       );
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toHaveLength(1);
       const parsed: unknown = JSON.parse(outcome.lines[0] ?? '');
       expect(Array.isArray(parsed)).toBe(false);
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         check(await projectInfo(dir), { strict: false, json: true }, realPorts),
       );
       expect(result.findings).toHaveLength(1);
@@ -402,9 +402,7 @@ describe('check', () => {
     const dir = await makeProject({ 'src/late.ts': LATE_SOURCE, 'package.json': CLEAN_PACKAGE });
     expect(parseCheckArgs(['--json']).ok).toBe(false);
     const tsc = fixedTsc('');
-    const outcome = await promiseOfOp(
-      runCheckCommand(['--json'], await projectInfo(dir), tsc.ports),
-    );
+    const outcome = await valueOfOp(runCheckCommand(['--json'], await projectInfo(dir), tsc.ports));
     expect(outcome.exitCode).toBe(2);
     expect(outcome.lines).toHaveLength(1);
     expect(outcome.lines[0]).toContain('--json is now --format=json');
@@ -415,9 +413,9 @@ describe('check', () => {
     '[FA-15] no output option prints the text output',
     async () => {
       const dir = await makeProject(textOutputProject());
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings).toHaveLength(1);
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.exitCode).toBe(1);
       expect(outcome.lines).toStrictEqual([
         ...result.findings.map(formatFinding),
@@ -435,8 +433,8 @@ describe('check', () => {
     '[FA-16] --format=text prints the same lines as no output option',
     async () => {
       const dir = await makeProject(textOutputProject());
-      const plain = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
-      const text = await promiseOfOp(
+      const plain = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const text = await valueOfOp(
         runCheckCommand(['--format=text'], await projectInfo(dir), realPorts),
       );
       expect(text.exitCode).toBe(plain.exitCode);
@@ -450,7 +448,7 @@ describe('check', () => {
     const parsed = parseCheckArgs(['--bogus']);
     expect(parsed.ok).toBe(false);
     const tsc = fixedTsc('');
-    const outcome = await promiseOfOp(
+    const outcome = await valueOfOp(
       runCheckCommand(['--bogus'], await projectInfo(dir), tsc.ports),
     );
     expect(outcome.exitCode).toBe(2);
@@ -471,7 +469,7 @@ describe('check', () => {
         rename: boom,
         remove: boom,
       };
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand([], await projectInfo(dir), { ...realPorts, fs }),
       );
       expect(outcome.exitCode).toBe(7);

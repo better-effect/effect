@@ -12,7 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -97,9 +97,9 @@ async function reportOf(lines: readonly string[]): Promise<Report> {
     importStyle: 'packages',
     allowNodeMismatch: false,
     nodeVersion: 'v24.0.0',
-    stages: { codemod: async (opts, p) => promiseOfOp(runCodemod({ ...opts, plugin }, p)) },
+    stages: { codemod: async (opts, p) => valueOfOp(runCodemod({ ...opts, plugin }, p)) },
   };
-  await promiseOfOp(upgrade(options, ports));
+  await valueOfOp(upgrade(options, ports));
   const json = reportJsonOf(await readFileText(dir, 'be-migration/report.json'));
   return {
     json,

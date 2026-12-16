@@ -5,7 +5,7 @@ import { preflight } from '../src/preflight.ts';
 import type { ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const CWD = '/work/app';
 
@@ -38,7 +38,7 @@ function world(lockfile: boolean, manifest: boolean = true): FakeWorld {
 describe('[preflight]', () => {
   it('[preflight] a clean tree, a lockfile and a matching Node pass', async () => {
     const w = world(true);
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=20' } }), w.ports, {
         nodeVersion: 'v24.0.0',
       }),
@@ -53,14 +53,14 @@ describe('[preflight]', () => {
   it('[preflight] a dirty git tree is refused', async () => {
     const w = world(true);
     w.git.clean = false;
-    const result = await promiseOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
+    const result = await valueOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
     expect(result.exitCode).toBe(6);
     expect(result.ok).toBe(false);
     expect(result.problems.join('\n')).toMatch(/clean/i);
   });
 
   it('[preflight] a missing lockfile is refused', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({}), world(false).ports, { nodeVersion: 'v24.0.0' }),
     );
     expect(result.exitCode).toBe(6);
@@ -68,7 +68,7 @@ describe('[preflight]', () => {
   });
 
   it('[preflight] a Node outside engines.node is refused', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
       }),
@@ -82,7 +82,7 @@ describe('[preflight]', () => {
   });
 
   it('[preflight] the Node refusal tells the user to use a matching Node and names no flag', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
       }),
@@ -93,7 +93,7 @@ describe('[preflight]', () => {
   });
 
   it('[preflight] allowNodeMismatch records the mismatch instead', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), world(true).ports, {
         nodeVersion: 'v22.1.0',
         allowNodeMismatch: true,
@@ -110,7 +110,7 @@ describe('[preflight]', () => {
   });
 
   it('[preflight] no engines field means any Node is fine', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({}), world(true).ports, { nodeVersion: 'v18.0.0' }),
     );
     expect(result.ok).toBe(true);
@@ -121,7 +121,7 @@ describe('[preflight]', () => {
   it('[preflight] every problem is listed, not just the first', async () => {
     const w = world(false);
     w.git.clean = false;
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=24' } }), w.ports, {
         nodeVersion: 'v22.1.0',
       }),
@@ -131,13 +131,13 @@ describe('[preflight]', () => {
 
   it('[preflight] nothing is written and no process is started', async () => {
     const w = world(true);
-    await promiseOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
+    await valueOfOp(preflight(project({}), w.ports, { nodeVersion: 'v24.0.0' }));
     expect(w.writes).toStrictEqual([]);
     expect(w.execCalls).toStrictEqual([]);
   });
 
   it('[preflight] an unreadable package.json is a refusal, not a crash', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({}), world(true, false).ports, {
         nodeVersion: 'v24.0.0',
       }),
@@ -147,7 +147,7 @@ describe('[preflight]', () => {
   });
 
   it('[PF-10] [regression] without a given version the refusal names the running Node', async () => {
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       preflight(project({ engines: { node: '>=999' } }), world(true).ports),
     );
     expect(result.exitCode).toBe(6);
@@ -159,7 +159,7 @@ describe('[preflight]', () => {
   it('[PF-11] [regression] a git that cannot tell the tree state counts as dirty', async () => {
     const w = world(true);
     const ports = { ...w.ports, git: { ...w.ports.git, isClean: gitDown } };
-    const result = await promiseOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));
+    const result = await valueOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));
     expect(result.ok).toBe(false);
     expect(result.gitSha).toBe('abc1234');
     expect(result.problems.join('\n')).toMatch(/clean/i);
@@ -168,7 +168,7 @@ describe('[preflight]', () => {
   it('[PF-12] [regression] a git with no head sha leaves the sha empty and the tree clean', async () => {
     const w = world(true);
     const ports = { ...w.ports, git: { ...w.ports.git, headSha: gitDown } };
-    const result = await promiseOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));
+    const result = await valueOfOp(preflight(project({}), ports, { nodeVersion: 'v24.0.0' }));
     expect(result.ok).toBe(true);
     expect(result.gitSha).toBe('');
     expect(result.problems).toStrictEqual([]);

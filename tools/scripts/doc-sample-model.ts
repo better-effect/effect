@@ -1,3 +1,6 @@
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+
 export type SampleMode = 'run' | 'fragment';
 
 export type ProblemKind = 'type' | 'exit' | 'timeout' | 'network' | 'marker' | 'language' | 'setup';
@@ -80,3 +83,7 @@ export const markerMessage = (word: string): string =>
 
 export const languageMessage = (language: string): string =>
   `a ${language} block is not a sample; write it as ts, or mark it "ts fragment"`;
+
+export function ioFailureOf(thrown: unknown): ScriptIoError {
+  return new ScriptIoError({ message: errorMessage(thrown), code: errorCode(thrown) });
+}

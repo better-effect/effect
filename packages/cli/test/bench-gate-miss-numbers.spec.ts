@@ -1,6 +1,6 @@
 import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';
@@ -59,7 +59,7 @@ function measures(before: Sizes, after: Sizes | undefined): Partial<HarnessMeasu
 }
 
 const run = async (before: Sizes, after: Sizes | undefined) =>
-  promiseOfOp(
+  valueOfOp(
     runHarness(BEFORE, AFTER, { runs: 1, measures: measures(before, after) }, fakeWorld().ports),
   );
 

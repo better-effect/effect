@@ -3,25 +3,27 @@ import { op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import {
   copyFile,
+  parseSettings,
+  makeFolder,
+  removePath,
+  sha256Of,
+  tempFolder,
+  writeText,
+} from './airlocks/setup-system.ts';
+import {
   firstFile,
   opencodeCandidates,
   isInstalled,
-  parseSettings,
   platformOf,
   succeeds,
   textIfAny,
   isExecutable,
   isFile,
   isFolder,
-  makeFolder,
   NOT_FOUND_STATUS,
   onPath,
-  removePath,
   run,
-  sha256Of,
-  tempFolder,
-  writeText,
-} from './airlocks/setup-system.ts';
+} from './setup-probes.ts';
 import { SetupError } from './errors.ts';
 import {
   hasBlock,
@@ -45,7 +47,7 @@ import {
   t3Unset,
 } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
-import type { Platform } from './airlocks/setup-system.ts';
+import type { Platform } from './setup-probes.ts';
 import {
   CLAUDE_ENV,
   CODEX_BLOCK,

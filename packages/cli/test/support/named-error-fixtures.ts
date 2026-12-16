@@ -3,7 +3,7 @@ import ts from 'typescript';
 import { collectMechanicalFixes } from '../../src/check/fix.ts';
 import { missingNamedErrorGenerator } from '../../src/check/named-error-generator.ts';
 import { linkWorkspace, makeProject, realPorts } from './project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../../src/op-value.ts';
 
 export const CORE_PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -30,7 +30,7 @@ export async function generate(
   dir: string,
   scope: readonly string[] = [],
 ): Promise<ReadonlyMap<string, string>> {
-  const fixes = await promiseOfOp(
+  const fixes = await valueOfOp(
     collectMechanicalFixes(dir, realPorts, [missingNamedErrorGenerator], scope),
   );
   return fixes.texts;

@@ -9,7 +9,7 @@ import type { RuntimeEntry, RuntimeOptions } from '../../src/bench/runtime.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../../src/op-value.ts';
 
 const ENTRY: RuntimeEntry = { name: 'lambda', file: '/w/dist/lambda.mjs' };
 
@@ -185,7 +185,7 @@ describe('bench runtime', () => {
     });
     const { ports, calls } = execReturning([{ code: 0, stdout: json, stderr: '' }]);
     const side: Worktree = { path: '/w', gitSha: 'aaa111' };
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       measureRuntime(side, ENTRY, [], {
         ...ports,
         fs: fsWithTestScript('vitest run'),
@@ -204,13 +204,13 @@ describe('bench runtime', () => {
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
     const fixtures = [{ name: 'one', event: { path: '/' } }];
-    const bad = await promiseOfOp(
+    const bad = await valueOfOp(
       measureRuntime(side, { name: 'bad', file: join(dir, 'bad.mjs') }, fixtures, realPorts, SMALL),
     );
     expect(bad.failure).toContain('bad entry');
     expect(bad.io).toBeUndefined();
     expect(bad.loop).toBeUndefined();
-    const ok = await promiseOfOp(
+    const ok = await valueOfOp(
       measureRuntime(side, { name: 'ok', file: join(dir, 'ok.mjs') }, fixtures, realPorts, SMALL),
     );
     expect(ok.failure).toBeUndefined();

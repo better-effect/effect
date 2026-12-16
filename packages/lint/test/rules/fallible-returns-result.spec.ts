@@ -23,7 +23,8 @@ const BEHAVIOURS = {
   'FR-07': 'the public methods of an exported class are judged',
   'FR-08': 'a call inside a nested function is not a call of the exported function',
   'FR-09': 'a local type alias of a Result is followed',
-  'FR-10': 'every function of an airlock file declares a Result or an op, exported or not',
+  'FR-10':
+    'every function of an airlock file declares a Result, an op or an airlock, exported or not',
   'FR-11': 'a one-line wrapper in an airlock file is reported',
   'FR-12':
     'a function that maps the input, the output or the failure is allowed in an airlock file',
@@ -182,6 +183,15 @@ const valid: readonly ValidCase[] = [
       'export const output = (a: string): Result<string, string> => mapOutput(inner(a));',
       'declare function mapOutput(r: Result<string, string>): Result<string, string>;',
       'export const block = (a: string): Result<string, string> => { const r = inner(a); return r; };',
+    ),
+    BORDER_FILE,
+  ),
+  allowed(
+    'FR-10',
+    lines(
+      CORE,
+      "import type { Airlock } from '@better-effect/core';",
+      'export const failing = (label: string): Airlock<string> => airlock({ classify: () => label });',
     ),
     BORDER_FILE,
   ),

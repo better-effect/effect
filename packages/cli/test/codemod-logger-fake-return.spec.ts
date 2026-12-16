@@ -10,7 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -50,11 +50,11 @@ async function migrated(files: Readonly<Record<string, string>>) {
   await linkWorkspace(dir, ['core']);
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/fake.ts'], plugin };
-  const one = await promiseOfOp(runCodemod(options, realPorts));
+  const one = await valueOfOp(runCodemod(options, realPorts));
   expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/fake.ts');
   const checked = await tsc(dir);
-  const two = await promiseOfOp(runCodemod(options, realPorts));
+  const two = await valueOfOp(runCodemod(options, realPorts));
   expect(two.errors).toStrictEqual([]);
   return { first, second: await readFileText(dir, 'src/fake.ts'), checked };
 }

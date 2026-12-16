@@ -12,7 +12,7 @@ import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -60,7 +60,7 @@ describe('cli/bench-failure-paths', () => {
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.js' }),
     });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    expect(await promiseOfOp(readEntries(side, realPorts))).toStrictEqual({
+    expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
       lambda: 'src/lambda.ts',
     });
   });
@@ -68,7 +68,7 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] a package.json that is not valid JSON falls back to the default entry', async () => {
     const dir = await makeProject({ 'package.json': '{ not json' });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    expect(await promiseOfOp(readEntries(side, realPorts))).toStrictEqual({
+    expect(await valueOfOp(readEntries(side, realPorts))).toStrictEqual({
       index: 'src/index.ts',
     });
   });
@@ -88,7 +88,7 @@ describe('cli/bench-failure-paths', () => {
   it('[regression] an entry that exports no handler is a recorded failure and does not reject', async () => {
     const dir = await makeProject({ 'lambda.mjs': 'export const other = 1;\n' });
     const side: Worktree = { path: dir, gitSha: 'aaa111' };
-    const series = await promiseOfOp(
+    const series = await valueOfOp(
       measureRuntime(
         side,
         { name: 'lambda', file: join(dir, 'lambda.mjs') },

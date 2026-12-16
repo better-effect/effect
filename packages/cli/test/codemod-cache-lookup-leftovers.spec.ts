@@ -10,7 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -85,7 +85,7 @@ interface Migrated {
 }
 
 async function codemod(dir: string, file: string): Promise<CodemodResult> {
-  return promiseOfOp(
+  return valueOfOp(
     runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts),
   );
 }

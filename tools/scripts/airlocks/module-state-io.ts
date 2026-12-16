@@ -11,10 +11,6 @@ export const NO_FILE_REASONS: readonly string[] = Object.freeze([
   'all-matched-files-ignored',
 ]);
 
-function reasonOf(thrown: unknown): unknown {
-  return thrown instanceof Error ? Reflect.get(thrown, 'messageTemplate') : undefined;
-}
-
 const failing = (message: (thrown: unknown) => string): Airlock<ScriptIoError> =>
   airlock({
     classify: (thrown) => new ScriptIoError({ message: message(thrown) }),
@@ -29,7 +25,8 @@ export async function lintFiles(
 ): Promise<Result<readonly ESLint.LintResult[], ScriptIoError>> {
   const named = [patterns].flat();
   const lint = failing((thrown) => {
-    const reason = reasonOf(thrown);
+    const reason: unknown =
+      thrown instanceof Error ? Reflect.get(thrown, 'messageTemplate') : undefined;
     return typeof reason === 'string' && NO_FILE_REASONS.includes(reason)
       ? `no file to read: ${named.join(', ')} below ${root}`
       : errorMessage(thrown);

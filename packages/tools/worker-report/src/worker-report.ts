@@ -192,7 +192,8 @@ const directoriesOf = (
       if (seen.has(slot)) continue;
       seen.add(slot);
       const { harness, sessionID } = session.key;
-      const directory = sessionDirectory(homedir(), harness, sessionID, now);
+      const found = sessionDirectory(homedir(), harness, sessionID, now);
+      const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);
     }
     return Promise.resolve(directories);

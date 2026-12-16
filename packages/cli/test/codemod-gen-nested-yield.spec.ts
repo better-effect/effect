@@ -8,7 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -38,7 +38,7 @@ const PLAIN = ['export const answer = 42;', ''].join('\n');
 async function convert(source: string): Promise<{ errors: readonly unknown[]; text: string }> {
   const dir = await makeProject({ 'src/handler.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await promiseOfOp(
+  const result = await valueOfOp(
     runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts),
   );
   return { errors: result.errors, text: await readFileText(dir, 'src/handler.ts') };
@@ -64,9 +64,9 @@ describe('codemod nested yield', () => {
     async () => {
       const dir = await makeProject({ 'src/handler.ts': FAN_OUT });
       const plugin = await loadRealPlugin();
-      await promiseOfOp(runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts));
+      await valueOfOp(runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts));
       const first = await readFileText(dir, 'src/handler.ts');
-      const second = await promiseOfOp(
+      const second = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/handler.ts'], plugin }, realPorts),
       );
       expect(second.errors).toStrictEqual([]);

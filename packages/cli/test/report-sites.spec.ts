@@ -7,7 +7,7 @@ import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
 import type { GeneratedNameRow } from '../src/report-sites.ts';
 import type { SiteDraft } from '../src/types.ts';
 import { parts } from './support/report-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const DRAFT: SiteDraft = {
   rule: 'migrate-run',
@@ -146,7 +146,7 @@ describe('[report sites from mapping rows] (T-1002)', () => {
   });
 
   it('[report-sites] the lint table reaches the report with target and introduces', async () => {
-    const table = await promiseOfOp(loadMappingTable());
+    const table = await valueOfOp(loadMappingTable());
     expect(table.rows.get('Effect.runPromise')?.target).toBe('@better-effect/core');
     expect(table.rows.get('Effect.runPromise')?.introduces).toContain('run');
     expect(table.rows.get('Function.pipe')?.target).toBe('platform');

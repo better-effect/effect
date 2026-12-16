@@ -2,7 +2,6 @@
   "tools/scripts/airlocks/api-report-io.ts",
   "tools/scripts/airlocks/doc-pages-io.ts",
   "tools/scripts/airlocks/doc-sample-io.ts",
-  "tools/scripts/airlocks/docs-samples-ts.ts",
   "tools/scripts/airlocks/eslint-fix.ts",
   "tools/scripts/airlocks/kit-reexports-io.ts",
   "tools/scripts/airlocks/lint-rule-rows-io.ts",

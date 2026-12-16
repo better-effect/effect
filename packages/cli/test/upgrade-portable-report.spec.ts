@@ -13,7 +13,7 @@ import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const MARKER = 'jane-doe-home';
 const tops: string[] = [];
@@ -163,7 +163,7 @@ async function runIn(
   more: Partial<UpgradeOptions> = {},
   choices: StubChoices = {},
 ): Promise<Written> {
-  await promiseOfOp(
+  await valueOfOp(
     upgrade({ ...optionsFor(where.project, more), stages: stubs(choices) }, REAL_PORTS, PINNED),
   );
   return readReportDir(where.project, more.reportDir);
@@ -242,7 +242,7 @@ describe('what the written files may quote', () => {
           ? { code: 2, stdout: '', stderr: `cannot parse ${dir}/be-migration/report.json` }
           : { code: 0, stdout: '', stderr: '' },
     });
-    await promiseOfOp(upgrade({ ...optionsFor(dir), stages: stubs() }, w.ports, PINNED));
+    await valueOfOp(upgrade({ ...optionsFor(dir), stages: stubs() }, w.ports, PINNED));
     const record = w.files.get(`${dir}/be-migration/upgrade.json`) ?? '';
     expect(record).toContain('cannot parse be-migration/report.json');
     expect(record).not.toContain(dir);
@@ -258,7 +258,7 @@ describe('what the written files may quote', () => {
 
   it('[portable-report] a failing stage keeps its message with the path made relative', async () => {
     const where = await place('root');
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       upgrade(
         {
           ...optionsFor(where.project),
@@ -293,7 +293,7 @@ describe('what the written files may quote', () => {
             ],
           }),
       };
-      await promiseOfOp(
+      await valueOfOp(
         upgrade({ ...optionsFor(where.project, { reportDir }), stages }, REAL_PORTS, PINNED),
       );
       const written = await readReportDir(where.project, reportDir);
@@ -307,7 +307,7 @@ describe('the time of a run', () => {
   it('[CP-5] the start and the end of the report are the time of the context clock', async () => {
     const where = await place('root');
     const now = Date.parse('2026-12-12T10:20:30.000Z');
-    await promiseOfOp(
+    await valueOfOp(
       upgrade({ ...optionsFor(where.project), stages: stubs() }, REAL_PORTS, {
         clock: fakeClock({ now }),
       }),
@@ -321,7 +321,7 @@ describe('the time of a run', () => {
   it('[CP-6] without a context the report holds the host time taken during the call', async () => {
     const where = await place('root');
     const before = Date.now();
-    await promiseOfOp(upgrade({ ...optionsFor(where.project), stages: stubs() }, REAL_PORTS));
+    await valueOfOp(upgrade({ ...optionsFor(where.project), stages: stubs() }, REAL_PORTS));
     const after = Date.now();
     const written = await readReportDir(where.project);
     const report: unknown = JSON.parse(written['report.json']);
@@ -433,7 +433,7 @@ describe('what the stages and the harness see', () => {
       seen.push(before.path, after.path);
       return Promise.resolve(harnessQuoting(before, after));
     };
-    await promiseOfOp(
+    await valueOfOp(
       upgrade(
         { ...optionsFor(FAKE_DIR, { bench: true }), stages: stubs({ harness }) },
         w.ports,
@@ -457,9 +457,7 @@ describe('what the stages and the harness see', () => {
   it('[portable-report] the stages still get the absolute project root', async () => {
     const w = fakeProject();
     const cwds: string[] = [];
-    await promiseOfOp(
-      upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports, PINNED),
-    );
+    await valueOfOp(upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ cwds }) }, w.ports, PINNED));
     expect(cwds).toStrictEqual([FAKE_DIR]);
   });
 
@@ -479,7 +477,7 @@ describe('what the stages and the harness see', () => {
         },
       ],
     };
-    await promiseOfOp(
+    await valueOfOp(
       upgrade({ ...optionsFor(FAKE_DIR), stages: stubs({ codemod }) }, w.ports, PINNED),
     );
     const report: unknown = JSON.parse(w.files.get(`${FAKE_DIR}/be-migration/report.json`) ?? '{}');

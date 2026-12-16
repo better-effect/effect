@@ -6,7 +6,7 @@ import type { Io } from '../src/ports.ts';
 import { parseUpgradeArgs } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { PACKAGES_DIR } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const USAGE_TEXT = [
   'Usage: better-effect <command> [options]',
@@ -54,7 +54,7 @@ describe('the public surface of the cli', () => {
   it('[AC1] --help prints the usage of the two commands and exits 0', async () => {
     const run = capture();
 
-    expect(await promiseOfOp(main(['--help'], run.io))).toBe(0);
+    expect(await valueOfOp(main(['--help'], run.io))).toBe(0);
     expect(run.out.join('')).toBe(USAGE_TEXT);
   });
 
@@ -62,7 +62,7 @@ describe('the public surface of the cli', () => {
     it(`[AC2] the removed command ${name} is an unknown command`, async () => {
       const run = capture();
 
-      expect(await promiseOfOp(main([name], run.io))).toBe(2);
+      expect(await valueOfOp(main([name], run.io))).toBe(2);
       expect(run.err.join('')).toBe(`Unknown command: ${name}\n\n${USAGE_TEXT}`);
     });
   }
@@ -71,7 +71,7 @@ describe('the public surface of the cli', () => {
     it(`[AC2][regression] the command ${name} that does not exist is an unknown command`, async () => {
       const run = capture();
 
-      expect(await promiseOfOp(main([name], run.io))).toBe(2);
+      expect(await valueOfOp(main([name], run.io))).toBe(2);
       expect(run.err.join('').startsWith(`Unknown command: ${name}\n\nUsage: better-effect`)).toBe(
         true,
       );
@@ -93,7 +93,7 @@ describe('the public surface of the cli', () => {
     it(`[AC3] upgrade ${JSON.stringify(args)} exits 2 and lists the valid flags`, async () => {
       const run = capture();
 
-      expect(await promiseOfOp(main(['upgrade', ...args], run.io))).toBe(2);
+      expect(await valueOfOp(main(['upgrade', ...args], run.io))).toBe(2);
       expect(run.err.join('')).toBe(`Unknown option: ${flag}. ${UPGRADE_USAGE}\n`);
     });
   }
@@ -101,7 +101,7 @@ describe('the public surface of the cli', () => {
   it('[AC4] check --strict exits 2 and lists the valid flags', async () => {
     const run = capture();
 
-    expect(await promiseOfOp(main(['check', '--strict'], run.io))).toBe(2);
+    expect(await valueOfOp(main(['check', '--strict'], run.io))).toBe(2);
     expect(run.err.join('').startsWith(CHECK_USAGE_START)).toBe(true);
   });
 

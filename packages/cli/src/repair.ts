@@ -4,7 +4,7 @@ import { NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { writeAtomic } from './atomic-write.ts';
-import { promiseOfOp } from './airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 import type { ExecResult, Ports } from './ports.ts';
 import { undeclaredUsesByFile } from './repair-analysis.ts';
 import type { FileUses } from './repair-analysis.ts';
@@ -57,7 +57,7 @@ export const tscCommand = async (
   cwd: string,
 ): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
   const execPath = process.execPath;
-  return promiseOfOp(
+  return valueOfOp(
     op('tscCommand')(
       async (): Promise<{ readonly command: string; readonly args: readonly string[] }> => {
         for (const root of [join(cwd, 'package.json'), import.meta.url]) {

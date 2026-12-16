@@ -14,7 +14,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { remainingSites, siteAt } from './support/use-diagnostics.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -139,16 +139,16 @@ async function migrate(source: readonly string[], check: readonly string[]): Pro
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await promiseOfOp(runCodemod(options, realPorts));
+  const one = await valueOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await promiseOfOp(runCodemod(options, realPorts));
+  await valueOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
+  const repaired = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,

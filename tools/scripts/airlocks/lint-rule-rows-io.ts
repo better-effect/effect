@@ -29,14 +29,6 @@ const ROWS_DOOR = door('rows');
 
 type Read<A> = Promise<Result<A, LintRuleRowsError>>;
 
-const moduleAt = async (cwd: string, file: string): Promise<unknown> =>
-  import(pathToFileURL(path.join(cwd, file)).href);
-
-const rootBlocksAt = async (cwd: string): Promise<unknown> => {
-  const config = await configAt(path.join(cwd, LINT_CONFIG_FILE));
-  return { rootBlocks: config === undefined ? undefined : repoLint(cwd, config).rootBlocks };
-};
-
 export async function eslintConfigs(cwd: string): Read<readonly unknown[]> {
   const listed = gitSync(cwd, ['ls-files', '-z', ...SOURCE_GLOBS]);
   if (listed.kind === 'failure') {
@@ -54,32 +46,42 @@ export async function eslintConfigs(cwd: string): Read<readonly unknown[]> {
   );
 }
 
-const oxlint = (cwd: string, args: readonly string[]): string =>
-  execFileSync(path.join(cwd, OXLINT_BIN), [...args], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: OUTPUT_LIMIT_BYTES,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+async function runOxlint(cwd: string, args: readonly string[]): Read<string> {
+  return run(
+    OXLINT_DOOR(async () =>
+      Promise.resolve(
+        execFileSync(path.join(cwd, OXLINT_BIN), [...args], {
+          cwd,
+          encoding: 'utf8',
+          maxBuffer: OUTPUT_LIMIT_BYTES,
+          stdio: ['ignore', 'pipe', 'inherit'],
+        }),
+      ),
+    ),
+  );
+}
 
 export async function oxlintPrintedConfig(cwd: string): Read<string> {
-  return run(OXLINT_DOOR(async () => Promise.resolve(oxlint(cwd, ['--print-config']))));
+  return await runOxlint(cwd, ['--print-config']);
 }
 
 export async function oxlintRuleList(cwd: string): Read<string> {
-  return run(
-    OXLINT_DOOR(async () => Promise.resolve(oxlint(cwd, ['--rules', '--format', 'json']))),
-  );
+  return await runOxlint(cwd, ['--rules', '--format', 'json']);
 }
 
 export async function catalogueRowIds(cwd: string): Read<readonly string[]> {
   return run(
-    ROWS_DOOR(async () =>
-      rowIdsOf({
-        catalogue: await moduleAt(cwd, CATALOGUE_FILE),
-        borrowed: await moduleAt(cwd, BORROWED_FILE),
-        rootBlocks: await rootBlocksAt(cwd),
-      }),
-    ),
+    ROWS_DOOR(async () => {
+      const moduleAt = async (file: string): Promise<unknown> =>
+        import(pathToFileURL(path.join(cwd, file)).href);
+      const config = await configAt(path.join(cwd, LINT_CONFIG_FILE));
+      return rowIdsOf({
+        catalogue: await moduleAt(CATALOGUE_FILE),
+        borrowed: await moduleAt(BORROWED_FILE),
+        rootBlocks: {
+          rootBlocks: config === undefined ? undefined : repoLint(cwd, config).rootBlocks,
+        },
+      });
+    }),
   );
 }

@@ -8,7 +8,6 @@ export {
   MISSING_CODE,
   NOT_DIRECTORY_CODE,
   parseJson,
-  pathExists,
   readBytes,
   readJsonFile,
   readText,
@@ -18,4 +17,5 @@ export {
   ToolIoError,
   writeFile,
 } from './airlocks/io.ts';
+export { pathExists } from './path-exists.ts';
 export type { DirectoryEntry, EntryKind } from './airlocks/io.ts';

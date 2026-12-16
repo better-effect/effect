@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import { LEFT_NOT_ALLOW_LISTED } from '../src/check/fix-sites.ts';
-import { nodeExec } from '../src/airlocks/node.ts';
+import { nodeExec } from '../src/node-host.ts';
 import type { PolishHarness, PolishRequest } from '../src/polish.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
@@ -15,7 +15,7 @@ import {
   rewrite,
 } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 usePipelineTimeout();
 
@@ -32,7 +32,7 @@ const MECHANICAL = 'mechanical (allow-list)';
 const NOT_LISTED = `left for the agent: ${LEFT_NOT_ALLOW_LISTED}`;
 
 async function checkReport(dir: string): Promise<readonly string[]> {
-  const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+  const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
   return outcome.lines;
 }
 
@@ -124,7 +124,7 @@ describe('check --fix: site lines and agent step', () => {
     const original = awaitSource('async () => 1');
     const dir = await fixtureProject({ [FILE]: original });
     const questions: string[] = [];
-    const outcome = await promiseOfOp(
+    const outcome = await valueOfOp(
       runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
         interaction: {
           interactive: true,
@@ -158,7 +158,7 @@ describe('check --fix: site lines and agent step', () => {
       },
     };
     const readBeforeAnswer: string[] = [];
-    const outcome = await promiseOfOp(
+    const outcome = await valueOfOp(
       runCheckCommand(['--fix', FILE], await projectInfo(dir), ports, {
         interaction: {
           interactive: true,
@@ -186,7 +186,7 @@ describe('check --fix: site lines and agent step', () => {
       const dir = await agentProject({ [FILE]: MECHANICAL_AND_LEFT });
       const { harness, batches } = recordingHarness();
       const bin = await makeProject({ claude: '', codex: '' });
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--fix', '--yes', '--agent=claude'], await projectInfo(dir), quickPorts, {
           harness,
           env: { PATH: bin },
@@ -208,7 +208,7 @@ describe('check --fix: site lines and agent step', () => {
 
   it('[CFP-06] [regression] check alone does not report sites', async () => {
     const dir = await fixtureProject({ [FILE]: awaitSource('async () => 1') });
-    const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+    const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
     expect(outcome.lines.join('\n')).not.toContain('require-await');
   });
 
@@ -222,7 +222,7 @@ describe('check --fix: site lines and agent step', () => {
   it('[CFP-08] a file changed after the fixes were computed is not written', async () => {
     const original = awaitSource('async () => 1');
     const dir = await fixtureProject({ [FILE]: original });
-    const outcome = await promiseOfOp(
+    const outcome = await valueOfOp(
       runCheckCommand(['--fix'], await projectInfo(dir), realPorts, {
         interaction: {
           interactive: true,

@@ -7,7 +7,7 @@ import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
@@ -27,10 +27,10 @@ describe('the cli bin entry', () => {
     const report = (text: string): void => {
       reports.push(text);
     };
-    expect(await promiseOfOp(exitCodeOf(Promise.resolve(3), report))).toBe(3);
+    expect(await valueOfOp(exitCodeOf(Promise.resolve(3), report))).toBe(3);
     expect(reports).toStrictEqual([]);
 
-    expect(await promiseOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
+    expect(await valueOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
       ExitCode.INTERNAL,
     );
     expect(reports).toStrictEqual([
@@ -59,7 +59,7 @@ describe('the cli bin entry', () => {
     const reports: string[] = [];
     const pending = Promise.reject(unshowable());
     await Promise.allSettled([pending]);
-    const code = await promiseOfOp(
+    const code = await valueOfOp(
       exitCodeOf(pending, (text) => {
         reports.push(text);
       }),
@@ -76,11 +76,11 @@ describe('the cli bin entry', () => {
       calls += 1;
       panic(new Error('sink'));
     };
-    expect(await promiseOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
+    expect(await valueOfOp(exitCodeOf(Promise.reject(new Error('boom')), report))).toBe(
       ExitCode.INTERNAL,
     );
     expect(calls).toBe(1);
-    expect(await promiseOfOp(exitCodeOf(Promise.reject(unshowable()), report))).toBe(
+    expect(await valueOfOp(exitCodeOf(Promise.reject(unshowable()), report))).toBe(
       ExitCode.INTERNAL,
     );
     expect(calls).toBe(2);

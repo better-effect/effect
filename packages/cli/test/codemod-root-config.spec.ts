@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -56,7 +56,7 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] a root config without Effect imports is never parsed and stays byte for byte',
     async () => {
       const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
           realPorts,
@@ -74,7 +74,7 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] an Effect-importing file outside tsconfig is still reported, not silently skipped',
     async () => {
       const dir = await project({ 'extra.config.ts': EFFECT_CONFIG });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/app.ts', 'extra.config.ts'], plugin: await loadRealPlugin() },
           realPorts,
@@ -89,7 +89,7 @@ describe('codemod with root files outside tsconfig', () => {
     '[T-1281] a file that does not exist is reported while the config is still passed over',
     async () => {
       const dir = await project({ 'rslib.config.ts': RSLIB_CONFIG });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           {
             cwd: dir,
@@ -116,7 +116,7 @@ describe('codemod with root files outside tsconfig', () => {
             : realPorts.fs.readText(path),
       };
       const ports: Ports = { ...realPorts, fs };
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/app.ts', 'rslib.config.ts'], plugin: await loadRealPlugin() },
           ports,

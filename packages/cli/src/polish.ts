@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
-import { promiseOfOp } from './airlocks/op-promise.ts';
+import { valueOfOp } from './op-value.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
@@ -175,7 +175,7 @@ export function execPolishGit(ports: Ports): PolishGit {
         const before = isNew ? undefined : await committedText(ports, cwd, entry.file);
         const after = entry.code.includes('D')
           ? undefined
-          : await promiseOfOp(workingText(ports, cwd, entry.file));
+          : await valueOfOp(workingText(ports, cwd, entry.file));
         found.push({
           file: entry.file,
           ...(before === undefined ? {} : { before }),

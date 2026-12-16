@@ -10,7 +10,7 @@ import type { Worktree } from '../src/bench/types.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const BEFORE: Worktree = { path: '/tmp/before', gitSha: 'aaa1111' };
 const AFTER: Worktree = { path: '/work/app', gitSha: 'bbb2222' };
@@ -119,7 +119,7 @@ function building(config: string, outputs: readonly string[]) {
 describe('[bench-bundle-first]', () => {
   it('[bench-bundle-first] on each side the bundle is built before the tests run', async () => {
     const r = recording();
-    await promiseOfOp(
+    await valueOfOp(
       runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
     expect(r.log).toEqual([
@@ -134,7 +134,7 @@ describe('[bench-bundle-first]', () => {
 
   it('[bench-bundle-first] a test that reads the bundle passes on a fresh before side', async () => {
     const r = recording();
-    const result = await promiseOfOp(
+    const result = await valueOfOp(
       runHarness(BEFORE, AFTER, { runs: 1, measures: r.measures }, fakeWorld().ports),
     );
     expect(result.tests.before.passed).toBe(1);
@@ -154,14 +154,14 @@ describe('[bench-bundle-first]', () => {
 
   it('[bench-bundle-first] the raw output of a project that does not minify records its gzip-9 size', async () => {
     const ports = building('export default {};', [RAW_TEXT, MIN_TEXT]);
-    const sizes = await promiseOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
     expect(sizes['lambda']?.rawGzip).toBe(gzipSize(bytes(RAW_TEXT)));
     expect(sizes['lambda']?.minGzip).toBe(gzipSize(bytes(MIN_TEXT)));
   });
 
   it('[bench-bundle-first] a project that already minifies records rawGzip equal to minGzip', async () => {
     const ports = building('export default { output: { minify: true } };', [MIN_TEXT]);
-    const sizes = await promiseOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/lambda.ts' }, ports));
     expect(sizes['lambda']?.rawGzip).toBe(sizes['lambda']?.minGzip);
     expect(sizes['lambda']?.rawGzip).toBe(gzipSize(bytes(MIN_TEXT)));
   });

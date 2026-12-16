@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { causeOf, NamedError, panic } from '@better-effect/core';
 import type { RunContext } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { isMissingPath, isNotDirectory } from '../airlocks/node.ts';
+import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';

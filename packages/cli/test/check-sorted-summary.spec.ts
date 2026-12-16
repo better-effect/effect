@@ -22,7 +22,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const MISSING_RULE = 'be/catalogue-missing';
 
@@ -130,13 +130,13 @@ describe('check sorted output and summary', () => {
     '[CS-01] the text output orders errors by file and prints warnings after them',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.file)).toStrictEqual([
         'src/late.ts',
         'package.json',
       ]);
       expect(result.warnings.map((warning) => warning.rule)).toStrictEqual(['CK-03']);
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines[0]).toMatch(/^package\.json: CK-02: /);
       expect(outcome.lines[1]).toMatch(/^src\/late\.ts:1: @better-effect\/no-effect-import: /);
       expect(outcome.lines[2]).toMatch(/^warning: pnpm-lock\.yaml: CK-03: /);
@@ -167,8 +167,8 @@ describe('check sorted output and summary', () => {
     '[CS-03] the output ends with the progress line and a summary without a next step',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `1 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 0 autofixable.',
@@ -181,11 +181,11 @@ describe('check sorted output and summary', () => {
     '[CS-03] the summary names the fix command when a finding is autofixable and no file uses Effect',
     async () => {
       const dir = await makeProject({ 'src/tag.ts': TAG_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-underscore-tag',
       ]);
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome.lines.slice(-2)).toStrictEqual([
         `0 of ${String(result.progress.files)} files still use Effect`,
         '1 errors, 0 warnings, 1 autofixable. Next: better-effect check --fix',
@@ -198,7 +198,7 @@ describe('check sorted output and summary', () => {
     '[CS-04] a clean project prints the progress line and an empty summary',
     async () => {
       const dir = await makeProject({ 'src/a.ts': CLEAN_SOURCE, 'package.json': CLEAN_PACKAGE });
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), realPorts));
       expect(outcome).toStrictEqual({
         exitCode: 0,
         lines: [
@@ -229,7 +229,7 @@ describe('check sorted output and summary', () => {
     '[CS-06] the json output is sorted like the text output',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const outcome = await promiseOfOp(
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
       );
       expect(parseFindings(outcome.lines[0]).map((found) => found.file)).toStrictEqual([
@@ -244,8 +244,8 @@ describe('check sorted output and summary', () => {
     '[CS-06b] [regression] the json output holds the findings of the check',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
-      const outcome = await promiseOfOp(
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=json'], await projectInfo(dir), realPorts),
       );
       expect(outcome.lines).toHaveLength(1);
@@ -299,7 +299,7 @@ describe('check sorted output and summary', () => {
     '[CS-10] a check whose catalogue lacks the rule of a finding fails with one more error',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         checkWithLookup(await projectInfo(dir), NO_FLAGS, realPorts, undefined, NO_ROWS),
       );
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
@@ -325,8 +325,8 @@ describe('check sorted output and summary', () => {
     '[CS-11a] [regression] the agent output keeps its batch and last line',
     async () => {
       const dir = await makeProject(UNORDERED_PROJECT);
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
-      const outcome = await promiseOfOp(
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const outcome = await valueOfOp(
         runCheckCommand(['--format=agent'], await projectInfo(dir), realPorts),
       );
       expect(outcome.lines).toStrictEqual([
@@ -341,7 +341,7 @@ describe('check sorted output and summary', () => {
     '[CS-11b] [regression] a run whose rules are all in the catalogue reports no missing row',
     async () => {
       const dir = await makeProject(LATE_PROJECT);
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_FLAGS, realPorts));
       expect(result.findings.map((found) => found.rule)).toStrictEqual([
         '@better-effect/no-effect-import',
       ]);

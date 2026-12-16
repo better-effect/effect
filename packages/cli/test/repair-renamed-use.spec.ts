@@ -9,7 +9,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -57,7 +57,7 @@ describe('repair over a renamed use (T-1391)', () => {
   it('[T-1391] a call of the renamed member widens the nested op', async () => {
     const text = source('{ use: use2 }', 'use2');
     const dir = await linkedProject(text);
-    const result = await promiseOfOp(repairLoop(await projectInfo(dir), scriptedTsc(text)));
+    const result = await valueOfOp(repairLoop(await projectInfo(dir), scriptedTsc(text)));
     const after = await readFileText(dir, 'src/a.ts');
     expect(after).toMatch(
       /op<\{ errors: ErrorOf<ReturnType<typeof load>> \}>\('inner'\)\(async \(\{ use: use2 \}\)/,
@@ -70,7 +70,7 @@ describe('repair over a renamed use (T-1391)', () => {
   it('[T-1391][regression] a name no context parameter binds to use is not read (invalid)', async () => {
     const text = source('{ fail: use2 }', 'use2');
     const dir = await linkedProject(text);
-    const result = await promiseOfOp(repairLoop(await projectInfo(dir), scriptedTsc(text)));
+    const result = await valueOfOp(repairLoop(await projectInfo(dir), scriptedTsc(text)));
     expect(await readFileText(dir, 'src/a.ts')).toBe(text);
     expect(result.changedFiles).toStrictEqual([]);
     expect(result.remaining.length).toBeGreaterThan(0);

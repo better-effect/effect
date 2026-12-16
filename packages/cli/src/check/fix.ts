@@ -2,7 +2,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { causeOf, NamedError, op, panic } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
+import { valueOfOp } from '../op-value.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
@@ -150,7 +150,7 @@ function snapshotReader(
       read.add(key);
       return pending;
     }
-    const base = collected.snapshot.get(key) ?? promiseOfOp(firstRead(key, file));
+    const base = collected.snapshot.get(key) ?? valueOfOp(firstRead(key, file));
     collected.snapshot.set(key, base);
     const text = await base;
     read.add(key);

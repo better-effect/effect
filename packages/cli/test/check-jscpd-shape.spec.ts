@@ -5,7 +5,7 @@ import { checkDuplicates } from '../src/check/jscpd.ts';
 import type { JscpdOutcome } from '../src/check/jscpd.ts';
 import type { Ports } from '../src/ports.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -31,7 +31,7 @@ async function outcomeFor(
       },
     },
   };
-  return { outcome: await promiseOfOp(checkDuplicates(await projectInfo(dir), ports)), dir };
+  return { outcome: await valueOfOp(checkDuplicates(await projectInfo(dir), ports)), dir };
 }
 
 const side = (dir: string, file: string, start: number, end: number): unknown => ({

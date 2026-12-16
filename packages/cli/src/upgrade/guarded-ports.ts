@@ -1,7 +1,7 @@
 import { dirname, resolve, sep } from 'node:path';
 import { causeOf, NamedError, panic } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { isMissingPath } from '../airlocks/node.ts';
+import { isMissingPath } from '../node-support.ts';
 import type { Exec, Fs, Git, Ports } from '../ports.ts';
 
 export const PLAN_HEAD_SHA = '0000000000000000000000000000000000000000';

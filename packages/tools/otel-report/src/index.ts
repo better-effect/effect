@@ -48,7 +48,7 @@ export {
 } from './render.ts';
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
-export { defaultProcessRoot } from './airlocks/process-root.ts';
+export { defaultProcessRoot } from './process-root.ts';
 export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
 export type { FileCount } from './compare.ts';
 export { comparisonLines, comparisonSummary } from './compare-render.ts';

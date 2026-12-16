@@ -16,7 +16,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../src/op-value.ts';
 
 const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
   expect.objectContaining(fields);
@@ -93,7 +93,7 @@ describe('codemod', () => {
     async () => {
       const dir = await makeProject({ 'src/a.ts': EFFECT_A });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts),
       );
       expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
@@ -110,7 +110,7 @@ describe('codemod', () => {
     async () => {
       const dir = await makeProject({ 'src/a.ts': AFTER_A, 'src/b.ts': AFTER_B });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin }, realPorts),
       );
       expect(result.changedFiles).toStrictEqual([]);
@@ -129,7 +129,7 @@ describe('codemod', () => {
       });
       const plugin = await loadRealPlugin();
       const ports = failingWritePorts((path) => path.includes('src/b.ts'));
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/a.ts', 'src/b.ts'], plugin }, ports),
       );
       expect(await readFileText(dir, 'src/a.ts')).toBe(AFTER_A);
@@ -152,7 +152,7 @@ describe('codemod', () => {
         'src/b.ts': EFFECT_B,
       });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod(
           { cwd: dir, files: ['src/a.ts', 'src/b.ts'], only: 'src/a*.ts', plugin },
           realPorts,
@@ -171,7 +171,7 @@ describe('codemod', () => {
       const dir = await makeProject({
         'src/m.ts': "export const mark = 'flip-a';\n",
       });
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/m.ts'], maxPasses: 3, plugin: FLIP_PLUGIN }, realPorts),
       );
       expect(result.maxPassesReached).toBe(true);
@@ -189,7 +189,7 @@ describe('codemod', () => {
     async () => {
       const dir = await makeProject({ 'src/a.ts': LEFTOVER_A });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, realPorts),
       );
       expect(result.residual).toStrictEqual([
@@ -216,7 +216,7 @@ describe('codemod', () => {
         'src/c.ts': FAKE_CLOCK,
       });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/a.ts', 'src/s.ts', 'src/c.ts'], plugin }, realPorts),
       );
       const known = new Set(MAPPING.map((entry) => entry.key));
@@ -239,7 +239,7 @@ describe('codemod', () => {
     async () => {
       const dir = await makeProject({ 'src/m.ts': MEMO_READ });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/m.ts'], plugin }, realPorts),
       );
       const known = new Set(MAPPING.map((entry) => entry.key));
@@ -279,7 +279,7 @@ describe('codemod', () => {
       async () => {
         const dir = await makeProject({ 'src/d.ts': DUP });
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         const text = await readFileText(dir, 'src/d.ts');
@@ -307,7 +307,7 @@ describe('codemod', () => {
           ].join('\n'),
         });
         const plugin = await loadRealPlugin();
-        await promiseOfOp(runCodemod({ cwd: dir, files: ['src/s.ts'], plugin }, realPorts));
+        await valueOfOp(runCodemod({ cwd: dir, files: ['src/s.ts'], plugin }, realPorts));
         const lines = (await readFileText(dir, 'src/s.ts')).split('\n');
         expect(
           lines.filter((line) => line.startsWith('import ') && line.includes('; import ')),
@@ -327,7 +327,7 @@ describe('codemod', () => {
         });
         await withBin(dir, 'oxfmt', FAKE_FORMATTER);
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts', 'src/keep.ts'], plugin }, realPorts),
         );
         expect(result.formatter).toBe('oxfmt');
@@ -345,7 +345,7 @@ describe('codemod', () => {
         await withBin(dir, 'prettier', FAKE_FORMATTER);
         await writeTree(dir, { '.prettierrc': '{}' });
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         expect(result.formatter).toBe('oxfmt');
@@ -360,7 +360,7 @@ describe('codemod', () => {
         const dir = await makeProject({ 'src/d.ts': DUP, '.prettierrc': '{}\n' });
         await withBin(dir, 'prettier', FAKE_FORMATTER);
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         expect(result.formatter).toBe('prettier');
@@ -375,7 +375,7 @@ describe('codemod', () => {
         const dir = await makeProject({ 'src/d.ts': DUP });
         await withBin(dir, 'prettier', FAKE_FORMATTER);
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         expect(result.formatter).toBe('none');
@@ -390,7 +390,7 @@ describe('codemod', () => {
         const dir = await makeProject({ 'src/d.ts': DUP });
         await withBin(dir, 'oxfmt', FAILING_FORMATTER);
         const plugin = await loadRealPlugin();
-        const result = await promiseOfOp(
+        const result = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         expect(result.errors).toStrictEqual([]);
@@ -410,9 +410,9 @@ describe('codemod', () => {
         const dir = await makeProject({ 'src/d.ts': DUP });
         await withBin(dir, 'oxfmt', FAKE_FORMATTER);
         const plugin = await loadRealPlugin();
-        await promiseOfOp(runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts));
+        await valueOfOp(runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts));
         const first = await readFileText(dir, 'src/d.ts');
-        const second = await promiseOfOp(
+        const second = await valueOfOp(
           runCodemod({ cwd: dir, files: ['src/d.ts'], plugin }, realPorts),
         );
         expect(second.changedFiles).toStrictEqual([]);

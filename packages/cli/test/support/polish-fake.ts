@@ -9,7 +9,7 @@ import type {
   PolishOutcome,
 } from '../../src/polish.ts';
 import { runPolish } from '../../src/polish.ts';
-import { promiseOfOp } from '../../src/airlocks/op-promise.ts';
+import { valueOfOp } from '../../src/op-value.ts';
 export const CWD = '/work/app';
 
 export interface Script {
@@ -99,7 +99,7 @@ export function fake(choices: FakeChoices): Fake {
 export const ON: PolishOptions = { cwd: CWD, harness: 'claude-code' };
 
 export async function outcomeOf(options: PolishOptions, f: Fake): Promise<PolishOutcome> {
-  const outcome = await promiseOfOp(runPolish(options, f.deps));
+  const outcome = await valueOfOp(runPolish(options, f.deps));
   assert(outcome !== undefined, 'the loop did not run');
   return outcome;
 }
