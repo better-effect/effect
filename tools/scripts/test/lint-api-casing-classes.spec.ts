@@ -219,17 +219,21 @@ describe('lint:api/casing classes', () => {
   );
 
   it(
-    '[CA-23] Id is a word: userId, testId, userIds, IdSource, cryptoIds, fakeIds and FakeIdsOptions are not reported, rawUrl and packageJsonPath still are (valid) [PC-063]',
+    '[CA-23] Id is a word: Id names pass while rawUrl, userUrls and packageJsonPath are reported (valid) [PC-063]',
     () => {
       const root = rootOf(
-        'export interface Keys { userId: string; testId: string; userIds: string[]; rawUrl: string; packageJsonPath: string }',
+        'export interface Keys { userId: string; testId: string; userIds: string[]; rawUrl: string; userUrls: string[]; packageJsonPath: string }',
         'export type IdSource = string;',
         'export const cryptoIds = 1;',
         'export function fakeIds(): void {}',
         'export interface FakeIdsOptions {}',
       );
       expect(fixesOf(findingsOf(root))).toStrictEqual(
-        byRow(['Keys.rawUrl -> rawURL', 'Keys.packageJsonPath -> packageJSONPath']),
+        byRow([
+          'Keys.rawUrl -> rawURL',
+          'Keys.userUrls -> userURLs',
+          'Keys.packageJsonPath -> packageJSONPath',
+        ]),
       );
     },
     CHECK_TIMEOUT_MS,
