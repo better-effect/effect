@@ -31,6 +31,7 @@
 
 <knowledge>
 
+- `ai-sdlc/repository/config/models.md`
 - `ai-sdlc/common-knowledge/tracing/polish.md`
 - `ai-sdlc/common-knowledge/healing/rule-changes.md`
 - `ai-sdlc/common-knowledge/decisions/what-models-never-decide.md`
