@@ -1,7 +1,7 @@
 # Codes
 
 - A code is a tag around an id. Each tag has one meaning, and each id leads to exactly one entry.
-- The id is the file, a colon, then the key of the entry. In the file part, each dot is a folder. The key is never a file name: the action `build:install` is the key `install` in the file setup/build.md; no file setup/install.md exists.
+- The id is the file, a colon, then the key of the entry. In the file part, each dot is a folder. The key is never a file name: the action `build:install` is the key `install` in `ai-sdlc/repository/setup/build.md`; no file ai-sdlc/repository/setup/install.md exists.
 - `<action>` looks for its file in `ai-sdlc/setup/`. When that file is not there, look in `ai-sdlc/repository/setup/`. Its entry is a shell command. Run it.
 - `<fact>` looks in the folder `ai-sdlc/common-knowledge/`. Its entry is one value. Use it.
 - An entry is one line that starts with its key in backticks and a colon. A key is unique in its file.
