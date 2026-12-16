@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach } from '@rstest/core';
 import type { Locations } from '../../../../packages/tools/banned-words/src/index.ts';
-import { flagValue, flagValues, nxRunArgs } from './nx-run-args.ts';
+import {
+  flagValue,
+  flagValues,
+  nxRunArgs,
+} from '../../../../packages/tools/repo-checks/src/index.ts';
 
 export type WorkspaceFiles = Readonly<Record<string, string>>;
 

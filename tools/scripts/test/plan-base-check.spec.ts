@@ -19,7 +19,7 @@ import {
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
 import { GhRateLimitError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import { valueOf } from './support/api-map-results.ts';
-import { flagValue, nxRunArgs } from './support/nx-run-args.ts';
+import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const GUIDE = flagValue(nxRunArgs('packages/tools/plan-base-check'), '--guide');
 const GUIDE_ARGS: readonly string[] = ['--guide', GUIDE];

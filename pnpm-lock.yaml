@@ -271,6 +271,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:packages/lint
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:packages/tools/lint-config
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
@@ -613,6 +616,18 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
+  packages/tools/lint-config:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+
   packages/tools/lint-parity:
     dependencies:
       '@better-effect/kernel':
@@ -657,6 +672,25 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../io
+
+  packages/tools/repo-checks:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-exception-lists':
+        specifier: workspace:*
+        version: link:../exception-lists
+      '@better-effect/tools-lint-config':
+        specifier: workspace:*
+        version: link:../lint-config
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../ai-sdlc/tools/process-docs
 
   packages/tools/worker-report:
     dependencies:

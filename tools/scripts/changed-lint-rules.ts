@@ -1,25 +1,17 @@
 import { fail } from 'node:assert/strict';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { ESLint, Linter } from 'eslint';
+import { changedHints as lintHints, repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../config/lint/index.ts';
 import type { PublicExports } from './changed-lint-public.ts';
 
 export const OURS = '@better-effect';
 export const LOCAL = 'local';
 export const PUBLIC_EXPORTS_OPTION = 'publicExports';
-export const GATE_BLOCKS_ENTRY = path.resolve(import.meta.dirname, 'lint-config/blocks.ts');
-
-type ChangedHints = () => Readonly<Record<string, string>>;
-
-function isChangedHints(value: unknown): value is ChangedHints {
-  return typeof value === 'function';
-}
+export const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
 export async function changedHints(): Promise<Readonly<Record<string, string>>> {
-  const loaded: unknown = await import(pathToFileURL(GATE_BLOCKS_ENTRY).href);
-  const getHints: unknown = Reflect.get(Object(loaded), 'changedHints');
-  if (!isChangedHints(getHints)) fail(`${GATE_BLOCKS_ENTRY} exports no changedHints function`);
-  return getHints();
+  return Promise.resolve(lintHints());
 }
 
 type PluginRule = NonNullable<ESLint.Plugin['rules']>[string];
@@ -113,8 +105,7 @@ function isGateBlocks(value: unknown): value is GateBlocks {
 export async function changedBlocks(
   extraRows: readonly RepoRow[],
 ): Promise<readonly ChangedBlock[]> {
-  const loaded: unknown = await import(pathToFileURL(GATE_BLOCKS_ENTRY).href);
-  const gateBlocks: unknown = Reflect.get(Object(loaded), 'gateBlocks');
-  if (!isGateBlocks(gateBlocks)) fail(`${GATE_BLOCKS_ENTRY} exports no gateBlocks function`);
-  return gateBlocks('eslint', 'changed', extraRows);
+  const gateBlocks: unknown = repoLint(REPO_ROOT, LINT_CONFIG).gateBlocks;
+  if (!isGateBlocks(gateBlocks)) fail('the repository lint config gives no gateBlocks function');
+  return Promise.resolve(gateBlocks('eslint', 'changed', extraRows));
 }

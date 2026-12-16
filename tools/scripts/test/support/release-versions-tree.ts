@@ -23,7 +23,7 @@ import type {
   ReleaseTree,
   VersionRunner,
 } from '../../../../packages/tools/release-version/src/index.ts';
-import { nxRunArgs } from './nx-run-args.ts';
+import { nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;

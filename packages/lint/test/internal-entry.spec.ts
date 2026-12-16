@@ -21,8 +21,8 @@ const PLUGIN_PREFIX = '@better-effect';
 const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
 const GENERATOR_SCRIPT = 'gen:lint-config';
 const OLD_GENERATOR_SCRIPT = 'gen:repo-config';
-const BLOCKS_FILE = 'tools/scripts/lint-config/blocks.ts';
-const BLOCKS_SPECIFIER = './tools/scripts/lint-config/blocks.ts';
+const BLOCKS_FILE = 'packages/tools/lint-config/src/repo-lint.ts';
+const BLOCKS_SPECIFIER = './tools/config/lint/index.ts';
 const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',

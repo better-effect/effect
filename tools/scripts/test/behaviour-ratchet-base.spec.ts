@@ -30,7 +30,7 @@ import {
 import type { Output } from './support/behaviour-ratchet.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
-import { nxRunArgs } from './support/nx-run-args.ts';
+import { nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 

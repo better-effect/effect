@@ -6,10 +6,13 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { changedSet } from '../changed-lint-rules.ts';
-import { gateBlocks } from '../lint-config/blocks.ts';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../../config/lint/index.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';
+
+const { gateBlocks } = repoLint(path.resolve(import.meta.dirname, '../../..'), LINT_CONFIG);
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
 const CASE_TIMEOUT_MS = 120_000;

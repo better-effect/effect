@@ -1,0 +1,121 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { expandScope } from '../../../../lint/src/repo/scopes.ts';
+import { rootFiles, topLevelFolders, workspacePackages } from '@better-effect/tools-lint-config';
+import { PACKAGE_SRC } from '../../../../../tools/config/lint/scope-names.ts';
+import { DISCOVERY } from '../../../../../tools/config/lint/scopes.ts';
+import { REPO_ROOT, REPO_SCOPES, renderOxlintrc, repoRowOf as rowOf } from './repo-scopes.ts';
+
+const OXLINTRC = '.oxlintrc.json';
+const REPO_CHECKS = 'packages/tools/repo-checks';
+const PACKAGES = (): readonly string[] =>
+  workspacePackages(REPO_ROOT, DISCOVERY.workspaceFile, DISCOVERY.packagesFolder);
+const REGENERATE = 'pnpm run gen:lint-config';
+const STATIC_OXLINT_KEYS: readonly string[] = [
+  'plugins',
+  'jsPlugins',
+  'categories',
+  'env',
+  'ignorePatterns',
+  'extends',
+];
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const firstDifference = (generated: string, checkedIn: string): string => {
+  const left = generated.split('\n');
+  const right = checkedIn.split('\n');
+  const at = left.findIndex((line, index) => line !== right[index]);
+  return at === -1 ? '' : `${OXLINTRC} line ${String(at + 1)}: ${REGENERATE}`;
+};
+
+const checkedInText = (): string => readFileSync(path.join(REPO_ROOT, OXLINTRC), 'utf8');
+
+describe('[lint-config] the repository lint config joins the rows with the repository scopes', () => {
+  it('[RC-09] the generated oxlint config is the checked-in .oxlintrc.json', () => {
+    const generated = renderOxlintrc();
+    const checkedIn = checkedInText();
+    expect(generated === checkedIn, firstDifference(generated, checkedIn)).toBe(true);
+  });
+
+  it('[RC-10] the generated oxlint config is valid JSON and keeps the static parts of the checked-in file', () => {
+    const generated: unknown = JSON.parse(renderOxlintrc());
+    const checkedIn: unknown = JSON.parse(checkedInText());
+    expect(isRecord(generated) && isRecord(checkedIn)).toBe(true);
+    if (isRecord(generated) && isRecord(checkedIn)) {
+      for (const key of STATIC_OXLINT_KEYS) {
+        expect({ key, value: generated[key] }).toStrictEqual({ key, value: checkedIn[key] });
+      }
+    }
+  });
+
+  it('[LC-01] no-io-outside-op: package and tool package sources on, the kernel off', () => {
+    expect(expandScope(['src', 'tool-package-src'], REPO_SCOPES)).toStrictEqual([
+      'packages/*/src/**/*.ts',
+      'packages/tools/*/src/**/*.ts',
+      'packages/ai-sdlc/tools/*/src/**/*.ts',
+    ]);
+    expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
+  });
+
+  it('[LC-02] no-repo-paths covers the src of every workspace package under packages but repo-checks, published or private, and the top-level folders', () => {
+    const globs = expandScope(PACKAGE_SRC, REPO_SCOPES);
+    expect(globs).toContain('packages/lint/src/**/*.ts');
+    expect(globs).toContain('packages/cli/src/**/*.ts');
+    expect(globs).toContain('packages/kit/src/**/*.ts');
+    expect(globs).toContain('packages/tools/otel-report/src/**/*.ts');
+    expect(globs).toContain('packages/ai-sdlc/tools/process-docs/src/**/*.ts');
+    expect(globs.filter((glob) => !glob.startsWith('packages/'))).toStrictEqual([]);
+    expect(globs).toStrictEqual(
+      PACKAGES()
+        .filter((folder) => folder !== REPO_CHECKS)
+        .map((folder) => `${folder}/src/**/*.ts`),
+    );
+    expect(REPO_SCOPES['root-files']).toStrictEqual(
+      rootFiles(REPO_ROOT, DISCOVERY.rootLocationFiles),
+    );
+    expect(REPO_SCOPES['root-files']).toStrictEqual(
+      expect.arrayContaining(['AGENTS.md', 'CLAUDE.md', 'nx.json', 'pnpm-workspace.yaml']),
+    );
+    expect(REPO_SCOPES['top-level-folders']).toStrictEqual(
+      expect.arrayContaining(['ai-sdlc', 'docs', 'packages', 'tools']),
+    );
+  });
+
+  it('[LC-03] the top-level folders are the tracked folders and the workspace folders, sorted, with no dot-folder', () => {
+    const folders = topLevelFolders(REPO_ROOT, DISCOVERY.workspaceFile);
+    expect(folders).toStrictEqual([...folders].toSorted());
+    expect(folders).toContain('apps');
+    expect(
+      folders.filter((folder) => folder.startsWith('.') || folder === 'node_modules'),
+    ).toStrictEqual([]);
+  });
+
+  it('[LC-06] repo-checks is the one workspace package whose src may name repository paths', () => {
+    expect(PACKAGES()).toContain(REPO_CHECKS);
+    expect(DISCOVERY.layoutReaders).toStrictEqual([REPO_CHECKS]);
+    expect(expandScope(PACKAGE_SRC, REPO_SCOPES)).not.toContain(`${REPO_CHECKS}/src/**/*.ts`);
+  });
+
+  it('[LC-04] no-duplicate-error-name gets the source globs and the named-error modules', () => {
+    expect(REPO_SCOPES.src).toStrictEqual(['packages/*/src/**/*.ts']);
+    expect(REPO_SCOPES['named-error-modules']).toStrictEqual([
+      '@better-effect/kernel',
+      'packages/kernel/src/named-error',
+    ]);
+  });
+
+  it('[LC-05] each path of the naming-convention rename debt is an existing TypeScript file', () => {
+    const offs = (rowOf('naming-convention')?.internal ?? []).filter(
+      (setting) => setting.gate === 'root' && setting.level === 'off',
+    );
+    const files = expandScope(offs[0]?.files ?? [], REPO_SCOPES);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      expect(file.endsWith('.ts'), file).toBe(true);
+      expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true);
+    }
+  });
+});
