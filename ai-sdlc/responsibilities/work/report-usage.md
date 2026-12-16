@@ -10,7 +10,7 @@
 
 - Check that your trace note holds the tokens and the cost of the item.
 - Report once. A second finish of the same run reports nothing more.
-- End the run. Take no second item: one run works one item, whatever its outcome.
+- Take no second item: one run works one item, whatever its outcome.
 
 </do>
 

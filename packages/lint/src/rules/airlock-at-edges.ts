@@ -14,12 +14,7 @@ import { messagesOf } from '../catalogue.ts';
 
 export const AIRLOCK_SOURCES: readonly string[] = BORDER_EXPORT_SOURCES;
 
-export const DEFAULT_AIRLOCK_MODULES: readonly string[] = Object.freeze([
-  'packages/core/src/airlock',
-  'packages/kernel/src/airlock',
-  'packages/kernel/src/airlock-sync',
-  'packages/core/src/index',
-]);
+export const DEFAULT_AIRLOCK_MODULES: readonly string[] = Object.freeze([]);
 
 export const DEFAULT_AIRLOCK_DIRS: readonly string[] = Object.freeze([]);
 

@@ -1,5 +1,5 @@
 export { LintParityError } from './errors.ts';
-export { ALLOW_LIST_FILE, FIXTURE_ROOT, HOSTS } from './model.ts';
+export { ALLOW_LIST_FILE, HOSTS } from './model.ts';
 export type {
   AllowList,
   FileTree,
@@ -7,6 +7,7 @@ export type {
   HostName,
   ParityDifference,
   ParityFinding,
+  ParityPlaces,
   ParityReport,
   RunMode,
 } from './model.ts';

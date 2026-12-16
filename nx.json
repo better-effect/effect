@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
-  "neverConnectToCloud": true,
   "analytics": false,
   "tui": {
     "enabled": false
@@ -25,7 +24,12 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/config/lint/**/*",
+      "{workspaceRoot}/packages/tools/lint-config/src/**/*",
+      "{workspaceRoot}/packages/tools/io/src/**/*",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/packages/*/package.json"
     ]
   },
   "plugins": [
@@ -62,7 +66,7 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "inputs": ["default", "lintConfig", "^production"]
     },
     "size": {

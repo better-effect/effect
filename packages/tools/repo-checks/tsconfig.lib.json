@@ -1,0 +1,33 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../cli/tsconfig.lib.json"
+    },
+    {
+      "path": "../../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
+    },
+    {
+      "path": "../lint-config/tsconfig.lib.json"
+    },
+    {
+      "path": "../exception-lists/tsconfig.lib.json"
+    },
+    {
+      "path": "../../lint/tsconfig.lib.json"
+    }
+  ]
+}

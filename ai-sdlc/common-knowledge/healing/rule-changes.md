@@ -41,7 +41,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 
 ## Evidence that a fresh checkout reproduces
 
-- Each incident that a rule prevents has one fixture: `packages/tools/process-docs/test/fixtures/incidents/<issue number>.json`.
+- Each incident that a rule prevents has one fixture: `packages/ai-sdlc/tools/test/fixtures/incidents/<issue number>.json`.
 - A fixture holds these fields, each with a value:
   - `incident`: the issue number.
   - `class`: `infrastructure` or `instruction`.

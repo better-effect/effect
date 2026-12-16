@@ -7,7 +7,7 @@
     "types": ["node"],
     "isolatedDeclarations": false
   },
-  "include": ["scripts/**/*.ts", "lint-local/**/*.ts"],
+  "include": ["config/**/*.ts", "scripts/**/*.ts", "lint-local/**/*.ts"],
   "exclude": ["scripts/test/**", "out-tsc/**"],
   "references": [
     {
@@ -23,7 +23,7 @@
       "path": "../packages/tools/worker-report/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/process-docs/tsconfig.lib.json"
+      "path": "../packages/ai-sdlc/tools/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/otel-report/tsconfig.lib.json"
@@ -38,7 +38,7 @@
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/pick/tsconfig.lib.json"
+      "path": "../packages/ai-sdlc/tools/pick/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
@@ -50,7 +50,7 @@
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
     },
     {
-      "path": "../packages/lint/tsconfig.lib.json"
+      "path": "../packages/tools/repo-checks/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
@@ -63,6 +63,12 @@
     },
     {
       "path": "../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/lint-config/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/lint/tsconfig.lib.json"
     }
   ]
 }

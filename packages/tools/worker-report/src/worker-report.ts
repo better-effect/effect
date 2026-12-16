@@ -99,19 +99,24 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   };
 }
 
-function selfCheck(environment: Environment): Outcome {
-  const root = topLevel(environment.cwd);
-  if (root.kind !== 'ok')
-    return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
-  const read = inspectWorktree({ path: root.value, branch: undefined });
-  if (read.kind !== 'ok') {
-    return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
-  }
-  const worktree = read.value;
-  const clean =
-    worktree.changed.length === 0 && worktree.unpushed === 0 && worktree.broken === undefined;
-  return { code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) };
-}
+const selfCheck = (environment: Environment): Op<Outcome> =>
+  op('selfCheck')(async () => {
+    const root = topLevel(environment.cwd);
+    if (root.kind !== 'ok') {
+      return Promise.resolve({ code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` });
+    }
+    const read = inspectWorktree({ path: root.value, branch: undefined });
+    if (read.kind !== 'ok') {
+      return Promise.resolve({
+        code: EXIT_FAILURE,
+        text: `${LINE_PREFIX} the worktree cannot be read`,
+      });
+    }
+    const worktree = read.value;
+    const clean =
+      worktree.changed.length === 0 && worktree.unpushed === 0 && worktree.broken === undefined;
+    return Promise.resolve({ code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) });
+  });
 
 interface GitFacts {
   readonly worktrees: readonly Worktree[] | undefined;
@@ -119,39 +124,42 @@ interface GitFacts {
   readonly mainClone: Worktree | undefined;
 }
 
-function inspected(
+const inspected = (
   clone: string,
   branches: ReadonlySet<string> | undefined,
   wanted: ReadonlySet<number>,
-): readonly Worktree[] | undefined {
-  const listed = listWorktrees(clone);
-  if (listed.kind !== 'ok') return undefined;
-  return listed.value
-    .filter((worktree) => {
+): Op<readonly Worktree[] | undefined> =>
+  op('inspected')(async () => {
+    const listed = listWorktrees(clone);
+    if (listed.kind !== 'ok') return Promise.resolve(undefined);
+    const chosen = listed.value.filter((worktree) => {
       const issue = nameOfWorktree(worktree.path)?.issue;
       if (issue === undefined) return false;
       return branches === undefined || wanted.has(issue) || branches.has(`issue-${String(issue)}`);
-    })
-    .flatMap((worktree) => {
-      const read = inspectWorktree(worktree);
-      return read.kind === 'ok' ? [read.value] : [];
     });
-}
+    const found: Worktree[] = [];
+    for (const worktree of chosen) {
+      const read = inspectWorktree(worktree);
+      if (read.kind === 'ok') found.push(read.value);
+    }
+    return Promise.resolve(found);
+  });
 
-function gitFacts(cwd: string, wanted: ReadonlySet<number>): GitFacts {
-  const clone = mainClone(cwd);
-  if (clone.kind !== 'ok') {
-    return { worktrees: undefined, remoteBranches: undefined, mainClone: undefined };
-  }
-  const own = inspectMainClone(clone.value);
-  const branches = remoteBranches(clone.value);
-  const known = branches.kind === 'ok' ? branches.value : undefined;
-  return {
-    worktrees: inspected(clone.value, known, wanted),
-    remoteBranches: known,
-    mainClone: own.kind === 'ok' ? own.value : undefined,
-  };
-}
+const gitFacts = (cwd: string, wanted: ReadonlySet<number>): Op<GitFacts> =>
+  op('gitFacts')(async (ctx) => {
+    const clone = mainClone(cwd);
+    if (clone.kind !== 'ok') {
+      return { worktrees: undefined, remoteBranches: undefined, mainClone: undefined };
+    }
+    const own = inspectMainClone(clone.value);
+    const branches = remoteBranches(clone.value);
+    const known = branches.kind === 'ok' ? branches.value : undefined;
+    return {
+      worktrees: await ctx.use(inspected(clone.value, known, wanted)),
+      remoteBranches: known,
+      mainClone: own.kind === 'ok' ? own.value : undefined,
+    };
+  });
 
 export interface TrackerFacts {
   readonly claims: readonly Claim[] | undefined;
@@ -172,21 +180,23 @@ export function readTracker(options: Options, read: GhRead = ghCall): Op<Tracker
   });
 }
 
-function directoriesOf(
+const directoriesOf = (
   sessions: readonly SessionTelemetry[],
   now: number,
-): ReadonlyMap<string, string> {
-  const directories = new Map<string, string>();
-  const seen = new Set<string>();
-  for (const session of sessions) {
-    const slot = session.slot ?? session.key.sessionID;
-    if (seen.has(slot)) continue;
-    seen.add(slot);
-    const directory = sessionDirectory(homedir(), session.key.harness, session.key.sessionID, now);
-    if (directory !== undefined) directories.set(session.key.sessionID, directory);
-  }
-  return directories;
-}
+): Op<ReadonlyMap<string, string>> =>
+  op('directoriesOf')(async () => {
+    const directories = new Map<string, string>();
+    const seen = new Set<string>();
+    for (const session of sessions) {
+      const slot = session.slot ?? session.key.sessionID;
+      if (seen.has(slot)) continue;
+      seen.add(slot);
+      const { harness, sessionID } = session.key;
+      const directory = sessionDirectory(homedir(), harness, sessionID, now);
+      if (directory !== undefined) directories.set(sessionID, directory);
+    }
+    return Promise.resolve(directories);
+  });
 
 interface RunSource {
   readonly runs: readonly SlotRuns[] | undefined;
@@ -199,58 +209,66 @@ export function noData(reason: string): string {
   return line === '' ? 'no-data' : `no-data (${line})`;
 }
 
-function runsOf(options: Options, environment: Environment): RunSource {
-  const file =
-    environment.env[T3_DATA_VARIABLE] ?? join(homedir(), '.t3', 'userdata', 'statev2.sqlite');
-  const read =
-    options.runs === undefined ? runsOfDatabase(file, environment.now) : runsOfFile(options.runs);
-  if (read.kind === 'ok') {
-    return { ...read.value, source: options.runs === undefined ? 't3-data' : 'file' };
-  }
-  const reason = read.kind === 'failure' ? read.error.message : '';
-  return { runs: undefined, links: undefined, source: noData(reason) };
-}
+const runsOf = (options: Options, environment: Environment): Op<RunSource> =>
+  op('runsOf')(async () => {
+    const file =
+      environment.env[T3_DATA_VARIABLE] ?? join(homedir(), '.t3', 'userdata', 'statev2.sqlite');
+    const read =
+      options.runs === undefined ? runsOfDatabase(file, environment.now) : runsOfFile(options.runs);
+    if (read.kind === 'ok') {
+      return Promise.resolve({
+        ...read.value,
+        source: options.runs === undefined ? 't3-data' : 'file',
+      });
+    }
+    const reason = read.kind === 'failure' ? read.error.message : '';
+    return Promise.resolve({ runs: undefined, links: undefined, source: noData(reason) });
+  });
 
-function sessionsOf(
+const sessionsOf = (
   options: Options,
   environment: Environment,
-): readonly SessionTelemetry[] | undefined {
-  const telemetry = report(
-    {
-      directory: options.directory ?? defaultDirectory(environment.env),
-      window: options.window,
-      limits: DEFAULT_LIMITS,
-      slot: undefined,
-      session: undefined,
-      all: true,
-      json: false,
-    },
-    environment.now,
-  );
-  return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
-}
+): Op<readonly SessionTelemetry[] | undefined> =>
+  op('sessionsOf')(async (ctx) => {
+    const telemetry = await ctx.use(
+      report(
+        {
+          directory: options.directory ?? defaultDirectory(environment.env),
+          window: options.window,
+          limits: DEFAULT_LIMITS,
+          slot: undefined,
+          session: undefined,
+          all: true,
+          json: false,
+        },
+        environment.now,
+      ),
+    );
+    return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
+  });
 
-export function gatherFacts(options: Options, environment: Environment): Facts {
-  const sessions = sessionsOf(options, environment);
-  const processes = harnessProcesses();
-  const tracker = environment.tracker ?? emptyTracker();
-  const wanted = new Set([
-    ...(tracker.claims ?? []).map((claim) => claim.issue),
-    ...tracker.pulls.keys(),
-  ]);
-  const runs = runsOf(options, environment);
-  return {
-    now: environment.now,
-    sessions,
-    directories: directoriesOf(sessions ?? [], environment.now),
-    processes: processes.kind === 'ok' ? processes.value : undefined,
-    ...gitFacts(environment.cwd, wanted),
-    ...tracker,
-    runs: runs.runs,
-    runsSource: runs.source,
-    links: runs.links,
-  };
-}
+export const gatherFacts = (options: Options, environment: Environment): Op<Facts> =>
+  op('gatherFacts')(async (ctx) => {
+    const sessions = await ctx.use(sessionsOf(options, environment));
+    const processes = harnessProcesses();
+    const tracker = environment.tracker ?? emptyTracker();
+    const wanted = new Set([
+      ...(tracker.claims ?? []).map((claim) => claim.issue),
+      ...tracker.pulls.keys(),
+    ]);
+    const runs = await ctx.use(runsOf(options, environment));
+    return {
+      now: environment.now,
+      sessions,
+      directories: await ctx.use(directoriesOf(sessions ?? [], environment.now)),
+      processes: processes.kind === 'ok' ? processes.value : undefined,
+      ...(await ctx.use(gitFacts(environment.cwd, wanted))),
+      ...tracker,
+      runs: runs.runs,
+      runsSource: runs.source,
+      links: runs.links,
+    };
+  });
 
 function sourcesLine(facts: Facts): string {
   const state = (value: unknown): string => (value === undefined ? 'no-data' : 'ok');
@@ -293,23 +311,26 @@ export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Op
   ].join('\n');
 }
 
-export function run(args: readonly string[], environment: Environment): Outcome {
-  const options = parseOptions(args);
-  if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
-  if (options.self) return selfCheck(environment);
-  const facts = gatherFacts(options, environment);
-  const unread = [facts.sessions, facts.processes, facts.worktrees, facts.claims].every(
-    (source) => source === undefined,
-  );
-  if (unread) return { code: EXIT_FAILURE, text: `${LINE_PREFIX} no source can be read` };
-  return { code: EXIT_PASS, text: textOfRows(diagnose(facts), facts, options) };
-}
+export const run = (args: readonly string[], environment: Environment): Op<Outcome> =>
+  op('run')(async (ctx) => {
+    const options = parseOptions(args);
+    if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
+    if (options.self) return ctx.use(selfCheck(environment));
+    const facts = await ctx.use(gatherFacts(options, environment));
+    const unread = [facts.sessions, facts.processes, facts.worktrees, facts.claims].every(
+      (source) => source === undefined,
+    );
+    if (unread) return { code: EXIT_FAILURE, text: `${LINE_PREFIX} no source can be read` };
+    return { code: EXIT_PASS, text: textOfRows(diagnose(facts), facts, options) };
+  });
 
 export function workerReport(args: readonly string[], environment: Environment): Op<Outcome> {
   return op('worker-report')(async (ctx) => {
     const options = parseOptions(args);
-    if (options === undefined || options.self || !options.tracker) return run(args, environment);
+    if (options === undefined || options.self || !options.tracker) {
+      return ctx.use(run(args, environment));
+    }
     const tracker = await ctx.use(readTracker(options, environment.read));
-    return run(args, { ...environment, tracker });
+    return ctx.use(run(args, { ...environment, tracker }));
   });
 }

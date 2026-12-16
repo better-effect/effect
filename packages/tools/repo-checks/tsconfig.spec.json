@@ -1,0 +1,31 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../../..",
+    "outDir": "out-tsc/spec",
+    "tsBuildInfoFile": "out-tsc/spec/tsconfig.spec.tsbuildinfo",
+    "types": ["node"],
+    "isolatedDeclarations": false,
+    "rewriteRelativeImportExtensions": false
+  },
+  "include": [
+    "test/**/*.ts",
+    "rstest.config.ts",
+    "../../../tools/config/**/*.ts",
+    "../../lint/test/support/effective-rules.ts",
+    "../../lint/test/support/catalogue-constants.ts",
+    "../../cli/test/support/lockfile-samples.ts",
+    "../../cli/test/support/project.ts",
+    "../../cli/test/support/dist-scan-demo.ts",
+    "../../cli/test/support/templates-fs-shared.ts",
+    "../../lint/test/support/catalogue-fix-format.ts",
+    "../../lint/test/support/platform-names-config.ts",
+    "../../lint/test/harness.ts",
+    "../../lint/test/support/mapping-fixtures.ts",
+    "../../lint/test/support/programs.ts",
+    "../../../tools/scripts/test/support/isolated-git.ts",
+    "../../../tools/scripts/test/support/matchers.ts",
+    "../../../tools/scripts/test/support/pr-frozen.ts"
+  ],
+  "references": [{ "path": "./tsconfig.lib.json" }]
+}

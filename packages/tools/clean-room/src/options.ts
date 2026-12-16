@@ -2,21 +2,14 @@ import { pathExists, readJsonFile } from '@better-effect/tools-io';
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
-export const DEFAULT_UPSTREAM = 'ai-plans/upstream/effect-src';
-
-export const DEFAULT_ALLOW_FILE = 'tools/scripts/clean-room-allow.json';
-
-export function repoRoot(): string {
-  return path.resolve(import.meta.dirname, '..', '..', '..', '..');
-}
-
-const SIZE_CONFIG = '.jscpd.json';
 const VALUE_OPTIONS: readonly string[] = Object.freeze([
   '--upstream',
   '--root',
   '--allow',
+  '--size',
   '--skip',
 ]);
+const REQUIRED_OPTIONS: readonly string[] = Object.freeze(['--upstream', '--allow', '--size']);
 const ISSUE_PATTERN = Object.freeze(/#[1-9][0-9]*/);
 
 export interface Options {
@@ -24,6 +17,7 @@ export interface Options {
   readonly skips: readonly string[];
   readonly upstream: string;
   readonly allow: string;
+  readonly size: string;
 }
 
 export interface AllowEntry {
@@ -36,10 +30,27 @@ export interface Size {
   readonly minLines: number;
 }
 
+function optionsOf(
+  paths: readonly string[],
+  skips: readonly string[],
+  settings: ReadonlyMap<string, string>,
+): Options | string {
+  const missing = REQUIRED_OPTIONS.find((option) => !settings.has(option));
+  if (missing !== undefined) return `missing option: ${missing}`;
+  if (paths.length === 0) return 'missing roots: name each folder to scan';
+  return {
+    paths,
+    skips,
+    upstream: settings.get('--upstream') ?? '',
+    allow: settings.get('--allow') ?? '',
+    size: settings.get('--size') ?? '',
+  };
+}
+
 export function parseArgs(args: readonly string[]): Options | string {
   const paths: string[] = [];
   const skips: string[] = [];
-  const settings = { upstream: DEFAULT_UPSTREAM, allow: DEFAULT_ALLOW_FILE };
+  const settings = new Map<string, string>();
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? '';
     if (!VALUE_OPTIONS.includes(arg)) {
@@ -50,12 +61,11 @@ export function parseArgs(args: readonly string[]): Options | string {
     const value = args[index + 1];
     if (value === undefined) return `missing value for ${arg}`;
     index++;
-    if (arg === '--upstream') settings.upstream = value;
-    else if (arg === '--allow') settings.allow = value;
-    else if (arg === '--skip') skips.push(value);
-    else paths.push(value);
+    if (arg === '--skip') skips.push(value);
+    else if (arg === '--root') paths.push(value);
+    else settings.set(arg, value);
   }
-  return { paths, skips, upstream: settings.upstream, allow: settings.allow };
+  return optionsOf(paths, skips, settings);
 }
 
 function parseAllowEntry(entry: unknown): AllowEntry | undefined {
@@ -86,13 +96,14 @@ export function loadAllowed(file: string): readonly AllowEntry[] | string {
   return allowed;
 }
 
-export function loadSize(): Size | string {
-  const data = readJsonFile(path.join(repoRoot(), SIZE_CONFIG));
-  if (data.kind !== 'ok') return `${SIZE_CONFIG}: ${outcomeMessage(data)}`;
-  if (!isRecord(data.value)) return `${SIZE_CONFIG}: expected an object`;
+export function loadSize(file: string, cwd: string): Size | string {
+  const name = path.basename(file);
+  const data = readJsonFile(path.resolve(cwd, file));
+  if (data.kind !== 'ok') return `${name}: ${outcomeMessage(data)}`;
+  if (!isRecord(data.value)) return `${name}: expected an object`;
   const { minTokens, minLines } = data.value;
   if (typeof minTokens !== 'number' || typeof minLines !== 'number') {
-    return `${SIZE_CONFIG}: needs numbers minTokens and minLines`;
+    return `${name}: needs numbers minTokens and minLines`;
   }
   return { minTokens, minLines };
 }

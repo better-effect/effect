@@ -30,8 +30,6 @@ export const TYPE_CHECKED_TIERS: readonly string[] = [
 
 export const HOSTS: readonly string[] = ['eslint', 'oxlint'];
 
-export const GATES: readonly string[] = ['root', 'changed'];
-
 export const IMPERATIVE_VERBS: readonly string[] = [
   'add',
   'avoid',

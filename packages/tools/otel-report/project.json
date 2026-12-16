@@ -11,8 +11,15 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/otel-report/src/main.ts",
+        "command": "node packages/tools/otel-report/src/main.ts --process-folder ai-sdlc --process-entry AGENTS.md",
         "cwd": "{workspaceRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
       }
     },
     "lint": {

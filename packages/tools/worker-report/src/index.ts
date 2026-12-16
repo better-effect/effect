@@ -4,10 +4,13 @@ export { parseProcessList } from './airlocks/processes.ts';
 export {
   linksOf,
   linksQuery,
+  MIGRATION_QUERY,
   runFactsOf,
   slotRunsOf,
   slotRunsOfRows,
+  storeVersionOf,
   timeOf,
+  withStoreVersion,
 } from './airlocks/runs.ts';
 export type { RunFacts } from './airlocks/runs.ts';
 export { directoryIn } from './airlocks/session-files.ts';
@@ -61,3 +64,4 @@ export {
   workerReport,
 } from './worker-report.ts';
 export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';
+export { workerServerRow } from './server-row.ts';

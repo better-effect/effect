@@ -107,7 +107,6 @@ export interface ModuleFate {
     | 'not-needed'
     | 'out-of-scope'
     | 'new-in-be'
-    | 'adapter'
     | 'tooling'
     | 'open';
   readonly target: string;
@@ -127,11 +126,9 @@ export interface GeneratedName {
   readonly typeOnly: boolean;
 }
 
-export const GUIDE_PATH = 'docs/migration/effect-to-better-effect.md';
-
-export const GUIDE_REPO_URL = 'https://github.com/better-effect/effect/blob/main/';
-
-export const GUIDE_URL_BASE = `${GUIDE_REPO_URL}${GUIDE_PATH}`;
+export const GUIDE_URL_BASE =
+  // oxlint-disable-next-line @better-effect/no-repo-paths -- the docs site does not publish this page yet, so the public link points at the file on GitHub
+  'https://github.com/better-effect/effect/blob/main/docs/migration/effect-to-better-effect.md';
 
 export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   ...Object.freeze(
@@ -270,7 +267,7 @@ const importSiteEntries: readonly MappingEntry[] = Object.freeze([
       fix: 'auto',
       rule: 'migrate-imports',
       anchor: 'not-yet-covered',
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
   ),
   Object.freeze(
@@ -280,7 +277,7 @@ const importSiteEntries: readonly MappingEntry[] = Object.freeze([
       fix: 'auto',
       rule: 'migrate-imports',
       anchor: 'not-yet-covered',
-      source: 'docs/architecture/plans/migration-automatic.md',
+      source: 'migration-automatic',
     }),
   ),
 ]);

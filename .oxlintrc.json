@@ -65,7 +65,7 @@
     "@better-effect/no-floating-spawn": "error",
     "@better-effect/no-detached-work": "error",
     "@better-effect/check-signal-in-loops": "warn",
-    "@better-effect/no-generic-error": "error",
+    "@better-effect/no-generic-error": ["error", { "kernelDirs": ["packages/kernel"] }],
     "@better-effect/no-comments": "off",
     "@better-effect/no-wildcard-module-syntax": "error",
     "@better-effect/see-link-resolves": "error",
@@ -94,11 +94,22 @@
       "error",
       {
         "allowDirs": ["packages/kernel"],
-        "airlockDirs": ["tools/scripts/airlocks"]
+        "airlockDirs": ["tools/scripts/airlocks"],
+        "airlockModules": [
+          "packages/core/src/airlock",
+          "packages/kernel/src/airlock",
+          "packages/kernel/src/airlock-sync",
+          "packages/core/src/index"
+        ]
       }
     ],
     "@better-effect/race-semantics": "warn",
-    "@better-effect/unwrap-at-edges": "error",
+    "@better-effect/unwrap-at-edges": [
+      "error",
+      {
+        "unwrapModules": ["packages/core/src/result", "packages/core/src/index"]
+      }
+    ],
     "@better-effect/no-renamed-api": "error",
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
@@ -143,7 +154,11 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "packages/tools/*/src/**/*.ts"],
+      "files": [
+        "packages/*/src/**/*.ts",
+        "packages/tools/*/src/**/*.ts",
+        "packages/ai-sdlc/tools/*/src/**/*.ts"
+      ],
       "rules": {
         "@better-effect/core-mcwa-only": "error",
         "@better-effect/no-top-level-await": "error",
@@ -153,7 +168,12 @@
       }
     },
     {
-      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**"],
+      "files": [
+        "packages/cli/**",
+        "packages/lint/**",
+        "packages/tools/**",
+        "packages/ai-sdlc/tools/**"
+      ],
       "rules": {
         "@better-effect/core-mcwa-only": "off",
         "@better-effect/no-runtime-sniffing": "off"
@@ -162,27 +182,55 @@
     {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
-        "@better-effect/no-nonexhaustive-switch": "off",
-        "@better-effect/no-instanceof-failure": "off",
         "@better-effect/no-name-class-mismatch": "off",
-        "@better-effect/no-ignored-outcome": "off",
-        "@better-effect/no-promise-all-in-op": "off",
-        "@better-effect/no-shared-op-state": "off",
-        "@better-effect/name-your-ops": "off",
-        "@better-effect/no-effect-data-shape": "off",
-        "@better-effect/no-underscore-tag": "off"
-      }
-    },
-    {
-      "files": ["packages/cli/src/**", "tools/scripts/**"],
-      "rules": {
-        "@better-effect/no-name-class-mismatch": "off"
+        "@better-effect/no-effect-data-shape": "off"
       }
     },
     {
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/ai-sdlc/tools/pick/src/**/*.ts",
+        "packages/ai-sdlc/tools/process-docs/src/**/*.ts",
+        "packages/cache/src/**/*.ts",
+        "packages/cli/src/**/*.ts",
+        "packages/core/src/**/*.ts",
+        "packages/kernel/src/**/*.ts",
+        "packages/kit/src/**/*.ts",
+        "packages/lint/src/**/*.ts",
+        "packages/schedule/src/**/*.ts",
+        "packages/schema/src/**/*.ts",
+        "packages/sync/src/**/*.ts",
+        "packages/test/src/**/*.ts",
+        "packages/tools/banned-words/src/**/*.ts",
+        "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/check-boundaries/src/**/*.ts",
+        "packages/tools/clean-room/src/**/*.ts",
+        "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/exception-lists/src/**/*.ts",
+        "packages/tools/global-changes/src/**/*.ts",
+        "packages/tools/io/src/**/*.ts",
+        "packages/tools/lint-config/src/**/*.ts",
+        "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/otel-report/src/**/*.ts",
+        "packages/tools/package-check/src/**/*.ts",
+        "packages/tools/plan-base-check/src/**/*.ts",
+        "packages/tools/release-version/src/**/*.ts",
+        "packages/tools/worker-report/src/**/*.ts",
+        "packages/wire/src/**/*.ts"
+      ],
+      "rules": {
+        "@better-effect/no-repo-paths": [
+          "error",
+          {
+            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools"],
+            "files": ["AGENTS.md", "CLAUDE.md", "nx.json", "pnpm-workspace.yaml"]
+          }
+        ]
       }
     },
     {
@@ -198,7 +246,7 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts"],
+      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "packages/ai-sdlc/tools/**/*.ts"],
       "rules": {
         "local/no-file-wide-disable": "error"
       }

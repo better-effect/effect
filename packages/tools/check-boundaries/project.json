@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/check-boundaries/src/main.ts",
+        "command": "node packages/tools/check-boundaries/src/main.ts --rules tools/scripts/boundaries.json",
         "cwd": "{workspaceRoot}"
       }
     },

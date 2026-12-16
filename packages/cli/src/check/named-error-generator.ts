@@ -187,6 +187,10 @@ function failDeclarationsOf(
   return declarations;
 }
 
+function declaresFail(failDeclarations: ReadonlySet<Node>, declaration: Node): boolean {
+  return failDeclarations.has(declaration) || failDeclarations.has(declaration.parent);
+}
+
 function siteOf(
   checker: TypeChecker,
   failDeclarations: ReadonlySet<Node>,
@@ -201,7 +205,7 @@ function siteOf(
   if (name === NAMED_ERROR) return undefined;
   const declaration: Declaration | Node | undefined =
     checker.getResolvedSignature(node)?.declaration;
-  if (declaration === undefined || !failDeclarations.has(declaration)) return undefined;
+  if (declaration === undefined || !declaresFail(failDeclarations, declaration)) return undefined;
   if (checker.resolveName(name, first.expression, ANY_MEANING, false) !== undefined) {
     return undefined;
   }

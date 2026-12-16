@@ -277,6 +277,13 @@ const invalid: InvalidCase[] = [
     'packages/tools/pick/src/deep/tracker.ts',
   ),
   reported(
+    'IOO-05',
+    'the rule holds no folder list: a file in any folder that the config gives it is judged',
+    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
+    [{ needle: 'attempt(', fn: 'download', call: 'attempt' }],
+    'src/download.ts',
+  ),
+  reported(
     'IOO-09',
     'the name of a function that is a constant, a method and a default export that has no name',
     lines(
@@ -355,6 +362,19 @@ const invalid: InvalidCase[] = [
     ),
     [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
     'packages/tools/pick/src/tracker.ts',
+  ),
+  reported(
+    'IOO-13',
+    'the rule reads the sources of a nested tool package too',
+    lines(
+      "import { ghCall } from './airlocks/gh.ts';",
+      'declare function wrap<T>(value: T): T;',
+      'export function ghCallWithRetry(args: string) {',
+      '  return wrap(ghCall(args));',
+      '}',
+    ),
+    [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
+    'libs/process/tools/pick/src/tracker.ts',
   ),
 ];
 
@@ -483,24 +503,6 @@ const valid: ValidCase[] = [
   ),
   silent(
     'IOO-05',
-    'a call in a file of a package source folder that is outside the scope paths is not judged',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'packages/cli/scripts/download.ts',
-  ),
-  silent(
-    'IOO-05',
-    'a file in the tools folder is outside the scope paths',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'tools/scripts/download.ts',
-  ),
-  silent(
-    'IOO-05',
-    'an app source folder is outside the scope paths',
-    lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
-    'apps/website/src/download.ts',
-  ),
-  silent(
-    'IOO-05',
     'a spec file inside a source folder is skipped',
     lines(EDGE_ATTEMPT, 'export function download() {', '  return attempt();', '}'),
     'packages/cli/src/download.spec.ts',
@@ -534,19 +536,6 @@ const valid: ValidCase[] = [
       '}',
     ),
     'packages/tools/pick/src/airlocks/gh.ts',
-  ),
-  silent(
-    'IOO-05',
-    'the kernel is the raw layer and is skipped',
-    lines(
-      "import { airlock } from './airlock.ts';",
-      EDGE_ATTEMPT,
-      'export function build() {',
-      '  attempt();',
-      "  return airlock({ classify: () => 'defect' });",
-      '}',
-    ),
-    'packages/kernel/src/build.ts',
   ),
   silent(
     'IOO-09',
@@ -727,7 +716,7 @@ describe('[no-io-outside-op] message and row', () => {
     expect(texts).toStrictEqual([]);
   });
 
-  it('[IOO-10] the row is repo-only, on at the changed gate and off at the root with the conversion issue', () => {
+  it('[IOO-10] the row is repo-only: no preset, the oxlint host and no compiler flag', () => {
     const row = rowOf(ID);
     expect(row).toMatchObject({
       id: ID,
@@ -742,11 +731,5 @@ describe('[no-io-outside-op] message and row', () => {
       docRow: 'D1 DL-484 and #3123',
     });
     expect(row?.requires).toBeUndefined();
-    expect(row?.internal).toHaveLength(2);
-    expect(row?.internal).toContainEqual({ gate: 'changed', level: 'error' });
-    const rootOff = row?.internal.find((setting) => setting.gate === 'root');
-    expect(rootOff?.level).toBe('off');
-    expect(rootOff?.files).toBeUndefined();
-    expect(rootOff?.reason ?? '').toContain('#3130');
   });
 });
