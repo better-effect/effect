@@ -30,7 +30,7 @@ interface RawSpan {
   readonly span: UnknownRecord;
 }
 
-function serviceOf(resourceSpans: UnknownRecord): string {
+export function serviceOf(resourceSpans: UnknownRecord): string {
   const resource = resourceSpans['resource'];
   const name = attributesOf(isRecord(resource) ? resource['attributes'] : undefined)[
     'service.name'

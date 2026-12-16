@@ -2,6 +2,8 @@ import { causeOf, op, panic, settle, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ghCall } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
+import { isRecord } from '@better-effect/kernel/guards';
+import type { ClaimMarker } from '../cost-model.ts';
 import { WorkerReportError } from '../errors.ts';
 import type { Claim } from '../model.ts';
 
@@ -111,5 +113,54 @@ export function pullsByIssue(
       if (issue !== undefined) pulls.set(Number(issue), Number(number));
     }
     return pulls;
+  });
+}
+
+export const MARKER_QUERY =
+  '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | {issue: (.issue_url | split("/") | last | tonumber), created: .created_at, updated: .updated_at, body: (.body | split("\\n")[0])} | @json';
+
+function markerOf(line: string): readonly ClaimMarker[] {
+  const parsed = settleSync((): unknown => JSON.parse(line));
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
+  const { issue, created, updated, body } = parsed.value;
+  if (typeof issue !== 'number' || typeof body !== 'string') return [];
+  const createdAt = typeof created === 'string' ? Date.parse(created) : Number.NaN;
+  const updatedAt = typeof updated === 'string' ? Date.parse(updated) : Number.NaN;
+  if (Number.isNaN(createdAt)) return [];
+  return [
+    { issue, createdAt, updatedAt: Number.isNaN(updatedAt) ? createdAt : updatedAt, line: body },
+  ];
+}
+
+export function markersOf(text: string): readonly ClaimMarker[] {
+  return lines(text).flatMap((line) => markerOf(line));
+}
+
+export function claimMarkers(
+  repository: string,
+  since: number,
+  read: GhRead = ghCall,
+): Op<readonly ClaimMarker[], WorkerReportError> {
+  return op<{ errors: WorkerReportError }>('claim-markers')(async (ctx) => {
+    const path = `repos/${repository}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`;
+    const text = await ctx.use(answerOf(read, ['api', '--paginate', path, '--jq', MARKER_QUERY]));
+    if (text === undefined) {
+      return ctx.fail(new WorkerReportError({ message: 'the claim markers cannot be read' }));
+    }
+    return markersOf(text);
+  });
+}
+
+export function pullOfIssue(
+  repository: string,
+  issue: number,
+  read: GhRead = ghCall,
+): Op<number | undefined> {
+  return op('pull-of-issue')(async (ctx) => {
+    const owner = repository.split('/')[0] ?? '';
+    const path = `repos/${repository}/pulls?state=all&head=${owner}:issue-${String(issue)}&per_page=100`;
+    const text = await ctx.use(answerOf(read, ['api', '--paginate', path, '--jq', '.[].number']));
+    const first = Number(lines(text ?? '')[0]);
+    return Number.isInteger(first) && first > 0 ? first : undefined;
   });
 }

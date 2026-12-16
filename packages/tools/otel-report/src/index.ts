@@ -38,6 +38,7 @@ export type { Options, Report } from './otel-report.ts';
 export { processFilesIn, readsOf } from './reads.ts';
 export {
   ageText,
+  columnsText,
   detailOf,
   isShown,
   limitNameOf,

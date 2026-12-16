@@ -10,7 +10,7 @@ export function workerServerRow(
 ): Op<string | undefined> {
   return op('worker-server-row')(async (ctx) => {
     const options = parseOptions(args);
-    if (options === undefined || options.self || options.json) return undefined;
+    if (options === undefined || options.self || options.json || options.cost) return undefined;
     if (options.slot !== undefined || options.issue !== undefined) return undefined;
     const directory = options.directory ?? defaultDirectory(env);
     const server = await ctx.use(serverReport(directory, now - options.window));
