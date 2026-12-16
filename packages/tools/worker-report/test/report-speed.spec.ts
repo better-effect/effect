@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { op, run, unwrap } from '@better-effect/kernel';
+import { op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   EXIT_FAILURE,
@@ -30,10 +30,9 @@ function folderOf(): string {
   return folder;
 }
 
-async function pause(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 5);
-  });
+async function valueOf<A>(target: Op<A>): Promise<A | undefined> {
+  const result = await run(target);
+  return result.kind === 'ok' ? result.value : undefined;
 }
 
 interface Call {
@@ -59,7 +58,7 @@ function recorder(answer: (call: Call) => GitAnswer): Recorder {
       calls.push(call);
       flying += 1;
       peak = Math.max(peak, flying);
-      await pause();
+      await yieldNow();
       flying -= 1;
       return answer(call);
     },
@@ -126,7 +125,9 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     const git = recorder((call) =>
       call.args[0] === 'status' ? done(' M a.ts\n?? b.ts\n') : done('2\n'),
     );
-    const found = unwrap(await run(inspectWorktrees(listed, git.run)));
+    const found = await valueOf(inspectWorktrees(listed, git.run));
+    expect(found).toBeDefined();
+    if (found === undefined) return;
     expect(found.map((worktree) => worktree.path)).toStrictEqual(
       listed.map((worktree) => worktree.path),
     );
@@ -148,7 +149,9 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     const git = recorder((call) =>
       call.directory === bad.path ? failed : done(call.args[0] === 'status' ? '' : '0\n'),
     );
-    const found = unwrap(await run(inspectWorktrees([bad, good], git.run)));
+    const found = await valueOf(inspectWorktrees([bad, good], git.run));
+    expect(found).toBeDefined();
+    if (found === undefined) return;
     expect(found.map((worktree) => worktree.path)).toStrictEqual([good.path]);
   });
 
@@ -166,7 +169,9 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
       if (text.startsWith('status')) return done(' M x.ts\n');
       return done('1\n');
     });
-    const facts = unwrap(await run(repositoryFacts('/w/green-1', git.run)));
+    const facts = await valueOf(repositoryFacts('/w/green-1', git.run));
+    expect(facts).toBeDefined();
+    if (facts === undefined) return;
     expect(facts.clone).toBe('/repo');
     expect(facts.listed).toStrictEqual([
       { path: '/repo', branch: 'main' },
@@ -179,7 +184,7 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     expect(git.peak()).toBeGreaterThanOrEqual(3);
 
     const none = recorder(() => failed);
-    expect(unwrap(await run(repositoryFacts('/nowhere', none.run)))).toStrictEqual({
+    expect(await valueOf(repositoryFacts('/nowhere', none.run))).toStrictEqual({
       clone: undefined,
       listed: undefined,
       remoteBranches: undefined,
@@ -194,7 +199,7 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     function source<A>(value: A): Op<A> {
       return op('source')(async () => {
         started += 1;
-        for (let wait = 0; wait < 100 && started < 5; wait += 1) await pause();
+        for (let wait = 0; wait < 100 && started < 5; wait += 1) await yieldNow();
         seen.push(started);
         return value;
       });
@@ -211,7 +216,9 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
       runs: source({ runs: undefined, links: undefined, source: 'file' }),
       sessions: source(undefined),
     };
-    const facts = unwrap(await run(readSources(sources)));
+    const facts = await valueOf(readSources(sources));
+    expect(facts).toBeDefined();
+    if (facts === undefined) return;
     expect(seen).toStrictEqual([5, 5, 5, 5, 5]);
     expect(facts.runs.source).toBe('file');
     expect(facts.tracker.pulls.size).toBe(0);
@@ -246,7 +253,9 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
         return op('read')(async () => Promise.resolve(''));
       },
     };
-    const outcome = unwrap(await run(workerReport(['--self'], environment)));
+    const outcome = await valueOf(workerReport(['--self'], environment));
+    expect(outcome).toBeDefined();
+    if (outcome === undefined) return;
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.text).toContain('commits not pushed: 1');
     expect(reads).toBe(0);
