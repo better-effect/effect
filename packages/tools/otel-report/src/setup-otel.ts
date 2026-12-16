@@ -268,56 +268,33 @@ function mergeFile(
   });
 }
 
-function hasClaude(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-claude')(async ({ signal }) => {
+function hasTool(paths: Paths, name: string, folder: string): Op<boolean> {
+  return op(`setup-otel-has-${name}`)(async ({ signal }) => {
     await yieldNow();
     return (
       !signal.aborted &&
       (paths.searchPath
         .split(path.delimiter)
-        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'claude')))) ||
-        fileIs(fileState(path.join(paths.home, '.claude')), 'folder'))
+        .some((entry) => entry !== '' && holds(executableState(path.join(entry, name)))) ||
+        fileIs(fileState(folder), 'folder'))
     );
   });
+}
+
+function hasClaude(paths: Paths): Op<boolean> {
+  return hasTool(paths, 'claude', path.join(paths.home, '.claude'));
 }
 
 function hasCodex(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-codex')(async ({ signal }) => {
-    await yieldNow();
-    return (
-      !signal.aborted &&
-      (paths.searchPath
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'codex')))) ||
-        fileIs(fileState(path.dirname(paths.codex)), 'folder'))
-    );
-  });
+  return hasTool(paths, 'codex', path.dirname(paths.codex));
 }
 
 function hasGrok(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-grok')(async ({ signal }) => {
-    await yieldNow();
-    return (
-      !signal.aborted &&
-      (paths.searchPath
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'grok')))) ||
-        fileIs(fileState(paths.grokDir), 'folder'))
-    );
-  });
+  return hasTool(paths, 'grok', paths.grokDir);
 }
 
 function hasOpencode(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-opencode')(async ({ signal }) => {
-    await yieldNow();
-    return (
-      !signal.aborted &&
-      (paths.searchPath
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'opencode')))) ||
-        fileIs(fileState(paths.opencodeDir), 'folder'))
-    );
-  });
+  return hasTool(paths, 'opencode', paths.opencodeDir);
 }
 
 function serviceText(setup: Setup): string {
