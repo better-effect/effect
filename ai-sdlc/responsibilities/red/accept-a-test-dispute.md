@@ -20,6 +20,7 @@
 - A dispute that cites a lint rule: read the source of the rule before the repair. A `local/<id>` rule is `tools/lint-local/<id>.ts`, and its row is in `tools/config/lint/borrowed.ts`. Another rule of the catalogue is in `packages/lint/src/rules/`.
 - An expected message that holds a random part, for example a temp path with a UUID, cannot be a plain string. Assert the whole message with a regular expression that starts with `^`, ends with `$`, has no `m` flag and no `|` outside a group, and matches only the random part with a pattern. `local/exact-message-assertion` takes this form as a whole match. Take the fixed text of the message from the throw site on the branch head.
 - Post the <fact>tracker.markers:dispute-accepted</fact> marker and the <fact>tracker.markers:tests-ready</fact> marker.
+- Red review does not check for stub failures after this repair. It checks the repair against the approved plan and this dispute.
 - Move the issue to red review (<fact>tracker.labels:swap</fact>).
 - Do not write or change the `RED-SHA` line of the PR body. Only the test review writes it.
 
