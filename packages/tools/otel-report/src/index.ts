@@ -79,5 +79,7 @@ export {
   toolSpansIn,
 } from './slow.ts';
 export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
+export { usageEvents, usageOfLine, usageOfRecord } from './usage.ts';
+export type { UsageEvent } from './usage.ts';
 export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';

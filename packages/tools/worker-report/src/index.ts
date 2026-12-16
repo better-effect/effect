@@ -65,3 +65,17 @@ export {
 } from './worker-report.ts';
 export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';
 export { workerServerRow } from './server-row.ts';
+export { claimWindowsOf, costText, costView, parsePrices, priceOf, usageCost } from './cost.ts';
+export type {
+  ClaimMarker,
+  ClaimWindow,
+  CostInput,
+  CostRow,
+  CostRowKind,
+  CostTotal,
+  CostView,
+  LongContextRates,
+  PriceRates,
+  PriceRow,
+  PriceTable,
+} from './cost-model.ts';
