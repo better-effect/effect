@@ -114,6 +114,18 @@
     "@better-effect/no-underscore-tag": "error",
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
+    "@better-effect/fallible-returns-result": [
+      "error",
+      {
+        "airlockDirs": ["tools/scripts/airlocks"],
+        "airlockModules": [
+          "packages/core/src/airlock",
+          "packages/kernel/src/airlock",
+          "packages/kernel/src/airlock-sync",
+          "packages/core/src/index"
+        ]
+      }
+    ],
     "@better-effect/no-hand-rolled-cache": "error",
     "@better-effect/no-io-outside-op": "off",
     "@better-effect/no-mixed-breakers": "error",

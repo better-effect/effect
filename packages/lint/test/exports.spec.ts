@@ -60,6 +60,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
+  'fallible-returns-result': true,
   'forward-signal': true,
   'check-signal-in-loops': true,
   'max-wrapper-depth': true,

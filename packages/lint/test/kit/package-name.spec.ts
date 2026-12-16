@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { packageNameOf } from '../../src/airlocks/package-name.ts';
+import { packageNameOf } from '../../src/kit/package-name.ts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'be-lint-package-name-')));
 

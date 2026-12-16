@@ -5,6 +5,7 @@ import { transientFlagRule } from './transient-flag.ts';
 import { coreMcwaOnlyRule } from './core-mcwa-only.ts';
 import { explicitReturnTypeRule } from './explicit-return-type.ts';
 import { explicitScopeExitRule } from './explicit-scope-exit.ts';
+import { fallibleReturnsResultRule } from './fallible-returns-result.ts';
 import { forwardSignalRule } from './forward-signal.ts';
 import { kernelBoundaryRule } from './kernel-boundary.ts';
 import { checkSignalInLoopsRule } from './check-signal-in-loops.ts';
@@ -105,6 +106,7 @@ const written: Readonly<Record<string, YagniRule>> = Object.freeze({
   'core-mcwa-only': coreMcwaOnlyRule,
   'explicit-return-type': explicitReturnTypeRule,
   'explicit-scope-exit': explicitScopeExitRule,
+  'fallible-returns-result': fallibleReturnsResultRule,
   'forward-signal': forwardSignalRule,
   'kernel-boundary': kernelBoundaryRule,
   'check-signal-in-loops': checkSignalInLoopsRule,
