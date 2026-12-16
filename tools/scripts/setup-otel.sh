@@ -25,6 +25,9 @@ BIN_DIR="$BASE/bin"
 BIN="$BIN_DIR/otelcol-contrib"
 CONF="$BASE/config.yaml"
 BACKUPS="$BASE/backups"
+# The value of each setting before the first install, so the uninstall can give it back.
+PRIOR="$BASE/prior.json"
+PRIOR_CODEX="$BASE/prior-codex-otel.toml"
 LABEL="dev.better-effect.otelcol"
 # A span shorter than this is dropped, unless its status is an error. The short spans of OpenCode and of the T3 server
 # were most of 2 GB an hour. A failed tool call is often short, and the reports count the failed calls.
@@ -97,8 +100,29 @@ trap 'rm -f "$MERGE_JS"' EXIT
 cat >"$MERGE_JS" <<'JS'
 // node merge.js <op> <file> [json-arg]
 // Prints "same" or "changed". Writes only on a change. Reads JSONC (comments, trailing commas).
+// SETUP_OTEL_PRIOR names a JSON file with the value of each key before the first install.
+// A "-set" op records a key only once; an "-unset" op gives the value back when the key still
+// holds the value of this script, so a later edit by a person stays.
 const fs = require("node:fs");
 const [op, file, arg] = process.argv.slice(2);
+const priorFile = process.env.SETUP_OTEL_PRIOR;
+const prior = priorFile && fs.existsSync(priorFile) ? JSON.parse(fs.readFileSync(priorFile, "utf8")) : {};
+let priorChanged = false;
+const remember = (section, key, holder) => {
+  prior[section] ??= {};
+  if (key in prior[section]) return;
+  const had = holder !== undefined && holder !== null && Object.hasOwn(holder, key);
+  prior[section][key] = had ? { had: true, value: holder[key] } : { had: false };
+  priorChanged = true;
+};
+const recall = (section, key) => prior[section]?.[key];
+const wasAbsent = (section, key) => recall(section, key)?.had === false;
+const giveBack = (section, holder, key) => {
+  const before = recall(section, key);
+  if (before?.had) holder[key] = before.value;
+  else delete holder[key];
+};
+const isEmpty = (value) => value !== undefined && Object.keys(value).length === 0;
 const stripJsonc = (text) => {
   let out = "", i = 0, inStr = false;
   while (i < text.length) {
@@ -120,37 +144,78 @@ const read = () => {
 const doc = read();
 const before = JSON.stringify(doc);
 const want = arg ? JSON.parse(arg) : {};
-const mergeEnvList = (list, vars, remove) => {
+const mergeEnvList = (list, vars) => {
   const names = new Set(Object.keys(vars));
   const kept = (list ?? []).filter((e) => !names.has(e.name));
-  return remove ? kept : [...kept, ...Object.entries(vars).map(([name, value]) => ({ name, value, sensitive: false }))];
+  return [...kept, ...Object.entries(vars).map(([name, value]) => ({ name, value, sensitive: false }))];
 };
+const envByName = (list) => Object.fromEntries((list ?? []).map((entry) => [entry.name, entry]));
+// Remove the entries that still hold our value; give back an entry that was there before.
+const unsetEnvList = (list, vars, section) =>
+  (list ?? []).flatMap((entry) => {
+    if (!(entry.name in vars) || entry.value !== vars[entry.name]) return [entry];
+    const before = recall(section, entry.name);
+    return before?.had ? [before.value] : [];
+  });
 const hasEnvList = (list, vars) =>
   Object.entries(vars).every(([name, value]) => (list ?? []).some((e) => e.name === name && e.value === value));
 let result = "ok";
 switch (op) {
-  case "env-set": doc.env = { ...(doc.env ?? {}), ...want }; break;
-  case "env-unset": if (doc.env) { for (const k of Object.keys(want)) delete doc.env[k]; if (Object.keys(doc.env).length === 0) delete doc.env; } break;
+  case "env-set":
+    remember("claude", "env", doc);
+    for (const k of Object.keys(want)) remember("claude.env", k, doc.env);
+    doc.env = { ...(doc.env ?? {}), ...want };
+    break;
+  case "env-unset":
+    if (doc.env) {
+      for (const k of Object.keys(want)) if (doc.env[k] === want[k]) giveBack("claude.env", doc.env, k);
+      if (isEmpty(doc.env) && recall("claude", "env")?.had !== true) delete doc.env;
+    }
+    break;
   case "env-has": result = Object.entries(want).every(([k, v]) => doc.env?.[k] === v) ? "ok" : "missing"; break;
-  case "opencode-set": doc.experimental = { ...(doc.experimental ?? {}), openTelemetry: true }; break;
-  case "opencode-unset": if (doc.experimental) { delete doc.experimental.openTelemetry; if (Object.keys(doc.experimental).length === 0) delete doc.experimental; } break;
+  case "opencode-set":
+    remember("opencode", "experimental", doc);
+    remember("opencode.experimental", "openTelemetry", doc.experimental);
+    doc.experimental = { ...(doc.experimental ?? {}), openTelemetry: true };
+    break;
+  case "opencode-unset":
+    if (doc.experimental) {
+      if (doc.experimental.openTelemetry === true) giveBack("opencode.experimental", doc.experimental, "openTelemetry");
+      if (isEmpty(doc.experimental) && recall("opencode", "experimental")?.had !== true) delete doc.experimental;
+    }
+    break;
   case "opencode-has": result = doc.experimental?.openTelemetry === true ? "ok" : "missing"; break;
   // want = { observability: {...}, providers: { <instanceId>: { driver, env: {...} } } }
   case "t3-set":
+    remember("t3", "observability", doc);
+    remember("t3", "providerInstances", doc);
+    for (const k of Object.keys(want.observability)) remember("t3.observability", k, doc.observability);
     doc.observability = { ...(doc.observability ?? {}), ...want.observability };
     doc.providerInstances ??= {};
     for (const [id, p] of Object.entries(want.providers)) {
+      remember("t3.instances", id, doc.providerInstances);
+      remember("t3.environment", id, doc.providerInstances[id]);
+      const byName = envByName(doc.providerInstances[id]?.environment);
+      for (const name of Object.keys(p.env)) remember(`t3.env.${id}`, name, byName);
       const cur = doc.providerInstances[id] ?? { driver: p.driver };
-      cur.environment = mergeEnvList(cur.environment, p.env, false);
+      cur.environment = mergeEnvList(cur.environment, p.env);
       doc.providerInstances[id] = cur;
     }
     break;
   case "t3-unset":
-    if (doc.observability) for (const k of Object.keys(want.observability)) if (doc.observability[k] === want.observability[k]) delete doc.observability[k];
+    if (doc.observability) {
+      for (const k of Object.keys(want.observability)) if (doc.observability[k] === want.observability[k]) giveBack("t3.observability", doc.observability, k);
+      if (isEmpty(doc.observability) && wasAbsent("t3", "observability")) delete doc.observability;
+    }
     for (const [id, p] of Object.entries(want.providers)) {
       const cur = doc.providerInstances?.[id];
-      if (cur?.environment) cur.environment = mergeEnvList(cur.environment, p.env, true);
+      if (!cur) continue;
+      if (cur.environment) cur.environment = unsetEnvList(cur.environment, p.env, `t3.env.${id}`);
+      if (cur.environment?.length === 0 && wasAbsent("t3.environment", id)) delete cur.environment;
+      const onlyDriver = Object.keys(cur).every((k) => k === "driver");
+      if (onlyDriver && wasAbsent("t3.instances", id)) delete doc.providerInstances[id];
     }
+    if (isEmpty(doc.providerInstances) && wasAbsent("t3", "providerInstances")) delete doc.providerInstances;
     break;
   case "t3-has": {
     const missing = [];
@@ -162,6 +227,9 @@ switch (op) {
   default: console.error(`unknown op ${op}`); process.exit(2);
 }
 if (op.endsWith("-has")) { console.log(result); process.exit(0); }
+if (priorChanged && priorFile) {
+  fs.writeFileSync(priorFile, JSON.stringify(prior, null, 2) + "\n", { mode: 0o600 });
+}
 const after = JSON.stringify(doc);
 if (after === before) { console.log("same"); process.exit(0); }
 fs.mkdirSync(require("node:path").dirname(file), { recursive: true });
@@ -171,7 +239,7 @@ fs.renameSync(tmp, file);
 console.log("changed");
 JS
 
-merge() { node "$MERGE_JS" "$@"; }
+merge() { SETUP_OTEL_PRIOR="$PRIOR" node "$MERGE_JS" "$@"; }
 
 # Apply a JSON merge with a backup first. $1 op, $2 file, $3 arg, $4 label.
 merge_json() {
@@ -252,6 +320,20 @@ codex_without_otel() {
     }
     skipping { next }
     { print }
+  ' "$1"
+}
+
+# Print only the [otel] and [otel.*] tables of a TOML file that are not our block.
+codex_otel_only() {
+  awk '
+    /^# >>> better-effect otel/ { inblock = 1; next }
+    /^# <<< better-effect otel/ { inblock = 0; next }
+    inblock { next }
+    /^[[:space:]]*\[/ {
+      h = $0; sub(/^[[:space:]]*\[+[[:space:]]*/, "", h)
+      keeping = (h ~ /^otel([[:space:]]*[].]|"?\.)/ || h ~ /^otel[[:space:]]*\]/)
+    }
+    keeping { print }
   ' "$1"
 }
 
@@ -473,6 +555,9 @@ do_install() {
   # Codex: one [otel] table, replaced in place.
   if command -v codex >/dev/null || [ -d "$(dirname "$CODEX_CONFIG")" ]; then
     local next
+    if [ -f "$CODEX_CONFIG" ] && [ ! -f "$PRIOR_CODEX" ] && ! grep -q '^# >>> better-effect otel' "$CODEX_CONFIG"; then
+      codex_otel_only "$CODEX_CONFIG" >"$PRIOR_CODEX"
+    fi
     if [ -f "$CODEX_CONFIG" ]; then
       next="$(codex_without_otel "$CODEX_CONFIG" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
       next="$(printf '%s\n\n%s' "$next" "$CODEX_BLOCK")"
@@ -545,13 +630,18 @@ do_uninstall() {
   [ -f "$CONF" ] && rm -f "$CONF" && changed "removed the collector config"
   [ -f "$CLAUDE_SETTINGS" ] && merge_json env-unset "$CLAUDE_SETTINGS" "$CLAUDE_ENV" "removed Claude Code telemetry env"
   if [ -f "$CODEX_CONFIG" ] && grep -q '^# >>> better-effect otel' "$CODEX_CONFIG"; then
-    write_if_changed "$CODEX_CONFIG" "$(codex_without_otel "$CODEX_CONFIG" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')" "removed Codex [otel]"
+    local rest
+    rest="$(codex_without_otel "$CODEX_CONFIG" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+    if [ -s "$PRIOR_CODEX" ]; then rest="$(printf '%s\n\n%s' "$rest" "$(cat "$PRIOR_CODEX")")"; fi
+    write_if_changed "$CODEX_CONFIG" "$rest" "removed Codex [otel]"
   fi
   local oc; oc="$(opencode_config)"
   [ -f "$oc" ] && merge_json opencode-unset "$oc" "" "removed OpenCode experimental.openTelemetry"
   [ -f "$T3_SETTINGS" ] && merge_json t3-unset "$T3_SETTINGS" "$T3_WANT" "removed T3 observability and provider environments"
+  rm -f "$PRIOR" "$PRIOR_CODEX"
   say ""
-  say "The settings were removed key by key, so later edits to those files stay."
+  say "The settings were removed key by key, and each value from before the install came back."
+  say "A value that a person changed after the install stays."
   say "The files as they were before the first install: $BACKUPS/*.orig"
   say "The event files stay in $BASE. Delete that folder to remove them."
   [ "$CHANGED" = 1 ] || say "Nothing changed."
