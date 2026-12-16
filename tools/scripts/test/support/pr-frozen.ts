@@ -1,20 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
-import { env, execPath } from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
-import { containsAll } from '@better-effect/tools-test-support/matchers';
-
-export const GATE_SCRIPT = fileURLToPath(new URL('../../check-pr-frozen.ts', import.meta.url));
-
-export const WORKFLOW_FILE = fileURLToPath(
-  new URL('../../../../.github/workflows/frozen-tests.yml', import.meta.url),
-);
-
-export const BUNDLE_PATH = 'tools/gates/check-pr-frozen.mjs';
 
 export const NODE_ARGS: readonly string[] = ['--conditions=@better-effect/source'];
 
@@ -26,32 +16,9 @@ export const RED_SPEC = 'pkg/test/a.spec.ts';
 
 export const SECOND_RED_SPEC = 'pkg/test/b.spec.ts';
 
-export const MERGE_SPEC = 'other/test/z.spec.ts';
-
-export const MOVED_BASE_SPEC = 'pkg/test/x.spec.ts';
-
-export const MOVED_RED_SPEC = 'pkg/test/moved/a.spec.ts';
-
-export const BASE_TEXT = 'base x\n';
-
-export const EDITED_TEXT = 'weakened\n';
-
-export const OWN_COPY = 'pkg/test/y.spec.ts';
-
-export const MAIN_MOVED_SPEC = 'other/test/moved/x.spec.ts';
-
 export const SHORT_SHA_LENGTH = 7;
 
 export const PLAIN_BODY = 'Closes #1';
-
-export const GATE_VARIABLES: readonly string[] = ['PR_BODY', 'PR_DRAFT', 'BASE_SHA', 'BASE_REF'];
-
-export const DRAFT_NOTICE = 'draft pull request without RED-SHA: frozen paths are not locked yet';
-
-export const NOT_NEEDED_NOTICE = 'no frozen path changed; no RED-SHA needed';
-
-export const NEEDS_BASELINE =
-  'a ready pull request that changes frozen paths needs a RED-SHA line from RED review';
 
 export type Files = Readonly<Record<string, string>>;
 
@@ -84,9 +51,7 @@ export function tempDir(prefix: string): string {
 
 export function cleanEnv(variables: Variables = {}): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(
-    Object.entries(env).filter(
-      ([name]) => !name.startsWith('GIT_') && !GATE_VARIABLES.includes(name),
-    ),
+    Object.entries(env).filter(([name]) => !name.startsWith('GIT_')),
   );
   const clean: NodeJS.ProcessEnv = {
     ...inherited,
@@ -162,28 +127,6 @@ export function mergeMain(repo: Repo, files: Files, strategy: readonly string[] 
   return tip;
 }
 
-export function stageMove(cwd: string, from: string, to: string): void {
-  mkdirSync(path.dirname(path.join(cwd, to)), { recursive: true });
-  git(cwd, ['mv', '--', from, to]);
-}
-
-export function move(
-  cwd: string,
-  message: string,
-  moves: readonly (readonly [string, string])[],
-): string {
-  for (const [from, to] of moves) stageMove(cwd, from, to);
-  return commit(cwd, message);
-}
-
-export function mergeMainWith(repo: Repo, change: () => string): string {
-  git(repo.cwd, ['checkout', '-q', 'main']);
-  const tip = change();
-  git(repo.cwd, ['checkout', '-q', 'issue-1']);
-  git(repo.cwd, ['merge', '-q', '--no-ff', '--no-edit', 'main']);
-  return tip;
-}
-
 export function runProcess(
   command: string,
   args: readonly string[],
@@ -202,30 +145,6 @@ export function runProcess(
   };
 }
 
-export function runGate(cwd: string, variables: Variables): ProcessResult {
-  return runProcess(execPath, [...NODE_ARGS, GATE_SCRIPT], cwd, variables);
-}
-
-export function ready(body: string, baseSha: string): Variables {
-  return { PR_BODY: body, PR_DRAFT: 'false', BASE_SHA: baseSha };
-}
-
-export function baseline(sha: string): string {
-  return `${PLAIN_BODY}\n\nRED-SHA: ${sha}\n`;
-}
-
-export function changedSince(sha: string): string {
-  return `frozen paths changed since ${sha.slice(0, SHORT_SHA_LENGTH)}`;
-}
-
-export function unchangedSince(sha: string): string {
-  return `frozen paths unchanged since ${sha.slice(0, SHORT_SHA_LENGTH)}`;
-}
-
-export function refusedBaseline(sha: string): string {
-  return `RED-SHA ${sha} is in the history of the base branch; it must name the RED commit of this pull request`;
-}
-
 export function linesOf(text: string): readonly string[] {
   return text.split(/\r?\n/u);
 }
@@ -233,14 +152,6 @@ export function linesOf(text: string): readonly string[] {
 export function expectEnding(result: ProcessResult, status: number, message: string): void {
   expect(result.output).toContain(message);
   expect(result.status).toBe(status);
-}
-
-export function expectListed(result: ProcessResult, paths: readonly string[]): void {
-  containsAll(linesOf(result.output), paths);
-}
-
-export function workflowText(): string {
-  return readFileSync(WORKFLOW_FILE, 'utf8');
 }
 
 export function indentOf(line: string): number {
@@ -275,25 +186,4 @@ export function stepHolding(lines: readonly string[], marker: RegExp): readonly 
   return at < 0 || first === undefined
     ? unreachable(`the workflow has no step with a line that matches ${marker.source}`)
     : [first, ...deeperThan(lines.slice(start + 1), indentOf(first))];
-}
-
-export function gateStepLines(text?: string): readonly string[] {
-  return stepHolding(frozenTestsJob(text), /^\s*(?:- )?id:\s*frozen-gate\s*$/u);
-}
-
-export function gateStepScript(text?: string): string {
-  const step = gateStepLines(text);
-  const run = step.findIndex((line) => /^\s*(?:- )?run:\s*\|[-+]?\s*$/u.test(line));
-  const key = step[run] ?? unreachable('the gate step has no "run: |" block');
-  const body = deeperThan(step.slice(run + 1), key.indexOf('run:'));
-  const common = Math.min(...body.filter((line) => line.trim() !== '').map(indentOf));
-  return `${body
-    .map((line) => line.slice(common))
-    .join('\n')
-    .trimEnd()}\n`;
-}
-
-export function frozenTestsJob(text: string = workflowText()): readonly string[] {
-  const jobs = entryOf(linesOf(text), /^jobs:\s*$/u);
-  return entryOf(jobs, /^ {2}frozen-tests:\s*$/u);
 }

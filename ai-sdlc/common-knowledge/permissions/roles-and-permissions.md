@@ -34,7 +34,7 @@ A reviewer may do these operations, only on the item that its run claims, and on
 
 - Read the artifact. Check it out, and run checks in a scratch worktree that it never pushes.
 - Post findings and one verdict. Move the stage label in the same step as the verdict.
-- In red review: write the frozen-tests line of the PR body.
+- In red review: write the tests-frozen line of the PR body.
 - In code review: set the verdict status, tidy the review threads, and queue the merge of the approved head.
 - A reviewer never pushes a commit to the work branch. It never edits the plan sections, a test or a source file of the artifact.
 

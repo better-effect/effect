@@ -21,7 +21,7 @@
 - When you find a defect of main that the plan does not repair, file it as follow-up work, as `ai-sdlc/common-knowledge/questions/follow-up-work.md` says, and name the issue in the Caveats.
 - A step that is already done on the branch, for example a feature file or a merge of main, is not a step of the new round. Remove it from the steps, and name its commit in the Caveats. That is no new plan.
 - Change a criterion or a test file only when the gap needs it.
-- A test file, a fixture or a snapshot that the gap changes is frozen. The frozen paths are in `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`; `fixtures/` is one of them. A frozen path is in RED scope with no `red-files` block. A test file that the gap changes is frozen: GREEN never edits a frozen path, and the frozen check compares each frozen path between `RED-SHA` and the head. List the edit as a RED file. RED makes it in a RED commit, and the test review freezes the tests again. Write the exact new expected values in the plan. Measure them on the GREEN commit of the branch, in a throwaway worktree.
+- A test file, a fixture or a snapshot that the gap changes is frozen. The frozen paths are in `ai-sdlc/common-knowledge/scope/green-never-edits-frozen-paths.md`; `fixtures/` is one of them. A frozen path is in RED scope with no `red-files` block. A test file that the gap changes is frozen: GREEN never edits a frozen path. List the edit as a RED file. RED makes it in a RED commit, and the test review freezes the tests again. Write the exact new expected values in the plan. Measure them on the GREEN commit of the branch, in a throwaway worktree.
 
 </do>
 
