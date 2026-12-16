@@ -75,9 +75,9 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      # `cli` and `tools` have their own jobs below.
-      - name: Affected unit tests (pnpm nx affected -t test --exclude=cli,tools --base=origin/main)
-        run: pnpm nx affected -t test --exclude=cli,tools --base=origin/main --output-style=static
+      # `cli` and `tools` have their own jobs below; the gates job runs `tools-repo-checks`.
+      - name: Affected unit tests (pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main)
+        run: pnpm nx affected -t test --exclude=cli,tools,tools-repo-checks --base=origin/main --output-style=static
 
   cli-test:
     name: CLI tests
@@ -179,6 +179,10 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
           PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+
+      # Every time: the repository checks read the whole tree, so no project input covers them.
+      - name: Repository checks (pnpm nx run tools-repo-checks:test)
+        run: pnpm nx run tools-repo-checks:test --output-style=static
 
       - name: No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)
         run: pnpm nx run-many -t no-stubs -p tools --output-style=static

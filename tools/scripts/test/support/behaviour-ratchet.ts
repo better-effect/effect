@@ -6,7 +6,7 @@ import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, expect, rs } from '@rstest/core';
 import { main } from '../../../../packages/tools/behaviour-coverage/src/index.ts';
-import { flagValue, nxRunArgs } from './nx-run-args.ts';
+import { flagValue, nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
 import { useConsoleCapture } from './console-capture.ts';
 import type { ConsoleLines } from './console-capture.ts';
 
