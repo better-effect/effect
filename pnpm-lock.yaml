@@ -779,6 +779,9 @@ importers:
 
   packages/tools/worker-report:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../kernel

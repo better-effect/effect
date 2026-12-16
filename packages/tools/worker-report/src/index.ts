@@ -1,6 +1,6 @@
-export { parseWorktreeList } from './airlocks/git.ts';
+export { gitDirectoryOf, parseWorktreeList } from './airlocks/git.ts';
 export type { ListedWorktree } from './airlocks/git.ts';
-export { parseProcessList } from './airlocks/processes.ts';
+export { parseCwdList, parseProcessList } from './airlocks/processes.ts';
 export {
   linksOf,
   linksQuery,
@@ -32,11 +32,18 @@ export {
   wrongPlace,
 } from './diagnose.ts';
 export { WorkerReportError } from './errors.ts';
+export { INSPECT_CONCURRENCY, inspectWorktrees, repositoryFacts } from './repository.ts';
+export { readSources } from './sources.ts';
+export type { SourceFacts, Sources } from './sources.ts';
 export type {
   Claim,
   DiagnosisLimits,
   Facts,
+  GitAnswer,
+  GitRun,
   HarnessProcess,
+  RepositoryFacts,
+  RunSource,
   SessionLink,
   SlotRun,
   SlotRuns,
