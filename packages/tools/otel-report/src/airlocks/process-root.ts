@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { airlockSync } from '@better-effect/kernel';
+import { dirname } from 'node:path';
+import { cwd } from 'node:process';
+import { airlockSync, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { failureOf } from '../failure-of.ts';
 import type { OtelReportError } from '../errors.ts';
+import { failureOf } from '../failure-of.ts';
 
-export function gitCommonDirectory(folder: string): SyncResult<string, OtelReportError> {
-  return airlockSync(
+export function defaultProcessRoot(): SyncResult<string, OtelReportError> {
+  const folder = cwd();
+  const common = airlockSync(
     () =>
       execFileSync(
         'git',
@@ -17,4 +20,5 @@ export function gitCommonDirectory(folder: string): SyncResult<string, OtelRepor
       ).trim(),
     failureOf,
   );
+  return ok(common.kind === 'ok' && common.value !== '' ? dirname(common.value) : folder);
 }

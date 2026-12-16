@@ -64,7 +64,3 @@ export function readLines(
     return undefined;
   }, failureOf);
 }
-
-export function parseLineText(line: string): SyncResult<unknown, OtelReportError> {
-  return airlockSync((): unknown => JSON.parse(line), failureOf);
-}

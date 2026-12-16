@@ -152,7 +152,8 @@ function insideRepository(top: string, target: string): Step<Inside | undefined>
   const real = realPathOf(top);
   if (real.kind !== 'ok') return real;
   for (const dir of ancestorsOf(target)) {
-    if (!pathExists(dir)) continue;
+    const there = pathExists(dir);
+    if (there.kind !== 'ok' || !there.value) continue;
     const resolved = realPathOf(dir);
     if (resolved.kind !== 'ok') return resolved;
     if (resolved.value === real.value) {

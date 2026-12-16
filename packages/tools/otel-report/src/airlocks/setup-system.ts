@@ -14,13 +14,15 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { arch, platform, tmpdir } from 'node:os';
 import path from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { SetupError } from '../errors.ts';
 import { withoutJsoncExtras } from '../setup-jsonc.ts';
+import { cpuOf } from '../setup-probes.ts';
+import type { Platform } from '../setup-probes.ts';
 
 export const COMMAND_OUTPUT_LIMIT = 67_108_864;
 export const NOT_FOUND_STATUS = 127;
@@ -128,4 +130,18 @@ export function parseSettings(file: string, text: string | undefined): Answer<Se
         kind: 'failure',
         error: new SetupError({ message: `${file} is not a JSON object`, code: 1 }),
       };
+}
+
+export function platformOf(): Answer<Platform> {
+  const uid = effectiveUser();
+  const system = platform();
+  const os = system === 'darwin' || system === 'linux' ? system : undefined;
+  const cpu = cpuOf(arch());
+  const refused = (message: string): Answer<Platform> => ({
+    kind: 'failure',
+    error: new SetupError({ message, code: 2 }),
+  });
+  if (os === undefined) return refused(`unsupported OS: ${system}`);
+  if (cpu === undefined) return refused(`unsupported CPU: ${arch()}`);
+  return { kind: 'ok', value: { os, cpu, uid: uid.kind === 'ok' ? uid.value : 0 } };
 }

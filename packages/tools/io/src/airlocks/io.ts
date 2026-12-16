@@ -115,6 +115,12 @@ export function entryKind(target: string, follow = false): Answer<EntryKind> {
   });
 }
 
+export function pathExists(target: string): Answer<boolean> {
+  const kind = entryKind(target, true);
+  if (kind.kind === 'failure') return ok(false);
+  return kind.kind === 'ok' ? ok(kind.value !== 'missing') : kind;
+}
+
 export function listEntries(folder: string): Answer<readonly DirectoryEntry[]> {
   const read = (): readonly DirectoryEntry[] =>
     readdirSync(folder, { withFileTypes: true }).map((entry) => ({
