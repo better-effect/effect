@@ -3,20 +3,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import {
-  serverLine,
-  serverReport,
-  serverRow,
-  serverSpansOf,
-  stallOf,
-} from '../../../packages/tools/otel-report/src/index.ts';
-import type { ServerTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+import { serverLine, serverReport, serverRow, serverSpansOf, stallOf } from '../src/index.ts';
+import type { ServerTelemetry } from '../src/index.ts';
 
 const LAYOUT_ARGS: readonly string[] = [
   '--process-folder',
-  'ai-sdlc',
+  'handbook',
   '--process-entry',
-  'AGENTS.md',
+  'GUIDE.md',
 ];
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
