@@ -5,7 +5,9 @@
   "checked": "2026-12-16",
   "sources": {
     "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing",
-    "openai": "https://developers.openai.com/docs/models/gpt-6-luna"
+    "openai": "https://developers.openai.com/docs/models/gpt-6-luna",
+    "openai-gpt-6.3-astra": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+    "zai": "https://docs.z.ai/guides/overview/pricing"
   },
   "models": {
     "claude-fable-5-2": { "input": 8, "cachedInput": 0.2, "output": 40 },
@@ -22,6 +24,13 @@
       "cachedInput": 0.01,
       "output": 0.5,
       "longContext": { "above": 272000, "input": 0.2, "cachedInput": 0.02, "output": 0.75 }
-    }
+    },
+    "gpt-6.3-astra": {
+      "input": 8,
+      "cachedInput": 0.4,
+      "output": 40,
+      "longContext": { "above": 272000, "input": 16, "cachedInput": 0.8, "output": 60 }
+    },
+    "glm-5.3-flash": { "input": 0.15, "cachedInput": 0.03, "output": 0.5 }
   }
 }

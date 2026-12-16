@@ -4,11 +4,15 @@ import { createHash } from 'node:crypto';
 import {
   accessSync,
   chmodSync,
+  closeSync,
   constants,
   copyFileSync,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -119,6 +123,22 @@ export function parseSettingsText(text: string, file: string): Answer<unknown> {
 }
 
 export type Settings = Record<string, unknown>;
+
+export function readTail(file: string, limit: number): Answer<string | undefined> {
+  return attempt(() => {
+    if (statSync(file, { throwIfNoEntry: false })?.isFile() !== true) return undefined;
+    const descriptor = openSync(file, 'r');
+    try {
+      const { size } = fstatSync(descriptor);
+      const length = Math.min(size, limit);
+      const buffer = Buffer.alloc(length);
+      const count = readSync(descriptor, buffer, 0, length, size - length);
+      return buffer.toString('utf8', 0, count);
+    } finally {
+      closeSync(descriptor);
+    }
+  });
+}
 
 export function parseSettings(file: string, text: string | undefined): Answer<Settings> {
   if (text === undefined || text.trim() === '') return { kind: 'ok', value: {} };

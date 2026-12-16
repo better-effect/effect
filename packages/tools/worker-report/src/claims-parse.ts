@@ -38,8 +38,11 @@ export function bodiesOf(text: string): readonly string[] {
   });
 }
 
+export const MARKER_PAGE_SIZE = 100;
+export const MARKER_PAGES_AT_ONCE = 20;
 export const MARKER_QUERY =
-  '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | {issue: (.issue_url | split("/") | last | tonumber), created: .created_at, updated: .updated_at, body: (.body | split("\\n")[0])} | @json';
+  '(length | "#\\(.)"), (.[] | select(.body | test("^(CLAIM|RELEASED) ")) | {issue: (.issue_url | split("/") | last | tonumber), created: .created_at, updated: .updated_at, body: (.body | split("\\n")[0])} | @json)';
+export const COUNT_MARK = Object.freeze(/^#(?<count>\d+)$/u);
 
 function markerOf(line: string): readonly ClaimMarker[] {
   const parsed = settleSync((): unknown => JSON.parse(line));
@@ -57,3 +60,19 @@ function markerOf(line: string): readonly ClaimMarker[] {
 export function markersOf(text: string): readonly ClaimMarker[] {
   return lines(text).flatMap((line) => markerOf(line));
 }
+
+export interface MarkerPage {
+  readonly markers: readonly ClaimMarker[];
+  readonly last: boolean;
+}
+
+export function markerPageOf(text: string): MarkerPage {
+  const count = COUNT_MARK.exec(lines(text)[0] ?? '')?.groups?.['count'];
+  return {
+    markers: markersOf(text),
+    last: count === undefined || Number(count) < MARKER_PAGE_SIZE,
+  };
+}
+
+export const markerPath = (repository: string, since: number, page: number): string =>
+  `repos/${repository}/issues/comments?since=${new Date(since).toISOString()}&per_page=${String(MARKER_PAGE_SIZE)}&page=${String(page)}`;

@@ -7,7 +7,8 @@ import { amount, harnessOf, text } from './events.ts';
 import type { Harness } from './model.ts';
 import { attributesOf, logRecordsOf, millisOfNanos } from './otlp.ts';
 import type { LogRecord } from './otlp.ts';
-import { scanWindow } from './scan.ts';
+import { traceFilesSince } from './airlocks/otel-files.ts';
+import { scanMarkedLines, scanWindow } from './scan.ts';
 import { listOf } from './server.ts';
 import { OPENCODE_SERVICE, serviceOf } from './slow.ts';
 
@@ -103,6 +104,34 @@ export function usageOfLine(line: unknown): readonly UsageEvent[] {
     .flatMap((resourceSpans) => listOf(resourceSpans, 'scopeSpans'))
     .flatMap((scopeSpans) => listOf(scopeSpans, 'spans'))
     .flatMap((span) => spanUsage(span));
+}
+
+export const TRACE_USAGE_MARKS: readonly string[] = Object.freeze([
+  'gen_ai.usage',
+  'opencode.usage',
+]);
+
+const byTime = (first: UsageEvent, second: UsageEvent): number => first.time - second.time;
+
+export const traceUsageEvents = (directory: string, since: number): Op<readonly UsageEvent[]> =>
+  op('trace-usage-events')(async (ctx) => {
+    const found: UsageEvent[] = [];
+    const traces = traceFilesSince(directory, since);
+    await ctx.use(
+      scanMarkedLines(traces.kind === 'ok' ? traces.value : [], TRACE_USAGE_MARKS, (line) => {
+        for (const event of usageOfLine(parseLine(line))) {
+          if (event.time >= since) found.push(event);
+        }
+      }),
+    );
+    return found.toSorted(byTime);
+  });
+
+export function mergedUsage(
+  logs: readonly UsageEvent[],
+  traces: readonly UsageEvent[],
+): readonly UsageEvent[] {
+  return [...logs, ...traces].toSorted(byTime);
 }
 
 function isUsageLine(line: string): boolean {

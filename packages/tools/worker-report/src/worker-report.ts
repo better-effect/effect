@@ -186,7 +186,9 @@ const runsOf = (options: Options, environment: Environment): Op<RunSource> =>
     const file =
       environment.env[T3_DATA_VARIABLE] ?? join(homedir(), '.t3', 'userdata', 'statev2.sqlite');
     const read =
-      options.runs === undefined ? runsOfDatabase(file, environment.now) : runsOfFile(options.runs);
+      options.runs === undefined
+        ? runsOfDatabase(file, environment.now, options.window)
+        : runsOfFile(options.runs);
     if (read.kind === 'ok') {
       return Promise.resolve({
         ...read.value,

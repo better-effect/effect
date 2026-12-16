@@ -6,7 +6,8 @@ import { WorkerReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
 import {
   linksOf,
-  linksQuery,
+  LINK_WINDOW,
+  linksQueryFor,
   MIGRATION_QUERY,
   runFactsOf,
   RUNS_QUERY,
@@ -34,7 +35,11 @@ function query(file: string, text: string): SyncResult<unknown, WorkerReportErro
   }, failureOf);
 }
 
-export function runsOfDatabase(file: string, now: number): SyncResult<RunFacts, WorkerReportError> {
+export function runsOfDatabase(
+  file: string,
+  now: number,
+  window: number = LINK_WINDOW,
+): SyncResult<RunFacts, WorkerReportError> {
   if (!existsSync(file)) return err(new WorkerReportError({ message: `no T3 data at ${file}` }));
   const rows = query(file, RUNS_QUERY);
   if (rows.kind === 'failure') {
@@ -48,7 +53,7 @@ export function runsOfDatabase(file: string, now: number): SyncResult<RunFacts, 
     );
   }
   if (rows.kind !== 'ok') return rows;
-  const links = query(file, linksQuery(now));
+  const links = query(file, linksQueryFor(now, window));
   return ok({
     runs: slotRunsOfRows(rows.value),
     links: links.kind === 'ok' ? linksOf(links.value) : undefined,

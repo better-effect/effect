@@ -12,8 +12,11 @@ import {
   HEAD_BRANCH,
   lines,
   MARKER_QUERY,
-  markersOf,
+  MARKER_PAGES_AT_ONCE,
+  markerPageOf,
+  markerPath,
 } from '../claims-parse.ts';
+import type { MarkerPage } from '../claims-parse.ts';
 import type { Claim } from '../model.ts';
 
 export const CLAIM_CONCURRENCY = 6;
@@ -98,18 +101,48 @@ export function pullsByIssue(
   });
 }
 
+const markerPage = (
+  repository: string,
+  since: number,
+  page: number,
+  read: GhRead,
+): Op<MarkerPage | undefined> =>
+  op('marker-page')(async (ctx) => {
+    const text = await ctx.use(
+      answerOf(read, ['api', markerPath(repository, since, page), '--jq', MARKER_QUERY]),
+    );
+    return text === undefined ? undefined : markerPageOf(text);
+  });
+
 export function claimMarkers(
   repository: string,
   since: number,
   read: GhRead = ghCall,
 ): Op<readonly ClaimMarker[], WorkerReportError> {
   return op<{ errors: WorkerReportError }>('claim-markers')(async (ctx) => {
-    const path = `repos/${repository}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`;
-    const text = await ctx.use(answerOf(read, ['api', '--paginate', path, '--jq', MARKER_QUERY]));
-    if (text === undefined) {
-      return ctx.fail(new WorkerReportError({ message: 'the claim markers cannot be read' }));
+    const failed = (): never =>
+      ctx.fail(new WorkerReportError({ message: 'the claim markers cannot be read' }));
+    const first = await ctx.use(markerPage(repository, since, 1, read));
+    if (first === undefined) return failed();
+    const markers: ClaimMarker[] = [...first.markers];
+    let last = first.last;
+    let next = 2;
+    while (!last) {
+      const pages = Array.from({ length: MARKER_PAGES_AT_ONCE }, (_, index) => next + index);
+      const answered = await ctx.use(
+        all(
+          pages.map((page) => markerPage(repository, since, page, read)),
+          { concurrency: MARKER_PAGES_AT_ONCE },
+        ),
+      );
+      for (const page of answered) {
+        if (page === undefined) return failed();
+        markers.push(...page.markers);
+        last ||= page.last;
+      }
+      next += MARKER_PAGES_AT_ONCE;
     }
-    return markersOf(text);
+    return markers;
   });
 }
 

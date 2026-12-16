@@ -13,6 +13,7 @@ import {
   executableState,
   fileState,
   readText,
+  readTail,
   spawnCommand,
 } from './airlocks/setup-system.ts';
 import {
@@ -85,6 +86,11 @@ export const OTEL_PORTS: readonly number[] = Object.freeze([4317, 4318]);
 
 const LOOPBACK: Readonly<RegExp> = Object.freeze(/^(127\.0\.0\.1|\[::1\]|::1):/);
 const SERVICE_NAME = '"service\\.name","value":\\{"stringValue":"([^"]*)"';
+const SEEN_TAIL_BYTES = 4_194_304;
+const SIGNAL_FILES: readonly { readonly signal: string; readonly file: string }[] = Object.freeze([
+  Object.freeze({ signal: 'logs', file: 'logs.jsonl' }),
+  Object.freeze({ signal: 'metrics', file: 'metrics.jsonl' }),
+]);
 const WHITESPACE: Readonly<RegExp> = Object.freeze(/\s+/);
 
 export type Mode = 'install' | 'check' | 'uninstall' | 'help';
@@ -501,16 +507,27 @@ function selfTest(setup: Setup): Op<void, SetupError> {
   });
 }
 
-function servicesSeen(text: string): string {
-  const counts = new Map<string, number>();
-  for (const match of text.matchAll(new RegExp(SERVICE_NAME, 'g'))) {
-    const name = match[1] ?? '';
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .toSorted(([left], [right]) => left.localeCompare(right))
-    .map(([name, count]) => `${String(count)} ${name}`)
-    .join('; ');
+function namesIn(text: string): ReadonlySet<string> {
+  return new Set(
+    [...text.matchAll(new RegExp(SERVICE_NAME, 'g'))]
+      .map((match) => match[1] ?? '')
+      .filter((name) => name !== ''),
+  );
+}
+
+function servicesSeen(base: string): Op<string> {
+  return op('setup-otel-services-seen')(async () => {
+    await yieldNow();
+    const signals = new Map<string, readonly string[]>();
+    for (const { signal, file } of SIGNAL_FILES) {
+      const text = valueOf(readTail(path.join(base, file), SEEN_TAIL_BYTES)) ?? '';
+      for (const name of namesIn(text)) signals.set(name, [...(signals.get(name) ?? []), signal]);
+    }
+    return [...signals.entries()]
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([name, seenIn]) => `${name} (${seenIn.join(', ')})`)
+      .join('; ');
+  });
 }
 
 function checkCollector(setup: Setup): Op<void, SetupError> {
@@ -609,8 +626,8 @@ function check(setup: Setup): Op<void, SetupError> {
     setup.report.say('-- check');
     await ctx.use(checkCollector(setup));
     await ctx.use(checkHarnesses(setup));
-    const seen = servicesSeen(valueOf(readText(path.join(setup.paths.base, 'logs.jsonl'))) ?? '');
-    setup.report.say(`services seen in logs.jsonl: ${seen === '' ? 'none yet' : seen}`);
+    const seen = await ctx.use(servicesSeen(setup.paths.base));
+    setup.report.say(`services seen: ${seen === '' ? 'none yet' : seen}`);
   });
 }
 

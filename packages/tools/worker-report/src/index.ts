@@ -4,6 +4,7 @@ export { parseCwdList, parseProcessList } from './process-list.ts';
 export {
   linksOf,
   linksQuery,
+  linksQueryFor,
   MIGRATION_QUERY,
   runFactsOf,
   slotRunsOf,
@@ -16,7 +17,7 @@ export type { RunFacts } from './runs-parse.ts';
 export { directoryIn } from './session-lookup.ts';
 export { DEFAULT_PRICES, readPrices } from './airlocks/prices.ts';
 export { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
-export { claimOf, markersOf } from './claims-parse.ts';
+export { MARKER_PAGE_SIZE, MARKER_PAGES_AT_ONCE, claimOf, markersOf } from './claims-parse.ts';
 export type { GhRead } from './airlocks/tracker.ts';
 export {
   DEFAULT_DIAGNOSIS_LIMITS,
@@ -90,3 +91,5 @@ export type {
   PriceRow,
   PriceTable,
 } from './cost-model.ts';
+export { PULL_CONCURRENCY, costTelemetry } from './cost-run.ts';
+export type { CostTelemetry } from './cost-run.ts';

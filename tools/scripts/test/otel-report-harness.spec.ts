@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { op, run } from '@better-effect/core';
+import { ok, op, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
@@ -360,12 +360,14 @@ describe('otel-report harness readers', () => {
     mkdirSync(path.join(directory, '.grok', 'sessions', GROK_FOLDER, GROK_SESSION), {
       recursive: true,
     });
-    expect(sessionDirectory(directory, 'grok', GROK_SESSION, NOW)).toBe('/Users/owner/work/effect');
-    expect(sessionDirectory(directory, 'grok', 'unknown', NOW)).toBeUndefined();
-    expect(
-      sessionDirectory(path.join(directory, 'none'), 'grok', GROK_SESSION, NOW),
-    ).toBeUndefined();
-    expect(sessionDirectory(directory, 'opencode', 'ses_1', NOW)).toBeUndefined();
-    expect(sessionDirectory(directory, 'opencode', "x' or 1=1", NOW)).toBeUndefined();
+    expect(sessionDirectory(directory, 'grok', GROK_SESSION, NOW)).toStrictEqual(
+      ok('/Users/owner/work/effect'),
+    );
+    expect(sessionDirectory(directory, 'grok', 'unknown', NOW)).toStrictEqual(ok(undefined));
+    expect(sessionDirectory(path.join(directory, 'none'), 'grok', GROK_SESSION, NOW)).toStrictEqual(
+      ok(undefined),
+    );
+    expect(sessionDirectory(directory, 'opencode', 'ses_1', NOW)).toStrictEqual(ok(undefined));
+    expect(sessionDirectory(directory, 'opencode', "x' or 1=1", NOW)).toStrictEqual(ok(undefined));
   });
 });

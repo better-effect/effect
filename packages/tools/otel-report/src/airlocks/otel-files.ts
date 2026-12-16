@@ -5,6 +5,7 @@ import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { OtelReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
+import { marksIn, NEWLINE } from '../marked-lines.ts';
 
 export const CHUNK_SIZE = 1_048_576;
 export const LOG_FILE = Object.freeze(/^logs.*\.jsonl$/u);
@@ -38,6 +39,33 @@ export function traceFilesSince(
   since: number,
 ): SyncResult<readonly string[], OtelReportError> {
   return changedSince(directory, since, TRACE_FILE);
+}
+
+export function readMarkedLines(
+  file: string,
+  marks: readonly string[],
+  onLine: (line: string) => void,
+): SyncResult<undefined, OtelReportError> {
+  return airlockSync(() => {
+    const descriptor = openSync(file, 'r');
+    const needles = marks.map((mark) => Buffer.from(mark, 'utf8'));
+    const buffer = Buffer.alloc(CHUNK_SIZE);
+    let rest = Buffer.alloc(0);
+    try {
+      for (;;) {
+        const count = readSync(descriptor, buffer, 0, CHUNK_SIZE, null);
+        if (count === 0) break;
+        const data = Buffer.concat([rest, buffer.subarray(0, count)]);
+        const cut = data.lastIndexOf(NEWLINE) + 1;
+        marksIn(data.subarray(0, cut), needles, onLine);
+        rest = Buffer.from(data.subarray(cut));
+      }
+      marksIn(rest, needles, onLine);
+    } finally {
+      closeSync(descriptor);
+    }
+    return undefined;
+  }, failureOf);
 }
 
 export function readLines(

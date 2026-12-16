@@ -116,6 +116,10 @@ export function slotRunsOfRows(rows: unknown): readonly SlotRuns[] {
   return [...bySlot.values()];
 }
 
+export function linksQueryFor(now: number, window: number): string {
+  return `${LINKS_QUERY}'${new Date(now - Math.max(LINK_WINDOW, window)).toISOString()}'`;
+}
+
 export function linksQuery(now: number): string {
-  return `${LINKS_QUERY}'${new Date(now - LINK_WINDOW).toISOString()}'`;
+  return linksQueryFor(now, LINK_WINDOW);
 }
