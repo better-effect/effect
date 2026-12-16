@@ -52,7 +52,7 @@ export function withScratch<T>(
     mkdirSync(parent, { recursive: true });
     const folder = mkdtempSync(path.join(parent, SCRATCH_PREFIX));
     try {
-      function linkPackages(workspace: string, folder: string): void {
+      function linkPackages(): void {
         const packages = path.join(workspace, 'packages');
         for (const manifestFile of globSync('*/package.json', { cwd: packages })) {
           const entry = path.dirname(manifestFile);
@@ -67,11 +67,7 @@ export function withScratch<T>(
         }
       }
 
-      function writeScratch(
-        workspace: string,
-        folder: string,
-        samples: readonly DocSample[],
-      ): void {
+      function writeScratch(): void {
         const json = (value: unknown): string => `${JSON.stringify(value, null, JSON_INDENT)}\n`;
         writeFileSync(path.join(folder, 'package.json'), json({ type: 'module' }));
         writeFileSync(
@@ -95,9 +91,9 @@ export function withScratch<T>(
         for (const [index, { code }] of samples.entries()) {
           writeFileSync(path.join(folder, sampleFileName(index)), code);
         }
-        linkPackages(workspace, folder);
+        linkPackages();
       }
-      writeScratch(workspace, folder, samples);
+      writeScratch();
       return body({ folder, workspace });
     } finally {
       rmSync(folder, { recursive: true, force: true });

@@ -36,11 +36,11 @@ export async function readExportedNames(
   }
   const read = await run(
     reader(() => {
-      function optionsFor(root: string): ts.CompilerOptions {
+      function optionsFor(): ts.CompilerOptions {
         const base = path.join(root, 'tsconfig.base.json');
         if (!existsSync(base)) return FALLBACK_OPTIONS;
-        const read = ts.readConfigFile(base, (file) => ts.sys.readFile(file));
-        const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, root);
+        const config = ts.readConfigFile(base, (file) => ts.sys.readFile(file));
+        const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
         return {
           ...parsed.options,
           noEmit: true,
@@ -65,7 +65,7 @@ export async function readExportedNames(
       }
 
       function exportedNames(): ExportedNames | ScriptIoError {
-        const program = ts.createProgram({ rootNames: [entry], options: optionsFor(root) });
+        const program = ts.createProgram({ rootNames: [entry], options: optionsFor() });
         const checker = program.getTypeChecker();
         const source = program.getSourceFile(entry);
         if (source === undefined) {
