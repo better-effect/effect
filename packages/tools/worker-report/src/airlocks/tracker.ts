@@ -1,10 +1,10 @@
+import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ghCall } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
-import { WorkerReportError } from '../errors.ts';
 import type { ClaimMarker } from '../cost-model.ts';
-import type { Claim } from '../model.ts';
+import { WorkerReportError } from '../errors.ts';
 import {
   bodiesOf,
   CLAIM_REF,
@@ -14,7 +14,9 @@ import {
   MARKER_QUERY,
   markersOf,
 } from '../claims-parse.ts';
+import type { Claim } from '../model.ts';
 
+export const CLAIM_CONCURRENCY = 6;
 export type GhRead = (args: readonly string[]) => Op<string, GhFailure>;
 
 function answerOf(read: GhRead, args: readonly string[]): Op<string | undefined> {
@@ -42,25 +44,32 @@ export function claims(
     if (refs === undefined) {
       return ctx.fail(new WorkerReportError({ message: 'the claim refs cannot be read' }));
     }
-    const found: Claim[] = [];
-    for (const ref of lines(refs)) {
+    const wanted = lines(refs).flatMap((ref) => {
       const groups = CLAIM_REF.exec(ref)?.groups;
-      if (groups === undefined) continue;
-      const issue = Number(groups['issue']);
-      const comments = await ctx.use(
-        answerOf(read, [
-          'api',
-          '--paginate',
-          `repos/${repository}/issues/${String(issue)}/comments?per_page=100`,
-          '--jq',
-          '.[] | .body | select(startswith("CLAIM ")) | @json',
-        ]),
-      );
-      if (comments === undefined) continue;
-      const claim = claimOf(issue, groups['stage'] ?? '', bodiesOf(comments));
-      if (claim !== undefined) found.push(claim);
-    }
-    return found;
+      return groups === undefined
+        ? []
+        : [{ issue: Number(groups['issue']), stage: groups['stage'] ?? '' }];
+    });
+    const answered = await ctx.use(
+      all(
+        wanted.map(({ issue, stage }) =>
+          op('claim-comments')(async (inner) => {
+            const comments = await inner.use(
+              answerOf(read, [
+                'api',
+                '--paginate',
+                `repos/${repository}/issues/${String(issue)}/comments?per_page=100`,
+                '--jq',
+                '.[] | .body | select(startswith("CLAIM ")) | @json',
+              ]),
+            );
+            return comments === undefined ? undefined : claimOf(issue, stage, bodiesOf(comments));
+          }),
+        ),
+        { concurrency: CLAIM_CONCURRENCY },
+      ),
+    );
+    return answered.filter((claim) => claim !== undefined);
   });
 }
 

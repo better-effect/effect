@@ -153,3 +153,13 @@ export function selfTestBody(id: string, nanos: string): string {
     ],
   });
 }
+
+export const GROK_BLOCK_START = '# >>> better-effect otel grok';
+export const GROK_BLOCK_END = '# <<< better-effect otel grok';
+export const GROK_BLOCK = `${GROK_BLOCK_START} (tools/scripts/setup-otel.sh)
+telemetry.otel_enabled = true
+telemetry.otel_metrics_exporter = "otlp"
+telemetry.otel_logs_exporter = "otlp"
+telemetry.otel_endpoint = "http://127.0.0.1:4318"
+telemetry.otel_protocol = "http/protobuf"
+${GROK_BLOCK_END}`;

@@ -1,9 +1,6 @@
-export const BRANCH_PREFIX = 'refs/heads/';
+import type { ListedWorktree } from './model.ts';
 
-export interface ListedWorktree {
-  readonly path: string;
-  readonly branch: string | undefined;
-}
+export const BRANCH_PREFIX = 'refs/heads/';
 
 export function parseWorktreeList(text: string): readonly ListedWorktree[] {
   return text
@@ -21,11 +18,4 @@ export function parseWorktreeList(text: string): readonly ListedWorktree[] {
         },
       ];
     });
-}
-
-export function changedPaths(text: string, skip: number): readonly string[] {
-  return text
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => line.slice(skip));
 }

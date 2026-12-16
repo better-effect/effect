@@ -33,6 +33,7 @@ import {
   trimmed,
   withoutOtel,
 } from './setup-codex.ts';
+import { hasGrokBlock, hasTelemetryTable, withGrokBlock, withoutGrokBlock } from './setup-grok.ts';
 import {
   envHas,
   envSet,
@@ -101,6 +102,8 @@ export interface Paths {
   readonly priorCodex: string;
   readonly claude: string;
   readonly codex: string;
+  readonly grokDir: string;
+  readonly grok: string;
   readonly opencodeDir: string;
   readonly t3: string;
   readonly plist: string;
@@ -171,6 +174,8 @@ export function pathsOf(env: Env): Paths {
     priorCodex: path.join(base, 'prior-codex-otel.toml'),
     claude: path.join(home, '.claude', 'settings.json'),
     codex: path.join(env['CODEX_HOME'] ?? path.join(home, '.codex'), 'config.toml'),
+    grokDir: path.join(home, '.grok'),
+    grok: path.join(home, '.grok', 'config.toml'),
     opencodeDir: path.join(home, '.config', 'opencode'),
     t3: env['T3_SETTINGS'] ?? path.join(home, '.t3', 'userdata', 'settings.json'),
     plist: path.join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`),
@@ -285,6 +290,19 @@ function hasCodex(paths: Paths): Op<boolean> {
         .split(path.delimiter)
         .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'codex')))) ||
         fileIs(fileState(path.dirname(paths.codex)), 'folder'))
+    );
+  });
+}
+
+function hasGrok(paths: Paths): Op<boolean> {
+  return op('setup-otel-has-grok')(async ({ signal }) => {
+    await yieldNow();
+    return (
+      !signal.aborted &&
+      (paths.searchPath
+        .split(path.delimiter)
+        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'grok')))) ||
+        fileIs(fileState(paths.grokDir), 'folder'))
     );
   });
 }
@@ -562,6 +580,23 @@ function checkCodex(setup: Setup): Op<void> {
   });
 }
 
+function checkGrok(setup: Setup): Op<void> {
+  return op('setup-otel-check-grok')(async (ctx) => {
+    const { paths, report } = setup;
+    if (!(await ctx.use(hasGrok(paths)))) {
+      report.skip('Grok is not installed');
+      return;
+    }
+    const text = valueOf(readText(paths.grok)) ?? '';
+    if (hasGrokBlock(text)) report.pass(`Grok (${paths.grok}, otel block in the config)`);
+    else if (hasTelemetryTable(text))
+      report.fail(
+        `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
+      );
+    else report.fail(`Grok (${paths.grok}: our otel block is missing)`);
+  });
+}
+
 function checkHarnesses(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-check-harnesses')(async (ctx) => {
     const { paths, report } = setup;
@@ -571,6 +606,7 @@ function checkHarnesses(setup: Setup): Op<void, SetupError> {
       else report.fail(`Claude Code (${paths.claude} env)`);
     } else report.skip('Claude Code is not installed');
     await ctx.use(checkCodex(setup));
+    await ctx.use(checkGrok(setup));
     if (await ctx.use(hasOpencode(paths))) {
       const file =
         opencodeCandidates(paths.opencodeDir).find((entry) => fileIs(fileState(entry), 'file')) ??
@@ -609,6 +645,24 @@ function installCodex(setup: Setup): Op<void, SetupError> {
       await ctx.use(step(writeText(paths.priorCodex, otelOnly(current), PRIVATE_FILE)));
     const next = current === undefined ? CODEX_BLOCK : `${withoutOtel(current)}\n\n${CODEX_BLOCK}`;
     await ctx.use(writeIfChanged(setup, paths.codex, next, 'Codex [otel]'));
+  });
+}
+
+function installGrok(setup: Setup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-install-grok')(async (ctx) => {
+    const { paths, report } = setup;
+    if (!(await ctx.use(hasGrok(paths)))) {
+      report.skip('Grok is not installed');
+      return;
+    }
+    const next = withGrokBlock(valueOf(readText(paths.grok)) ?? '');
+    if (next === undefined) {
+      report.fail(
+        `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
+      );
+      return;
+    }
+    await ctx.use(writeIfChanged(setup, paths.grok, next, 'Grok telemetry otel_* keys'));
   });
 }
 
@@ -674,12 +728,7 @@ function installHarnesses(setup: Setup): Op<void, SetupError> {
         mergeFile(setup, paths.t3, setT3, 'T3 observability and provider environments'),
       );
     else report.skip(`T3 Code settings not found (${paths.t3})`);
-    if (
-      !paths.searchPath
-        .split(path.delimiter)
-        .some((folder) => folder !== '' && holds(executableState(path.join(folder, 'grok'))))
-    )
-      report.skip('Grok is not installed (its variables are set in T3 anyway)');
+    await ctx.use(installGrok(setup));
   });
 }
 
@@ -713,6 +762,16 @@ function uninstallCodex(setup: Setup): Op<void, SetupError> {
   });
 }
 
+function uninstallGrok(setup: Setup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-uninstall-grok')(async (ctx) => {
+    const current = valueOf(readText(setup.paths.grok));
+    if (current === undefined || !hasGrokBlock(current)) return;
+    await ctx.use(
+      writeIfChanged(setup, setup.paths.grok, withoutGrokBlock(current), 'removed Grok otel keys'),
+    );
+  });
+}
+
 function removeCollector(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-collector')(async (ctx) => {
     const { paths, report } = setup;
@@ -735,6 +794,7 @@ function removeHarnesses(setup: Setup): Op<void, SetupError> {
         mergeFile(setup, paths.claude, unsetClaude, 'removed Claude Code telemetry env'),
       );
     await ctx.use(uninstallCodex(setup));
+    await ctx.use(uninstallGrok(setup));
     const opencode =
       opencodeCandidates(paths.opencodeDir).find((file) => fileIs(fileState(file), 'file')) ??
       opencodeCandidates(paths.opencodeDir)[0] ??

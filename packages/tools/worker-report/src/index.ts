@@ -1,6 +1,6 @@
+export { gitDirectoryOf } from './airlocks/git.ts';
 export { parseWorktreeList } from './worktree-list.ts';
-export type { ListedWorktree } from './worktree-list.ts';
-export { parseProcessList } from './process-list.ts';
+export { parseCwdList, parseProcessList } from './process-list.ts';
 export {
   linksOf,
   linksQuery,
@@ -15,8 +15,8 @@ export {
 export type { RunFacts } from './runs-parse.ts';
 export { directoryIn } from './session-lookup.ts';
 export { DEFAULT_PRICES, readPrices } from './airlocks/prices.ts';
-export { claimOf, markersOf } from './claims-parse.ts';
 export { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
+export { claimOf, markersOf } from './claims-parse.ts';
 export type { GhRead } from './airlocks/tracker.ts';
 export {
   DEFAULT_DIAGNOSIS_LIMITS,
@@ -33,11 +33,19 @@ export {
   wrongPlace,
 } from './diagnose.ts';
 export { WorkerReportError } from './errors.ts';
+export { INSPECT_CONCURRENCY, inspectWorktrees, repositoryFacts } from './repository.ts';
+export { readSources } from './sources.ts';
+export type { SourceFacts, Sources } from './sources.ts';
 export type {
   Claim,
   DiagnosisLimits,
   Facts,
+  GitAnswer,
+  GitRun,
   HarnessProcess,
+  ListedWorktree,
+  RepositoryFacts,
+  RunSource,
   SessionLink,
   SlotRun,
   SlotRuns,

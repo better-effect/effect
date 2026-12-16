@@ -1,34 +1,48 @@
-import { execFileSync } from 'node:child_process';
 import { readlinkSync } from 'node:fs';
 import { platform } from 'node:process';
 import { airlockSync, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import type { Result, SyncResult } from '@better-effect/kernel';
 import type { WorkerReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
-import { parseProcessList } from '../process-list.ts';
 import type { HarnessProcess } from '../model.ts';
+import { parseCwdList, parseProcessList } from '../process-list.ts';
+import { execAnswer } from './exec.ts';
 
-function processDirectory(pid: number): SyncResult<string, WorkerReportError> {
-  return airlockSync(() => {
-    if (platform === 'linux') return readlinkSync(`/proc/${String(pid)}/cwd`);
-    const lines = execFileSync('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).split('\n');
-    return lines.find((line) => line.startsWith('n'))?.slice(1) ?? '';
-  }, failureOf);
+function linuxDirectory(pid: number): SyncResult<string, WorkerReportError> {
+  return airlockSync(() => readlinkSync(`/proc/${String(pid)}/cwd`), failureOf);
 }
 
-export function harnessProcesses(): SyncResult<readonly HarnessProcess[], WorkerReportError> {
-  const listed = airlockSync(
-    () => execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', stdio: 'pipe' }),
-    failureOf,
-  );
+async function directoriesOf(
+  pids: readonly number[],
+): Promise<Result<ReadonlyMap<number, string>, never>> {
+  if (pids.length === 0) return ok(new Map());
+  if (platform === 'linux') {
+    return ok(
+      new Map(
+        pids.map((pid) => {
+          const read = linuxDirectory(pid);
+          return [pid, read.kind === 'ok' ? read.value : ''];
+        }),
+      ),
+    );
+  }
+  const answer = await execAnswer('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', pids.join(',')]);
+  return answer.kind === 'ok' ? ok(parseCwdList(answer.value.stdout)) : answer;
+}
+
+export async function harnessProcesses(): Promise<
+  Result<readonly HarnessProcess[] | undefined, never>
+> {
+  const listed = await execAnswer('ps', ['-axo', 'pid=,command=']);
   if (listed.kind !== 'ok') return listed;
+  if (listed.value.failed) return ok(undefined);
+  const processes = parseProcessList(listed.value.stdout);
+  const directories = await directoriesOf(processes.map((process) => process.pid));
+  if (directories.kind !== 'ok') return directories;
   return ok(
-    parseProcessList(listed.value).map((process) => {
-      const directory = processDirectory(process.pid);
-      return { ...process, directory: directory.kind === 'ok' ? directory.value : '' };
-    }),
+    processes.map((process) => ({
+      ...process,
+      directory: directories.value.get(process.pid) ?? '',
+    })),
   );
 }
