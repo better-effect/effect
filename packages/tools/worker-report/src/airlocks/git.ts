@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { airlockSync } from '@better-effect/kernel';
+import { airlockSync, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { WorkerReportError } from '../errors.ts';
-import type { Worktree } from '../model.ts';
+import type { ListedWorktree, Worktree } from '../model.ts';
+
+export type { ListedWorktree } from '../model.ts';
 
 export const GIT_OUTPUT_LIMIT = 67_108_864;
 export const BRANCH_PREFIX = 'refs/heads/';
@@ -26,11 +28,6 @@ function git(directory: string, args: readonly string[]): string {
     stdio: ['ignore', 'pipe', 'ignore'],
     maxBuffer: GIT_OUTPUT_LIMIT,
   });
-}
-
-export interface ListedWorktree {
-  readonly path: string;
-  readonly branch: string | undefined;
 }
 
 export function parseWorktreeList(text: string): readonly ListedWorktree[] {
@@ -124,3 +121,5 @@ export function remoteBranches(
     failureOf,
   );
 }
+
+export const gitDirectoryOf: (worktree: string) => string | undefined = notImplemented;

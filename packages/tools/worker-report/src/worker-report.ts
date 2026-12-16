@@ -27,8 +27,10 @@ import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { costReport } from './cost-run.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
-import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
+import type { Facts, RunSource, TrackerFacts, Worktree } from './model.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
+
+export type { TrackerFacts } from './model.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
@@ -173,11 +175,6 @@ const gitFacts = (cwd: string, wanted: ReadonlySet<number>): Op<GitFacts> =>
     };
   });
 
-export interface TrackerFacts {
-  readonly claims: readonly Claim[] | undefined;
-  readonly pulls: ReadonlyMap<number, number>;
-}
-
 function emptyTracker(): TrackerFacts {
   return { claims: undefined, pulls: new Map() };
 }
@@ -209,12 +206,6 @@ const directoriesOf = (
     }
     return Promise.resolve(directories);
   });
-
-interface RunSource {
-  readonly runs: readonly SlotRuns[] | undefined;
-  readonly links: readonly SessionLink[] | undefined;
-  readonly source: string;
-}
 
 const COMMAND_MARK = ': Command failed:';
 

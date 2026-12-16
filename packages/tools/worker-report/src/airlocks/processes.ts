@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readlinkSync } from 'node:fs';
 import { basename } from 'node:path';
 import { platform } from 'node:process';
-import { airlockSync } from '@better-effect/kernel';
+import { airlockSync, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { WorkerReportError } from '../errors.ts';
@@ -55,3 +55,5 @@ export function harnessProcesses(): SyncResult<readonly HarnessProcess[], Worker
     failureOf,
   );
 }
+
+export const parseCwdList: (text: string) => ReadonlyMap<number, string> = notImplemented;
