@@ -10,6 +10,7 @@
 <do>
 
 - Move the issue to the merge state (<fact>tracker.labels:swap</fact>).
+- Keep your claim through the swap. An approval is no hand-off: the rule "release before the swap" does not apply. Go on to the merge with the same claim. `ai-sdlc/responsibilities/merge/queue-a-merge.md` releases it with the reason `waiting`.
 
 </do>
 

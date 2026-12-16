@@ -33,7 +33,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - Count one pick for each vendor: the oldest pick marker of that vendor. The creation time decides. At the same second, the comment with the lower id is older. Each later pick marker of the same vendor is void.
 - A pick marker of the asker vendor is void too.
 - A void pick never counts toward the quorum and never makes a disagreement.
-- A pick is also void when it fails a check of what a pick holds: the decision policy file in this folder.
+- A pick is also void when it fails a check of what a pick holds: the file decision-policy.md of this folder.
 - Before its pick, a worker checks the represented vendors by the labels only. The next section forbids it to read the comments. After it posts its pick, it reads every comment. When an older pick marker of its vendor is there, its own pick is void. It adds the label of its vendor when the label is missing, and it posts no other marker on the decision.
 - Sample: two workers on models B1 and B2 of vendor B claim and post at the same time. The pick of B1 is two seconds older. It counts. The pick of B2 is void. Later a run deletes the label of vendor B. A worker on model B3 gets the line, posts its pick and then reads the comments. It finds the older pick of B1. Its pick is void, and it adds the label of B again. Vendor B still has one counted pick.
 
