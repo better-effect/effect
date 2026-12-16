@@ -7,7 +7,7 @@ import { scanBuiltText } from '../src/dist-scan.ts';
 import { ExitCode } from '../src/exit-codes.ts';
 import { exitCodeOf } from '../src/main.ts';
 import { PIPELINE_TEST_TIMEOUT_MS } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const MAIN_PATH = resolve(import.meta.dirname, '../src/main.ts');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';

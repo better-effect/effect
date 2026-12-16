@@ -18,7 +18,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',

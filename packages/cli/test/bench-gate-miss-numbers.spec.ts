@@ -1,6 +1,6 @@
 import { op } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 import type { BundleSize } from '../src/bench/bundle.ts';
 import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';

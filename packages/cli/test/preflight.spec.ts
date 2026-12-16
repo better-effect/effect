@@ -5,7 +5,7 @@ import { preflight } from '../src/preflight.ts';
 import type { ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CWD = '/work/app';
 

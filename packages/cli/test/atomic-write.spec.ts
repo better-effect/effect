@@ -10,7 +10,7 @@ import { nodeFs } from '../src/node-host.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const TARGET = join('/virtual', 'src', 'file.ts');
 const TEMP_NAME = /file\.ts\.be-tmp-[0-9a-f-]{36}$/;

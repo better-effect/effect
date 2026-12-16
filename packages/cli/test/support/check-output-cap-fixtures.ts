@@ -3,7 +3,7 @@ import { check, formatFinding, sortFindings } from '../../src/check.ts';
 import type { Exec, ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../../src/types.ts';
 import { failingWritePorts, makeProject, projectInfo, readFileText, realPorts } from './project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const OUTPUT_LIMIT = 200;
 export const REPORT_FILE = 'be-check.jsonl';

@@ -11,7 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 
 export { cleanupProjects };
 

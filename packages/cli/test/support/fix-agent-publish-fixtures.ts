@@ -8,7 +8,7 @@ import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
 import type { PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 
 const FIXTURE_GIT_CONFIG =
   '[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n';

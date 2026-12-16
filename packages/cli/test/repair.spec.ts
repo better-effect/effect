@@ -9,7 +9,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { diagnostic, locate, scriptedTsc } from './support/repair-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NOT_FOUND_SOURCE = [
   "import { op } from '@better-effect/core';",

@@ -5,7 +5,7 @@ import { checkDuplicates } from '../src/check/jscpd.ts';
 import type { JscpdOutcome } from '../src/check/jscpd.ts';
 import type { Ports } from '../src/ports.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

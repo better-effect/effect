@@ -15,7 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
 const DURATION_SOURCE = [

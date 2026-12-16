@@ -3,7 +3,7 @@ import ts from 'typescript';
 import { collectMechanicalFixes } from '../../src/check/fix.ts';
 import { missingNamedErrorGenerator } from '../../src/check/named-error-generator.ts';
 import { linkWorkspace, makeProject, realPorts } from './project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const CORE_PACKAGE = JSON.stringify({
   name: 'fixture',

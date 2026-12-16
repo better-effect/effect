@@ -7,7 +7,7 @@ import { UNMAPPED_GROUP, resolveSite } from '../src/report-sites.ts';
 import type { GeneratedNameRow } from '../src/report-sites.ts';
 import type { SiteDraft } from '../src/types.ts';
 import { parts } from './support/report-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const DRAFT: SiteDraft = {
   rule: 'migrate-run',

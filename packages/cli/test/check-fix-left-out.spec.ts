@@ -7,7 +7,7 @@ import type { FixGenerator } from '../src/check/fix.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import { PACKAGE_JSON, cleanupProjects, usePipelineTimeout } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SOURCES = {
   'src/a.ts': 'export const a = 1;\n',

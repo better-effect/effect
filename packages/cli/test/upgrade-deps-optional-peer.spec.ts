@@ -11,7 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const BASE = JSON.stringify({ name: 'worker', version: '1.0.0', dependencies: { hono: '^4.0.0' } });

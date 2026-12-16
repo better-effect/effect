@@ -8,7 +8,7 @@ import { nodeDistFs } from '../src/node-host.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding, DistFs, EntryKind } from '../src/dist-scan.ts';
 import { awaitAt, sideFinding } from './support/dist-scan-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NO_DIST_ID = 'be/no-dist';
 const CLEAN = 'export const answer = 42;';

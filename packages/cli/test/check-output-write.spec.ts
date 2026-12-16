@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { CHECK_REPORT_FILE, writeOutputFile } from '../src/check/output.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/project';
 const TEXT = '{"severity":"error"}\n';

@@ -8,7 +8,7 @@ import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
 import type { ExecResult, Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SIDE: Worktree = Object.freeze({ path: '/work/side', gitSha: 'abc123' });
 const PACKAGE_PREFIX = 'cannot read /work/side/package.json: ';

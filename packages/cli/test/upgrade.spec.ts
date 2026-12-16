@@ -25,7 +25,7 @@ import {
   loadMappingTable,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { valueOfOp, valuedOp } from '../src/op-value.ts';
+import { valueOfOp, valuedOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

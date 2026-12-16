@@ -9,7 +9,7 @@ import type {
   PolishOutcome,
 } from '../../src/polish.ts';
 import { runPolish } from '../../src/polish.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 export const CWD = '/work/app';
 
 export interface Script {

@@ -12,7 +12,7 @@ import {
   printedOf,
   projectWith,
 } from './support/check-output-cap-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

@@ -2,7 +2,7 @@ import type { PlatformPath } from 'node:path';
 import { describe, expect, it, rs } from '@rstest/core';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFs, EntryKind } from '../src/dist-scan.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 rs.mock('node:path', () => {
   const { win32 } = rs.requireActual<{ readonly win32: PlatformPath }>('node:path');

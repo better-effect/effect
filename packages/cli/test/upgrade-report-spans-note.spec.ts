@@ -13,7 +13,7 @@ import {
   writeTree,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NOTE =
   'Every migrated op is named where it is defined and now records a span of that name; the old code recorded spans only where it asked for them, so with tracing on a trace holds more spans than before.';

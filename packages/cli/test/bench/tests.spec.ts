@@ -6,7 +6,7 @@ import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { realPorts } from '../support/project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 const SIDE: Worktree = { path: '/work/before', gitSha: 'aaa111' };
 

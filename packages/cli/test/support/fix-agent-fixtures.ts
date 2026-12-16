@@ -11,7 +11,7 @@ import type { HarnessName, PolishHarness, PolishRequest } from '../../src/polish
 import type { ExecResult, Ports } from '../../src/ports.ts';
 import type { CheckResult } from '../../src/types.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const AGENT_TEST_TIMEOUT_MS = 300_000;
 

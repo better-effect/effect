@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { portableOf } from '../src/upgrade/portable.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/work/app';
 

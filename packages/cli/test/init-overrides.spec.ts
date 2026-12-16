@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { INIT_OVERRIDE_KEY, readInitOverrides } from '../src/init/overrides.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { runInit } from '../src/init/stage.ts';
 import type { InitResult } from '../src/init/stage.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';

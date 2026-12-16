@@ -5,7 +5,7 @@ import { WorktreeError, addBeforeWorktree, removeWorktree } from '../src/worktre
 import type { ExecResult } from '../src/ports.ts';
 import type { ExecCall } from './support/fake-ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/repo/lambda/stripe-webhook-router';
 const PREFIX = 'lambda/stripe-webhook-router/';

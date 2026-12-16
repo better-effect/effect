@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline/promises';
-import { run } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import {
   createDirOp,
@@ -18,13 +18,13 @@ import {
 } from './airlocks/node.ts';
 import type { NodeFsError, NodeProcessError } from './airlocks/node.ts';
 import type { DistFs } from './dist-scan.ts';
-import { valueOfResult } from './op-value.ts';
 import type { Exec, Fs, Git, Io } from './ports.ts';
 
 type NodeFailure = NodeFsError | NodeProcessError;
 
 async function settled<Value>(operation: Op<Value, NodeFailure>): Promise<Value> {
-  return valueOfResult(await run(operation));
+  const result = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(causeOf(result));
 }
 
 export const nodeExec: Exec = Object.freeze<Exec>({

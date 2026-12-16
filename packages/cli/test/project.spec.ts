@@ -8,7 +8,7 @@ import {
   loadProject,
   readPackageJson,
 } from '../src/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 import type { Ports } from '../src/ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';

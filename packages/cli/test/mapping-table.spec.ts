@@ -6,7 +6,7 @@ import {
   loadMessageKeys,
   loadMessageKeyWins,
 } from '../src/mapping-table.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const OUTCOMES: readonly string[] = ['exact', 'inferred', 'defaulted', 'fallback'];
 const CONFIDENCES: readonly string[] = ['high', 'medium', 'low'];

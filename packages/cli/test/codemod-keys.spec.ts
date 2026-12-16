@@ -11,7 +11,7 @@ import {
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
 import { AFTER_B, EFFECT_A, EFFECT_B } from './support/codemod-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const draftWith = (fields: Readonly<Record<string, unknown>>): unknown =>
   expect.objectContaining(fields);

@@ -13,7 +13,7 @@ import type { UpgradeOptions, UpgradeStages } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const MARKER = 'jane-doe-home';
 const tops: string[] = [];

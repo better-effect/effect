@@ -20,7 +20,7 @@ import {
 } from './support/project.ts';
 import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
 import { parsedSource, useItem } from './support/use-items.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

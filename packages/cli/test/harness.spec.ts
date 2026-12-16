@@ -6,7 +6,7 @@ import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import { BenchError } from '../src/bench/types.ts';
 import type { Worktree } from '../src/bench/types.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';

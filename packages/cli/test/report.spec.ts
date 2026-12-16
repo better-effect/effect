@@ -11,7 +11,7 @@ import type { MigrationReport, SiteInput } from '../src/report.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
 import { FORK, SLEEP, TIMEOUT, parts } from './support/report-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const EXPECTED_MARKDOWN = [
   '# be-codemod migration report',

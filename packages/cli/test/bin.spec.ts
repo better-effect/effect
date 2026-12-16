@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { main, USAGE } from '../src/main.ts';
 import { nodeIo } from '../src/node-host.ts';
 import { cleanupProjects, PACKAGES_DIR } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

@@ -9,7 +9,7 @@ import type { RuntimeEntry, RuntimeOptions } from '../../src/bench/runtime.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 const ENTRY: RuntimeEntry = { name: 'lambda', file: '/w/dist/lambda.mjs' };
 

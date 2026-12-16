@@ -10,7 +10,7 @@ import type { Worktree } from '../src/bench/types.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const BEFORE: Worktree = { path: '/tmp/before', gitSha: 'aaa1111' };
 const AFTER: Worktree = { path: '/work/app', gitSha: 'bbb2222' };

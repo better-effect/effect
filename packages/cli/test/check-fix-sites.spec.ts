@@ -15,7 +15,7 @@ import {
   rewrite,
 } from './support/check-fix-sites.ts';
 import { makeProject, projectInfo, readFileText, realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 usePipelineTimeout();
 

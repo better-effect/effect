@@ -2,7 +2,7 @@ import type { ValueOf } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check } from '../src/check.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE_JSON = JSON.stringify({
   name: 'fixture',

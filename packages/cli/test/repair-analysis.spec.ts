@@ -12,7 +12,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { diagnostic, locate, scriptedTsc } from './support/repair-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const FILE = 'src/a.ts';
 const MESSAGE = 'scripted type error';

@@ -14,7 +14,7 @@ import {
 } from './support/upgrade-format.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const ROOT = '/work/app';
 const CHOICES: StageChoices = { codemodChanged: [], generated: [], install: INSTALLED };

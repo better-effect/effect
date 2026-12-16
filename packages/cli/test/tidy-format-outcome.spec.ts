@@ -4,7 +4,7 @@ import type { ExecResult } from '../src/ports.ts';
 import { formatFiles } from '../src/tidy.ts';
 import type { FormatOutcome } from '../src/tidy.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/project';
 

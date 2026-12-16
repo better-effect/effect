@@ -12,7 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const REGISTRY: DepSource = { kind: 'registry' };
 const TARBALL_FILES = ['core', 'wire', 'cache', 'schedule', 'test'].map(

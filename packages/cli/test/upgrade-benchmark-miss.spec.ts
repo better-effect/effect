@@ -12,7 +12,7 @@ import {
   inSrc,
 } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const BUNDLE_MISS: GateMiss = {
   gate: 'bundle',

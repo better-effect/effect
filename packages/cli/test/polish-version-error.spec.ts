@@ -6,7 +6,7 @@ import type { PolishDeps, PolishGit, PolishHarness } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import type { ExecResult } from '../src/ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CWD = '/work/app';
 const REQUEST = { batch: 'one finding', repo: CWD, round: 1 };

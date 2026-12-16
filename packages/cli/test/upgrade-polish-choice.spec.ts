@@ -4,7 +4,7 @@ import { HARNESS_PROGRAM } from '../src/polish/launchers.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import { choosePolish } from '../src/upgrade/polish-choice.ts';
 import { realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const NOTICE = (name: HarnessName): string =>
   `better-effect upgrade: polish loop on: ${name} (${HARNESS_PROGRAM[name]}) runs headless after the deterministic pass and may edit source files`;

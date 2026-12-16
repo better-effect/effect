@@ -15,7 +15,7 @@ import type { ExecCall } from './support/fake-ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject } from './support/project.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const RUNS_AS_ROOT = process.getuid?.() === 0;
 const modeIt = it.skipIf(RUNS_AS_ROOT);

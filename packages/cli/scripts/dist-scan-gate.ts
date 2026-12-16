@@ -1,8 +1,7 @@
-import { causeOf } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { attempt } from '../src/airlocks/attempt.ts';
-import { valueOfOp } from '../src/op-value.ts';
 import { scanDist } from '../src/dist-scan.ts';
 import type { DistFinding } from '../src/dist-scan.ts';
 import { nodeDistFs } from '../src/node-host.ts';
@@ -35,7 +34,9 @@ function lineOf(project: string, finding: DistFinding): string {
 }
 
 async function report(project: string, folder: string): Promise<number> {
-  const findings = await valueOfOp(scanDist(folder, nodeDistFs));
+  const scan = await run(scanDist(folder, nodeDistFs));
+  if (scan.kind !== 'ok') return panic(causeOf(scan));
+  const findings = scan.value;
   for (const finding of findings) console.error(lineOf(project, finding));
   console.log(`dist scan ${project}: ${String(findings.length)} findings`);
   return findings.length === 0 ? EXIT_CLEAN : EXIT_FINDINGS;

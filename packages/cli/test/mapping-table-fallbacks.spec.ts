@@ -7,7 +7,7 @@ import type {
   loadMessageKeys,
   loadMessageKeyWins,
 } from '../src/mapping-table.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 interface Loaders {
   readonly loadMappingTable: typeof loadMappingTable;

@@ -10,7 +10,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

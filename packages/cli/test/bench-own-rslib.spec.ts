@@ -5,7 +5,7 @@ import { attempt } from '../src/airlocks/attempt.ts';
 import { measureBundles, ownRslibScript } from '../src/bench/bundle.ts';
 import { BenchError } from '../src/bench/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const ROOT = '/p';
 const SIDE = { path: ROOT, gitSha: 'aaa111' };

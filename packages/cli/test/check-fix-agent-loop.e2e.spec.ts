@@ -50,7 +50,7 @@ import {
   batchSubject,
 } from './support/fix-agent-fixtures.ts';
 import type { Process } from './support/fix-agent-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 

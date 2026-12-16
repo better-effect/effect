@@ -6,7 +6,7 @@ import type { Exec, Fs, Ports } from '../src/ports.ts';
 import { addBeforeWorktree } from '../src/worktree.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { realPorts } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SIDE: Worktree = { path: '/var/x', gitSha: 'aaa111' };
 

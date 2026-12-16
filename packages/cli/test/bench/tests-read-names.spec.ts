@@ -4,7 +4,7 @@ import { runTests } from '../../src/bench/tests.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
-import { valueOfOp } from '../../src/op-value.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 afterAll(cleanupProjects);
 

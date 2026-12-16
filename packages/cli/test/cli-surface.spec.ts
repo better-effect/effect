@@ -6,7 +6,7 @@ import type { Io } from '../src/ports.ts';
 import { parseUpgradeArgs } from '../src/upgrade.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { PACKAGES_DIR } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const USAGE_TEXT = [
   'Usage: better-effect <command> [options]',

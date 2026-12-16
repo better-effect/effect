@@ -7,7 +7,7 @@ import type { CheckOptions } from '../src/check.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import type { CheckFinding, ProjectInfo } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT_DIR = '/work/project';
 

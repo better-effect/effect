@@ -8,7 +8,7 @@ import type { CheckResult } from '../src/types.ts';
 import { fakeWorld } from './support/fake-ports.ts';
 import { isRecord, readJson } from './support/json-read.ts';
 import { CWD, SPEC_BEFORE, TEST_FILE } from './support/polish-fake.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 describe('[polish] inside upgrade', () => {
   const FILES: Readonly<Record<string, string>> = {

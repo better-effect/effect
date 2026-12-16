@@ -21,7 +21,7 @@ import {
 } from './support/json-read.ts';
 import type { Guarded } from './support/json-read.ts';
 import { FIXTURE_TSCONFIG, realPorts, writeTree } from './support/project.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const tops: string[] = [];
 

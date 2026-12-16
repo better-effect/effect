@@ -19,7 +19,7 @@ import {
   testRound,
 } from './support/polish-fake.ts';
 import type { Script } from './support/polish-fake.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const FLAT: Script = { after: 10 };
 

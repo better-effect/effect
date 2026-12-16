@@ -16,7 +16,7 @@ import {
 } from './support/upgrade-format.ts';
 import type { StageChoices } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CHOICES: StageChoices = {
   codemodChanged: ['src/index.ts'],

@@ -8,7 +8,7 @@ import {
   rig,
   unknownOption,
 } from './support/upgrade-polish-main-fixtures.ts';
-import { valueOfOp } from '../src/op-value.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
