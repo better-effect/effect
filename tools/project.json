@@ -73,7 +73,6 @@
         "{projectRoot}/scripts/api-parameter-names.ts",
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/test/api-report*",
         "{projectRoot}/scripts/test/api-changeset*",
         "{projectRoot}/scripts/test/api-parameter-names*",
@@ -97,7 +96,6 @@
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
-        "{projectRoot}/scripts/lint-api-casing-allow*",
         "{projectRoot}/scripts/test/export-drift*",
         "{projectRoot}/scripts/test/clean-room-pin*",
         "{projectRoot}/scripts/test/kit-reexports*",
@@ -122,17 +120,16 @@
         "toolsRepo",
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/vocabulary*",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/lint-api*",
-        "{projectRoot}/scripts/test/casing-allow-airlocks*",
         "{projectRoot}/scripts/test/llms*",
         "{projectRoot}/scripts/test/support/lint-api*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/lint-api scripts/test/casing-allow-airlocks scripts/test/llms",
+        "command": "rstest run scripts/test/lint-api scripts/test/llms",
         "cwd": "tools"
       }
     },
@@ -144,7 +141,6 @@
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/size-exceptions.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
         "{projectRoot}/scripts/test/not-implemented-placeholder*",
@@ -173,7 +169,6 @@
         "{projectRoot}/scripts/red-scope-history.ts",
         "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
-        "{projectRoot}/scripts/clean-room-allow.json",
         "{projectRoot}/scripts/test/check-pr-frozen*",
         "{projectRoot}/scripts/test/check-tests-frozen*",
         "{projectRoot}/scripts/test/check-red-scope*",
@@ -207,7 +202,6 @@
         "toolsShared",
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/size-exceptions.ts",
         "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/run-queue-verdict.ts",
         "{projectRoot}/scripts/push-checks.ts",
@@ -218,6 +212,7 @@
         "{projectRoot}/scripts/run-staged-checks.ts",
         "{projectRoot}/scripts/preflight*.ts",
         "{projectRoot}/scripts/changed-lint-files.ts",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/vocabulary.json",
         "{projectRoot}/scripts/test/pr-size*",
         "{projectRoot}/scripts/test/queue-verdict*",
@@ -258,13 +253,15 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/vocabulary*",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/vocabulary-*",
+        "{projectRoot}/scripts/test/touched-gate*",
         "{projectRoot}/scripts/test/support/vocabulary-check.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/vocabulary-",
+        "command": "rstest run scripts/test/vocabulary- scripts/test/touched-gate",
         "cwd": "tools"
       }
     },
@@ -399,6 +396,7 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/docs-samples.ts",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
@@ -660,6 +658,21 @@
         "command": "node tools/scripts/vocabulary-check.ts"
       }
     },
+    "lint-api": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/lint-api-gate.ts"
+      }
+    },
+    "docs-samples": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/docs-samples.ts"
+      }
+    },
     "doc-samples": {
       "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
       "cache": false,
@@ -688,13 +701,6 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
-      }
-    },
-    "exception-lists": {
-      "cache": false,
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "nx run tools-exception-lists:run"
       }
     },
     "built-globals": {

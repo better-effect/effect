@@ -173,8 +173,8 @@ jobs:
       - uses: ./.github/actions/setup
 
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
-      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,exception-lists,lint-rule-rows -p tools)
-        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,exception-lists,lint-rule-rows -p tools --output-style=static
+      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools)
+        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools --output-style=static
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
@@ -189,6 +189,12 @@ jobs:
 
       - name: Vocabulary check (pnpm nx run-many -t vocabulary -p tools)
         run: pnpm nx run-many -t vocabulary -p tools --output-style=static
+
+      - name: Public API lint (pnpm nx run-many -t lint-api -p tools)
+        run: pnpm nx run-many -t lint-api -p tools --output-style=static
+
+      - name: Docs samples (pnpm nx run-many -t docs-samples -p tools)
+        run: pnpm nx run-many -t docs-samples -p tools --output-style=static
 
       - name: Doc samples (pnpm nx run-many -t doc-samples -p tools)
         run: pnpm nx run-many -t doc-samples -p tools --output-style=static

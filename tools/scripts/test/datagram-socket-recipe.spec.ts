@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = path.join(ROOT, 'docs/migration/exports/effect/socket/DatagramSocket.md');
@@ -107,9 +108,6 @@ interface Report {
   readonly bare: Readonly<Record<string, Built>>;
   readonly closed: unknown;
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
 
 const isBuilt = (value: unknown): value is Built =>
   isRecord(value) && 'read' in value && 'write' in value && 'open' in value;
@@ -230,11 +228,13 @@ describe('the DatagramSocket recipe example', () => {
     expect(read).toMatchObject({
       className: 'DatagramSocketReadError',
       name: 'DatagramSocketReadError',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
     expect(write).toMatchObject({
       className: 'DatagramSocketWriteError',
       name: 'DatagramSocketWriteError',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
   });
@@ -244,11 +244,13 @@ describe('the DatagramSocket recipe example', () => {
     expect(open).toMatchObject({
       className: 'DatagramSocketOpenError',
       name: 'DatagramSocketOpenError',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
     expect(report().closed).toMatchObject({
       className: 'DatagramSocketClosedError',
       name: 'DatagramSocketClosedError',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
   });

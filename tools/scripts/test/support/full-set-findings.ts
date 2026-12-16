@@ -7,6 +7,7 @@ import type { Linter } from 'eslint';
 import local from '../../../lint-local/plugin.ts';
 import { publicExportsOf } from '../../changed-lint-public.ts';
 import { changedBlocks, changedSet } from '../../changed-lint-rules.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const CONFIG_FILE = path.join(ROOT, 'eslint.config.ts');
@@ -22,10 +23,6 @@ const DIRECTIVE_NAMES: readonly string[] = [
   ['@ts', 'expect-error'].join('-'),
   ['@ts', 'nocheck'].join('-'),
 ];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
 
 function isConfigList(value: unknown): value is readonly Linter.Config[] {
   return Array.isArray(value) && value.every(isRecord);

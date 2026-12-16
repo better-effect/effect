@@ -1,7 +1,6 @@
 import { parseJsonSync } from './airlocks/script-io.ts';
 import { compileRegExp } from './airlocks/vocabulary-io.ts';
 import {
-  ALLOW_FILE,
   DECISION_ID,
   DEFAULT_WHERE,
   SCOPE_KINDS,
@@ -10,8 +9,7 @@ import {
   isRecord,
 } from './vocabulary-model.ts';
 import type {
-  AllowEntry,
-  Json,
+  JSONValue,
   Scope,
   ScopeKind,
   Vocabulary,
@@ -19,8 +17,6 @@ import type {
 } from './vocabulary-model.ts';
 import { isArray, outcomeMessage } from '@better-effect/kernel/guards';
 
-const ALLOW_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
-const GLOB_CHARACTERS = /[*?[{]/u;
 const QUOTED = /^(['"])(.*)\1$/u;
 
 function isStringList(value: unknown): value is readonly string[] {
@@ -31,13 +27,13 @@ function isScopeKind(value: unknown): value is ScopeKind {
   return SCOPE_KINDS.some((kind) => kind === value);
 }
 
-function parseJson(text: string, what: string): unknown {
+function parseJSON(text: string, what: string): unknown {
   const read = parseJsonSync(text, what);
   if (read.kind === 'ok') return read.value;
   return fail(outcomeMessage(read));
 }
 
-function requireText(source: Json, key: string, at: string): string {
+function requireText(source: JSONValue, key: string, at: string): string {
   const value = source[key];
   if (typeof value !== 'string' || value.trim() === '') {
     return fail(`${at}: "${key}" must be a non-empty string`);
@@ -45,7 +41,7 @@ function requireText(source: Json, key: string, at: string): string {
   return value;
 }
 
-function optionalList(source: Json, key: string, at: string): readonly string[] | undefined {
+function optionalList(source: JSONValue, key: string, at: string): readonly string[] | undefined {
   const value = source[key];
   if (value === undefined) return undefined;
   if (!isStringList(value)) return fail(`${at}: "${key}" must be a list of strings`);
@@ -85,7 +81,7 @@ function parseDecision(text: string, at: string): readonly string[] {
   });
 }
 
-function parsePattern(source: Json, at: string): RegExp | undefined {
+function parsePattern(source: JSONValue, at: string): RegExp | undefined {
   const text = source['bannedPattern'];
   if (text === undefined) return undefined;
   if (typeof text !== 'string') return fail(`${at}: "bannedPattern" must be a string`);
@@ -96,7 +92,7 @@ function parsePattern(source: Json, at: string): RegExp | undefined {
   );
 }
 
-function parseBanned(source: Json, at: string): readonly string[] {
+function parseBanned(source: JSONValue, at: string): readonly string[] {
   const banned = source['banned'];
   if (!isStringList(banned)) return fail(`${at}: "banned" must be a list of strings`);
   return banned;
@@ -184,7 +180,7 @@ function checkDecisions(
 }
 
 export function parseVocabulary(text: string): Vocabulary {
-  const raw = parseJson(text, VOCABULARY_FILE);
+  const raw = parseJSON(text, VOCABULARY_FILE);
   if (!isRecord(raw)) return fail(`${VOCABULARY_FILE} must hold an object`);
   if (raw['version'] !== 1) return fail('unsupported version: the vocabulary file is version 1');
   const g4Table = raw['g4Table'];
@@ -198,41 +194,4 @@ export function parseVocabulary(text: string): Vocabulary {
   checkMeanings(entries);
   checkDecisions(entries, decisions);
   return { g4Table, decisions, entries };
-}
-
-function isRealDate(text: string): boolean {
-  const match = ALLOW_DATE.exec(text);
-  if (match === null) return false;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  );
-}
-
-function parseAllowEntry(raw: unknown, index: number): AllowEntry {
-  const at = `allow entry ${String(index)}`;
-  if (!isRecord(raw)) return fail(`${at} must be an object`);
-  const entryPath = requireText(raw, 'path', at);
-  const names = isStringList(raw['names']) ? raw['names'] : undefined;
-  const expires = requireText(raw, 'expires', at);
-  if (GLOB_CHARACTERS.test(entryPath)) {
-    fail(`${at}: "path" must be one exact file, not a pattern: ${entryPath}`);
-  }
-  if (names === undefined || names.length === 0 || names.some((name) => name.includes('*'))) {
-    fail(`${at}: "names" must be a non-empty list of exact names without "*"`);
-  }
-  if (!isRealDate(expires)) fail(`${at}: "expires" must be a real UTC date written YYYY-MM-DD`);
-  return {
-    path: entryPath,
-    names,
-    reason: requireText(raw, 'reason', at),
-    expires,
-  };
-}
-
-export function parseAllow(text: string): readonly AllowEntry[] {
-  const raw = parseJson(text, ALLOW_FILE);
-  if (!Array.isArray(raw)) return fail(`${ALLOW_FILE} must hold a list`);
-  return raw.map((item: unknown, index) => parseAllowEntry(item, index));
 }

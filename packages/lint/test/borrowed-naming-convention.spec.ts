@@ -110,7 +110,10 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
   let reported: readonly string[] = [];
 
   beforeAll(async () => {
-    const eslint = new ESLint({ cwd: REPO_ROOT });
+    const eslint = new ESLint({
+      cwd: REPO_ROOT,
+      overrideConfig: [{ files: ['**/*.ts'], rules: { [RULE_ID]: ['error', ...NAMING_OPTIONS] } }],
+    });
     const results = await eslint.lintText(FIXTURE_TEXT, { filePath: FIXTURE_FILE });
     reported = results
       .flatMap((result) => result.messages)

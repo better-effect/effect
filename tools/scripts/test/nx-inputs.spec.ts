@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandInputs, redundantInputs, watches } from './support/nx-input-coverage.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const ROOT = '{workspaceRoot}';
@@ -26,13 +27,9 @@ const REQUIRED_BY_DEFAULT: readonly string[] = [
   '{workspaceRoot}/pnpm-lock.yaml',
 ];
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readJson(relative: string): Json {
+function readJSON(relative: string): JSONValue {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, relative), 'utf8'));
   if (!isRecord(parsed)) assert.fail(`${relative} is not a JSON object`);
   return parsed;
@@ -47,16 +44,16 @@ function inputsOf(target: unknown): readonly unknown[] | undefined {
   return Array.isArray(inputs) ? inputs.map((entry: unknown) => entry) : undefined;
 }
 
-function recordOf(value: unknown): Json {
+function recordOf(value: unknown): JSONValue {
   return isRecord(value) ? value : {};
 }
 
-const project = readJson('tools/project.json');
+const project = readJSON('tools/project.json');
 const targets = recordOf(field(project, 'targets'));
-const workspaceNamed = recordOf(field(readJson('nx.json'), 'namedInputs'));
-const named: Json = { ...workspaceNamed, ...recordOf(field(project, 'namedInputs')) };
+const workspaceNamed = recordOf(field(readJSON('nx.json'), 'namedInputs'));
+const named: JSONValue = { ...workspaceNamed, ...recordOf(field(project, 'namedInputs')) };
 const toolsTest = field(targets, 'test');
-const defaultTest = field(field(readJson('nx.json'), 'targetDefaults'), 'test');
+const defaultTest = field(field(readJSON('nx.json'), 'targetDefaults'), 'test');
 const groupNames = Object.keys(targets)
   .filter((name) => name.startsWith(GROUP_PREFIX))
   .toSorted();
@@ -137,10 +134,10 @@ describe('[nx-inputs] tools test group cache inputs', () => {
     const lists = {
       'nx.json': inputsOf(defaultTest),
       cli: inputsOf(
-        field(recordOf(field(readJson('packages/cli/project.json'), 'targets')), 'test'),
+        field(recordOf(field(readJSON('packages/cli/project.json'), 'targets')), 'test'),
       ),
       lint: inputsOf(
-        field(recordOf(field(readJson('packages/lint/project.json'), 'targets')), 'test'),
+        field(recordOf(field(readJSON('packages/lint/project.json'), 'targets')), 'test'),
       ),
     };
     for (const [owner, inputs] of Object.entries(lists)) {

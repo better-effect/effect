@@ -9,9 +9,6 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../exception-lists/tsconfig.lib.json"
-    },
-    {
       "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
     },
     {

@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('check-red-scope on one-line additions (DL-288)', () => {
-  it('[RL-01] a one-line addition to an existing clean-room-allow.json is not listed (valid)', () => {
+  it('[RL-01] a one-line addition to an existing JSON list is not listed (valid)', () => {
     const repo = makeRepo({ base: { [ALLOW_FILE]: ONE_LINE }, red: { [ALLOW_FILE]: TWO_LINES } });
     const result = runRedScope(repo, [repo.redSha]);
     expectEnding(result, 0, passedLine(repo.redSha));

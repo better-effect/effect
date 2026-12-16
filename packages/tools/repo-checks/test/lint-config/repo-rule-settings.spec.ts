@@ -2,24 +2,22 @@ import { fail } from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
-import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import { borrowed } from '@better-effect/lint';
+import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
-import { expandScope, scopeRef } from '../../../../lint/src/repo/scopes.ts';
-import type { Scope } from '@better-effect/lint/internal';
+import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
 import { defaultSettings } from '@better-effect/tools-lint-config';
 import { settingsOf, unknownSettingIDs } from '../support/repo-lint.ts';
 import { RULE_OVERRIDES, RULE_SETTINGS } from '../../../../../tools/config/lint/rule-settings.ts';
 import { PACKAGE_SRC, SRC } from '../../../../../tools/config/lint/scope-names.ts';
-import { REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
+import { repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
 const NAMING_ROW = 'naming-convention';
 const NAMING_RULE = '@typescript-eslint/naming-convention';
 const ASSERTION_ROW = 'consistent-type-assertions';
 const ASSERTION_RULE = `@typescript-eslint/${ASSERTION_ROW}`;
 const NEVER = { assertionStyle: 'never' };
-const TYPESCRIPT_FILES: readonly string[] = ['**/*.ts'];
 
 const catalogueRow = (id: string): CatalogueRow => {
   const found = rowOf(id);
@@ -28,9 +26,6 @@ const catalogueRow = (id: string): CatalogueRow => {
 };
 
 const settingsOfID = (id: string): readonly InternalSetting[] => settingsOf(catalogueRow(id));
-
-const globsOf = (files: Scope | undefined): readonly string[] =>
-  expandScope(files ?? [], REPO_SCOPES);
 
 const ruleNamesOf = (blocks: readonly HostBlock[]): readonly string[] =>
   blocks.flatMap((block) => Object.keys(block.rules));
@@ -105,44 +100,31 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[NCB-3] the naming-convention settings hold one root error setting for the TypeScript files with the exact options, and no changed setting', () => {
-    const settings = settingsOfID(NAMING_ROW);
-    expect(settings[0]).toMatchObject({ gate: 'root', level: 'error' });
-    expect(globsOf(settings[0]?.files)).toEqual(TYPESCRIPT_FILES);
-    expect(settings[0]?.options).toEqual(NAMING_OPTIONS);
-    expect(settings.filter((setting) => setting.gate === 'changed')).toHaveLength(0);
+  it('[NCB-3] naming-convention is a warning at the root and an error on the changed files, for every TypeScript file, with the exact options', () => {
+    expect(settingsOfID(NAMING_ROW)).toStrictEqual([
+      {
+        gate: 'root',
+        level: 'warn',
+        files: ['ts'],
+        options: NAMING_OPTIONS,
+        reason: 'warn for the repository; enforced on touched files',
+      },
+      { gate: 'changed', level: 'error', files: ['ts'], options: NAMING_OPTIONS },
+    ]);
   });
 
-  it('[NCB-4] the root ESLint blocks carry naming-convention in two blocks under its ESLint spelling, at error with the options on the TypeScript files and at off on the debt files; the changed ESLint blocks and the oxlint root blocks carry no entry for it', () => {
-    const root = gateBlocks('eslint', 'root', []);
-    const named = root.filter((block) => Object.keys(block.rules).includes(NAMING_RULE));
-    expect(named).toHaveLength(2);
-    const errorBlock = named.find((block) => block.rules[NAMING_RULE] !== 'off');
-    const offBlock = named.find((block) => block.rules[NAMING_RULE] === 'off');
-    const offSetting = settingsOfID(NAMING_ROW).find(
-      (setting) => setting.gate === 'root' && setting.level === 'off',
-    );
-    expect(errorBlock?.files).toEqual(TYPESCRIPT_FILES);
-    expect(errorBlock?.rules[NAMING_RULE]).toEqual(['error', ...NAMING_OPTIONS]);
-    expect(globsOf(offSetting?.files).length).toBeGreaterThan(0);
-    expect(offBlock?.files).toEqual(globsOf(offSetting?.files));
-    expect(offBlock?.rules[NAMING_RULE]).toBe('off');
-    expect(ruleNamesOf(root).filter((name) => name.endsWith(NAMING_ROW))).toHaveLength(2);
-    expect(
-      ruleNamesOf(gateBlocks('eslint', 'changed', [])).filter((name) => name.endsWith(NAMING_ROW)),
-    ).toStrictEqual([]);
+  it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
+    expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
+      'warn',
+      ...NAMING_OPTIONS,
+    ]);
+    expect(entryOf(gateBlocks('eslint', 'changed', []), NAMING_RULE)).toEqual([
+      'error',
+      ...NAMING_OPTIONS,
+    ]);
     expect(
       ruleNamesOf(gateBlocks('oxlint', 'root', [])).filter((name) => name.endsWith(NAMING_ROW)),
     ).toStrictEqual([]);
-  });
-
-  it('[NCB-6] naming-convention has exactly one rootOff setting, its reason names #3138, and it names the rename-debt scope', () => {
-    const offs = settingsOfID(NAMING_ROW).filter(
-      (setting) => setting.gate === 'root' && setting.level === 'off',
-    );
-    expect(offs).toHaveLength(1);
-    expect(offs[0]?.reason ?? '').toContain('#3138');
-    expect(offs[0]?.files).toStrictEqual(['rename-debt']);
   });
 
   it('[CR-3] the as ban is one root setting at error on every TypeScript file with the option assertionStyle never and no changed setting', () => {
@@ -192,9 +174,9 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and the synchronous reads of a lint rule, and turn it off at the root with the conversion issue', () => {
+  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and the synchronous reads of a lint rule, and make it a warning at the root', () => {
     const settings = settingsOfID('no-io-outside-op');
-    expect(settings).toHaveLength(5);
+    expect(settings).toHaveLength(7);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
     expect(settings).toContainEqual({
       gate: 'changed',
@@ -203,10 +185,15 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['sync-rule-reads'] });
-    const off = settings.find((setting) => setting.gate === 'root');
-    expect(off?.level).toBe('off');
-    expect(off?.files).toBeUndefined();
-    expect(off?.reason ?? '').toContain('#3130');
+    expect(settings).toContainEqual(
+      expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
+    );
+    expect(settings).toContainEqual(
+      expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
+    );
+    expect(settings).toContainEqual(
+      expect.objectContaining({ gate: 'root', level: 'off', files: ['sync-rule-reads'] }),
+    );
   });
 
   it('[NRP-05] no-repo-paths runs on the sources of every package with the top-level folders and the root files, at both gates', () => {

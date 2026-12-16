@@ -3,6 +3,7 @@ import { globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const TOOLS_ROOT = path.resolve(import.meta.dirname, '../..');
 const SPEC_FOLDERS: readonly string[] = ['scripts/test', 'lint-fixtures/test'];
@@ -20,24 +21,20 @@ const AI_SDLC_SUITES: readonly string[] = [
   'process-trace',
 ];
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function readText(relative: string): string {
   return readFileSync(path.join(TOOLS_ROOT, relative), 'utf8');
 }
 
-function readProject(): Json {
+function readProject(): JSONValue {
   const parsed: unknown = JSON.parse(readText('project.json'));
   if (!isRecord(parsed)) assert.fail('tools/project.json is not a JSON object');
   return parsed;
 }
 
-function targetsOf(project: Json): Json {
+function targetsOf(project: JSONValue): JSONValue {
   const targets = project['targets'];
   return isRecord(targets) ? targets : {};
 }
@@ -57,7 +54,7 @@ function filtersOf(command: string): readonly string[] {
     : [];
 }
 
-function groupsOf(project: Json): Groups {
+function groupsOf(project: JSONValue): Groups {
   const targets = targetsOf(project);
   return new Map(
     Object.keys(targets)
@@ -198,7 +195,7 @@ interface SuiteConfig {
   readonly exclude?: unknown;
 }
 
-async function readAiSdlcConfig(): Promise<SuiteConfig> {
+async function readAISdlcConfig(): Promise<SuiteConfig> {
   const url = pathToFileURL(path.join(AI_SDLC_TOOLS, 'rstest.config.ts')).href;
   const loaded: unknown = await import(url);
   const config = isRecord(loaded) ? loaded['default'] : undefined;
@@ -211,13 +208,13 @@ async function readAiSdlcConfig(): Promise<SuiteConfig> {
   };
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
   it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites', async () => {
-    const aiSdlcConfig = await readAiSdlcConfig();
+    const aiSdlcConfig = await readAISdlcConfig();
     expect(aiSdlcConfig.exclude).toBeUndefined();
     const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
       globSync(pattern, { cwd: AI_SDLC_TOOLS }),
@@ -227,10 +224,10 @@ describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools
   });
 
   it('[TG-12] the Nx names of pick and process-docs and the wrappers tools:process-docs and tools:process-trace stay', () => {
-    expect(readJson(path.join(AI_SDLC_TOOLS, 'pick/project.json'))).toMatchObject({
+    expect(readJSON(path.join(AI_SDLC_TOOLS, 'pick/project.json'))).toMatchObject({
       name: 'tools-pick',
     });
-    expect(readJson(path.join(AI_SDLC_TOOLS, 'process-docs/project.json'))).toMatchObject({
+    expect(readJSON(path.join(AI_SDLC_TOOLS, 'process-docs/project.json'))).toMatchObject({
       name: 'tools-process-docs',
     });
     expect(optionOf(targets['process-docs'], 'command')).toBe('nx run tools-process-docs:run');

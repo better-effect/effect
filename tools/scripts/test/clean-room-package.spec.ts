@@ -60,7 +60,7 @@ describe('clean-room package', () => {
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
     expect(field(field(target, 'options'), 'command')).toBe(
-      'node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --allow tools/scripts/clean-room-allow.json --size .jscpd.json packages tools',
+      'node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --size .jscpd.json packages tools',
     );
     const tools = await readManifest(path.join(REPO_ROOT, 'tools'), 'project.json');
     const gate = field(field(tools, 'targets'), 'clean-room');

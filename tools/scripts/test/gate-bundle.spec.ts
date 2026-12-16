@@ -13,6 +13,7 @@ import path from 'node:path';
 import { env, execPath } from 'node:process';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { parseGeneratedPatterns } from '../generated-paths-attributes.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PROJECT_FILE = path.join(ROOT, 'tools/project.json');
@@ -76,10 +77,6 @@ afterEach(() => {
     rmSync(created, { recursive: true, force: true });
   }
 });
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function gateTarget(): Record<string, unknown> {
   const project: unknown = JSON.parse(readFileSync(PROJECT_FILE, 'utf8'));

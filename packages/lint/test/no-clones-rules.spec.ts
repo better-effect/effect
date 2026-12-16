@@ -54,7 +54,6 @@ const IGNORED: readonly string[] = [
   '**/*.d.ts',
   '**/dist/**',
   '**/node_modules/**',
-  '**/*.generated.ts',
 ];
 const MOST_MIN_TOKENS = 50;
 const MOST_MIN_LINES = 5;

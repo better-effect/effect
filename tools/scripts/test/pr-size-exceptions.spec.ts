@@ -1,42 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { evaluate, prIdentity } from '../pr-size.ts';
+import { prIdentity } from '../pr-size.ts';
 import type { PrSizeEnvironment } from '../pr-size.ts';
 import { containsAll } from './support/matchers.ts';
-import { SIZE_EXCEPTIONS } from '../size-exceptions.ts';
-import type { SizeException } from '../size-exceptions.ts';
-import {
-  FAILURE,
-  QUEUE_PR,
-  REPO_ROOT,
-  SAMPLE_EXCEPTION,
-  WARNING,
-  added,
-  expectFailure,
-  removeTempDirs,
-  run,
-} from './support/pr-size.ts';
+import { FAILURE, REPO_ROOT, WARNING, added, removeTempDirs, run } from './support/pr-size.ts';
 import type { Outcome } from './support/pr-size.ts';
-
-const REPOSITORY = 'better-effect/effect';
-
-function problemsOf(list: readonly SizeException[]): readonly string[] {
-  const pairs = list.map((entry) => `${entry.repository}#${String(entry.pr)}`);
-  const positive = (value: number): boolean => Number.isInteger(value) && value > 0;
-  return list.flatMap((entry, index) => {
-    const checks: readonly (readonly [boolean, string])[] = [
-      [/^[\w.-]+\/[\w.-]+$/u.test(entry.repository), 'repository'],
-      [positive(entry.pr), 'pr'],
-      [positive(entry.issue), 'issue'],
-      [entry.limit > 2000, 'limit'],
-      [/^DL-\d+$/u.test(entry.decision), 'decision'],
-      [entry.reason.trim() !== '', 'reason'],
-      [pairs.indexOf(pairs[index] ?? '') === index, 'duplicate'],
-    ];
-    return checks.filter(([holds]) => !holds).map(([, name]) => name);
-  });
-}
 
 function readRepoFile(relative: string): string {
   return readFileSync(path.join(REPO_ROOT, relative), 'utf8');
@@ -101,63 +70,7 @@ const WORKFLOW_STEP_THAT_HIDES_VARIABLES = [
 
 afterEach(removeTempDirs);
 
-describe('[pr-size] exceptions', () => {
-  it('[PS-08] an exception raises the limit of its own pull request and names its decision', () => {
-    const input = { repository: 'owner/repo', pr: QUEUE_PR, exceptions: [SAMPLE_EXCEPTION] };
-
-    const within = evaluate({ ...input, added: 2001 });
-    const atLimit = evaluate({ ...input, added: 3000 });
-    const above = evaluate({ ...input, added: 3001 });
-
-    expect(within.code).toBe(0);
-    expect(within.lines).toContainEqual(expect.stringMatching(/DL-999.*4321|4321.*DL-999/u));
-    expect(atLimit.code).toBe(0);
-    expect(above.code).toBe(1);
-    expect(above.lines.join('\n')).toContain(`3001 ${FAILURE} 3000;`);
-  });
-
-  it('[PS-09] only the repository and pull request number of the event reach an exception', () => {
-    const repo = added(2001);
-    const approved = { GITHUB_REPOSITORY: REPOSITORY, PR_NUMBER: '938' };
-
-    const granted = run(repo, approved);
-    expect(granted.output).toContain('DL-218');
-    expect(granted.status, granted.output).toBe(0);
-
-    expectFailure(run(repo, { ...approved, PR_NUMBER: '939' }), 2001);
-    expectFailure(run(repo, { ...approved, GITHUB_REPOSITORY: 'other/effect' }), 2001);
-    const textOnly = run(repo, {
-      GITHUB_REPOSITORY: REPOSITORY,
-      PR_BODY: 'Closes #740',
-      GITHUB_HEAD_REF: 'issue-740',
-    });
-    expect(textOnly.output).toContain('pr-size: no PR identity (');
-    expectFailure(textOnly, 2001);
-  });
-
-  it('[PS-11] the shipped exception list is well formed and holds the two approved entries', () => {
-    const broken: readonly (readonly SizeException[])[] = [
-      [{ ...SAMPLE_EXCEPTION, repository: 'effect' }],
-      [{ ...SAMPLE_EXCEPTION, pr: 0 }],
-      [{ ...SAMPLE_EXCEPTION, issue: 1.5 }],
-      [{ ...SAMPLE_EXCEPTION, limit: 2000 }],
-      [{ ...SAMPLE_EXCEPTION, decision: 'Q135' }],
-      [{ ...SAMPLE_EXCEPTION, reason: ' ' }],
-      [SAMPLE_EXCEPTION, SAMPLE_EXCEPTION],
-    ];
-
-    expect(problemsOf([SAMPLE_EXCEPTION])).toEqual([]);
-    expect(broken.map((list) => problemsOf(list).length)).toEqual(broken.map(() => 1));
-    expect(problemsOf(SIZE_EXCEPTIONS)).toEqual([]);
-    containsAll(
-      SIZE_EXCEPTIONS.map(({ repository, pr, issue }) => ({ repository, pr, issue })),
-      [
-        { repository: REPOSITORY, pr: 938, issue: 740 },
-        { repository: REPOSITORY, pr: 866, issue: 743 },
-      ],
-    );
-  });
-
+describe('[pr-size] annotations and identity', () => {
   for (const [name, count, prefix, text] of [
     ['a warning', 1001, '::warning::', WARNING],
     ['a failure', 2001, '::error::', FAILURE],

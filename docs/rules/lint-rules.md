@@ -14,14 +14,13 @@ oxlint --max-warnings 0 .
 rslint --max-warnings 0 .
 ```
 
-## Rules that are off at the repository root
+## Rules that warn at the repository root
 
-| Rule               | Reason                                              |
-| ------------------ | --------------------------------------------------- |
-| `kernel-boundary`  | 8 findings in 7 files on main; turns on in #3126    |
-| `no-comments`      | 111 findings in 20 files on main; turns on in #3127 |
-| `no-io-outside-op` | 37 findings in 9 files on main; turns on in #3130   |
-| `suggest-extract`  | 35 findings in 22 files on main; turns on in #3128  |
+| Rule              | Reason                                             |
+| ----------------- | -------------------------------------------------- |
+| `kernel-boundary` | warn for the repository; enforced on touched files |
+| `no-comments`     | warn for the repository; enforced on touched files |
+| `suggest-extract` | warn for the repository; enforced on touched files |
 
 ## airlock-at-edges
 

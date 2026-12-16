@@ -1,8 +1,6 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DOC_GATE_PENDING, DOC_HINT, declarationKindAt, docOutcome } from '../api-report-docs.ts';
-import { REPOSITORY_ROOT, command, reported } from './support/api-report-fixtures.ts';
+import { DOC_HINT, declarationKindAt, docVerdict, packageTouched } from '../api-report-docs.ts';
+import { command, reported } from './support/api-report-fixtures.ts';
 
 const DOCUMENTED_FUNCTION =
   '/** Adds one. */\nexport declare function inc(value: number): number;\n';
@@ -162,23 +160,16 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
   });
 
-  it('[DC-08] pending packages need a gap while other packages fail on one', () => {
-    expect(docOutcome('demo', ['one', 'two'], ['demo'])).toEqual([]);
-    expect(docOutcome('demo', [], ['demo'])).toEqual([
-      'demo is on DOC_GATE_PENDING but has no undocumented public export: remove it from the list in tools/scripts/api-report-docs.ts',
-    ]);
-    expect(docOutcome('demo', ['one'], [])).toEqual(['one']);
-    expect(docOutcome('demo', [], [])).toEqual([]);
+  it('[DC-08] findings fail in a touched package and only warn in an untouched one', () => {
+    expect(docVerdict(['one', 'two'], true)).toEqual({ failures: ['one', 'two'], warnings: [] });
+    expect(docVerdict(['one', 'two'], false)).toEqual({ failures: [], warnings: ['one', 'two'] });
+    expect(docVerdict([], true)).toEqual({ failures: [], warnings: [] });
   });
 
-  it('[DC-09] [regression] pending packages are sorted and have manifests', () => {
-    expect(DOC_GATE_PENDING).toEqual([...DOC_GATE_PENDING].toSorted());
-    expect(new Set(DOC_GATE_PENDING).size).toBe(DOC_GATE_PENDING.length);
-    expect(DOC_GATE_PENDING).not.toContain('sync');
-    expect(
-      DOC_GATE_PENDING.every((name) =>
-        existsSync(path.join(REPOSITORY_ROOT, 'packages', name, 'package.json')),
-      ),
-    ).toBe(true);
+  it('[DC-09] a package is touched when a changed path is in its folder, or when the changes are unknown', () => {
+    expect(packageTouched('demo', ['packages/demo/src/index.ts'])).toBe(true);
+    expect(packageTouched('demo', ['packages/other/src/index.ts', 'docs/page.md'])).toBe(false);
+    expect(packageTouched('demo', ['packages/demo-two/src/index.ts'])).toBe(false);
+    expect(packageTouched('demo', undefined)).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandInputs, watches } from './support/nx-input-coverage.ts';
 import { entryOf, linesOf, stepHolding } from './support/pr-frozen.ts';
+import { isRecord as isJson } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const WORKFLOW_DIRECTORY = '.github/workflows';
@@ -19,7 +20,7 @@ const VERDICT_JOB = 'verdict';
 const EVENT_CONDITION =
   /github\.event_name|github\.event\.merge_group|github\.event\.pull_request/u;
 
-function readJson(relative: string): unknown {
+function readJSON(relative: string): unknown {
   return JSON.parse(readFileSync(path.join(ROOT, relative), 'utf8'));
 }
 
@@ -27,13 +28,9 @@ function field(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 
-function isJson(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function recordOf(value: unknown): Json {
+function recordOf(value: unknown): JSONValue {
   return isJson(value) ? value : {};
 }
 
@@ -47,7 +44,7 @@ function workflowLines(
   return linesOf(text);
 }
 
-function jobIds(lines: readonly string[] = workflowLines()): readonly string[] {
+function jobIDs(lines: readonly string[] = workflowLines()): readonly string[] {
   const start = lines.findIndex((line) => /^jobs:\s*$/u.test(line));
   return lines
     .slice(start + 1)
@@ -60,18 +57,18 @@ function jobLines(id: string, lines: readonly string[] = workflowLines()): reado
 }
 
 function eventBoundJobs(lines: readonly string[]): readonly string[] {
-  return jobIds(lines).filter((id) =>
+  return jobIDs(lines).filter((id) =>
     jobLines(id, lines).some((line) => /^\s*(?:- )?if:/u.test(line) && EVENT_CONDITION.test(line)),
   );
 }
 
 describe('CI workflow: one gate for pull requests and the merge queue', () => {
   it('[QV-21] the queue-verdict target is uncached, runs the entry point and stays out of pnpm check', () => {
-    const targets = field(readJson(PROJECT_FILE), 'targets');
+    const targets = field(readJSON(PROJECT_FILE), 'targets');
     const queueVerdict = field(targets, 'queue-verdict');
     expect(field(queueVerdict, 'cache')).toBe(false);
     expect(field(field(queueVerdict, 'options'), 'command')).toBe(COMMAND);
-    const scripts = field(readJson(PACKAGE_FILE), 'scripts');
+    const scripts = field(readJSON(PACKAGE_FILE), 'scripts');
     expect(field(scripts, 'check')).not.toContain('queue-verdict');
   });
 
@@ -119,7 +116,7 @@ describe('CI workflow: one gate for pull requests and the merge queue', () => {
     expect(text).toContain('if: ${{ always() }}');
     const needs = /^\s*needs:\s*\[([^\]]*)\]\s*$/mu.exec(text)?.[1] ?? '';
     expect(needs.split(',').map((id) => id.trim())).toStrictEqual(
-      jobIds().filter((id) => id !== AGGREGATOR_JOB),
+      jobIDs().filter((id) => id !== AGGREGATOR_JOB),
     );
     expect(needs).toContain(VERDICT_JOB);
     expect(text).toContain("contains(needs.*.result, 'failure')");
@@ -166,9 +163,9 @@ describe('CI workflow: one gate for pull requests and the merge queue', () => {
   });
 
   it('[QV-24] the tools test target watches the CI workflow', () => {
-    const project = readJson(PROJECT_FILE);
-    const named: Json = {
-      ...recordOf(field(readJson('nx.json'), 'namedInputs')),
+    const project = readJSON(PROJECT_FILE);
+    const named: JSONValue = {
+      ...recordOf(field(readJSON('nx.json'), 'namedInputs')),
       ...recordOf(field(project, 'namedInputs')),
     };
     const inputs = listOf(field(field(field(project, 'targets'), 'test-pr-process'), 'inputs'));

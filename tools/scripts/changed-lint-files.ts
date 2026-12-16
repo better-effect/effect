@@ -49,7 +49,11 @@ export function inScope(file: string): boolean {
   return IN_SCOPE.test(file) && !DATA_FOLDER.test(file);
 }
 
-export function changedFiles(
+export type ChangedPaths =
+  | { readonly ok: true; readonly enforced: boolean; readonly files: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
+export function changedPaths(
   root: string,
   base: string,
   environment: Environment,
@@ -88,8 +92,18 @@ export function changedFiles(
       ? git(root, ['ls-files', '-z', '--others', '--exclude-standard'], environment)
       : { ok: true as const, output: '' };
   if (!untracked.ok) return { ok: false, reason: `git ls-files failed: ${untracked.detail}` };
-  const files = `${tracked.output}${untracked.output}`.split('\0').filter(inScope);
+  const files = `${tracked.output}${untracked.output}`.split('\0').filter((file) => file !== '');
   return { ok: true, enforced: kernel.output.trim() !== '', files: [...new Set(files)].toSorted() };
+}
+
+export function changedFiles(
+  root: string,
+  base: string,
+  environment: Environment,
+  head = WORKTREE_HEAD,
+): ChangedFiles {
+  const paths = changedPaths(root, base, environment, head);
+  return paths.ok ? { ...paths, files: paths.files.filter(inScope) } : paths;
 }
 
 function queuePull(environment: Environment): number | undefined {

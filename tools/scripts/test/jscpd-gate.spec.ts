@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { devNull, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const BIN_DIR = path.join(REPO_ROOT, 'node_modules/.bin');
@@ -22,7 +23,7 @@ const GIT_IDENTITY: readonly string[] = [
 const FAILURE_HINT =
   'jscpd gate failed. A [NEW] clone can also be an edit inside a clone that origin/main already has: remove that duplication (extract a shared helper) instead of working around it. Baseline clean-up: #669, #687-#690.';
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 type Files = Readonly<Record<string, string>>;
 
 interface RunResult {
@@ -36,11 +37,7 @@ interface WorkspaceOptions {
   readonly withBaseRef?: boolean;
 }
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readJson(file: string): Json {
+function readJSON(file: string): JSONValue {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   assert(isRecord(parsed), `${file} is not a JSON object`);
   return parsed;
@@ -147,9 +144,9 @@ afterEach(() => {
   for (const root of workspaces.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-const config = readJson(CONFIG_PATH);
+const config = readJSON(CONFIG_PATH);
 const target = field(
-  field(readJson(path.join(REPO_ROOT, 'tools/project.json')), 'targets'),
+  field(readJSON(path.join(REPO_ROOT, 'tools/project.json')), 'targets'),
   'jscpd',
 );
 const targetCommand = field(field(target, 'options'), 'command');
@@ -162,7 +159,7 @@ describe('[jscpd-gate] config and target', () => {
     expect(config['path']).toEqual(['packages']);
     expect(config['pattern']).toBe('*/src/**/*.ts');
     expect(config['ignore']).toEqual(
-      expect.arrayContaining(['**/test/**', '**/*.spec.ts', '**/*.d.ts', '**/*.generated.ts']),
+      expect.arrayContaining(['**/test/**', '**/*.spec.ts', '**/*.d.ts']),
     );
     expect(config['baselineFromRef']).toBe(BASE_REF);
     expect(config['failOnNewClones']).toBe(0);

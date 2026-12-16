@@ -88,7 +88,7 @@ describe('table', () => {
     expect(stale.err).toContain(
       `${TABLE} is stale: run node tools/scripts/vocabulary-check.ts --write`,
     );
-    await run(root, '2026-12-02', ['--write']);
+    await run(root, ['--write']);
     expect(readFileSync(path.join(root, TABLE), 'utf8')).toBe(
       renderTable(parseVocabulary(vocabulary)),
     );

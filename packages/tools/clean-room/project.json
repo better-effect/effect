@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --allow tools/scripts/clean-room-allow.json --size .jscpd.json packages tools",
+        "command": "node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --size .jscpd.json packages tools",
         "cwd": "{workspaceRoot}"
       }
     },

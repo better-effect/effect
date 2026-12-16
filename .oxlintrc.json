@@ -66,7 +66,7 @@
     "@better-effect/no-detached-work": "error",
     "@better-effect/check-signal-in-loops": "warn",
     "@better-effect/no-generic-error": ["error", { "kernelDirs": ["packages/kernel"] }],
-    "@better-effect/no-comments": "off",
+    "@better-effect/no-comments": "warn",
     "@better-effect/no-wildcard-module-syntax": "error",
     "@better-effect/see-link-resolves": "error",
     "@better-effect/no-catch-all-in-op": "error",
@@ -75,7 +75,7 @@
     "@better-effect/no-generator-ops": "error",
     "@better-effect/no-pipe-chains": "error",
     "@better-effect/max-wrapper-depth": "error",
-    "@better-effect/suggest-extract": "off",
+    "@better-effect/suggest-extract": "warn",
     "@better-effect/no-platform-duplicate": "error",
     "@better-effect/no-unsafe-transient": "error",
     "@better-effect/transient-flag": "error",
@@ -88,7 +88,7 @@
     "@better-effect/no-top-level-await": "off",
     "@better-effect/no-runtime-sniffing": "off",
     "@better-effect/no-magic-option-values": "warn",
-    "@better-effect/kernel-boundary": "off",
+    "@better-effect/kernel-boundary": "warn",
     "@better-effect/no-weakmap-side-table": "off",
     "@better-effect/airlock-at-edges": [
       "error",
@@ -115,7 +115,6 @@
     "@better-effect/no-traced-single-op": "warn",
     "@better-effect/no-unused-deps": "warn",
     "@better-effect/no-hand-rolled-cache": "error",
-    "@better-effect/no-io-outside-op": "off",
     "@better-effect/no-mixed-breakers": "error",
     "@better-effect/no-mixed-rate-limiters": "error",
     "@better-effect/no-raw-throw": "error",
@@ -164,6 +163,7 @@
         "@better-effect/no-top-level-await": "error",
         "@better-effect/no-runtime-sniffing": "error",
         "@better-effect/no-weakmap-side-table": "error",
+        "@better-effect/no-io-outside-op": "warn",
         "local/no-guard-copy": "error"
       }
     },
@@ -180,6 +180,12 @@
       }
     },
     {
+      "files": ["packages/kernel/**"],
+      "rules": {
+        "@better-effect/no-io-outside-op": "off"
+      }
+    },
+    {
       "files": ["**/test/**", "**/*.spec.ts"],
       "rules": {
         "@better-effect/no-name-class-mismatch": "off",
@@ -190,6 +196,12 @@
       "files": ["tools/fixtures/**", "tools/lint-fixtures/**", "packages/*/test/fixtures/**"],
       "rules": {
         "@better-effect/no-raw-throw": "off"
+      }
+    },
+    {
+      "files": ["packages/lint/src/rules/no-wire-deps.ts"],
+      "rules": {
+        "@better-effect/no-io-outside-op": "off"
       }
     },
     {
@@ -211,7 +223,6 @@
         "packages/tools/check-boundaries/src/**/*.ts",
         "packages/tools/clean-room/src/**/*.ts",
         "packages/tools/dependencies-migration/src/**/*.ts",
-        "packages/tools/exception-lists/src/**/*.ts",
         "packages/tools/global-changes/src/**/*.ts",
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
@@ -237,12 +248,6 @@
       "files": ["tools/scripts/**/*.ts"],
       "rules": {
         "local/no-guard-copy": "error"
-      }
-    },
-    {
-      "files": ["tools/scripts/test/**"],
-      "rules": {
-        "local/no-guard-copy": "off"
       }
     },
     {

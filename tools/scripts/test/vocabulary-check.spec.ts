@@ -1,13 +1,10 @@
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 
 import { parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 import type { Vocabulary } from '../vocabulary-check.ts';
 import {
-  ALLOW,
   DURATION,
   DURATION_NAME,
   RUN_OPTIONS,
@@ -25,10 +22,6 @@ useVocabularyFixtures();
 function expectRejected(text: string, message: RegExp): void {
   expect(() => parseVocabulary(text)).toThrow(VocabularyError);
   expect(() => parseVocabulary(text)).toThrow(message);
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readRepo(file: string): string {
@@ -145,30 +138,5 @@ describe('vocabulary file', () => {
     expect(SEED).toHaveLength(41);
     expect(missing).toEqual([]);
     expect(vocabulary.entries.filter((item) => !cited(item))).toEqual([]);
-  });
-});
-
-describe('repository', () => {
-  it('[V-23] the repository passes its own check (valid)', () => {
-    const vocabulary: unknown = JSON.parse(readRepo(VOCABULARY));
-    const allow: unknown = JSON.parse(readRepo(ALLOW));
-    const entries: readonly unknown[] = Array.isArray(allow) ? allow : [];
-    const done = spawnSync(execPath, ['tools/scripts/vocabulary-check.ts'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-    });
-    const notices = done.stdout.split('\n').filter((line) => line.startsWith('notice: G4'));
-    const pending = isRecord(vocabulary) && vocabulary['g4Table'] === 'pending';
-
-    expect(done.status).toBe(0);
-    expect(done.stdout).toMatch(/^vocabulary: \d+ names, 0 findings, \d+ tolerated$/mu);
-    expect(done.stdout).toMatch(/^\d+ entries are review only$/mu);
-    expect(done.stderr.match(/^warning: vocabulary allow entry \d+ /gmu) ?? []).toHaveLength(
-      entries.length,
-    );
-    expect(
-      entries.filter((item) => !(isRecord(item) && /#\d+/u.test(String(item['reason'])))),
-    ).toEqual([]);
-    expect(notices).toHaveLength(pending ? 1 : 0);
   });
 });

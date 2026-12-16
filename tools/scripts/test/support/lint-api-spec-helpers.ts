@@ -11,6 +11,7 @@ import type {
 } from '../../lint-api.ts';
 import { createFixtureRoot } from './lint-api-root.ts';
 import type { FixturePackage } from './lint-api-root.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const CHECK_TIMEOUT_MS = 60_000;
@@ -106,10 +107,6 @@ export function parameterView(signature: PublicSignature): unknown {
   };
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function readRecord(file: string): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   return isRecord(parsed) ? parsed : unreachable(`${file} is not an object`);
@@ -181,6 +178,7 @@ export function rawPackage(
 ): FixturePackage {
   return {
     files: { 'src/index.ts': source },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- a field of the public type
     packageJson: { name: `@better-effect/${name}`, type: 'module', ...manifest },
   };
 }

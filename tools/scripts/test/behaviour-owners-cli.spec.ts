@@ -8,6 +8,7 @@ import { valueOf } from './support/api-map-results.ts';
 import { DEFAULT_LEDGER, writeFiles } from './support/behaviour-ratchet.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 import type { Files } from './support/behaviour-ratchet.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');
 const RECIPE_PATTERN = '[Rr]ecipe|airlocks/|R-\\d\\d';
@@ -54,10 +55,6 @@ afterEach(() => {
 
 function linesText(): string {
   return captured.lines.join('\n');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {

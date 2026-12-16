@@ -5,6 +5,7 @@ import {
   CONFIG_REJECTION,
   FOLDERS,
   HOSTS,
+  blockingFindings,
   completedViolation,
   fixturesRoot,
   key,
@@ -84,7 +85,8 @@ describe('lint hosts', () => {
 
   it('[LH-07][regression] code that follows the rules passes every host', () => {
     for (const host of HOSTS) {
-      const { result, findings } = runFor(key(host, 'clean'));
+      const { result, findings: all } = runFor(key(host, 'clean'));
+      const findings = blockingFindings(all);
       expect({ host, problems: hostRunProblems(result, CLEAN_RUN), findings }).toEqual({
         host,
         problems: [],

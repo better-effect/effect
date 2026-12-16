@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const GATE_PACKAGE = 'typescript-7';
@@ -33,11 +34,7 @@ const OPTIONS = Object.freeze({
   outDir: 'out',
 });
 
-type Json = Readonly<Record<string, unknown>>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+type JSONValue = Readonly<Record<string, unknown>>;
 
 function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
@@ -47,7 +44,7 @@ function read(relative: string): string {
   return readFileSync(path.join(REPO_ROOT, relative), 'utf8');
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
@@ -70,7 +67,7 @@ interface Built {
   readonly output: string;
 }
 
-function build(compiler: string, source: string, extra: Json = {}): Built {
+function build(compiler: string, source: string, extra: JSONValue = {}): Built {
   const folder = temporaryFolder();
   writeFileSync(path.join(folder, SOURCE_FILE), source);
   writeFileSync(
@@ -107,7 +104,7 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
   it('[TP-01] the catalog pins both compilers exactly and the root lists both', () => {
     const pins = catalog();
     expect([pins.get(GATE_PACKAGE), pins.get(API_PACKAGE)]).toEqual([GATE_SPEC, API_VERSION]);
-    const manifest = readJson(path.join(REPO_ROOT, 'package.json'));
+    const manifest = readJSON(path.join(REPO_ROOT, 'package.json'));
     const development = field(manifest, 'devDependencies');
     expect([field(development, GATE_PACKAGE), field(development, API_PACKAGE)]).toEqual([
       'catalog:',
@@ -133,9 +130,11 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     '[TP-04] an option removed in TypeScript 7 fails the gate compiler and not the API compiler',
     () => {
       const source = 'export const answer = 42;\n';
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- a tsconfig compiler option
       const gate = build(gateCompiler(), source, { baseUrl: '.' });
       expect(gate.output).toContain(TS7_ONLY_CODE);
       expect(gate.status).not.toBe(0);
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- a tsconfig compiler option
       const api = build(apiCompiler(), source, { baseUrl: '.' });
       expect(api.status, api.output).toBe(0);
     },
@@ -175,7 +174,7 @@ describe('[typescript-pins] the typecheck target', () => {
       cwd: REPO_ROOT,
       stdio: ['ignore', 'ignore', 'inherit'],
     });
-    const found = field(field(readJson(file), 'graph'), 'nodes');
+    const found = field(field(readJSON(file), 'graph'), 'nodes');
     nodes = isRecord(found) ? Object.entries(found) : [];
   }, PROCESS_TIMEOUT_MS);
 

@@ -1,9 +1,7 @@
 import { fail } from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { execPath } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
@@ -16,11 +14,7 @@ import type { RepoRow } from '../changed-lint-rules.ts';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-baseline.json');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
-const PROBE = path.join(import.meta.dirname, 'support/full-set-findings.ts');
-const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const CASE_TIMEOUT_MS = 120_000;
-const PROCESS_TIMEOUT_MS = 240_000;
-const LISTED_SAMPLE = 'packages/core/src/all.ts';
 const UNNAMED_FILE = 'docs/readme.md';
 const SAMPLES: readonly string[] = [
   'packages/core/src/index.ts',
@@ -94,9 +88,9 @@ function fingerprint(rules: readonly (readonly [string, unknown])[]): object {
   return { count: kept.length, digest };
 }
 
-function expectedFor(group: 'changed' | 'listed', file: string): unknown {
+function expectedFor(file: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
-  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), group)), file);
+  const found: unknown = Reflect.get(Object(Reflect.get(Object(parsed), 'changed')), file);
   return found;
 }
 
@@ -106,9 +100,7 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
       `[CLB-1][regression] the changed-file rules of ${file} equal the rules of the old set`,
       async () => {
         const set = await setOf([]);
-        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(
-          expectedFor('changed', file),
-        );
+        expect(fingerprint(await effectiveRules(set, file))).toStrictEqual(expectedFor(file));
       },
       CASE_TIMEOUT_MS,
     );
@@ -158,30 +150,5 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
       ).toStrictEqual([...new Set(everywhere)].toSorted());
     },
     CASE_TIMEOUT_MS,
-  );
-
-  it(
-    '[CLB-4] the listed-file rules, with no repository rows, equal the rules of the changed set',
-    async () => {
-      const rules = await effectiveRules(await setOf([]), LISTED_SAMPLE);
-      expect(fingerprint(rules)).toStrictEqual(expectedFor('listed', LISTED_SAMPLE));
-    },
-    CASE_TIMEOUT_MS,
-  );
-
-  it(
-    '[CLB-5] the hand probe prints no finding for a listed file',
-    () => {
-      const ran = spawnSync(execPath, [SOURCE_CONDITION, PROBE, LISTED_SAMPLE], {
-        cwd: ROOT,
-        encoding: 'utf8',
-        timeout: PROCESS_TIMEOUT_MS,
-      });
-      expect({ status: ran.status, stdout: ran.stdout }).toStrictEqual({
-        status: 0,
-        stdout: '[]\n',
-      });
-    },
-    PROCESS_TIMEOUT_MS,
   );
 });

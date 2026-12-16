@@ -11,7 +11,7 @@ export const GENERATED_ATTRIBUTES = `gen/** ${GENERATED_FLAGS}\n`;
 
 export const GENERATED_FILE = 'gen/out.json';
 
-export const ALLOW_FILE = 'tools/scripts/clean-room-allow.json';
+export const ALLOW_FILE = 'tools/scripts/example-list.json';
 
 export const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 

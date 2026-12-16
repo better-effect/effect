@@ -5,6 +5,7 @@ import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/behaviour-coverage';
@@ -19,10 +20,6 @@ const LINT_LISTS: readonly string[] = Object.freeze([
 
 function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {

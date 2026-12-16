@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const APP = 'apps/website';
@@ -33,8 +34,6 @@ const TEST_FOLDER_RULE = '!{projectRoot}/test/**/*';
 const textOf = (relative: string): string => readFileSync(path.join(ROOT, relative), 'utf8');
 
 const jsonOf = (relative: string): unknown => JSON.parse(textOf(relative));
-
-const isRecord = (value: unknown): value is object => typeof value === 'object' && value !== null;
 
 const property = (value: unknown, key: string): unknown =>
   isRecord(value) ? Reflect.get(value, key) : undefined;

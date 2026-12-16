@@ -46,16 +46,7 @@ export interface Finding {
   readonly decision: readonly string[];
 }
 
-export interface AllowEntry {
-  readonly path: string;
-  readonly names: readonly string[];
-  readonly reason: string;
-  readonly expires: string;
-}
-
 export const VOCABULARY_FILE = 'tools/scripts/vocabulary.json';
-
-export const ALLOW_FILE = 'tools/scripts/vocabulary-allow.json';
 
 export const TABLE_FILE = 'docs/naming/vocabulary-table.md';
 
@@ -108,7 +99,7 @@ export const SURFACE_SOURCE = /^packages\/[^/]+\/src\//u;
 
 export class VocabularyError extends NamedError('VocabularyError')<{ readonly message: string }> {}
 
-export type Json = Readonly<Record<string, unknown>>;
+export type JSONValue = Readonly<Record<string, unknown>>;
 
 export function fail(message: string): never {
   return panic(new VocabularyError({ message }));

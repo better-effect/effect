@@ -7,9 +7,15 @@ import type { Err, Op, Result } from '@better-effect/core';
 import { ExtractorConfig, ExtractorLogLevel } from '@microsoft/api-extractor';
 import type { ExtractorMessage } from '@microsoft/api-extractor';
 import { invokeExtractor, readDeclarations } from './airlocks/api-report-io.ts';
-import { UNDOCUMENTED_MESSAGE_ID, docOutcome, undocumentedExports } from './api-report-docs.ts';
+import {
+  UNDOCUMENTED_MESSAGE_ID,
+  docVerdict,
+  packageTouched,
+  undocumentedExports,
+} from './api-report-docs.ts';
 import type { UndocumentedMessage } from './api-report-docs.ts';
 import { ApiReportUsageError } from './api-report-error.ts';
+import { DEFAULT_BASE, changedPaths } from './changed-lint-files.ts';
 import {
   API_REPORT_FOLDER,
   API_REPORT_TEMP_FOLDER,
@@ -197,6 +203,7 @@ function extractorConfig(subject: Subject, tempReport: string): ExtractorConfig 
       },
     },
     configObjectFullPath: path.join(projectRoot, 'api-extractor.config.json'),
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- an api-extractor option
     packageJsonFullPath: path.join(projectRoot, MANIFEST_FILE),
   });
 }
@@ -223,10 +230,13 @@ async function docFailures(
   const declarations = await readDeclarations(messages.map((message) => message.file));
   if (declarations.kind === 'failure') return [declarations.error.message];
   if (declarations.kind !== 'ok') return panic(causeOf(declarations));
-  return docOutcome(
-    subject.project,
+  const changed = changedPaths(subject.root, DEFAULT_BASE, process.env);
+  const verdict = docVerdict(
     undocumentedExports(messages, declarations.value, subject.root),
+    packageTouched(subject.project, changed.ok ? changed.files : undefined),
   );
+  for (const warning of verdict.warnings) console.warn(`warning: ${warning}`);
+  return verdict.failures;
 }
 
 async function analyse(subject: Subject): Promise<Analysis> {

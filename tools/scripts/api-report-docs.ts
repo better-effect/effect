@@ -6,18 +6,6 @@ export const UNDOCUMENTED_MESSAGE_ID = 'ae-undocumented';
 export const DOC_HINT =
   'Add a doc block above it: one summary sentence and one @see link (DL-217).';
 
-export const DOC_GATE_PENDING: readonly string[] = Object.freeze([
-  'cache',
-  'cli',
-  'core',
-  'kernel',
-  'lint',
-  'schedule',
-  'schema',
-  'test',
-  'wire',
-]);
-
 export type DeclarationKind = 'export' | 'member' | 'unknown';
 
 export interface UndocumentedMessage {
@@ -28,9 +16,6 @@ export interface UndocumentedMessage {
 }
 
 const SOURCE_NAME = 'declarations.d.ts';
-
-export const STALE_PENDING_MESSAGE =
-  'is on DOC_GATE_PENDING but has no undocumented public export: remove it from the list in tools/scripts/api-report-docs.ts';
 
 function isMemberNode(node: ts.Node): boolean {
   return (
@@ -91,11 +76,17 @@ export function undocumentedExports(
     .map((message) => describeFinding(message, root));
 }
 
-export function docOutcome(
-  project: string,
-  findings: readonly string[],
-  pending: readonly string[] = DOC_GATE_PENDING,
-): readonly string[] {
-  if (!pending.includes(project)) return findings;
-  return findings.length > 0 ? [] : [`${project} ${STALE_PENDING_MESSAGE}`];
+export interface DocVerdict {
+  readonly failures: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+export function docVerdict(findings: readonly string[], touched: boolean): DocVerdict {
+  return touched ? { failures: findings, warnings: [] } : { failures: [], warnings: findings };
+}
+
+export function packageTouched(project: string, changed: readonly string[] | undefined): boolean {
+  if (changed === undefined) return true;
+  const folder = `packages/${project}/`;
+  return changed.some((file) => file.startsWith(folder));
 }

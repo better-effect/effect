@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from '@rstest/core';
 import { commitAll, fixtureGit, isolatedGitEnvironment } from './support/isolated-git.ts';
 import type { GitEnvironment } from './support/isolated-git.ts';
 import { expandInputs } from './support/nx-input-coverage.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const HUSKY_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'node_modules/husky/index.js')).href;
@@ -18,13 +19,9 @@ const HOOKS_PATH = '.husky/_';
 const TIMEOUT_MS = 240_000;
 const temporary: string[] = [];
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readJson(relative: string): Json {
+function readJSON(relative: string): JSONValue {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, relative), 'utf8'));
   return isRecord(parsed) ? parsed : {};
 }
@@ -57,7 +54,7 @@ afterAll(() => {
 
 describe('[husky-hooks] the husky pre-commit hook is installed and wired', () => {
   it('[HK-01] package.json has prepare = "husky" and husky as a catalog devDependency', () => {
-    const manifest = readJson('package.json');
+    const manifest = readJSON('package.json');
     expect(field(field(manifest, 'scripts'), 'prepare')).toBe('husky');
     expect(field(field(manifest, 'devDependencies'), 'husky')).toBe('catalog:');
   });
@@ -73,7 +70,7 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
   });
 
   it('[HK-04] every tools test group lists .husky so a hook edit invalidates the cached run', () => {
-    const project = readJson('tools/project.json');
+    const project = readJSON('tools/project.json');
     const targets = field(project, 'targets');
     const names = Object.keys(isRecord(targets) ? targets : {}).filter((name) =>
       name.startsWith('test-'),

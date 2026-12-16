@@ -79,7 +79,7 @@ Start with "run the team".
 
    If the output starts with `failed at`, report it and end the pass. The checkpoint stays before that revision.
 
-   The comparison ignores the file and the line, so a moved declaration is not a candidate. To get `path:line`, read columns 6 and 7 of `names <revision>`. The command leaves out every name that the vocabulary check already reports or tolerates.
+   The comparison ignores the file and the line, so a moved declaration is not a candidate. To get `path:line`, read columns 6 and 7 of `names <revision>`. The command leaves out every name that the vocabulary already bans.
 
 5. Judge the listed declarations in context. Use the naming rules and the error vocabulary. Put the declarations that compete into one group.
    - The naming key is the chosen meaning, then the sorted declaration identities (`package/owner/name`).

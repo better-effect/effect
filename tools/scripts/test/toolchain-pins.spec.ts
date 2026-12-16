@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson, readText } from '../airlocks/script-io.ts';
 import { valueOf } from './support/api-map-results.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const ENTRY_PATTERN = /^(\S+)(?: (\S+(?: or newer)?)(?: (.*))?)?$/u;
@@ -23,10 +24,6 @@ interface Source {
 }
 
 type SourceList = (workspace: Workspace) => readonly Source[];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function textAt(value: unknown, ...keys: readonly string[]): string | undefined {
   let current = value;

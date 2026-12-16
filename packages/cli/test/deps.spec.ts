@@ -76,10 +76,6 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : {};
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
 async function parsed(dir: string): Promise<Readonly<Record<string, unknown>>> {
   return objectOf(JSON.parse(await readFileText(dir, 'package.json')));
 }
@@ -126,6 +122,7 @@ async function applyToArrayManifest(): Promise<{
   const project = await projectInfo(dir);
   await writeTree(dir, { 'package.json': '[]' });
   const { exec, calls } = recordingExec(0, '');
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- a field of the public type
   const plan = { packageJsonPath: 'package.json', changes: [], install: true };
   const failure = await rejectionOf(promiseOfOp(applyDependencies(project, plan, portsWith(exec))));
   return { failure, calls, text: await readFileText(dir, 'package.json') };
@@ -263,15 +260,6 @@ describe('deps', () => {
     );
     expect(RELEASE_VERSIONS).toEqual(expected);
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
-  });
-
-  it('[deps] the source file stays covered by changed-lint', async () => {
-    const root = join(import.meta.dirname, '..', '..', '..');
-    const listedValue: unknown = JSON.parse(
-      await readFile(join(root, 'tools/scripts/changed-lint-listed.json'), 'utf8'),
-    );
-    const listed = isStringArray(listedValue) ? listedValue : [];
-    expect(listed).toContain('packages/cli/src/deps.ts');
   });
 
   it('[deps] [regression] the source file has no rule exceptions', async () => {

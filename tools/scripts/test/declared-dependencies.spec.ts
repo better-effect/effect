@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const PACKAGES_DIR = path.join(path.resolve(import.meta.dirname, '../../..'), 'packages');
 const SOURCE_CONDITION = '@better-effect/source';
@@ -32,9 +33,6 @@ interface Package {
 }
 
 const tempDirs: string[] = [];
-
-const isRecord = (value: unknown): value is Manifest =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const record = (value: unknown): Manifest => (isRecord(value) ? value : {});
 

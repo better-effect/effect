@@ -54,7 +54,7 @@ const AUTOFIXES: ReadonlyMap<string, string> = new Map([
   ['suggestion', 'editor suggestion'],
 ]);
 const NO_AUTOFIX = 'none';
-const OFF_AT_ROOT_TITLE = '## Rules that are off at the repository root';
+const OFF_AT_ROOT_TITLE = '## Rules that warn at the repository root';
 const OFF_AT_ROOT_HEADER = ['| Rule | Reason |', '| --- | --- |'];
 const RUN_COMMANDS = [
   'eslint --max-warnings 0 .',
@@ -116,21 +116,21 @@ function introOf(count: number): string {
   ].join('\n\n');
 }
 
-function byId(left: RulesPageRow, right: RulesPageRow): number {
+function byID(left: RulesPageRow, right: RulesPageRow): number {
   if (left.id === right.id) return 0;
   return left.id < right.id ? -1 : 1;
 }
 
-function offAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
+function warnAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
   const setting = (row.internal ?? []).find(
     (candidate) =>
-      candidate.gate === 'root' && candidate.level === 'off' && candidate.files === undefined,
+      candidate.gate === 'root' && candidate.level === 'warn' && candidate.files === undefined,
   );
   if (setting?.reason === undefined || setting.reason === '') return undefined;
   return { id: row.id, reason: setting.reason };
 }
 
-function offAtRootTable(entries: readonly OffAtRoot[]): string {
+function warnAtRootTable(entries: readonly OffAtRoot[]): string {
   const lines = entries.map(
     ({ id, reason }) => `| \`${id}\` | ${readable(reason).replaceAll('|', '\\|')} |`,
   );
@@ -181,16 +181,16 @@ function alignTables(text: string): string {
 }
 
 export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
-  const built = rows.filter((row) => row.status === BUILT).toSorted(byId);
+  const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
   const offAtRoot = built
     .filter((row) => row.kind !== BORROWED)
     .flatMap((row) => {
-      const entry = offAtRootOf(row);
+      const entry = warnAtRootOf(row);
       return entry === undefined ? [] : [entry];
     });
-  const offBlocks = offAtRoot.length === 0 ? [] : [offAtRootTable(offAtRoot)];
+  const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };
 }

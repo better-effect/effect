@@ -1,7 +1,8 @@
 import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv } from 'node:process';
+import { argv, env } from 'node:process';
 import { fencedBlocks, sampleShapes } from './airlocks/docs-samples-ts.ts';
+import { BASE_FLAG, baseOf, touchedGate } from './touched-gate.ts';
 
 export type SampleRule = 'copied-result-switch' | 'placeholder-op-name';
 
@@ -19,18 +20,6 @@ export interface SampleReport {
 export const SAMPLE_PAGES: readonly string[] = ['docs/**/*.md', 'packages/*/README.md'];
 
 export const SAMPLE_SOURCES: readonly string[] = ['docs/**/*.ts', 'docs/**/*.tsx'];
-
-export const SKIPPED_SAMPLE_PREFIXES: readonly string[] = [
-  'docs/architecture/',
-  'docs/migration/exports/',
-];
-
-export const SWITCH_EXEMPT_PREFIXES: readonly string[] = ['docs/specs/'];
-
-export const FULL_SWITCH_ALLOWANCES: ReadonlyMap<string, number> = new Map([
-  ['docs/conversion/C07-effect-ai-01.md', 1],
-  ['docs/conversion/P01-docs-v4.md', 1],
-]);
 
 export const SAMPLE_LANGUAGES: ReadonlyMap<string, string> = new Map([
   ['ts', '.ts'],
@@ -70,7 +59,6 @@ function checkedFiles(root: string): readonly string[] {
   return globSync([...SAMPLE_PAGES, ...SAMPLE_SOURCES], { cwd: root })
     .map((file) => file.split(path.sep).join('/'))
     .filter((file) => !file.split('/').includes('node_modules'))
-    .filter((file) => !SKIPPED_SAMPLE_PREFIXES.some((prefix) => file.startsWith(prefix)))
     .toSorted(compareText);
 }
 
@@ -103,19 +91,10 @@ function sampleFindings(file: string, { name, code, offset }: Sample): readonly 
   ];
 }
 
-function allowedSwitches(file: string): number {
-  const exempt = SWITCH_EXEMPT_PREFIXES.some((prefix) => file.startsWith(prefix));
-  return exempt ? Number.POSITIVE_INFINITY : (FULL_SWITCH_ALLOWANCES.get(file) ?? 0);
-}
-
 function fileFindings(root: string, file: string): readonly SampleFinding[] {
-  const found = samplesOf(file, readFileSync(path.join(root, file), 'utf8'))
+  return samplesOf(file, readFileSync(path.join(root, file), 'utf8'))
     .flatMap((sample) => sampleFindings(file, sample))
     .toSorted((left, right) => left.line - right.line);
-  const allowed = new Set(
-    found.filter(({ rule }) => rule === 'copied-result-switch').slice(0, allowedSwitches(file)),
-  );
-  return found.filter((entry) => !allowed.has(entry));
 }
 
 export function checkDocSamples(root: string): SampleReport {
@@ -123,17 +102,22 @@ export function checkDocSamples(root: string): SampleReport {
   return { checked, findings: checked.flatMap((file) => fileFindings(root, file)) };
 }
 
-function main(root: string): number {
-  const { checked, findings } = checkDocSamples(root);
-  for (const { file, line, rule } of findings) {
-    console.error(`${file}:${String(line)} ${rule}: ${RULE_MESSAGES[rule]}`);
-  }
-  console.log(
-    `docs samples: ${String(findings.length)} findings in ${String(checked.length)} files`,
+function main(args: readonly string[]): number {
+  const root = args.find(
+    (arg) => !arg.startsWith('--') && args[args.indexOf(arg) - 1] !== BASE_FLAG,
   );
-  return findings.length === 0 ? 0 : 1;
+  const folder = root ?? path.resolve(import.meta.dirname, '../..');
+  const { findings } = checkDocSamples(folder);
+  return touchedGate({
+    label: 'docs samples',
+    findings,
+    format: ({ file, line, rule }) => `${file}:${String(line)} ${rule}: ${RULE_MESSAGES[rule]}`,
+    root: folder,
+    base: baseOf(args),
+    environment: env,
+  });
 }
 
 if (argv[1] === import.meta.filename) {
-  process.exitCode = main(argv[2] ?? path.resolve(import.meta.dirname, '../..'));
+  process.exitCode = main(argv.slice(2));
 }
