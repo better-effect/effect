@@ -1,4 +1,5 @@
-import { notImplemented } from '@better-effect/kernel';
+import { all } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { SessionTelemetry } from '@better-effect/tools-otel-report';
 import type { HarnessProcess, RepositoryFacts, RunSource, TrackerFacts } from './model.ts';
@@ -19,4 +20,16 @@ export interface SourceFacts {
   readonly sessions: readonly SessionTelemetry[] | undefined;
 }
 
-export const readSources: (sources: Sources) => Op<SourceFacts> = notImplemented;
+export function readSources(sources: Sources): Op<SourceFacts> {
+  return op('read-sources')(async (ctx) =>
+    ctx.use(
+      all({
+        tracker: sources.tracker,
+        repository: sources.repository,
+        processes: sources.processes,
+        runs: sources.runs,
+        sessions: sources.sessions,
+      }),
+    ),
+  );
+}
