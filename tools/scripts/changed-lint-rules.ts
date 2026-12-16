@@ -7,10 +7,7 @@ import type { PublicExports } from './changed-lint-public.ts';
 export const OURS = '@better-effect';
 export const LOCAL = 'local';
 export const PUBLIC_EXPORTS_OPTION = 'publicExports';
-export const GATE_BLOCKS_ENTRY = path.resolve(
-  import.meta.dirname,
-  '../../packages/lint/src/repo/repo-configs.ts',
-);
+export const GATE_BLOCKS_ENTRY = path.resolve(import.meta.dirname, 'lint-config/blocks.ts');
 
 type ChangedHints = () => Readonly<Record<string, string>>;
 

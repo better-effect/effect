@@ -10,6 +10,7 @@ import type { Ports } from '../ports.ts';
 import { REPORT_DIR } from '../report.ts';
 import type { CheckFinding, CheckResult, ProjectInfo } from '../types.ts';
 import { companionLine, companionsOf, neededBy } from './fix-agent-companions.ts';
+import type { CompanionRules } from './fix-agent-companions.ts';
 import {
   UNREADABLE_MODES,
   addCheckout,
@@ -39,6 +40,7 @@ export interface AgentRun {
   readonly scope: readonly string[];
   readonly allowed: readonly string[];
   readonly companions: readonly string[];
+  readonly companionRules: CompanionRules;
   readonly blockedRules: ReadonlySet<string>;
   readonly runCheck: typeof check;
   readonly tools: AgentTools;
@@ -117,7 +119,9 @@ function entryRefusal(
   }
   if (escapes(entry.file)) return { line: `${entry.file} is outside the project` };
   if (isInScope(entry.file, run.scope) || run.allowed.includes(entry.file)) return undefined;
-  const rule = run.companions.includes(entry.file) ? neededBy(entry.file, findings) : undefined;
+  const rule = run.companions.includes(entry.file)
+    ? neededBy(entry.file, findings, run.companionRules)
+    : undefined;
   return {
     line:
       rule === undefined
@@ -258,6 +262,7 @@ export const runAgentStep = (run: AgentRun, first: ScopedCheck): Op<readonly str
         scope: run.scope,
         allowed: await companionsOf(live.findings, run.project, run.ports),
         companions: run.companions,
+        companionRules: run.companionRules,
         blockedRules: blocked,
         runCheck: run.runCheck,
         tools: run.tools,

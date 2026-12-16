@@ -7,7 +7,6 @@ import { run as runOp, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import {
   ALLOW_LIST_FILE,
-  FIXTURE_ROOT,
   HOSTS,
   LintParityError,
   applyAllowList,
@@ -23,12 +22,21 @@ import type {
   FixtureName,
   HostName,
   ParityFinding,
+  ParityPlaces,
 } from '../../../packages/tools/lint-parity/src/index.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
-const REPO_NODE_MODULES = path.resolve(import.meta.dirname, '../../../node_modules');
+const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
+const REPO_NODE_MODULES = path.join(REPO_ROOT, 'node_modules');
+const FIXTURE_ROOT = path.join(REPO_ROOT, 'tools/fixtures/lint-parity');
+const PLACES: ParityPlaces = {
+  nodeModules: REPO_NODE_MODULES,
+  manifest: path.join(REPO_ROOT, 'package.json'),
+  lintEntry: path.join(REPO_ROOT, 'packages/lint/src/index.ts'),
+  oxlintPresets: path.join(REPO_ROOT, 'packages/lint/presets/oxlint'),
+};
 const SLOW_MS = 240_000;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -129,6 +137,7 @@ async function projects(
             fixture,
             path.join(tempRoot, label, fixture, host),
             FIXTURE_ROOT,
+            PLACES,
           ),
         ),
       ),
@@ -147,7 +156,7 @@ async function findingsOf(
     oxlint: [],
   };
   for (const host of HOSTS)
-    out[host] = valueOf(valueOf(await runOp(runHost(host, dirs[host], mode))));
+    out[host] = valueOf(valueOf(await runOp(runHost(host, dirs[host], mode, REPO_NODE_MODULES))));
   return out;
 }
 
@@ -273,13 +282,18 @@ describe('[lint-host-parity] gate values', () => {
 
   it('[LPR-02] runHost fails with a typed error when the host prints no JSON (invalid)', async () => {
     const empty = folderWith('empty-project', {});
-    expectParityFailure(valueOf(await runOp(runHost('eslint', empty, 'lint'))), 'eslint output');
+    expectParityFailure(
+      valueOf(await runOp(runHost('eslint', empty, 'lint', REPO_NODE_MODULES))),
+      'eslint output',
+    );
   });
 
   it('[LPR-03] prepareHostProject fails when the fixture root holds no src for the fixture (exceptional)', async () => {
     const bare = folderWith('bare-fixture-root', { 'migrate/expected/a.ts': 'export {};\n' });
     const dest = path.join(tempRoot, 'bare-dest');
-    const prepared = valueOf(await runOp(prepareHostProject('eslint', 'migrate', dest, bare)));
+    const prepared = valueOf(
+      await runOp(prepareHostProject('eslint', 'migrate', dest, bare, PLACES)),
+    );
     expect(failureOf(prepared)).toBeInstanceOf(LintParityError);
     expect(failureOf(prepared)?.name).toBe('LintParityError');
   });

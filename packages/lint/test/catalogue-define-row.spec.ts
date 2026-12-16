@@ -50,7 +50,6 @@ const fixtureRow = (id: string): CatalogueRow => ({
   engine: 'L1',
   presets: ['strict'],
   host: ['eslint', 'oxlint'],
-  internal: [],
   messages: { bad: { what: 'a fixture finding', fix: 'change the fixture' } },
   status: 'built',
   docRow: id,
@@ -133,7 +132,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
   it('[CDR-04] the generated text deep-freezes the whole list and types it as a readonly list of catalogue rows', async () => {
     const root = makeRoot({ 'alpha-rule': rowSource('alpha-rule') });
     const text = await generateCatalogue({ root, ruleFolders: ['alpha-rule'] });
-    expect(text).toMatch(/import \{ deepFreeze \} from '\.\/internal-settings\.ts'/);
+    expect(text).toMatch(/import \{ deepFreeze \} from '\.\/freeze\.ts'/);
     expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\.\/catalogue\.ts'/);
     expect(text).toMatch(
       /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*Object\.freeze\(deepFreeze<readonly CatalogueRow\[\]>\(\[/,

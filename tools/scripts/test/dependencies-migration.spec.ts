@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { GhRateLimitError, PickError } from '../../../packages/tools/pick/src/index.ts';
-import type { GhFailure } from '../../../packages/tools/pick/src/index.ts';
+import { GhRateLimitError, PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import {
   dependsOn,
   EXIT_FAILURE,

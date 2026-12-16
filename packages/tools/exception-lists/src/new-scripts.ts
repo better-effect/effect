@@ -1,5 +1,3 @@
-import { KNOWN_SCRIPTS_FILE } from './model.ts';
-
 export function newScripts(
   present: readonly string[],
   known: readonly string[],
@@ -16,10 +14,10 @@ export function goneScripts(
   return known.filter((file) => !presentFiles.has(file));
 }
 
-export function formatNewScript(file: string): string {
-  return `${file}: new scripts go to packages/tools/<name>, not tools/scripts`;
+export function formatNewScript(file: string, scripts: string): string {
+  return `${file}: new scripts go to a tool package, not ${scripts}`;
 }
 
-export function formatGoneScript(file: string): string {
-  return `${file}: is on the list of known scripts but the file is gone: remove it from ${KNOWN_SCRIPTS_FILE}`;
+export function formatGoneScript(file: string, knownScripts: string): string {
+  return `${file}: is on the list of known scripts but the file is gone: remove it from ${knownScripts}`;
 }

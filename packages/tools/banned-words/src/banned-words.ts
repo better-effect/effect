@@ -11,13 +11,11 @@ import {
   parseSource,
   sourceLines,
 } from './code-hits.ts';
+import { locationsOf } from './locations.ts';
 import {
   DOC_CODE_EXTENSIONS,
-  DOC_DIRECTORIES,
   DOC_EXTENSIONS,
   FINDING_ID,
-  GENERATED_FROM_BUNDLES,
-  MAPPING_DIRECTORY,
   SKIPPED_DIRECTORIES,
   SOURCE_EXTENSIONS,
 } from './model.ts';
@@ -36,7 +34,7 @@ function pathKind(target: string): Step<EntryKind> {
 }
 
 function entryFiles(
-  root: string,
+  where: ScanOptions,
   entry: DirectoryEntry,
   relative: string,
   extensions: readonly string[],
@@ -44,17 +42,16 @@ function entryFiles(
   if (entry.kind !== 'directory') {
     return ok(extensions.some((extension) => entry.name.endsWith(extension)) ? [relative] : []);
   }
-  const skipped =
-    SKIPPED_DIRECTORIES.includes(entry.name) || GENERATED_FROM_BUNDLES.includes(relative);
-  return skipped ? ok([]) : listFiles(root, relative, extensions);
+  const skipped = SKIPPED_DIRECTORIES.includes(entry.name) || where.generated.includes(relative);
+  return skipped ? ok([]) : listFiles(where, relative, extensions);
 }
 
 function listFiles(
-  root: string,
+  where: ScanOptions,
   directory: string,
   extensions: readonly string[],
 ): Step<readonly string[]> {
-  const absolute = path.join(root, directory);
+  const absolute = path.join(where.root, directory);
   const kind = pathKind(absolute);
   if (kind.kind !== 'ok') {
     return kind;
@@ -68,7 +65,7 @@ function listFiles(
   }
   const out: string[] = [];
   for (const entry of entries.value) {
-    const found = entryFiles(root, entry, `${directory}/${entry.name}`, extensions);
+    const found = entryFiles(where, entry, `${directory}/${entry.name}`, extensions);
     if (found.kind !== 'ok') {
       return found;
     }
@@ -77,8 +74,8 @@ function listFiles(
   return ok(out.toSorted());
 }
 
-function packageNames(root: string): Step<readonly string[]> {
-  const packages = path.join(root, 'packages');
+function packageNames(where: ScanOptions): Step<readonly string[]> {
+  const packages = path.join(where.root, where.packages);
   const kind = pathKind(packages);
   if (kind.kind !== 'ok') {
     return kind;
@@ -130,9 +127,9 @@ function mappingHits(file: string, text: string): Hit[] {
   return [...hits, ...onExitCodeHits(file, text, 1)];
 }
 
-function readmeHits(root: string, name: string): Step<readonly Hit[]> {
-  const readme = `packages/${name}/README.md`;
-  const text = readExisting(root, readme);
+function readmeHits(where: ScanOptions, name: string): Step<readonly Hit[]> {
+  const readme = `${where.packages}/${name}/README.md`;
+  const text = readExisting(where.root, readme);
   if (text.kind !== 'ok') {
     return text;
   }
@@ -143,24 +140,24 @@ function readmeHits(root: string, name: string): Step<readonly Hit[]> {
   return ok([...proseHits(readme, lines, 1), ...onExitProseHits(readme, lines, 1)]);
 }
 
-function sourceFileHits(file: string, text: string): Hit[] {
-  return file.startsWith(`${MAPPING_DIRECTORY}/`)
+function sourceFileHits(file: string, text: string, mapping: string): Hit[] {
+  return file.startsWith(`${mapping}/`)
     ? mappingHits(file, text)
     : [...exportHits(file, text), ...onExitCodeHits(file, text, 1)];
 }
 
-function packageSourceHits(root: string, name: string): Step<readonly Hit[]> {
-  const files = listFiles(root, `packages/${name}/src`, SOURCE_EXTENSIONS);
+function packageSourceHits(where: ScanOptions, name: string): Step<readonly Hit[]> {
+  const files = listFiles(where, `${where.packages}/${name}/src`, SOURCE_EXTENSIONS);
   if (files.kind !== 'ok') {
     return files;
   }
   const hits: Hit[] = [];
   for (const file of files.value) {
-    const text = unreadable(readText(path.join(root, file)));
+    const text = unreadable(readText(path.join(where.root, file)));
     if (text.kind !== 'ok') {
       return text;
     }
-    hits.push(...sourceFileHits(file, text.value));
+    hits.push(...sourceFileHits(file, text.value, where.mapping));
   }
   return ok(hits);
 }
@@ -175,15 +172,15 @@ function docFileHits(file: string, text: string): Hit[] {
   ];
 }
 
-function docHits(root: string): Step<readonly Hit[]> {
+function docHits(where: ScanOptions): Step<readonly Hit[]> {
   const hits: Hit[] = [];
-  for (const directory of DOC_DIRECTORIES) {
-    const files = listFiles(root, directory, DOC_EXTENSIONS);
+  for (const directory of where.docs) {
+    const files = listFiles(where, directory, DOC_EXTENSIONS);
     if (files.kind !== 'ok') {
       return files;
     }
     for (const file of files.value) {
-      const text = unreadable(readText(path.join(root, file)));
+      const text = unreadable(readText(path.join(where.root, file)));
       if (text.kind !== 'ok') {
         return text;
       }
@@ -193,18 +190,18 @@ function docHits(root: string): Step<readonly Hit[]> {
   return ok(hits);
 }
 
-function packageHits(root: string): Step<readonly Hit[]> {
-  const names = packageNames(root);
+function packageHits(where: ScanOptions): Step<readonly Hit[]> {
+  const names = packageNames(where);
   if (names.kind !== 'ok') {
     return names;
   }
   const hits: Hit[] = [];
   for (const name of names.value) {
-    const readme = readmeHits(root, name);
+    const readme = readmeHits(where, name);
     if (readme.kind !== 'ok') {
       return readme;
     }
-    const sources = packageSourceHits(root, name);
+    const sources = packageSourceHits(where, name);
     if (sources.kind !== 'ok') {
       return sources;
     }
@@ -213,12 +210,12 @@ function packageHits(root: string): Step<readonly Hit[]> {
   return ok(hits);
 }
 
-function collectHits(root: string): Step<readonly Hit[]> {
-  const fromPackages = packageHits(root);
+function collectHits(where: ScanOptions): Step<readonly Hit[]> {
+  const fromPackages = packageHits(where);
   if (fromPackages.kind !== 'ok') {
     return fromPackages;
   }
-  const fromDocs = docHits(root);
+  const fromDocs = docHits(where);
   if (fromDocs.kind !== 'ok') {
     return fromDocs;
   }
@@ -226,7 +223,7 @@ function collectHits(root: string): Step<readonly Hit[]> {
 }
 
 export function scan(options: ScanOptions): Step<readonly Finding[]> {
-  const hits = collectHits(options.root);
+  const hits = collectHits(options);
   if (hits.kind !== 'ok') {
     return hits;
   }
@@ -246,15 +243,15 @@ function formatFinding(finding: Finding): string {
 }
 
 export function main(args: readonly string[], cwd: string): number {
-  const unknown = args.filter((arg) => arg !== '--json');
-  if (unknown.length > 0) {
-    console.error(`unknown option: ${unknown.join(' ')}`);
+  const parsed = locationsOf(args);
+  if (typeof parsed === 'string') {
+    console.error(parsed);
     return 2;
   }
-  const result = scan({ root: cwd });
+  const result = scan({ ...parsed.locations, root: cwd });
   if (result.kind !== 'ok') return panic(causeOf(result));
   const findings = result.value;
-  if (args.includes('--json')) {
+  if (parsed.json) {
     console.log(JSON.stringify(findings));
   } else {
     for (const finding of findings) {

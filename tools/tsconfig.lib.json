@@ -14,6 +14,9 @@
       "path": "../packages/tools/io/tsconfig.lib.json"
     },
     {
+      "path": "../packages/tools/exception-lists/tsconfig.lib.json"
+    },
+    {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
     },
     {
@@ -23,7 +26,7 @@
       "path": "../packages/tools/worker-report/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/process-docs/tsconfig.lib.json"
+      "path": "../packages/ai-sdlc/tools/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/otel-report/tsconfig.lib.json"
@@ -38,7 +41,7 @@
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
-      "path": "../packages/tools/pick/tsconfig.lib.json"
+      "path": "../packages/ai-sdlc/tools/pick/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"
@@ -50,13 +53,13 @@
       "path": "../packages/tools/check-boundaries/tsconfig.lib.json"
     },
     {
-      "path": "../packages/lint/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/behaviour-coverage/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/banned-words/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/lint/tsconfig.lib.json"
     },
     {
       "path": "../packages/kernel/tsconfig.lib.json"

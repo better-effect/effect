@@ -9,8 +9,9 @@ type BlocksOf = (...args: readonly unknown[]) => unknown;
 type Entry = readonly [id: string, options: readonly unknown[]];
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
-const REPO_CONFIGS_FILE = 'packages/lint/src/repo/repo-configs.ts';
+const BORROWED_FILE = 'tools/scripts/lint-config/borrowed.ts';
+const SCOPES_FILE = 'tools/scripts/lint-config/scopes.ts';
+const REPO_CONFIGS_FILE = 'tools/scripts/lint-config/blocks.ts';
 const ESLINT_CONFIG_FILE = 'eslint.config.ts';
 const CATCH_FIXTURE = 'tools/lint-fixtures/violations/catch-name.ts';
 const CATCH_RULE = 'unicorn/catch-error-name';
@@ -70,8 +71,30 @@ const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
   return isRecord(rules) ? rules : {};
 };
 
-const rowsOf = async (): Promise<readonly Record<string, unknown>[]> =>
-  asList((await moduleAt(BORROWED_FILE))['BORROWED_ROWS']).filter(isRecord);
+const globsOf = (scopes: unknown, files: unknown): unknown =>
+  files === undefined
+    ? undefined
+    : asList(files).flatMap((name) =>
+        asList(isRecord(scopes) && typeof name === 'string' ? scopes[name] : undefined),
+      );
+
+const resolved = (scopes: unknown, row: Record<string, unknown>): Record<string, unknown> => ({
+  ...row,
+  internal: asList(row['internal'])
+    .filter(isRecord)
+    .map((setting) =>
+      setting['files'] === undefined
+        ? setting
+        : { ...setting, files: globsOf(scopes, setting['files']) },
+    ),
+});
+
+const rowsOf = async (): Promise<readonly Record<string, unknown>[]> => {
+  const scopes = (await moduleAt(SCOPES_FILE))['SCOPES'];
+  return asList((await moduleAt(BORROWED_FILE))['BORROWED_ROWS'])
+    .filter(isRecord)
+    .map((row) => resolved(scopes, row));
+};
 
 const settingsOf = (row: Record<string, unknown> | undefined): readonly Record<string, unknown>[] =>
   asList(row?.['internal']).filter(isRecord);
