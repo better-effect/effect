@@ -47,7 +47,7 @@ The route lines that move no stage:
 - When it is not, the row is rejected. Write nothing of the row. The failure class is `invalid-transition`, `ai-sdlc/common-knowledge/failures/failure-classes.md`.
 - A repair row finishes a transition whose event is on the item and whose label move was missed. It has its own From state and its own Evidence field.
 - A repair row fires only when its evidence holds on a fresh read. Without the evidence, the repair row is rejected, as any row with a wrong source.
-- Sample: a test verdict approves the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker. The issue holds `stage:red-review`: the row `tests-approve` moves it to green. The issue holds `stage:plan`: no row lets this verdict start in plan. The transition is rejected, the label stays, and no frozen-tests line is written. The issue holds `stage:red`: this is the repair source of `tests-approve`. It fires only with its evidence: the tests-ready marker that the verdict names is the newest stage marker before the verdict.
+- Sample: a test verdict approves the `sha=` of the newest <fact>tracker.markers:tests-ready</fact> marker. The issue holds `stage:red-review`: the row `tests-approve` moves it to green. The issue holds `stage:plan`: no row lets this verdict start in plan. The transition is rejected, the label stays, and no tests-frozen line is written. The issue holds `stage:red`: this is the repair source of `tests-approve`. It fires only with its evidence: the tests-ready marker that the verdict names is the newest stage marker before the verdict.
 
 ## Inputs
 
@@ -277,7 +277,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: the tests compile and fail for the right reason. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
   - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the remote head that <action>vcs:read-remote-head</action> printed. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
   - To: red review.
-  - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The frozen-tests line is unchanged.
+  - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The tests-frozen line is unchanged.
   - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event. Release with the reason `blocked`.
 - `red-handoff-swap-repair`: red to red review.
   - From: red.
@@ -304,7 +304,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: the disputed test is wrong. The red-scope check with the plan passes on the repair commit. When it lists a file of the repair, the row is `red-to-plan`.
   - Event: <fact>tracker.markers:dispute-accepted</fact>, with the sha of the repair commit, then <fact>tracker.markers:tests-ready</fact>, with the remote head.
   - To: red review.
-  - After: the frozen-tests line is unchanged.
+  - After: the tests-frozen line is unchanged.
 - `dispute-reject`: red to green.
   - From: red.
   - Entry: `in-red-after-a-dispute` "Otherwise".
@@ -322,7 +322,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: the linked verdict approves the same sha, and that sha is the `sha=` of the newest tests-ready marker. When one differs, the row does not fire: review the tests, as `tests-approve` and `tests-changes` say.
   - Event: none.
   - To: the stage of the newest stage marker before the frozen-line marker, for example code review or merge.
-  - After: the frozen-tests line names that sha.
+  - After: the tests-frozen line names that sha.
 - `tests-approve`: red review to green.
   - From: red review. Repair source: red, when the RED hand-off missed its swap.
   - Entry: `by-state` "the issue is in red review". Each line of `in-red-review-by-kind-of-work`.
@@ -331,7 +331,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Evidence, for the repair source only: the tests-ready marker that the verdict names is the newest stage marker before the verdict.
   - Event: <fact>tracker.markers:verdict-approved</fact> on the PR, with `stage=red-review` and the `sha=` of the newest tests-ready marker. A later merge of main is not that sha. When the review finds this verdict already there, the event is none: the row writes only the missing postconditions.
   - To: green.
-  - After: the frozen-tests line names that sha. The findings that are not critical are in one follow-up issue.
+  - After: the tests-frozen line names that sha. The findings that are not critical are in one follow-up issue.
 - `tests-changes`: red review to red.
   - From: red review.
   - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".

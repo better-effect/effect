@@ -5,16 +5,10 @@ import path from 'node:path';
 import { env } from 'node:process';
 import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, expect, rs } from '@rstest/core';
-import {
-  DEFAULT_ALLOW_FILE,
-  DEFAULT_ENFORCED_FILE,
-  DEFAULT_LEDGER,
-  DEFAULT_PACKAGES_ROOT,
-  DEFAULT_ROWS_DIR,
-  main,
-} from '../../../../packages/tools/behaviour-coverage/src/index.ts';
-import { useConsoleCapture } from './console-capture.ts';
-import type { ConsoleLines } from './console-capture.ts';
+import { main } from '../../../../packages/tools/behaviour-coverage/src/index.ts';
+import { flagValue, nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
+import type { ConsoleLines } from '@better-effect/tools-test-support/console-capture';
 
 interface Row {
   readonly id: string;
@@ -43,6 +37,17 @@ export interface Output {
   readonly text: string;
 }
 
+const TARGET_ARGS: readonly string[] = nxRunArgs('packages/tools/behaviour-coverage');
+const BASE_AT = TARGET_ARGS.indexOf('--base');
+export const COVERAGE_ARGS: readonly string[] =
+  BASE_AT === -1
+    ? TARGET_ARGS
+    : [...TARGET_ARGS.slice(0, BASE_AT), ...TARGET_ARGS.slice(BASE_AT + 2)];
+export const DEFAULT_ROWS_DIR = flagValue(COVERAGE_ARGS, '--rows');
+export const DEFAULT_LEDGER = flagValue(COVERAGE_ARGS, '--ledger');
+export const DEFAULT_ALLOW_FILE = flagValue(COVERAGE_ARGS, '--allow');
+export const DEFAULT_ENFORCED_FILE = flagValue(COVERAGE_ARGS, '--enforced');
+export const DEFAULT_PACKAGES_ROOT = flagValue(COVERAGE_ARGS, '--packages-root');
 export const SHOWN_SHA_LENGTH = 12;
 const GIT_VARIABLE_PREFIX = 'GIT_';
 export const DEFAULT_LAYOUT: Layout = {
@@ -162,7 +167,7 @@ export async function run(
 ): Promise<Output> {
   const lines = consoles.at(-1)?.lines ?? unreachable('the ratchet hooks are not registered');
   lines.splice(0);
-  const code = await main(['--base', ref, ...extra], root);
+  const code = await main([...COVERAGE_ARGS, '--base', ref, ...extra], root);
   return { code, text: lines.join('\n') };
 }
 

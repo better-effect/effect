@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/banned-words/src/main.ts",
+        "command": "node packages/tools/banned-words/src/main.ts --packages packages --mapping packages/lint/src/mapping --docs docs/migration --docs docs/agent-guide --docs docs/rules --docs docs/specs/api-sources --generated docs/migration/exports",
         "cwd": "{workspaceRoot}"
       }
     },

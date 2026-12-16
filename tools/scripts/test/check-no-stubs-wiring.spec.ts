@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
-import { expandInputs, watches } from './support/nx-input-coverage.ts';
+import {
+  expandInputs,
+  watches,
+} from '../../../packages/tools/repo-checks/test/support/nx-input-coverage.ts';
 
 function listAt(value: unknown, field: string): readonly unknown[] {
   if (!Array.isArray(value)) assert.fail(`${field} is no list`);

@@ -23,7 +23,9 @@ export const PLATFORM_VALUES: readonly string[] = Object.freeze(['fastly', 'akam
 export const REACT_VALUES: readonly string[] = Object.freeze(['tanstack-query', 'plain', 'none']);
 
 export const MONOREPO_FILES: readonly string[] = Object.freeze([
+  // oxlint-disable-next-line @better-effect/no-repo-paths -- a marker file that the user project may hold, not a file of this repository
   'pnpm-workspace.yaml',
+  // oxlint-disable-next-line @better-effect/no-repo-paths -- a marker file that the user project may hold, not a file of this repository
   'nx.json',
   'turbo.json',
 ]);

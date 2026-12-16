@@ -15,7 +15,7 @@ import { errorCode, errorMessage, isRecord, isString } from '@better-effect/kern
 import { SCRATCH_DIR } from '../doc-sample-model.ts';
 import type { DocSample, SampleRun } from '../doc-sample-model.ts';
 import { sampleFileName } from '../doc-sample-report.ts';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export interface Scratch {
   readonly folder: string;

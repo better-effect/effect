@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { git } from '@better-effect/tools-io/git';
 import { isFrozenPath } from './frozen-diff.ts';
 import type { GateFailure } from './frozen-history.ts';
 import type { Commit } from './red-scope-history.ts';
@@ -29,7 +29,7 @@ const WHITESPACE = /\s+/gu;
 const ARROW_END = /\s*=>$/u;
 
 export function isSourcePath(file: string): boolean {
-  return /^packages\/(?:tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
+  return /^packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
 }
 
 export function isToolScript(file: string): boolean {

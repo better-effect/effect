@@ -6,7 +6,7 @@ import { unreachable } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { PackageOptions } from '../new-package.ts';
 import { main, renderPackage } from '../new-package.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const SCRIPT = path.resolve(import.meta.dirname, '../new-package.ts');

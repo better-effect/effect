@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { discoverKitPackages, main, renderSubpath } from '../kit-reexports.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const WRITE_COMMAND =

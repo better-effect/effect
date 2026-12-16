@@ -9,7 +9,7 @@ import {
   fail,
   isRecord,
 } from './vocabulary-model.ts';
-import { baseCompilerOptions, programOf } from './typescript-source.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { Json, Occurrence, ScopeKind } from './vocabulary-model.ts';
 
 export interface Declared {

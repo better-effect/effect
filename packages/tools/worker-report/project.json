@@ -15,7 +15,15 @@
         "cwd": "{workspaceRoot}"
       }
     },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
     "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": [

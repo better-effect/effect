@@ -9,7 +9,7 @@ import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');

@@ -16,7 +16,7 @@ import {
   writeTextFile,
 } from '../../../packages/tools/lint-parity/src/airlocks/lint-parity-io.ts';
 import { LintParityError } from '../../../packages/tools/lint-parity/src/errors.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const EXIT_WITH_OUTPUT = 'console.log("out"); console.error("err"); process.exit(1)';

@@ -7,7 +7,8 @@ import {
   writeFile,
 } from '@better-effect/tools-io';
 import path from 'node:path';
-import { GROUP_PREFIX, MANIFEST, MANIFEST_VERSION, PACKAGES_DIR, TOOLS_DIR } from './constants.ts';
+import { GROUP_PREFIX, MANIFEST, MANIFEST_VERSION } from './constants.ts';
+import type { ReleaseTree } from './constants.ts';
 import { fail } from './errors.ts';
 import type { Step } from './errors.ts';
 import { isRecord } from '@better-effect/kernel/guards';
@@ -43,16 +44,19 @@ function childFolders(root: string, folder: string): Step<readonly string[]> {
   );
 }
 
-export function packageFolders(root: string): Step<readonly string[]> {
-  const direct = childFolders(root, PACKAGES_DIR);
-  if (direct.kind !== 'ok') return direct;
-  const nested = childFolders(root, TOOLS_DIR);
-  if (nested.kind !== 'ok') return nested;
-  return ok([...direct.value, ...nested.value].toSorted((a, b) => a.localeCompare(b, 'en')));
+export function packageFolders(tree: ReleaseTree): Step<readonly string[]> {
+  const folders: string[] = [];
+  for (const group of tree.groups) {
+    const found = childFolders(tree.root, group);
+    if (found.kind !== 'ok') return found;
+    folders.push(...found.value);
+  }
+  return ok(folders.toSorted((a, b) => a.localeCompare(b, 'en')));
 }
 
-export function members(root: string): Step<readonly Member[]> {
-  const folders = packageFolders(root);
+export function members(tree: ReleaseTree): Step<readonly Member[]> {
+  const { root } = tree;
+  const folders = packageFolders(tree);
   if (folders.kind !== 'ok') return folders;
   const found: Member[] = [];
   for (const folder of folders.value) {
@@ -68,11 +72,13 @@ export function members(root: string): Step<readonly Member[]> {
   return ok(found);
 }
 
-export function readGroupVersion(root: string): Step<string> {
-  const group = members(root);
+export function readGroupVersion(tree: ReleaseTree): Step<string> {
+  const group = members(tree);
   if (group.kind !== 'ok') return group;
   const [first] = group.value;
-  if (first === undefined) return fail(`no public ${GROUP_PREFIX}* package under packages/`);
+  if (first === undefined) {
+    return fail(`no public ${GROUP_PREFIX}* package under ${tree.groups.join(', ')}`);
+  }
   if (group.value.some((member) => member.version !== first.version)) {
     const list = group.value.map((member) => `${member.name}@${member.version}`).join(', ');
     return fail(`the packages of the fixed group hold different versions: ${list}`);

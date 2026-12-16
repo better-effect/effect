@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -60,7 +60,7 @@ describe('clean-room package', () => {
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
     expect(field(field(target, 'options'), 'command')).toBe(
-      'node packages/tools/clean-room/src/main.ts',
+      'node packages/tools/clean-room/src/main.ts --upstream ai-plans/upstream/effect-src --allow tools/scripts/clean-room-allow.json --size .jscpd.json packages tools',
     );
     const tools = await readManifest(path.join(REPO_ROOT, 'tools'), 'project.json');
     const gate = field(field(tools, 'targets'), 'clean-room');

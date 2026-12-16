@@ -3,7 +3,7 @@ import path from 'node:path';
 import { err as failed, ok } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { eslintConfigs } from '../airlocks/lint-rule-rows-io.ts';
-import { parseJson } from '../airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../check-lint-rule-rows.ts';
 import type { ConfigSources } from '../check-lint-rule-rows.ts';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
@@ -17,7 +17,7 @@ import {
 import type { LintTool } from '../lint-rule-rows.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
-const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+const ROWS_FILE = 'tools/config/lint/borrowed.ts';
 const GATE_COMMAND =
   'node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts';
 const USAGE = 'usage: check-lint-rule-rows.ts (no arguments)';

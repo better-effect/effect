@@ -3,7 +3,7 @@ import { airlock, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export const NO_FILE_REASONS: readonly string[] = Object.freeze([

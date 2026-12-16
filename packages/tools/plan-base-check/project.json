@@ -11,11 +11,12 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/plan-base-check/src/main.ts",
+        "command": "node packages/tools/plan-base-check/src/main.ts --guide ai-sdlc/common-knowledge/planning/plan-sections.md",
         "cwd": "{workspaceRoot}"
       }
     },
     "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": [

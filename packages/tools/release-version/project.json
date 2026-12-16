@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/release-version/src/main.ts",
+        "command": "node packages/tools/release-version/src/main.ts --packages packages --packages packages/tools --site packages/cli/src/deps.ts:RELEASE_VERSIONS:record --site packages/cli/src/upgrade/run.ts:CLI_VERSION:single --site packages/lint/src/presets.ts:PLUGIN_VERSION:single --site tools/scripts/new-package.ts:SCAFFOLD_VERSION:single",
         "cwd": "{workspaceRoot}"
       }
     },

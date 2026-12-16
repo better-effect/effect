@@ -1,11 +1,4 @@
-export {
-  DEFAULT_ALLOW_FILE,
-  DEFAULT_ENFORCED_FILE,
-  DEFAULT_LEDGER,
-  DEFAULT_PACKAGES_ROOT,
-  DEFAULT_ROWS_DIR,
-  main,
-} from './behaviour-coverage.ts';
+export { main } from './behaviour-coverage.ts';
 export { BehaviourCoverageError, RowParseError } from './errors.ts';
 export {
   computeCoverage,

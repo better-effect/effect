@@ -11,7 +11,6 @@
 ## Which lines are held
 
 - New work is a line in plan or red on an issue with no open PR and a priority below P0.
-- A plan line that came back from plan review with a verdict that asks for changes is new work too: it is in plan and has no open PR.
 - The limit of plan review guards new work in plan. The limit of the four code stages guards new work in red.
 - A line of new work is held while its guarded stages are full: their count is equal to the limit or above it.
 - A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
@@ -21,7 +20,7 @@
 
 ## What counts
 
-- Count the open issues with the stage label of each counted stage: <action>tracker:count-issues-in-state</action>, once for each stage. Add the numbers. The action leaves out the issues of the next line, and its count is exact also above 100.
+- Count the open issues with the stage label of each counted stage: <action>tracker:list-issues-in-state</action>.
 - Do not count an issue with the label <fact>tracker.labels:waiting-on-a-person</fact>, <fact>tracker.labels:epic</fact>, <fact>tracker.labels:kind-tracking</fact> or <fact>tracker.labels:kind-process-polish</fact>.
 
 ## The check before a held line
@@ -30,9 +29,9 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 1. Read the limit that guards the line. When it is invalid, the line is held: see the section on valid limits.
 2. Count the guarded stages. When the count is below the limit, the line is not held. Claim it as usual.
-3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run <action>pick:next</action> once more, with the flag `--no-cache`.
-4. When that list has a free line that is not held, take it in place of the held line. A line that a check before the claim skips is not free, for example a review that you may not work (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`).
-5. When it has none, claim the held line as usual. The hold is soft: a held line is better than no work.
+3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run <action>pick:next</action> once more, with the flag `--no-cache` and the same states as your first run. Do not narrow `--states` to the stage of the held line: a line that is not held is often in another of your states, for example plan review.
+4. When that list has a free line that is not held, take it in place of the held line.
+5. When it has none, claim the held line as usual. The hold is soft: a held line is better than no work. A line that you cannot work is not free, for example a P0 line whose issue waits on another issue: skip it, and take the held line.
 
 - Run the check once for each line. Do not wait for a free place.
 - The check reads the board just before the claim. Two workers can pass it at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.

@@ -4,7 +4,7 @@
   - What runs: the local preflight below (affected projects and repository gates), before every push
   - Who waits: the agent
 - **Pull request**
-  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. The job `Verdict` fails until the head has a successful `review/verdict` status, so `CI` stays red until the code review approves the head (<action>tracker:list-pr-checks</action> leaves both out). `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
+  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. The job `Verdict` fails until the head has a successful `review/verdict` status, so `CI` stays red until the code review approves the head (<action>tracker:list-pr-checks</action> leaves both out). `changed-lint`, the full rule set on the files changed against `origin/main`. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
   - Who waits: the reviewer picks the PR only when CI is green
 - **Merge queue**
   - What runs: the same jobs of `.github/workflows/ci.yml` as on the pull request, on the `merge_group` commit. `nx affected` compares that commit with `origin/main`, so it runs every project that the queued PRs change. The job `Verdict` fails a group with a PR that has no successful `review/verdict` on its head. One file for both events means a PR with a green `CI` check passes the queue too
@@ -12,7 +12,7 @@
 
 Local preflight, in the worktree: the affected projects and the repository gates, as PR CI runs them. The preflight must finish in under 5 minutes. That is a goal for the gates, not a time to stop a run. Under load a preflight can take 30 minutes or more, and its spec runs can print nothing for many minutes while their child processes work. Do not stop a preflight because it is slow or silent. Keep the beat of your claim while it runs. A run is hung only when no process of its tree changes in two lists of the tree 5 minutes apart: no new process id and no change in the time of any process. Never add `--skip-nx-cache` to any command, in a doc or in a run. Run the preflight in a shell without the token of <action>tracker:export-token</action>: a spec of the push checks (`PC-RED-06`) fails when the token is set. Start your beat loop in its own shell.
 
-All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first <action>build:run-target</action> command:
+All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first command of the build tool, <action>build:build-lint-plugin</action> included:
 
 - <action>build:set-cache-directory</action>
 
@@ -28,7 +28,6 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 - <action>build:no-stubs-check</action> (GREEN and later)
 - <action>build:red-scope-check</action> (RED and RED review)
 - <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A RED commit with a test line that it reports fails CI.)
-- <action>build:frozen-tests-check</action> (GREEN and later. The commit of the tests is the `RED-SHA` line of the PR body (`ai-sdlc/common-knowledge/tracker/pr-body-lines.md`), not a RED commit that you find in the log or in the issue. No RED files: the base sha of "open the pr without tests")
 
 <setup>
 

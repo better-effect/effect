@@ -11,10 +11,11 @@ import {
   packageEntries,
   snapshotObjects,
 } from '../../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from '../support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const fixtures = path.join(root, 'tools/fixtures/global-changes');
+const SOURCE_SCAN = Object.freeze({ groups: Object.freeze(['.', 'tools']) });
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
 const DEADLINES: readonly number[] = [
@@ -145,7 +146,9 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PGC-07] [regression] the source scan finds the tool package entries and the published scan skips them', async () => {
-    const source = valueOf(await entriesOf(packages)).map((url) => relativeTo(root, url));
+    const source = valueOf(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
+      relativeTo(root, url),
+    );
     expect(source).toContain('packages/tools/release-version/src/index.ts');
     const published = valueOf(await entriesOf(packages, { published: true })).map((url) =>
       relativeTo(root, url),
@@ -163,14 +166,16 @@ describe('PC-056 importing an entry changes no global', () => {
   });
 
   it('[PC-056:10] every JavaScript entry of every package is found from the manifests', async () => {
-    const found = valueOf(await entriesOf(packages)).map((url) => relativeTo(root, url));
+    const found = valueOf(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
+      relativeTo(root, url),
+    );
     const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
     expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
     expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });
 
   it('[PC-056:11] importing any package entry changes no global or built-in', async () => {
-    const entries = valueOf(await entriesOf(packages));
+    const entries = valueOf(await entriesOf(packages, SOURCE_SCAN));
     expect(entries.length).toBeGreaterThanOrEqual(SOURCE_PACKAGES.length);
     const changed: (readonly [string, readonly string[]])[] = [];
     for (const url of entries) {

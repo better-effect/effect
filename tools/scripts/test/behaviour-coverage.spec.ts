@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
-  DEFAULT_LEDGER,
   main,
   parseRows,
   scanSpecIds,
 } from '../../../packages/tools/behaviour-coverage/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
+import { DEFAULT_LEDGER } from './support/behaviour-ratchet.ts';
 
 interface Output {
   readonly code: number;
@@ -115,6 +115,17 @@ async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
 async function runWithDefaultLedger(tree: Tree): Promise<Output> {
   const args = flags(tree);
   const at = args.indexOf('--ledger');
+  return await outputOf(tree, [
+    ...args.slice(0, at),
+    '--ledger',
+    DEFAULT_LEDGER,
+    ...args.slice(at + 2),
+  ]);
+}
+
+async function runWithout(tree: Tree, flag: string): Promise<Output> {
+  const args = flags(tree);
+  const at = args.indexOf(flag);
   return await outputOf(tree, [...args.slice(0, at), ...args.slice(at + 2)]);
 }
 
@@ -321,6 +332,15 @@ describe('behaviour-coverage', () => {
     const result = await runWithDefaultLedger(tree);
     expect(result.code).toBe(1);
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
+  });
+
+  it('[BC-18] each location is a required argument: a run without one ends with exit 2', async () => {
+    const tree = makeTree({ rows: { core: specRows('B-a-01') } });
+    for (const flag of ['--rows', '--ledger', '--allow', '--enforced', '--packages-root']) {
+      const result = await runWithout(tree, flag);
+      expect(result.code).toBe(2);
+      expect(result.text).toContain(`missing argument: ${flag}`);
+    }
   });
 
   it('[BC-16] a ledger path that is a folder ends the run with exit 2 and the read error', async () => {

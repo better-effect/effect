@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { NO_PUBLIC_EXPORTS, PUBLIC_ENTRIES, publicExportsOf } from '../changed-lint-public.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const ENTRY = 'packages/kernel/src/index.ts';
 const INTERNAL_ENTRY = 'packages/kernel/src/internal/index.ts';

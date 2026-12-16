@@ -12,7 +12,7 @@ import {
   surfaceOccurrences,
 } from '../../vocabulary-check.ts';
 import type { Finding, Occurrence } from '../../vocabulary-check.ts';
-import { useIsolatedGit } from './git-environment.ts';
+import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { createFixtureRoot, removeFixtureRoots } from './lint-api-root.ts';
 import type { FixturePackage } from './lint-api-root.ts';
 

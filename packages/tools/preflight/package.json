@@ -1,0 +1,25 @@
+{
+  "name": "@better-effect/tools-preflight",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "The local preflight: the CI check groups, run in parallel with one log file for each.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./settings": {
+      "@better-effect/source": "./src/settings.ts",
+      "types": "./src/settings.ts",
+      "import": "./src/settings.ts",
+      "default": "./src/settings.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-io": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

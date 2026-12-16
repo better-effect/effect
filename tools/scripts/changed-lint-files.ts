@@ -1,4 +1,4 @@
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-size.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
@@ -6,7 +6,7 @@ export const DEFAULT_BASE = 'origin/main';
 export const EXIT_FINDINGS = 1;
 export const EXIT_SETUP = 2;
 export const IN_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/)?[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
+  /^(?:(?:apps\/[^/]+|packages\/(?:tools\/|ai-sdlc\/(?:tools\/)?)?[^/]+)\/(?:src|test)|tools\/scripts)\/.+\.ts$/,
 );
 export const DATA_FOLDER: Readonly<RegExp> = Object.freeze(/(?:^|\/)fixtures\//);
 export const GIT_VARIABLE_PREFIX = 'GIT_';

@@ -2,8 +2,8 @@ import { renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { main, reconcile } from '../pr-size.ts';
-import { fixtureGit } from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
   INDENT_FILES,

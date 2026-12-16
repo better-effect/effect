@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { countAddedLines } from '../pr-size.ts';
-import { fixtureGit } from './support/isolated-git.ts';
+import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
   INDENT_FILES,

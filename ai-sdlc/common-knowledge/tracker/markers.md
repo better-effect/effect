@@ -3,11 +3,12 @@
 - A marker is a comment that starts with a fixed word. The newest marker tells the next agent what happened.
 - A comment that does not start with a marker word is no marker, also when it names a round or a verdict. A route skips it.
 - A route names a marker by its key, with spaces for the dashes. For example "failed check" is the `failed-check` marker, `CI RED <check>`, and "tests ready" is `RED READY`. The list below gives the text of each key.
-- The verdicts of red review and code review are on the PR, not on the issue. The author markers (`plan-ready`, `tests-ready` and `implementation-ready`) and the claim markers are on the issue, in every state. Read the comments of the issue, and the comments and the reviews of the PR. The newest marker is the newest of these lists, by time.
+- The verdicts of red review and code review are on the PR, not on the issue. The author markers (`plan-ready`, `tests-ready` and `implementation-ready`) and the claim markers are on the issue, in every state. Read the comments of the issue, and the comments and the reviews of the PR, on all pages: <action>tracker:read-issue</action> and <action>tracker:read-pr</action>. A list of only the newest comments can hide an older `RED READY`, and the route then misses the line of the tests that carry. The newest marker is the newest of these lists, by time.
+- An author marker that stands inside a comment with another first line is no marker, for example `PLAN READY` as the last line of an answer comment. When the stage label already names the next review state, the label swap made the hand-off: review as usual, and count the round as `ai-sdlc/common-knowledge/review/round-number.md` says. Name the misplaced marker in the verdict as a non-critical finding, so that the next round posts it as its own comment.
 - A route by the newest marker skips the `claim`, `released` and `trace` markers. After a takeover, your own claim is not the newest marker.
 - A route also skips a marker that is about another issue: its text names the plan, the PR, the files or the question of another issue, for example a `SETTLED` answer for the pick cache of another issue. Route by the newest marker before it. Name the misfiled marker and its issue in your next comment, so that the sweep moves it. Do not edit or delete it.
-- In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose, and `frozen-tests` fails until red review writes the `RED-SHA` line. Red review still reads each failed check of the RED head.
-- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none> run=<run id>`. The run id is in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. A beat edits this comment: its id is the number after `#issuecomment-` in the URL that the post prints. The responsibility keep-your-claim-alive.md says how to edit it and how to find a lost id. When a route ends the work with no responsibility file, for example `routes/in-merge.md` for a PR that is already queued or merged, the step is the name of the route file without `.md`, for example `in-merge`. Before the run reaches a responsibility file, the step is the name of the route file or the task file that you are in, without `.md`, for example `by-state`.
+- In red and in red review, a route also skips a `failed-check` marker that is newer than the newest `tests-ready` marker. The RED tests fail on purpose. Red review still reads each failed check of the RED head.
+- `claim`: `CLAIM stage=<state> worker=<agent id> model=<model id> lease-until=<UTC ISO time> step=<the step in hand: the name of the responsibility file that you work in, without `.md`, for example `check-the-coverage`> head=<last pushed sha, or none> run=<run id>`. The run id is in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. A beat edits this comment. When a route ends the work with no responsibility file, for example `routes/in-merge.md` for a PR that is already queued or merged, the step is the name of the route file without `.md`, for example `in-merge`.
 - `released`: `RELEASED stage=<state> worker=<agent id> lease-until=<time, or none> reason=<done|handoff|waiting|blocked|stopped|lease-expired> run=<run id>`. A `lease-expired` marker names the run id of the old claim, or `none` when the old marker has no run id. `ai-sdlc/responsibilities/work/release-a-claim.md` gives the reason for each case.
 - `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`. It has no `sha=` or `origin-main=` field: the `Base:` line of the plan holds the sha of main. Some older markers hold these fields. Do not copy them.
 - `tests-ready`: `RED READY round=<r> worker=<id> model=<model> sha=<sha>`. A system change adds `no-verify=<gate>`.
@@ -23,9 +24,9 @@
 - `criterion-reworded`: `AC REWORD`.
 - `tests-frozen-a-line-in-the-pr-body`: Tests frozen, a line in the PR body. `RED-SHA: <sha>`.
 - `dispute`: `DISPUTE round=<r> worker=<id> model=<model> head=<pushed sha, or the local branch and commit>`, then the body: each test that the dispute names, why it is wrong, and a 5W1H block for the change to the test.
-- `dispute-accepted`: `DISPUTE ACCEPTED round=<r> worker=<id> model=<model> sha=<sha of the repair commit>`, then the body: each repaired test, and where the new values come from (a throwaway GREEN, the branch with its GREEN commits, or the spec output).
+- `dispute-accepted`: `DISPUTE ACCEPTED round=<r> worker=<id> model=<model> sha=<sha of the repair commit>`. The round is the round of the `DISPUTE` marker that it answers. Then the body: each repaired test, and where the new values come from (a throwaway GREEN, the branch with its GREEN commits, or the spec output).
 - `dispute-rejected`: `DISPUTE REJECTED round=<r> worker=<id> model=<model>`, then the body: why the test is right.
-- `frozen-line-missing`: `FROZEN LINE MISSING sha=<the frozen commit> verdict=<link of the approving test verdict>`. The frozen-tests line of the PR body is missing, or it names another commit.
+- `frozen-line-missing`: `FROZEN LINE MISSING sha=<the frozen commit> verdict=<link of the approving test verdict>`. The tests-frozen line of the PR body is missing, or it names another commit.
 - `tests-carried`: `RED CARRIED sha=<sha> model=<model of the test author>`.
 - `plan-gap`: `PLAN GAP: <files> — <why the change needs them>`.
 - `lint-plan-gap`: `PLAN GAP (lint): <files>`.
@@ -44,8 +45,9 @@
 - `models-disagree`: `MODELS DISAGREE: <option and reason> | <option and reason>`.
 - `approved-by-a-person`: `APPROVED BY A PERSON <decision id>`.
 - `rejected-by-a-person`: `REJECTED BY A PERSON: <reason and decision>; new issue #<n>`.
-- `question`: `QUESTION`.
+- `question`: `QUESTION`, or a first line that is a `## Q<n>:` heading of the question format (`ai-sdlc/common-knowledge/questions/question-format.md`). Both forms are a question marker.
 - `needs-a-person`: `NEEDS-HUMAN`.
+- `ready-for-owner-merge`: `READY FOR OWNER MERGE sha=<approved head sha>`, then one line: the decision that keeps the merge for a person.
 - `answer`: `ANSWER (owner, <date>): <decision>`.
 - `settled`: `SETTLED by <rule id>: <step>`.
 - `adopted-pr`: Adopted PR. `ADOPTED PR #<pr>`.
@@ -65,3 +67,9 @@
 - `morning-report`: `MORNING REPORT`.
 - `goal-done`: `DOGFOOD + LINT COMPLETE`.
 - `quorum`: `QUORUM <short|reachable> asker=<vendor> picked=<vendors or none> roster=<vendors> missing=<n>`.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

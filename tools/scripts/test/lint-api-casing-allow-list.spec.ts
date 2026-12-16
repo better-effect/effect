@@ -13,7 +13,7 @@ import {
 } from './support/lint-api-casing.ts';
 import { SOURCES } from './support/lint-api-sources.ts';
 import { reportOk } from './support/lint-api-entries.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const REPO_ROOT = `${import.meta.dirname}/../../..`;
 const LIST = 'tools/scripts/lint-api-casing-allow.json';

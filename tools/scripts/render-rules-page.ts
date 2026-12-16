@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { rowOf } from '@better-effect/lint';
+import type { CatalogueRow } from '@better-effect/lint';
+import type { InternalSetting } from '@better-effect/lint/internal';
 import { isRecord } from '@better-effect/kernel/guards';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../config/lint/index.ts';
 
 export interface RulesPageMessage {
   readonly what: string;
@@ -208,8 +213,7 @@ function isRow(value: unknown): value is RulesPageRow {
     presets.every((preset) => typeof preset === 'string') &&
     isRecord(messages) &&
     Object.values(messages).every(isMessage) &&
-    Array.isArray(internal) &&
-    internal.every(isInternal)
+    (internal === undefined || (Array.isArray(internal) && internal.every(isInternal)))
   );
 }
 
@@ -219,6 +223,16 @@ async function catalogueRows(source: string): Promise<readonly RulesPageRow[] | 
   const rows: unknown = isRecord(loaded) ? loaded['CATALOGUE'] : undefined;
   return Array.isArray(rows) && rows.every(isRow) ? rows : undefined;
 }
+
+type SettingsOf = (row: CatalogueRow) => readonly InternalSetting[];
+
+const withRepoSettings =
+  (settingsOf: SettingsOf) =>
+  (row: RulesPageRow): RulesPageRow => {
+    if (row.internal !== undefined) return row;
+    const found = rowOf(row.id);
+    return { ...row, internal: found === undefined ? [] : settingsOf(found) };
+  };
 
 function isMode(value: string | undefined): value is Mode {
   return value === '--check' || value === '--write';
@@ -257,7 +271,9 @@ export async function runRulesPage(
   if (command === undefined) return report(USAGE, MISUSED);
   const rows = await catalogueRows(source);
   if (rows === undefined) return report(`${source} has no usable CATALOGUE array`, FAILED);
-  const page = renderRulesPage(rows);
+  const page = renderRulesPage(
+    rows.map(withRepoSettings(repoLint(REPOSITORY_ROOT, LINT_CONFIG).settingsOf)),
+  );
   if (page.kind === 'incomplete') {
     return report(`rules without a message or a fix: ${page.ids.join(', ')}`, FAILED);
   }

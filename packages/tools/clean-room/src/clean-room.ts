@@ -4,19 +4,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
-import {
-  DEFAULT_ALLOW_FILE,
-  DEFAULT_UPSTREAM,
-  loadAllowed,
-  loadSize,
-  parseArgs,
-  repoRoot,
-} from './options.ts';
+import { loadAllowed, loadSize, parseArgs } from './options.ts';
 import type { AllowEntry, Options, Size } from './options.ts';
-
-export { DEFAULT_ALLOW_FILE, DEFAULT_UPSTREAM };
-
-export const DEFAULT_ROOTS: readonly string[] = Object.freeze(['packages', 'tools']);
 
 export const SKIPPED_PATHS: readonly string[] = Object.freeze<string[]>([]);
 
@@ -36,7 +25,9 @@ export const CLEAN_ROOM_FORMATS: readonly string[] = Object.freeze([
   'javascript',
 ]);
 
-export const JSCPD_CONFIG = 'packages/tools/clean-room/clean-room-jscpd.json';
+export const JSCPD_CONFIG = 'clean-room-jscpd.json';
+
+const jscpdConfigFile = (): string => path.resolve(import.meta.dirname, '..', JSCPD_CONFIG);
 
 export const TEMP_PREFIX = 'clean-room-jscpd-';
 
@@ -129,7 +120,7 @@ const scanClones = (
   extraIgnore: readonly string[],
 ): Op<readonly CrossClone[] | undefined> =>
   op('scanClones')(async () => {
-    const shared = readJsonFile(path.join(repoRoot(), JSCPD_CONFIG));
+    const shared = readJsonFile(jscpdConfigFile());
     if (shared.kind !== 'ok') {
       console.error(`${JSCPD_CONFIG}: ${outcomeMessage(shared)}`);
       return undefined;
@@ -216,11 +207,7 @@ function report(clones: readonly CrossClone[]): number {
 function resolveRoots(options: Options, cwd: string): readonly string[] | string {
   const missing = options.paths.find((root) => !pathExists(path.resolve(cwd, root)));
   if (missing !== undefined) return `path not found: ${missing}`;
-  const names =
-    options.paths.length > 0
-      ? options.paths
-      : DEFAULT_ROOTS.filter((candidate) => pathExists(path.resolve(cwd, candidate)));
-  const resolved = names.map((root) => realPath(path.resolve(cwd, root)));
+  const resolved = options.paths.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
   if (failed !== undefined) return outcomeMessage(failed);
   return resolved.flatMap((entry) => (entry.kind === 'ok' ? [entry.value] : []));
@@ -285,7 +272,7 @@ export const main: (args: readonly string[], cwd: string) => Op<number> = (args,
       console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
       return 0;
     }
-    const size = loadSize();
+    const size = loadSize(options.size, cwd);
     if (typeof size === 'string') {
       console.error(size);
       return 2;

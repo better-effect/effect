@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
-import { PickError } from '../../../packages/tools/pick/src/index.ts';
-import type { GhFailure } from '../../../packages/tools/pick/src/index.ts';
+import { PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import {
   claims,
   pullsByIssue,
@@ -15,7 +15,7 @@ import {
   readTracker,
   workerReport,
 } from '../../../packages/tools/worker-report/src/worker-report.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   claimOf,
   detailOfRow,
@@ -445,7 +445,7 @@ describe('worker-report', () => {
     ).toContain('commits not pushed: 1');
   });
 
-  it('[WR-15] parses the options and refuses a bad flag', () => {
+  it('[WR-15] parses the options and refuses a bad flag', async () => {
     expect(parseOptions(['--self'])).toMatchObject({ self: true, tracker: true });
     expect(
       parseOptions(['--window', '30', '--issue', '12', '--no-tracker', '--runs', 'r.json']),
@@ -457,7 +457,9 @@ describe('worker-report', () => {
     });
     expect(parseOptions(['--window', '0'])).toBeUndefined();
     expect(parseOptions(['--issue', 'x'])).toBeUndefined();
-    expect(run(['--nope'], { env: {}, cwd: '/', now: NOW }).code).toBe(EXIT_USAGE);
+    expect(valueOf(await runOp(run(['--nope'], { env: {}, cwd: '/', now: NOW }))).code).toBe(
+      EXIT_USAGE,
+    );
   });
 
   it('[WR-18] reads the claims of a repository through one read, the refs first and then the comments of each claim ref in order', async () => {
