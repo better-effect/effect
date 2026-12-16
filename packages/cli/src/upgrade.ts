@@ -1,4 +1,4 @@
-import { causeOf, op, panic, run } from '@better-effect/core';
+import { causeOf, op, panic, run as runOp } from '@better-effect/core';
 import type { Op, RunContext, ValueOf } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
 import { check } from './check.ts';
@@ -49,7 +49,7 @@ export interface UpgradeStages {
 const promised =
   <Args extends readonly unknown[], Value>(build: (...args: Args) => Op<Value>) =>
   async (...args: Args): Promise<Value> => {
-    const result = await run(build(...args));
+    const result = await runOp(build(...args));
     return result.kind === 'ok' ? result.value : panic(causeOf(result));
   };
 

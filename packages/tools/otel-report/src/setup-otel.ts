@@ -573,7 +573,7 @@ function checkHarnesses(setup: Setup): Op<void, SetupError> {
     await ctx.use(checkCodex(setup));
     if (await ctx.use(hasOpencode(paths))) {
       const file =
-        opencodeCandidates(paths.opencodeDir).find((file) => fileIs(fileState(file), 'file')) ??
+        opencodeCandidates(paths.opencodeDir).find((entry) => fileIs(fileState(entry), 'file')) ??
         opencodeCandidates(paths.opencodeDir)[0] ??
         '';
       const doc = await ctx.use(readDoc(file));
