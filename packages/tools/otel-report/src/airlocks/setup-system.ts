@@ -3,11 +3,15 @@ import { createHash } from 'node:crypto';
 import {
   accessSync,
   chmodSync,
+  closeSync,
   constants,
   copyFileSync,
+  fstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -158,6 +162,25 @@ export interface Platform {
 export function textIfAny(file: string): string | undefined {
   if (!isFile(file)) return undefined;
   const text = readText(file);
+  return text.kind === 'ok' ? text.value : undefined;
+}
+
+function tailOf(file: string, limit: number): string {
+  const descriptor = openSync(file, 'r');
+  try {
+    const { size } = fstatSync(descriptor);
+    const length = Math.min(size, limit);
+    const buffer = Buffer.alloc(length);
+    const count = readSync(descriptor, buffer, 0, length, size - length);
+    return buffer.toString('utf8', 0, count);
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+export function tailIfAny(file: string, limit: number): string | undefined {
+  if (!isFile(file)) return undefined;
+  const text = attempt(() => tailOf(file, limit));
   return text.kind === 'ok' ? text.value : undefined;
 }
 
