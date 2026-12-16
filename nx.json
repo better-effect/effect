@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
-  "neverConnectToCloud": true,
   "analytics": false,
   "tui": {
     "enabled": false
@@ -25,7 +24,11 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/scripts/lint-config/**/*",
+      "{workspaceRoot}/tools/scripts/airlocks/git.ts",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/packages/*/package.json"
     ]
   },
   "plugins": [

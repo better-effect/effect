@@ -2,10 +2,9 @@ export {
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
-  GUIDE,
   LINE_PREFIX,
   parseOptions,
-  run,
+  planBaseCheck,
   USAGE,
 } from './plan-base-check.ts';
 export type { Options, Outcome, PlanInput, PlanSource } from './plan-base-check.ts';

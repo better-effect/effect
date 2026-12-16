@@ -13,7 +13,7 @@ const OLD_FILES: readonly string[] = [
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
   '.oxlintrc.json',
-  'packages/lint/src/catalogue/globs.ts',
+  'tools/scripts/lint-config/scopes.ts',
 ]);
 const IMPORT_SOURCE = /\bfrom\s+'([^']+)'/g;
 

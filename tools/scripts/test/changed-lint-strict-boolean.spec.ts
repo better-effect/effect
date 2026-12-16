@@ -6,7 +6,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { changedSet } from '../changed-lint-rules.ts';
-import { gateBlocks } from '../../../packages/lint/src/repo/repo-configs.ts';
+import { gateBlocks } from '../lint-config/blocks.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
 import { writeTree } from './support/isolated-git.ts';

@@ -26,7 +26,7 @@ const IMPORT_MESSAGE = 'uses notImplemented but does not import it.';
 
 const NOT_CHECKED_MESSAGE = 'red-scope: the stub shape is not checked';
 
-const STUB_GUIDE_LINE = 'Guide: ai-sdlc/common-knowledge/commands/stubs.md';
+const STUB_GUIDE_LINE = 'Guide: ai-sdlc/repository/knowledge/stubs.md';
 
 function logicLines(output: string): readonly string[] {
   return output.split('\n').filter((line) => line.includes(LOGIC_MESSAGE));

@@ -1,5 +1,5 @@
 import { ok } from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
@@ -9,8 +9,9 @@ type BlocksOf = (...args: readonly unknown[]) => unknown;
 type Entry = readonly [id: string, options: readonly unknown[]];
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
-const BORROWED_FILE = 'packages/lint/src/catalogue/borrowed.ts';
-const REPO_CONFIGS_FILE = 'packages/lint/src/repo/repo-configs.ts';
+const BORROWED_FILE = 'tools/scripts/lint-config/borrowed.ts';
+const SCOPES_FILE = 'tools/scripts/lint-config/scopes.ts';
+const REPO_CONFIGS_FILE = 'tools/scripts/lint-config/blocks.ts';
 const ESLINT_CONFIG_FILE = 'eslint.config.ts';
 const CATCH_FIXTURE = 'tools/lint-fixtures/violations/catch-name.ts';
 const CATCH_RULE = 'unicorn/catch-error-name';
@@ -19,9 +20,6 @@ const PARAM_NAMES_RULE = 'promise/param-names';
 const OXLINT_FOR_EACH = 'unicorn/no-array-for-each';
 const TS_FILES: readonly string[] = ['**/*.ts'];
 const TEST_FILES: readonly string[] = ['**/test/**', '**/*.spec.ts'];
-const PARAM_NAMES_FILES: readonly string[] = ['packages/wire/test/support/async.ts'];
-const PARAM_NAMES_REASON = 'temporary until #2756';
-const GLOB_CHARACTERS: readonly string[] = ['*', '?', '[', '{'];
 const GLOBALS: readonly string[] = ['__dirname', '__filename', 'exports', 'module', 'require'];
 const ENTRIES: readonly Entry[] = [
   ['unicorn/no-for-each', []],
@@ -73,8 +71,30 @@ const rulesOf = (block: Record<string, unknown>): Record<string, unknown> => {
   return isRecord(rules) ? rules : {};
 };
 
-const rowsOf = async (): Promise<readonly Record<string, unknown>[]> =>
-  asList((await moduleAt(BORROWED_FILE))['BORROWED_ROWS']).filter(isRecord);
+const globsOf = (scopes: unknown, files: unknown): unknown =>
+  files === undefined
+    ? undefined
+    : asList(files).flatMap((name) =>
+        asList(isRecord(scopes) && typeof name === 'string' ? scopes[name] : undefined),
+      );
+
+const resolved = (scopes: unknown, row: Record<string, unknown>): Record<string, unknown> => ({
+  ...row,
+  internal: asList(row['internal'])
+    .filter(isRecord)
+    .map((setting) =>
+      setting['files'] === undefined
+        ? setting
+        : { ...setting, files: globsOf(scopes, setting['files']) },
+    ),
+});
+
+const rowsOf = async (): Promise<readonly Record<string, unknown>[]> => {
+  const scopes = (await moduleAt(SCOPES_FILE))['SCOPES'];
+  return asList((await moduleAt(BORROWED_FILE))['BORROWED_ROWS'])
+    .filter(isRecord)
+    .map((row) => resolved(scopes, row));
+};
 
 const settingsOf = (row: Record<string, unknown> | undefined): readonly Record<string, unknown>[] =>
   asList(row?.['internal']).filter(isRecord);
@@ -97,11 +117,6 @@ const sameList = (value: unknown, expected: readonly string[]): boolean => {
   const list = asList(value);
   return list.length === expected.length && expected.every((entry, index) => list[index] === entry);
 };
-
-const isExactFile = (entry: unknown): boolean =>
-  typeof entry === 'string' &&
-  !GLOB_CHARACTERS.some((character) => entry.includes(character)) &&
-  statSync(path.join(repoRoot, entry), { throwIfNoEntry: false })?.isFile() === true;
 
 const optionsOrNone = (options: readonly unknown[]): readonly unknown[] | undefined =>
   options.length === 0 ? undefined : options;
@@ -165,12 +180,8 @@ describe('modern-way rules in the root configs', () => {
     expect(String(offs[0]?.['reason']).length).toBeGreaterThan(0);
   });
 
-  it('[MW-04] promise/param-names is off for exactly one existing file, with the follow-up as reason', async () => {
-    const offs = await offSettingsOf(PARAM_NAMES_RULE);
-    expect(offs).toHaveLength(1);
-    expect(offs[0]?.['files']).toStrictEqual(PARAM_NAMES_FILES);
-    expect(asList(offs[0]?.['files']).filter((entry) => !isExactFile(entry))).toStrictEqual([]);
-    expect(offs[0]?.['reason']).toBe(PARAM_NAMES_REASON);
+  it('[MW-04] promise/param-names has no off setting', async () => {
+    expect(await offSettingsOf(PARAM_NAMES_RULE)).toStrictEqual([]);
   });
 
   it('[MW-05] [regression] the root oxlint blocks hold none of the 13 rules', async () => {

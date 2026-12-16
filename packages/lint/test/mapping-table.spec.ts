@@ -88,6 +88,7 @@ const RULE_IDS: ReadonlySet<RuleID> = new Set<RuleID>([
   'migrate-run',
   'migrate-resources',
   'migrate-logging',
+  'migrate-option',
   'migrate-schema',
 ]);
 
@@ -202,6 +203,15 @@ describe('mapping table', () => {
       const dot = api.indexOf('.');
       const entry = lookup(api.slice(0, dot), api.slice(dot + 1));
       expect(entry, api).toBeDefined();
+    }
+  });
+
+  it('[OP-19] Option.Option and its six members have a MAPPING row for migrate-option', () => {
+    const members = ['Option', 'some', 'none', 'isSome', 'isNone', 'match', 'getOrElse'];
+    expect(members).toHaveLength(7);
+    for (const member of members) {
+      const entry = lookup('Option', member);
+      expect(entry?.rule, `Option.${member}`).toBe('migrate-option');
     }
   });
 

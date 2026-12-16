@@ -17,7 +17,7 @@ import {
 import type { LintTool } from '../lint-rule-rows.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
-const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+const ROWS_FILE = 'tools/scripts/lint-config/borrowed.ts';
 const GATE_COMMAND =
   'node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts';
 const USAGE = 'usage: check-lint-rule-rows.ts (no arguments)';

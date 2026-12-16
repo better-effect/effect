@@ -5,6 +5,7 @@ import { NamedError, settleSync } from '@better-effect/core';
 import {
   commandLineArgs,
   entryPath,
+  executablePath,
   runtimeVersions,
   workingDirectory,
   writeStderr,
@@ -49,5 +50,9 @@ describe('[airlocks/process]', () => {
     rs.spyOn(process, 'cwd').mockImplementation((): never => fail(gone));
     const outcome = settleSync(() => workingDirectory());
     expect(outcome.kind === 'defect' ? outcome.defect : outcome).toBe(gone);
+  });
+
+  it('[PS-44] the executable path is the one of the running Node', () => {
+    expect(executablePath()).toBe(process.execPath);
   });
 });

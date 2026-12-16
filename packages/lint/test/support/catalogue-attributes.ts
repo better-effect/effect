@@ -140,6 +140,14 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     status: 'built',
     presets: [],
   },
+  'no-wire-deps': {
+    severity: 'error',
+    needs: 'syntax-subset',
+    fix: 'fix',
+    engine: 'L1',
+    status: 'built',
+    presets: ['migrate-from-effect'],
+  },
   'race-semantics': {
     severity: 'warn',
     needs: 'syntax-subset',
@@ -206,6 +214,25 @@ export const ATTRIBUTES: Readonly<Record<string, Attributes>> = {
     engine: 'L1+L3',
     status: 'built',
     presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
+  'no-hand-rolled-cache': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1+L3',
+    status: 'built',
+    presets: ['recommended', 'strict', 'migrate-from-effect'],
+  },
+  'no-io-outside-op': {
+    kind: 'enforce',
+    severity: 'error',
+    needs: 'syntax',
+    fix: 'none',
+    engine: 'L1',
+    status: 'built',
+    presets: [],
+    goal: 'A function that does I/O is an op, started by `run` (DL-484)',
   },
 };
 

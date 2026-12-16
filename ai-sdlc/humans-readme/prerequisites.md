@@ -5,18 +5,18 @@ Everything here is done once, not per run. `docs/process.md` describes the runni
 ## Done
 
 - **S-1**
-  - Item: The process labels. The current list, with their meaning, is in `docs/process.md`, section "States and transitions" (Q110 migration: #814)
-  - State: created 1 Dec 2026
+  - Item: The process labels. The current list, with their meaning, is in `docs/process.md`, section "States and transitions" (migration)
+  - State: created
 - **S-8**
   - Item: The team pages are found by label: the question queue (`kind:question-queue`) and the sweep log (`kind:sweep-log`). Each rotates at 2000 comments.
 - **S-9**
   - Item: Gate input `ai-plans/rows` tracked in git
-  - State: merged in #533
+  - State: merged
 - **S-3**
   - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`. The merge lock `claim/merge-0` is retired
-  - State: enabled 4 Dec 2026
+  - State: enabled
 
-Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
+Repository settings: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
 
 ## Per machine (every person who runs sessions)
 
@@ -29,9 +29,9 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
    git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `713030e`, 3 Dec 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`, `merge-queue.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
+   This pin (Effect `713030e`, 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
-   A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. The pin is Effect 4.2.0, commit `713030e` (`main` of 3 Dec 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
+   A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. The pin is Effect 4.2.0, commit `713030e` (`main` of 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 
    ```sh
    git clone --filter=blob:none https://github.com/Effect-TS/effect.git ai-plans/upstream/effect-4.2.0
@@ -42,7 +42,7 @@ Repository settings found on 1 Dec 2026: only squash merging is allowed, auto-me
 
 ## Connect T3 Code to the outside (the owner, once)
 
-T3 Code runs the Claude, Codex and Gemini sessions. Your supervisor, or you from VS Code, a terminal or a phone, drives it over T3's MCP server. This is T3's own flow (`docs/user/outside-agents.md` in the pingdotgg/t3code repository, read 1 Dec 2026). T3 is early software, so if a step differs, check that file again.
+T3 Code runs the Claude, Codex and Gemini sessions. Your supervisor, or you from VS Code, a terminal or a phone, drives it over T3's MCP server. This is T3's own flow (`docs/user/outside-agents.md` in the pingdotgg/t3code repository, read 2026). T3 is early software, so if a step differs, check that file again.
 
 1. **Enable access in T3 Code.** Press `Cmd+K` and run "Use T3 Code in another app (MCP)", or open Settings → Sharing & access. Copy the endpoint from Settings → Environments → Copy MCP URL. It looks like `https://<environment-address>/mcp`. OAuth needs `https://` or `localhost`. A plain `http://` LAN or Tailscale address cannot sign in. Cloud assistants (Claude in the browser or on the phone, ChatGPT) also need **T3 Connect** switched on for the environment.
 2. **Connect Claude Code** (the VS Code extension uses the same configuration):

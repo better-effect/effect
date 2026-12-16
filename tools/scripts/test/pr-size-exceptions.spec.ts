@@ -229,8 +229,8 @@ describe('[pr-size] wiring', () => {
     );
   });
 
-  it('[PS-21] the merge queue passes its base and queue ref to the repository gates', () => {
-    const step = stepOf(readRepoFile('.github/workflows/merge-queue.yml'), 'Repository gates');
+  it('[PS-21] the CI workflow passes the merge-group base and queue ref to the repository gates', () => {
+    const step = stepOf(readRepoFile('.github/workflows/ci.yml'), 'Repository gates');
 
     expect(step.run).toContain('-t format-check,');
     expect(step.run).toContain(',pr-size,');

@@ -36,7 +36,7 @@ export function attributesOf(list: unknown): Attributes {
   return attributes;
 }
 
-function millisOfNanos(value: unknown): number {
+export function millisOfNanos(value: unknown): number {
   if (typeof value !== 'string' || !/^\d+$/u.test(value)) return 0;
   return Number(BigInt(value) / NANOS_IN_MILLI);
 }

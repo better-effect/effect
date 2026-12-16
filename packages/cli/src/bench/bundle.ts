@@ -1,4 +1,5 @@
-import { panic } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -61,49 +62,54 @@ async function findConfig(side: Worktree, ports: Ports): Promise<string | undefi
   return undefined;
 }
 
-async function entriesOfConfig(path: string): Promise<EntryMap | undefined> {
-  const imported = await attempt(
-    async (): Promise<unknown> =>
-      await import(`${pathToFileURL(path).href}?t=${String(Date.now())}`),
-  );
-  if (imported.kind !== 'ok') return undefined;
-  const config = isRecord(imported.value) ? imported.value['default'] : undefined;
-  const source = isRecord(config) ? config['source'] : undefined;
-  const entry = isRecord(source) ? source['entry'] : undefined;
-  if (!isRecord(entry)) return undefined;
-  const found: Record<string, string> = {};
-  for (const [name, value] of Object.entries(entry)) {
-    const first: unknown = Array.isArray(value) ? value[0] : value;
-    if (typeof first === 'string') found[name] = first;
-  }
-  return Object.keys(found).length > 0 ? found : undefined;
-}
-
-export async function configEntries(side: Worktree, ports: Ports): Promise<EntryMap | undefined> {
-  const config = await findConfig(side, ports);
-  return config === undefined ? undefined : entriesOfConfig(join(side.path, config));
-}
-
-export async function readEntries(side: Worktree, ports: Ports): Promise<EntryMap> {
-  const config = await findConfig(side, ports);
-  if (config !== undefined) {
-    const fromConfig = await entriesOfConfig(join(side.path, config));
-    if (fromConfig !== undefined) return fromConfig;
-  }
-  const manifestPath = join(side.path, 'package.json');
-  if (await ports.fs.exists(manifestPath)) {
-    const manifest = await attempt(async (): Promise<unknown> =>
-      JSON.parse(await ports.fs.readText(manifestPath)),
+const entriesOfConfig = (path: string) =>
+  op('entriesOfConfig')(async (ctx): Promise<EntryMap | undefined> => {
+    const imported = await attempt(
+      async (): Promise<unknown> =>
+        await import(`${pathToFileURL(path).href}?t=${String(ctx.now())}`),
     );
-    const main =
-      manifest.kind === 'ok' && isRecord(manifest.value) ? manifest.value['main'] : undefined;
-    if (typeof main === 'string' && main !== '') {
-      const name = basename(main, extname(main));
-      return { [name]: `src/${name}.ts` };
+    if (imported.kind !== 'ok') return undefined;
+    const config = isRecord(imported.value) ? imported.value['default'] : undefined;
+    const source = isRecord(config) ? config['source'] : undefined;
+    const entry = isRecord(source) ? source['entry'] : undefined;
+    if (!isRecord(entry)) return undefined;
+    const found: Record<string, string> = {};
+    for (const [name, value] of Object.entries(entry)) {
+      const first: unknown = Array.isArray(value) ? value[0] : value;
+      if (typeof first === 'string') found[name] = first;
     }
-  }
-  return { index: 'src/index.ts' };
-}
+    return Object.keys(found).length > 0 ? found : undefined;
+  });
+
+export const configEntries = (side: Worktree, ports: Ports): Op<EntryMap | undefined> =>
+  op('configEntries')(async (ctx): Promise<EntryMap | undefined> => {
+    const config = await findConfig(side, ports);
+    return config === undefined
+      ? undefined
+      : await ctx.use(entriesOfConfig(join(side.path, config)));
+  });
+
+export const readEntries = (side: Worktree, ports: Ports): Op<EntryMap> =>
+  op('readEntries')(async (ctx): Promise<EntryMap> => {
+    const config = await findConfig(side, ports);
+    if (config !== undefined) {
+      const fromConfig = await ctx.use(entriesOfConfig(join(side.path, config)));
+      if (fromConfig !== undefined) return fromConfig;
+    }
+    const manifestPath = join(side.path, 'package.json');
+    if (await ports.fs.exists(manifestPath)) {
+      const manifest = await attempt(async (): Promise<unknown> =>
+        JSON.parse(await ports.fs.readText(manifestPath)),
+      );
+      const main =
+        manifest.kind === 'ok' && isRecord(manifest.value) ? manifest.value['main'] : undefined;
+      if (typeof main === 'string' && main !== '') {
+        const name = basename(main, extname(main));
+        return { [name]: `src/${name}.ts` };
+      }
+    }
+    return { index: 'src/index.ts' };
+  });
 
 function failure(message: string): BenchError {
   return new BenchError('build/failed', 7, message);
@@ -218,42 +224,43 @@ async function resolveConfig(
   return { baseConfig: projectConfig, minifies: /\bminify\s*:\s*true\b/.test(text) };
 }
 
-export async function measureBundles(
+export const measureBundles = (
   side: Worktree,
   entries: EntryMap,
   ports: Ports,
   options: BundleOptions = {},
-): Promise<BundleSizes> {
-  const ownScript = await ownScriptFor(side, options, ports);
-  const projectConfig = await findConfig(side, ports);
-  const written: string[] = [];
-  const write = async (name: string, text: string): Promise<void> => {
-    const path = join(side.path, name);
-    written.push(path);
-    await ports.fs.writeText(path, text);
-  };
-  try {
-    const { baseConfig, minifies } = await resolveConfig(
-      side,
-      entries,
-      projectConfig,
-      write,
-      ports,
-    );
-    await build(side, projectConfig === undefined ? baseConfig : undefined, ports, ownScript);
-    const raw = await readOutputs(side, entries, ports);
-    let min = raw;
-    if (!minifies) {
-      await write(MINIFY_CONFIG, minifyWrapper(baseConfig));
-      await build(side, MINIFY_CONFIG, ports, ownScript);
-      min = await readOutputs(side, entries, ports);
+): Op<BundleSizes> =>
+  op('measureBundles')(async (): Promise<BundleSizes> => {
+    const ownScript = await ownScriptFor(side, options, ports);
+    const projectConfig = await findConfig(side, ports);
+    const written: string[] = [];
+    const write = async (name: string, text: string): Promise<void> => {
+      const path = join(side.path, name);
+      written.push(path);
+      await ports.fs.writeText(path, text);
+    };
+    try {
+      const { baseConfig, minifies } = await resolveConfig(
+        side,
+        entries,
+        projectConfig,
+        write,
+        ports,
+      );
+      await build(side, projectConfig === undefined ? baseConfig : undefined, ports, ownScript);
+      const raw = await readOutputs(side, entries, ports);
+      let min = raw;
+      if (!minifies) {
+        await write(MINIFY_CONFIG, minifyWrapper(baseConfig));
+        await build(side, MINIFY_CONFIG, ports, ownScript);
+        min = await readOutputs(side, entries, ports);
+      }
+      return sizesOf(entries, raw, min);
+    } finally {
+      for (const path of written) {
+        await attempt(async () => {
+          await ports.fs.remove(path);
+        });
+      }
     }
-    return sizesOf(entries, raw, min);
-  } finally {
-    for (const path of written) {
-      await attempt(async () => {
-        await ports.fs.remove(path);
-      });
-    }
-  }
-}
+  });

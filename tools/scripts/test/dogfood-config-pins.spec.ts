@@ -11,10 +11,10 @@ const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const LINT_CONFIGS: readonly string[] = ['eslint.config.ts', '.oxlintrc.json'];
 const OVERRIDDEN_FILE = 'packages/test/src/expect.ts';
 const REPAIR_EXEMPTION_SOURCES: readonly string[] = Object.freeze([
-  'packages/lint/src/catalogue/globs.ts',
+  'tools/scripts/lint-config/scopes.ts',
   '.oxlintrc.json',
 ]);
-const EXEMPTION_SOURCES = Object.freeze(['packages/lint/src/catalogue/globs.ts', '.oxlintrc.json']);
+const EXEMPTION_SOURCES = Object.freeze(['tools/scripts/lint-config/scopes.ts', '.oxlintrc.json']);
 const CODEMOD_MODULES = Object.freeze([
   'packages/cli/src/codemod.ts',
   'packages/cli/src/codemod-rules.ts',

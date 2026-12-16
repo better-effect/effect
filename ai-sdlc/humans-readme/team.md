@@ -27,7 +27,7 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 Every session is continuous: it works, waits for work, and works again. A session holds one role or several. Roles with a scheduled check run that check inside their session on a fixed interval. The provisioner assigns roles to the slots the team offers.
 
 - **Other vendor:** A reviewer runs on a model from another vendor than the author of the work it reviews. When none is available, `ai-sdlc/common-knowledge/claiming/what-you-may-work.md` sets the order of the allowed levels.
-- **GPT models:** `gpt-6-luna` with reasoning effort `high` is the only GPT model for any activity, subagents included (#1843). Never start or wake another GPT model.
+- **GPT models:** the review model and its effort (`ai-sdlc/repository/config/models.md`) are the only GPT model for any activity, subagents included. Never start or wake another GPT model.
 - **Two workers:** The test writer and the implementer of one issue are different workers.
 - **Combining roles:** One session may hold several roles only if none of them reviews work that another of them writes.
 - **Model:** Every model may take every role. The vendor rules above still hold.
@@ -36,6 +36,6 @@ Every session is continuous: it works, waits for work, and works again. A sessio
 
 While slots are limited, the provisioner assigns every slot to getting open PRs merged: code review and the merge queue, conflicts, red CI, and the RED, GREEN and plan steps of issues with an open PR. No slot plans or plan-reviews an issue without an open PR until the open PRs are merged or the owner says otherwise. Two kinds of issue stay pickable during this pause: every `priority:P0` issue, and every issue that an open PR waits on through a `Depends on` line. Pickable rule 4 does not change.
 
-Review staffing ([#1843](https://github.com/better-effect/effect/issues/1843), [#2113](https://github.com/better-effect/effect/issues/2113)): five `gpt-6-luna` sessions do code review, `code-review-2` … `code-review-6`. They take `stage:code-review` and `stage:merge`, then `stage:red-review`, and no plan review or planning. Five `gpt-6-luna` sessions do plan review, `plan-review-1` … `plan-review-5`. A plan an OpenAI model wrote goes to a Claude plan reviewer. While PR review or plan review is pickable, at least 5 `gpt-6-luna` sessions run, with dogfood (#855 and its `Depends on` chain) and #1747 plans first. The slot `code-review-7` is retired.
+Review staffing: the number of review sessions, their slot names and their model are in the repository config: `ai-sdlc/repository/config/models.md` and `ai-sdlc/repository/config/slots.md`.
 
 A brief is one line: the worker id, the model, the roles, and "read `AGENTS.md` and the runbook of each role".

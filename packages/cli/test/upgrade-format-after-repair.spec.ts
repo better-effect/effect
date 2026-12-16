@@ -19,6 +19,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -156,9 +157,8 @@ describe('[upgrade-format] with fake ports', () => {
   it('[upgrade-format] formats the union of changed files once before check, then the report files', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    const code = await upgrade(
-      { ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) },
-      w.ports,
+    const code = await promiseOfOp(
+      upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
     );
     expect(code).toBe(0);
     const calls = formatterCalls(w);
@@ -181,9 +181,11 @@ describe('[upgrade-format] with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
     const options = { ...FAKE_BASE, reportDir: 'out/rep' };
-    expect(await upgrade({ ...options, stages: reportingStages(log, ALL_CHANGES) }, w.ports)).toBe(
-      0,
-    );
+    expect(
+      await promiseOfOp(
+        upgrade({ ...options, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
+    ).toBe(0);
     expect(
       sorted(
         formatterCalls(w)
@@ -197,7 +199,9 @@ describe('[upgrade-format] with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['prettier']);
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await promiseOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
     expect(formatterCalls(w)).toEqual([]);
   });
@@ -206,7 +210,9 @@ describe('[upgrade-format] with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, []);
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await promiseOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
     expect(formatterCalls(w)).toEqual([]);
     expect(isPlainJson(w.files.get(`${CWD}/be-migration/report.json`))).toBe(true);
@@ -216,7 +222,9 @@ describe('[upgrade-format] with fake ports', () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt'], { code: 2, stdout: '', stderr: 'boom\n' });
     expect(
-      await upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      await promiseOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, ALL_CHANGES) }, w.ports),
+      ),
     ).toBe(0);
     const notes = record(w).notes.join('\n');
     expect(notes).toContain('oxfmt');
@@ -227,9 +235,11 @@ describe('[upgrade-format] with fake ports', () => {
   it('[upgrade-format] formats only the report files when no stage changed a source file', async () => {
     const log: string[] = [];
     const w = formatterWorld(log, ['oxfmt']);
-    expect(await upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports)).toBe(
-      0,
-    );
+    expect(
+      await promiseOfOp(
+        upgrade({ ...FAKE_BASE, stages: reportingStages(log, NO_CHANGES) }, w.ports),
+      ),
+    ).toBe(0);
     const calls = formatterCalls(w);
     expect(calls.length).toBeGreaterThan(0);
     const reports = reportFiles('be-migration');
@@ -316,7 +326,7 @@ describe('[upgrade-format] with the real oxfmt', () => {
       const dir = await oxfmtProject();
       expect((await formatCheck(dir)).code).toBe(0);
       const ports = projectPorts();
-      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await promiseOfOp(upgrade(realOptions(dir, ports), ports))).toBe(0);
       expect(await readFileText(dir, 'src/migrated/log.ts')).toContain('consoleLogger');
       expect(await readFileText(dir, 'src/index.ts')).toContain('Logged');
       const checked = await formatCheck(dir);
@@ -331,9 +341,9 @@ describe('[upgrade-format] with the real oxfmt', () => {
     async () => {
       const dir = await oxfmtProject();
       const ports = projectPorts();
-      await upgrade(realOptions(dir, ports), ports);
+      await promiseOfOp(upgrade(realOptions(dir, ports), ports));
       const first = await sourceTree(dir);
-      expect(await upgrade(realOptions(dir, ports), ports)).toBe(0);
+      expect(await promiseOfOp(upgrade(realOptions(dir, ports), ports))).toBe(0);
       expect(await sourceTree(dir)).toEqual(first);
       expect((await formatCheck(dir)).code).toBe(0);
     },

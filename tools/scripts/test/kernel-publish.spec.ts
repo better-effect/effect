@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { parseJson, readText, runCommand } from '../airlocks/script-io.ts';
 import { field } from '../api-report-settings.ts';
 import { listPublishable } from '../pack-offline.ts';
-import { checkPackages } from '../package-check.ts';
+import { checkPackages } from '../../../packages/tools/package-check/src/index.ts';
 import { valueOf } from './support/api-map-results.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');

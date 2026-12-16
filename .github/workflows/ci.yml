@@ -1,24 +1,53 @@
 name: CI
 
-# The pull request gate of ai-sdlc/setup/build.md, split into parallel jobs that each run on their
-# own runner. The job `ci` at the end is the one check that branch protection requires; it passes
-# only when every other job passed. The gate list has one home, scripts.check in package.json;
-# tools/scripts/test/ci-workflow.spec.ts fails when this file drifts from it. The setup every job
-# repeats lives in .github/actions/setup/action.yml.
+# The one gate of ai-sdlc/repository/setup/build.md, for pull requests and for the merge queue. Both events run
+# the same jobs with the same commands, so a pull request with a green CI check passes the queue too.
+# The jobs run in parallel, each on its own runner. The job `ci` at the end is the one check that
+# branch protection requires; it passes only when every other job passed. The gate list has one home,
+# scripts.check in package.json; tools/scripts/test/ci-workflow.spec.ts fails when this file drifts
+# from it. The setup every job repeats lives in .github/actions/setup/action.yml.
+# In a merge group, `nx affected` compares the group commit with origin/main, so it runs every project
+# that the queued pull requests change. The job `verdict` fails a pull request, or a merge group,
+# that holds a pull request with no successful review/verdict status on its head. On a pull request
+# it fails until the code review approves the head; the code reviewer then re-runs it.
 
 on:
   pull_request:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
   issues: read
+  pull-requests: read
+  statuses: read
 
+# A new push cancels the older run of the same pull request. A merge group is never cancelled.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  verdict:
+    name: Verdict
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+
+      - name: Code verdict on every pull request of the run (pnpm nx run tools:queue-verdict)
+        run: pnpm nx run tools:queue-verdict
+        env:
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          VERDICT_PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+
   static:
     name: Static checks
     runs-on: ubuntu-24.04
@@ -144,10 +173,12 @@ jobs:
       - uses: ./.github/actions/setup
 
       # Every time: `tools` has no Nx dependency on the packages, so `affected` would skip these.
-      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools)
-        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,lint-rule-rows -p tools --output-style=static
+      - name: Repository gates (pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,exception-lists,lint-rule-rows -p tools)
+        run: pnpm nx run-many -t format-check,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,pr-size,built-globals,generated-paths,exception-lists,lint-rule-rows -p tools --output-style=static
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_SIZE_BASE: ${{ github.event.merge_group.base_sha }}
+          PR_SIZE_QUEUE_REF: ${{ github.event.merge_group.head_ref }}
 
       - name: No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)
         run: pnpm nx run-many -t no-stubs -p tools --output-style=static
@@ -194,7 +225,7 @@ jobs:
     name: CI
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: [static, unit, cli-test, cli-e2e, tools-test, gates, runtime-smoke]
+    needs: [verdict, static, unit, cli-test, cli-e2e, tools-test, gates, runtime-smoke]
     if: ${{ always() }}
     steps:
       - name: Every job succeeded

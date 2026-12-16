@@ -49,6 +49,11 @@ const FIXTURES: readonly Fixture[] = [
     mark: GUARD,
     code: lines(EFFECT, "const note = Effect.log('hello');"),
   },
+  {
+    rule: 'migrate-option',
+    mark: '',
+    code: lines("import { Option } from 'effect';", 'declare const a: Option.Option<string>;'),
+  },
   { rule: 'migrate-pipe', mark: GUARD, code: lines(EFFECT, 'x.pipe(Effect.map(f));') },
   {
     rule: 'migrate-promise-interop',

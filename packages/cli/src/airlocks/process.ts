@@ -24,3 +24,7 @@ export function writeStderr(text: string): void {
 export function runtimeVersions(): RuntimeVersions {
   return { node: process.version, v8: process.versions.v8 };
 }
+
+export function executablePath(): string {
+  return process.execPath;
+}

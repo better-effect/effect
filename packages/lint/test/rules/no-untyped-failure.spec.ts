@@ -278,4 +278,10 @@ describe('[no-untyped-failure][DL-452] the rule reports an op whose declared fai
     expect(found?.fix).toBeUndefined();
     expect(found?.suggestions).toBeUndefined();
   });
+
+  it('[NUF-29] [regression] anyUnknownInErrorContext: an op that declares its failures as unknown is reported', () => {
+    expect(reportsOf(lint(LOAD_UNKNOWN)).map(({ ruleId }) => ruleId)).toStrictEqual([
+      `${PLUGIN}/${RULE}`,
+    ]);
+  });
 });

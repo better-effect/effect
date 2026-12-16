@@ -6,9 +6,20 @@
 
 </when>
 
+<contract>
+
+- changes:
+  - commit: the RED scope (test files, stubs, generated files, changeset, planned RED changes), a new commit in each round.
+  - push: the work branch.
+- on-failure: a refused or lost push: post no <fact>tracker.markers:tests-ready</fact> marker.
+- retry: read-back: <action>vcs:read-remote-head</action> before a second push.
+- done-when: <action>vcs:read-remote-head</action> prints your last local commit.
+
+</contract>
+
 <do>
 
-- Commit only the test files and the stubs, with the message form for tests.
+- Commit only the RED scope: the test files, the stubs, the generated files, the changeset and the RED changes of the plan, with the message form for tests.
 - In a later round, add a new commit.
 - Push. On an issue with the label <fact>tracker.labels:system-change</fact>, push with <action>vcs:push-without-hook</action>.
 

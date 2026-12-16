@@ -15,6 +15,7 @@ import {
   writeTree,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const tops: string[] = [];
 
@@ -56,7 +57,7 @@ async function project(source: string, extra: Record<string, string> = {}): Prom
 
 const draft = (line: number, key: string, rule: string) => ({
   rule,
-  messageId: 'auto',
+  messageID: 'auto',
   file: 'src/index.ts',
   line,
   column: 1,
@@ -217,7 +218,7 @@ async function run(dir: string, choices: Choices = {}): Promise<Outcome> {
     nodeVersion: 'v24.0.0',
     stages: stages(choices),
   };
-  const code = await upgrade(options, PORTS);
+  const code = await promiseOfOp(upgrade(options, PORTS));
   const read = async (name: string): Promise<string> =>
     readFile(join(dir, 'be-migration', name), 'utf8');
   const record: unknown = JSON.parse(await read('upgrade.json'));

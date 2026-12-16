@@ -12,6 +12,7 @@ import {
   inSrc,
 } from './support/upgrade-format.ts';
 import type { FakeWorld } from './support/fake-ports.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 const BUNDLE_MISS: GateMiss = {
   gate: 'bundle',
@@ -54,7 +55,7 @@ async function runWith(
 ): Promise<{ code: number; world: FakeWorld }> {
   const world = formatterWorld([], []);
   const stages = stagesWith(async () => Promise.resolve(harnessResult(0, misses)), override);
-  const code = await upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports);
+  const code = await promiseOfOp(upgrade({ ...FAKE_BASE, bench: true, stages }, world.ports));
   return { code, world };
 }
 

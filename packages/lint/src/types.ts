@@ -1,5 +1,4 @@
 import type { RuleFix, RuleNeeds } from './catalogue.ts';
-import type { RuleLevel } from './presets.ts';
 
 export type { RuleNeeds };
 
@@ -18,6 +17,7 @@ export type RuleName =
   | 'migrate-gen'
   | 'migrate-imports'
   | 'migrate-logging'
+  | 'migrate-option'
   | 'migrate-pipe'
   | 'migrate-promise-interop'
   | 'migrate-resources'
@@ -46,6 +46,7 @@ export type RuleName =
   | 'no-floating-spawn'
   | 'no-generator-ops'
   | 'no-generic-error'
+  | 'no-hand-rolled-cache'
   | 'no-handle-in-op-body'
   | 'no-ignored-outcome'
   | 'no-instanceof-failure'
@@ -78,6 +79,8 @@ export type RuleName =
   | 'no-throwing-parse'
   | 'no-top-level-await'
   | 'kernel-boundary'
+  | 'no-io-outside-op'
+  | 'no-repo-paths'
   | 'no-weakmap-side-table'
   | 'no-unannotated-factory'
   | 'no-unbounded-capacity'
@@ -90,6 +93,7 @@ export type RuleName =
   | 'no-untyped-failure'
   | 'no-unused-deps'
   | 'no-use-in-stream-callback'
+  | 'no-wire-deps'
   | 'race-semantics'
   | 'bound-hard-deadlines'
   | 'no-undisposed-handle'
@@ -101,7 +105,7 @@ export type RuleName =
 
 export type QualifiedRuleName = `@better-effect/${RuleName}`;
 
-export type Severity = RuleLevel;
+export type Severity = 'error' | 'warn' | 'off';
 
 export interface RuleMeta {
   readonly id: RuleName;

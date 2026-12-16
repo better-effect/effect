@@ -5,7 +5,7 @@ import type { Linter } from 'eslint';
 import { NO_PUBLIC_EXPORTS } from '../changed-lint-public.ts';
 import type { PublicExports } from '../changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from '../changed-lint-rules.ts';
-import { gateBlocks } from '../../../packages/lint/src/repo/repo-configs.ts';
+import { gateBlocks } from '../lint-config/blocks.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock, ChangedSources, RepoRow } from '../changed-lint-rules.ts';
 
@@ -61,6 +61,13 @@ const BORDER_OPTIONS = {
   allowDirs: ['packages/kernel'],
   airlockDirs: ['tools/scripts/airlocks'],
 };
+const AIRLOCK_MODULES: readonly string[] = [
+  'packages/core/src/airlock',
+  'packages/kernel/src/airlock',
+  'packages/kernel/src/airlock-sync',
+  'packages/core/src/index',
+];
+const UNWRAP_MODULES: readonly string[] = ['packages/core/src/result', 'packages/core/src/index'];
 const SCOPED_OPTIONS = { depth: 2 };
 const SCOPED_ROW: RepoRow = {
   id: SCOPED_RULE,
@@ -69,11 +76,11 @@ const SCOPED_ROW: RepoRow = {
     {
       gate: 'changed',
       level: 'error',
-      files: ['packages/*/src/**/*.ts'],
+      files: ['src'],
       options: [SCOPED_OPTIONS],
     },
-    { gate: 'changed', level: 'off', files: [KERNEL_GLOB] },
-    { gate: 'root', level: 'warn', files: ['tools/scripts/**/*.ts'] },
+    { gate: 'changed', level: 'off', files: ['kernel'] },
+    { gate: 'root', level: 'warn', files: ['tool-scripts'] },
   ],
 };
 type RuleModule = NonNullable<ESLint.Plugin['rules']>[string];
@@ -326,9 +333,11 @@ describe('[changed-lint-rules] the full rule set', () => {
     const blocks = await realBlocks([], [AIRLOCK_AT_EDGES, UNWRAP_AT_EDGES]);
     const entries = (id: string): readonly unknown[] =>
       blocks.flatMap((block) => (id in block.rules ? [block.rules[id]] : []));
-    expect(entries(AIRLOCK_AT_EDGES)).toStrictEqual([['error', BORDER_OPTIONS]]);
+    expect(entries(AIRLOCK_AT_EDGES)).toStrictEqual([
+      ['error', { ...BORDER_OPTIONS, airlockModules: AIRLOCK_MODULES }],
+    ]);
     expect(entries(UNWRAP_AT_EDGES)).toStrictEqual([
-      ['error', { anywhere: true, ...BORDER_OPTIONS }],
+      ['error', { ...BORDER_OPTIONS, anywhere: true, unwrapModules: UNWRAP_MODULES }],
     ]);
   });
 

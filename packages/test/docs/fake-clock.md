@@ -14,9 +14,9 @@ No summary yet.
 
 ```dts
 export interface FakeClock extends Clock {
-    monotonic(): number;
-    advance(ms: number): Promise<void>;
-    set(time: number): Promise<void>;
+    readonly monotonic: () => number;
+    readonly advance: (ms: number) => Promise<void>;
+    readonly set: (time: number) => Promise<void>;
     readonly pending: readonly number[];
 }
 ```
