@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { op, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_LIMITS,
@@ -97,6 +99,14 @@ function toolMeta(name: string, kind: string): object {
   return { 'x.ai/tool': { name, kind } };
 }
 
+const eventsOp = (events: readonly SessionEvent[]): Op<readonly SessionEvent[]> =>
+  op('events')(async () => Promise.resolve(events));
+
+async function eventsFrom(source: Op<readonly SessionEvent[]>): Promise<readonly SessionEvent[]> {
+  const result = await run(source);
+  return result.kind === 'ok' ? result.value : [];
+}
+
 describe('otel-report harness readers', () => {
   let directory = '';
 
@@ -122,7 +132,7 @@ describe('otel-report harness readers', () => {
   }
 
   async function sessionsOf(events: readonly SessionEvent[]): Promise<readonly SessionTelemetry[]> {
-    const source: EventSource = () => events;
+    const source: EventSource = () => eventsOp(events);
     const result = await reportOf(options(), NOW, [source]);
     expect(result.kind).toBe('ok');
     return result.kind === 'ok' ? result.value.sessions : [];
@@ -306,7 +316,7 @@ describe('otel-report harness readers', () => {
     expect(session?.slow.tools).toBe(MINUTE);
   });
 
-  it('[OTH-07] the Grok source reads the updates file of each session folder that changed in the window', () => {
+  it('[OTH-07] the Grok source reads the updates file of each session folder that changed in the window', async () => {
     const root = path.join(directory, 'grok');
     const folder = path.join(root, GROK_FOLDER, GROK_SESSION);
     mkdirSync(folder, { recursive: true });
@@ -316,29 +326,30 @@ describe('otel-report harness readers', () => {
       path.join(folder, 'updates.jsonl'),
       `${JSON.stringify(update(3, 'user_message_chunk', { content: { text: BRIEF } }))}\nnot json\n\n`,
     );
-    const events = grokSource(root)(at(240));
+    const events = await eventsFrom(grokSource(root)(at(240)));
     expect(events.map((event) => event.kind)).toEqual(['prompt']);
-    expect(grokSource(root)(Date.now() + MINUTE)).toEqual([]);
-    expect(grokSource(path.join(directory, 'none'))(0)).toEqual([]);
+    expect(await eventsFrom(grokSource(root)(Date.now() + MINUTE))).toEqual([]);
+    expect(await eventsFrom(grokSource(path.join(directory, 'none'))(0))).toEqual([]);
   });
 
-  it('[OTH-08] a missing OpenCode database or Grok folder gives no event and no failure; with no home there is no source', () => {
-    expect(opencodeSource(path.join(directory, 'none.db'))(0)).toEqual([]);
+  it('[OTH-08] a missing OpenCode database or Grok folder gives no event and no failure; with no home there is no source', async () => {
+    expect(await eventsFrom(opencodeSource(path.join(directory, 'none.db'))(0))).toEqual([]);
     expect(harnessSources({})).toEqual([]);
     const sources = harnessSources({ HOME: directory });
     expect(sources).toHaveLength(2);
-    expect(sources.flatMap((source) => source(0))).toEqual([]);
+    const found = await Promise.all(sources.map(async (source) => eventsFrom(source(0))));
+    expect(found.flat()).toEqual([]);
     expect(
       harnessSources({ OPENCODE_DATABASE: path.join(directory, 'o.db'), GROK_SESSIONS: directory }),
     ).toHaveLength(2);
   });
 
   it('[OTH-09] the report merges the sources with the log files, and fails only when it has neither', async () => {
-    const none = await reportOf(options(), NOW, [() => []]);
+    const none = await reportOf(options(), NOW, [() => eventsOp([])]);
     expect(none.kind).toBe('failure');
     expect((await reportOf(options(), NOW)).kind).toBe('failure');
     const events = opencodeEvents([userRow('ses_1', 3, BRIEF)], []);
-    const only = await reportOf(options(), NOW, [() => events]);
+    const only = await reportOf(options(), NOW, [() => eventsOp(events)]);
     expect(only.kind === 'ok' ? only.value.files : ['x']).toEqual([]);
     expect(only.kind === 'ok' ? only.value.sessions.map((session) => session.slot) : []).toEqual([
       'worker-8',
