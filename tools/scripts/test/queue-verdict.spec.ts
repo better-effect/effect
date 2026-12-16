@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   EXIT_MISSING,
   EXIT_PASS,

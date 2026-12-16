@@ -24,8 +24,8 @@ import type {
   ParityFinding,
   ParityPlaces,
 } from '../../../packages/tools/lint-parity/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');

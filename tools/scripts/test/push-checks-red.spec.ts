@@ -11,7 +11,7 @@ import {
 } from '../push-red-scope.ts';
 import { commit, git, makeRepo, mergeMain, tempDir, tempDirs } from './support/pr-frozen.ts';
 import type { Repo } from './support/pr-frozen.ts';
-import { isolatedGitEnvironment } from './support/isolated-git.ts';
+import { isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ZERO = '0'.repeat(40);
 

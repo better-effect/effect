@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-io",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The file, JSON and git airlock shared by the tool packages under packages/tools.",
+  "description": "The file, JSON, git and GitHub airlocks, and the TypeScript source helpers, shared by the tool packages and the repository scripts.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -13,10 +13,51 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./git": {
+      "@better-effect/source": "./src/airlocks/git.ts",
+      "types": "./src/airlocks/git.ts",
+      "import": "./src/airlocks/git.ts",
+      "default": "./src/airlocks/git.ts"
+    },
+    "./github-io": {
+      "@better-effect/source": "./src/airlocks/github-io.ts",
+      "types": "./src/airlocks/github-io.ts",
+      "import": "./src/airlocks/github-io.ts",
+      "default": "./src/airlocks/github-io.ts"
+    },
+    "./script-io": {
+      "@better-effect/source": "./src/airlocks/script-io.ts",
+      "types": "./src/airlocks/script-io.ts",
+      "import": "./src/airlocks/script-io.ts",
+      "default": "./src/airlocks/script-io.ts"
+    },
+    "./script-io-error": {
+      "@better-effect/source": "./src/script-io-error.ts",
+      "types": "./src/script-io-error.ts",
+      "import": "./src/script-io-error.ts",
+      "default": "./src/script-io-error.ts"
+    },
+    "./typescript-source": {
+      "@better-effect/source": "./src/typescript-source.ts",
+      "types": "./src/typescript-source.ts",
+      "import": "./src/typescript-source.ts",
+      "default": "./src/typescript-source.ts"
+    },
+    "./unknown-list": {
+      "@better-effect/source": "./src/unknown-list.ts",
+      "types": "./src/unknown-list.ts",
+      "import": "./src/unknown-list.ts",
+      "default": "./src/unknown-list.ts"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@better-effect/kernel": "workspace:*"
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@better-effect/tools-test-support": "workspace:*"
   },
   "engines": {
     "node": ">=24"

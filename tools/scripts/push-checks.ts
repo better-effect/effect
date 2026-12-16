@@ -2,7 +2,7 @@ import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
 import { DEFAULT_BASE, EXIT_SETUP } from './changed-lint-files.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { ghAuthToken, issueOfRef, redCommitOfPush, redScopeEnvironment } from './push-red-scope.ts';
 
 export const REPORT_PREFIX = 'push-checks:';

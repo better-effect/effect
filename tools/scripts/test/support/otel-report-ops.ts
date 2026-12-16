@@ -2,7 +2,7 @@ import { run } from '@better-effect/core';
 import { main, report } from '../../../../packages/tools/otel-report/src/index.ts';
 import type { Report } from '../../../../packages/tools/otel-report/src/index.ts';
 import type { Result } from '@better-effect/core';
-import { valueOf } from './api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 export async function reportOf(...args: Parameters<typeof report>): Promise<Result<Report, Error>> {
   return valueOf(await run(report(...args)));

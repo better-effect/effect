@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson, readText } from './airlocks/script-io.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import {
   GATE_ATTRIBUTE,
   GENERATOR_ATTRIBUTE,

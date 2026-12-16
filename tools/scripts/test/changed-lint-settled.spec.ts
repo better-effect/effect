@@ -8,7 +8,7 @@ import { createOxlintReplay } from '../airlocks/oxlint-fix.ts';
 import { SweepError } from '../sweep-error.ts';
 import { LISTED_FILE, readListed } from '../changed-lint-listed.ts';
 import { settled } from '../changed-lint-sweep.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const STOPPED = 'stopped by the caller';
 const BROKEN = new Error('the sweeper broke');

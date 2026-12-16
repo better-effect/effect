@@ -6,8 +6,8 @@ import { afterEach, expect } from '@rstest/core';
 import { main as gate } from '../../check-pr-frozen.ts';
 import { main } from '../../check-tests-frozen.ts';
 import { parseRawDiff } from '../../frozen-diff.ts';
-import { useConsoleCapture } from './console-capture.ts';
-import { useIsolatedGit } from './git-environment.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
+import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 
 export interface Repo {
   readonly dir: string;

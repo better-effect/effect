@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { containsAll } from '../../../../tools/scripts/test/support/matchers.ts';
+import { containsAll } from '@better-effect/tools-test-support/matchers';
 import {
   BUNDLE_PATH,
   linesOf,

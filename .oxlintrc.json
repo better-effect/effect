@@ -220,6 +220,7 @@
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
+        "packages/tools/test-support/src/**/*.ts",
         "packages/tools/worker-report/src/**/*.ts",
         "packages/wire/src/**/*.ts"
       ],

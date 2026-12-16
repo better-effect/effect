@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { parseJson, readText } from './airlocks/script-io.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import { settled } from './changed-lint-sweep.ts';
 import { isArray } from '@better-effect/kernel/guards';
 

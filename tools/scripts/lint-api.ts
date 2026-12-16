@@ -3,7 +3,7 @@ import path from 'node:path';
 import { ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { baseCompilerOptions, programOf } from './typescript-source.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import { isHidden, isValueExport, relativeFile } from './lint-api-symbols.ts';
 import {
   AMBIENT_TYPE_ROOT,

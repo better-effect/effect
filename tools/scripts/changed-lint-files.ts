@@ -1,4 +1,4 @@
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { ENV_BASE, QUEUE_REMOTE, prIdentity } from './pr-size.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 

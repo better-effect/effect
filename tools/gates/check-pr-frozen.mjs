@@ -103,7 +103,7 @@ function airlockSync(call, toFailure) {
   return failure === void 0 ? called : err(failure);
 }
 
-// tools/scripts/airlocks/git.ts
+// packages/tools/io/src/airlocks/git.ts
 import { spawnSync } from "node:child_process";
 var GitError = class extends NamedError("GitError") {
   transient = false;
@@ -303,14 +303,14 @@ function frozenFiles(endpoints) {
   return [...new Set(files.filter(isFrozenPath))];
 }
 
-// tools/scripts/airlocks/script-io.ts
+// packages/tools/io/src/airlocks/script-io.ts
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 
-// tools/scripts/script-io-error.ts
+// packages/tools/io/src/script-io-error.ts
 var ScriptIoError = class extends NamedError("ScriptIoError") {
 };
 
-// tools/scripts/airlocks/script-io.ts
+// packages/tools/io/src/airlocks/script-io.ts
 var MISSING_CODE = "ENOENT";
 var NOT_DIRECTORY_CODE = "ENOTDIR";
 var ABSENT_SLOT_CODES = Object.freeze([

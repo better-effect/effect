@@ -2,7 +2,7 @@ import { argv } from 'node:process';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { outcomeMessage } from '@better-effect/kernel/guards';
-import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { git, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
 import { listDiffEndpoints, outstandingPaths, frozenChanges } from './frozen-diff.ts';
 import {
   entryOf,

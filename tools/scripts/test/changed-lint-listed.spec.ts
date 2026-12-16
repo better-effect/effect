@@ -9,9 +9,9 @@ import {
   fixtureGit,
   isolatedGitEnvironment,
   writeTree,
-} from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
 import { SOURCE_CONDITION } from './support/changed-lint.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const COMMAND = path.join(ROOT, 'tools/scripts/changed-lint.ts');

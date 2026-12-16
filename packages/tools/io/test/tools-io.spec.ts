@@ -32,10 +32,10 @@ import {
   REPOSITORY_LOCAL_VARIABLES,
   ToolIoError,
   writeFile,
-} from '../../../packages/tools/io/src/index.ts';
+} from '../src/index.ts';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { valueOf } from './support/api-map-results.ts';
-import { fixtureGit, isolatedGitEnvironment } from './support/isolated-git.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { fixtureGit, isolatedGitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const MISSING_NAME = 'absent';
 const IS_DIRECTORY_CODE = 'EISDIR';
@@ -120,7 +120,7 @@ describe('tools-io', () => {
     expect(failureOf(parseJson('{', 'allow-list is not valid JSON'))?.message).toBe(
       'allow-list is not valid JSON',
     );
-    expect(failureOf(parseJson('{ not json'))?.message).toContain('JSON');
+    expect(failureOf(parseJson('{ not json'))?.message).toMatch(/^Expected property name[\s\S]*$/u);
   });
 
   it('[ACL-92] parseJson of an empty text is a failure and never throws (exceptional)', () => {
@@ -137,7 +137,9 @@ describe('tools-io', () => {
 
   it('[ACL-93] readJsonFile of a half object names JSON and of a missing file names ENOENT (invalid)', () => {
     treeWith({ 'half.json': '{"a":' });
-    expect(failureOf(readJsonFile(path.join(root, 'half.json')))?.message).toContain('JSON');
+    expect(failureOf(readJsonFile(path.join(root, 'half.json')))?.message).toMatch(
+      /^Unexpected end of JSON input[\s\S]*$/u,
+    );
     expect(failureOf(readJsonFile(path.join(root, MISSING_NAME)))?.message).toContain(MISSING_CODE);
   });
 
@@ -294,8 +296,8 @@ describe('tools-io', () => {
 
   it('[ACL-101] git with a bad ref fails with the git message (invalid)', () => {
     initRepo();
-    expect(failureOf(git(root, ['rev-parse', '--verify', 'no-such-ref']))?.message).toContain(
-      'fatal:',
+    expect(failureOf(git(root, ['rev-parse', '--verify', 'no-such-ref']))?.message).toMatch(
+      /^Command failed: git [\s\S]*rev-parse --verify no-such-ref[\s\S]*fatal: [\s\S]*$/u,
     );
   });
 

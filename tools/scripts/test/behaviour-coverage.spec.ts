@@ -7,9 +7,9 @@ import {
   parseRows,
   scanSpecIds,
 } from '../../../packages/tools/behaviour-coverage/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 import { DEFAULT_LEDGER } from './support/behaviour-ratchet.ts';
 
 interface Output {

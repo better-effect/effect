@@ -16,7 +16,7 @@ import {
   targetsOfStep,
   workflow,
 } from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 type Files = Readonly<Record<string, string | null>>;
 

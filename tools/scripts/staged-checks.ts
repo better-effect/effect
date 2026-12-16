@@ -4,7 +4,7 @@ import type { Result } from '@better-effect/core';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 import { runCaptured, runInherited } from './airlocks/hook-io.ts';
 import { EXIT_FINDINGS, EXIT_SETUP } from './changed-lint-files.ts';
-import { ScriptIoError } from './script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isFormattable, isLintTarget, partition, splitNul } from './staged-files.ts';
 import type { StagedPartition } from './staged-files.ts';
 

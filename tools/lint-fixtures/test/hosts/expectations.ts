@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
-import { parseJson } from '../../../scripts/airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { hostRunProblems, runLintHost } from '../../../scripts/lint-host-run.ts';
 import type { HostExpectation, HostRunResult } from '../../../scripts/lint-host-run.ts';
 

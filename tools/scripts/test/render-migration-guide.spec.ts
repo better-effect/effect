@@ -16,8 +16,8 @@ import type {
   GuideInput,
   GuideMappingEntry,
 } from '../render-migration-guide.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 function entry(
   over: Partial<GuideMappingEntry> & Pick<GuideMappingEntry, 'module' | 'member'>,
@@ -290,7 +290,7 @@ describe('render-migration-guide', () => {
     const { files } = freshFiles(INPUT, headings(ALL_ANCHORS.filter((a) => a !== 'retry')));
     const missing = valueOf(checkDrift(files)).filter((f) => f.kind === 'missing-anchor');
     expect(missing).toHaveLength(1);
-    expect(missing[0]?.message).toContain('retry');
+    expect(missing[0]?.message).toBe('no heading in the guide has the anchor "retry"');
   });
 
   it('[RMG-18] heading slugs follow the GitHub algorithm', () => {
@@ -323,7 +323,9 @@ describe('render-migration-guide', () => {
     expect(stale).toHaveLength(1);
     expect(stale[0]?.kind).toBe('stale-fix');
     expect(stale[0]?.file).toBe('markdown');
-    expect(stale[0]?.message).toContain('migrate-pipe');
+    expect(stale[0]?.message).toBe(
+      'section "rule-migrate-pipe" has a fix text that is not a catalogue fix of migrate-pipe; copy one from packages/lint/src/catalogue/rows.ts',
+    );
   });
 
   it('[RMG-22] a rule section fix that equals a catalogue fix is not reported', () => {

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { err, ok, settleSync } from '@better-effect/core';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { main, toolRunOf } from '../staged-checks.ts';
 import type { TextRun, ToolRun, Tools } from '../staged-checks.ts';
 import { isFormattable, isLintTarget, partition, splitNul } from '../staged-files.ts';
@@ -20,9 +20,9 @@ import {
   fixtureGit,
   isolatedGitEnvironment,
   writeTree,
-} from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
-import { useConsoleCapture } from './support/console.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const GIT_TIMEOUT_MS = 240_000;
 const EXIT_CLEAN = 0;

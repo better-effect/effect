@@ -6,7 +6,7 @@ import { env, execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { expect } from '@rstest/core';
-import { containsAll } from './matchers.ts';
+import { containsAll } from '@better-effect/tools-test-support/matchers';
 
 export const GATE_SCRIPT = fileURLToPath(new URL('../../check-pr-frozen.ts', import.meta.url));
 

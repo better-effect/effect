@@ -4,7 +4,7 @@ import { isatty } from 'node:tty';
 import type { SpawnSyncReturns } from 'node:child_process';
 import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export const CAPTURE_LIMIT = 67_108_864;

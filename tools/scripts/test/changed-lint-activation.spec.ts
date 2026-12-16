@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { commitAll, fixtureGit } from './support/isolated-git.ts';
+import { commitAll, fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BASE_REF,
   CONFIG,

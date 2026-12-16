@@ -2,7 +2,7 @@ import { NamedError, err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { GITHUB_API_ORIGIN, REPOSITORY_PATTERN } from './queue-verdict.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const COMMENT_PAGE_SIZE = 100;
 export const MAX_COMMENT_PAGES = 20;

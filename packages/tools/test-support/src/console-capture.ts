@@ -4,7 +4,7 @@ export interface ConsoleLines {
   readonly lines: string[];
 }
 
-const CONSOLE_METHODS = ['log', 'error', 'warn'] as const;
+const CONSOLE_METHODS = Object.freeze(['log', 'error', 'warn'] as const);
 
 export function useConsoleCapture(): ConsoleLines {
   const capture: ConsoleLines = { lines: [] };

@@ -5,8 +5,12 @@ import { ok } from '@better-effect/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { isNothingToCheck, main, parsePushedRefs, resolveBase } from '../push-checks.ts';
 import type { PushedRef, Tools } from '../push-checks.ts';
-import { commitAll, fixtureGit, isolatedGitEnvironment } from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+import {
+  commitAll,
+  fixtureGit,
+  isolatedGitEnvironment,
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PRE_PUSH_FILE = '.husky/pre-push';
