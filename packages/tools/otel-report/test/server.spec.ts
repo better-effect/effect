@@ -5,6 +5,7 @@ import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { serverLine, serverReport, serverRow, serverSpansOf, stallOf } from '../src/index.ts';
 import type { ServerTelemetry } from '../src/index.ts';
+import { RECORDED } from './recorded.ts';
 
 const LAYOUT_ARGS: readonly string[] = [
   '--process-folder',
@@ -169,5 +170,22 @@ describe('[otel-report-server] the row of the session tool server', () => {
     expect(await rowOf(['--session', 'abc'])).toBeUndefined();
     expect(await rowOf(['--json'])).toBeUndefined();
     expect(await rowOf(['--no-such-flag'])).toBeUndefined();
+  });
+
+  it('[OTS-07] reads the stalls and the tool calls of the T3 server from the recorded logs and traces', async () => {
+    const result = await run(serverReport(RECORDED, NOW - WINDOW));
+    expect(result.kind).toBe('ok');
+    const server = result.kind === 'ok' ? result.value : undefined;
+    expect(server).toStrictEqual({
+      stalls: 4,
+      longestStall: 2949,
+      toolCalls: 1,
+      toolErrors: 0,
+      failedTools: [],
+    });
+    if (server === undefined) return;
+    expect(serverLine(server)).toBe(
+      'T3 server: 4 event-loop stalls (longest 2.949 s), 1 tool call, none failed',
+    );
   });
 });
