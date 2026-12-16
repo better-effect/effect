@@ -38,6 +38,12 @@ export const AFFECTED_ARGS: readonly string[] = Object.freeze([
   `--base=${DEFAULT_BASE}`,
   '--output-style=static',
 ]);
+export const CHANGED_LINT_ARGS: readonly string[] = Object.freeze([
+  'nx',
+  'run',
+  'tools:changed-lint',
+  '--output-style=static',
+]);
 export const VERIFY_BASE_ARGS: readonly string[] = Object.freeze([
   'rev-parse',
   '--verify',
@@ -190,5 +196,7 @@ export async function main(
   if (scoped !== EXIT_CLEAN) return scoped;
   const built = await step(tools, root, BUILD_ARGS);
   if (built !== EXIT_CLEAN) return built;
-  return step(tools, root, AFFECTED_ARGS);
+  const affected = await step(tools, root, AFFECTED_ARGS);
+  if (affected !== EXIT_CLEAN) return affected;
+  return step(tools, root, CHANGED_LINT_ARGS);
 }
