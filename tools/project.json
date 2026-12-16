@@ -187,7 +187,6 @@
         "{projectRoot}/scripts/red-scope-plan*.ts",
         "{projectRoot}/scripts/test/red-scope-plan*",
         "{projectRoot}/scripts/test/support/check-tests-frozen.ts",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/red-scope.ts",
@@ -224,30 +223,21 @@
         "{projectRoot}/scripts/test/push-checks*",
         "{projectRoot}/scripts/test/staged-checks*",
         "{projectRoot}/scripts/test/github-io*",
-        "{projectRoot}/scripts/test/ci-workflow*",
-        "{projectRoot}/scripts/test/runtime-smoke-workflow*",
-        "{projectRoot}/scripts/test/husky-hooks*",
-        "{projectRoot}/scripts/test/nx-inputs*",
-        "{projectRoot}/scripts/test/jscpd-gate*",
         "{projectRoot}/scripts/test/otel-report*",
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
         "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
         "{projectRoot}/scripts/test/preflight-model*",
-        "{projectRoot}/scripts/test/tools-test-groups*",
         "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
         "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
-        "{projectRoot}/scripts/test/tools-test-shards*",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
-        "{projectRoot}/scripts/test/support/nx-input-coverage.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model",
         "cwd": "tools"
       }
     },
@@ -337,19 +327,10 @@
     },
     "test-repo-scans": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": [
-        "toolsBase",
-        "toolsShared",
-        "toolsRepo",
-        "{projectRoot}/scripts/**/*",
-        "{workspaceRoot}/apps/website/package.json",
-        "{workspaceRoot}/apps/website/project.json",
-        "{workspaceRoot}/apps/website/.gitignore",
-        "{projectRoot}/scripts/test/website-project.spec.ts"
-      ],
+      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root scripts/test/website-project",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root",
         "cwd": "tools"
       }
     },
@@ -416,7 +397,6 @@
         "{projectRoot}/scripts/test/doc-sample*",
         "{projectRoot}/scripts/test/editor-tooling*",
         "{projectRoot}/scripts/test/support/doc-sample-fixture.ts",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{workspaceRoot}/.vscode/extensions.json"
       ],
       "executor": "nx:run-commands",

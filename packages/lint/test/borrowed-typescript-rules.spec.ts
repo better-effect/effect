@@ -10,7 +10,6 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
-import { effectiveRules } from './support/effective-rules.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
@@ -261,13 +260,6 @@ describe('DL-166 generated presets', () => {
       const held = configs[name].some((entry) => NAMESPACE_ID in entry.rules);
       expect(held, name).toBe(name !== 'migrate-from-effect');
     }
-  });
-
-  it('[DL-166] the type import rule is enabled in the ESLint root config only', async () => {
-    const eslint = await effectiveRules('eslint', 'packages/core/src/index.ts');
-    const oxlint = await effectiveRules('oxlint', 'packages/core/src/index.ts');
-    expect(eslint[FLAT_ID]).toStrictEqual(VALUE);
-    expect(oxlint[OXLINT_ID]).toBeUndefined();
   });
 
   it('[DL-166] the type-checked tiers carry the TypeScript entry of their base tier and adopt holds the rule at warn', () => {

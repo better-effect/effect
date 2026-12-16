@@ -1,5 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { checkScript, readRepoFile } from './support/ci-workflow-test-support.ts';
+import {
+  checkScript,
+  readRepoFile,
+} from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
 
 const RUN_MAIN_PAGE = 'packages/core/docs/run-main.md';
 const SAMPLE_FENCE = /^```ts exit=78$/mu;

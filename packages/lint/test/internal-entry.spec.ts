@@ -6,7 +6,7 @@ import type { RepoConfigs } from '../src/internal/index.ts';
 import { plugin } from '../src/presets.ts';
 import { buildHostBlocks } from '../src/repo/rule-blocks.ts';
 import type { RuleRow } from '../src/repo/rule-blocks.ts';
-import { REPO_ROOT, rulesFromBlocks } from './support/effective-rules.ts';
+import { rulesFromBlocks } from './support/effective-rules.ts';
 import type { EffectiveRules } from './support/effective-rules.ts';
 import { repoConfigsFor } from '../src/internal/index.ts';
 import { FIXTURE_REPO } from './support/fixture-scopes.ts';
@@ -18,11 +18,6 @@ const SOURCE_ENTRY = './src/internal/index.ts';
 const DIST_ENTRY = './dist/internal/index.js';
 const DIST_TYPES = './dist/internal/index.d.ts';
 const PLUGIN_PREFIX = '@better-effect';
-const INTERNAL_SPECIFIER = '@better-effect/lint/internal';
-const GENERATOR_SCRIPT = 'gen:lint-config';
-const OLD_GENERATOR_SCRIPT = 'gen:repo-config';
-const BLOCKS_FILE = 'packages/tools/lint-config/src/repo-lint.ts';
-const BLOCKS_SPECIFIER = './tools/config/lint/index.ts';
 const HOSTS: readonly (keyof RepoConfigs)[] = ['eslint'];
 const SAMPLE_FILES: readonly string[] = [
   'packages/core/src/index.ts',
@@ -50,8 +45,6 @@ const subpathOf = (map: unknown, subpath: string): Readonly<Record<string, unkno
   const found = isRecord(map) ? map[subpath] : undefined;
   return isRecord(found) ? found : {};
 };
-
-const textOf = (file: string): string => readFileSync(path.join(REPO_ROOT, file), 'utf8');
 
 const ownRows = (): readonly RuleRow[] =>
   CATALOGUE.filter((row) => row.kind !== 'borrowed').map((row) => ({
@@ -151,18 +144,5 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
       expect(first, host).toBeDefined();
       expect(() => Object.assign(first?.rules ?? {}, { extra: 'error' }), host).toThrow(TypeError);
     }
-  });
-
-  it('[IE-07] eslint.config.ts takes the repository config that joins the internal builders with the repository scopes, and the root has the generator script', () => {
-    expect(textOf(BLOCKS_FILE)).toContain(`'${INTERNAL_SPECIFIER}'`);
-    const text = textOf('eslint.config.ts');
-    expect(text).toContain(`'${BLOCKS_SPECIFIER}'`);
-    expect(text).not.toContain('configs.recommended');
-    expect(text).not.toContain("from '@better-effect/lint';");
-    const rootManifest: unknown = JSON.parse(textOf('package.json'));
-    const rootScripts = isRecord(rootManifest) ? rootManifest['scripts'] : undefined;
-    expect(isRecord(rootScripts) ? Object.keys(rootScripts) : []).toContain(GENERATOR_SCRIPT);
-    const scripts = readJson('package.json')['scripts'];
-    expect(isRecord(scripts) ? Object.keys(scripts) : []).not.toContain(OLD_GENERATOR_SCRIPT);
   });
 });
