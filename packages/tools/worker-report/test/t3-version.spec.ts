@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { MIGRATION_QUERY, noData, storeVersionOf, withStoreVersion } from '../src/index.ts';
+import { recordedRows } from './recorded.ts';
 
 const REASON = 'Error: in prepare, no such column: r.requested_at\n  select t.prompt';
 const VERSION = 'T3 store migration 135 (ScheduledTaskGateScript)';
@@ -21,5 +22,9 @@ describe('[worker-report-t3-version] the T3 version in the no-data line', () => 
     expect(noData(withStoreVersion(REASON, 'T3 store version unknown'))).toBe(
       'no-data (T3 store version unknown: Error: in prepare, no such column: r.requested_at)',
     );
+  });
+
+  it('[WRT-13] names the newest migration from the recorded rows of the T3 store', () => {
+    expect(storeVersionOf(recordedRows('t3-migrations.json'))).toBe(VERSION);
   });
 });
