@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-16; do not edit here — edit on Drive.
 
 # G8 Platform conventions (QG-14)
 
@@ -293,7 +293,7 @@ TAG §12.5 asks for `create…` (new empty thing) or `from…` (from existing da
 
 **Recommendation: (a).** It is the user's noun rule, it is shorter in every op body, all accepted proposals already use it, and (c) costs tree-shaking and adds `this` binding problems. An agent that guesses `createChannel` gets a lint fix message.
 
-```ts
+```ts reference
 import { channel } from "@better-effect/sync";
 import { airlock } from "@better-effect/core";
 const jobs = channel<Job>({ capacity: 100 });          // (a) noun makes a thing
@@ -313,7 +313,7 @@ The rule "no abbreviations except `ms`" (QS-34) collides with names used in ever
 
 **Recommendation: (b).** It keeps the words every snippet and decision already uses, and still removes the short forms an agent has to guess.
 
-```ts
+```ts reference
 import { op } from "@better-effect/core";
 import type { KeyValueStore } from "@better-effect/cache";
 const saveUser = op<{ errors: UniqueViolation; deps: { db: Kysely<DB>; store: KeyValueStore } }>()(
@@ -337,7 +337,7 @@ TAG §8.4 says use a proper timestamp type and avoid the mutable `Date`. `CONVEN
 
 **Recommendation: (a).** It matches TAG, `Date.now()` and `performance.now()`, the specs as written, and one way per task. `Date.parse("…")` covers readable test setup.
 
-```ts
+```ts reference
 import { fakeClock } from "@better-effect/test";
 const clock = fakeClock({ now: Date.parse("2026-01-01T00:00:00Z") });
 await clock.advance(30_000);
@@ -356,7 +356,7 @@ const startedAt: number = clock.now();
 
 **Recommendation: (b)**, because it follows the platform and removes the duplicate field. Cost: it touches core, every failure class, lint rules (`no-duplicate-error-name`, `no-tag-*`, `no-nonexhaustive-switch`), the transform `tagged-errors` of `cli upgrade`, and the conversion ledgers. Choose (a) if stability of the converted corpus matters more now.
 
-```ts
+```ts reference
 import { Failure, op, recover } from "@better-effect/core";
 class NotFound extends Failure("NotFound")<{ id: string }> {}
 const getUser = op<{ errors: NotFound }>()(async ({ fail }) => fail(new NotFound({ id: "42" })));
