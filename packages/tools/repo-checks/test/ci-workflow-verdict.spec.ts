@@ -12,7 +12,10 @@ const PACKAGE_FILE = 'package.json';
 const STEP_NAME = 'Code verdict on every pull request of the run (pnpm nx run tools:queue-verdict)';
 const STEP_PATTERN =
   /^\s*- name: Code verdict on every pull request of the run \(pnpm nx run tools:queue-verdict\)\s*$/u;
-const COMMAND = 'node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts';
+const COMMAND = 'nx run tools-queue-verdict:run';
+const RUN_COMMAND =
+  'node --conditions=@better-effect/source packages/tools/queue-verdict/src/main.ts';
+const RUN_PROJECT_FILE = 'packages/tools/queue-verdict/project.json';
 const SETUP_ACTION = 'uses: ./.github/actions/setup';
 const AGGREGATOR_JOB = 'ci';
 const VERDICT_JOB = 'verdict';
@@ -71,6 +74,9 @@ describe('CI workflow: one gate for pull requests and the merge queue', () => {
     const queueVerdict = field(targets, 'queue-verdict');
     expect(field(queueVerdict, 'cache')).toBe(false);
     expect(field(field(queueVerdict, 'options'), 'command')).toBe(COMMAND);
+    const run = field(field(readJson(RUN_PROJECT_FILE), 'targets'), 'run');
+    expect(field(run, 'cache')).toBe(false);
+    expect(field(field(run, 'options'), 'command')).toBe(RUN_COMMAND);
     const scripts = field(readJson(PACKAGE_FILE), 'scripts');
     expect(field(scripts, 'check')).not.toContain('queue-verdict');
   });

@@ -1,17 +1,16 @@
 import path from 'node:path';
-import { causeOf, ok, panic } from '@better-effect/core';
+import { causeOf, ok, panic, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { outcomeMessage } from '@better-effect/kernel/guards';
-import { runCaptured, runInherited } from './airlocks/hook-io.ts';
-import { EXIT_FINDINGS, EXIT_SETUP } from './changed-lint-files.ts';
+import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
+import { EXIT_CLEAN, EXIT_FINDINGS, EXIT_SETUP } from './exit-codes.ts';
+import type { HookSettings } from './settings.ts';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { isFormattable, isLintTarget, partition, splitNul } from './staged-files.ts';
 import type { StagedPartition } from './staged-files.ts';
 
-export const STAGED_USAGE = 'usage: node tools/scripts/run-staged-checks.ts (no arguments)';
+export const STAGED_USAGE = 'usage: node staged.ts --config <file> (no other arguments)';
 export const REPORT_PREFIX = 'staged-checks:';
-export const EXIT_CLEAN = 0;
-export const BIN_FOLDER = 'node_modules/.bin';
 export const ESLINT_ARGS: readonly string[] = Object.freeze([
   '--max-warnings',
   '0',
@@ -51,10 +50,13 @@ export interface Tools {
   readonly eslint: (files: readonly string[]) => Promise<ToolRun>;
 }
 
+export type StagedSettings = Pick<HookSettings, 'binFolder' | 'lintScope'>;
+
 interface Checkout {
   readonly root: string;
   readonly env: Environment;
   readonly tools: Tools;
+  readonly settings: StagedSettings;
 }
 
 export function toolRunOf(ended: Result<number, ScriptIoError>): ToolRun {
@@ -64,20 +66,19 @@ export function toolRunOf(ended: Result<number, ScriptIoError>): ToolRun {
 }
 
 async function toolRun(command: string, args: readonly string[], root: string): Promise<ToolRun> {
-  return toolRunOf(await runInherited(command, args, { cwd: root }));
+  return toolRunOf(await run(runInheritedOp(command, args, { cwd: root })));
 }
 
-export function defaultTools(root: string): Tools {
-  const oxfmt = path.join(root, BIN_FOLDER, 'oxfmt');
-  const oxlint = path.join(root, BIN_FOLDER, 'oxlint');
-  const eslint = path.join(root, BIN_FOLDER, 'eslint');
+export function defaultTools(root: string, binFolder: string): Tools {
+  const oxfmt = path.join(root, binFolder, 'oxfmt');
+  const oxlint = path.join(root, binFolder, 'oxlint');
+  const eslint = path.join(root, binFolder, 'eslint');
   return {
     format: async (files) => toolRun(oxfmt, [...FORMAT_ARGS, ...files], root),
     formatText: async (file, text) => {
-      const ended = await runCaptured(oxfmt, [`--stdin-filepath=${file}`], {
-        cwd: root,
-        input: text,
-      });
+      const ended = await run(
+        runCapturedOp(oxfmt, [`--stdin-filepath=${file}`], { cwd: root, input: text }),
+      );
       if (ended.kind === 'failure') return { kind: 'missing', detail: ended.error.message };
       if (ended.kind !== 'ok') return panic(causeOf(ended));
       return ended.value.status === EXIT_CLEAN
@@ -102,7 +103,7 @@ async function gitOutput(
   { root, env }: Checkout,
   args: readonly string[],
 ): Promise<Result<string, ScriptIoError>> {
-  const ended = await runCaptured('git', args, { cwd: root, env });
+  const ended = await run(runCapturedOp('git', args, { cwd: root, env }));
   if (ended.kind !== 'ok') return ended;
   if (ended.value.status === EXIT_CLEAN) return ok(ended.value.output);
   const message = `git ${args.join(' ')}: ended with status ${String(ended.value.status)}`;
@@ -149,7 +150,7 @@ async function checkPartial(checkout: Checkout, file: string): Promise<number> {
   }
   if (formatted.text === indexed.value) return EXIT_CLEAN;
   report(
-    `${file} is not formatted and is partly staged, so it was not rewritten (run: ${BIN_FOLDER}/oxfmt ${file}, restage, commit again)`,
+    `${file} is not formatted and is partly staged, so it was not rewritten (run: ${checkout.settings.binFolder}/oxfmt ${file}, restage, commit again)`,
   );
   return EXIT_FINDINGS;
 }
@@ -162,8 +163,10 @@ async function formatStep(checkout: Checkout, files: StagedPartition): Promise<n
   return status;
 }
 
-async function lintStep({ tools }: Checkout, files: StagedPartition): Promise<number> {
-  const targets = [...files.whole, ...files.partial].filter(isLintTarget);
+async function lintStep({ tools, settings }: Checkout, files: StagedPartition): Promise<number> {
+  const targets = [...files.whole, ...files.partial].filter((file) =>
+    isLintTarget(file, settings.lintScope),
+  );
   if (targets.length === 0) return EXIT_CLEAN;
   let status = EXIT_CLEAN;
   for (const [name, lint] of [
@@ -182,12 +185,13 @@ export async function main(
   root: string,
   tools: Tools,
   env: Environment,
+  settings: StagedSettings,
 ): Promise<number> {
   if (args.length > 0) {
     report(STAGED_USAGE);
     return EXIT_SETUP;
   }
-  const checkout: Checkout = { root, env, tools };
+  const checkout: Checkout = { root, env, tools, settings };
   const files = await select(checkout);
   if (files.kind !== 'ok') {
     report(outcomeMessage(files));

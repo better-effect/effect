@@ -3,61 +3,30 @@ import { describe, expect, it } from '@rstest/core';
 import {
   cacheDirOf,
   DAEMON_OFF,
-  DEFAULT_BASE,
   exitCodeOf,
   logFileOf,
   mainCloneOf,
   preflightEnv,
-  preflightGroups,
   resultLine,
   secondsOf,
   tailOf,
-} from '../preflight-model.ts';
+} from '../src/preflight-model.ts';
 
+const SETTINGS = { cacheDir: '.nx/cache', gitDirName: '.git' };
 const COMMON_DIR = '/work/effect/.git';
 const ROOT = '/work/effect/.claude/worktrees/issue-1';
 
 describe('preflight model', () => {
   it('[PF-01] derives the shared cache folder from the main clone git folder', () => {
-    expect(mainCloneOf(`${COMMON_DIR}\n`)).toBe('/work/effect');
-    expect(cacheDirOf(COMMON_DIR)).toBe(path.join('/work/effect', '.nx', 'cache'));
+    expect(mainCloneOf(`${COMMON_DIR}\n`, SETTINGS.gitDirName)).toBe('/work/effect');
+    expect(cacheDirOf(COMMON_DIR, SETTINGS)).toBe(path.join('/work/effect', '.nx', 'cache'));
   });
 
   it('[PF-02] gives no cache folder for an empty, relative or bare git folder', () => {
-    expect(cacheDirOf('')).toBeUndefined();
-    expect(cacheDirOf('   \n')).toBeUndefined();
-    expect(cacheDirOf('.git')).toBeUndefined();
-    expect(cacheDirOf('/work/effect.git')).toBeUndefined();
-  });
-
-  it('[PF-03] lists the four command groups and never skips the Nx cache', () => {
-    const groups = preflightGroups();
-    expect(groups.map((group) => group.name)).toEqual([
-      'build-lint',
-      'affected',
-      'repository',
-      'no-stubs',
-    ]);
-    for (const group of groups) {
-      expect(group.command).toBe('pnpm');
-      expect(group.args).not.toContain('--skip-nx-cache');
-      expect(group.args[0]).toBe('nx');
-    }
-  });
-
-  it('[PF-04] compares the affected projects with the default base or a given one', () => {
-    const affected = (base?: string) =>
-      preflightGroups(base).find((group) => group.name === 'affected')?.args ?? [];
-    expect(affected()).toContain(`--base=${DEFAULT_BASE}`);
-    expect(affected('origin/dev')).toContain('--base=origin/dev');
-    expect(affected()).toContain('lint,typecheck,test,e2e,build,size,dist-scan,api-report');
-  });
-
-  it('[PF-05] runs the stub check in error mode only', () => {
-    const groups = preflightGroups();
-    expect(groups.find((group) => group.name === 'no-stubs')?.env).toEqual({ STUBS: 'error' });
-    const others = groups.filter((group) => group.name !== 'no-stubs');
-    expect(others.every((group) => group.env['STUBS'] === undefined)).toBe(true);
+    expect(cacheDirOf('', SETTINGS)).toBeUndefined();
+    expect(cacheDirOf('   \n', SETTINGS)).toBeUndefined();
+    expect(cacheDirOf('.git', SETTINGS)).toBeUndefined();
+    expect(cacheDirOf('/work/effect.git', SETTINGS)).toBeUndefined();
   });
 
   it('[PF-06] turns the daemon off and pins the workspace root', () => {

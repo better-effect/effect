@@ -1,58 +1,61 @@
-import { ok } from '@better-effect/core';
+import { ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { runCaptured, runInherited } from './airlocks/hook-io.ts';
-import { DEFAULT_BASE, EXIT_SETUP } from './changed-lint-files.ts';
+import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
+import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
+import type { HookSettings } from './settings.ts';
 import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { ghAuthToken, issueOfRef, redCommitOfPush, redScopeEnvironment } from './push-red-scope.ts';
 
 export const REPORT_PREFIX = 'push-checks:';
-export const EXIT_CLEAN = 0;
 export const PACKAGE_RUNNER = 'pnpm';
-export const PUSH_TARGETS = 'lint,typecheck';
 export const NODE_RUNNER = 'node';
-export const RED_SCOPE_ARGS: readonly string[] = Object.freeze([
+export const RED_SCOPE_FLAGS: readonly string[] = Object.freeze([
   '--conditions=@better-effect/source',
-  'tools/scripts/check-red-scope.ts',
 ]);
-export const FETCH_HINT = 'run: git fetch origin main';
 export const BRANCH_REF_PREFIX = 'refs/heads/';
-export const BASE_REF = `refs/remotes/${DEFAULT_BASE}`;
-export const BASE_REMOTE = 'origin';
-export const BASE_BRANCH = 'main';
 export const PUSHED_REF_FIELDS = 4;
 export const NOTHING_TO_CHECK = 'nothing to check (deletion or tag push)';
-export const BUILD_ARGS: readonly string[] = Object.freeze([
-  'nx',
-  'run-many',
-  '-t',
-  'build',
-  '-p',
-  'lint',
-  '--output-style=static',
-]);
-export const AFFECTED_ARGS: readonly string[] = Object.freeze([
-  'nx',
-  'affected',
-  '-t',
-  PUSH_TARGETS,
-  `--base=${DEFAULT_BASE}`,
-  '--output-style=static',
-]);
-export const VERIFY_BASE_ARGS: readonly string[] = Object.freeze([
-  'rev-parse',
-  '--verify',
-  '--quiet',
-  `${BASE_REF}^{commit}`,
-]);
-export const FETCH_BASE_ARGS: readonly string[] = Object.freeze([
-  'fetch',
-  '--quiet',
-  BASE_REMOTE,
-  BASE_BRANCH,
-]);
+export type PushSettings = Pick<
+  HookSettings,
+  'base' | 'buildProject' | 'pushTargets' | 'redScopeScript'
+>;
 
-const DELETED_SHA = /^0+$/;
-const WHITESPACE = /\s+/;
+export function buildArgs(settings: PushSettings): readonly string[] {
+  return ['nx', 'run-many', '-t', 'build', '-p', settings.buildProject, '--output-style=static'];
+}
+
+export function affectedArgs(settings: PushSettings): readonly string[] {
+  return [
+    'nx',
+    'affected',
+    '-t',
+    settings.pushTargets,
+    `--base=${settings.base}`,
+    '--output-style=static',
+  ];
+}
+
+function baseParts(base: string): { readonly remote: string; readonly branch: string } {
+  const [remote = '', ...branch] = base.split('/');
+  return { remote, branch: branch.join('/') };
+}
+
+export function fetchHint(base: string): string {
+  const { remote, branch } = baseParts(base);
+  return `run: git fetch ${remote} ${branch}`;
+}
+
+function verifyBaseArgs(base: string): readonly string[] {
+  return ['rev-parse', '--verify', '--quiet', `refs/remotes/${base}^{commit}`];
+}
+
+function fetchBaseArgs(base: string): readonly string[] {
+  const { remote, branch } = baseParts(base);
+  return ['fetch', '--quiet', remote, branch];
+}
+
+const DELETED_SHA = Object.freeze(/^0+$/);
+const WHITESPACE = Object.freeze(/\s+/);
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -107,29 +110,33 @@ async function gitStatus(
   env: Environment,
   args: readonly string[],
 ): Promise<Result<number, ScriptIoError>> {
-  const ended = await runCaptured('git', args, { cwd: root, env });
+  const ended = await run(runCapturedOp('git', args, { cwd: root, env }));
   return ended.kind === 'ok' ? ok(ended.value.status) : ended;
 }
 
-async function hasBase(root: string, env: Environment): Promise<boolean> {
-  const ended = await gitStatus(root, env, VERIFY_BASE_ARGS);
+async function hasBase(root: string, env: Environment, base: string): Promise<boolean> {
+  const ended = await gitStatus(root, env, verifyBaseArgs(base));
   return ended.kind === 'ok' && ended.value === EXIT_CLEAN;
 }
 
-export async function resolveBase(root: string, env: Environment): Promise<BaseResult> {
-  const found: BaseResult = { ok: true, base: DEFAULT_BASE };
-  if (await hasBase(root, env)) return found;
-  const fetched = await gitStatus(root, env, FETCH_BASE_ARGS);
-  if (fetched.kind === 'ok' && fetched.value === EXIT_CLEAN && (await hasBase(root, env))) {
+export async function resolveBase(
+  root: string,
+  env: Environment,
+  base: string,
+): Promise<BaseResult> {
+  const found: BaseResult = { ok: true, base };
+  if (await hasBase(root, env, base)) return found;
+  const fetched = await gitStatus(root, env, fetchBaseArgs(base));
+  if (fetched.kind === 'ok' && fetched.value === EXIT_CLEAN && (await hasBase(root, env, base))) {
     return found;
   }
-  return { ok: false, reason: `${DEFAULT_BASE} is missing and the fetch failed. ${FETCH_HINT}` };
+  return { ok: false, reason: `${base} is missing and the fetch failed. ${fetchHint(base)}` };
 }
 
 export function defaultTools(): Tools {
   return {
     run: async (command, args, cwd, env) =>
-      runInherited(command, args, env === undefined ? { cwd } : { cwd, env }),
+      run(runInheritedOp(command, args, env === undefined ? { cwd } : { cwd, env })),
     ghToken: async () => ghAuthToken(process.cwd()),
   };
 }
@@ -140,17 +147,17 @@ function report(message: string): void {
 
 async function redScopeStep(
   tools: Tools,
-  root: string,
-  env: Environment,
+  checkout: { readonly root: string; readonly env: Environment; readonly script: string },
   refs: readonly PushedRef[],
 ): Promise<number> {
+  const { root, env, script } = checkout;
   for (const ref of refs) {
     const issue = issueOfRef(ref.remoteRef);
     if (issue === undefined || skipsChecks(ref)) continue;
     const red = await redCommitOfPush(root, env, ref);
     if (red === undefined) continue;
     const scoped = await redScopeEnvironment(root, env, issue, tools.ghToken);
-    const ended = await tools.run(NODE_RUNNER, [...RED_SCOPE_ARGS, red], root, scoped);
+    const ended = await tools.run(NODE_RUNNER, [...RED_SCOPE_FLAGS, script, red], root, scoped);
     if (ended.kind !== 'ok') {
       const detail = ended.kind === 'failure' ? ended.error.message : ended.kind;
       report(`${NODE_RUNNER} cannot start: ${detail}`);
@@ -175,20 +182,21 @@ export async function main(
   tools: Tools,
   env: Environment,
   stdin: string,
+  settings: PushSettings,
 ): Promise<number> {
   const refs = parsePushedRefs(stdin);
   if (isNothingToCheck(refs)) {
     console.log(`${REPORT_PREFIX} ${NOTHING_TO_CHECK}`);
     return EXIT_CLEAN;
   }
-  const resolved = await resolveBase(root, env);
+  const resolved = await resolveBase(root, env, settings.base);
   if (!resolved.ok) {
     report(resolved.reason);
     return EXIT_SETUP;
   }
-  const scoped = await redScopeStep(tools, root, env, refs);
+  const scoped = await redScopeStep(tools, { root, env, script: settings.redScopeScript }, refs);
   if (scoped !== EXIT_CLEAN) return scoped;
-  const built = await step(tools, root, BUILD_ARGS);
+  const built = await step(tools, root, buildArgs(settings));
   if (built !== EXIT_CLEAN) return built;
-  return step(tools, root, AFFECTED_ARGS);
+  return step(tools, root, affectedArgs(settings));
 }

@@ -12,9 +12,9 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { err, ok, settleSync } from '@better-effect/core';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
-import { main, toolRunOf } from '../staged-checks.ts';
-import type { TextRun, ToolRun, Tools } from '../staged-checks.ts';
-import { isFormattable, isLintTarget, partition, splitNul } from '../staged-files.ts';
+import { main, toolRunOf } from '../src/staged-checks.ts';
+import type { TextRun, ToolRun, Tools } from '../src/staged-checks.ts';
+import { isFormattable, isLintTarget, partition, splitNul } from '../src/staged-files.ts';
 import {
   commitAll,
   fixtureGit,
@@ -39,6 +39,8 @@ const SELECTIONS: readonly string[] = Object.freeze(
 const MESSY = 'export const value = 1;   \n\n\n';
 const NEAT = 'export const value = 1;\n';
 const SOURCE = 'packages/a/src/a.ts';
+const LINT_SCOPE: Readonly<RegExp> = /^packages\/[^/]+\/.+\.ts$/s;
+const SETTINGS = { lintScope: LINT_SCOPE, binFolder: 'node_modules/.bin' };
 const temporary: string[] = [];
 
 type MissingTool = 'format' | 'formatText' | 'oxlint' | 'eslint';
@@ -179,7 +181,7 @@ async function hook(
   environment: GitEnvironment = fixture.environment,
 ): Promise<Outcome> {
   const { tools, calls } = fakeTools(fixture.root, behaviour);
-  const status = await main([], fixture.root, tools, environment);
+  const status = await main([], fixture.root, tools, environment, SETTINGS);
   return { status, calls, stderr: capture.errors.join('\n') };
 }
 
@@ -470,26 +472,16 @@ describe('[staged-files] selection of the staged files', () => {
     expect(splitNul('only.ts')).toEqual(['only.ts']);
   });
 
-  it('[SC-16] the lint scope accepts packages src and test files and tools/scripts and rejects violations fixtures and non-TypeScript files', () => {
-    const accepted = [
-      'packages/core/src/a.ts',
-      'packages/core/test/nested/a.spec.ts',
-      'tools/scripts/staged-checks.ts',
-      'tools/lint-local/rule.ts',
-      'tools/lint-fixtures/test/a.ts',
-      'tools/lint-fixtures/clean/a.ts',
-      'tools/rstest.config.ts',
-    ];
+  it('[SC-16] a lint scope accepts the files it matches and rejects the rest', () => {
+    const accepted = ['packages/core/src/a.ts', 'packages/core/test/nested/a.spec.ts'];
     const rejected = [
-      'tools/lint-fixtures/violations/a.ts',
       'packages/core/README.md',
-      'packages/core/package.json',
       'packages/core/src/a.js',
       'docs/example.ts',
       'src/a.ts',
     ];
-    expect(accepted.filter((file) => !isLintTarget(file))).toEqual([]);
-    expect(rejected.filter((file) => isLintTarget(file))).toEqual([]);
+    expect(accepted.filter((file) => !isLintTarget(file, LINT_SCOPE))).toEqual([]);
+    expect(rejected.filter((file) => isLintTarget(file, LINT_SCOPE))).toEqual([]);
   });
 
   it('[SC-17] the partition puts a file that differs from the index into the partly staged set', () => {

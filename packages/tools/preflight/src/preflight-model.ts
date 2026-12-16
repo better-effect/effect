@@ -1,11 +1,7 @@
 import path from 'node:path';
 
 export const DAEMON_OFF = 'false';
-export const CACHE_SUBPATH = path.join('.nx', 'cache');
-export const LOG_SUBPATH = path.join('.nx', 'preflight-logs');
-export const GIT_DIR_NAME = '.git';
 export const DEFAULT_TAIL_LINES = 40;
-export const DEFAULT_BASE = 'origin/main';
 
 export interface PreflightGroup {
   readonly name: string;
@@ -20,50 +16,26 @@ export interface GroupResult {
   readonly seconds: number;
 }
 
-const NX = 'pnpm';
-
-const AFFECTED_TARGETS = 'lint,typecheck,test,e2e,build,size,dist-scan,api-report';
-const REPOSITORY_TARGETS = 'format-check,boundaries,clean-room,changed-lint,pr-size';
-
-export function preflightGroups(base: string = DEFAULT_BASE): readonly PreflightGroup[] {
-  return [
-    {
-      name: 'build-lint',
-      command: NX,
-      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'],
-      env: {},
-    },
-    {
-      name: 'affected',
-      command: NX,
-      args: ['nx', 'affected', '-t', AFFECTED_TARGETS, `--base=${base}`],
-      env: {},
-    },
-    {
-      name: 'repository',
-      command: NX,
-      args: ['nx', 'run-many', '-t', REPOSITORY_TARGETS, '-p', 'tools'],
-      env: {},
-    },
-    {
-      name: 'no-stubs',
-      command: NX,
-      args: ['nx', 'run', 'tools:no-stubs'],
-      env: { STUBS: 'error' },
-    },
-  ];
+export interface PreflightSettings {
+  readonly cacheDir: string;
+  readonly logDir: string;
+  readonly gitDirName: string;
+  readonly groups: readonly PreflightGroup[];
 }
 
-export function mainCloneOf(gitCommonDir: string): string | undefined {
+export function mainCloneOf(gitCommonDir: string, gitDirName: string): string | undefined {
   const trimmed = gitCommonDir.trim();
   if (trimmed === '' || !path.isAbsolute(trimmed)) return undefined;
   const normal = path.normalize(trimmed);
-  return path.basename(normal) === GIT_DIR_NAME ? path.dirname(normal) : undefined;
+  return path.basename(normal) === gitDirName ? path.dirname(normal) : undefined;
 }
 
-export function cacheDirOf(gitCommonDir: string): string | undefined {
-  const main = mainCloneOf(gitCommonDir);
-  return main === undefined ? undefined : path.join(main, CACHE_SUBPATH);
+export function cacheDirOf(
+  gitCommonDir: string,
+  settings: Pick<PreflightSettings, 'cacheDir' | 'gitDirName'>,
+): string | undefined {
+  const main = mainCloneOf(gitCommonDir, settings.gitDirName);
+  return main === undefined ? undefined : path.join(main, settings.cacheDir);
 }
 
 export function preflightEnv(

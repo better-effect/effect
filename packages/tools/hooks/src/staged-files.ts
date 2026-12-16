@@ -15,10 +15,6 @@ export const FORMAT_EXTENSIONS: readonly string[] = Object.freeze([
   '.toml',
 ]);
 
-export const LINT_SCOPE: Readonly<RegExp> = Object.freeze(
-  /^(?:packages\/[^/]+\/.+|tools\/(?:scripts|lint-local|lint-fixtures\/(?:test|clean))\/.+|tools\/rstest\.config)\.ts$/s,
-);
-
 export interface StagedPartition {
   readonly whole: readonly string[];
   readonly partial: readonly string[];
@@ -32,8 +28,8 @@ export function isFormattable(file: string): boolean {
   return FORMAT_EXTENSIONS.some((extension) => file.endsWith(extension));
 }
 
-export function isLintTarget(file: string): boolean {
-  return LINT_SCOPE.test(file);
+export function isLintTarget(file: string, scope: Readonly<RegExp>): boolean {
+  return scope.test(file);
 }
 
 export function partition(staged: readonly string[], unstaged: readonly string[]): StagedPartition {

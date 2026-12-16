@@ -1,4 +1,6 @@
-import { settleSync } from '@better-effect/kernel';
+import { NamedError, op, runMain, settleSync } from '@better-effect/kernel';
+import { takeOption } from '@better-effect/tools-io/options';
+import { preflightSettingsOf } from './settings.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,17 +8,16 @@ import process, { argv, cwd, env } from 'node:process';
 import {
   cacheDirOf,
   exitCodeOf,
-  LOG_SUBPATH,
   logFileOf,
   preflightEnv,
-  preflightGroups,
   resultLine,
   secondsOf,
   tailOf,
 } from './preflight-model.ts';
-import type { GroupResult, PreflightGroup } from './preflight-model.ts';
+import type { GroupResult, PreflightGroup, PreflightSettings } from './preflight-model.ts';
 
 const FAILED_TO_START = 1;
+const CONFIG_OPTION = '--config';
 
 function commonDirOf(root: string): string {
   const settled = settleSync(() =>
@@ -55,12 +56,12 @@ async function runGroup(
   return { name: group.name, code, seconds: secondsOf(started, Date.now()) };
 }
 
-export async function main(root: string): Promise<number> {
-  const logDir = path.join(root, LOG_SUBPATH);
+export async function main(root: string, settings: PreflightSettings): Promise<number> {
+  const logDir = path.join(root, settings.logDir);
   mkdirSync(logDir, { recursive: true });
-  const groupEnv = preflightEnv(env, { root, cacheDir: cacheDirOf(commonDirOf(root)) });
+  const groupEnv = preflightEnv(env, { root, cacheDir: cacheDirOf(commonDirOf(root), settings) });
   const results = await Promise.all(
-    preflightGroups().map(async (group) => runGroup(group, { root, logDir, env: groupEnv })),
+    settings.groups.map(async (group) => runGroup(group, { root, logDir, env: groupEnv })),
   );
   for (const result of results) process.stdout.write(`${resultLine(result)}\n`);
   for (const result of results.filter((entry) => entry.code !== 0)) {
@@ -71,6 +72,23 @@ export async function main(root: string): Promise<number> {
   return exitCodeOf(results);
 }
 
+class PreflightExit extends NamedError('PreflightExit')<{ readonly code: number }> {}
+
 if (argv[1] === import.meta.filename) {
-  process.exitCode = await main(cwd());
+  runMain(
+    op<{ errors: PreflightExit }>('preflight-entry')(async (ctx) => {
+      const taken = takeOption(argv.slice(2), CONFIG_OPTION);
+      const settings =
+        taken.value === undefined
+          ? undefined
+          : preflightSettingsOf(path.resolve(cwd(), taken.value));
+      if (settings === undefined) {
+        console.error(`preflight: usage: node main.ts ${CONFIG_OPTION} <file>`);
+        return ctx.fail(new PreflightExit({ code: 2 }));
+      }
+      const code = await main(cwd(), settings);
+      return code === 0 ? code : ctx.fail(new PreflightExit({ code }));
+    }),
+    { exitCode: (failure) => failure.code, report: false, signals: [] },
+  );
 }
