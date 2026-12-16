@@ -353,6 +353,13 @@ describe('check-boundaries', () => {
     }
   });
 
+  it('[BD-25] the rules file is a required argument', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    capture.lines.splice(0);
+    expect(valueOf(await runOp(main(['--graph', workspace.graph], workspace.tmp)))).toBe(2);
+    expect(capture.lines).toEqual(['missing argument: --rules']);
+  });
+
   it('[BD-19] the first broken manifest in graph order is the one reported', async () => {
     const workspace = makeWorkspace([WIRE, CORE], []);
     rmSync(path.join(workspace.tmp, 'packages/core/package.json'));

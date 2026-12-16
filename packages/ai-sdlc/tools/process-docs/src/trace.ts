@@ -1,6 +1,7 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import { AGENTS, linksIn, liveFiles } from './model.ts';
-import type { ProcessDocs } from './model.ts';
+import { linksIn, liveFiles } from './model.ts';
+import type { ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
+import { processPathsIn } from './paths.ts';
 
 export const LOOP_READS = 3;
 export const INPUT_KEYS: readonly string[] = Object.freeze([
@@ -9,8 +10,6 @@ export const INPUT_KEYS: readonly string[] = Object.freeze([
   'args',
   'toolInput',
 ]);
-
-const processPath = (): RegExp => /(?<!packages\/)ai-sdlc\/[\w./-]+\.md|\bAGENTS\.md/gu;
 
 export interface Read {
   readonly session: string;
@@ -31,29 +30,32 @@ export interface TraceReport {
   readonly neverRead: readonly string[];
 }
 
-const pathsInText = (text: string): readonly string[] =>
-  [...text.matchAll(processPath())].map(([named]) => named);
-
-export function pathsIn(event: unknown): readonly string[] {
-  if (Array.isArray(event)) return event.flatMap((item: unknown) => pathsIn(item));
+export function pathsIn(event: unknown, layout: ProcessLayout): readonly string[] {
+  if (Array.isArray(event)) return event.flatMap((item: unknown) => pathsIn(item, layout));
   if (!isRecord(event)) return [];
   return Object.entries(event).flatMap(([key, value]) =>
     INPUT_KEYS.includes(key) && value !== undefined
-      ? pathsInText(JSON.stringify(value))
-      : pathsIn(value),
+      ? processPathsIn(JSON.stringify(value), layout)
+      : pathsIn(value, layout),
   );
 }
 
 const linesOf = (docs: ProcessDocs, file: string): number =>
   docs.has(file) ? (docs.get(file) ?? '').split('\n').length : 0;
 
-function traceOf(docs: ProcessDocs, session: string, path: readonly string[]): SessionTrace {
-  const named = new Set<string>([AGENTS, ...linksIn(docs.get(AGENTS) ?? '')]);
+function traceOf(
+  docs: ProcessDocs,
+  places: ProcessPlaces,
+  session: string,
+  path: readonly string[],
+): SessionTrace {
+  const { entry } = places;
+  const named = new Set<string>([entry, ...linksIn(docs.get(entry) ?? '', places)]);
   const offPath: string[] = [];
   const counts = new Map<string, number>();
   for (const file of path) {
     if (!named.has(file)) offPath.push(file);
-    for (const link of linksIn(docs.get(file) ?? '')) named.add(link);
+    for (const link of linksIn(docs.get(file) ?? '', places)) named.add(link);
     counts.set(file, (counts.get(file) ?? 0) + 1);
   }
   return {
@@ -65,16 +67,20 @@ function traceOf(docs: ProcessDocs, session: string, path: readonly string[]): S
   };
 }
 
-export function traceReport(docs: ProcessDocs, reads: readonly Read[]): TraceReport {
+export function traceReport(
+  docs: ProcessDocs,
+  reads: readonly Read[],
+  places: ProcessPlaces,
+): TraceReport {
   const bySession = new Map<string, string[]>();
   for (const read of reads) {
     bySession.set(read.session, [...(bySession.get(read.session) ?? []), read.path]);
   }
   const read = new Set(reads.map((item) => item.path));
-  const live = liveFiles(docs);
+  const live = liveFiles(docs, places);
   return {
-    sessions: [...bySession].map(([session, path]) => traceOf(docs, session, path)),
+    sessions: [...bySession].map(([session, path]) => traceOf(docs, places, session, path)),
     liveCount: live.length,
-    neverRead: live.filter((file) => file !== AGENTS && !read.has(file)),
+    neverRead: live.filter((file) => file !== places.entry && !read.has(file)),
   };
 }

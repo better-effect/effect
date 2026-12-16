@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/ai-sdlc/tools/process-docs/src/main.ts",
+        "command": "node packages/ai-sdlc/tools/process-docs/src/main.ts --folder ai-sdlc --entry AGENTS.md",
         "cwd": "{workspaceRoot}"
       }
     },
@@ -20,7 +20,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/ai-sdlc/tools/process-docs/src/trace-main.ts {args.logs}",
+        "command": "node packages/ai-sdlc/tools/process-docs/src/trace-main.ts --folder ai-sdlc --entry AGENTS.md {args.logs}",
         "cwd": "{workspaceRoot}"
       }
     },

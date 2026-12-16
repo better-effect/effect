@@ -1,7 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from '@rstest/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
 import {
-  AGENTS,
   checkProcessDocs,
   contractProblems,
   cyclesOf,
@@ -9,6 +10,7 @@ import {
   EXIT_USAGE,
   extensionPoints,
   extensionSteps,
+  placesOf,
   readProcessDocs,
   responsibilityProblems,
   run,
@@ -18,39 +20,44 @@ import {
 } from '../process-docs/src/index.ts';
 import type { Check } from '../process-docs/src/index.ts';
 
-const REPOSITORY = path.resolve(import.meta.dirname, '../../../..');
-const TASK = 'ai-sdlc/tasks/run.md';
-const WORK = 'ai-sdlc/responsibilities/work/do.md';
-const FACT = 'ai-sdlc/common-knowledge/fact.md';
-const TRACKER = 'ai-sdlc/setup/tracker.md';
-const RULES = 'ai-sdlc/repository/knowledge/checks.md';
-const OWN_STEP = 'ai-sdlc/repository/responsibilities/green/convert.md';
-const GREEN_STEPS = 'ai-sdlc/repository/steps/green.md';
-const PLAN_STEPS = 'ai-sdlc/repository/steps/plan.md';
-const CONFIG = 'ai-sdlc/repository/config/models.md';
-const BUILD = 'ai-sdlc/repository/setup/build.md';
+const ENTRY = 'GUIDE.md';
+const LAYOUT = Object.freeze({ folder: 'handbook', entry: ENTRY });
+const PLACES = placesOf(LAYOUT);
+const LAYOUT_ARGS: readonly string[] = ['--folder', LAYOUT.folder, '--entry', ENTRY];
+const TEMP_ROOTS: string[] = [];
+const TASK = 'handbook/tasks/run.md';
+const WORK = 'handbook/responsibilities/work/do.md';
+const FACT = 'handbook/common-knowledge/fact.md';
+const TRACKER = 'handbook/setup/tracker.md';
+const RULES = 'handbook/repository/knowledge/checks.md';
+const OWN_STEP = 'handbook/repository/responsibilities/green/convert.md';
+const GREEN_STEPS = 'handbook/repository/steps/green.md';
+const PLAN_STEPS = 'handbook/repository/steps/plan.md';
+const CONFIG = 'handbook/repository/config/models.md';
+const BUILD = 'handbook/repository/setup/build.md';
 const SWITCH = `<switch>\n\n- When the prompt asks for a run: read \`${TASK}\`.\n- Otherwise: read \`${TASK}\`.\n\n</switch>\n`;
 const WORK_TEXT = `# Do\n\n<when>\n\n- Always.\n\n</when>\n\n<do>\n\n- Work.\n\n</do>\n\n<then>\n\n- Go back to your task.\n\n</then>\n\n<knowledge>\n\n- \`${FACT}\`\n\n</knowledge>\n`;
 const ROUTE_TEXT = `# Route\n\n<switch>\n\n- When the item is a rename: read \`${WORK}\`.\n- Otherwise: read \`${WORK}\`.\n\n</switch>\n`;
 const stepsFile = (steps: readonly string[]): string =>
   `# Task: do the steps of this repository\n\n<steps>\n\n${steps.map((step, index) => `${String(index + 1)}. \`${step}\``).join('\n')}\n\n</steps>\n`;
 const EXTENSIONS: Readonly<Record<string, string>> = Object.fromEntries(
-  extensionPoints().map((file) => {
-    const next = extensionSteps().get(file);
-    if (extensionSteps().has(file)) return [file, stepsFile(next === undefined ? [] : [next])];
+  extensionPoints(PLACES).map((file) => {
+    const next = extensionSteps(PLACES).get(file);
+    if (extensionSteps(PLACES).has(file))
+      return [file, stepsFile(next === undefined ? [] : [next])];
     return [file, '# Extension point\n'];
   }),
 );
 const CONTINUATIONS: Readonly<Record<string, string>> = Object.fromEntries(
-  [...extensionSteps().values()]
+  [...extensionSteps(PLACES).values()]
     .filter((next) => next !== undefined)
     .map((next) => [next, next.includes('/routes/') ? ROUTE_TEXT : WORK_TEXT]),
 );
 const SAMPLE: Readonly<Record<string, string>> = {
   ...EXTENSIONS,
   ...CONTINUATIONS,
-  [AGENTS]: `# AGENTS.md\n\n${SWITCH}`,
-  [TASK]: stepsFile([WORK, ...extensionSteps().keys()]).replace(
+  [ENTRY]: `# ${ENTRY}\n\n${SWITCH}`,
+  [TASK]: stepsFile([WORK, ...extensionSteps(PLACES).keys()]).replace(
     '# Task: do the steps of this repository',
     '# Task: run',
   ),
@@ -73,25 +80,46 @@ const sampleWith = (changes: Readonly<Record<string, string>>): ReadonlyMap<stri
 
 const failuresWith = (
   changes: Readonly<Record<string, string>>,
-): Readonly<Record<string, readonly string[]>> => problemsOf(checkProcessDocs(sampleWith(changes)));
+): Readonly<Record<string, readonly string[]>> =>
+  problemsOf(checkProcessDocs(sampleWith(changes), PLACES));
+
+function sampleTree(): string {
+  const root = mkdtempSync(path.join(tmpdir(), 'process-doc-'));
+  TEMP_ROOTS.push(root);
+  for (const [file, text] of Object.entries(SAMPLE)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  return root;
+}
+
+afterAll(() => {
+  for (const root of TEMP_ROOTS) rmSync(root, { recursive: true, force: true });
+});
 
 describe('[process-doc] the process documents', () => {
-  it('[PD-01] the process documents of this repository have no problem', () => {
-    const docs = readProcessDocs(REPOSITORY);
+  it('[PD-01] the documents read from a tree in the right form have no problem', () => {
+    const docs = readProcessDocs(sampleTree(), LAYOUT);
 
     expect(docs.kind).toBe('ok');
-    expect(docs.kind === 'ok' ? problemsOf(checkProcessDocs(docs.value)) : {}).toStrictEqual({});
+    expect(
+      docs.kind === 'ok' ? problemsOf(checkProcessDocs(docs.value, PLACES)) : {},
+    ).toStrictEqual({});
   });
 
-  it('[PD-02] the tool prints the count and passes on this repository', () => {
-    expect(run([], REPOSITORY)).toStrictEqual({
+  it('[PD-02] the tool prints the count and passes on a tree in the right form', () => {
+    expect(run(LAYOUT_ARGS, sampleTree())).toStrictEqual({
       code: EXIT_PASS,
       lines: ['process-docs: 0 problems'],
     });
   });
 
-  it('[PD-03] the tool takes no arguments', () => {
-    expect(run(['--fix'], REPOSITORY)).toStrictEqual({ code: EXIT_USAGE, lines: [USAGE] });
+  it('[PD-03] the tool takes only the folder and the entry, and needs both', () => {
+    const usage = { code: EXIT_USAGE, lines: [USAGE] };
+    expect(run([...LAYOUT_ARGS, '--fix'], import.meta.dirname)).toStrictEqual(usage);
+    expect(run([], import.meta.dirname)).toStrictEqual(usage);
+    expect(run(['--folder', LAYOUT.folder], import.meta.dirname)).toStrictEqual(usage);
+    expect(run(['--entry', ENTRY, '--folder'], import.meta.dirname)).toStrictEqual(usage);
   });
 
   it('[PD-04] a sample set of documents in the right form has no problem', () => {
@@ -101,14 +129,14 @@ describe('[process-doc] the process documents', () => {
   it('[PD-05] a link to a file that does not exist is reported', () => {
     expect(
       failuresWith({
-        [TASK]: '# Task: run\n\n<steps>\n\n1. `ai-sdlc/tasks/gone.md`\n\n</steps>\n',
+        [TASK]: '# Task: run\n\n<steps>\n\n1. `handbook/tasks/gone.md`\n\n</steps>\n',
       })['links'],
-    ).toStrictEqual([`${TASK} names ai-sdlc/tasks/gone.md`]);
+    ).toStrictEqual([`${TASK} names handbook/tasks/gone.md`]);
   });
 
   it('[PD-06] a file that no link reaches is reported as dead', () => {
-    expect(failuresWith({ 'ai-sdlc/common-knowledge/alone.md': '# Alone\n' })).toStrictEqual({
-      'dead-files': ['ai-sdlc/common-knowledge/alone.md is dead'],
+    expect(failuresWith({ 'handbook/common-knowledge/alone.md': '# Alone\n' })).toStrictEqual({
+      'dead-files': ['handbook/common-knowledge/alone.md is dead'],
     });
   });
 
@@ -142,11 +170,11 @@ describe('[process-doc] the process documents', () => {
   });
 
   it('[PD-09] a switch without tags, without a default or with a line of another form is reported', () => {
-    expect(switchProblems('r.md', '- When x: read `ai-sdlc/a.md`.\n')).toStrictEqual([
+    expect(switchProblems('r.md', '- When x: read `handbook/a.md`.\n')).toStrictEqual([
       'r.md: no switch tags',
     ]);
     expect(
-      switchProblems('r.md', '<switch>\n\n- When x: read `ai-sdlc/a.md`.\n\n</switch>\n'),
+      switchProblems('r.md', '<switch>\n\n- When x: read `handbook/a.md`.\n\n</switch>\n'),
     ).toStrictEqual(['r.md: the last line is not the one default']);
     expect(
       switchProblems(
@@ -157,11 +185,11 @@ describe('[process-doc] the process documents', () => {
   });
 
   it('[PD-10] a task without a title, without tags or with a line that is no step is reported', () => {
-    expect(taskProblems('t.md', '# Task: x\n\n1. `ai-sdlc/a.md`\n')).toStrictEqual([
+    expect(taskProblems('t.md', '# Task: x\n\n1. `handbook/a.md`\n')).toStrictEqual([
       't.md: no steps tags',
     ]);
     expect(
-      taskProblems('t.md', '# Run\n\n<steps>\n\n1. `ai-sdlc/a.md`\n- Then stop.\n\n</steps>\n'),
+      taskProblems('t.md', '# Run\n\n<steps>\n\n1. `handbook/a.md`\n- Then stop.\n\n</steps>\n'),
     ).toStrictEqual(['t.md: no task title', 't.md: no step: - Then stop.']);
   });
 
@@ -326,11 +354,11 @@ describe('[process-doc] the process documents', () => {
     expect(
       failuresWith({
         [WORK]: withKnowledge(RULES),
-        [RULES]: '# Rules\n\n- Read `ai-sdlc/repository/knowledge/gone.md`.\n',
+        [RULES]: '# Rules\n\n- Read `handbook/repository/knowledge/gone.md`.\n',
       })['links'],
-    ).toStrictEqual([`${RULES} names ai-sdlc/repository/knowledge/gone.md`]);
-    expect(failuresWith({ 'ai-sdlc/repository/config/alone.md': '# Alone\n' })).toStrictEqual({
-      'dead-files': ['ai-sdlc/repository/config/alone.md is dead'],
+    ).toStrictEqual([`${RULES} names handbook/repository/knowledge/gone.md`]);
+    expect(failuresWith({ 'handbook/repository/config/alone.md': '# Alone\n' })).toStrictEqual({
+      'dead-files': ['handbook/repository/config/alone.md is dead'],
     });
   });
 
@@ -347,10 +375,10 @@ describe('[process-doc] the process documents', () => {
       failuresWith({
         [FACT]: fact('build:all'),
         [BUILD]: build('all'),
-        'ai-sdlc/setup/build.md': build('all'),
+        'handbook/setup/build.md': build('all'),
       })['action-levels'],
     ).toStrictEqual([
-      'build:all is in ai-sdlc/setup/build.md and in ai-sdlc/repository/setup/build.md',
+      'build:all is in handbook/setup/build.md and in handbook/repository/setup/build.md',
     ]);
   });
 
@@ -415,7 +443,7 @@ describe('[process-doc] the process documents', () => {
   });
 
   it('[PD-31] the core names the repository level only at an extension point, and each one exists', () => {
-    const other = 'ai-sdlc/repository/knowledge/other.md';
+    const other = 'handbook/repository/knowledge/other.md';
     expect(
       failuresWith({ [WORK]: withKnowledge(other), [other]: '# Other\n' })['extension-points'],
     ).toStrictEqual([`${WORK} names ${other}, which is no extension point`]);
@@ -424,7 +452,7 @@ describe('[process-doc] the process documents', () => {
     ).toStrictEqual([`${WORK} names ${OWN_STEP}, which is no extension point`]);
     const without = new Map(sampleWith({}));
     without.delete(RULES);
-    expect(problemsOf(checkProcessDocs(without))['extension-points']).toStrictEqual([
+    expect(problemsOf(checkProcessDocs(without, PLACES))['extension-points']).toStrictEqual([
       `${RULES} is missing: every repository provides it`,
     ]);
   });
@@ -446,11 +474,13 @@ describe('[process-doc] the process documents', () => {
       failuresWith({ [PLAN_STEPS]: stepsFile([OWN_STEP]), [OWN_STEP]: WORK_TEXT })[
         'extension-points'
       ],
-    ).toStrictEqual([`${PLAN_STEPS} does not end with ${extensionSteps().get(PLAN_STEPS) ?? ''}`]);
+    ).toStrictEqual([
+      `${PLAN_STEPS} does not end with ${extensionSteps(PLACES).get(PLAN_STEPS) ?? ''}`,
+    ]);
   });
 
   it('[PD-33] the core and the setup level do not hold the name of the owner of the repository', () => {
-    const name = 'ai-sdlc/repository/config/repository.md';
+    const name = 'handbook/repository/config/repository.md';
     const config = '# Repository\n\n- `R`: `acme/app`.\n';
     expect(failuresWith({ [name]: config })).toStrictEqual({});
     expect(

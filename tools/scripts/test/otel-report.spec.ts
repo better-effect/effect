@@ -19,6 +19,13 @@ import {
 } from '../../../packages/tools/otel-report/src/index.ts';
 import type { Options, SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
 
+const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
+const LAYOUT_ARGS: readonly string[] = [
+  '--process-folder',
+  LAYOUT.folder,
+  '--process-entry',
+  LAYOUT.entry,
+];
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const NANOS = 1_000_000n;
@@ -108,6 +115,7 @@ describe('otel-report', () => {
 
   function options(more: Partial<Options> = {}): Options {
     return {
+      layout: LAYOUT,
       directory,
       window: WINDOW,
       limits: DEFAULT_LIMITS,
@@ -325,12 +333,14 @@ describe('otel-report', () => {
     expect(empty.kind).toBe('failure');
     const missing = report(options({ directory: path.join(directory, 'none') }), NOW);
     expect(missing.kind).toBe('failure');
-    expect(main(['--dir', path.join(directory, 'none')], {}, NOW)).toBe(EXIT_FAILURE);
+    expect(main([...LAYOUT_ARGS, '--dir', path.join(directory, 'none')], {}, NOW)).toBe(
+      EXIT_FAILURE,
+    );
   });
 
   it('[OTR-13] parses the options and refuses an unknown flag or a bad number', () => {
     const parsed = parseOptions(
-      ['--window', '30', '--hung-tool', '5', '--slot', 'worker-13', '--json'],
+      [...LAYOUT_ARGS, '--window', '30', '--hung-tool', '5', '--slot', 'worker-13', '--json'],
       { BE_OTEL_HOME: '/otel' },
     );
     expect(parsed).toMatchObject({
@@ -340,9 +350,12 @@ describe('otel-report', () => {
       json: true,
     });
     expect(parsed?.limits.hungTool).toBe(5 * MINUTE);
-    expect(parseOptions(['--window', 'x'], {})).toBeUndefined();
+    expect(parseOptions([...LAYOUT_ARGS, '--window', 'x'], {})).toBeUndefined();
+    expect(parseOptions(['--window', '30'], {})).toBeUndefined();
+    expect(parseOptions(['--process-folder', LAYOUT.folder], {})).toBeUndefined();
+    expect(main(['--window', '30'], {}, NOW)).toBe(EXIT_USAGE);
     expect(parseOptions(['--nope'], {})).toBeUndefined();
-    expect(main(['--nope'], {}, NOW)).toBe(EXIT_USAGE);
+    expect(main([...LAYOUT_ARGS, '--nope'], {}, NOW)).toBe(EXIT_USAGE);
   });
 
   it('[OTR-14] prints a table, the detail of one slot, and the same data as JSON', () => {
@@ -364,7 +377,7 @@ describe('otel-report', () => {
     expect(detail).toContain('shell  ai-sdlc/setup/build.md');
     const json: unknown = JSON.parse(textOf(all.value, options({ json: true })));
     expect(json).toMatchObject({ now: NOW, sessions: [{ slot: 'worker-13' }] });
-    expect(main(['--dir', directory, '--window', '240'], {}, NOW)).toBe(EXIT_PASS);
+    expect(main([...LAYOUT_ARGS, '--dir', directory, '--window', '240'], {}, NOW)).toBe(EXIT_PASS);
   });
 
   it('[OTR-16] a Codex session with one model call and no tool is a one-shot call, not a hung run', () => {
@@ -408,14 +421,13 @@ describe('otel-report', () => {
   });
 
   it('[OTR-15] finds each process file once in a text', () => {
-    expect(processFilesIn('cat ai-sdlc/a/b.md AGENTS.md ai-sdlc/a/b.md README.md')).toEqual([
-      'ai-sdlc/a/b.md',
-      'AGENTS.md',
-    ]);
+    expect(processFilesIn('cat ai-sdlc/a/b.md AGENTS.md ai-sdlc/a/b.md README.md', LAYOUT)).toEqual(
+      ['ai-sdlc/a/b.md', 'AGENTS.md'],
+    );
   });
 
   it('[OTR-18] a markdown file under packages/ai-sdlc is not a process file', () => {
-    expect(processFilesIn('cat packages/ai-sdlc/tools/README.md ai-sdlc/a/b.md')).toEqual([
+    expect(processFilesIn('cat packages/ai-sdlc/tools/README.md ai-sdlc/a/b.md', LAYOUT)).toEqual([
       'ai-sdlc/a/b.md',
     ]);
   });

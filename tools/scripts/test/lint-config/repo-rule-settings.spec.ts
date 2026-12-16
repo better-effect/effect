@@ -14,7 +14,7 @@ import {
   settingsOf,
   unknownSettingIDs,
 } from '../../lint-config/rule-settings.ts';
-import { PUBLISHED_SRC, SRC, TS } from '../../lint-config/scope-names.ts';
+import { PACKAGE_SRC, SRC, TS } from '../../lint-config/scope-names.ts';
 import { defaultSettings, rootOff } from '../../lint-config/settings.ts';
 import { REPO_SCOPES, repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
@@ -211,12 +211,12 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     expect(off?.reason ?? '').toContain('#3130');
   });
 
-  it('[NRP-05] no-repo-paths runs on the published sources with the top-level folders, at both gates', () => {
+  it('[NRP-05] no-repo-paths runs on the sources of every package with the top-level folders and the root files, at both gates', () => {
     expect(rowOf('no-repo-paths')?.presets).toStrictEqual([]);
-    const options = [{ folders: scopeRef('top-level-folders') }];
+    const options = [{ folders: scopeRef('top-level-folders'), files: scopeRef('root-files') }];
     expect(settingsOfID('no-repo-paths')).toStrictEqual([
-      { gate: 'root', level: 'error', files: PUBLISHED_SRC, options },
-      { gate: 'changed', level: 'error', files: PUBLISHED_SRC, options },
+      { gate: 'root', level: 'error', files: PACKAGE_SRC, options },
+      { gate: 'changed', level: 'error', files: PACKAGE_SRC, options },
     ]);
   });
 

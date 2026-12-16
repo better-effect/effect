@@ -1,13 +1,11 @@
-import { existsSync, globSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import config from '../rstest.config.ts';
 
 const PROJECT = path.resolve(import.meta.dirname, '..');
-const REPOSITORY = path.resolve(PROJECT, '../../..');
 const SPEC_SUFFIX = '.spec.ts';
 const EVERY_SPEC = 'test/**/*.spec.ts';
-const OLD_TESTS = 'tools/scripts/test';
 const EXPECTED_SUITES: readonly string[] = [
   'layout',
   'm2',
@@ -17,10 +15,6 @@ const EXPECTED_SUITES: readonly string[] = [
   'process-doc',
   'process-trace',
 ];
-const NEW_SUITES: readonly string[] = ['layout', 'm2'];
-const MOVED_SUITES: readonly string[] = EXPECTED_SUITES.filter(
-  (suite) => !NEW_SUITES.includes(suite),
-);
 
 const suiteOf = (file: string): string => path.basename(file, SPEC_SUFFIX);
 
@@ -56,12 +50,5 @@ describe('[layout] the AI SDLC tool suites under packages/ai-sdlc/tools', () => 
 
   it('[LAY-04] every spec file under test is inside the include', () => {
     expect(discovered([EVERY_SPEC])).toStrictEqual(discovered(config.include ?? []));
-  });
-
-  it('[LAY-05] no moved suite stays at its old path under tools', () => {
-    const left = MOVED_SUITES.filter((suite) =>
-      existsSync(path.join(REPOSITORY, OLD_TESTS, `${suite}${SPEC_SUFFIX}`)),
-    );
-    expect(left).toStrictEqual([]);
   });
 });

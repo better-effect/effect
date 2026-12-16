@@ -4,7 +4,6 @@ import path from 'node:path';
 import { settleSync } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import {
-  ALLOW_LIST_FILE,
   AllowListError,
   BANNED_WORDS,
   main,
@@ -14,7 +13,13 @@ import {
 } from '../../../packages/tools/banned-words/src/index.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { messageOf, valueOf } from './support/api-map-results.ts';
-import { field, useBannedWorkspaces } from './support/banned-words-workspace.ts';
+import {
+  ALLOW_LIST_FILE,
+  BANNED_ARGS,
+  BANNED_LOCATIONS,
+  field,
+  useBannedWorkspaces,
+} from './support/banned-words-workspace.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
@@ -27,7 +32,9 @@ const TODAY = '2026-11-30';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE_MAIN = path.join(REPO_ROOT, 'packages/tools/banned-words/src/main.ts');
 const PACKAGE_PROJECT = path.join(REPO_ROOT, 'packages/tools/banned-words/project.json');
-const PACKAGE_RUN_COMMAND = 'node packages/tools/banned-words/src/main.ts';
+const PACKAGE_RUN_COMMAND = ['node packages/tools/banned-words/src/main.ts', ...BANNED_ARGS].join(
+  ' ',
+);
 const TOOLS_TARGET_COMMAND = 'nx run tools-banned-words:run';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const capture = useConsoleCapture();
@@ -35,13 +42,13 @@ const workspace = useBannedWorkspaces();
 
 function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const code = main(args, root, TODAY);
+  const code = main([...BANNED_ARGS, ...args], root, TODAY);
   return { code, text: capture.lines.join('\n') };
 }
 
 function thrownCode(root: string): unknown {
   capture.lines.splice(0);
-  const outcome = settleSync(() => main([], root, TODAY));
+  const outcome = settleSync(() => main(BANNED_ARGS, root, TODAY));
   return outcome.kind === 'defect' ? Reflect.get(Object(outcome.defect), 'code') : outcome.kind;
 }
 
@@ -49,6 +56,7 @@ describe('banned-words', () => {
   it('[BW-spec-folder] the recipe specs folder is scanned and neighboring spec folders are skipped', () => {
     const found = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({
           'docs/specs/api-sources/recipe-x.d.ts': 'export type Adapter = number;\n',
         }),
@@ -60,6 +68,7 @@ describe('banned-words', () => {
     ]);
     const other = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({ 'docs/specs/other/recipe-x.d.ts': 'export type Adapter = number;\n' }),
         today: TODAY,
       }),
@@ -67,6 +76,7 @@ describe('banned-words', () => {
     expect(other).toStrictEqual([]);
     const clean = valueOf(
       scan({
+        ...BANNED_LOCATIONS,
         root: workspace({
           'docs/specs/api-sources/recipe-x.d.ts': 'export type Recipe = number;\n',
         }),
@@ -148,7 +158,7 @@ describe('banned-words', () => {
     const root = workspace({
       'docs/migration/case.md': 'one ADAPTER\ntwo Adapter\nthree adapter\n',
     });
-    const findings = valueOf(scan({ root, today: TODAY }));
+    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root, today: TODAY }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([1, 2, 3]);
     expect(findings.every((finding) => finding.word === 'adapter')).toBe(true);
   });
@@ -159,7 +169,7 @@ describe('banned-words', () => {
     });
     const result = run(root);
     expect(result.code).toBe(0);
-    expect(valueOf(scan({ root, today: TODAY }))).toStrictEqual([]);
+    expect(valueOf(scan({ ...BANNED_LOCATIONS, root, today: TODAY }))).toStrictEqual([]);
   });
 
   it('[BW-08] a third-party package name is allowed (exception)', () => {
@@ -171,7 +181,7 @@ describe('banned-words', () => {
         '',
       ].join('\n'),
     });
-    const findings = valueOf(scan({ root, today: TODAY }));
+    const findings = valueOf(scan({ ...BANNED_LOCATIONS, root, today: TODAY }));
     expect(findings.map((finding) => finding.line)).toStrictEqual([3]);
   });
 
@@ -285,12 +295,21 @@ describe('banned-words', () => {
   });
 
   it('[BW-19] a broken allow-list is a failure value named AllowListError (exceptional)', () => {
-    const notJson = scan({ root: workspace({ [ALLOW_LIST_FILE]: '{ nope' }), today: TODAY });
+    const notJson = scan({
+      ...BANNED_LOCATIONS,
+      root: workspace({ [ALLOW_LIST_FILE]: '{ nope' }),
+      today: TODAY,
+    });
     expect(notJson.kind).toBe('failure');
     expect(messageOf(notJson)).toBe('invalid banned-words allow-list: not valid JSON');
-    const notArray = scan({ root: workspace({ [ALLOW_LIST_FILE]: '{}' }), today: TODAY });
+    const notArray = scan({
+      ...BANNED_LOCATIONS,
+      root: workspace({ [ALLOW_LIST_FILE]: '{}' }),
+      today: TODAY,
+    });
     expect(messageOf(notArray)).toBe('invalid banned-words allow-list: expected an array');
     const incomplete = scan({
+      ...BANNED_LOCATIONS,
       root: workspace({
         [ALLOW_LIST_FILE]: JSON.stringify([{ file: 'a.md', text: 'adapter', reason: 'x' }]),
       }),
@@ -332,7 +351,10 @@ describe('banned-words', () => {
 
   it('[BW-23] the packaged entry exits 1 with an empty stdout on a read failure (exceptional)', () => {
     const root = workspace({ 'packages/demo/README.md/keep.txt': 'x\n' });
-    const result = spawnSync(process.execPath, [PACKAGE_MAIN], { cwd: root, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [PACKAGE_MAIN, ...BANNED_ARGS], {
+      cwd: root,
+      encoding: 'utf8',
+    });
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('EISDIR');

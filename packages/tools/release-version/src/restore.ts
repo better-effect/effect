@@ -9,7 +9,8 @@ import {
   writeFile,
 } from '@better-effect/tools-io';
 import path from 'node:path';
-import { CHANGELOG, CHANGESET_DIR, LITERAL_SITES, MANIFEST } from './constants.ts';
+import { CHANGELOG, CHANGESET_DIR, MANIFEST } from './constants.ts';
+import type { ReleaseTree } from './constants.ts';
 import { ReleaseVersionError } from './errors.ts';
 import type { Step } from './errors.ts';
 import { packageFolders } from './manifests.ts';
@@ -44,10 +45,11 @@ function listTree(root: string, folder: string): Step<Tree> {
   return ok({ directories, files });
 }
 
-export function takeSnapshot(root: string): Step<Snapshot> {
+export function takeSnapshot(tree: ReleaseTree): Step<Snapshot> {
+  const { root } = tree;
   const changesets = listTree(root, CHANGESET_DIR);
   if (changesets.kind !== 'ok') return changesets;
-  const folders = packageFolders(root);
+  const folders = packageFolders(tree);
   if (folders.kind !== 'ok') return folders;
   const packageFiles = folders.value.flatMap((folder) => [
     `${folder}/${MANIFEST}`,
@@ -56,7 +58,7 @@ export function takeSnapshot(root: string): Step<Snapshot> {
   const paths = [
     ...changesets.value.files,
     ...packageFiles,
-    ...LITERAL_SITES.map((site) => site.file),
+    ...tree.sites.map((site) => site.file),
   ];
   const files = new Map<string, Buffer | undefined>();
   for (const file of paths) {
@@ -112,12 +114,12 @@ export function restore(root: string, snapshot: Snapshot): readonly Error[] {
   return failures;
 }
 
-export function restoringOnFailure<A>(root: string, write: () => Step<A>): Step<A> {
-  const snapshot = takeSnapshot(root);
+export function restoringOnFailure<A>(tree: ReleaseTree, write: () => Step<A>): Step<A> {
+  const snapshot = takeSnapshot(tree);
   if (snapshot.kind !== 'ok') return snapshot;
   const done = write();
   if (done.kind === 'ok') return done;
-  const failures = restore(root, snapshot.value);
+  const failures = restore(tree.root, snapshot.value);
   if (failures.length === 0) return done;
   const thrown = causeOf(done);
   const failed = failures.map((failure) => failure.message).join('; ');

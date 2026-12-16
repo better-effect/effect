@@ -207,22 +207,39 @@
     },
     {
       "files": [
+        "packages/ai-sdlc/tools/pick/src/**/*.ts",
+        "packages/ai-sdlc/tools/process-docs/src/**/*.ts",
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
         "packages/core/src/**/*.ts",
         "packages/kernel/src/**/*.ts",
+        "packages/kit/src/**/*.ts",
         "packages/lint/src/**/*.ts",
         "packages/schedule/src/**/*.ts",
         "packages/schema/src/**/*.ts",
         "packages/sync/src/**/*.ts",
         "packages/test/src/**/*.ts",
+        "packages/tools/banned-words/src/**/*.ts",
+        "packages/tools/behaviour-coverage/src/**/*.ts",
+        "packages/tools/check-boundaries/src/**/*.ts",
+        "packages/tools/clean-room/src/**/*.ts",
+        "packages/tools/dependencies-migration/src/**/*.ts",
+        "packages/tools/global-changes/src/**/*.ts",
+        "packages/tools/io/src/**/*.ts",
+        "packages/tools/lint-parity/src/**/*.ts",
+        "packages/tools/otel-report/src/**/*.ts",
+        "packages/tools/package-check/src/**/*.ts",
+        "packages/tools/plan-base-check/src/**/*.ts",
+        "packages/tools/release-version/src/**/*.ts",
+        "packages/tools/worker-report/src/**/*.ts",
         "packages/wire/src/**/*.ts"
       ],
       "rules": {
         "@better-effect/no-repo-paths": [
           "error",
           {
-            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools"]
+            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools"],
+            "files": ["AGENTS.md", "CLAUDE.md", "nx.json", "pnpm-workspace.yaml"]
           }
         ]
       }

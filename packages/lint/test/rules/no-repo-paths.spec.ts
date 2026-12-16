@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
-import { noRepoPathsRule, regexFolderOf, repoFolderOf } from '../../src/rules/no-repo-paths.ts';
+import {
+  noRepoPathsRule,
+  regexFileOf,
+  regexFolderOf,
+  repoFileOf,
+  repoFolderOf,
+} from '../../src/rules/no-repo-paths.ts';
 import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -9,7 +15,13 @@ const NAME = 'no-repo-paths';
 const MESSAGE_ID = 'repoPath';
 const FILE = 'packages/cli/src/companions.ts';
 const FOLDERS: readonly string[] = ['handbook', 'docs', 'packages', 'tools'];
-const OPTIONS: unknown[] = [{ folders: [...FOLDERS] }];
+const ROOT_FILES: readonly string[] = ['GUIDE.md', 'nx.json'];
+const OPTIONS: unknown[] = [{ folders: [...FOLDERS], files: [...ROOT_FILES] }];
+const TRACE_PATTERN = String.raw`/(?<!packages\/)handbook\/[\w./-]+\.md|\bGUIDE\.md/gu`;
+const TRACE_PATTERN_TEXT = String.raw`(?<!packages/)handbook/[\w./-]+\.md|\bGUIDE\.md`;
+const STRING_PATTERN = String.raw`'(?:(?<!packages/)handbook/[\\w./-]+\\.md)'`;
+const STRING_PATTERN_TEXT = String.raw`(?:(?<!packages/)handbook/[\w./-]+\.md)`;
+const FILE_MESSAGE_ID = 'repoFile';
 const AIRLOCK_SOURCE_LEAK = String.raw`/(?:^|\/)packages\/(?:core|kernel)\/src\/(?:airlock|index)(?:\.[cm]?[jt]s)?$/u`;
 const AIRLOCK_SOURCE_PATH = String.raw`(?:^|/)packages/(?:core|kernel)/src/(?:airlock|index)(?:\.[cm]?[jt]s)?$`;
 const WIRE_DECLARED_LEAK = String.raw`/(?:@better-effect\/wire\/|packages\/wire\/)/`;
@@ -40,7 +52,36 @@ const reported = (
   output: null,
 });
 
+const reportedFile = (
+  name: string,
+  code: string,
+  found: readonly (readonly [string, string, string])[],
+): InvalidCase => ({
+  name: `[NRP-06] ${name}`,
+  code,
+  filename: FILE,
+  options: OPTIONS,
+  errors: found.map(([needle, path, file]) => {
+    const before = code.slice(0, code.indexOf(needle));
+    const line = before.split('\n').length;
+    const column = before.length - before.lastIndexOf('\n');
+    return reportAt(FILE_MESSAGE_ID, line, column, { path, file });
+  }),
+  output: null,
+});
+
 const valid: readonly ValidCase[] = [
+  accepted(
+    'a root file name inside a folder of the package is no root location',
+    "export const a = 'notes/GUIDE.md';",
+  ),
+  accepted(
+    'a root file name inside a longer name is no root location',
+    "export const a = ['MY-GUIDE.md', 'nx.json5', 'x.nx.json.bak'];",
+  ),
+  accepted('without the files option the rule knows no root file', "export const a = 'GUIDE.md';", [
+    { folders: [...FOLDERS] },
+  ]),
   accepted('a path inside the package is no repository path', "export const a = 'src/airlocks';"),
   accepted('a glob that starts with a wildcard names no folder', "export const a = '**/test/**';"),
   accepted('a word that is a folder name has no separator', "export const a = 'docs';"),
@@ -91,6 +132,27 @@ const valid: readonly ValidCase[] = [
 ];
 
 const invalid: readonly InvalidCase[] = [
+  reportedFile('a string that is a listed root file', "export const a = 'GUIDE.md';", [
+    ["'GUIDE", 'GUIDE.md', 'GUIDE.md'],
+  ]),
+  reportedFile('a ./ prefix before a root file is skipped', "export const a = './nx.json';", [
+    ["'./nx", './nx.json', 'nx.json'],
+  ]),
+  reportedFile(
+    'a template literal whose part after an expression is a root file',
+    'declare const root: string;\nexport const a = `${root}/GUIDE.md`;',
+    [['`${root}', 'GUIDE.md', 'GUIDE.md']],
+  ),
+  reportedFile(
+    '[regression] the process-path pattern of process-docs trace.ts on a15be8d: a root file in a regular expression',
+    `const processPath = (): RegExp => ${TRACE_PATTERN};`,
+    [['/(?<!', TRACE_PATTERN_TEXT, 'GUIDE.md']],
+  ),
+  reported(
+    '[regression] a regular expression written as a string names the folder after a group',
+    `export const a = ${STRING_PATTERN};`,
+    [["'(?:", STRING_PATTERN_TEXT, 'packages']],
+  ),
   reported(
     'a string whose first segment is a top-level folder',
     "export const a = 'packages/kernel/test/support/classifying-airlock.ts';",
@@ -214,9 +276,22 @@ describe(`${NAME} beyond the case table`, () => {
     expect(regexFolderOf('', FOLDERS)).toBeUndefined();
   });
 
+  it('[NRP-07] repoFileOf names a listed file only when it is the whole path, and regexFileOf finds it in a pattern', () => {
+    expect(repoFileOf('GUIDE.md', ROOT_FILES)).toBe('GUIDE.md');
+    expect(repoFileOf('./../nx.json', ROOT_FILES)).toBe('nx.json');
+    expect(repoFileOf('x/GUIDE.md', ROOT_FILES)).toBeUndefined();
+    expect(repoFileOf('README.md', ROOT_FILES)).toBeUndefined();
+    expect(regexFileOf(String.raw`^(?:a|\bGUIDE\.md)$`, ROOT_FILES)).toBe('GUIDE.md');
+    expect(regexFileOf(String.raw`x/GUIDE\.md`, ROOT_FILES)).toBeUndefined();
+    expect(regexFileOf(String.raw`MY-GUIDE\.md`, ROOT_FILES)).toBeUndefined();
+  });
+
   it('[NRP-04] the options schema takes a list of folder names and nothing else', () => {
     expect(optionsError(NAME, noRepoPathsRule, [])).toBeUndefined();
     expect(optionsError(NAME, noRepoPathsRule, OPTIONS)).toBeUndefined();
+    expect(optionsError(NAME, noRepoPathsRule, [{ folders: [], files: [''] }])).toMatch(
+      /should NOT be shorter than 1 characters/,
+    );
     expect(optionsError(NAME, noRepoPathsRule, [{ folders: [''] }])).toMatch(
       /should NOT be shorter than 1 characters/,
     );

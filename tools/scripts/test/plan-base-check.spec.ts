@@ -8,7 +8,6 @@ import {
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
-  GUIDE,
   LINE_PREFIX,
   MAIN_REF,
   parseOptions,
@@ -20,6 +19,10 @@ import {
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
 import { GhRateLimitError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
 import { valueOf } from './support/api-map-results.ts';
+import { flagValue, nxRunArgs } from './support/nx-run-args.ts';
+
+const GUIDE = flagValue(nxRunArgs('packages/tools/plan-base-check'), '--guide');
+const GUIDE_ARGS: readonly string[] = ['--guide', GUIDE];
 
 const roots: string[] = [];
 
@@ -93,7 +96,7 @@ function failingSource(message = 'cannot read the plan', cause?: unknown): PlanS
 }
 
 async function runCheck(args: readonly string[], source: PlanSource): Promise<Outcome> {
-  return valueOf(await runOp(planBaseCheck(args, source)));
+  return valueOf(await runOp(planBaseCheck([...GUIDE_ARGS, ...args], source)));
 }
 
 function plan(base: string | undefined, body: readonly string[]): string {
@@ -292,6 +295,8 @@ describe('plan-base-check', () => {
       lines: [USAGE],
     });
     expect(parseOptions(['--issue'])).toBeUndefined();
+    expect(parseOptions(['--file', 'plan.md'])).toBeUndefined();
+    expect(parseOptions([...GUIDE_ARGS, '--file', 'plan.md'])).toMatchObject({ guide: GUIDE });
   });
 
   it('[PB-12] exits 1 with one message that names the cause, for a failing source, a folder that is not a repository, or no origin/main', async () => {

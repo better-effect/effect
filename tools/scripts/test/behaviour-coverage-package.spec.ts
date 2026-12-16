@@ -60,7 +60,9 @@ describe('behaviour-coverage package', () => {
         run: {
           cache: false,
           dependsOn: ['^build'],
-          options: { command: `node ${ENTRY} --base origin/main` },
+          options: {
+            command: `node ${ENTRY} --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --allow docs/specs/out-of-scope.json --enforced tools/scripts/coverage-enforced.json --packages-root packages --base origin/main`,
+          },
         },
       },
     });

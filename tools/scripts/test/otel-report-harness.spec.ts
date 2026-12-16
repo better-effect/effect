@@ -22,6 +22,7 @@ import type {
 } from '../../../packages/tools/otel-report/src/index.ts';
 import { sessionDirectory } from '../../../packages/tools/worker-report/src/airlocks/session-files.ts';
 
+const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const WINDOW = 240 * MINUTE;
@@ -109,6 +110,7 @@ describe('otel-report harness readers', () => {
 
   function options(): Options {
     return {
+      layout: LAYOUT,
       directory: path.join(directory, 'otel'),
       window: WINDOW,
       limits: DEFAULT_LIMITS,

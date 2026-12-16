@@ -1,20 +1,24 @@
-import path from 'node:path';
 import { causeOf } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { argv } from 'node:process';
+import { argv, cwd } from 'node:process';
 import { realPath } from '@better-effect/tools-io';
 import { BOOTSTRAP_FLAG, EXIT_FAILURE, EXIT_PASS, EXIT_USAGE, USAGE } from './constants.ts';
 import { bootstrapAlpha, releaseVersion } from './release.ts';
-
-const ROOT_FROM_SOURCE = '../../../..';
+import { TREE_USAGE, treeArgs, treeOf } from './tree-args.ts';
 
 function runCommand(root: string, args: readonly string[]): number {
-  const [flag, ...rest] = args;
+  const parsed = treeArgs(args);
+  if (parsed === undefined) {
+    console.error(TREE_USAGE);
+    return EXIT_USAGE;
+  }
+  const [flag, ...rest] = parsed.rest;
   if (rest.length > 0 || (flag !== undefined && flag !== BOOTSTRAP_FLAG)) {
     console.error(USAGE);
     return EXIT_USAGE;
   }
-  const outcome = flag === undefined ? releaseVersion(root) : bootstrapAlpha(root);
+  const tree = treeOf(root, parsed);
+  const outcome = flag === undefined ? releaseVersion(tree) : bootstrapAlpha(tree);
   if (outcome.kind !== 'ok') {
     console.error(errorMessage(causeOf(outcome)));
     return EXIT_FAILURE;
@@ -30,5 +34,5 @@ function isThisFile(entry: string | undefined): boolean {
 }
 
 if (isThisFile(argv[1])) {
-  process.exitCode = runCommand(path.resolve(import.meta.dirname, ROOT_FROM_SOURCE), argv.slice(2));
+  process.exitCode = runCommand(cwd(), argv.slice(2));
 }

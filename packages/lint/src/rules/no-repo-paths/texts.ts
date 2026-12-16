@@ -10,6 +10,8 @@ const HOSTED_FILE = Object.freeze(
   /https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(?:blob|tree|raw)\/[^/\s]+\/([^/\s#?]+)\/[^\s]/u,
 );
 
+const NAME_CHARACTER = Object.freeze(/[\w.@-]/u);
+
 const PATH_HOLDERS: ReadonlySet<string> = new Set(['path', 'posix', 'win32']);
 
 const PATH_BUILDERS: ReadonlySet<string> = new Set(['join', 'resolve']);
@@ -43,6 +45,42 @@ export function repoFolderOf(text: string, folders: readonly string[]): string |
   return folder !== undefined && folders.includes(folder) ? folder : undefined;
 }
 
+export function repoFileOf(text: string, files: readonly string[]): string | undefined {
+  const segments = text.split(SEPARATOR);
+  const first = segments.findIndex((segment) => !RELATIVE_STEPS.has(segment));
+  if (first < 0 || first !== segments.length - 1) return undefined;
+  const name = segments[first];
+  return name !== undefined && files.includes(name) ? name : undefined;
+}
+
+const WORD_EDGE: readonly [string, string] = Object.freeze(['\\b', ''] as const);
+const ESCAPED_DOT: readonly [string, string] = Object.freeze(['\\.', '.'] as const);
+const REGEX_ESCAPES: readonly (readonly [string, string])[] = Object.freeze([
+  WORD_EDGE,
+  ESCAPED_DOT,
+]);
+
+function plainRegex(text: string): string {
+  let plain = text;
+  for (const [escaped, bare] of REGEX_ESCAPES) plain = plain.split(escaped).join(bare);
+  return plain;
+}
+
+function fileAt(text: string, file: string): boolean {
+  for (let at = text.indexOf(file); at >= 0; at = text.indexOf(file, at + 1)) {
+    const before = at === 0 ? undefined : text[at - 1];
+    const after = text[at + file.length];
+    const starts = before === undefined || (before !== SEPARATOR && !NAME_CHARACTER.test(before));
+    if (starts && (after === undefined || !NAME_CHARACTER.test(after))) return true;
+  }
+  return false;
+}
+
+export function regexFileOf(text: string, files: readonly string[]): string | undefined {
+  const plain = plainRegex(text);
+  return files.find((file) => fileAt(plain, file));
+}
+
 export function isModuleSource(node: Node): boolean {
   const parent = parentOf(asRecord(node));
   return isRecord(parent) && MODULE_HOLDERS.has(String(parent['type']));
@@ -64,15 +102,22 @@ export function templateTexts(node: Node): readonly string[] {
   });
 }
 
-export function regexText(node: Node): string | undefined {
-  const regex: unknown = asRecord(node)['regex'];
-  const pattern = isRecord(regex) ? regex['pattern'] : undefined;
-  if (typeof pattern !== 'string') return undefined;
+const REGEX_MARKS: readonly string[] = Object.freeze(['\\', '(?']);
+
+function patternText(pattern: string): string {
   const anchored = pattern.startsWith('^') ? pattern.slice(1) : pattern;
   return anchored.split('\\/').join(SEPARATOR);
 }
 
-const NAME_CHARACTER = Object.freeze(/[\w.@-]/u);
+export function regexText(node: Node): string | undefined {
+  const regex: unknown = asRecord(node)['regex'];
+  const pattern = isRecord(regex) ? regex['pattern'] : undefined;
+  return typeof pattern === 'string' ? patternText(pattern) : undefined;
+}
+
+export function regexSourceOf(text: string): string | undefined {
+  return REGEX_MARKS.some((mark) => text.includes(mark)) ? patternText(text) : undefined;
+}
 
 function segmentStartsAt(text: string, at: number): boolean {
   const before = at === 0 ? undefined : text[at - 1];

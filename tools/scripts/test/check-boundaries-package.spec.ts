@@ -101,7 +101,9 @@ describe('check-boundaries tool package', () => {
     expect(field(project, 'name')).toBe('tools-check-boundaries');
     expect(field(project, 'tags')).toEqual(['scope:tooling']);
     expect(field(target, 'dependsOn')).toEqual(['^build']);
-    expect(field(field(target, 'options'), 'command')).toBe(`node ${ENTRY}`);
+    expect(field(field(target, 'options'), 'command')).toBe(
+      `node ${ENTRY} --rules tools/scripts/boundaries.json`,
+    );
   });
 
   it('[BDP-03] the boundaries target of tools runs the packaged tool', () => {

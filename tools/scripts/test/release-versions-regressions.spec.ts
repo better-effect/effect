@@ -43,6 +43,8 @@ import {
   stepValue,
   raise,
   removeTempDirs,
+  treeAt,
+  TREE_ARGS,
 } from './support/release-versions-tree.ts';
 
 const TOOL = 'packages/tools/release-version';
@@ -126,7 +128,7 @@ describe('release-versions: the restore', () => {
     const before = snapshot(root);
     const failure = new Error('runner exploded');
     const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
+      releaseVersion(treeAt(root), () => {
         consume(root, NEXT);
         raise(failure);
       }),
@@ -140,7 +142,7 @@ describe('release-versions: the restore', () => {
     const root = makeTree(releaseTree(OLD));
     const failure = new Error('runner exploded');
     const caught = caughtFrom(() =>
-      releaseVersion(root, () => {
+      releaseVersion(treeAt(root), () => {
         rmSync(path.join(root, RUN));
         write(root, `${RUN}/occupied.txt`, 'a folder now\n');
         write(root, PRESETS, 'export const overwritten = 1;\n');
@@ -163,7 +165,7 @@ describe('release-versions: the nested tool packages', () => {
     const before = snapshot(root);
     const failure = new Error('runner exploded');
     const caught = caughtFrom(() =>
-      releaseVersion(root, (cwd) => {
+      releaseVersion(treeAt(root), (cwd) => {
         consume(cwd, NEXT);
         write(cwd, NESTED_MANIFEST, nestedManifest(NEXT));
         write(cwd, NESTED_CHANGELOG, `# ${NESTED_NAME}\n\n## ${NEXT}\n`);
@@ -208,7 +210,7 @@ describe('release-versions: how the script starts', () => {
     const root = scriptCopy();
     symlinkSync(path.join(root, path.dirname(SCRIPT)), path.join(root, 'linked'), 'dir');
     for (const script of [SCRIPT, path.join('linked', path.basename(SCRIPT))]) {
-      const result = runNode(root, [path.join(root, script), '--nope']);
+      const result = runNode(root, [path.join(root, script), ...TREE_ARGS, '--nope']);
       expect({ script, status: result.status }).toStrictEqual({ script, status: 2 });
       expect(result.stderr).toContain(USAGE);
     }

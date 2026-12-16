@@ -949,8 +949,10 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 Severity: error. Autofix: none. Presets: none.
 
-- `{{path}}` names `{{folder}}`, a top-level folder of the repository, as a path segment, so the published package depends on the layout of the repository
+- `{{path}}` names `{{folder}}`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository
   - Fix: move `{{path}}` to the repository config and pass it in as an option
+- `{{path}}` names `{{file}}`, a file at the root of the repository, so the package depends on the layout of the repository
+  - Fix: pass the location of `{{file}}` in as an argument from the repository config
 
 ## no-result-in-factory
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
+import { BANNED_WORDS, main } from '../../../packages/tools/banned-words/src/index.ts';
 import {
   ALLOW_LIST_FILE,
-  BANNED_WORDS,
-  main,
-} from '../../../packages/tools/banned-words/src/index.ts';
-import { useBannedWorkspaces } from './support/banned-words-workspace.ts';
+  BANNED_ARGS,
+  useBannedWorkspaces,
+} from './support/banned-words-workspace.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
@@ -19,7 +19,7 @@ const workspace = useBannedWorkspaces();
 
 function run(root: string, args: readonly string[] = []): Output {
   capture.lines.splice(0);
-  const code = main(args, root, TODAY);
+  const code = main([...BANNED_ARGS, ...args], root, TODAY);
   return { code, text: capture.lines.join('\n') };
 }
 

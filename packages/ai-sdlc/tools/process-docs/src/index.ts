@@ -1,23 +1,26 @@
 export { readProcessDocs } from './files.ts';
+export { LAYOUT_USAGE, layoutArgs } from './layout-args.ts';
+export type { LayoutArgs } from './layout-args.ts';
 export {
-  AGENTS,
   checkProcessDocs,
   CONTRACT_FIELDS,
   contractProblems,
   cyclesOf,
+  escaped,
+  extensionKnowledge,
   extensionPoints,
   extensionSteps,
   linksIn,
   liveFiles,
   OUTPUT_KINDS,
+  placesOf,
   responsibilityProblems,
-  ROUTES,
   section,
   switchProblems,
   taskProblems,
-  TASKS,
 } from './model.ts';
-export type { Check, ProcessDocs } from './model.ts';
+export type { Check, ProcessDocs, ProcessLayout, ProcessPlaces } from './model.ts';
+export { processPathsIn } from './paths.ts';
 export {
   EXIT_PASS,
   EXIT_PROBLEMS,

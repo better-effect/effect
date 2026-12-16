@@ -7,7 +7,7 @@ import {
   CHANGED_SOURCES,
   KERNEL,
   NAME_CLASS_EXEMPT,
-  PUBLISHED_SRC,
+  PACKAGE_SRC,
   RENAME_DEBT,
   SRC,
   SYNC_RULE_READS,
@@ -42,7 +42,9 @@ const TYPE_IMPORT_OPTIONS = Object.freeze({
   fixStyle: 'separate-type-imports',
 });
 const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGED_ON]);
-const REPO_PATHS_OPTIONS = Object.freeze([Object.freeze({ folders: ref('top-level-folders') })]);
+const REPO_PATHS_OPTIONS = Object.freeze([
+  Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
+]);
 
 export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>> = Object.freeze({
   'explicit-return-type': [rootOff(TS, 'DL-379'), on(SRC)],
@@ -141,8 +143,8 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     rootOffForRepo('37 findings in 9 files on main; turns on in #3130'),
   ],
   'no-repo-paths': [
-    { gate: 'root', level: 'error', files: PUBLISHED_SRC, options: REPO_PATHS_OPTIONS },
-    { gate: 'changed', level: 'error', files: PUBLISHED_SRC, options: REPO_PATHS_OPTIONS },
+    { gate: 'root', level: 'error', files: PACKAGE_SRC, options: REPO_PATHS_OPTIONS },
+    { gate: 'changed', level: 'error', files: PACKAGE_SRC, options: REPO_PATHS_OPTIONS },
   ],
 });
 

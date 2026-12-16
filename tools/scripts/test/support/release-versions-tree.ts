@@ -14,6 +14,9 @@ import path from 'node:path';
 import { causeOf, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { expect } from '@rstest/core';
+import { treeArgs, treeOf } from '../../../../packages/tools/release-version/src/index.ts';
+import type { ReleaseTree } from '../../../../packages/tools/release-version/src/index.ts';
+import { nxRunArgs } from './nx-run-args.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
@@ -287,4 +290,13 @@ export function removeTempDirs(): void {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export const TREE_ARGS: readonly string[] = nxRunArgs('packages/tools/release-version');
+
+export function treeAt(root: string): ReleaseTree {
+  const parsed = treeArgs(TREE_ARGS);
+  return parsed === undefined
+    ? unreachable('the run target of release-version names no packages or sites')
+    : treeOf(root, parsed);
 }

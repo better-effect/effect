@@ -1,47 +1,81 @@
 import path from 'node:path';
-export const AGENTS = 'AGENTS.md';
-export const PROCESS_FOLDER = 'ai-sdlc';
-export const TASKS = `${PROCESS_FOLDER}/tasks`;
-export const ROUTES = `${PROCESS_FOLDER}/routes`;
-export const RESPONSIBILITIES = `${PROCESS_FOLDER}/responsibilities`;
-export const KNOWLEDGE = `${PROCESS_FOLDER}/common-knowledge`;
-export const SCHEMAS = `${KNOWLEDGE}/schemas`;
-export const SETUP = `${PROCESS_FOLDER}/setup`;
-export const INBOX = `${PROCESS_FOLDER}/inbox`;
-export const REPOSITORY = `${PROCESS_FOLDER}/repository`;
-export const REPOSITORY_KNOWLEDGE = `${REPOSITORY}/knowledge`;
-export const REPOSITORY_CONFIG = `${REPOSITORY}/config`;
-export const REPOSITORY_SETUP = `${REPOSITORY}/setup`;
-export const REPOSITORY_STEPS = `${REPOSITORY}/steps`;
-export const REPOSITORY_RESPONSIBILITIES = `${REPOSITORY}/responsibilities`;
-export const REPOSITORY_NAME = `${REPOSITORY_CONFIG}/repository.md`;
-export const EXTENSION_KNOWLEDGE: readonly string[] = Object.freeze(
-  [
-    'checks',
-    'code',
-    'migration',
-    'naming',
-    'planning',
-    'questions',
-    'review',
-    'scope',
-    'sources',
-    'stubs',
-    'tracker',
-  ].map((topic) => `${REPOSITORY_KNOWLEDGE}/${topic}.md`),
-);
-export const extensionSteps = (): ReadonlyMap<string, string | undefined> =>
-  new Map([
-    [`${REPOSITORY_STEPS}/plan.md`, `${RESPONSIBILITIES}/plan/check-the-size.md`],
-    [`${REPOSITORY_STEPS}/red.md`, `${RESPONSIBILITIES}/red/add-the-stubs.md`],
-    [`${REPOSITORY_STEPS}/red-review.md`, `${ROUTES}/in-red-review-by-kind-of-work.md`],
-    [`${REPOSITORY_STEPS}/green.md`, undefined],
-    [`${REPOSITORY_STEPS}/code-review.md`, `${RESPONSIBILITIES}/code-review/review-security.md`],
+
+export interface ProcessLayout {
+  readonly folder: string;
+  readonly entry: string;
+}
+
+export interface ProcessPlaces extends ProcessLayout {
+  readonly tasks: string;
+  readonly routes: string;
+  readonly responsibilities: string;
+  readonly knowledge: string;
+  readonly schemas: string;
+  readonly setup: string;
+  readonly inbox: string;
+  readonly repository: string;
+  readonly repositoryKnowledge: string;
+  readonly repositoryConfig: string;
+  readonly repositorySetup: string;
+  readonly repositorySteps: string;
+  readonly repositoryResponsibilities: string;
+  readonly repositoryName: string;
+}
+
+export function placesOf(layout: ProcessLayout): ProcessPlaces {
+  const { folder, entry } = layout;
+  const knowledge = `${folder}/common-knowledge`;
+  const repository = `${folder}/repository`;
+  const repositoryConfig = `${repository}/config`;
+  return Object.freeze({
+    folder,
+    entry,
+    tasks: `${folder}/tasks`,
+    routes: `${folder}/routes`,
+    responsibilities: `${folder}/responsibilities`,
+    knowledge,
+    schemas: `${knowledge}/schemas`,
+    setup: `${folder}/setup`,
+    inbox: `${folder}/inbox`,
+    repository,
+    repositoryKnowledge: `${repository}/knowledge`,
+    repositoryConfig,
+    repositorySetup: `${repository}/setup`,
+    repositorySteps: `${repository}/steps`,
+    repositoryResponsibilities: `${repository}/responsibilities`,
+    repositoryName: `${repositoryConfig}/repository.md`,
+  });
+}
+
+const EXTENSION_TOPICS: readonly string[] = Object.freeze([
+  'checks',
+  'code',
+  'migration',
+  'naming',
+  'planning',
+  'questions',
+  'review',
+  'scope',
+  'sources',
+  'stubs',
+  'tracker',
+]);
+export const extensionKnowledge = (places: ProcessPlaces): readonly string[] =>
+  EXTENSION_TOPICS.map((topic) => `${places.repositoryKnowledge}/${topic}.md`);
+export const extensionSteps = (places: ProcessPlaces): ReadonlyMap<string, string | undefined> => {
+  const { repositorySteps: steps, responsibilities, routes } = places;
+  return new Map([
+    [`${steps}/plan.md`, `${responsibilities}/plan/check-the-size.md`],
+    [`${steps}/red.md`, `${responsibilities}/red/add-the-stubs.md`],
+    [`${steps}/red-review.md`, `${routes}/in-red-review-by-kind-of-work.md`],
+    [`${steps}/green.md`, undefined],
+    [`${steps}/code-review.md`, `${responsibilities}/code-review/review-security.md`],
   ]);
-export const extensionPoints = (): readonly string[] => [
-  ...EXTENSION_KNOWLEDGE,
-  ...extensionSteps().keys(),
-  REPOSITORY_NAME,
+};
+export const extensionPoints = (places: ProcessPlaces): readonly string[] => [
+  ...extensionKnowledge(places),
+  ...extensionSteps(places).keys(),
+  places.repositoryName,
 ];
 export const README = 'README.md';
 export const MAX_LINES = 400;
@@ -93,7 +127,11 @@ const FIRST_WORDS: ReadonlyMap<string, readonly string[]> = new Map([
   ['judgment', ['model', 'person', 'none']],
 ]);
 
-const linkPattern = (): RegExp => /`(ai-sdlc\/[^`\s]*\.md)`/gu;
+const regexSpecial = (): RegExp => /[.*+?^${}()|[\]\\]/gu;
+export const escaped = (text: string): string =>
+  text.replaceAll(regexSpecial(), (char) => `\\${char}`);
+const linkPattern = (folder: string): RegExp =>
+  new RegExp(`\x60(${escaped(folder)}/[^\x60\\s]*\\.md)\x60`, 'gu');
 const SWITCH_LINE = Object.freeze(/^- (?:When|Otherwise)\b/u);
 const SWITCH_END = Object.freeze(/(?:`\.|go back to your task\.)$/u);
 const STEP_LINE = Object.freeze(/^\d+\. /u);
@@ -121,8 +159,8 @@ export interface Check {
   readonly problems: readonly string[];
 }
 
-export const linksIn = (text: string): readonly string[] =>
-  [...text.matchAll(linkPattern())].map(([, named = '']) => named);
+export const linksIn = (text: string, places: ProcessLayout): readonly string[] =>
+  [...text.matchAll(linkPattern(places.folder))].map(([, named = '']) => named);
 
 export function section(text: string, tag: string): string | undefined {
   const start = text.indexOf(`<${tag}>`);
@@ -143,30 +181,30 @@ const textOf = (docs: ProcessDocs, file: string): string => docs.get(file) ?? ''
 
 const isReadme = (file: string): boolean => file.endsWith(`/${README}`);
 
-export const responsibilityFiles = (docs: ProcessDocs): readonly string[] =>
-  [...under(docs, RESPONSIBILITIES), ...under(docs, REPOSITORY_RESPONSIBILITIES)].filter(
+export const responsibilityFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] =>
+  [...under(docs, p.responsibilities), ...under(docs, p.repositoryResponsibilities)].filter(
     (file) => !isReadme(file),
   );
 
-const taskFiles = (docs: ProcessDocs): readonly string[] => [
-  ...under(docs, TASKS),
-  ...under(docs, REPOSITORY_STEPS),
+const taskFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...under(docs, p.tasks),
+  ...under(docs, p.repositorySteps),
 ];
 
-export const flowFiles = (docs: ProcessDocs): readonly string[] => [
-  AGENTS,
-  ...taskFiles(docs),
-  ...under(docs, ROUTES),
-  ...responsibilityFiles(docs),
+export const flowFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  p.entry,
+  ...taskFiles(docs, p),
+  ...under(docs, p.routes),
+  ...responsibilityFiles(docs, p),
 ];
 
-export const liveFiles = (docs: ProcessDocs): readonly string[] => [
-  ...flowFiles(docs),
-  ...under(docs, KNOWLEDGE),
-  ...under(docs, SETUP),
-  ...under(docs, REPOSITORY_KNOWLEDGE),
-  ...under(docs, REPOSITORY_CONFIG),
-  ...under(docs, REPOSITORY_SETUP),
+export const liveFiles = (docs: ProcessDocs, p: ProcessPlaces): readonly string[] => [
+  ...flowFiles(docs, p),
+  ...under(docs, p.knowledge),
+  ...under(docs, p.setup),
+  ...under(docs, p.repositoryKnowledge),
+  ...under(docs, p.repositoryConfig),
+  ...under(docs, p.repositorySetup),
 ];
 
 export function switchProblems(file: string, text: string): readonly string[] {
@@ -284,14 +322,14 @@ export function responsibilityProblems(file: string, text: string): readonly str
   ];
 }
 
-function flowLinks(file: string, text: string): readonly string[] {
-  if (file === AGENTS || file.startsWith(`${ROUTES}/`)) {
-    return linksIn(section(text, 'switch') ?? '');
+function flowLinks(file: string, text: string, p: ProcessPlaces): readonly string[] {
+  if (file === p.entry || file.startsWith(`${p.routes}/`)) {
+    return linksIn(section(text, 'switch') ?? '', p);
   }
-  if (file.startsWith(`${TASKS}/`) || file.startsWith(`${REPOSITORY_STEPS}/`)) {
-    return linksIn(section(text, 'steps') ?? '');
+  if (file.startsWith(`${p.tasks}/`) || file.startsWith(`${p.repositorySteps}/`)) {
+    return linksIn(section(text, 'steps') ?? '', p);
   }
-  return linksIn(section(text, 'then') ?? '');
+  return linksIn(section(text, 'then') ?? '', p);
 }
 
 export function cyclesOf(edges: ReadonlyMap<string, readonly string[]>): readonly string[] {
@@ -324,39 +362,39 @@ function reachedFrom(
   return reached;
 }
 
-const allLinks = (docs: ProcessDocs): ReadonlyMap<string, readonly string[]> =>
+const allLinks = (docs: ProcessDocs, p: ProcessPlaces): ReadonlyMap<string, readonly string[]> =>
   new Map(
-    liveFiles(docs).map((file) => [
+    liveFiles(docs, p).map((file) => [
       file,
-      linksIn(textOf(docs, file)).filter((link) => link !== file),
+      linksIn(textOf(docs, file), p).filter((link) => link !== file),
     ]),
   );
 
-function brokenLinks(docs: ProcessDocs): readonly string[] {
+function brokenLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
-    .filter((file) => !file.startsWith(`${INBOX}/`))
+    .filter((file) => !file.startsWith(`${p.inbox}/`))
     .flatMap((file) =>
-      linksIn(textOf(docs, file))
+      linksIn(textOf(docs, file), p)
         .filter((named) => !docs.has(named))
         .map((named) => `${file} names ${named}`),
     );
 }
 
-function agentsProblems(docs: ProcessDocs): readonly string[] {
-  const text = textOf(docs, AGENTS);
+function agentsProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const text = textOf(docs, p.entry);
   return [
-    ...switchProblems(AGENTS, text),
+    ...switchProblems(p.entry, text),
     ...itemsOf(section(text, 'switch') ?? '')
-      .filter((line) => !line.includes(`\`${TASKS}/`))
-      .map((line) => `${AGENTS}: no task: ${line}`),
+      .filter((line) => !line.includes(`\`${p.tasks}/`))
+      .map((line) => `${p.entry}: no task: ${line}`),
   ];
 }
 
-function looseFiles(docs: ProcessDocs): readonly string[] {
+function looseFiles(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
-    .filter((file) => file.startsWith(`${PROCESS_FOLDER}/`))
-    .filter((file) => !file.slice(PROCESS_FOLDER.length + 1).includes('/'))
-    .filter((file) => file !== `${PROCESS_FOLDER}/${README}`)
+    .filter((file) => file.startsWith(`${p.folder}/`))
+    .filter((file) => !file.slice(p.folder.length + 1).includes('/'))
+    .filter((file) => file !== `${p.folder}/${README}`)
     .map((file) => `${file} is not in a folder`);
 }
 
@@ -367,77 +405,81 @@ const actionsOf = (docs: ProcessDocs, folder: string): readonly (readonly [strin
     ),
   );
 
-function definedActions(docs: ProcessDocs): ReadonlySet<string> {
+function definedActions(docs: ProcessDocs, p: ProcessPlaces): ReadonlySet<string> {
   return new Set(
-    [...actionsOf(docs, SETUP), ...actionsOf(docs, REPOSITORY_SETUP)].map(([action]) => action),
+    [...actionsOf(docs, p.setup), ...actionsOf(docs, p.repositorySetup)].map(([action]) => action),
   );
 }
 
-function actionsOnBothLevels(docs: ProcessDocs): readonly string[] {
-  const shared = new Map(actionsOf(docs, SETUP));
-  return actionsOf(docs, REPOSITORY_SETUP).flatMap(([action, file]) => {
+function actionsOnBothLevels(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const shared = new Map(actionsOf(docs, p.setup));
+  return actionsOf(docs, p.repositorySetup).flatMap(([action, file]) => {
     const first = shared.get(action);
     return first === undefined ? [] : [`${action} is in ${first} and in ${file}`];
   });
 }
 
-const FACT_FOLDERS: readonly string[] = Object.freeze([
-  KNOWLEDGE,
-  REPOSITORY_KNOWLEDGE,
-  REPOSITORY_CONFIG,
-]);
+const factFolders = (p: ProcessPlaces): readonly string[] => [
+  p.knowledge,
+  p.repositoryKnowledge,
+  p.repositoryConfig,
+];
 
-const holdsFact = (docs: ProcessDocs, where: string, key: string): boolean =>
-  FACT_FOLDERS.some((folder) => {
+const holdsFact = (docs: ProcessDocs, where: string, key: string, p: ProcessPlaces): boolean =>
+  factFolders(p).some((folder) => {
     const target = `${folder}/${where.replaceAll('.', '/')}.md`;
     return docs.has(target) && entryOf(key).test(textOf(docs, target));
   });
 
-function levelProblems(docs: ProcessDocs): readonly string[] {
-  return under(docs, SETUP).flatMap((file) =>
-    linksIn(textOf(docs, file))
-      .filter((link) => link.startsWith(`${REPOSITORY}/`))
-      .filter((link) => !link.startsWith(`${REPOSITORY_CONFIG}/`))
+function levelProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  return under(docs, p.setup).flatMap((file) =>
+    linksIn(textOf(docs, file), p)
+      .filter((link) => link.startsWith(`${p.repository}/`))
+      .filter((link) => !link.startsWith(`${p.repositoryConfig}/`))
       .map((link) => `${file} names ${link}`),
   );
 }
 
-const isCore = (file: string): boolean =>
-  file === AGENTS ||
-  [TASKS, ROUTES, RESPONSIBILITIES, KNOWLEDGE].some((folder) => file.startsWith(`${folder}/`));
+const isCore = (file: string, p: ProcessPlaces): boolean =>
+  file === p.entry ||
+  [p.tasks, p.routes, p.responsibilities, p.knowledge].some((folder) =>
+    file.startsWith(`${folder}/`),
+  );
 
-const lastStepOf = (text: string): string | undefined =>
-  linksIn(section(text, 'steps') ?? '').at(-1);
+const lastStepOf = (text: string, p: ProcessPlaces): string | undefined =>
+  linksIn(section(text, 'steps') ?? '', p).at(-1);
 
-function extensionProblems(docs: ProcessDocs): readonly string[] {
-  const points = extensionPoints();
-  const closed = [REPOSITORY_KNOWLEDGE, REPOSITORY_RESPONSIBILITIES, REPOSITORY_STEPS];
+function extensionProblems(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const points = extensionPoints(p);
+  const closed = [p.repositoryKnowledge, p.repositoryResponsibilities, p.repositorySteps];
   return [
     ...points
       .filter((file) => !docs.has(file))
       .map((file) => `${file} is missing: every repository provides it`),
-    ...[...docs.keys()].filter(isCore).flatMap((file) =>
-      linksIn(textOf(docs, file))
-        .filter((link) => closed.some((folder) => link.startsWith(`${folder}/`)))
-        .filter((link) => !points.includes(link))
-        .map((link) => `${file} names ${link}, which is no extension point`),
-    ),
-    ...[...extensionSteps()].flatMap(([file, next]) =>
-      next === undefined || !docs.has(file) || lastStepOf(textOf(docs, file)) === next
+    ...[...docs.keys()]
+      .filter((file) => isCore(file, p))
+      .flatMap((file) =>
+        linksIn(textOf(docs, file), p)
+          .filter((link) => closed.some((folder) => link.startsWith(`${folder}/`)))
+          .filter((link) => !points.includes(link))
+          .map((link) => `${file} names ${link}, which is no extension point`),
+      ),
+    ...[...extensionSteps(p)].flatMap(([file, next]) =>
+      next === undefined || !docs.has(file) || lastStepOf(textOf(docs, file), p) === next
         ? []
         : [`${file} does not end with ${next}`],
     ),
   ];
 }
 
-const ownerOf = (docs: ProcessDocs): string | undefined =>
-  /^- `R`: `([\w.-]+)\//mu.exec(docs.get(REPOSITORY_NAME) ?? '')?.[1];
+const ownerOf = (docs: ProcessDocs, p: ProcessPlaces): string | undefined =>
+  /^- `R`: `([\w.-]+)\//mu.exec(docs.get(p.repositoryName) ?? '')?.[1];
 
-function productNames(docs: ProcessDocs): readonly string[] {
-  const owner = ownerOf(docs);
+function productNames(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const owner = ownerOf(docs, p);
   if (owner === undefined) return [];
   return [...docs.keys()]
-    .filter((file) => isCore(file) || file.startsWith(`${SETUP}/`))
+    .filter((file) => isCore(file, p) || file.startsWith(`${p.setup}/`))
     .flatMap((file) =>
       textOf(docs, file)
         .split('\n')
@@ -456,11 +498,13 @@ const coreValue = (): RegExp =>
 const valuesIn = (line: string, patterns: readonly RegExp[]): readonly string[] =>
   patterns.flatMap((pattern) => [...line.matchAll(pattern)].map(([value]) => value));
 
-function repositoryValues(docs: ProcessDocs): readonly string[] {
+function repositoryValues(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
   return [...docs.keys()]
-    .filter((file) => !file.startsWith(`${INBOX}/`))
+    .filter((file) => !file.startsWith(`${p.inbox}/`))
     .flatMap((file) => {
-      const patterns = file.startsWith(`${REPOSITORY}/`) ? [anyValue()] : [anyValue(), coreValue()];
+      const patterns = file.startsWith(`${p.repository}/`)
+        ? [anyValue()]
+        : [anyValue(), coreValue()];
       return textOf(docs, file)
         .split('\n')
         .flatMap((line, index) =>
@@ -472,40 +516,40 @@ function repositoryValues(docs: ProcessDocs): readonly string[] {
 const actionsIn = (text: string): readonly string[] =>
   [...text.matchAll(actionPattern())].map(([, action = '']) => action);
 
-function unknownActions(docs: ProcessDocs): readonly string[] {
-  const defined = definedActions(docs);
-  return liveFiles(docs).flatMap((file) =>
+function unknownActions(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  const defined = definedActions(docs, p);
+  return liveFiles(docs, p).flatMap((file) =>
     actionsIn(textOf(docs, file))
       .filter((action) => !defined.has(action))
       .map((action) => `${file} names ${action}`),
   );
 }
 
-function missingSetupLinks(docs: ProcessDocs): readonly string[] {
-  return [...under(docs, KNOWLEDGE), ...under(docs, REPOSITORY_KNOWLEDGE)].flatMap((file) => {
+function missingSetupLinks(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  return [...under(docs, p.knowledge), ...under(docs, p.repositoryKnowledge)].flatMap((file) => {
     const text = textOf(docs, file);
-    const listed = linksIn(section(text, 'setup') ?? '');
+    const listed = linksIn(section(text, 'setup') ?? '', p);
     const tools = new Set(actionsIn(text).map((action) => action.split(':')[0] ?? ''));
     return [...tools]
       .filter(
         (tool) =>
-          !listed.includes(`${SETUP}/${tool}.md`) &&
-          !listed.includes(`${REPOSITORY_SETUP}/${tool}.md`),
+          !listed.includes(`${p.setup}/${tool}.md`) &&
+          !listed.includes(`${p.repositorySetup}/${tool}.md`),
       )
       .map((tool) => `${file} does not list the setup file of ${tool}`);
   });
 }
 
-function unknownFacts(docs: ProcessDocs): readonly string[] {
-  return liveFiles(docs).flatMap((file) =>
+function unknownFacts(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  return liveFiles(docs, p).flatMap((file) =>
     [...textOf(docs, file).matchAll(factPattern())]
-      .filter(([, where = '', key = '']) => !holdsFact(docs, where, key))
+      .filter(([, where = '', key = '']) => !holdsFact(docs, where, key, p))
       .map(([, where = '', key = '']) => `${file} names ${where}:${key}`),
   );
 }
 
-function duplicateKeys(docs: ProcessDocs): readonly string[] {
-  return liveFiles(docs).flatMap((file) => {
+function duplicateKeys(docs: ProcessDocs, p: ProcessPlaces): readonly string[] {
+  return liveFiles(docs, p).flatMap((file) => {
     const keys = [...textOf(docs, file).matchAll(/^- `([a-z0-9-]+)`: /gmu)].map(
       ([, key = '']) => key,
     );
@@ -515,33 +559,39 @@ function duplicateKeys(docs: ProcessDocs): readonly string[] {
   });
 }
 
-export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
-  const links = allLinks(docs);
-  const reached = reachedFrom(AGENTS, links);
-  const points = extensionPoints();
-  const knowledge = under(docs, KNOWLEDGE).filter((file) => !file.startsWith(`${SCHEMAS}/`));
+export function checkProcessDocs(docs: ProcessDocs, p: ProcessPlaces): readonly Check[] {
+  const links = allLinks(docs, p);
+  const reached = reachedFrom(p.entry, links);
+  const points = extensionPoints(p);
+  const knowledge = under(docs, p.knowledge).filter((file) => !file.startsWith(`${p.schemas}/`));
   const check = (id: string, title: string, problems: readonly string[]): Check => ({
     id,
     title,
     problems,
   });
   return [
-    check('links', 'every link names a file that exists', brokenLinks(docs)),
-    check('agents', 'AGENTS.md is one switch, and every line names a task', agentsProblems(docs)),
+    check('links', 'every link names a file that exists', brokenLinks(docs, p)),
+    check(
+      'agents',
+      `${p.entry} is one switch, and every line names a task`,
+      agentsProblems(docs, p),
+    ),
     check(
       'routes',
       'every route is one switch that ends with the default',
-      under(docs, ROUTES).flatMap((file) => switchProblems(file, textOf(docs, file))),
+      under(docs, p.routes).flatMap((file) => switchProblems(file, textOf(docs, file))),
     ),
     check(
       'tasks',
       'every task is one numbered list inside the steps tags',
-      taskFiles(docs).flatMap((file) => taskProblems(file, textOf(docs, file))),
+      taskFiles(docs, p).flatMap((file) => taskProblems(file, textOf(docs, file))),
     ),
     check(
       'responsibilities',
       'every responsibility has the tags when, do and then, in order, and no heading',
-      responsibilityFiles(docs).flatMap((file) => responsibilityProblems(file, textOf(docs, file))),
+      responsibilityFiles(docs, p).flatMap((file) =>
+        responsibilityProblems(file, textOf(docs, file)),
+      ),
     ),
     check(
       'length',
@@ -550,25 +600,27 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .filter((file) => textOf(docs, file).split('\n').length > MAX_LINES + 1)
         .map((file) => `${file} has more than ${String(MAX_LINES)} lines`),
     ),
-    check('folders', 'ai-sdlc holds one README and folders', looseFiles(docs)),
+    check('folders', `${p.folder} holds one README and folders`, looseFiles(docs, p)),
     check(
       'flow-cycles',
       'no flow has a cycle',
-      cyclesOf(new Map(flowFiles(docs).map((file) => [file, flowLinks(file, textOf(docs, file))]))),
+      cyclesOf(
+        new Map(flowFiles(docs, p).map((file) => [file, flowLinks(file, textOf(docs, file), p)])),
+      ),
     ),
     check('link-cycles', 'no chain of links leads back to its start', cyclesOf(links)),
     check(
       'dead-files',
-      'links from AGENTS.md reach every live file',
-      liveFiles(docs)
+      `links from ${p.entry} reach every live file`,
+      liveFiles(docs, p)
         .filter((file) => !reached.has(file) && !points.includes(file))
         .map((file) => `${file} is dead`),
     ),
     check(
       'setup-words',
       'only a setup file names a product or a model',
-      liveFiles(docs)
-        .filter((file) => !file.startsWith(`${SETUP}/`) && !file.startsWith(`${REPOSITORY}/`))
+      liveFiles(docs, p)
+        .filter((file) => !file.startsWith(`${p.setup}/`) && !file.startsWith(`${p.repository}/`))
         .filter((file) => SETUP_WORD.test(textOf(docs, file)))
         .map((file) => `${file} names a product or a model`),
     ),
@@ -576,7 +628,7 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
       'decision-ids',
       'no process file outside the inbox holds a decision id',
       [...docs.keys()]
-        .filter((file) => !file.startsWith(`${INBOX}/`))
+        .filter((file) => !file.startsWith(`${p.inbox}/`))
         .filter((file) => DECISION_ID.test(textOf(docs, file)))
         .map((file) => `${file} holds a decision id`),
     ),
@@ -587,36 +639,36 @@ export function checkProcessDocs(docs: ProcessDocs): readonly Check[] {
         .filter((file) => COMMAND.test(textOf(docs, file)))
         .map((file) => `${file} holds a command`),
     ),
-    check('actions', 'every named action is defined in a setup file', unknownActions(docs)),
-    check('action-levels', 'an action is defined on one level only', actionsOnBothLevels(docs)),
+    check('actions', 'every named action is defined in a setup file', unknownActions(docs, p)),
+    check('action-levels', 'an action is defined on one level only', actionsOnBothLevels(docs, p)),
     check(
       'levels',
       'a setup file names no file of the repository level but its config',
-      levelProblems(docs),
+      levelProblems(docs, p),
     ),
     check(
       'repository-values',
       'no file holds an issue number, a question id or a date, and only the repository level names a model or a slot',
-      [...repositoryValues(docs), ...productNames(docs)],
+      [...repositoryValues(docs, p), ...productNames(docs, p)],
     ),
     check(
       'extension-points',
       'the core names the repository level only at its extension points, and each one exists',
-      extensionProblems(docs),
+      extensionProblems(docs, p),
     ),
-    check('keys', 'a key is unique in its file', duplicateKeys(docs)),
-    check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs)),
+    check('keys', 'a key is unique in its file', duplicateKeys(docs, p)),
+    check('facts', 'every named fact is an entry of a knowledge file', unknownFacts(docs, p)),
     check(
       'untagged-actions',
       'every action name is inside an action tag',
-      liveFiles(docs)
+      liveFiles(docs, p)
         .filter((file) => UNTAGGED_ACTION.test(textOf(docs, file)))
         .map((file) => `${file} names an action without the tag`),
     ),
     check(
       'setup-links',
       'a knowledge file that names an action lists the setup file of its tool',
-      missingSetupLinks(docs),
+      missingSetupLinks(docs, p),
     ),
   ];
 }

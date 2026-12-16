@@ -6,12 +6,11 @@ import { USAGE as PICK_USAGE } from '../pick/src/index.ts';
 import { TRACE_USAGE, USAGE as DOCS_USAGE } from '../process-docs/src/index.ts';
 
 const PROJECT = path.resolve(import.meta.dirname, '..');
-const REPOSITORY = path.resolve(PROJECT, '../../..');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const EXIT_USAGE = 2;
-const PICK_MAIN = 'packages/ai-sdlc/tools/pick/src/main.ts';
-const DOCS_MAIN = 'packages/ai-sdlc/tools/process-docs/src/main.ts';
-const TRACE_MAIN = 'packages/ai-sdlc/tools/process-docs/src/trace-main.ts';
+const PICK_MAIN = path.join(PROJECT, 'pick/src/main.ts');
+const DOCS_MAIN = path.join(PROJECT, 'process-docs/src/main.ts');
+const TRACE_MAIN = path.join(PROJECT, 'process-docs/src/trace-main.ts');
 
 interface Ended {
   readonly status: number | null;
@@ -21,7 +20,7 @@ interface Ended {
 
 function cli(main: string, args: readonly string[]): Ended {
   const ended = spawnSync(execPath, [SOURCE_CONDITION, main, ...args], {
-    cwd: REPOSITORY,
+    cwd: PROJECT,
     encoding: 'utf8',
   });
   return { status: ended.status, stdout: ended.stdout, stderr: ended.stderr };

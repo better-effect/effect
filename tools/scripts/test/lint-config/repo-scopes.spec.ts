@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandScope } from '../../../../packages/lint/src/repo/scopes.ts';
-import { PUBLISHED_SRC } from '../../lint-config/scope-names.ts';
-import { topLevelFolders } from '../../lint-config/scopes.ts';
+import { PACKAGE_SRC } from '../../lint-config/scope-names.ts';
+import { rootFiles, topLevelFolders, workspacePackages } from '../../lint-config/scopes.ts';
 import { REPO_ROOT, REPO_SCOPES, renderOxlintrc, repoRowOf as rowOf } from './repo-scopes.ts';
 
 const OXLINTRC = '.oxlintrc.json';
@@ -56,11 +56,21 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
   });
 
-  it('[LC-02] no-repo-paths covers the src of each publishable package and the top-level folders', () => {
-    const globs = expandScope(PUBLISHED_SRC, REPO_SCOPES);
+  it('[LC-02] no-repo-paths covers the src of every workspace package under packages, published or private, and the top-level folders', () => {
+    const globs = expandScope(PACKAGE_SRC, REPO_SCOPES);
     expect(globs).toContain('packages/lint/src/**/*.ts');
     expect(globs).toContain('packages/cli/src/**/*.ts');
-    expect(globs).not.toContain('packages/kit/src/**/*.ts');
+    expect(globs).toContain('packages/kit/src/**/*.ts');
+    expect(globs).toContain('packages/tools/otel-report/src/**/*.ts');
+    expect(globs).toContain('packages/ai-sdlc/tools/process-docs/src/**/*.ts');
+    expect(globs.filter((glob) => !glob.startsWith('packages/'))).toStrictEqual([]);
+    expect(globs).toStrictEqual(
+      workspacePackages(REPO_ROOT).map((folder) => `${folder}/src/**/*.ts`),
+    );
+    expect(REPO_SCOPES['root-files']).toStrictEqual(rootFiles(REPO_ROOT));
+    expect(REPO_SCOPES['root-files']).toStrictEqual(
+      expect.arrayContaining(['AGENTS.md', 'CLAUDE.md', 'nx.json', 'pnpm-workspace.yaml']),
+    );
     expect(REPO_SCOPES['top-level-folders']).toStrictEqual(
       expect.arrayContaining(['ai-sdlc', 'docs', 'packages', 'tools']),
     );

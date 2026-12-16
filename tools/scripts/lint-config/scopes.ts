@@ -47,23 +47,42 @@ export function topLevelFolders(root: string): readonly string[] {
   return Object.freeze([...new Set(folders)].toSorted());
 }
 
-function isPublishable(manifestFile: string): boolean {
-  const parsed: unknown = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  return typeof parsed === 'object' && parsed !== null && Reflect.get(parsed, 'private') !== true;
+const ANY_FOLDER = '*';
+
+const ROOT_LOCATION_FILES: readonly string[] = Object.freeze([
+  'AGENTS.md',
+  'CLAUDE.md',
+  'GEMINI.md',
+  'nx.json',
+  'pnpm-workspace.yaml',
+]);
+
+function holdsManifest(folder: string): boolean {
+  return readdirSync(folder).includes(MANIFEST);
 }
 
-export function publishedPackages(root: string): readonly string[] {
-  const folder = path.join(root, PACKAGES_FOLDER);
+function packagesOfGlob(root: string, glob: string): readonly string[] {
+  const segments = glob.split('/');
+  if (segments.at(-1) !== ANY_FOLDER) {
+    return holdsManifest(path.join(root, glob)) ? [glob] : [];
+  }
+  const parent = segments.slice(0, -1).join('/');
+  return readdirSync(path.join(root, parent), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && isFolderName(entry.name))
+    .map((entry) => `${parent}/${entry.name}`)
+    .filter((folder) => holdsManifest(path.join(root, folder)));
+}
+
+export function workspacePackages(root: string): readonly string[] {
+  const globs = workspaceGlobs(root).filter((glob) => glob.split('/')[0] === PACKAGES_FOLDER);
   return Object.freeze(
-    readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => {
-        const manifest = path.join(folder, name, MANIFEST);
-        return readdirSync(path.join(folder, name)).includes(MANIFEST) && isPublishable(manifest);
-      })
-      .toSorted(),
+    [...new Set(globs.flatMap((glob) => packagesOfGlob(root, glob)))].toSorted(),
   );
+}
+
+export function rootFiles(root: string): readonly string[] {
+  const present = new Set(readdirSync(root));
+  return Object.freeze(ROOT_LOCATION_FILES.filter((file) => present.has(file)));
 }
 
 const RENAME_DEBT: readonly string[] = Object.freeze([
@@ -306,9 +325,7 @@ export function repoScopes(root: string): RepoScopes {
     ],
     'method-signature-debt': ['packages/kernel/src/fake-clock.ts', 'packages/kernel/src/types.ts'],
     'rename-debt': RENAME_DEBT,
-    'published-src': publishedPackages(root).map(
-      (name) => `${PACKAGES_FOLDER}/${name}/src/**/*.ts`,
-    ),
+    'package-src': workspacePackages(root).map((folder) => `${folder}/src/**/*.ts`),
     'kernel-folder': ['packages/kernel'],
     'tools-border': ['tools/scripts/airlocks'],
     'named-error-modules': ['@better-effect/kernel', 'packages/kernel/src/named-error'],
@@ -320,6 +337,7 @@ export function repoScopes(root: string): RepoScopes {
     ],
     'unwrap-modules': ['packages/core/src/result', 'packages/core/src/index'],
     'top-level-folders': topLevelFolders(root),
+    'root-files': rootFiles(root),
     'sync-rule-reads': ['packages/lint/src/rules/no-wire-deps.ts'],
   });
 }
