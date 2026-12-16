@@ -204,8 +204,19 @@ interface RunSource {
   readonly source: string;
 }
 
+const COMMAND_MARK = ': Command failed:';
+
+function reasonLine(reason: string): string {
+  const lines = reason.split('\n').map((line) => line.trim());
+  const first = lines[0] ?? '';
+  const sqlite = lines.slice(1).find((line) => line.startsWith('Error:'));
+  if (sqlite === undefined) return first;
+  const cut = first.indexOf(COMMAND_MARK);
+  return cut < 0 ? sqlite : `${first.slice(0, cut)}: ${sqlite}`;
+}
+
 export function noData(reason: string): string {
-  const line = reason.split('\n')[0]?.trim() ?? '';
+  const line = reasonLine(reason);
   return line === '' ? 'no-data' : `no-data (${line})`;
 }
 
