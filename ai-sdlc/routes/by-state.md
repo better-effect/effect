@@ -5,7 +5,7 @@
 - When the issue waits on a person: go back to your task.
 - When the issue is in decide and holds no other stage label: read `ai-sdlc/responsibilities/decide/pick-an-option.md`.
 - When the newest marker is a <fact>tracker.markers:question</fact> marker with no `ANSWER` after it: the asker missed the label. Add the label <fact>tracker.labels:waiting-on-a-person</fact> with <action>tracker:add-label</action>, release the claim with the reason `blocked`, do not work the item, and go back to your task.
-- When an input of the state is missing, the issue holds two or more stage labels, or the frozen-tests line disagrees with the frozen commit (`ai-sdlc/common-knowledge/tracker/inputs-before-execution.md`): read `ai-sdlc/responsibilities/any-stage/stop-an-inconsistent-item.md`.
+- When an input of the state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit (`ai-sdlc/common-knowledge/tracker/inputs-before-execution.md`): read `ai-sdlc/responsibilities/any-stage/stop-an-inconsistent-item.md`.
 - When the issue is in plan: read `ai-sdlc/routes/in-plan.md`.
 - When the issue is in plan review: read `ai-sdlc/routes/in-plan-review.md`.
 - When the issue is in red: read `ai-sdlc/routes/in-red.md`.

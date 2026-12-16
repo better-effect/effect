@@ -182,7 +182,6 @@ const RENAME_DEBT: readonly string[] = Object.freeze([
   'tools/scripts/test/check-boundaries-package.spec.ts',
   'tools/scripts/test/check-built-globals.spec.ts',
   'tools/scripts/test/check-lint-rule-rows.spec.ts',
-  'tools/scripts/test/check-tests-frozen.spec.ts',
   'tools/scripts/test/datagram-socket-recipe.spec.ts',
   'tools/scripts/test/dependencies-migration.spec.ts',
   'tools/scripts/test/dns-recipe.spec.ts',

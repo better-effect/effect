@@ -17,7 +17,7 @@ The stage that each stage marker gives:
 - A test verdict that approves another commit: red review.
 - A <fact>tracker.markers:dispute</fact> marker: red.
 - <fact>tracker.markers:dispute-rejected</fact>: green.
-- <fact>tracker.markers:frozen-line-missing</fact>: red review while the frozen-tests line of the PR body does not name the commit in its `sha=` field. When the line names it: the stage of the newest stage marker before the <fact>tracker.markers:frozen-line-missing</fact> marker.
+- <fact>tracker.markers:frozen-line-missing</fact>: red review while the tests-frozen line of the PR body does not name the commit in its `sha=` field. When the line names it: the stage of the newest stage marker before the <fact>tracker.markers:frozen-line-missing</fact> marker.
 - <fact>tracker.markers:tests-carried</fact>: red review.
 - <fact>tracker.markers:implementation-ready</fact>: code review.
 - A code verdict that approves, and its `sha=` field is the current head sha: merge.

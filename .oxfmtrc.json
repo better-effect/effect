@@ -7,7 +7,6 @@
   "ignorePatterns": [
     "docs/api-map/**",
     "docs/migration/exports/**",
-    "tools/gates/**",
     "/pnpm-lock.yaml",
     "**/__snapshots__/**",
     "/packages/kit/src/**",
