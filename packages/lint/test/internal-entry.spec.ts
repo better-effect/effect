@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { ModuleKind, ModuleResolutionKind, createProgram } from 'typescript';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { repoConfigs } from '../src/internal/index.ts';
 import type { RepoConfigs } from '../src/internal/index.ts';
@@ -77,6 +78,24 @@ const frozenProblems = (value: unknown, label: string): readonly string[] => {
   ];
 };
 
+const TYPES_MOVED: readonly string[] = ['BorrowedRule', 'PresetRules'];
+
+const exportNamesOfModule = (file: string): readonly string[] => {
+  const entry = path.join(PACKAGE_ROOT, file);
+  const program = createProgram([entry], {
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    allowImportingTsExtensions: true,
+    noEmit: true,
+  });
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(entry);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  return moduleSymbol === undefined
+    ? []
+    : checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.name);
+};
+
 describe('[internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal', () => {
   it('[IE-01] the manifest maps ./internal to src/internal/index.ts with the conditions and order of exports["."], and publishConfig.exports mirrors it without the source condition', () => {
     const manifest = readJson('package.json');
@@ -94,14 +113,34 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
-  it('[IE-03][regression] ./internal exports defineRow, findConflictingDepNames, findUndeclaredUses and repoConfigs and nothing else at run time', async () => {
+  it('[IE-03] ./internal exports the 9 moved run-time names, defineRow, findConflictingDepNames, findUndeclaredUses and repoConfigs, and nothing else', async () => {
     const loaded = await loadEntry('../src/internal/index.ts');
-    expect(Object.keys(loaded)).toStrictEqual([
-      'defineRow',
-      'findConflictingDepNames',
-      'findUndeclaredUses',
-      'repoConfigs',
-    ]);
+    expect(Object.keys(loaded).toSorted()).toStrictEqual(
+      [
+        'GENERATED_NAMES',
+        'MAPPING',
+        'MAPPING_HASH',
+        'MESSAGE_KEYS',
+        'MESSAGE_KEY_WINS',
+        'PLUGIN_PREFIX',
+        'borrowed',
+        'checkFixMessages',
+        'defineRow',
+        'findConflictingDepNames',
+        'findUndeclaredUses',
+        'presets',
+        'repoConfigs',
+      ].toSorted(),
+    );
+  });
+
+  it('[IE-09] the types BorrowedRule and PresetRules are exported by ./internal and not by the root entry', () => {
+    const internalNames = exportNamesOfModule('src/internal/index.ts');
+    const rootNames = exportNamesOfModule('src/index.ts');
+    for (const name of TYPES_MOVED) {
+      expect(internalNames, `internal ${name}`).toContain(name);
+      expect(rootNames, `root ${name}`).not.toContain(name);
+    }
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {

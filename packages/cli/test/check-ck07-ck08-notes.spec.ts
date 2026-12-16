@@ -1,5 +1,5 @@
 import type { ValueOf } from '@better-effect/core';
-import { MAPPING } from '@better-effect/lint';
+import { MAPPING } from '@better-effect/lint/internal';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
 import { nodeFs } from '../src/airlocks/node.ts';

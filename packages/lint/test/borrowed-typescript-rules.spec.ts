@@ -466,8 +466,8 @@ describe('DL-166 hosts', () => {
 });
 
 describe('DL-166 package entry', () => {
-  it('[DL-166] the package entry exports the file filter', async () => {
-    const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+  it('[DL-166] [regression] presets.ts exports the file filter', async () => {
+    const entry: Readonly<Record<string, unknown>> = await import('../src/presets.ts');
     expect(Object.keys(entry)).toContain('BORROWED_TYPESCRIPT_FILES');
     expect(entry['BORROWED_TYPESCRIPT_FILES']).toStrictEqual(TYPESCRIPT_FILES);
   });

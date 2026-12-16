@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unreachable } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { MESSAGE_KEYS } from '@better-effect/lint';
+import { MESSAGE_KEYS } from '@better-effect/lint/internal';
 import { runCodemod } from '../src/codemod.ts';
 import type { CodemodResult } from '../src/codemod.ts';
 import { upgrade } from '../src/upgrade.ts';
@@ -78,8 +78,8 @@ const BASE = {
 };
 const BASE_FILES = Object.keys(BASE);
 
-const FACTORY_DEPS_KEY = MESSAGE_KEYS['migrate-run/autoRunFactoryDeps'];
-const PROVIDE_KEY = MESSAGE_KEYS['migrate-run/autoRunProvide'];
+const factoryDepsKey = () => MESSAGE_KEYS['migrate-run/autoRunFactoryDeps'];
+const provideKey = () => MESSAGE_KEYS['migrate-run/autoRunProvide'];
 
 async function projectWith(files: Readonly<Record<string, string>>): Promise<string> {
   const dir = await makeProject({
@@ -209,16 +209,16 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
       'src/command.ts',
       'src/secrets.test.ts',
     ]);
-    expect(FACTORY_DEPS_KEY).toBeDefined();
-    expect(sites.map((site) => site.key)).toStrictEqual([FACTORY_DEPS_KEY, FACTORY_DEPS_KEY]);
-    expect(FACTORY_DEPS_KEY).not.toBe('Effect.provide');
+    expect(factoryDepsKey()).toBeDefined();
+    expect(sites.map((site) => site.key)).toStrictEqual([factoryDepsKey(), factoryDepsKey()]);
+    expect(factoryDepsKey()).not.toBe('Effect.provide');
     expect(result.residual).toStrictEqual([]);
   }, 90_000);
 
   it('[T-1415] the report rows carry the migrate-run outcome, no IL group and no low confidence', async () => {
     const { json } = await reportOf(BASE);
     const rows = ['src/command.ts', 'src/secrets.test.ts'].flatMap((file) =>
-      rowsOf(json, file).filter((row) => row.from.module === FACTORY_DEPS_KEY),
+      rowsOf(json, file).filter((row) => row.from.module === factoryDepsKey()),
     );
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -242,8 +242,8 @@ describe('the report of an automatic provide rewrite (T-1415)', () => {
     const sites = provideSites(result, 'autoRunProvide').filter(
       (site) => site.file === 'src/both.ts',
     );
-    expect(sites.map((site) => site.key)).toStrictEqual([PROVIDE_KEY]);
-    expect(PROVIDE_KEY).not.toBe('Effect.provide');
+    expect(sites.map((site) => site.key)).toStrictEqual([provideKey()]);
+    expect(provideKey()).not.toBe('Effect.provide');
   }, 90_000);
 
   it('[T-1415] a provide that no rule rewrites keeps its own leftover fallback row (invalid)', async () => {

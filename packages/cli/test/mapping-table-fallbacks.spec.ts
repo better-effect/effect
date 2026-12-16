@@ -26,7 +26,7 @@ const NOTHING = {
 };
 
 async function loadersWith(lint: () => Readonly<Record<string, unknown>>): Promise<Loaders> {
-  rs.doMock('@better-effect/lint', lint);
+  rs.doMock('@better-effect/lint/internal', lint);
   rs.resetModules();
   return await import('../src/mapping-table.ts');
 }
@@ -41,17 +41,17 @@ async function everyValueOf(loaders: Loaders): Promise<unknown> {
 }
 
 afterEach(() => {
-  rs.doUnmock('@better-effect/lint');
+  rs.doUnmock('@better-effect/lint/internal');
   rs.resetModules();
 });
 
 describe('[mapping-table] fallbacks', () => {
-  it('[MT-05] [regression] a lint package with no table gives every empty value', async () => {
+  it('[MT-05] a lint package with no table gives every empty value', async () => {
     const loaders = await loadersWith(() => ({}));
     expect(await everyValueOf(loaders)).toStrictEqual(NOTHING);
   });
 
-  it('[MT-06] [regression] a malformed entry is skipped and a mixed list keeps its strings', async () => {
+  it('[MT-06] a malformed entry is skipped and a mixed list keeps its strings', async () => {
     const valid = { key: 'kept', group: 'g', outcome: 'exact', confidence: 'high' };
     const loaders = await loadersWith(() => ({
       MAPPING_HASH: 'h1',
@@ -88,12 +88,12 @@ describe('[mapping-table] fallbacks', () => {
     ]);
   });
 
-  it('[MT-07] [regression] a lint package that fails on import gives every empty value', async () => {
+  it('[MT-07] a lint package that fails on import gives every empty value', async () => {
     const loaders = await loadersWith(() => fail(new LintGone({ message: 'not installed' })));
     expect(await everyValueOf(loaders)).toStrictEqual(NOTHING);
   });
 
-  it('[MT-08] [regression] a hash or type-only flag of the wrong type falls back', async () => {
+  it('[MT-08] a hash or type-only flag of the wrong type falls back', async () => {
     const loaders = await loadersWith(() => ({
       MAPPING_HASH: 42,
       GENERATED_NAMES: [

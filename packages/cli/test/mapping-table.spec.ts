@@ -7,6 +7,13 @@ import {
   loadMessageKeyWins,
 } from '../src/mapping-table.ts';
 import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import {
+  GENERATED_NAMES,
+  MAPPING,
+  MAPPING_HASH,
+  MESSAGE_KEYS,
+  MESSAGE_KEY_WINS,
+} from '@better-effect/lint/internal';
 
 const OUTCOMES: readonly string[] = ['exact', 'inferred', 'defaulted', 'fallback'];
 const CONFIDENCES: readonly string[] = ['high', 'medium', 'low'];
@@ -46,5 +53,40 @@ describe('[mapping-table]', () => {
         'boolean',
       ]);
     }
+  });
+
+  it('[MT-09] the table of the installed lint package has the rows and the hash of its internal entry', async () => {
+    const { hash, rows } = await promiseOfOp(loadMappingTable());
+    expect(hash).toBe(MAPPING_HASH);
+    expect(
+      [...rows].map(([key, row]) => ({
+        key,
+        group: row.group,
+        outcome: row.outcome,
+        confidence: row.confidence,
+      })),
+    ).toStrictEqual(
+      MAPPING.map((row) => ({
+        key: row.key,
+        group: row.group,
+        outcome: row.outcome,
+        confidence: row.confidence,
+      })),
+    );
+  });
+
+  it('[MT-10] the message keys of the installed lint package are those of its internal entry', async () => {
+    const keys = await promiseOfOp(loadMessageKeys());
+    expect(keys).toStrictEqual(new Map(Object.entries(MESSAGE_KEYS)));
+  });
+
+  it('[MT-11] the winning message keys of the installed lint package are those of its internal entry', async () => {
+    const wins = await promiseOfOp(loadMessageKeyWins());
+    expect(wins).toStrictEqual(new Set(MESSAGE_KEY_WINS));
+  });
+
+  it('[MT-12] the generated names of the installed lint package are those of its internal entry', async () => {
+    const names = await promiseOfOp(loadGeneratedNames());
+    expect(names).toStrictEqual([...GENERATED_NAMES]);
   });
 });
