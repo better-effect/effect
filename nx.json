@@ -65,7 +65,7 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "inputs": ["default", "lintConfig", "^production"]
     },
     "size": {

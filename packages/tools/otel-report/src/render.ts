@@ -75,9 +75,9 @@ const HEADER: readonly string[] = Object.freeze([
   'cost',
 ]);
 
-export function tableOf(sessions: readonly SessionTelemetry[], now: number): string {
-  const rows = [HEADER, ...sessions.map((session) => cells(session, now))];
-  const widths = HEADER.map((_, column) =>
+export function columnsText(rows: readonly (readonly string[])[]): string {
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  const widths = Array.from({ length: width }, (_, column) =>
     Math.max(...rows.map((row) => (row[column] ?? '').length)),
   );
   return rows
@@ -88,6 +88,10 @@ export function tableOf(sessions: readonly SessionTelemetry[], now: number): str
         .trimEnd(),
     )
     .join('\n');
+}
+
+export function tableOf(sessions: readonly SessionTelemetry[], now: number): string {
+  return columnsText([HEADER, ...sessions.map((session) => cells(session, now))]);
 }
 
 function clock(time: number): string {

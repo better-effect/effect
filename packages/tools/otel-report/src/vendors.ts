@@ -1,4 +1,5 @@
 import type { Harness, SessionTelemetry } from './model.ts';
+import { columnsText } from './render.ts';
 
 export interface VendorRow {
   readonly vendor: string;
@@ -77,16 +78,5 @@ function cells(row: VendorRow): readonly string[] {
 }
 
 export function vendorTable(rows: readonly VendorRow[]): string {
-  const lines = [header(), ...rows.map((row) => cells(row))];
-  const widths = header().map((_, column) =>
-    Math.max(...lines.map((line) => (line[column] ?? '').length)),
-  );
-  return lines
-    .map((line) =>
-      line
-        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  return columnsText([header(), ...rows.map((row) => cells(row))]);
 }
