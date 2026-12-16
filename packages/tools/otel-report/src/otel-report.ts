@@ -13,7 +13,9 @@ import { sessionEventOf } from './events.ts';
 import { parseFlags, textFlag } from './flags.ts';
 import type { FlagKinds } from './flags.ts';
 import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
+import { slowExtrasOf } from './slow-report.ts';
 import type { SlowExtras } from './slow.ts';
+import { vendorRows, vendorTable } from './vendors.ts';
 import { logRecordsOf } from './otlp.ts';
 import { detailOf, shownSessions, tableOf } from './render.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
@@ -28,7 +30,7 @@ export const DEFAULT_WINDOW = 120;
 export const MILLIS_IN_MINUTE = 60_000;
 export const OTEL_HOME_VARIABLE = 'BE_OTEL_HOME';
 export const USAGE =
-  'usage: otel-report --process-folder <folder> --process-entry <file> [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--json]';
+  'usage: otel-report --process-folder <folder> --process-entry <file> [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--vendors] [--json]';
 
 export interface Options {
   readonly directory: string;
@@ -79,6 +81,7 @@ const FLAGS: FlagKinds = Object.freeze({
   'hung-tool': 'string',
   'hung-model': 'string',
   all: 'boolean',
+  vendors: 'boolean',
   json: 'boolean',
   compare: 'boolean',
   process: 'string',
@@ -108,6 +111,7 @@ export function parseOptions(
     session: textFlag(parsed, 'session'),
     all: parsed['all'] === true,
     json: parsed['json'] === true,
+    vendors: parsed['vendors'] === true,
     ...compareOptions(textFlag(parsed, 'process'), parsed['compare'] === true),
     layout: { folder, entry },
   };
@@ -204,18 +208,27 @@ export const report = (
       );
     }
     const sessions = sessionsOf(options, now, events.value);
-    return ok(
-      await ctx.use(compared({ now, window: options.window, files: logs, sessions }, options)),
-    );
+    const detail = options.slot !== undefined || options.session !== undefined;
+    const slow = detail
+      ? await ctx.use(slowExtrasOf(options.directory, since, sessions))
+      : undefined;
+    const base: Report = { now, window: options.window, files: logs, sessions };
+    return ok(await ctx.use(compared(slow === undefined ? base : { ...base, slow }, options)));
   });
 
+function vendorText(result: Report, options: Options): string {
+  const rows = vendorRows(result.sessions);
+  return options.json ? JSON.stringify(rows, undefined, 1) : vendorTable(rows);
+}
+
 export function textOf(result: Report, options: Options): string {
+  if (options.vendors === true) return vendorText(result, options);
   if (options.json) return JSON.stringify(result, undefined, 1);
   if (options.slot !== undefined || options.session !== undefined) {
     return [
       ...result.sessions.map((session) =>
         [
-          detailOf(session, result.now),
+          detailOf(session, result.now, result.slow?.[session.key.sessionID]),
           ...comparisonLines(session.compare, options.layout?.entry ?? ''),
         ].join('\n'),
       ),
