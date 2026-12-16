@@ -1,0 +1,35 @@
+{
+  "name": "tools-exception-lists",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/tools/exception-lists/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node packages/tools/exception-lists/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "oxlint --deny-warnings {projectRoot}",
+          "eslint --max-warnings 0 {projectRoot}"
+        ],
+        "parallel": false
+      }
+    }
+  }
+}

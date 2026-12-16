@@ -17,7 +17,7 @@ Take the first line that is true. The class of the failure is its key.
 
 - `setup-named`: the line of the action in its setup file names this response and says what it means. Do what that line says. When that line says to handle it as a refused write, go on to the next line of this list.
 - `ownership-lost`: a read that succeeded shows that the newest `claim` or `released` marker of the item is not your claim with your run id. Or the remote refuses your claim create because the ref exists.
-- `credentials-lost`: the call went without your token. The status is 401, or the text says that the rate limit is used up for an IP address, or a tool says that it has no token. Or the status is 403 with the text "Resource not accessible by integration", and the same action succeeded earlier in your run: the right did not go away, the call went with another credential. A run on #318 beat its claim comment at 04:42, got this 403 on the next beat at 04:48, and asked a person (Q425, 15 Dec).
+- `credentials-lost`: the call went without your token. The status is 401, or the text says that the rate limit is used up for an IP address, or a tool says that it has no token. Or the status is 403 with the text "Resource not accessible by integration", and the same action succeeded earlier in your run: the right did not go away, the call went with another credential.
 - `rate-limited`: the status is 429. Or the status is 403 and the text holds the words "rate limit". Or the response names a time to wait before the next call.
 - `permission-denied`: the status is 403, and the text does not hold the words "rate limit". Or the remote refuses a push for a right or a rule of the branch, not because the branch moved.
 - `invalid-transition`: the status is 422. Or the write would move an item from a state that its stage label does not hold.
@@ -30,6 +30,11 @@ Two 403 responses:
 
 - A 403 with the text "secondary rate limit" is `rate-limited`. It gets a wait and a retry.
 - A 403 with the text "Resource not accessible" is `permission-denied`. It gets no retry. One exception: the same action succeeded earlier in your run. Then it is `credentials-lost`: export the token, then attempt once more with the action of the setup file, not a tool of your session.
+
+A refusal by a connector:
+
+- A connector is a tool that the harness of your model brings. It is not an action of a setup file. Write to the tracker only with the actions of its setup file.
+- A refusal by a connector is no failure of your step and gets no class. Do the same write with the action of the setup file. A 403 from a connector is no `permission-denied`.
 
 ## The retry budget
 
@@ -51,7 +56,7 @@ Each class has exactly one recovery line below, with the key `recover-` and the 
 - `recover-setup-named`: do what the line of the action says. Its numbers count against the budget of the class that this list gives the response when the setup line is ignored.
 - `recover-ownership-lost`: no retry. The outcome of the run is `ownership-lost` at once, and for good. Push nothing and write nothing more to the item. The run never takes the item back, also when a later read shows no other owner.
 - `recover-credentials-lost`: run <action>tracker:export-token</action> in the same shell, then attempt again. Used up: handle it as `permission-denied`.
-- `recover-rate-limited`: open the breaker of the scope of the call, with the time that the response names. Wait as the rules of the outage breaker say. When the setup of the tracker gives another form of the action in another scope, use that form while the breaker is open: it is a new call in that scope. Examples: <action>tracker:find-own-claim-comment-graphql</action>, <action>tracker:edit-comment-graphql</action> and <action>tracker:delete-claim-graphql</action>. Used up: as `outage`.
+- `recover-rate-limited`: open the breaker of the scope of the call, with the time that the response names. Wait as the rules of the outage breaker say. When the setup of the tracker gives another form of the action in another scope, use that form while the breaker is open: it is a new call in that scope. Examples: <action>tracker:find-own-claim-comment-graphql</action>, <action>tracker:edit-comment-graphql</action> and <action>tracker:delete-claim-graphql</action>. Used up: keep the claim and its worktree, write the `retry` line in the trace note, and end the run. The lease or the next run of your slot continues the item. A rate limit never makes the outcome `blocked`, never asks a person and never stops the slot.
 - `recover-permission-denied`: no retry. The outcome is `blocked`. Release as the release of a claim says for a call that only a person makes: post the owner question with the denied action and its response, and add the label <fact>tracker.labels:waiting-on-a-person</fact>. When the denied call is the release itself, end the run with no write, as `outage` used up says.
 - `recover-invalid-transition`: no retry. Verify your ownership with a read, as the rules of failed reads say. Ownership lost: as `ownership-lost`. Otherwise the outcome is `failed`: release with the reason `stopped`, and write a `stop` line that names the write and its response.
 - `recover-stale`: refresh. Read the copy again from its authority, for example a pick run with no cache, a fetch, or a new read of the item. Then decide the step again from the fresh read. Never send the old request again unchanged. Used up: the outcome is `failed`, release with the reason `stopped`.
@@ -62,7 +67,7 @@ Each class has exactly one recovery line below, with the key `recover-` and the 
 ## Completeness
 
 - The list of classes, the list of recoveries and the budgets of <fact>limits:retry</fact> name the same classes, each exactly once.
-- A class with no recovery line or no budget, or a recovery line or a budget with no class, is a defect of the process. A Track 2 change adds the check that fails on it. Until then, the change that adds a class adds its recovery and its budget in the same change.
+- A class with no recovery line or no budget, or a recovery line or a budget with no class, is a defect of the process. A later change adds the check that fails on it. Until then, the change that adds a class adds its recovery and its budget in the same change.
 - A new kind of failure gets the class of the first line of the list that is true for it. When it needs another recovery, add a class, its recovery line and its budget in one change.
 
 ## Samples

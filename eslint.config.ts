@@ -31,7 +31,10 @@ export default defineConfig([
     files: ['**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked],
     plugins: { jest },
-    settings: { jest: { globalPackage: '@rstest/core' } },
+    settings: {
+      jest: { globalPackage: '@rstest/core' },
+      node: { convertPath: { 'src/**/*.ts': ['^src/(.+)\\.ts$', 'dist/$1.js'] } },
+    },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },

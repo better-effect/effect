@@ -14,7 +14,7 @@
 - When the row of a slot is missing, or the last line names telemetry or processes as `no-data`: the slot is stuck when its active run has no new item for <fact>limits:silent-run</fact>.
 - A slot is also stuck when its newest run is queued past <fact>limits:queued-run</fact>, or its active run is stuck past <fact>limits:active-run</fact>.
 - A slot is also stuck when its task is enabled and its newest run failed, and no run of it started for two intervals of its schedule.
-- A slot is also stuck when its task is enabled and no run of it started for three intervals of its schedule, whatever the state of its newest run. The session tool can stop starting the runs of an enabled task while its next run time still moves: three slots started no run for 7 hours (#3425, 15 Dec). A slot without a run looks idle, so count the started runs.
+- A slot is also stuck when its task is enabled and no run of it started for three intervals of its schedule, whatever the state of its newest run. The session tool can stop starting the runs of an enabled task while its next run time still moves: three slots started no run for 7 hours. A slot without a run looks idle, so count the started runs.
 - A slot whose row holds `PROVIDER-ERRORS` is never stuck, whatever the other rules say. Do not stop its run. Name the vendor and the status in the watch note.
 - For a stuck active run: stop it with <action>sessions:stop-run</action>. Its claim stays. Its lease runs out, and the next run of the slot takes it over.
 - For a stuck queued run: stop it with <action>sessions:stop-run</action> too.
@@ -55,7 +55,7 @@
 
 <setup>
 
-- `ai-sdlc/setup/telemetry.md`
+- `ai-sdlc/repository/setup/telemetry.md`
 - `ai-sdlc/setup/sessions.md`
 
 </setup>

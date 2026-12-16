@@ -9,10 +9,10 @@
 
 <do>
 
-- When a decision keeps the merge of the PR for a person, do not queue it. The only such PR is the PR that adds the development-only running-ops registry of core (#466). Post the <fact>tracker.markers:ready-for-owner-merge</fact> marker on the issue, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and release the claim with the reason `waiting`. The person queues the PR.
+- When a decision keeps the merge of the PR for a person, do not queue it. The decision names each such PR. Post the <fact>tracker.markers:ready-for-owner-merge</fact> marker on the issue, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and release the claim with the reason `waiting`. The person queues the PR.
 - Add the PR to the merge queue for the approved head commit.
-- Post the <fact>tracker.markers:queued</fact> marker on the issue, as each marker of the route. A run had to guess between the issue and the PR (#678, 14 Dec).
-- Release the claim with the reason `waiting`: the queue does the merge, and `QUEUED` is no ready marker or verdict. A run had to guess the reason (#839, 14 Dec).
+- Post the <fact>tracker.markers:queued</fact> marker on the issue, as each marker of the route.
+- Release the claim with the reason `waiting`: the queue does the merge, and `QUEUED` is no ready marker or verdict.
 
 </do>
 

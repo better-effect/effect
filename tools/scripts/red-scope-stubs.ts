@@ -15,7 +15,7 @@ export type StubShapeFinding =
     }
   | { readonly kind: 'missing-import'; readonly file: string };
 
-export const STUB_GUIDE = 'ai-sdlc/common-knowledge/commands/stubs.md';
+export const STUB_GUIDE = 'ai-sdlc/repository/knowledge/stubs.md';
 
 const STUB_NAME = 'notImplemented';
 const STUB_IMPORT = "import { notImplemented } from '@better-effect/kernel';";

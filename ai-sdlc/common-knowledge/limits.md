@@ -1,7 +1,7 @@
 # Limits
 
 - `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
-- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first (#3059).
+- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
 - `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.
 - `sweep-note-lines`: A sweep note has at most 12 lines.
@@ -31,6 +31,6 @@
 
 <setup>
 
-- `ai-sdlc/setup/build.md`
+- `ai-sdlc/repository/setup/build.md`
 
 </setup>

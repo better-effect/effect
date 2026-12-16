@@ -688,6 +688,13 @@
         "command": "node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts"
       }
     },
+    "exception-lists": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "nx run tools-exception-lists:run"
+      }
+    },
     "built-globals": {
       "cache": false,
       "dependsOn": [

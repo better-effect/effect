@@ -19,8 +19,8 @@
 
 <do>
 
-- Post one verdict comment on the PR for this review, with the commit of the tests. The commit of the tests is the `sha=` of the newest RED READY marker. A merge of main that came after that marker is not the commit of the tests. A run on #773 guessed this (14 Dec).
-- When the tests ready marker repairs the findings of an earlier verdict, name each finding of that verdict in your verdict as fixed or not fixed, with the evidence. A finding that is not fixed stays a finding (#337, #1158).
+- Post one verdict comment on the PR for this review, with the commit of the tests. The commit of the tests is the `sha=` of the newest RED READY marker. A merge of main that came after that marker is not the commit of the tests.
+- When the tests ready marker repairs the findings of an earlier verdict, name each finding of that verdict in your verdict as fixed or not fixed, with the evidence. A finding that is not fixed stays a finding.
 - Put the findings that are not critical into one follow-up issue.
 
 </do>

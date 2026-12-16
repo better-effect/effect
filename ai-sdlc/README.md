@@ -1,7 +1,5 @@
 # AI SDLC
 
-Draft. Not in use yet.
-
 ## How it works
 
 - `AGENTS.md` is a switch on the prompt. It names one task.
@@ -30,7 +28,8 @@ Draft. Not in use yet.
 - `ai-sdlc/routes/`
 - `ai-sdlc/responsibilities/`
 - `ai-sdlc/common-knowledge/`: rules in general words. A rule names a tool action, such as <action>tracker:queue-pr</action>. It holds no command.
-- `ai-sdlc/setup/`: one file for each tool. It says which implementation the team uses and gives the command of each action.
+- `ai-sdlc/repository/`: the level of this repository: `knowledge/` (its rules, one file for each topic), `config/` (the repository, the models, the slots), `setup/` (the actions of its own tools), `responsibilities/` (its own steps) and `steps/` (one task for each stage). The core names it only at the extension points of `ai-sdlc/common-knowledge/places/repository-values.md`.
+- `ai-sdlc/setup/`: one file for each tool that any repository can use. It says which implementation the team uses and gives the command of each action.
 - `ai-sdlc/humans-readme/`: pages for people. Agents do not load them.
 - `ai-sdlc/inbox/`: what is not placed or not decided yet. Agents do not load it.
 

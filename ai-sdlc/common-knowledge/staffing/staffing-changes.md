@@ -3,7 +3,7 @@
 ## What a staffing change is
 
 - A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the model, the vendor, the schedule, the brief or the thread of a slot. Turn the scheduled task of a slot on or off. Start a worker session outside the list of slots.
-- These are no staffing change: stop a stuck run and start the next run of the same slot, the self-wake of a run at the end of its item as `ai-sdlc/setup/sessions.md` says (#2898), enable the sweep task again as the check that the sweep runs says, disable the watch task when the goal is done, a claim, a release, a pick. The slot stays the same.
+- These are no staffing change: stop a stuck run and start the next run of the same slot, the self-wake of a run at the end of its item as `ai-sdlc/responsibilities/work/clear-your-session.md` says, enable the sweep task again as the check that the sweep runs says, disable the watch task when the goal is done, a claim, a release, a pick. The slot stays the same.
 
 ## Who makes it
 
@@ -37,7 +37,7 @@
 - Three reviews wait in code review, and no eligible reviewer runs. The sweep writes one shortage line: code review, 3 pickable, 0 eligible sessions. Zero sessions start.
 - The list of slots does not load. The watch writes the sessions of each stage as `unknown`. Zero sessions start.
 - Code review has 8 pickable items and fewer sessions than its target for three sweeps. The sweep recommends one more code review session in its note. Zero slots change.
-- An authorization names the code review slot `worker-3`, the change "set the model to `<model id>`", and the end time 18:00 UTC. At 17:40 UTC an agent changes the model of `worker-3` only. The code review slot `worker-4` is short too, and it stays as it is.
+- An authorization names the code review slot `<slot a>`, the change "set the model to `<model id>`", and the end time 18:00 UTC. At 17:40 UTC an agent changes the model of `<slot a>` only. The code review slot `<slot b>` is short too, and it stays as it is.
 - The same authorization is read at 18:05 UTC. It is expired. The agent rejects it, changes no slot, and asks a person.
 
 <setup>

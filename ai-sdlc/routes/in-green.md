@@ -2,17 +2,17 @@
 
 Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
 
-A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. A GREEN run had to search for this (#833, 13 Dec). The red review verdicts are comments on the PR, not on the issue and not formal reviews of the tracker: read the comments of both, on all pages, with <action>tracker:read-issue</action> and <action>tracker:read-pr</action>, and route by the newest marker of the two. A comment `VERDICT: APPROVED` on the PR is the approval. Two GREEN runs guessed this on #3165 and #1158 (14 Dec).
+A verdict that approves, with no GREEN READY marker after the newest RED READY marker, is the red review's approval of the tests. It starts green: route by the "Otherwise" line. The red review verdicts are comments on the PR, not on the issue and not formal reviews of the tracker: read the comments of both, on all pages, with <action>tracker:read-issue</action> and <action>tracker:read-pr</action>, and route by the newest marker of the two. A comment `VERDICT: APPROVED` on the PR is the approval.
 
 Green starts only after an approval of the tests. An item in green without one is stopped before this route: `ai-sdlc/common-knowledge/tracker/inputs-before-execution.md`.
 
-A <fact>tracker.markers:conflict</fact> marker stays in force until a push that merges main comes after it. A newer verdict does not end it. When the newest marker is a verdict, and a conflict marker came after the newest push of the branch, read <action>tracker:pr-merge-state</action>. `DIRTY`: route by "conflict". A GREEN run on #2277 routed by a newer approval and found the conflict only at its merge of main (14 Dec).
+A <fact>tracker.markers:conflict</fact> marker stays in force until a push that merges main comes after it. A newer verdict does not end it. When the newest marker is a verdict, and a conflict marker came after the newest push of the branch, read <action>tracker:pr-merge-state</action>. `DIRTY`: route by "conflict".
 
-The work branch holds the whole change of the plan when an earlier GREEN round committed each GREEN file of the plan: compare <action>vcs:files-changed-on-branch</action> with the GREEN files of the plan. A GREEN run on #677 had to read the branch log for it (14 Dec).
+The work branch holds the whole change of the plan when an earlier GREEN round committed each GREEN file of the plan: compare <action>vcs:files-changed-on-branch</action> with the GREEN files of the plan.
 
-When the newest marker is a "failed check" marker, read <action>tracker:pr-merge-state</action> too. `DIRTY`: route by "conflict" first. The merge of main runs the checks again (#864).
+When the newest marker is a "failed check" marker, read <action>tracker:pr-merge-state</action> too. `DIRTY`: route by "conflict" first. The merge of main runs the checks again.
 
-A <fact>tracker.markers:merge-withdrawn</fact> marker sends an item from merge back to green. Its reason names the failed merge-ready checks. Route by the reason: a conflict goes to the conflict line, each other reason to the line of review findings. A GREEN run on #3058 found no line for it and took the conflict line by a guess (14 Dec).
+A <fact>tracker.markers:merge-withdrawn</fact> marker sends an item from merge back to green. Its reason names the failed merge-ready checks. Route by the reason: a conflict goes to the conflict line, each other reason to the line of review findings.
 
 <switch>
 

@@ -15,7 +15,7 @@
 - A line of new work is held while its guarded stages are full: their count is equal to the limit or above it.
 - A line with the priority hotfix or P0 (<fact>tracker.labels:priority-hotfix</fact>, <fact>tracker.labels:priority-p0</fact>) is never held.
 - A limit never holds a hand-off or a review. An author posts the ready marker and moves the label, also when the next stage is full. A reviewer reviews as usual.
-- The pick tool keeps its own copy of the two values. A change of the limits file reaches the check below, not the sort of the tool, until a Track 2 change makes the tool read the file.
+- The pick tool keeps its own copy of the two values. A change of the limits file reaches the check below, not the sort of the tool, until a later change makes the tool read the file.
 - A held line is a soft hold. It sorts after the lines that are not held, as the pick order says. It can still be taken when nothing else is free.
 
 ## What counts
@@ -29,7 +29,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 1. Read the limit that guards the line. When it is invalid, the line is held: see the section on valid limits.
 2. Count the guarded stages. When the count is below the limit, the line is not held. Claim it as usual.
-3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run <action>pick:next</action> once more, with the flag `--no-cache` and the same states as your first run. Do not narrow `--states` to the stage of the held line: a line that is not held is often in another of your states, for example plan review. A run filtered to `plan` and found only held lines (#3364, 14 Dec).
+3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run <action>pick:next</action> once more, with the flag `--no-cache` and the same states as your first run. Do not narrow `--states` to the stage of the held line: a line that is not held is often in another of your states, for example plan review.
 4. When that list has a free line that is not held, take it in place of the held line.
 5. When it has none, claim the held line as usual. The hold is soft: a held line is better than no work. A line that you cannot work is not free, for example a P0 line whose issue waits on another issue: skip it, and take the held line.
 
@@ -58,6 +58,6 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/setup/pick.md`
+- `ai-sdlc/repository/setup/pick.md`
 
 </setup>

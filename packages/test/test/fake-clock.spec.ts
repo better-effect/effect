@@ -45,7 +45,9 @@ describe('test/fake-clock', () => {
 
   it('[B-DateTime-coreother02-01] a chosen start instant', async () => {
     const clock = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
-    const reading = op('reading')((ctx) => Promise.resolve(new Date(ctx.now()).toISOString()));
+    const reading = op('reading')(async (ctx) =>
+      Promise.resolve(new Date(ctx.now()).toISOString()),
+    );
     const first = await run(reading, {}, { clock });
     expect(first).toEqual({ kind: 'ok', value: '2023-12-31T11:00:00.000Z' });
     await flush();
@@ -150,7 +152,6 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-10] detached methods work', async () => {
     const clock = fakeClock({ now: 7 });
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- the scenario is about detached use
     const { advance } = clock;
     const copy = { ...clock };
     const inherited: unknown = Object.create(clock);
@@ -250,7 +251,7 @@ describe('test/fake-clock', () => {
 
   it('[B-TestClock-coreconc05-04] a finished timeout clears its timer', async () => {
     const clock = fakeClock();
-    const quick = op('quick')(() => Promise.resolve(5));
+    const quick = op('quick')(async () => Promise.resolve(5));
     expect(await run(timeout(quick, 60_000), {}, { clock })).toEqual({ kind: 'ok', value: 5 });
     expect(clock.pending).toEqual([]);
     const stops: number[] = [];

@@ -6,15 +6,15 @@ Skip a "failed check" marker (`CI RED <check>`, from any author) that is newer t
 
 A verdict on the PR, as a review or as a comment, that is newer than the newest "tests ready" marker is the newest marker: route to the verdict line. The times of the labels do not count.
 
-The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. Two RED runs had to guess which line won (13 Dec, 20:10-20:20). When the approved plan does not say whether RED starts again, the tests of the earlier RED READY carry: prove them against the plan, and change only the cases that the plan changed, for example a renamed name. Two RED runs had to guess this case, and one wrote all the tests again (#1851, #1158, 14 Dec).
+The text of the approved plan wins over the tests on the branch. When the plan says that RED starts again, the tests of the earlier RED READY do not carry: write them again from the plan. When the approved plan does not say whether RED starts again, the tests of the earlier RED READY carry: prove them against the plan, and change only the cases that the plan changed, for example a renamed name.
 
-A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. When the approved plan tells RED to merge main, do that merge first as `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md` says, then go on at the step of the verdict line. A RED run on #337 had to guess which marker won (14 Dec, 04:33).
+A plan verdict that approves and is newer than a "conflict" marker (`MERGE CONFLICT`) is the newest marker: route to the verdict line. When the approved plan tells RED to merge main, do that merge first as `ai-sdlc/responsibilities/red/fix-a-merge-conflict-in-red.md` says, then go on at the step of the verdict line.
 
-A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off. A RED run on #3165 matched two lines and had to guess (14 Dec).
+A plan verdict that approves can come after a red review verdict that requests changes, when the plan went back to plan review in between. When the tests of an earlier RED READY carry and that red review verdict is newer than the newest RED READY, its findings are still open: route to the line of a verdict that requests changes, and answer the findings on the approved plan. Then prove the tests and hand off.
 
-A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `add-the-stubs.md`. Then prove the tests fail and hand off. A RED run on #358 found no line for a `SETTLED` marker and had to guess (14 Dec).
+A `SETTLED` marker names the step that its answer asks for, for example "replace the logic with the typed stub". Actualize the plan, then follow the RED files as usual, and do that step when you reach its file, for example `add-the-stubs.md`. Then prove the tests fail and hand off.
 
-A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work. Three RED runs on #337 found no line for this case and released it with no decision (14 Dec, 01:37-01:52).
+A branch with GREEN commits and no `RED READY` marker needs a decision before RED can work.
 
 <switch>
 

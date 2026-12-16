@@ -1,5 +1,5 @@
 import type { CatalogueRow } from '../catalogue.ts';
-import { KERNEL, NAME_CLASS_EXEMPT, SRC, THROW_FIXTURES, TS } from './globs.ts';
+import { KERNEL, SRC, THROW_FIXTURES, TS } from './globs.ts';
 import {
   CHANGED_ON,
   ROOT_ERROR,
@@ -7,10 +7,8 @@ import {
   bothGates,
   rootOffForRepo,
   THROW_FIXTURES_REASON,
-  OLD_TAG_REASON,
   RUNTIME_SOURCES_ONLY,
   SOURCES_ONLY,
-  TEST_PROBES_REASON,
   TEST_SHAPES_REASON,
   changedError,
   rootOff,
@@ -78,7 +76,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'explicit-return-type',
-      internal: [rootOff(TS, 'DL-379'), { gate: 'root', level: 'error', files: SRC }],
+      internal: [{ gate: 'root', level: 'error', files: SRC }],
       requires: [{ flag: 'isolatedDeclarations', value: false }],
       goal: 'Exported functions declare their return type, so op types stay visible',
       severity: 'warn',
@@ -102,7 +100,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-floating-op',
-      internal: [testOff(TEST_SHAPES_REASON)],
       goal: 'A dropped result loses its failure (G1)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -133,7 +130,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'forward-signal',
-      internal: [testOff(TEST_SHAPES_REASON)],
       goal: 'Cancellable calls receive the run signal (G3)',
       severity: 'error',
       needs: 'syntax-subset',
@@ -160,7 +156,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-nonexhaustive-switch',
-      internal: [testOff(TEST_PROBES_REASON)],
       renamedFrom: 'no-nonexhaustive-tag-switch',
       docRow: 'lint-and-tooling-plan §3.1 #3',
       goal: 'New failures never fall through a tag switch (G1)',
@@ -299,7 +294,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-instanceof-failure',
-      internal: [testOff(TEST_PROBES_REASON)],
       docRow: 'lint-and-tooling-plan §3.1 #8',
       goal: 'Failures are compared by tag (G1)',
       severity: 'error',
@@ -318,7 +312,7 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-name-class-mismatch',
-      internal: [testOff(TEST_SHAPES_REASON), rootOff(NAME_CLASS_EXEMPT, TEST_SHAPES_REASON)],
+      internal: [testOff(TEST_SHAPES_REASON)],
       docRow: 'lint-and-tooling-plan §3.1 #9',
       goal: 'A failure class and its tag agree (G1, QG-02)',
       severity: 'error',
@@ -374,7 +368,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-ignored-outcome',
-      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Settled outcomes are branched on kind (G6)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -418,7 +411,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-promise-all-in-op',
-      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Concurrency inside ops uses typed combinators (G5)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -861,7 +853,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-orphan-promise',
-      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Started promises have an owner (G3)',
       severity: 'error',
       needs: 'types',
@@ -1103,7 +1094,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-shared-op-state',
-      internal: [testOff(TEST_PROBES_REASON)],
       goal: 'Ops are re-runnable (G7)',
       severity: 'warn',
       needs: 'syntax-subset',
@@ -1121,7 +1111,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'name-your-ops',
-      internal: [testOff(TEST_PROBES_REASON)],
       docRow: 'lint-and-tooling-plan §3.2 #42',
       goal: 'Ops have names in traces (QG-02)',
       severity: 'error',
@@ -1693,7 +1682,6 @@ const ENFORCE_ROWS: readonly CatalogueRow[] = Object.freeze([
   Object.freeze(
     plan({
       id: 'no-underscore-tag',
-      internal: [testOff(OLD_TAG_REASON)],
       goal: 'The `name` field, not `_tag`, tells errors apart (⚑ LB-02, DL-58)',
       severity: 'error',
       needs: 'syntax',
