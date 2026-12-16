@@ -1,44 +1,3 @@
-/*
-# Feature: importer hint scanners keep their answers while they are split into smaller functions (T-1365)
-
-Characterization of `scanFactoryMapImports` and `scanClockRuntimeFactories` (compose/importers.ts) before the
-complexity refactor: every shape the scanners accept or refuse today is pinned here.
-
-  Scenario: the factory-map scan accepts object literals of functions, spreads, aliases and calls of local arrows
-    Given maps.ts exports `direct` (arrow, function expression and method members), `spread` (a spread of direct plus an
-      arrow), `alias` (= direct), `called` (a call of a local arrow whose expression body is a map), `factory` (an arrow
-      returning a map), `parens` (a parenthesised map) and `shallow` (a chain of three constants ending in a map)
-    And use.ts imports all of them, one under a local alias
-    Then use.ts lists exactly those local names, sorted
-
-  Scenario: the factory-map scan refuses other shapes (invalid input)
-    Given maps.ts exports an empty object, an object with a non-function member, a map written `as const`, an arrow with
-      a block body, a call of that arrow, a function declaration, a call of an imported function, a call of a local
-      helper that returns a number and `deep` (a chain of five constants ending in a map, beyond the depth limit)
-    When use.ts imports only those
-    Then the scan is empty
-
-  Scenario: the factory-map scan follows re-exports and keeps importers in path order
-    Given index.ts re-exports `direct` as `renamed` and two importers import it, one through index.ts
-    Then both importers are listed, in path order
-
-  Scenario: the factory-map scan ignores unparsable files, package imports and unknown names (exceptional)
-    Given an importer with a syntax error, an importer of a package and an importer of a name maps.ts does not export
-    Then none of them is listed
-
-  Scenario: the clock scan accepts an exported arrow factory and skips a body-less overload
-    Given handler.ts exports an arrow `makeRuntime = (layer) => ManagedRuntime.make(layer)` and an overload
-      declaration without a body before its implementation
-    And two clock-pinning importers import the arrow, one of them also the overloaded function
-    Then handler.ts lists both factories and both importers list their local names, in path order
-
-  Scenario: a factory that builds the runtime over something other than its parameter is not hinted (invalid input)
-    Given an exported arrow that builds the runtime over a constant, and an importer that pins a clock with TestClock
-    Then the scan is empty
-
-Unit tests are generated from this BDD description.
-*/
-
 import { describe, expect, it } from '@rstest/core';
 import { scanClockRuntimeFactories, scanFactoryMapImports } from '../src/compose/importers.ts';
 
@@ -90,7 +49,7 @@ const mapsWith = (importers: Readonly<Record<string, string>>): ReadonlyMap<stri
 describe('scanFactoryMapImports (characterization)', () => {
   it('[T-1365] lists object maps, spreads, aliases and calls of local arrows', () => {
     const found = scanFactoryMapImports(mapsWith({ '/p/use.ts': ACCEPTED }));
-    expect([...found.entries()]).toEqual([
+    expect([...found.entries()]).toStrictEqual([
       ['/p/use.ts', ['aliased', 'called', 'direct', 'factory', 'parens', 'shallow', 'spread']],
     ]);
   });
@@ -107,7 +66,7 @@ describe('scanFactoryMapImports (characterization)', () => {
         '/p/a.ts': "import { direct } from './maps.ts';\nexport const a = direct;",
       }),
     );
-    expect([...found.entries()]).toEqual([
+    expect([...found.entries()]).toStrictEqual([
       ['/p/a.ts', ['direct']],
       ['/p/z.ts', ['renamed']],
     ]);
@@ -150,10 +109,10 @@ describe('scanClockRuntimeFactories (characterization)', () => {
         ],
       ]),
     );
-    expect([...found.exports.entries()]).toEqual([
+    expect([...found.exports.entries()]).toStrictEqual([
       ['/p/handler.ts', ['makeRuntime', 'overloaded']],
     ]);
-    expect([...found.imports.entries()]).toEqual([
+    expect([...found.imports.entries()]).toStrictEqual([
       ['/p/a.ts', ['makeRuntime', 'overloaded']],
       ['/p/b.ts', ['mk']],
     ]);

@@ -1,20 +1,17 @@
 import type { ImportStyle } from '../types.ts';
 
-/** Names a template takes from one better-effect package. */
 export interface PackageImport {
   readonly from: 'core' | 'wire';
   readonly values?: readonly string[];
   readonly types?: readonly string[];
 }
 
-/** The package that serves every name in the `kit` import style. */
 export const KIT_PACKAGE = '@better-effect/kit';
 
 function line(kind: 'import' | 'import type', names: readonly string[], source: string): string {
-  return `${kind} { ${[...names].sort().join(', ')} } from '${source}';`;
+  return `${kind} { ${[...names].toSorted().join(', ')} } from '${source}';`;
 }
 
-/** Import statements of a template: one per package, or one pair (values, types) from the kit package. */
 export function importLines(style: ImportStyle, imports: readonly PackageImport[]): string[] {
   const out: string[] = [];
   if (style === 'kit') {

@@ -1,15 +1,15 @@
-// jsonSchema: read the Standard JSON Schema interface.
+import { panic, settleSync } from '@better-effect/core';
 import type {
-  JsonSchemaDocument,
-  JsonSchemaOptions,
-  JsonSchemaTarget,
-  StandardJsonSchema,
+  JSONSchemaDocument,
+  JSONSchemaOptions,
+  JSONSchemaTarget,
+  StandardJSONSchema,
 } from './types.ts';
 
-const DIALECTS: Readonly<Record<JsonSchemaTarget, string>> = {
+const DIALECTS: Readonly<Record<JSONSchemaTarget, string>> = Object.freeze({
   'draft-2020-12': 'https://json-schema.org/draft/2020-12/schema',
   'draft-07': 'http://json-schema.org/draft-07/schema#',
-};
+});
 
 const DROPPED = Symbol('dropped');
 
@@ -36,42 +36,41 @@ function copyContainer(value: object, ancestors: readonly object[]): unknown {
   return out;
 }
 
-// A fresh JSON-safe copy: functions, undefined, symbols, bigints, non-finite numbers and cycles are dropped.
 function jsonSafe(value: unknown, ancestors: readonly object[]): unknown {
   if (typeof value !== 'object' || value === null) return copyScalar(value);
   return ancestors.includes(value) ? DROPPED : copyContainer(value, ancestors);
 }
 
-// Read at run time: a validator typed as having the interface may still lack it (zod/mini does).
-function converterOf(schema: StandardJsonSchema): Convert {
+function converterOf(schema: StandardJSONSchema): Convert {
   const standard = schema['~standard'];
   const part: unknown = Reflect.get(standard, 'jsonSchema');
   const convert: unknown =
     typeof part === 'object' && part !== null ? Reflect.get(part, 'input') : undefined;
   if (typeof convert !== 'function') {
-    throw new TypeError(
-      `jsonSchema: the '${standard.vendor}' validator does not implement Standard JSON Schema`,
+    return panic(
+      new TypeError(
+        `jsonSchema: the '${standard.vendor}' validator does not implement Standard JSON Schema`,
+      ),
     );
   }
-  return (options) => Reflect.apply(convert, part, [options]) as unknown;
+  return (options): unknown => Reflect.apply(convert, part, [options]);
+}
+
+function lenient(convert: Convert, target: string): unknown {
+  const read = settleSync(() => convert({ target }));
+  return read.kind === 'ok' ? read.value : {};
 }
 
 export function jsonSchema(
-  schema: StandardJsonSchema,
-  options: JsonSchemaOptions = {},
-): JsonSchemaDocument {
+  schema: StandardJSONSchema,
+  options: JSONSchemaOptions = {},
+): JSONSchemaDocument {
   const target = options.target ?? 'draft-2020-12';
   if (!Object.hasOwn(DIALECTS, target)) {
-    throw new TypeError(`jsonSchema: unsupported target '${target}'`);
+    return panic(new TypeError(`jsonSchema: unsupported target '${target}'`));
   }
   const convert = converterOf(schema);
-  let raw: unknown;
-  try {
-    raw = convert({ target });
-  } catch (error) {
-    if (options.strict === true) throw error;
-    raw = {};
-  }
+  const raw = options.strict === true ? convert({ target }) : lenient(convert, target);
   const copy = jsonSafe(raw, []);
   const body = typeof copy === 'object' && copy !== null && !Array.isArray(copy) ? copy : {};
   return { $schema: DIALECTS[target], ...body };

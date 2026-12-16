@@ -2,17 +2,15 @@ import { posix } from 'node:path';
 import type { SourceCode } from '@oxlint/plugins';
 import type { GeneratedModuleId } from '../mapping.ts';
 
-/** Extension style of relative import specifiers. */
 export type ImportExtensionStyle = '.ts' | '.js' | '';
 
-/** Style used when a file gives no majority. */
 export const DEFAULT_IMPORT_EXTENSION_STYLE: ImportExtensionStyle = '.js';
 
-const RELATIVE_SPECIFIER = /^\.\.?\//;
-const RELATIVE_SPECIFIER_IN_SOURCE = /(?:from\s*|import\s*\(?\s*|import\s+)(['"])\.\.?\//;
-const SPECIFIER_IN_SOURCE = /(?:from\s*|import\s*\(?\s*|import\s+)(['"])(\.\.?\/[^'"]*)\1/g;
+const RELATIVE_SPECIFIER: RegExp = Object.freeze(/^\.\.?\//);
+const RELATIVE_SPECIFIER_IN_SOURCE: RegExp = Object.freeze(
+  /(?:from\s*|import\s*\(?\s*|import\s+)(['"])\.\.?\//,
+);
 
-/** Relative import specifier from a project-relative file to a generated module, in the given extension style. */
 export function relativeModuleSpecifier(
   fromFile: string,
   module: GeneratedModuleId,
@@ -30,10 +28,10 @@ function styleOfSpecifier(specifier: string): ImportExtensionStyle {
   return '';
 }
 
-/** Majority extension style of the file's existing relative imports; `.js` when there are none or on a tie. */
 export function importExtensionStyle(sourceCode: SourceCode): ImportExtensionStyle {
+  const specifiers = /(?:from\s*|import\s*\(?\s*|import\s+)(['"])(\.\.?\/[^'"]*)\1/g;
   const counts: Record<ImportExtensionStyle, number> = { '.ts': 0, '.js': 0, '': 0 };
-  for (const match of sourceCode.text.matchAll(SPECIFIER_IN_SOURCE)) {
+  for (const match of sourceCode.text.matchAll(specifiers)) {
     const specifier = match[2];
     if (specifier !== undefined) counts[styleOfSpecifier(specifier)] += 1;
   }
@@ -44,35 +42,46 @@ export function importExtensionStyle(sourceCode: SourceCode): ImportExtensionSty
   return DEFAULT_IMPORT_EXTENSION_STYLE;
 }
 
-/** Extension style of generated-module imports when a file's own relative imports give no evidence. */
 export const GENERATED_IMPORT_FALLBACK_STYLE: ImportExtensionStyle = '.ts';
 
-/**
- * Style for an import of a generated module: the file's majority style when it has relative imports,
- * otherwise `GENERATED_IMPORT_FALLBACK_STYLE` (the repository convention of explicit `.ts` specifiers).
- */
 export function generatedImportStyle(sourceCode: SourceCode): ImportExtensionStyle {
   return RELATIVE_SPECIFIER_IN_SOURCE.test(sourceCode.text)
     ? importExtensionStyle(sourceCode)
     : GENERATED_IMPORT_FALLBACK_STYLE;
 }
 
-/** Path of `filename` relative to `cwd` (posix separators) when it lies below it, otherwise unchanged. */
-export function projectRelativePath(filename: string, cwd: string): string {
-  const file = filename.replaceAll('\\', '/');
-  const root = cwd.replaceAll('\\', '/').replace(/\/$/, '');
-  return posix.isAbsolute(file) && root !== '' && file.startsWith(`${root}/`)
-    ? file.slice(root.length + 1)
+const DRIVE_PATH: RegExp = Object.freeze(/^[A-Za-z]:\//);
+const DRIVE_PREFIX_LENGTH = 2;
+
+function collapsed(file: string): string {
+  return DRIVE_PATH.test(file)
+    ? file.slice(0, DRIVE_PREFIX_LENGTH) + posix.normalize(file.slice(DRIVE_PREFIX_LENGTH))
     : file;
 }
 
-/** Directory that holds the source files and the generated `src/migrated/*` helpers. */
+function withDriveSpellingOf(root: string, file: string): string {
+  if (!DRIVE_PATH.test(root) || !DRIVE_PATH.test(file)) return file;
+  const rootDrive = root.slice(0, DRIVE_PREFIX_LENGTH);
+  const fileDrive = file.slice(0, DRIVE_PREFIX_LENGTH);
+  return rootDrive.toLowerCase() === fileDrive.toLowerCase()
+    ? `${rootDrive}${file.slice(DRIVE_PREFIX_LENGTH)}`
+    : file;
+}
+
+export function projectRelativePath(filename: string, cwd: string): string {
+  const file = filename.replaceAll('\\', '/');
+  const absoluteRoot = collapsed(cwd.replaceAll('\\', '/'));
+  const root = absoluteRoot.replace(/\/$/, '');
+  const inside = collapsed(file);
+  const rooted = posix.isAbsolute(file) || DRIVE_PATH.test(file);
+  const compared = withDriveSpellingOf(absoluteRoot, inside);
+  return rooted && root !== '' && compared.startsWith(`${root}/`)
+    ? inside.slice(root.length + 1)
+    : file;
+}
+
 export const SOURCE_ROOT = 'src';
 
-/**
- * Project-relative path of a file for importing a `src/migrated/*` helper. A bare file name (no directory: stdin,
- * `<input>`, or a name without a known location) is taken to live in `src/`, the layout the migration targets.
- */
 export function sourceRelativePath(filename: string, cwd: string): string {
   const path = projectRelativePath(filename, cwd);
   return path.includes('/') ? path : `${SOURCE_ROOT}/${path}`;

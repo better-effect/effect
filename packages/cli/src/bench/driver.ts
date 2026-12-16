@@ -1,33 +1,25 @@
-import type { Clock } from '../ports.ts';
+import type { RunContext } from '@better-effect/core';
 
-/** Calls the entry once with an event. */
+function reading(context: RunContext | undefined): number {
+  return context?.clock?.monotonic?.() ?? context?.clock?.now() ?? performance.now();
+}
+
 export type Invoke = (event: unknown) => Promise<unknown>;
 
-/** How many invocations to make and how. */
 export interface DrivePlan {
-  /** Measured invocations. */
   readonly total: number;
-  /** Invocations before measuring starts (not counted, not timed). */
   readonly warmup: number;
-  /** Maximum invocations in flight at once. */
   readonly concurrency: number;
 }
 
-/** What one drive measured. */
 export interface DriveResult {
-  /** Measured invocations that resolved. */
   readonly completed: number;
-  /** Measured invocations that rejected. */
   readonly failures: number;
-  /** Highest number of invocations in flight at any moment (warm-up included). */
   readonly maxInFlight: number;
-  /** Latency of each completed measured invocation, in milliseconds. */
-  readonly latenciesMs: readonly number[];
-  /** Wall time of the measured part, in milliseconds. */
-  readonly elapsedMs: number;
+  readonly latencies: readonly number[];
+  readonly elapsed: number;
 }
 
-/** Runs `count` tasks with at most `limit` in flight; every task settles before the pool resolves. */
 async function pool(
   count: number,
   limit: number,
@@ -44,43 +36,38 @@ async function pool(
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, count)) }, worker));
 }
 
-/** Drives `invoke` with the same event: warm-up first, then `total` measured calls with at most `concurrency` in flight; a rejection is counted, never thrown. */
 export async function runInvocations(
   invoke: Invoke,
-  event: unknown,
+  value: unknown,
   plan: DrivePlan,
-  clock: Clock,
+  context?: RunContext,
 ): Promise<DriveResult> {
   let inFlight = 0;
   let maxInFlight = 0;
+  const start = async (): Promise<unknown> => invoke(value);
   const call = async (): Promise<boolean> => {
     inFlight += 1;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
-    try {
-      await invoke(event);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      inFlight -= 1;
-    }
+    const [settled] = await Promise.allSettled([start()]);
+    inFlight -= 1;
+    return settled.status === 'fulfilled';
   };
   await pool(plan.warmup, plan.concurrency, async () => {
     await call();
   });
-  const latenciesMs: number[] = [];
+  const latencies: number[] = [];
   let failures = 0;
-  const started = clock.nowMs();
+  const started = reading(context);
   await pool(plan.total, plan.concurrency, async () => {
-    const begin = clock.nowMs();
-    if (await call()) latenciesMs.push(clock.nowMs() - begin);
+    const begin = reading(context);
+    if (await call()) latencies.push(reading(context) - begin);
     else failures += 1;
   });
   return {
-    completed: latenciesMs.length,
+    completed: latencies.length,
     failures,
     maxInFlight,
-    latenciesMs,
-    elapsedMs: clock.nowMs() - started,
+    latencies,
+    elapsed: reading(context) - started,
   };
 }

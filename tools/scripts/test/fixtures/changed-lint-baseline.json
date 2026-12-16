@@ -1,0 +1,58 @@
+{
+  "changed": {
+    "packages/core/src/index.ts": {
+      "count": 114,
+      "digest": "061fa113a73cba1d350fe128af6d3114f3e4a9ceee05716cbfacfcdd6bcbe109"
+    },
+    "packages/kernel/src/airlock.ts": {
+      "count": 113,
+      "digest": "def956bf01fb2fe50b1289e8b693bf50aed65e902434f21447d3707d57b3c652"
+    },
+    "packages/cli/src/index.ts": {
+      "count": 112,
+      "digest": "542ac5570778a166cccf15a9303dde74ccfe5bae259fb901f7b166000859fcaf"
+    },
+    "packages/lint/src/rules/no-comments.ts": {
+      "count": 112,
+      "digest": "542ac5570778a166cccf15a9303dde74ccfe5bae259fb901f7b166000859fcaf"
+    },
+    "packages/wire/src/wire.ts": {
+      "count": 114,
+      "digest": "061fa113a73cba1d350fe128af6d3114f3e4a9ceee05716cbfacfcdd6bcbe109"
+    },
+    "packages/test/src/index.ts": {
+      "count": 114,
+      "digest": "061fa113a73cba1d350fe128af6d3114f3e4a9ceee05716cbfacfcdd6bcbe109"
+    },
+    "packages/core/test/types.spec.ts": {
+      "count": 109,
+      "digest": "2ef327528705b19ce3390c8a950ae26b5158741d2c6f77937d54b7f8973af1f5"
+    },
+    "packages/kernel/test/airlock.spec.ts": {
+      "count": 108,
+      "digest": "0be6ce33f12a3d0ddc0f41d173cc1f4f8a2b0299e958c0bc5e47c5a4d8d1d1f2"
+    },
+    "packages/cache/test/memo.spec.ts": {
+      "count": 109,
+      "digest": "2ef327528705b19ce3390c8a950ae26b5158741d2c6f77937d54b7f8973af1f5"
+    },
+    "tools/scripts/changed-lint.ts": {
+      "count": 109,
+      "digest": "987ac9a2bc6de91b9fa745220bc081a4ca4ae5aae44f8e1bc486aa15dad906d4"
+    },
+    "tools/scripts/test/changed-lint.spec.ts": {
+      "count": 109,
+      "digest": "2ef327528705b19ce3390c8a950ae26b5158741d2c6f77937d54b7f8973af1f5"
+    },
+    "packages/kernel/src/fake-clock.ts": {
+      "count": 113,
+      "digest": "def956bf01fb2fe50b1289e8b693bf50aed65e902434f21447d3707d57b3c652"
+    }
+  },
+  "listed": {
+    "packages/core/src/all.ts": {
+      "count": 114,
+      "digest": "061fa113a73cba1d350fe128af6d3114f3e4a9ceee05716cbfacfcdd6bcbe109"
+    }
+  }
+}

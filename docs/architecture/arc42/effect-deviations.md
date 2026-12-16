@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # Effect deviations table (QG-15 Effect parity by default)
 
@@ -15,6 +15,7 @@ Version 30 Nov 2026 (pass 4). Created from the arc42 review part 2 (`phase3/VOIC
 - Effect behaviour is described in our own words from the reference clone and the behaviour spec (phase 2, 2,152 statements). No Effect text is copied (C-05, ST-46).
 
 Column meanings:
+
 - **Kind:**
   - **syntax**: same behaviour, different spelling;
   - **behaviour**: the observable result differs;
@@ -29,7 +30,7 @@ Column meanings:
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
 | DV-01 | Several runners: one resolves or rejects a promise, one gives back an exit value, one runs synchronously, one forks | One runner, `run(op, deps, { signal })`, which never rejects (DL-27) | syntax + behaviour (no rejecting runner) | QG-11 one way per task; DL-04 | API check: no other runner export. Type test: `run` returns `Promise<Result>`. Lint `no-floating-op` | The rejecting runner becomes `run`, plus an explicit `if (r.kind !== 'ok')` at the call site that reproduces the rejection where the caller relied on it |
-| DV-02 | Effect v4 keeps a **flat list** of reasons in its Cause (v3 had a tree with sequential and parallel branches) | A flat result `{ kind }` (ok, failure, defect, aborted); the other outcomes are in the `errors` list (DL-46) | **none (matched, DL-41)**: parity with Effect v4 | — | Types: the kind union must be exhausted (`switch-exhaustiveness-check`). Test QS-19 | Cause inspection → `kind` plus `errors` |
+| DV-02 | Effect v4 keeps a **flat list** of reasons in its Cause (v3 had a tree with sequential and parallel branches) | A flat result `{ kind }` (ok, failure, defect, aborted); the other outcomes are in the `errors` list (DL-46) | **none (matched, DL-41)**: parity with Effect v4 | A flat result is simpler (QG-11; DL-26, DL-41) | Types: the kind union must be exhausted (`switch-exhaustiveness-check`). Test QS-19 | Cause inspection → `kind` plus `errors` |
 | DV-03 | The rejecting runner wraps the error in a library error object | The defect keeps the **original error object** (same identity, real stack, `instanceof` works) | behaviour | QG-02 debuggable; Sentry and Datadog see the real error | Runtime code. Test: identity assertion `r.error === thrown` | Nothing to rewrite |
 | DV-04 | Effect v4 keeps all reasons in the Cause list, with no main one | One **main** outcome by precedence (defect > failure > abort); the rest in `errors` | behaviour (a main outcome is chosen) | QG-10 correctness floor (DL-15): a bug is never hidden behind an expected failure | Runtime code. Test QS-19 | Nothing to rewrite; the report notes it where `all` or `scope` is used |
 
@@ -37,7 +38,7 @@ Column meanings:
 
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
-| DV-05 | A finished parent interrupts its still-running children, then waits | **Same default** (`onExit: 'abort'`, DL-28). Difference: every `scope` must **state** `onExit` | syntax | QG-00, QG-11: no silent default for agents | Lint `explicit-scope-exit` (error) | Writes `onExit: 'abort'` explicitly (replaces the old FIX-MIG-03) |
+| DV-05 | A finished parent interrupts its still-running children, then waits | **Same default** (exit mode `'abort'`, DL-28). Difference: every `scope` must **state** its exit mode | syntax | QG-00, QG-11: no silent default for agents | Lint `explicit-scope-exit` (error) | Writes the exit mode `'abort'` explicitly (replaces the old FIX-MIG-03) |
 | DV-06 | Interruption can happen at any step boundary of the fiber, without the code asking | Cancellation is **cooperative**: the `AbortSignal` reaches every child within one event-loop turn, and code that ignores it keeps running until it stops | behaviour | DL-01 no fiber runtime (QG-02, QG-08, QG-09) | Lint `forward-signal` (error), `check-signal-in-loops`, `no-orphan-promise` (error), `no-swallowed-abort` (warning). Runtime: the scope waits; `abandonAfter` reports `AbandonedWork` (DL-17). Test QS-06, QS-16 | Long loops get a signal check; the report lists third-party calls that ignore the signal |
 | DV-07 | The runtime yields automatically during long CPU-bound work | No automatic yielding; `yieldNow()` is explicit | behaviour | DL-01 | Lint `check-signal-in-loops` (warning, DL-78; message points to `yieldNow`) | Inserts `await yieldNow()` or `signal.throwIfAborted()` where Effect relied on fiber yielding, and lists each insertion in the report (DL-66, SP-18, T-21) |
 | DV-08 | Fiber dumps and supervision of live fibers | Dev-only `liveOps()`, stripped from production | scope | DL-01, QG-08 | CI size check proves it is absent from the production build (QG-02.5) | Supervisor and fiber-dump calls map to `liveOps()` in development; production uses are reported |
@@ -57,7 +58,7 @@ Column meanings:
 
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
-| DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | none (matched) | — | Behaviour tests (D-12/D-52 statements) | — |
+| DV-15 | `times` counts extra tries; no wait between tries unless a schedule is given | **Same** (DL-33) | none (matched) | Matched on purpose for QG-15 parity, so a migrated retry keeps its count and timing (DL-26, DL-33) | Behaviour tests (D-12/D-52 statements) | — |
 | DV-16 | The HTTP client's retry ignored `Retry-After` until a recent fix; schedule timing could repeat with no delay just before a boundary | `Retry-After` is honoured in the fetch recipe and in `retry` when a value carries it; timing uses integer milliseconds | behaviour (improvement) | QG-10, BP-09 (fix the rough edges, keep the default) | Runtime code. Tests in the schedule spec. Lint `no-instant-network-retry` (warning) | Nothing to rewrite |
 | DV-17 | A combinator algebra builds schedules | Policy objects and options (`exponential({ base, factor, max })`, `retryIf`, `retryOnError`) | syntax | QG-11, QG-12 | API check. Types | Common combinations map one to one; others are reported (breaker DL-73 and limiter DL-81 map to ours with Effect's options written out; cron: platform scheduler plus a cron library) |
 
@@ -65,9 +66,9 @@ Column meanings:
 
 | ID | Effect default | better-effect | Kind | Reason | Enforced by | Migration |
 |---|---|---|---|---|---|---|
-| DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | none (matched) | — | Behaviour tests (wire spec) | Layer graphs → `wire({...})` |
+| DV-18 | Layers: built once and shared, independent ones in parallel, typed build failures, released in reverse order, built when the program first runs | **Same** (DL-32, `wire` lazy by default) | none (matched) | Same build and release order (DL-26, DL-32) | Behaviour tests (wire spec) | Layer graphs → `wire({...})` |
 | DV-19 | Service tags, layers, provide, merge and a managed runtime (several concepts) | One function `wire` plus a plain object | syntax | QG-01, QG-12 | API check | Rewrites |
-| DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | none (matched) | — | Test package | — |
+| DV-20 | Default clock service, swapped in tests | **Same** (DL-08: ambient `now()` / `sleep()`, fake clock per run) | none (matched) | Time can be replaced in tests (DL-26, DL-08) | Test package | — |
 | DV-21 | Scoped resources with acquire/release; finalizer errors kept in the cause | `using` / `await using` + `resource`; cleanup errors kept in the `SuppressedError` style | syntax | DL-03 platform standard | Lint `no-undisposed-handle` (error), `no-manual-release` (warning). Test QS-17 | Rewrites |
 
 ### 1.6 Observability
@@ -134,14 +135,15 @@ Closed 1 Dec (DL-86): our error shape differs, so DV-41 is added below.
 
 DV-47 to DV-50 (the late decisions of 1 Dec, DL-132, DL-134, DL-135) are in "Effect deviations table part 2 (DV-47 to DV-50)" (Drive id in G0 Index); this doc stays under the 30 kB target (DL-64).
 
-
 Not a deviation row, checked on purpose:
+
 - **Circuit breaker (DL-73):** Effect's keyed breaker has no default trip policy or open duration (the caller states both); it rejects with a typed error by default, counts every failure including defects, ignores interruption and emits no spans. Whether our named default constants differ from that is open (Q-CB-02); a row is added only if they do. The migration writes Effect's options out either way (SP-20).
 - **Late rejection of abandoned work (DL-76):** Effect ignores a settlement that arrives after interruption; so do we (swallowed by default, like `Promise.race`). Our extra span event and development warning are diagnostics, not a behaviour change.
 
 ## 2. Matched by design (no deviation)
 
 These are listed so that an audit sees parity was checked, not assumed:
+
 - the flat result list (DV-02, Effect v4);
 - scope exit abort (DV-05, apart from the explicit-statement rule);
 - retry counts and no default wait (DV-15);
@@ -164,6 +166,7 @@ The table counts the lines that still carry the old meaning. The counts are line
 | DL-28 abort default (word "join"; includes unrelated uses) | `join` | 217 | 84 | 276 | 60 | 161 | 51 |
 
 Other artefacts to update in the propagation pass:
+
 - **Behaviour spec:** the 14 statements re-based to join in the final pass (reason "Q-API-core-04 join") go back to abort. The statements about defects propagating as thrown errors are re-based to the `defect` kind (DL-27).
 - **API specs:**
   - `core.md` / `core.d.ts`: remove `runOrThrow` and `fromPromise`; `scope` options `{ onExit: 'abort' | 'join' }`; `run` never rejects.
@@ -193,12 +196,10 @@ Three earlier defaults now conflict with QG-15. Each is a real choice between pa
    - Option (a): keep the platform meaning and live with a same-name surprise.
    - Option (b): make `race` mean first success, like Effect, which then differs from `Promise.race`.
    - Option (c): drop the name `race` and keep only `any` (first success) and `firstSettled` (first to settle).
-
    Recommendation: **(c)**, because a name that means two things in the two worlds the user comes from fails both QG-12 and QG-15.
 3. **DV-14 airlock transient retry on by default:**
    - Option (a): keep it, with the transient list always written visibly.
    - Option (b): off by default, like Effect.
-
    Recommendation: **(a)**. The retry happens only for errors the airlock author listed by name, so it is not a hidden default, and the CLI-generated airlocks from migration start with an empty list (Effect behaviour kept).
 
 ## Best practices and caveats (to discuss)

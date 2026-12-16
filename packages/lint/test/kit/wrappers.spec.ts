@@ -1,69 +1,7 @@
-/*
-Feature: Wrapper chains
-  As a rule author of max-wrapper-depth and suggest-extract
-  I want one model of nested wrapper calls around an op
-  So that both rules count and compare the same chains
-
-  Scenario: default wrappers
-    Given the shipped defaults
-    Then core lists timeout, shield, provide, recover, map, mapError, tap, orElse
-    And schedule lists retry and repeat, cache lists memo, otel lists traced
-
-  Scenario: depth one
-    Given timeout(op(...), 1000)
-    Then the chain has one link named timeout with opArgIndex 0
-
-  Scenario: depth two to four, outermost first
-    Given timeout(retry(recover(shield(base)), opts), 1000)
-    Then the chain is timeout, retry, recover, shield in that order, each with its call node
-
-  Scenario: traced takes the name first
-    Given traced('name', retry(base))
-    Then the first link is traced with opArgIndex 1 and the chain continues into retry
-
-  Scenario: a non-wrapper call stops the chain
-    Given timeout(makeOp(), 1)
-    Then the chain has one link, and a call that is not a wrapper gives an empty chain
-
-  Scenario: a non-call wrapped argument stops the chain
-    Given timeout(base, 1) where base is an identifier
-    Then the chain has one link
-
-  Scenario: aliased and namespace-qualified wrappers
-    Given import { retry as again } and import * as sch from '@better-effect/schedule'
-    Then again(base) and sch.retry(base) are links named retry
-
-  Scenario: a lookalike from another library is not a wrapper
-    Given retry imported from 'other-lib'
-    Then the chain is empty
-
-  Scenario: a call without arguments
-    Given timeout()
-    Then the chain has one link and ends
-
-  Scenario: identical keys for different wrapped ops
-    Given timeout(retry(a, { times: 3 }), 100) and timeout(retry(b, { times: 3 }), 100)
-    Then chainKey is equal
-
-  Scenario: different keys for different options
-    Given retry(a, { times: 3 }) and retry(a, { times: 4 })
-    Then chainKey differs
-
-  Scenario: key text
-    Given timeout(retry(a, { times: 3 }), 1000)
-    Then chainKey is "timeout(1000)>retry({ times: 3 })>·"
-    And an empty chain has the key "·"
-
-  Scenario: literal shapes (exported for suggest-extract)
-    Given literals, plain templates, unary minus, arrays and plain-key objects of those
-    Then isLiteralShape is true
-    And an identifier, a call, a template with an expression, a shorthand, computed or spread property, a method and a non-node value give false
-
-Unit tests are generated from this BDD description.
-*/
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import { betterEffectNamespaces, betterEffectNames } from '../../src/kit/better-effect-imports.ts';
-import type { NodeRecord } from '../../src/kit/ast.ts';
+import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 import {
   DEFAULT_WRAPPERS,
   chainKey,
@@ -81,13 +19,13 @@ import { traced } from '@better-effect/otel';
 function chainOf(code: string, imports = IMPORTS): { chain: readonly WrapperLink[]; text: string } {
   const full = `${imports}${code};`;
   const parsed = parse(full);
-  const body = (parsed.program as unknown as { body: NodeRecord[] }).body;
-  const statement = body[body.length - 1];
+  const body = nodesOf(asRecord(parsed.program)['body']);
+  const statement = body.at(-1);
   const call = statement?.['expression'];
-  if (typeof call !== 'object' || call === null) throw new Error('no call');
+  assert(isRecord(call), 'no call');
   return {
     chain: wrapperChain(
-      call as NodeRecord,
+      call,
       betterEffectNames(parsed.program),
       betterEffectNamespaces(parsed.program),
     ),
@@ -195,7 +133,7 @@ describe('isLiteralShape', () => {
   function shapeOf(code: string): boolean {
     const parsed = parse(`const x = ${code};`);
     const declarator = nodeOf(parsed, 'VariableDeclarator');
-    return isLiteralShape((declarator as unknown as NodeRecord)['init']);
+    return isLiteralShape(asRecord(declarator)['init']);
   }
 
   it('is true for literals, plain templates, unary, arrays and plain-key objects of those', () => {

@@ -10,15 +10,15 @@ Exit codes:
 2 usage or configuration error
 3 type errors remain after the repair loop
 4 tests differ before and after, or an assertion changed
-5 a harness gate was exceeded (only with --gate)
 6 not reproducible: dirty tree, no lockfile, or Node does not satisfy engines
 7 internal error of the tool
 
 Rules of the migrate-from-effect preset:
-- explicit-return-type
+- bound-hard-deadlines
+- check-signal-in-loops
+- consistent-type-imports
 - explicit-scope-exit
 - forward-signal
-- loop-checks-signal
 - max-wrapper-depth
 - migrate-cache
 - migrate-combinators
@@ -27,6 +27,7 @@ Rules of the migrate-from-effect preset:
 - migrate-gen
 - migrate-imports
 - migrate-logging
+- migrate-option
 - migrate-pipe
 - migrate-promise-interop
 - migrate-resources
@@ -49,25 +50,27 @@ Rules of the migrate-from-effect preset:
 - no-escaping-lease-value
 - no-fail-without-return
 - no-floating-op
-- no-floating-promises
 - no-floating-spawn
+- no-foreign-fail
 - no-generator-ops
+- no-generic-error
+- no-hand-rolled-cache
 - no-handle-in-op-body
 - no-ignored-outcome
 - no-instanceof-failure
 - no-instant-network-retry
 - no-leaked-secret
 - no-manual-release
-- no-misused-promises
+- no-mixed-breakers
+- no-mixed-rate-limiters
 - no-name-class-mismatch
-- no-namespace
 - no-nested-run
 - no-nonexhaustive-switch
 - no-orphan-promise
 - no-pipe-chains
 - no-platform-duplicate
 - no-promise-all-in-op
-- no-raw-throwing-call
+- no-raw-library-call
 - no-renamed-api
 - no-result-in-factory
 - no-retry-if
@@ -76,15 +79,19 @@ Rules of the migrate-from-effect preset:
 - no-suspicious-duration
 - no-throw-in-op
 - no-throwing-parse
+- no-traced-single-op
 - no-unannotated-factory
 - no-unbounded-repeat
+- no-undeclared-use
 - no-underscore-tag
+- no-undisposed-handle
 - no-unfiltered-retry
 - no-unmapped-failure
 - no-unsafe-transient
 - no-unused-deps
 - no-use-in-stream-callback
+- no-wildcard-module-syntax
+- no-wire-deps
 - race-semantics
-- require-abandon-after
-- require-using
+- transient-flag
 - unwrap-at-edges

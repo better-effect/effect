@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/core/src",
   "tags": ["scope:lib", "type:core"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -16,7 +17,8 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "rstest run",
-        "cwd": "{projectRoot}"
+        "cwd": "{projectRoot}",
+        "env": { "NODE_OPTIONS": "--conditions=@better-effect/source" }
       }
     },
     "lint": {
@@ -24,7 +26,6 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "rslint --quiet {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
@@ -33,7 +34,25 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/size-check.ts core"
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts core"
+      }
+    },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts core"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts core --write"
+      }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts core"
       }
     }
   }

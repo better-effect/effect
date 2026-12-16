@@ -1,0 +1,108 @@
+import path from 'node:path';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import {
+  callerRepository,
+  commitAll,
+  fixtureGit,
+  repositoryState,
+} from './support/isolated-git.ts';
+import {
+  BASE_REF,
+  CLEAN,
+  CONFIG,
+  DID_NOT_LOAD,
+  FINDING,
+  MEMO,
+  NO_CONFIG,
+  NO_KERNEL,
+  NO_MERGE_BASE,
+  PASS_LINE,
+  PROCESS_TIMEOUT_MS,
+  createFixtures,
+  expectFindings,
+  expectRefusal,
+  pathsOf,
+} from './support/changed-lint.ts';
+import type { Run } from './support/changed-lint.ts';
+
+const { changed, cleanup, repository, run } = createFixtures();
+
+afterAll(cleanup);
+
+describe('[changed-lint] the full rule set on the changed files', () => {
+  it(
+    '[CL-6] [regression] a missing base ref is a setup problem and never a pass, with or without the kernel',
+    () => {
+      const kernelless = repository({}, CONFIG, NO_KERNEL);
+      commitAll(kernelless.root, { [MEMO]: CLEAN }, kernelless.environment);
+      for (const fixture of [changed({ [MEMO]: CLEAN }), kernelless]) {
+        fixtureGit(fixture.root, ['update-ref', '-d', BASE_REF], fixture.environment);
+        expectRefusal(run(fixture), NO_MERGE_BASE);
+      }
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-9] a missing root config and a default export that is no array are setup problems',
+    () => {
+      const missing = repository({}, NO_CONFIG);
+      commitAll(missing.root, { [MEMO]: CLEAN }, missing.environment);
+      const wrong = changed({ [MEMO]: CLEAN }, 'export default { rules: {} };\n');
+      for (const fixture of [missing, wrong]) {
+        expectRefusal(run(fixture), /^changed-lint: .+; nothing was linted$/m);
+      }
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-10] an unknown argument and a base option without a value print the usage and lint nothing',
+    () => {
+      const fixture = changed({ [MEMO]: FINDING });
+      for (const args of [['--all'], ['--base'], ['--base', 'origin/main', 'extra']]) {
+        const result = run(fixture, ...args);
+        expect(`${result.stdout}${result.stderr}`).toMatch(/usage.*--base/i);
+        expect(result.stdout).not.toMatch(/findings|0 files/);
+        expect(result.status, result.stderr).toBe(2);
+      }
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-12] inherited git variables of another repository do not redirect the run or change it',
+    () => {
+      const fixture = changed({ [MEMO]: FINDING });
+      const caller = path.join(fixture.folder, 'caller');
+      const inherited = callerRepository(caller, fixture.environment);
+      const before = repositoryState(caller, fixture.environment);
+      const result = run({ ...fixture, environment: inherited });
+      expect(pathsOf(expectFindings(result, 1))).toStrictEqual([MEMO]);
+      expect(repositoryState(caller, fixture.environment)).toStrictEqual(before);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+
+  it(
+    '[CL-13] a root config that does not finish loading is named and never ends as a pass',
+    () => {
+      const load = (statement: string): Run => run(changed({ [MEMO]: CLEAN }, `${statement};\n`));
+      const thrown = ["throw new Error('config boom')", "throw 'config boom'"].map(load);
+      const bare = load('throw undefined');
+      const silent = load('process.exit(0)');
+      const loud = load('process.exit(3)');
+      for (const result of [...thrown, bare, silent, loud]) {
+        expect(result.stderr).toMatch(DID_NOT_LOAD);
+        expect(result.stdout).not.toMatch(PASS_LINE);
+      }
+      for (const result of [...thrown, bare]) {
+        expect(result.status).toStrictEqual(expect.any(Number));
+        expect(result.status).not.toBe(0);
+      }
+      for (const result of thrown) expect(result.stderr).toContain('config boom');
+      expect([silent.status, loud.status]).toStrictEqual([2, 3]);
+    },
+    PROCESS_TIMEOUT_MS,
+  );
+});

@@ -1,82 +1,25 @@
-/*
-Feature: core/timeout-error
-  As an application author
-  I want the failure that `timeout` produces to be named `TimeoutLimitError` and to say how long it waited
-  So that it reads like the platform's own timeout error, is told apart by `name` and is easy to match
-
-  Governing rules: DL-114, DL-144 (`Timeout` becomes `TimeoutLimitError { ms }`), D-03 (the deadline failure is typed),
-  S-core-20 (failures are told apart by `name`), DL-123 (the factory is `NamedError`; this feature does not depend
-  on that rename, it reads the name only through the instance). Core keeps no alias under the old name: nothing is
-  published.
-
-  Scenario: core exports TimeoutLimitError and no longer exports Timeout
-    When I list the runtime exports of the core entry point
-    Then the list holds "TimeoutLimitError"
-    And the list holds no "Timeout"
-
-  Scenario: a TimeoutLimitError names its duration
-    When I build new TimeoutLimitError({ ms: 1500 })
-    Then it is an instance of Error and of TimeoutLimitError
-    And its name is "TimeoutLimitError" and its ms is 1500
-    And it has no _tag property
-
-  Scenario: the default message states the duration
-    When I build new TimeoutLimitError({ ms: 1500 })
-    Then its message is "timed out after 1500 ms"
-    And its stack starts with "TimeoutLimitError"
-
-  Scenario: an own message wins over the default
-    When I build new TimeoutLimitError({ ms: 5, message: "gave up" })
-    Then its message is "gave up" and its ms is 5
-
-  Scenario: wire form
-    Given t = new TimeoutLimitError({ ms: 1500 })
-    Then t.toJSON() deep-equals { name: "TimeoutLimitError", ms: 1500 }
-    And JSON.stringify(t) is '{"name":"TimeoutLimitError","ms":1500}'
-
-  Scenario: a deadline that passes first ends the op with a TimeoutLimitError
-    Given a slow op under timeout(op, 20) and a manual clock
-    When the clock advances by 20 ms
-    Then the outcome is a failure whose error is a TimeoutLimitError with name "TimeoutLimitError" and ms 20
-
-  Scenario: the signal of the timed op is aborted with a TimeoutLimitError
-    Given a timed op that records the reason of its abort
-    When the deadline passes
-    Then the recorded reason is a TimeoutLimitError whose ms is the configured limit
-
-  Scenario: recover handles the failure by the new name
-    Given recover(timeout(slow, 20), { TimeoutLimitError: (e) => e.ms })
-    When the clock advances by 20 ms
-    Then the outcome is ok with value 20
-
-Unit tests are generated from this BDD description.
-*/
-
 import { describe, expect, it } from '@rstest/core';
-import { op } from '../src/op.ts';
+import { op } from '../../kernel/src/op.ts';
 import { recover } from '../src/recover.ts';
-import { run } from '../src/run.ts';
-import { settle } from '../src/outcome.ts';
+import { run } from '../../kernel/src/run.ts';
+import { settle } from '../../kernel/src/outcome.ts';
+import { unreachable } from '../../kernel/src/unreachable.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Op, RunContext } from '../src/types.ts';
-import { manualClock } from './support/manual-clock.ts';
-import { delayed, early, flushAll } from './support/ops.ts';
+import type { Op, RunContext } from '../../kernel/src/types.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import { delayed, early, flushAll, throwNow } from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 
 const SPEC_TIMEOUT_MS = 3000;
 
-/**
- * The class is read through a dynamic import so that this file compiles before the rename. Until DL-114 is built
- * the export is missing and every test fails on the missing name, which is the reason this spec exists.
- */
-async function loadClass(): Promise<
-  new (fields: { readonly ms: number; readonly message?: string }) => Error
-> {
+type TimeoutClass = new (fields: { readonly ms: number; readonly message?: string }) => Error;
+
+const isTimeoutClass = (value: unknown): value is TimeoutClass => typeof value === 'function';
+
+async function loadClass(): Promise<TimeoutClass> {
   const loaded: Record<string, unknown> = await import('../src/index.ts');
   const found = loaded['TimeoutLimitError'];
-  if (typeof found !== 'function') {
-    throw new Error('core does not export TimeoutLimitError');
-  }
-  return found as new (fields: { readonly ms: number; readonly message?: string }) => Error;
+  return isTimeoutClass(found) ? found : unreachable('core does not export TimeoutLimitError');
 }
 
 async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
@@ -122,7 +65,8 @@ describe('core/timeout-error', () => {
     const error = new TimeoutLimitError({ ms: 1500 });
     const toJSON: unknown = Reflect.get(error, 'toJSON');
     expect(typeof toJSON).toBe('function');
-    expect(JSON.parse(JSON.stringify(error))).toEqual({
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- the spec reads the JSON wire form that toJSON writes, and structuredClone skips toJSON
+    expect(JSON.parse(JSON.stringify(error))).toStrictEqual({
       name: 'TimeoutLimitError',
       ms: 1500,
     });
@@ -154,12 +98,9 @@ describe('core/timeout-error', () => {
       const clock = manualClock();
       const reasons: unknown[] = [];
       const watching = op('timeout-error-watch')(async (ctx) => {
-        try {
-          await ctx.sleep(60_000);
-        } catch (thrown) {
-          reasons.push(thrown);
-          throw thrown;
-        }
+        const reason = await rejectionOf(ctx.sleep(60_000));
+        reasons.push(reason);
+        return throwNow(reason);
       });
       const { pending } = await started(settle(timeout(watching, 50)), { clock });
       await clock.advance(50);
@@ -180,7 +121,7 @@ describe('core/timeout-error', () => {
       });
       const { pending } = await started(recovered, { clock });
       await clock.advance(20);
-      expect(await pending).toEqual({ kind: 'ok', value: 20 });
+      expect(await pending).toStrictEqual({ kind: 'ok', value: 20 });
     },
     SPEC_TIMEOUT_MS,
   );

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CLAUDE_ENV_FILE\" ] && echo \"export NX_CACHE_DIRECTORY=\\\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")/.nx/cache\\\"\" >> \"$CLAUDE_ENV_FILE\"; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}

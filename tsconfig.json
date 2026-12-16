@@ -2,16 +2,5 @@
   "extends": "./tsconfig.base.json",
   "compileOnSave": false,
   "files": [],
-  "references": [
-    { "path": "./packages/cache" },
-    { "path": "./packages/cli" },
-    { "path": "./packages/core" },
-    { "path": "./packages/lint" },
-    { "path": "./packages/schedule" },
-    { "path": "./packages/schema" },
-    { "path": "./packages/sync" },
-    { "path": "./packages/test" },
-    { "path": "./packages/wire" },
-    { "path": "./tools" }
-  ]
+  "references": []
 }

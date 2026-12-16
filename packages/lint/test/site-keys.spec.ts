@@ -1,49 +1,64 @@
-/*
-Feature: Mapping keys of report sites that name no Effect member (MESSAGE_KEYS, T-1272)
-  As the upgrade report
-  I want every migrate report that can sit off `Module.member` text to resolve to a mapping row through MESSAGE_KEYS
-  So that no report site falls into the `unmapped` group
-
-  Scenario: every MESSAGE_KEYS entry is live
-    Given the MESSAGE_KEYS table
-    Then every `<rule>/<messageId>` names a message id of that migrate rule's catalogue row
-    And every value is the key of a MAPPING row
-
-  Scenario Outline: every message that can report off member text has a key
-    Given the message id <id> whose report can sit on text without `Module.member`
-    Then MESSAGE_KEYS has an entry for it
-    Examples:
-      | id                          |
-      | migrate-cache/autoMemo         |
-      | migrate-cache/autoCacheGet     |
-      | migrate-cache/autoCacheMember  |
-
-  Scenario: the memo read maps to the construction row
-    Given `const cache = yield* makeItemCache` reported as migrate-cache/autoMemo on the read
-    Then MESSAGE_KEYS maps migrate-cache/autoMemo to Cache.makeWith
-
-  Scenario: cache maintenance maps to rows of the memo handle (T-1292)
-    Given `Cache.invalidate(cache, key)` and `Cache.invalidateAll(cache)` reported as migrate-cache/autoCacheMember
-    Then MESSAGE_KEYS maps migrate-cache/autoCacheMember to Cache.invalidate
-    And MAPPING has auto rows for Cache.invalidate and Cache.invalidateAll on the migrate-cache rule
-    And each row cites a line of a conversion bundle that names its member
-
-  Scenario: an unknown message id has no key
-    Given the id migrate-cache/notAMessage
-    Then MESSAGE_KEYS has no entry for it
-
-Unit tests below are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE } from '../src/catalogue.ts';
 import { MAPPING } from '../src/mapping.ts';
 import { MESSAGE_KEYS } from '../src/mapping/site-keys.ts';
 
-/** Message ids whose report can sit on text that names no `Module.member` (a read of a construction, an aliased receiver). */
 const OFF_MEMBER_MESSAGES: readonly string[] = [
   'migrate-cache/autoMemo',
   'migrate-cache/autoCacheGet',
   'migrate-cache/autoCacheMember',
+];
+
+const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
+  ['migrate-cache/autoCacheGet', 'Cache.get'],
+  ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
+  ['migrate-cache/autoMemo', 'Cache.makeWith'],
+  ['migrate-combinators/autoFlip', 'Effect.flip'],
+  ['migrate-combinators/autoShield', 'Effect.uninterruptible'],
+  ['migrate-error-handling/autoMapError', 'Effect.mapError'],
+  ['migrate-error-handling/autoSettleBody', 'Effect.catchCause'],
+  ['migrate-error-handling/fallbackExitUsage', 'Effect.exit'],
+  ['migrate-gen/autoOpContext', 'Effect.gen'],
+  ['migrate-imports/autoAddImport', 'Imports.add'],
+  ['migrate-imports/autoRemoveSpecifier', 'Imports.remove'],
+  ['migrate-pipe/autoPipe', 'Function.pipe'],
+  ['migrate-pipe/manualPipeArg', 'Function.pipe'],
+  ['migrate-pipe/manualPipeShape', 'Function.pipe'],
+  ['migrate-run/autoRun', 'Effect.runPromise'],
+  ['migrate-run/autoRunExit', 'Effect.runPromiseExit'],
+  ['migrate-run/autoRunFactoryDeps', 'Run.provide'],
+  ['migrate-run/autoRunProvide', 'Run.provide'],
+  ['migrate-run/autoRunSyncUnwrap', 'Effect.runSync'],
+  ['migrate-run/fallbackExitUsage', 'Effect.runPromiseExit'],
+  ['migrate-run/fallbackRunFork', 'Effect.runFork'],
+  ['migrate-run/fallbackRunSync', 'Effect.runSync'],
+  ['migrate-schema/autoAnnotate', 'Schema.annotate'],
+  ['migrate-schema/autoErrorIssues', 'Schema.SchemaError'],
+  ['migrate-schema/autoFilterCheckThrows', 'Checks.canThrow'],
+  ['migrate-schema/autoFilterThrows', 'Checks.canThrow'],
+  ['migrate-schema/autoIssueFormat', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoIssueFormatter', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoIssueRead', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
+  ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
+  ['migrate-schema/autoSchemaType', 'Schema.Type'],
+  ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
+  ['migrate-services/autoLayerEntry', 'Layer.succeed'],
+  ['migrate-services/autoLayerMerge', 'Layer.mergeAll'],
+  ['migrate-services/autoLayerParamType', 'Layer.succeed'],
+  ['migrate-services/autoLayerReturnType', 'Layer.succeed'],
+  ['migrate-services/autoLayerType', 'Layer.succeed'],
+  ['migrate-services/autoManagedRuntime', 'ManagedRuntime.make'],
+  ['migrate-services/autoServiceDeps', 'Context.Service'],
+  ['migrate-services/autoServiceFactory', 'Layer.succeed'],
+  ['migrate-services/autoServiceImport', 'Context.Service'],
+  ['migrate-services/autoServiceInterface', 'Context.Service'],
+  ['migrate-services/autoStaticLayerUse', 'Layer.succeed'],
+  ['migrate-tagged-error/autoErrorTagRead', 'Data.TaggedError'],
+  ['migrate-time/autoClockMover', 'TestClock'],
+  ['migrate-time/autoDuration', 'Duration.millis'],
+  ['migrate-time/autoFakeClock', 'TestClock'],
+  ['migrate-time/autoNow', 'Clock.currentTimeMillis'],
 ];
 
 const keyOf = (id: string): string | undefined =>
@@ -58,7 +73,7 @@ describe('MESSAGE_KEYS (T-1272)', () => {
     const stale = Object.entries(MESSAGE_KEYS).filter(
       ([id, key]) => !id.startsWith('migrate-') || !messages.has(id) || !rows.has(key),
     );
-    expect(stale).toEqual([]);
+    expect(stale).toStrictEqual([]);
   });
 
   for (const id of OFF_MEMBER_MESSAGES) {
@@ -83,6 +98,13 @@ describe('MESSAGE_KEYS (T-1272)', () => {
       expect(row?.source).toMatch(/^C08:\d+/);
     });
   }
+
+  it('[MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+    expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
+      EXPECTED_MESSAGE_KEYS,
+    );
+    expect(Object.isFrozen(MESSAGE_KEYS)).toBe(true);
+  });
 
   it('[site-keys] an unknown message id has no key', () => {
     expect(keyOf('migrate-cache/notAMessage')).toBeUndefined();

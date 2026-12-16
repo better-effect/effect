@@ -1,35 +1,17 @@
 import type { Node } from '@oxlint/plugins';
 import { lookup } from '../mapping.ts';
-import { asNode, asRecord, childNodes, isRecord, parentOf } from './ast.ts';
+import { asNode, asRecord, childNodes, isRecord, nodesOf, parentOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
+import { enclosingFunction } from './core-ops.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/**
- * True when any descendant of `node` resolves to a mapping entry with fix `auto` (inner-first ownership); the callee
- * of a call node is the node's own use and is not counted. Same check as `hasPendingInnerUse` without `includeCallee`.
- */
 export function hasPendingAutoDescendant(node: Node, bindings: Bindings): boolean {
   return hasPendingInnerUse(node, bindings);
 }
 
-function isFunction(node: NodeRecord): boolean {
-  return (
-    node['type'] === 'ArrowFunctionExpression' ||
-    node['type'] === 'FunctionExpression' ||
-    node['type'] === 'FunctionDeclaration'
-  );
-}
-
-function enclosingFunction(from: NodeRecord): NodeRecord | undefined {
-  let current = parentOf(from);
-  while (current !== undefined && !isFunction(current)) current = parentOf(current);
-  return current;
-}
-
-/** True when `node` is the returned expression of a callback argument of a call whose entry has `ownsCallbackReturns`. */
 export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
   const record = asRecord(node);
   const parent = parentOf(record);
@@ -46,46 +28,31 @@ export function isOwnedCallbackReturn(node: Node, bindings: Bindings): boolean {
   );
 }
 
-/** The callee of the call that receives `callback` as an argument, when it is a node. */
 function callbackCalleeOf(callback: NodeRecord): NodeRecord | undefined {
   const call = parentOf(callback);
   if (call === undefined || call['type'] !== 'CallExpression') return undefined;
-  if (!Array.isArray(call['arguments'])) return undefined;
-  if (!(call['arguments'] as readonly unknown[]).includes(callback)) return undefined;
+  if (!nodesOf(call['arguments']).includes(callback)) return undefined;
   const callee = call['callee'];
   return isRecord(callee) ? callee : undefined;
 }
-
-const pendingInnerCache = new WeakMap<object, boolean>();
-const pendingInnerWithCalleeCache = new WeakMap<object, boolean>();
 
 function isOwnedElsewhere(node: NodeRecord, bindings: Bindings): boolean {
   const type = node['type'];
   if (type !== 'MemberExpression' && type !== 'TSQualifiedName' && type !== 'Identifier') {
     return false;
   }
-  const resolved = resolveEffectMember(node as unknown as Node, bindings);
+  const resolved = resolveEffectMember(asNode(node), bindings);
   return resolved !== undefined && lookup(resolved.module, resolved.member)?.fix === 'auto';
 }
 
-/**
- * Phase 3 ownership check: true when any descendant of `node` still resolves to a mapping entry with fix `auto`
- * (an inner rule has not rewritten it yet). The callee of a call node is the node's own use and is not counted,
- * unless `includeCallee` is set (the node is an operand of the caller, so its callee is an inner use).
- */
 export function hasPendingInnerUse(node: Node, bindings: Bindings, includeCallee = false): boolean {
   const root = asRecord(node);
-  const cache = includeCallee ? pendingInnerWithCalleeCache : pendingInnerCache;
-  const cached = cache.get(root);
-  if (cached !== undefined) return cached;
-  const found =
+  return (
     (includeCallee && isOwnedElsewhere(root, bindings)) ||
-    scanDescendants(root, bindings, includeCallee);
-  cache.set(root, found);
-  return found;
+    scanDescendants(root, bindings, includeCallee)
+  );
 }
 
-/** Depth-first search of the descendants of `root` for a node that is still owned by an inner rule. */
 function scanDescendants(root: NodeRecord, bindings: Bindings, includeCallee: boolean): boolean {
   const callee = root['type'] === 'CallExpression' && !includeCallee ? root['callee'] : undefined;
   const stack: NodeRecord[] = childNodes(root).filter((child) => child !== callee);

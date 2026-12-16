@@ -1,0 +1,56 @@
+{
+  "name": "@better-effect/kernel",
+  "version": "0.1.0-alpha.0",
+  "description": "Internal to better-effect. Import from `@better-effect/core`.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@better-effect/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./internal": {
+      "@better-effect/source": "./src/internal/index.ts",
+      "types": "./dist/internal/index.d.ts",
+      "import": "./dist/internal/index.js",
+      "default": "./dist/internal/index.js"
+    },
+    "./guards": {
+      "@better-effect/source": "./src/guards.ts",
+      "types": "./dist/guards.d.ts",
+      "import": "./dist/guards.js",
+      "default": "./dist/guards.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./internal": {
+        "types": "./dist/internal/index.d.ts",
+        "import": "./dist/internal/index.js",
+        "default": "./dist/internal/index.js"
+      },
+      "./guards": {
+        "types": "./dist/guards.d.ts",
+        "import": "./dist/guards.js",
+        "default": "./dist/guards.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

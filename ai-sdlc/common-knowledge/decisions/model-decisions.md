@@ -1,0 +1,24 @@
+# Model decisions
+
+- A model decision is one issue of the tracker. File it with <action>tracker:file-issue</action>.
+- Its body holds five parts: the question, the options with their ids and evidence and with no rank, the lines `Reversibility:` and `Rollback:`, the line `Asker-vendor: <vendor>`, and the list `Used by:` with the items that wait for it.
+- Which decisions models may take, the ids and the shown order of the options, and what a pick holds: `ai-sdlc/common-knowledge/decisions/decision-policy.md`.
+- Its labels: the kind "decision", "decided by models" and the state "decide".
+- Two agents pick. Each one runs on another vendor than the asker, and the two run on different vendors. Who may pick, which pick counts, what a picker may read, and when no quorum can come: `ai-sdlc/common-knowledge/decisions/decision-quorum.md`.
+- A pick is one <fact>tracker.markers:pick</fact> marker. The agent posts it before it reads the comments of the issue. Then it adds the label of its vendor.
+- Two equal counted picks are an agreed decision. The agent of the newer counted pick posts the <fact>tracker.markers:decided-by-models</fact> marker and moves the issue to the state "approval".
+- On each waiting item, that agent removes the decision issue as a dependency with <action>tracker:remove-dependency</action>, and adds the line `Decided-by: #<decision issue>` to the body with <action>tracker:edit-issue-body</action>.
+- Two different counted picks go to a person. So does a question that models never decide.
+- An agreed decision holds at once. The work goes on before a person approves it.
+- A person approves or rejects each agreed decision at the question desk. The issue stays open until then.
+- Cite an agreed decision by the number of its issue. After the approval it has an id in the decision log. Then cite that id.
+- An agent that uses an agreed decision for another item adds that item to the list `Used by:`.
+- To find a decision, search both places: the decision log and the model decisions. Use <action>tracker:list-model-decisions</action>.
+- After a rejection: the pick stays in the record with the reason and the decision of the person. A new issue carries the change. Each open item on the list `Used by:` goes back to plan.
+- A merged item on the list `Used by:` stays merged. No agent reverts it on its own. The new issue names each merged PR, the compensating change and the check that proves it. That issue goes through plan and review as any issue.
+
+<setup>
+
+- `ai-sdlc/setup/tracker.md`
+
+</setup>

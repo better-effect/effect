@@ -1,4 +1,4 @@
-> Synced from Google Drive (master) at H12, 2026-12-01; do not edit here — edit on Drive.
+> Synced from Google Drive (master) on 2026-12-12; do not edit here — edit on Drive.
 
 # CHANGES: phase 3 arc42 Markdown versions vs the Drive originals (29 Nov 2026)
 
@@ -221,29 +221,6 @@ Not applied in G3: R5 §4 items 36 (rest), 37, 38, 39, 40, 41 (they depend on D-
 
 Closed in pass 2 by DL-05: Q-P3-02, Q-P3-03, Q-P3-10 (and, in `migration-automatic.md`, Q-MIG-02 and Q-MIG-06).
 
-## Pass 10 — late voice decisions of 1 Dec (DL-126 to DL-140; text pass H12)
-
-**Brief.** The user's late voice decisions of 1 Dec 2026 ("Memory part 4") were applied exactly as stated; nothing new was decided. One row per decision group in D1 part 4 (DL-126 channels and naming, DL-127 site, DL-128 Zephyr ST-46 and pilots, DL-129 D-63 items, DL-130 general recipe rule, DL-131 streams, DL-132 to DL-137 for D-32 to D-37, DL-138 naming rule, DL-139 D-38, DL-140 D-39 decided part).
-
-**Changed.** D1 gets a fourth part (new doc; parts 1 to 3 and the index edited in place) and §3 "not decided" now holds the open D-39 part (Q-P3-51 to Q-P3-53). VOICE-DECISIONS has §12. R5: D-32 to D-38 and D-63 are DECIDED, D-39 is PARTLY DECIDED, D-40 carries a one-line note that its recommendation differs from DL-32 and DL-61 (lazy by default); the R5 docs were rebuilt with the existing builder. G1 (docs MCP server moves Could to Should; channels, pilots), G2, G3, G4, G6 (QS-54 to QS-60), G8 (PC-121), R1, deviations (part 2 holds DV-47 to DV-50), lint plan (no-floating-op, id-length, NamedError quick-fix, doc gate), migration (supplement SP-34 to SP-41), recipes plan (RP-28 to RP-32). API specs: one-object call shape in `core.d.ts` (`CallOptions`), `shield` and `resource` docs, `map(fn, { concurrency })`, `jsonSchema` (was `toJsonSchema`), `formatIssues`; single-letter parameters such as `s.spawn` renamed to `group.spawn`; the post-build normaliser `normalise-h12.mjs` joins `build-all.sh`. 18 conversion bundles were rebuilt and re-uploaded.
-
-**Open (recorded, not decided).** Q-P3-51 to Q-P3-53 (D-39 open part), Q-P3-54 (does `run` and the `clock` object follow the one-object call shape), Q-P3-55 (docs MCP server vs a live-ops development MCP server), Q-LT-36 (is the polish preset the `adopt` loop), Q-MIG-28 (does the migration write `strict: true` on `jsonSchema`).
-
-**Not done in this pass (listed, not skipped).** The other stream operators are not yet rewritten to the curried form of Q-API-stream-01; single-letter lambda parameters outside scopes (`x`, `e`, `r`, `c`, `m`, `k`, `a`, `b`) in conversion snippets are not yet rewritten (the `id-length` rule will list them); the MCP recipe package name is "to verify".
-
-**Best practices and caveats (pass 10, to discuss)**
-
-- BP-P10-01 A new rule that touches every snippet needs a post-build normaliser next to the builders, or the next build undoes it. Source type: own observation (`normalise-h12.mjs`).
-- BP-P10-02 When a doc is near the size limit, new content goes into a supplement doc named in the original (D1 part 4, deviations part 2, migration supplement). Source type: own design rule (DL-64).
-
-## Best practices and caveats (to discuss)
-
-- BP-01 Successor files next to a Drive master. Source type: own rule (G0: Google Drive is the only master copy, docs are edited in place). Caveat: publishing Markdown successors creates two copies until the Drive docs are replaced or marked superseded. Question: do these files replace the Google Docs in Drive, or are the Google Docs updated from them?
-- BP-02 "DL-next-x" was a placeholder numbering. Source type: own analysis. Done in pass 2 for G1, G3, G6 and this file (D1 §2.1 has the mapping). Caveat: the other phase 3 documents and the Drive addendum still use the placeholders; a search for `DL-next-` finds them.
-- BP-03 Parallel phase 3 documents. Source type: own analysis. Caveat: `phase3/G8-platform-conventions.md`, `phase3/lint-and-tooling-plan.md` and `phase3/migration-automatic.md` were being written while these files were; they were not available to cross-check. Rule names, rule IDs and the migration design must be reconciled against G1 §1.2 and G3 CC-17 to CC-20 once all are done.
-- BP-04 The Q-P3 series is new. Source type: own analysis. Caveat: the questions are not yet in `reconcile/questions.json` or R5; they need registering at the next R5 rebuild.
-- BP-05 Successors pile up. Source type: own rule (G0: Drive is the master). Caveat: D1, G1, G2, G3, G6 and R1 now exist as Markdown successors while the Drive Google Docs are older. The question of BP-01 is now urgent: replace the Drive docs from these files in one pass, or keep editing two copies.
-
 ## Pass 3 — arc42 review part 2 (voice, evening 29 Nov; applied in chat 20:30)
 
 Source: `VOICE-DECISIONS-2026-11-29.md` §5. Backups of the pass-2 versions: `phase3/.{G1,G2,G3,G6,D1,R1}.pre-review2.md`.
@@ -403,7 +380,6 @@ Numbering: brief part 1 asked for "DL-64 onward"; DL-64 was the doc-size rule, s
 | Checks | `check-test-ids.mjs` (in `check-all`); `phase2/testmap.json` deleted; `check-xref` banned-word scan over every current doc; `normalise-voice3.mjs` step in `build-all.sh` | DL-69, DL-72 |
 | "adapter" rewrite | Prose rewritten in every current doc, R5 data, phase 2 specs and behaviour specs, ledgers and conversion pages (about 2 000 places); identifiers and third-party names allow-listed (`phase3/scripts-voice3/adapter-allow.json`) until Q-RP-01 | DL-72 |
 
-
 ### Best practices and caveats (pass 6, to discuss)
 
 - BP-P6-01 Generated specs need their edits in the builders. Source type: own observation (30 Nov: `build-all.sh` overwrote direct edits of `schedule.md`). Edits now live in the builder templates, `rules.mjs`, the hand-written `.d.ts` files, and the post-build step `normalise-voice3.mjs`.
@@ -489,3 +465,26 @@ Source: the 1 Dec lines of the project memory (Drive folder "memory (better-effe
 
 - BP-P9-01 Renames must skip historical mentions. Source type: own observation (a rename turned "replaces `deps.background.spawn`" into "replaces `waitUntil`"). The shared rename function now keeps "`X` is renamed", "replaces `X`", "formerly `X`" and "was `X`" as written.
 - BP-P9-02 Regex anchors for table rows. Source type: own observation. When a long literal anchor misses on Drive (a cell differs by a character), a regex anchor ending at the row's unique doc id finds the row without reading indexes.
+
+## Pass 10 — late voice decisions of 1 Dec (DL-126 to DL-140; text pass H12)
+
+**Brief.** The user's late voice decisions of 1 Dec 2026 ("Memory part 4") were applied exactly as stated; nothing new was decided. One row per decision group in D1 part 4 (DL-126 channels and naming, DL-127 site, DL-128 Zephyr ST-46 and pilots, DL-129 D-63 items, DL-130 general recipe rule, DL-131 streams, DL-132 to DL-137 for D-32 to D-37, DL-138 naming rule, DL-139 D-38, DL-140 D-39 decided part).
+
+**Changed.** D1 gets a fourth part (new doc; parts 1 to 3 and the index edited in place) and §3 "not decided" now holds the open D-39 part (Q-P3-51 to Q-P3-53). VOICE-DECISIONS has §12. R5: D-32 to D-38 and D-63 are DECIDED, D-39 is PARTLY DECIDED, D-40 carries a one-line note that its recommendation differs from DL-32 and DL-61 (lazy by default); the R5 docs were rebuilt with the existing builder. G1 (docs MCP server moves Could to Should; channels, pilots), G2, G3, G4, G6 (QS-54 to QS-60), G8 (PC-121), R1, deviations (part 2 holds DV-47 to DV-50), lint plan (no-floating-op, id-length, NamedError quick-fix, doc gate), migration (supplement SP-34 to SP-41), recipes plan (RP-28 to RP-32). API specs: one-object call shape in `core.d.ts` (`CallOptions`), `shield` and `resource` docs, `map(fn, { concurrency })`, `jsonSchema` (was `toJsonSchema`), `formatIssues`; single-letter parameters such as `s.spawn` renamed to `group.spawn`; the post-build normaliser `normalise-h12.mjs` joins `build-all.sh`. 18 conversion bundles were rebuilt and re-uploaded.
+
+**Open (recorded, not decided).** Q-P3-51 to Q-P3-53 (D-39 open part), Q-P3-54 (does `run` and the `clock` object follow the one-object call shape), Q-P3-55 (docs MCP server vs a live-ops development MCP server), Q-LT-36 (is the polish preset the `adopt` loop), Q-MIG-28 (does the migration write `strict: true` on `jsonSchema`).
+
+**Not done in this pass (listed, not skipped).** The other stream operators are not yet rewritten to the curried form of Q-API-stream-01; single-letter lambda parameters outside scopes (`x`, `e`, `r`, `c`, `m`, `k`, `a`, `b`) in conversion snippets are not yet rewritten (the `id-length` rule will list them); the MCP recipe package name is "to verify".
+
+**Best practices and caveats (pass 10, to discuss)**
+
+- BP-P10-01 A new rule that touches every snippet needs a post-build normaliser next to the builders, or the next build undoes it. Source type: own observation (`normalise-h12.mjs`).
+- BP-P10-02 When a doc is near the size limit, new content goes into a supplement doc named in the original (D1 part 4, deviations part 2, migration supplement). Source type: own design rule (DL-64).
+
+## Best practices and caveats (to discuss)
+
+- BP-01 Successor files next to a Drive master. Source type: own rule (G0: Google Drive is the only master copy, docs are edited in place). Caveat: publishing Markdown successors creates two copies until the Drive docs are replaced or marked superseded. Question: do these files replace the Google Docs in Drive, or are the Google Docs updated from them?
+- BP-02 "DL-next-x" was a placeholder numbering. Source type: own analysis. Done in pass 2 for G1, G3, G6 and this file (D1 §2.1 has the mapping). Caveat: the other phase 3 documents and the Drive addendum still use the placeholders; a search for `DL-next-` finds them.
+- BP-03 Parallel phase 3 documents. Source type: own analysis. Caveat: `phase3/G8-platform-conventions.md`, `phase3/lint-and-tooling-plan.md` and `phase3/migration-automatic.md` were being written while these files were; they were not available to cross-check. Rule names, rule IDs and the migration design must be reconciled against G1 §1.2 and G3 CC-17 to CC-20 once all are done.
+- BP-04 The Q-P3 series is new. Source type: own analysis. Caveat: the questions are not yet in `reconcile/questions.json` or R5; they need registering at the next R5 rebuild.
+- BP-05 Successors pile up. Source type: own rule (G0: Drive is the master). Caveat: D1, G1, G2, G3, G6 and R1 now exist as Markdown successors while the Drive Google Docs are older. The question of BP-01 is now urgent: replace the Drive docs from these files in one pass, or keep editing two copies.

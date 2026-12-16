@@ -4,6 +4,7 @@
   "projectType": "library",
   "sourceRoot": "packages/cache/src",
   "tags": ["scope:lib", "type:package"],
+  "implicitDependencies": ["!tools"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -24,7 +25,6 @@
       "options": {
         "commands": [
           "oxlint --deny-warnings {projectRoot}",
-          "rslint --quiet {projectRoot}",
           "eslint --max-warnings 0 {projectRoot}"
         ],
         "parallel": false
@@ -33,7 +33,25 @@
     "size": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node tools/scripts/size-check.ts cache"
+        "command": "node --conditions=@better-effect/source tools/scripts/size-check.ts cache"
+      }
+    },
+    "api-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cache"
+      }
+    },
+    "api-report-write": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/api-report.ts cache --write"
+      }
+    },
+    "dist-scan": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/cli/scripts/dist-scan-gate.ts cache"
       }
     }
   }

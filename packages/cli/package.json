@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/cli",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "better-effect: deterministic Effect to better-effect migration CLI.",
   "license": "MIT",
   "bin": {
@@ -32,11 +32,15 @@
     }
   },
   "dependencies": {
+    "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/lint": "workspace:*",
     "@rslib/core": "catalog:",
-    "typescript": "catalog:"
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.8.0"
   }
 }

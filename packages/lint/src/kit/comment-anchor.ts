@@ -2,7 +2,6 @@ import type { SourceCode } from '@oxlint/plugins';
 import { rangeOf } from './ast.ts';
 import type { NodeRecord } from './ast.ts';
 
-/** Start of the comment block that sits directly above `node` (no blank line between), else the start of `node`. */
 export function anchorStart(sourceCode: SourceCode, node: NodeRecord): number {
   let start = rangeOf(node)[0];
   const text = sourceCode.text;

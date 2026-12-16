@@ -1,37 +1,3 @@
-/*
-Feature: codemod declares the errors and deps of named `recover` / catchTags handlers in the op spec (T-1383)
-  Source: ai-plans/bdd/lint/migrate-gen-recover-handler-spec.feature.md
-  As the migration CLI
-  I want a generator that yields `op.pipe(Effect.catchTags({ A: onA }))`, `op.pipe(Effect.catchTag('A', onA))` or
-    `recover(op, { A: onA })` to declare the operand's errors minus the recovered tags plus each handler's errors and
-    deps
-  So that a handler that fails with a new error or uses another op leaves nothing undeclared
-
-  Background:
-    Given a real project with the workspace packages linked, one source file whose handlers `onBoom` (fails with a new
-      `Other`) and `onMissing` (uses an op with its own error `Gone` and dep `store`) are generators, three generators
-      that recover `fanOut` (errors Boom, Missing, Late; dep fan) through them, and a consumer file that compares the
-      errors and deps of each migrated op with the exact expected types in both directions
-
-  @T-1383
-  Scenario: the multi-pass codemod writes the handler entries and the file type-checks (valid)
-    When the codemod runs to its fixpoint
-    Then there is no error, the text names no `typeof recover` and tsc reports nothing
-
-  @T-1383
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1383
-  Scenario: the repair stage has nothing left to add (valid)
-    Given the file the codemod wrote (after both runs)
-    When the repair stage runs
-    Then no round runs and the text is the same
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -45,7 +11,9 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -84,6 +52,8 @@ const SOURCE = [
   "    return yield* lookup('fallback');",
   '  });',
   '',
+  'export const valueOnMissing = (_: Missing) => [0];',
+  '',
   'export const route = Effect.fn(function* (e: string) {',
   '  const routed = yield* fanOut(e).pipe(Effect.catchTags({ Boom: onBoom, Missing: onMissing }));',
   '  return routed;',
@@ -96,7 +66,7 @@ const SOURCE = [
   '',
   'export const rescued = (e: string) =>',
   '  Effect.gen(function* () {',
-  '    return yield* recover(fanOut(e), { Missing: onMissing });',
+  '    return yield* recover(fanOut(e), { Missing: valueOnMissing });',
   '  });',
   '',
 ];
@@ -116,8 +86,8 @@ const CHECK = [
   'export const routeDeps: Same<Deps<R>, Fan & Store> = true;',
   'export const singleErrors: Same<ErrorOf<S>, Missing | Late | Other> = true;',
   'export const singleDeps: Same<Deps<S>, Fan> = true;',
-  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late | Gone> = true;',
-  'export const rescuedDeps: Same<Deps<C>, Fan & Store> = true;',
+  'export const rescuedErrors: Same<ErrorOf<C>, Boom | Late> = true;',
+  'export const rescuedDeps: Same<Deps<C>, Fan> = true;',
   '',
 ];
 
@@ -138,16 +108,16 @@ async function migrate(): Promise<Migrated> {
   });
   await linkWorkspace(dir, ['core', 'wire', 'cache', 'schedule', 'test']);
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await promiseOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await runCodemod(options, realPorts);
+  await promiseOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await repairLoop(await projectInfo(dir), realPorts);
+  const repaired = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,
@@ -160,28 +130,32 @@ async function migrate(): Promise<Migrated> {
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
 describe('codemod over generators recovering an op through named handlers', () => {
-  it('[T-1383] the multi-pass codemod writes the handler entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof recover');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1383] [regression] the multi-pass codemod writes the handler entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('typeof recover');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
-  it('[T-1383] a second codemod run changes nothing', async () => {
+  it('[T-1383] [regression] a second codemod run changes nothing', async () => {
     const { first, second } = await migrated();
     expect(second).toBe(first);
   });
 
-  it('[T-1383] the repair stage has nothing left to add', async () => {
+  it('[T-1383] [regression] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 });

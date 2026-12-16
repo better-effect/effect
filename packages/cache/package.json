@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/cache",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Memoisation and batching for @better-effect/core ops.",
   "license": "MIT",
   "files": [
@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/test": "workspace:*"
   },
   "peerDependencies": {

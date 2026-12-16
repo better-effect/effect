@@ -12,5 +12,5 @@
     "lib": ["es2024", "esnext.disposable", "dom"],
     "types": ["node"]
   },
-  "files": ["typetest.ts"]
+  "include": ["typetest/*.ts", "../../kernel/test/typetest-airlock-classify.ts"]
 }

@@ -12,6 +12,7 @@
     "typeRoots": ["../../../node_modules/@types"],
     "paths": {
       "@better-effect/core": ["../../../packages/core/src/index.ts"],
+      "@better-effect/kernel": ["../../../packages/kernel/src/index.ts"],
       "@better-effect/schedule": ["../../../packages/schedule/src/index.ts"],
       "@better-effect/cache": ["../../../packages/cache/src/index.ts"],
       "@better-effect/wire": ["../../../packages/wire/src/index.ts"],

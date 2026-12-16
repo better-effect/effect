@@ -1,30 +1,27 @@
-// Public entry of @better-effect/lint. Named re-exports only (no wildcard re-exports).
 export {
+  BORROWED_TYPESCRIPT_FILES,
   OXLINT_PRESET_FILES,
   PLUGIN_PREFIX,
   borrowed,
   buildPresets,
   configs,
-  plugin,
   presetRowIds,
   presets,
   renderOxlintPreset,
-  repoConfigs,
 } from './presets.ts';
-export type {
-  Borrowed,
-  BorrowedRule,
-  FlatConfigEntry,
-  PresetRules,
-  Presets,
-  RuleLevel,
-  YagniPlugin,
-} from './presets.ts';
+export type { BorrowedRule, FlatConfigEntry, PresetRules, YagniPlugin } from './presets.ts';
 export { plugin as default } from './presets.ts';
-export { FIX_MESSAGE_MISSING, checkFixMessages } from './catalogue.ts';
-export type { FixMessageFinding, FixMessagePlugin } from './catalogue.ts';
+export { filterByCompilerFlags } from './compiler-flags.ts';
+export type { CompilerFlags, FlagFilteredEntries, LeftOutRule } from './compiler-flags.ts';
+export { FIX_MESSAGE_MISSING, checkFixMessages, rowOf } from './catalogue.ts';
+export type {
+  CatalogueRow,
+  CompilerFlag,
+  CompilerFlagNeed,
+  FixMessageFinding,
+  FixMessagePlugin,
+} from './catalogue.ts';
 export { CHECK_DEFAULTS } from './check-defaults.ts';
-export type { CheckDefaults } from './check-defaults.ts';
 export { GENERATED_NAMES, KNOWN_NAMES, MAPPING, MAPPING_HASH } from './mapping.ts';
 export { MESSAGE_KEYS, MESSAGE_KEY_WINS } from './mapping/site-keys.ts';
 export type {

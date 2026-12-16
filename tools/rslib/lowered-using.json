@@ -1,0 +1,3 @@
+{
+  "_SuppressedError": "(globalThis.SuppressedError ?? function (error, suppressed, message) { return globalThis.Object.defineProperties(new globalThis.Error(message), { name: { value: 'SuppressedError', writable: true, configurable: true }, error: { value: error, writable: true, configurable: true }, suppressed: { value: suppressed, writable: true, configurable: true } }); })"
+}

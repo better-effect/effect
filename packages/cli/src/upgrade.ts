@@ -1,3 +1,7 @@
+import { causeOf, op } from '@better-effect/core';
+import type { Op, RunContext, ValueOf } from '@better-effect/core';
+import { attempt } from './airlocks/attempt.ts';
+import { promisedOp } from './airlocks/op-promise.ts';
 import { check } from './check.ts';
 import { runCodemod } from './codemod.ts';
 import { compose } from './compose.ts';
@@ -7,8 +11,9 @@ import { MAPPINGS_HASH_UNAVAILABLE } from './mapping-table.ts';
 import { generateModules } from './generate.ts';
 import { runHarness } from './harness.ts';
 import type { HarnessResult } from './harness.ts';
+import { runInit } from './init/stage.ts';
 import { runPolish } from './polish.ts';
-import type { PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
+import type { HarnessName, PolishGit, PolishHarness, PolishOutcome } from './polish.ts';
 import type { Ports } from './ports.ts';
 import { preflight } from './preflight.ts';
 import { buildReport, writeReport } from './report.ts';
@@ -18,93 +23,81 @@ import { failRun, runPipeline } from './upgrade/pipeline.ts';
 import { newRun } from './upgrade/run.ts';
 import { removeWorktree } from './worktree.ts';
 
-/** How migrated airlocks retry (`--semantics airlockTransient=...`): `preserve` writes `retry: false`, `enable` leaves it out. */
 export type AirlockTransientSemantics = 'preserve' | 'enable';
 
-/** How `timeout` semantics are migrated (`--semantics timeout=...`). */
 export type TimeoutSemantics = 'wait-for-cleanup' | 'deadline';
 
-/** The pipeline stages; `upgrade` calls them in this order and tests replace them with fakes. */
+export type Promised<F extends (...args: never[]) => Op<unknown>> = (
+  ...args: Parameters<F>
+) => Promise<ValueOf<ReturnType<F>>>;
+
 export interface UpgradeStages {
-  readonly preflight: typeof preflight;
-  readonly codemod: typeof runCodemod;
-  readonly compose: typeof compose;
+  readonly preflight: Promised<typeof preflight>;
+  readonly init: Promised<typeof runInit>;
+  readonly codemod: Promised<typeof runCodemod>;
+  readonly compose: Promised<typeof compose>;
   readonly generate: typeof generateModules;
   readonly planDependencies: typeof planDependencies;
-  readonly applyDependencies: typeof applyDependencies;
-  readonly repair: typeof repairLoop;
-  readonly check: typeof check;
-  readonly polish: typeof runPolish;
-  readonly harness: typeof runHarness;
+  readonly applyDependencies: Promised<typeof applyDependencies>;
+  readonly repair: Promised<typeof repairLoop>;
+  readonly check: Promised<typeof check>;
+  readonly polish: Promised<typeof runPolish>;
+  readonly harness: Promised<typeof runHarness>;
   readonly buildReport: typeof buildReport;
-  readonly writeReport: typeof writeReport;
+  readonly writeReport: Promised<typeof writeReport>;
 }
 
-/** The real stages. */
-export const DEFAULT_STAGES: UpgradeStages = {
-  preflight,
-  codemod: runCodemod,
-  compose,
+export const DEFAULT_STAGES: UpgradeStages = Object.freeze({
+  preflight: Object.freeze(promisedOp(preflight)),
+  init: Object.freeze(promisedOp(runInit)),
+  codemod: Object.freeze(promisedOp(runCodemod)),
+  compose: Object.freeze(promisedOp(compose)),
   generate: generateModules,
   planDependencies,
-  applyDependencies,
-  repair: repairLoop,
-  check,
-  polish: runPolish,
-  harness: runHarness,
+  applyDependencies: Object.freeze(promisedOp(applyDependencies)),
+  repair: Object.freeze(promisedOp(repairLoop)),
+  check: Object.freeze(promisedOp(check)),
+  polish: Object.freeze(promisedOp(runPolish)),
+  harness: Object.freeze(promisedOp(runHarness)),
   buildReport,
-  writeReport,
-};
+  writeReport: Object.freeze(promisedOp(writeReport)),
+});
 
-/** Polish loop settings of `upgrade`; absent means the loop is off. */
 export interface UpgradePolish {
   readonly harness: PolishHarness;
-  readonly maxRounds?: number;
   readonly git?: PolishGit;
   readonly markedTests?: ReadonlySet<string>;
 }
 
-/** Options of `better-effect upgrade` (flags of the task, already parsed). */
 export interface UpgradeOptions {
-  /** Absolute project root (the working tree is the after side). */
   readonly cwd: string;
-  /** `--only <glob>`. */
   readonly only?: string;
-  /** `--deps-from <tarball-dir>`: install better-effect packages from local tarballs. */
   readonly depsFrom?: string;
-  /** `--no-install`. */
   readonly install: boolean;
-  /** False for `--no-bench`: no worktree, no harness, `harness` stays absent from the report. */
   readonly bench: boolean;
-  /** `--gate`. */
-  readonly gate: boolean;
-  /** `--report-dir <dir>`, relative to `cwd` (default `be-migration`). */
   readonly reportDir: string;
-  /** `--semantics timeout=...`. */
   readonly timeout: TimeoutSemantics;
-  /** `--semantics airlockTransient=...`. */
   readonly airlockTransient?: AirlockTransientSemantics;
-  /** `--import-style`. */
   readonly importStyle: ImportStyle;
-  /** `--allow-node-mismatch`. */
   readonly allowNodeMismatch: boolean;
-  /** Node version to test against `engines.node` (`process.version` when absent). */
   readonly nodeVersion?: string;
-  /** The optional harness polish loop (off when absent). */
   readonly polish?: UpgradePolish;
-  /** Stages to use instead of `DEFAULT_STAGES` (partial overrides). */
+  readonly polishUnavailable?: string;
   readonly stages?: Partial<UpgradeStages>;
 }
 
-/** Result of reading the arguments of `better-effect upgrade`. */
 export type ParsedUpgradeArgs =
-  | { readonly ok: true; readonly options: Omit<UpgradeOptions, 'cwd' | 'stages' | 'nodeVersion'> }
+  | {
+      readonly ok: true;
+      readonly options: Omit<
+        UpgradeOptions,
+        'cwd' | 'stages' | 'nodeVersion' | 'polish' | 'polishUnavailable'
+      > & { readonly polishHarness?: 'auto' | HarnessName };
+    }
   | { readonly ok: false; readonly message: string };
 
-/** `<reportDir>/upgrade.json`: what this run did that the migration report has no field for. */
 export interface UpgradeRecord {
   readonly exitCode: number;
-  /** Stage names in the order they ran. */
   readonly stages: readonly string[];
   readonly node: {
     readonly version: string;
@@ -112,13 +105,9 @@ export interface UpgradeRecord {
     readonly mismatch: boolean;
     readonly allowed: boolean;
   };
-  /** True when the source files were rewritten and kept although the run did not exit 0. */
   readonly filesRewritten: boolean;
-  /** Plain-language notes, for example how to restore the tree with git after exit 3. */
   readonly notes: readonly string[];
-  /** The harness result; absent with `--no-bench`. */
   readonly harness?: HarnessResult;
-  /** The polish loop result; absent when the loop did not run. */
   readonly polish?: PolishOutcome['result'];
 }
 
@@ -126,14 +115,16 @@ export { MAPPINGS_HASH_UNAVAILABLE };
 export { parseUpgradeArgs } from './upgrade/args.ts';
 export { CLI_VERSION, exitCodeOf } from './upgrade/run.ts';
 
-/** Runs the pipeline preflight, before worktree, codemod, compose, generate, deps, repair, check, harness, report; resolves with the exit code and never throws for a stage failure (that is 7). */
-export async function upgrade(options: UpgradeOptions, ports: Ports): Promise<ExitCode> {
-  const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages });
-  try {
-    return await runPipeline(run);
-  } catch (cause) {
-    return await failRun(run, cause);
-  } finally {
-    if (run.before !== undefined) await removeWorktree(run.cwd, run.before.root, ports);
-  }
-}
+export const upgrade = (
+  options: UpgradeOptions,
+  ports: Ports,
+  context?: RunContext,
+): Op<ExitCode> =>
+  op('upgrade')(async (ctx): Promise<ExitCode> => {
+    const run = newRun(options, ports, { ...DEFAULT_STAGES, ...options.stages }, context);
+    const finished = await attempt(async () => ctx.use(runPipeline(run)));
+    const code =
+      finished.kind === 'ok' ? finished.value : await ctx.use(failRun(run, causeOf(finished)));
+    if (run.before !== undefined) await ctx.use(removeWorktree(run.cwd, run.before.root, ports));
+    return code;
+  });

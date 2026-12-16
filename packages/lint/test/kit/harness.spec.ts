@@ -1,27 +1,5 @@
-/*
-Feature: Multi-host rule test harness
-  As a rule author
-  I want one case table to run under the ESLint and the oxlint RuleTester
-  So that a rule behaves the same in every host and its fixes settle after one pass
-
-  Scenario: a syntax rule passes its table under both hosts
-    Given a dummy rule that renames the identifier foo to bar
-    When the same valid and invalid cases run under ESLint and oxlint
-    Then both hosts accept them
-
-  Scenario: every fixed output is checked for idempotency
-    Given an invalid case whose output is a string
-    Then the output is linted again as a valid case
-    And a case marked followUp is excluded from that check
-
-  Scenario: a typed table runs only where type information exists
-    Given a dummy rule that reports only when a TypeScript program is present
-    When the table is marked typed
-    Then ESLint runs it with the typed fixture project and oxlint is skipped
-
-Unit tests are generated from this BDD description.
-*/
 import { defineRule } from '@oxlint/plugins';
+import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { runRuleCases } from '../harness.ts';
 
 const renameFoo = defineRule({
@@ -57,6 +35,28 @@ const reportsWhenTyped = defineRule({
     };
   },
 });
+
+const reportsOnSecondFile = (): YagniRule => {
+  let linted = false;
+  return defineRule({
+    meta: { type: 'problem', messages: { second: 'second file' }, schema: [] },
+    createOnce(context) {
+      return {
+        Program(node) {
+          if (linted) context.report({ node, messageId: 'second' });
+          linted = true;
+        },
+      };
+    },
+  });
+};
+
+runRuleCases(
+  '[MS-08][regression] a rule factory gives every file a new rule object',
+  reportsOnSecondFile,
+  { valid: [{ code: '1;' }, { code: '2;' }], invalid: [] },
+  { hosts: ['eslint', 'oxlint'] },
+);
 
 runRuleCases(
   'rename-foo',

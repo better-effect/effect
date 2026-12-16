@@ -1,0 +1,34 @@
+export { readProcessDocs } from './files.ts';
+export {
+  AGENTS,
+  checkProcessDocs,
+  CONTRACT_FIELDS,
+  contractProblems,
+  cyclesOf,
+  extensionPoints,
+  extensionSteps,
+  linksIn,
+  liveFiles,
+  OUTPUT_KINDS,
+  responsibilityProblems,
+  ROUTES,
+  section,
+  switchProblems,
+  taskProblems,
+  TASKS,
+} from './model.ts';
+export type { Check, ProcessDocs } from './model.ts';
+export {
+  EXIT_PASS,
+  EXIT_PROBLEMS,
+  EXIT_USAGE,
+  LINE_PREFIX,
+  main,
+  run,
+  USAGE,
+} from './process-docs.ts';
+export type { Outcome } from './process-docs.ts';
+export { mainTrace, runTrace, TRACE_PREFIX, TRACE_USAGE } from './process-trace.ts';
+export { readSessionLogs, readsOfLog } from './trace-files.ts';
+export { INPUT_KEYS, LOOP_READS, pathsIn, traceReport } from './trace.ts';
+export type { Read, SessionTrace, TraceReport } from './trace.ts';

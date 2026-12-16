@@ -16,27 +16,19 @@ import {
 import type { CallExpression, Node } from 'typescript';
 import { compare } from './tests-read.ts';
 
-// Assertion comparison (HM-01, section 7.2).
-
-/** One assertion text that differs between the sides. */
 export interface AssertionChange {
   readonly file: string;
   readonly before: string;
   readonly after: string;
 }
 
-/** Result of the assertion check. */
 export interface AssertionDiff {
-  /** True when every assertion is the same or differs only where an Effect call was. */
   readonly unchanged: boolean;
-  /** Changes that weaken or alter an assertion (a matcher, an argument, a removed or added assertion). */
   readonly changed: readonly AssertionChange[];
-  /** Changes confined to sub-expressions that were Effect API calls; listed, not failed. */
   readonly allowed: readonly AssertionChange[];
 }
 
-/** Namespaces that count as Effect API when no import says otherwise. */
-const EFFECT_NAMESPACES: readonly string[] = [
+const EFFECT_NAMESPACES: readonly string[] = Object.freeze([
   'Effect',
   'Option',
   'Either',
@@ -56,11 +48,10 @@ const EFFECT_NAMESPACES: readonly string[] = [
   'Metric',
   'Config',
   'Clock',
-];
+]);
 
-const ASSERTION_ROOT = /^(expect|assert\w*)$/;
+const ASSERTION_ROOT = Object.freeze(/^(expect|assert\w*)$/);
 
-/** The identifier at the start of a call or property chain, when there is one. */
 function chainRoot(node: Node): string | undefined {
   let current: Node = node;
   for (;;) {
@@ -80,7 +71,6 @@ function chainRoot(node: Node): string | undefined {
   }
 }
 
-/** True when `node` is the object of a larger call or property chain. */
 function growsUpward(node: Node): boolean {
   const { parent } = node;
   return (
@@ -91,9 +81,8 @@ function growsUpward(node: Node): boolean {
   );
 }
 
-const squash = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const squash = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();
 
-/** An assertion call chain with the source ranges of the Effect API calls inside it. */
 interface Assertion {
   readonly text: string;
   readonly masked: readonly (readonly [number, number])[];
@@ -155,7 +144,6 @@ function assertionsOf(file: string, text: string): readonly Assertion[] {
   return found;
 }
 
-/** True when `after` equals `before` except inside the masked ranges of `before`. */
 function differsOnlyInMasks(before: Assertion, after: Assertion): boolean {
   if (before.masked.length === 0) return false;
   const segments: string[] = [];
@@ -167,7 +155,7 @@ function differsOnlyInMasks(before: Assertion, after: Assertion): boolean {
   segments.push(squash(before.text.slice(cursor)));
   const target = squash(after.text);
   const first = segments[0] ?? '';
-  const last = segments[segments.length - 1] ?? '';
+  const last = segments.at(-1) ?? '';
   if (!target.startsWith(first)) return false;
   let position = first.length;
   for (const middle of segments.slice(1, -1)) {
@@ -190,7 +178,6 @@ type Table = readonly (readonly number[])[];
 
 const cell = (table: Table, i: number, j: number): number => table[i]?.[j] ?? 0;
 
-/** Longest-common-subsequence lengths of the suffixes `before[i..]` and `after[j..]`. */
 function lcsTable(before: readonly Assertion[], after: readonly Assertion[]): Table {
   const table: number[][] = Array.from({ length: before.length + 1 }, () =>
     Array.from({ length: after.length + 1 }, () => 0),
@@ -206,7 +193,6 @@ function lcsTable(before: readonly Assertion[], after: readonly Assertion[]): Ta
   return table;
 }
 
-/** Pairs the two sides of a gap by position; the longer side's extras stay unpaired. */
 function pairGap(before: readonly Assertion[], after: readonly Assertion[]): readonly Pair[] {
   const pairs: Pair[] = [];
   for (let k = 0; k < Math.max(before.length, after.length); k += 1) {
@@ -220,7 +206,6 @@ function pairGap(before: readonly Assertion[], after: readonly Assertion[]): rea
   return pairs;
 }
 
-/** Pairs two assertion lists in order: identical texts are kept as anchors (longest common subsequence), the gaps between anchors pair up. */
 function align(before: readonly Assertion[], after: readonly Assertion[]): readonly Pair[] {
   const table = lcsTable(before, after);
   const pairs: Pair[] = [];
@@ -252,7 +237,6 @@ function align(before: readonly Assertion[], after: readonly Assertion[]): reado
   return pairs;
 }
 
-/** Records one aligned pair in `changed`, or in `allowed` when only Effect calls differ. */
 function classify(
   file: string,
   pair: Pair,
@@ -271,14 +255,13 @@ function classify(
   (onlyEffect ? allowed : changed).push(entry);
 }
 
-/** Compares every `expect(...)` and `assert...(...)` call text of the test files (path to text) of both sides. */
 export function assertionsUnchanged(
   beforeFiles: Readonly<Record<string, string>>,
   afterFiles: Readonly<Record<string, string>>,
 ): AssertionDiff {
   const changed: AssertionChange[] = [];
   const allowed: AssertionChange[] = [];
-  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].sort(
+  const files = [...new Set([...Object.keys(beforeFiles), ...Object.keys(afterFiles)])].toSorted(
     compare,
   );
   for (const file of files) {

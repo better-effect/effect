@@ -1,12 +1,10 @@
 import type { Node, SourceCode } from '@oxlint/plugins';
-import { asNode, isRecord, rangeOf } from '../../kit/ast.ts';
+import { asNode, asRecord, isRecord, nodesOf, rangeOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
-import { superTypeArgs } from '../../kit/text.ts';
+import { lineIndent, superTypeArgs } from '../../kit/text.ts';
 
-/** Indentation of one nesting level in generated class bodies. */
 const STEP = '  ';
 
-/** Plain-class rewrite of a `Data.TaggedClass` or `Data.Class` heritage: the replacement range and text. */
 export interface ClassRewrite {
   readonly range: readonly [number, number];
   readonly text: string;
@@ -33,12 +31,11 @@ function fieldOf(member: NodeRecord, sourceCode: SourceCode): Field | undefined 
   };
 }
 
-/** Fields of the type literal given as the class type argument; undefined when it is not a plain list of properties. */
 function fieldsOf(typeArgument: NodeRecord, sourceCode: SourceCode): readonly Field[] | undefined {
   const members = typeArgument['type'] === 'TSTypeLiteral' ? typeArgument['members'] : undefined;
   if (!Array.isArray(members)) return undefined;
   const fields: Field[] = [];
-  for (const member of members as readonly NodeRecord[]) {
+  for (const member of nodesOf(members)) {
     const field = fieldOf(member, sourceCode);
     if (field === undefined) return undefined;
     fields.push(field);
@@ -46,13 +43,6 @@ function fieldsOf(typeArgument: NodeRecord, sourceCode: SourceCode): readonly Fi
   return fields;
 }
 
-function lineIndent(sourceCode: SourceCode, node: NodeRecord): string {
-  const line = (node['loc'] as { start: { line: number } }).start.line;
-  const text = sourceCode.lines[line - 1] ?? '';
-  return /^\s*/.exec(text)?.[0] ?? '';
-}
-
-/** End offset of the class heritage: the super class or, when it is later, its type argument list. */
 function heritageEnd(klass: NodeRecord, superClass: NodeRecord): number {
   let end = rangeOf(superClass)[1];
   for (const key of ['superTypeArguments', 'superTypeParameters']) {
@@ -62,7 +52,6 @@ function heritageEnd(klass: NodeRecord, superClass: NodeRecord): number {
   return end;
 }
 
-/** Offset after the class name and type parameters, where the `extends` clause starts. */
 function nameEnd(klass: NodeRecord): number {
   const parameters = klass['typeParameters'];
   const id = klass['id'];
@@ -70,7 +59,6 @@ function nameEnd(klass: NodeRecord): number {
   return isRecord(id) ? rangeOf(id)[1] : rangeOf(klass)[0] + 'class'.length;
 }
 
-/** The class type argument and its fields; undefined when there are several arguments or it is not a plain property list. */
 function classFields(
   klass: NodeRecord,
   sourceCode: SourceCode,
@@ -79,12 +67,10 @@ function classFields(
   if (typeArguments.length > 1) return undefined;
   const argument: Node | undefined = typeArguments[0];
   if (argument === undefined && typeArguments.length > 0) return undefined;
-  const fields =
-    argument === undefined ? [] : fieldsOf(argument as unknown as NodeRecord, sourceCode);
+  const fields = argument === undefined ? [] : fieldsOf(asRecord(argument), sourceCode);
   return fields === undefined ? undefined : { argument, fields };
 }
 
-/** Rows of the generated body: `kind`, a readonly property per field and the constructor taking `fields`. */
 function generatedRows(
   tag: string | undefined,
   fields: readonly Field[],
@@ -106,11 +92,6 @@ function generatedRows(
   return rows;
 }
 
-/**
- * Plain class replacing `class X extends Data.TaggedClass('T')<F> { ... }` (`tag` given) or `Data.Class<F>`
- * (`tag` undefined): `kind` (H7, literal type inferred from the readonly initializer) when tagged, a readonly property per field of `F`, a constructor taking `fields`,
- * then the existing members. Undefined when the type argument is not an object type literal of simple properties.
- */
 export function plainClassRewrite(
   klass: NodeRecord,
   superClass: NodeRecord,

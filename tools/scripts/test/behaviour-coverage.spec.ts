@@ -1,95 +1,16 @@
-/*
-Feature: Behaviour coverage of in-scope ledger rows
-  Each in-scope row of kind "spec" must be referenced by at least one spec title "[B-<id>]"
-  under packages/*\/test, unless the out-of-scope allow-list names it.
-
-  Scenario: [BC-01] all spec rows of an enforced package are covered
-    Given rows/core.jsonl has spec rows B-a-01 and B-a-02 and core is enforced
-    And packages/core/test/a.spec.ts contains "[B-a-01]" and "[B-a-02]"
-    When the report runs
-    Then it exits 0 and prints "core: 2/2 spec rows covered"
-
-  Scenario: [BC-02] an uncovered spec row of an enforced package fails
-    Given core is enforced and B-a-02 is not referenced by any spec
-    When the report runs
-    Then it exits 1 and lists "B-a-02" under "core"
-
-  Scenario: [BC-03] an uncovered row of a package that is not enforced is only pending
-    Given schedule is not enforced and B-s-01 is not referenced
-    When the report runs
-    Then it exits 0 and prints "schedule: 0/1 spec rows covered (pending)"
-
-  Scenario: [BC-04] allow-listed rows count as accounted for
-    Given B-a-02 is listed in the allow-list with a reason
-    When the report runs with core enforced
-    Then it exits 0 and prints "1 allowed"
-
-  Scenario: [BC-05] rows of kind open and na are reported but never required
-    Given rows/core.jsonl also holds an open row and an na row
-    When the report runs
-    Then they are counted in the "open" and "na" totals and do not cause failure
-
-  Scenario: [BC-06] out-of-scope row files are skipped
-    Given rows/out-of-scope-wire-keyed.jsonl exists
-    When the report runs
-    Then no package named "out-of-scope-wire-keyed" appears in the report
-
-  Scenario: [BC-07] a spec title with an id unknown to the ledger fails
-    Given a spec contains "[B-does-not-exist]"
-    When the report runs
-    Then it exits 1 and prints "unknown ledger id B-does-not-exist"
-
-  Scenario: [BC-08] an allow-list entry unknown to the ledger fails
-    Given the allow-list names B-missing
-    When the report runs
-    Then it exits 1
-
-  Scenario: [BC-09] a malformed row line is an error with its location
-    Given line 2 of rows/core.jsonl is not valid JSON
-    When the report runs
-    Then it exits 2 and prints "rows/core.jsonl:2"
-
-  Scenario: [BC-10] a missing rows folder skips coverage but still checks ids
-    Given the rows folder does not exist
-    When the report runs
-    Then it prints a warning containing "rows not found" and exits 0 when all spec ids exist in the ledger
-
-  Scenario: [BC-11] JSON output
-    When the report runs with "--json"
-    Then stdout is one JSON object with a "packages" array of { name, enforced, spec, covered, allowed, uncovered, open, na }
-
-  Scenario: [BC-12] id extraction
-    Then scanSpecIds("it('[B-Effect-coreconc01-01] runs', …) // @B-x-01") returns ["B-Effect-coreconc01-01"]
-
-  # phase3 (T-601): the default ledger is the 2,152-row behaviour-ledger-all.jsonl
-
-  @phase3
-  Scenario: [BC-13] default ledger is the 2,152-row ledger
-    Then DEFAULT_LEDGER is "docs/architecture/specs/behaviour-ledger-all.jsonl"
-    And that file at the repository root holds 2,152 rows
-
-  @phase3
-  Scenario: [BC-14] an id only in the new ledger (B-scope-misc02-01) is accepted
-    Given the working directory holds both ledger files and only the new one has B-scope-misc02-01
-    And a spec contains "[B-scope-misc02-01]"
-    When the report runs without a "--ledger" option
-    Then it exits 0 and prints no "unknown ledger id"
-
-  @phase3
-  Scenario: [BC-15] an unknown id still fails with the default ledger
-    Given the working directory holds the new ledger without B-does-not-exist
-    And a spec contains "[B-does-not-exist]"
-    When the report runs without a "--ledger" option
-    Then it exits 1 and prints "unknown ledger id B-does-not-exist"
-
-Unit tests are generated from this BDD description.
-*/
-
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
-import { DEFAULT_LEDGER, main, scanSpecIds } from '../behaviour-coverage.ts';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import {
+  DEFAULT_LEDGER,
+  main,
+  parseRows,
+  scanSpecIds,
+} from '../../../packages/tools/behaviour-coverage/src/index.ts';
+import { parseJson } from '../airlocks/script-io.ts';
+import { valueOf } from './support/api-map-results.ts';
+import { useConsoleCapture } from './support/console-capture.ts';
 
 interface Output {
   readonly code: number;
@@ -111,7 +32,7 @@ interface Row {
 }
 
 const tempDirs: string[] = [];
-let logged: string[] = [];
+const captured = useConsoleCapture();
 
 function write(dir: string, relative: string, content: string): void {
   const target = path.join(dir, relative);
@@ -181,32 +102,27 @@ function flags(tree: Tree): readonly string[] {
   ];
 }
 
-async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
-  logged = [];
-  const code = await main([...flags(tree), ...extra], tree.tmp);
-  return { code, text: logged.join('\n') };
+async function outputOf(tree: Tree, args: readonly string[]): Promise<Output> {
+  captured.lines.splice(0);
+  const code = await main(args, tree.tmp);
+  return { code, text: captured.lines.join('\n') };
 }
 
-/** Like `run`, but without `--ledger`, so the default (relative to the tree) applies. */
+async function run(tree: Tree, extra: readonly string[] = []): Promise<Output> {
+  return await outputOf(tree, [...flags(tree), ...extra]);
+}
+
 async function runWithDefaultLedger(tree: Tree): Promise<Output> {
-  logged = [];
   const args = flags(tree);
   const at = args.indexOf('--ledger');
-  const code = await main([...args.slice(0, at), ...args.slice(at + 2)], tree.tmp);
-  return { code, text: logged.join('\n') };
+  return await outputOf(tree, [...args.slice(0, at), ...args.slice(at + 2)]);
 }
 
-beforeEach(() => {
-  const capture = (...parts: readonly unknown[]): void => {
-    logged.push(parts.map(String).join(' '));
-  };
-  rs.spyOn(console, 'log').mockImplementation(capture);
-  rs.spyOn(console, 'error').mockImplementation(capture);
-  rs.spyOn(console, 'warn').mockImplementation(capture);
-});
+async function reportIn(text: string): Promise<unknown> {
+  return valueOf(await parseJson(text, 'the JSON report'));
+}
 
 afterEach(() => {
-  rs.restoreAllMocks();
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -271,7 +187,7 @@ describe('behaviour-coverage', () => {
     });
     const result = await run(tree, ['--json']);
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.text)).toMatchObject({
+    expect(await reportIn(result.text)).toMatchObject({
       packages: [{ name: 'core', open: 1, na: 1 }],
     });
   });
@@ -310,6 +226,13 @@ describe('behaviour-coverage', () => {
     const result = await run(tree);
     expect(result.code).toBe(2);
     expect(result.text).toContain('rows/core.jsonl:2');
+    const parsed = parseRows('{ not json\n', 'core.jsonl');
+    const failure = parsed.kind === 'failure' ? parsed.error : undefined;
+    expect([failure?.name, failure?.location, failure?.message]).toStrictEqual([
+      'RowParseError',
+      'core.jsonl:1',
+      'core.jsonl:1: invalid JSON',
+    ]);
   });
 
   it('[BC-10] a missing rows folder skips coverage but still checks ids', async () => {
@@ -336,7 +259,7 @@ describe('behaviour-coverage', () => {
     });
     const result = await run(tree, ['--json']);
     expect(result.code).toBe(0);
-    const report: unknown = JSON.parse(result.text);
+    const report = await reportIn(result.text);
     expect(report).toEqual({
       packages: [
         {
@@ -359,8 +282,8 @@ describe('behaviour-coverage', () => {
     ]);
   });
 
-  it('[BC-13] default ledger is the 2,152-row ledger', () => {
-    expect(DEFAULT_LEDGER).toBe('docs/architecture/specs/behaviour-ledger-all.jsonl');
+  it('[BC-13][regression] default ledger is the 2,152-row ledger', () => {
+    expect(DEFAULT_LEDGER).toBe('docs/specs/behaviour-ledger-all.jsonl');
     const repoRoot = path.resolve(import.meta.dirname, '../../..');
     const lines = readFileSync(path.join(repoRoot, DEFAULT_LEDGER), 'utf8')
       .split('\n')
@@ -373,10 +296,10 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-scope-misc02-01] spawn', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);
@@ -389,14 +312,29 @@ describe('behaviour-coverage', () => {
       rows: { core: specRows('B-a-01') },
       specs: { 'core/test/a.spec.ts': "it('[B-does-not-exist] ghost', () => {});\n" },
     });
-    write(tree.tmp, 'docs/architecture/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
+    write(tree.tmp, 'docs/specs/behaviour-ledger.jsonl', jsonl(specRows('B-a-01')));
     write(
       tree.tmp,
-      'docs/architecture/specs/behaviour-ledger-all.jsonl',
+      'docs/specs/behaviour-ledger-all.jsonl',
       jsonl(specRows('B-a-01', 'B-scope-misc02-01')),
     );
     const result = await runWithDefaultLedger(tree);
     expect(result.code).toBe(1);
     expect(result.text).toContain('unknown ledger id B-does-not-exist');
+  });
+
+  it('[BC-16] a ledger path that is a folder ends the run with exit 2 and the read error', async () => {
+    const tree = makeTree({ rows: { core: specRows('B-a-01') } });
+    const result = await run({ ...tree, ledger: tree.rows });
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('EISDIR');
+  });
+
+  it('[BC-17] an allow file with broken JSON ends the run with exit 2 and the parse error', async () => {
+    const tree = makeTree({ rows: { core: specRows('B-a-01') } });
+    write(tree.tmp, 'allow.json', '{ not json');
+    const result = await run(tree);
+    expect(result.code).toBe(2);
+    expect(result.text).toContain('JSON');
   });
 });

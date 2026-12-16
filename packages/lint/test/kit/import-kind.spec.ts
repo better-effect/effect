@@ -1,98 +1,11 @@
-/*
-Feature: one helper decides how an import specifier survives a rewrite (T-1390)
-  As a migrate rule author
-  I want to know how a file still mentions an imported name and to rewrite the declaration accordingly
-  So that no rule leaves an unused `type X` or a value import whose names are all types
-
-  Scenario: a name read as a value is a value use
-    Given `import { Store } from './s'` and `Store.of(1)` elsewhere
-    When the use of Store is read
-    Then it is value
-
-  Scenario: a name named only by type references is a type use
-    Given `import { Store } from './s'` and `(s: Store) => s`
-    When the use of Store is read
-    Then it is type
-
-  Scenario: a name with no mention outside its import is not used
-    Given `import { Store } from './s'` and nothing else names Store
-    Then the use is none
-
-  Scenario: mentions the caller rewrites do not count
-    Given `Store.alb` that the caller replaces
-    When the use is read without that mention
-    Then it is none
-
-  Scenario: a typeof query, a re-export and other mentions count as value uses (exceptional)
-    Given `type T = typeof Store`, or `export { Store }`
-    Then the use is value, so such an import keeps its value form
-
-  Scenario: property labels name no binding (exceptional)
-    Given `a.Store`, `{ Store: 1 }` and `Other.Store` in a type
-    Then the use of Store is none
-
-  Scenario: a value specifier becomes inline type beside a value specifier
-    Given `import { Store, storeConst } from './s'` and the fate type for Store
-    Then the declaration reads `import { type Store, storeConst } from './s'`
-
-  Scenario: the only specifier becomes a top-level type import
-    Given `import { Store } from './s'` and the fate type for Store
-    Then the declaration reads `import type { Store } from './s'`
-
-  Scenario: a specifier joins inline type specifiers and the declaration is hoisted
-    Given `import { Store, type Page } from './s'` and the fate type for Store
-    Then the declaration reads `import type { Store, Page } from './s'` with no inline type left
-
-  Scenario: a dropped specifier goes with its comma wherever it stands
-    Given the first, a middle or the last of three specifiers dropped
-    Then the other two stay in order, separated as before
-
-  Scenario: a declaration that loses every specifier goes with its line
-    Given `import { Store } from './s';` on its own line and the fate drop
-    Then the line is removed
-
-  Scenario: added value names are appended, also after a dropped last specifier
-    Given `import { Delivery, makeRequest }`, Delivery dropped and `deliveryAlb` added
-    Then the declaration reads `import { makeRequest, deliveryAlb }`
-    And a declaration whose only specifier is dropped while a name is added keeps the added name
-
-  Scenario: a multi-line list keeps its layout
-    Given a list written one specifier per line with a trailing comma, the first one dropped
-    Then the others stay one per line with the trailing comma
-
-  Scenario: no edit when nothing changes, and none for an import type declaration (exceptional)
-    Given an empty fate map, fates equal to the current form, or `import type { Store }`
-    Then there is no edit
-
-  Scenario: a default import beside a list that empties keeps the default (exceptional)
-    Given `import Fallback, { Store } from './s'` and Store dropped
-    Then the declaration reads `import Fallback from './s'`
-
-  Scenario: a namespace import is never rewritten (exceptional)
-    Given `import * as S from './s'`
-    Then there is no edit and no hoisting
-
-  Scenario: a replacement that takes the last use of a better-effect name takes its import along
-    Given `import { op, orElse } from '@better-effect/core'`, `op` used elsewhere and `orElse(...)` only inside the replaced range
-    When the replacement text does not name orElse
-    Then the edits remove orElse and keep op
-
-  Scenario: a name the replacement still writes, or that is used outside the range, stays
-    Given the replacement text names orElse, or orElse is also used after the range
-    Then there is no edit
-
-  Scenario: imports the replacement never touched stay (exceptional)
-    Given an unused `settle` import of the user, an `effect` or relative import, and `import type { Deps }`
-    Then there is no edit for any of them
-
-Unit tests are generated from this BDD description.
-*/
+import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
 import type { NodeRecord } from '../../src/kit/ast.ts';
 import type { Edit } from '../../src/kit/edits.ts';
 import { importRewriteEdits, nameUseOf, replacedImportEdits } from '../../src/kit/import-kind.ts';
 import type { SpecifierFate } from '../../src/kit/import-kind.ts';
 import { parse } from '../support/parse.ts';
+import { asRecord, isRecord, nodesOf } from '../../src/kit/ast.ts';
 
 interface Fixture {
   readonly text: string;
@@ -102,22 +15,21 @@ interface Fixture {
 }
 
 function walk(node: unknown, out: NodeRecord[]): void {
-  if (typeof node !== 'object' || node === null) return;
-  const record = node as NodeRecord;
+  if (!isRecord(node)) return;
+  const record = node;
   if (typeof record['type'] === 'string') out.push(record);
   for (const [key, value] of Object.entries(record)) {
     if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key)) continue;
-    for (const child of Array.isArray(value) ? (value as unknown[]) : [value]) walk(child, out);
+    for (const child of Array.isArray(value) ? value : [value]) walk(child, out);
   }
 }
 
-/** Parses `text`; the declaration is the import at `index` of the program body. */
 function fixture(text: string, index = 0): Fixture {
   const parsed = parse(text);
-  const program = parsed.program as unknown as NodeRecord;
-  const body = program['body'] as readonly NodeRecord[];
+  const program = asRecord(parsed.program);
+  const body = nodesOf(program['body']);
   const declaration = body[index];
-  if (declaration === undefined) throw new Error(`no statement ${String(index)}`);
+  assert(declaration !== undefined, `no statement ${String(index)}`);
   const nodes: NodeRecord[] = [];
   walk(program, nodes);
   return { text, program, nodes: nodes.filter((node) => node !== program), declaration };
@@ -125,7 +37,7 @@ function fixture(text: string, index = 0): Fixture {
 
 function apply(text: string, edits: readonly Edit[]): string {
   return [...edits]
-    .sort((a, b) => b.range[0] - a.range[0])
+    .toSorted((a, b) => b.range[0] - a.range[0])
     .reduce(
       (out, edit) => out.slice(0, edit.range[0]) + edit.text + out.slice(edit.range[1]),
       text,
@@ -133,15 +45,14 @@ function apply(text: string, edits: readonly Edit[]): string {
 }
 
 function specifierNamed(declaration: NodeRecord, name: string): NodeRecord {
-  const found = (declaration['specifiers'] as readonly NodeRecord[]).find((specifier) => {
-    const local = specifier['local'] as NodeRecord;
-    return local['name'] === name;
+  const found = nodesOf(declaration['specifiers']).find((specifier) => {
+    const local = specifier['local'];
+    return isRecord(local) && local['name'] === name;
   });
-  if (found === undefined) throw new Error(`no specifier ${name}`);
+  assert(found !== undefined, `no specifier ${name}`);
   return found;
 }
 
-/** Text after the rewrite of the first declaration with `fates` by local name. */
 function rewrite(
   text: string,
   fates: Readonly<Record<string, SpecifierFate>>,

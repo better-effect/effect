@@ -1,5 +1,12 @@
-// retry: re-runs an op by count, delay or policy; waits go through the run's clock.
-import { op } from '@better-effect/core';
+import { op, panic } from '@better-effect/core';
+import type { Policy, PolicyInfo, RetryOnError } from '@better-effect/kernel';
+import {
+  isNonNegativeFinite,
+  isNonNegativeInteger,
+  isNonNegativeSafeInteger,
+  isString,
+  propertyOf,
+} from '@better-effect/kernel/guards';
 import type {
   AnyOp,
   Deps,
@@ -9,75 +16,36 @@ import type {
   OpContext,
   Result,
   RunContext,
-  TagOf,
   ValueOf,
 } from '@better-effect/core';
 
-/**
- * The record `retry` hands to a policy and to `onAttempt` at each retry decision. A recipe that
- * drives a policy by hand builds the same record.
- */
-export interface PolicyInfo<E = unknown, A = unknown> {
-  /** Number of runs finished so far: 1 at the first decision. */
-  readonly attempt: number;
-  /** Milliseconds on the run's clock since the first run started. */
-  readonly elapsed: number;
-  /** What the run's clock read when the first run started; every record of one run holds the same. */
-  readonly startedAt: number;
-  /** Typed failure of the run that just ended; absent when that run ended with a value. */
-  readonly error?: E;
-  /** Value of the run that just ended, when `retryIf` asked for another one; absent after a failure. */
-  readonly value?: A;
-  /** A number in [0, 1) from the run's random source. */
-  random(): number;
-}
+const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
+const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const INVALID_POLICY_RESULT_MESSAGE =
+  'retry needs a policy result of 0 or more milliseconds, or undefined to stop';
 
-/**
- * Returns the milliseconds to wait before the next run, or `undefined` to stop. A `retryAfter`
- * on the failure replaces a returned wait. A policy that throws ends the retry with that defect.
- */
-export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
-
-/** Which typed failures are run again: one name, a list of names, or a test of the failure. */
-export type RetryOnError<E> =
-  | TagOf<E>
-  | readonly TagOf<E>[]
-  | ((error: E) => boolean | Promise<boolean>);
+type RetryAfter<E> = false | ((error: E) => number | undefined);
 
 interface RetryBase<A, E> {
-  /** Milliseconds between runs when there is no `policy`; a `retryAfter` on the failure replaces it. */
   readonly delay?: number;
-  /** The typed failures that are run again; all of them when absent. */
+  readonly retryAfter?: RetryAfter<E>;
   readonly retryOnError?: RetryOnError<E>;
-  /** Asks for another run after a successful one; values are final when absent. */
   readonly retryIf?: (value: A) => boolean | Promise<boolean>;
-  /** Called once per retry decision, before the wait, with the record the policy receives. */
   readonly onAttempt?: (info: PolicyInfo<E, A>) => void;
 }
 
-/** How `retry` decides whether to run the op again, and after how long. */
 export type RetryOptions<A, E> = RetryBase<A, E> &
   (
     | {
-        /** The most runs added after the first one. */
         readonly times: number;
-        /** Chooses each wait, or stops the retry. */
         readonly policy?: Policy<E, A>;
       }
     | {
-        /** The most runs added after the first one. When omitted, retries have no count limit. */
         readonly times?: number;
-        /** Chooses each wait, or stops the retry. */
         readonly policy: Policy<E, A>;
       }
   );
 
-/**
- * Compile-time guard of `retry` (DL-48). An op whose failures include `TimeoutLimitError` may still be
- * running on the other side, so it is only safe to run again when marked `idempotent(op)`.
- * Otherwise the call needs one more argument, `markTheOpIdempotent`, that no value can fill.
- * A failure type of `any` is not checked.
- */
 export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
   ? []
   : [Extract<ErrorOf<O>, { readonly name: 'TimeoutLimitError' }>] extends [never]
@@ -86,43 +54,46 @@ export type RetrySafe<O> = 0 extends 1 & ErrorOf<O>
       ? []
       : [markTheOpIdempotent: never];
 
-export const INVALID_TIMES_MESSAGE = 'retry needs times of 0 or more, as a whole number';
-export const INVALID_DELAY_MESSAGE = 'retry needs a delay of 0 or more whole milliseconds';
+const readEnvironment = Object.freeze(
+  op('environment')(async function environment(c) {
+    return await Promise.resolve(c);
+  }),
+);
 
-// Reads the run's own sleep, clock and random source through core's context.
-const environment = op('environment')(function environment(c) {
-  return Promise.resolve(c);
-});
-
-function wholeNumber(n: number | undefined): boolean {
-  return n === undefined || (Number.isInteger(n) && n >= 0);
-}
-
-function tagOf(error: unknown): unknown {
-  return typeof error === 'object' && error !== null
-    ? (error as { name?: unknown }).name
-    : undefined;
-}
-
-function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | Promise<boolean> {
+function wanted<E>(on: RetryOnError<E> | undefined, error: E): boolean | PromiseLike<boolean> {
   if (on === undefined) return true;
   if (typeof on === 'function') return on(error);
-  return (typeof on === 'string' ? [on] : on).includes(tagOf(error) as TagOf<E>);
+  const seen = propertyOf(error, 'name', isString);
+  return (typeof on === 'string' ? [on] : on).some((tag) => tag === seen);
 }
 
-// Integer milliseconds; a hint that is not a number of 0 or more is ignored.
-function hint(error: unknown): number | undefined {
-  const ms =
-    typeof error === 'object' && error !== null
-      ? (error as { retryAfter?: unknown }).retryAfter
-      : undefined;
-  return typeof ms === 'number' && ms >= 0 && Number.isFinite(ms) ? Math.ceil(ms) : undefined;
+function holdsFields(value: unknown): value is object {
+  return (typeof value === 'object' && value !== null) || typeof value === 'function';
+}
+
+export const DEFAULT_RETRY_AFTER = (failure: unknown): number | undefined => {
+  if (!holdsFields(failure) || !Object.hasOwn(failure, 'retryAfter')) return undefined;
+  const ms: unknown = Reflect.get(failure, 'retryAfter');
+  return isNonNegativeFinite(ms) ? ms : undefined;
+};
+
+function hintOf<E>(error: E, reader: RetryAfter<E> | undefined): number {
+  if (reader === false) return 0;
+  const ms: unknown = (reader ?? DEFAULT_RETRY_AFTER)(error);
+  return isNonNegativeFinite(ms) ? ms : 0;
+}
+
+function tagsOf<E>(on: RetryOnError<E> | undefined): RetryOnError<E> | undefined {
+  return on === undefined || typeof on === 'string' || typeof on === 'function' ? on : [...on];
 }
 
 type Rc = OpContext<never, object>;
 type Retriable<A, E> = Extract<Result<A, E>, { readonly kind: 'ok' | 'failure' }>;
 
-// The record holds the failure or the value of the run, never both keys.
+function isRetriable<A, E>(result: Result<A, E>): result is Retriable<A, E> {
+  return result.kind === 'ok' || result.kind === 'failure';
+}
+
 function infoOf<A, E>(
   result: Retriable<A, E>,
   attempt: number,
@@ -133,48 +104,68 @@ function infoOf<A, E>(
   return result.kind === 'ok' ? { ...base, value: result.value } : { ...base, error: result.error };
 }
 
-// Milliseconds to sleep before the next attempt; undefined when the policy says to stop.
+interface Waits<A, E> {
+  readonly delay: number | undefined;
+  readonly policy: Policy<E, A> | undefined;
+  readonly retryAfter: RetryAfter<E> | undefined;
+}
+
+interface Wants<A, E> {
+  readonly retryIf: ((value: A) => boolean | Promise<boolean>) | undefined;
+  readonly retryOnError: RetryOnError<E> | undefined;
+}
+
 function waitOf<A, E>(
   result: Retriable<A, E>,
   info: PolicyInfo<E, A>,
-  { delay, policy }: RetryOptions<A, E>,
+  { delay, policy, retryAfter }: Waits<A, E>,
 ): number | undefined {
-  const planned = policy === undefined ? delay : policy(info);
-  if (planned === undefined) return policy === undefined ? 0 : undefined;
-  const asked = result.kind === 'ok' ? undefined : hint(result.error);
-  return asked ?? (planned > 0 ? Math.ceil(planned) : 0);
+  const planned = policy === undefined ? (delay ?? 0) : policy(info);
+  if (planned === undefined) return undefined;
+  if (policy !== undefined && !isNonNegativeFinite(planned)) {
+    return panic(new RangeError(INVALID_POLICY_RESULT_MESSAGE));
+  }
+  const asked = result.kind === 'ok' ? 0 : hintOf(result.error, retryAfter);
+  return Math.ceil(Math.max(planned, asked));
 }
 
 async function wantsAgain<A, E>(
   result: Retriable<A, E>,
-  { retryIf, retryOnError }: RetryOptions<A, E>,
+  { retryIf, retryOnError }: Wants<A, E>,
 ): Promise<boolean> {
   if (result.kind === 'ok') return retryIf !== undefined && (await retryIf(result.value));
   return wanted(retryOnError, result.error);
 }
 
-/** Runs the op again after a typed failure, or after a value that `retryIf` asks to run again. */
 export function retry<O extends AnyOp>(
   target: O,
   options: RetryOptions<ValueOf<O>, ErrorOf<O>>,
   ..._idempotency: RetrySafe<O>
 ): Op<ValueOf<O>, ErrorOf<O>, Deps<O>>;
 export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>): Op<A, E, R> {
-  const { times, delay, onAttempt } = options;
-  if (!wholeNumber(times)) throw new RangeError(INVALID_TIMES_MESSAGE);
-  if (!wholeNumber(delay)) throw new RangeError(INVALID_DELAY_MESSAGE);
+  const { times, delay, onAttempt, policy, retryAfter, retryIf } = options;
+  const retryOnError = tagsOf(options.retryOnError);
+  const waits: Waits<A, E> = { delay, policy, retryAfter };
+  const wants: Wants<A, E> = { retryIf, retryOnError };
+  if (times !== undefined && !isNonNegativeSafeInteger(times)) {
+    return panic(new RangeError(INVALID_TIMES_MESSAGE));
+  }
+  if (delay !== undefined && !isNonNegativeInteger(delay)) {
+    return panic(new RangeError(INVALID_DELAY_MESSAGE));
+  }
   return async (deps: R, ctx?: RunContext) => {
-    const seen = await environment({}, ctx);
-    const rc = (seen as { value: Rc }).value;
+    const seen = await readEnvironment({}, ctx);
+    if (seen.kind !== 'ok') return seen;
+    const rc = seen.value;
     const start = rc.now();
     for (let attempt = 1; ; attempt += 1) {
       const result = await target(deps, { ...ctx, attempt });
-      if (result.kind === 'defect' || result.kind === 'aborted') return result;
-      if (!(await wantsAgain(result, options))) return result;
+      if (!isRetriable(result)) return result;
+      if (!(await wantsAgain(result, wants))) return result;
       if (times !== undefined && attempt > times) return result;
       const info = infoOf(result, attempt, start, rc);
       onAttempt?.(info);
-      const wait = waitOf(result, info, options);
+      const wait = waitOf(result, info, waits);
       if (wait === undefined) return result;
       if (wait > 0) await rc.sleep(wait, { signal: rc.signal });
     }

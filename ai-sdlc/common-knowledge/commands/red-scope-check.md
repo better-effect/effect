@@ -1,0 +1,23 @@
+# The test-scope check
+
+- <action>build:red-scope-check</action>. Give it the newest RED commit.
+- Run it from a worktree on the newest main, or on a branch that holds the newest main. The rules of the check are in its script, and a script from an old commit checks with old rules.
+- It checks the files that changed from the fork point with main up to that commit. The word "since" in its output names that commit, as you gave it: `HEAD` gives `since HEAD`, and that is a full check.
+- The newest RED commit can be a merge of main into the branch, with GREEN commits of an earlier round below it, for example the `sha=` of a RED READY marker after a repair. Give that merge commit as it is. The check reads every commit from the fork point up to it and skips the merge commits. Do not run it again on the parents of the merge: one run on the marker sha is the check.
+- The check reads the commit from your clone. When it refuses with `unknown commit <sha>`, the clone does not hold it, for example a RED READY sha that the issue branch no longer holds. Fetch the head of the PR with <action>vcs:fetch-pr-head</action>, then run the check again on the same sha. Do not give `HEAD` in its place: your `HEAD` can hold other commits.
+- Never give the merge base or a commit of main. The fork point is then that commit, no file changed, and the check passes with nothing checked.
+- The pass: the line `RED scope: all files changed since <sha> are in scope`, and exit code 0.
+- It lists each file that is out of scope. It must list none.
+- When the branch holds GREEN commits, it prints `RED scope: GREEN commits on the branch: <n>`. A file that only GREEN commits changed is in scope. It does not check the shape of the stubs then, and says so in a line that starts with `red-scope: the stub shape is not checked`. Source: `tools/scripts/check-red-scope.ts` and `tools/scripts/red-scope-history.ts`.
+- It reads the red-files block of the approved plan only when these variables are set: `GITHUB_TOKEN`, `GITHUB_REPOSITORY` (`owner/repo`) and `PR_BODY` (the PR body, with its `Closes #<n>` line). Without them it prints `the approved red-files list was not read` and checks with the default rules only. Locally, run <action>build:red-scope-check-with-plan</action>: it sets them all.
+- It uses the newest verdict of the issue that starts with `VERDICT:` and has a line that starts with `stage=plan-review` (`ai-sdlc/common-knowledge/review/reviews-and-verdicts.md`). A verdict without that line does not count, also when it approves: the check falls back to an older verdict. Source: `tools/scripts/red-scope-plan.ts`. When the approving verdict has no such line, add it to that verdict: edit the comment with <action>tracker:edit-comment</action> and put the line below `ROUND:`, with the round, reviewer, models and sha that the verdict names. Change nothing else in the verdict.
+- When `GITHUB_HEAD_REF` is set to a branch `issue-<n>`, `<n>` must be the issue of the `Closes #<n>` line. Locally you can leave it unset.
+- It reads only the comments of accounts with the association `MEMBER` or `OWNER`. A plan ready marker or a verdict from a `COLLABORATOR` account has no effect: the check uses the default rules. Read the association with <action>tracker:list-comment-authors</action>. When the plan ready marker that holds the red-files block is from such an account, ask a person.
+
+<setup>
+
+- `ai-sdlc/repository/setup/build.md`
+- `ai-sdlc/setup/tracker.md`
+- `ai-sdlc/setup/vcs.md`
+
+</setup>

@@ -1,49 +1,3 @@
-/*
-Feature: codemod and repair declare the errors and deps of core `all(xs.map(f))` with a path callback, the same as
-  `Effect.forEach(xs, f)` (T-1382)
-  Source: ai-plans/bdd/lint/all-map-path-callback-spec.feature.md
-  As the migration CLI
-  I want a generator that yields `all(targets.map(deliver))` or `all(targets.map(svc.deliver))` to get the spec entries
-    `Effect.forEach(targets, svc.deliver)` gets since T-1370
-  So that the migrated file passes tsc without the repair stage, and repair reads an already migrated
-    `use(all(targets.map(deliver)))` the same way
-
-  Background:
-    Given a real project with the workspace packages linked, one source file with `Effect.gen` and `Effect.fn`
-      generators, and a consumer file that compares the errors and deps of each migrated op with the exact expected
-      types in both directions
-
-  @T-1382
-  Scenario: the multi-pass codemod writes the mapped entries and the file type-checks (valid)
-    When the codemod runs to its fixpoint
-    Then there is no error, the text names no `typeof all` and tsc reports nothing
-
-  @T-1382
-  Scenario: the core form reads like the Effect form (valid)
-    Given `all(targets.map(svc.deliver))` in one generator and `Effect.forEach(targets, svc.deliver)` in another
-    When the codemod runs to its fixpoint
-    Then both ops get the same spec text, built from `ReturnType<typeof svc.deliver>`
-
-  @T-1382
-  Scenario: the repair stage has nothing left to add (valid)
-    Given the file the codemod wrote (after both runs)
-    When the repair stage runs
-    Then no round runs and the text is the same
-
-  @T-1382
-  Scenario: a second codemod run changes nothing (idempotent)
-    Given the file the first run wrote
-    When the codemod runs again
-    Then the text is the same
-
-  @T-1382
-  Scenario: repair writes the mapped entries for an already migrated op (exceptional)
-    Given `op('fan_out')(async ({ use }) => use(all(targets.map(deliver))))` with no spec
-    When the repair stage runs
-    Then the op gets the errors and deps of the mapped query, no `typeof all`, and repair ends clean
-
-Unit tests are generated from this BDD description.
-*/
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCodemod } from '../src/codemod.ts';
@@ -57,7 +11,9 @@ import {
   projectInfo,
   readFileText,
   realPorts,
+  PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
 
 afterAll(cleanupProjects);
 
@@ -164,16 +120,16 @@ async function project(files: Readonly<Record<string, string>>): Promise<string>
 async function migrate(): Promise<Migrated> {
   const dir = await project({ 'src/a.ts': SOURCE.join('\n'), 'src/check.ts': CHECK.join('\n') });
   const options = { cwd: dir, files: ['src/a.ts'], plugin: await loadRealPlugin() };
-  const one = await runCodemod(options, realPorts);
+  const one = await promiseOfOp(runCodemod(options, realPorts));
   const first = await readFileText(dir, 'src/a.ts');
   const checked = await realPorts.exec.run(
     process.execPath,
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  await runCodemod(options, realPorts);
+  await promiseOfOp(runCodemod(options, realPorts));
   const second = await readFileText(dir, 'src/a.ts');
-  const repaired = await repairLoop(await projectInfo(dir), realPorts);
+  const repaired = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
   const afterRepair = await readFileText(dir, 'src/a.ts');
   return {
     first,
@@ -195,28 +151,31 @@ async function repairMigrated(): Promise<Repaired> {
     'src/a.ts': MIGRATED.join('\n'),
     'src/check.ts': MIGRATED_CHECK.join('\n'),
   });
-  const result = await repairLoop(await projectInfo(dir), realPorts);
+  const result = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
   return { result, text: await readFileText(dir, 'src/a.ts') };
 }
 
 let pending: Promise<Migrated> | undefined;
-function migrated(): Promise<Migrated> {
+async function migrated(): Promise<Migrated> {
   pending ??= migrate();
   return pending;
 }
 
-/** The `op<...>('name')` spec text the codemod wrote for op `name`, or undefined when it wrote none. */
 function specOf(text: string, name: string): string | undefined {
   return new RegExp(`op(<\\{.*\\}>)\\('${name}'\\)`).exec(text)?.[1];
 }
 
 describe('codemod over generators yielding core all over a list mapped by a path callback', () => {
-  it('[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks', async () => {
-    const { first, errors, tsc } = await migrated();
-    expect(errors).toEqual([]);
-    expect(first).not.toContain('typeof all');
-    expect(tsc).toBe('');
-  });
+  it(
+    '[T-1382] the multi-pass codemod writes the mapped entries and the file type-checks',
+    async () => {
+      const { first, errors, tsc } = await migrated();
+      expect(errors).toStrictEqual([]);
+      expect(first).not.toContain('typeof all');
+      expect(tsc).toBe('');
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 
   it('[T-1382] the core form reads like the Effect form', async () => {
     const { first } = await migrated();
@@ -228,7 +187,7 @@ describe('codemod over generators yielding core all over a list mapped by a path
   it('[T-1382] the repair stage has nothing left to add', async () => {
     const { first, repaired, afterRepair } = await migrated();
     expect(repaired.rounds).toBe(0);
-    expect(repaired.changedFiles).toEqual([]);
+    expect(repaired.changedFiles).toStrictEqual([]);
     expect(afterRepair).toBe(first);
   });
 
@@ -237,11 +196,15 @@ describe('codemod over generators yielding core all over a list mapped by a path
     expect(second).toBe(first);
   });
 
-  it('[T-1382] repair writes the mapped entries for an already migrated op (exceptional)', async () => {
-    const { result, text } = await repairMigrated();
-    expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
-    expect(text).not.toContain('typeof all');
-    expect(result.remaining).toEqual([]);
-    expect(result.exitCode).toBe(0);
-  });
+  it(
+    '[T-1382] repair writes the mapped entries for an already migrated op (exceptional)',
+    async () => {
+      const { result, text } = await repairMigrated();
+      expect(specOf(text, 'fan_out')).toBe(mappedSpec('deliver'));
+      expect(text).not.toContain('typeof all');
+      expect(result.remaining).toStrictEqual([]);
+      expect(result.exitCode).toBe(0);
+    },
+    PIPELINE_TEST_TIMEOUT_MS,
+  );
 });

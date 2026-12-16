@@ -4,36 +4,37 @@ import type { NodeRecord } from './ast.ts';
 import { resolveEffectMember } from './effect-bindings.ts';
 import type { EffectBinding } from './effect-bindings.ts';
 
-/** Milliseconds per unit of the constructors and string units that are accepted. */
-export const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
+export const DURATION_UNIT_MS: Readonly<Record<string, number>> = Object.freeze({
   millis: 1,
   seconds: 1_000,
   minutes: 60_000,
   hours: 3_600_000,
-};
+});
 
-const STRING_FORM = /^(\d+) (millis|seconds?|minutes?)$/;
-const SIMPLE_OPERAND = new Set([
-  'Identifier',
-  'Literal',
-  'MemberExpression',
-  'CallExpression',
-  'ThisExpression',
-]);
+const STRING_FORM = Object.freeze(/^(\d+) (millis|seconds?|minutes?)$/);
 
-/** Number as source text with `_` thousands separators from 1_000 (integers only). */
+function isSimpleOperand(type: string): boolean {
+  return (
+    type === 'Identifier' ||
+    type === 'Literal' ||
+    type === 'MemberExpression' ||
+    type === 'CallExpression' ||
+    type === 'ThisExpression'
+  );
+}
+
 export function formatNumber(value: number): string {
   const digits = String(value);
   return Number.isInteger(value) && value >= 1_000
-    ? digits.replace(/\B(?=(\d{3})+$)/g, '_')
+    ? digits.replaceAll(/\B(?=(\d{3})+$)/g, '_')
     : digits;
 }
 
 function unitKey(unit: string): string {
-  return unit === 'millis' ? unit : unit.endsWith('s') ? unit : `${unit}s`;
+  if (unit === 'millis' || unit.endsWith('s')) return unit;
+  return `${unit}s`;
 }
 
-/** Source text of `operand * multiplier`: literals are folded, complex operands parenthesised. */
 export function scaled(operand: NodeRecord, multiplier: number, sourceCode: SourceCode): string {
   const text = sourceCode.getText(asNode(operand));
   if (multiplier === 1) return text;
@@ -41,18 +42,17 @@ export function scaled(operand: NodeRecord, multiplier: number, sourceCode: Sour
     const folded = operand['value'] * multiplier;
     if (Number.isInteger(folded)) return formatNumber(folded);
   }
-  const wrapped = SIMPLE_OPERAND.has(String(operand['type'])) ? text : `(${text})`;
+  const wrapped = isSimpleOperand(String(operand['type'])) ? text : `(${text})`;
   return `${wrapped} * ${formatNumber(multiplier)}`;
 }
 
-const TEMPLATE_UNIT = /^ (millis|seconds?|minutes?)$/;
+const TEMPLATE_UNIT = Object.freeze(/^ (millis|seconds?|minutes?)$/);
 
 function cookedOf(quasi: unknown): unknown {
   const value = isRecord(quasi) ? quasi['value'] : undefined;
   return isRecord(value) ? value['cooked'] : undefined;
 }
 
-/** `${expr} <unit>` template (not part of `durationToMs`, opt-in for callers that accept it): the expression scaled to milliseconds, or undefined for any other template. */
 export function templateToMs(record: NodeRecord, sourceCode: SourceCode): string | undefined {
   const quasis = record['quasis'];
   const expressions = record['expressions'];
@@ -98,11 +98,6 @@ function constructorCallToMs(
   return scaled(operand, multiplier, sourceCode);
 }
 
-/**
- * Converts a duration expression to milliseconds source text, or undefined when the form is not supported.
- * Accepts `Duration.millis|seconds|minutes|hours|zero`, numeric literals and `'<int> millis|seconds|minutes'` strings.
- * A constructor call converts only with exactly one non-spread argument; callers fall back on undefined.
- */
 export function durationToMs(
   node: Node,
   bindings: ReadonlyMap<string, EffectBinding>,

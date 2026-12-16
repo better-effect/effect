@@ -1,4 +1,4 @@
-import { asNode, isRecord, parentOf } from '../../kit/ast.ts';
+import { asNode, isRecord, parentOf, nodesOf } from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { resolveEffectMember } from '../../kit/effect-bindings.ts';
 import type { EffectBinding } from '../../kit/effect-bindings.ts';
@@ -7,15 +7,10 @@ import { programOf } from './hoist.ts';
 
 type Bindings = ReadonlyMap<string, EffectBinding>;
 
-/**
- * What an Effect or runtime runner around a construction means for the rewrite (T-1394, T-1398): drop it and write the
- * memo in place of `replaced`, or report a fallback because the code reads something other than the cache.
- */
 export type RunnerSite =
   | { readonly kind: 'drop'; readonly replaced: NodeRecord }
   | { readonly kind: 'fallback' };
 
-/** Effect members that run an effect; a construction they receive yields the cache, an `Exit`, a promise or a fiber. */
 const EFFECT_RUNNERS: ReadonlySet<string> = new Set([
   'runSync',
   'runPromise',
@@ -25,12 +20,8 @@ const EFFECT_RUNNERS: ReadonlySet<string> = new Set([
   'runCallback',
 ]);
 
-const FALLBACK: RunnerSite = { kind: 'fallback' };
+const FALLBACK: RunnerSite = Object.freeze({ kind: 'fallback' });
 
-/**
- * A runner call around a construction: the call, the runner member, whether the construction is its only operand, and
- * whether the runner is known to yield only the cache (an Effect runner, or a runtime declared in the file).
- */
 interface RunnerCall {
   readonly call: NodeRecord;
   readonly member: string;
@@ -38,13 +29,11 @@ interface RunnerCall {
   readonly known: boolean;
 }
 
-/** A runner member and whether its receiver is known to be an Effect module or a runtime built in the file. */
 interface RunnerName {
   readonly member: string;
   readonly known: boolean;
 }
 
-/** True when `init` is `ManagedRuntime.make(...)` (any import spelling). */
 function isRuntimeMake(init: unknown, bindings: Bindings): boolean {
   if (!isRecord(init) || init['type'] !== 'CallExpression' || !isRecord(init['callee'])) {
     return false;
@@ -53,11 +42,6 @@ function isRuntimeMake(init: unknown, bindings: Bindings): boolean {
   return make?.module === 'ManagedRuntime' && make.member === 'make';
 }
 
-/**
- * True when `receiver` names the one variable of the file declared as `ManagedRuntime.make(...)`. A runtime from another
- * file, a parameter, a property or a call result cannot be told from any other object, and a second declaration of the
- * name may shadow the first, so they are not known.
- */
 function isFileRuntime(receiver: NodeRecord, bindings: Bindings): boolean {
   const program = receiver['type'] === 'Identifier' ? programOf(receiver) : undefined;
   if (program === undefined) return false;
@@ -70,7 +54,6 @@ function isFileRuntime(receiver: NodeRecord, bindings: Bindings): boolean {
   return declared.length === 1 && isRuntimeMake(declared[0]?.['init'], bindings);
 }
 
-/** The member of `callee` (`rt.runSync`) when it is a runner method of an object other than an Effect module. */
 function receiverRunner(callee: NodeRecord, bindings: Bindings): RunnerName | undefined {
   const property = callee['property'];
   const object = callee['object'];
@@ -81,10 +64,6 @@ function receiverRunner(callee: NodeRecord, bindings: Bindings): RunnerName | un
   return { member: name, known: isFileRuntime(object, bindings) };
 }
 
-/**
- * The runner `node` names: an Effect member (`Effect.runSync`, an alias, a named import) or a method of a runtime
- * (`rt.runSync`); undefined for anything else.
- */
 function runnerMember(node: unknown, bindings: Bindings): RunnerName | undefined {
   if (!isRecord(node)) return undefined;
   const member = resolveEffectMember(asNode(node), bindings);
@@ -94,16 +73,14 @@ function runnerMember(node: unknown, bindings: Bindings): RunnerName | undefined
     : undefined;
 }
 
-/** `Runner(construction, ...)`: the construction as an argument of an Effect runner. */
 function directRunner(construction: NodeRecord, bindings: Bindings): RunnerCall | undefined {
   const call = parentOf(construction);
   if (call?.['type'] !== 'CallExpression') return undefined;
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const member = args.includes(construction) ? runnerMember(call['callee'], bindings) : undefined;
   return member === undefined ? undefined : { call, ...member, alone: args.length === 1 };
 }
 
-/** The `.pipe` member access whose object is `construction`, or undefined. */
 export function pipeAccessOf(construction: NodeRecord): NodeRecord | undefined {
   const access = parentOf(construction);
   if (access?.['type'] !== 'MemberExpression') return undefined;
@@ -112,30 +89,20 @@ export function pipeAccessOf(construction: NodeRecord): NodeRecord | undefined {
   return named && access['object'] === construction ? access : undefined;
 }
 
-/** `construction.pipe(Runner)`: the pipe method with an Effect runner as its only step. */
 function pipedRunner(construction: NodeRecord, bindings: Bindings): RunnerCall | undefined {
   const access = pipeAccessOf(construction);
   const call = access === undefined ? undefined : parentOf(access);
   if (call === undefined || call['callee'] !== access) return undefined;
-  const args = call['arguments'] as readonly NodeRecord[];
+  const args = nodesOf(call['arguments']);
   const member = args.length === 1 ? runnerMember(args[0], bindings) : undefined;
   return member === undefined ? undefined : { call, ...member, alone: true };
 }
 
-/** The `await` whose operand is `call`, or undefined. */
 function awaitOf(call: NodeRecord): NodeRecord | undefined {
   const parent = parentOf(call);
   return parent?.['type'] === 'AwaitExpression' && parent['argument'] === call ? parent : undefined;
 }
 
-/**
- * The runner `construction` is handed to, as a rewrite site: `Effect.runSync(C)` is replaced whole, and so is
- * `await Effect.runPromise(C)` (the cache is the only thing either yields), also when spelled `C.pipe(Effect.runSync)`.
- * The same holds for `rt.runSync(C)` / `await rt.runPromise(C)` of a runtime the file declares as `ManagedRuntime.make(...)`
- * (T-1398): `memo` takes its lookup's dependencies at each read, so the runtime's layers never reach a construction. Any
- * other runner shape (an `Exit`, a promise that is not awaited, a fiber, run options) and a runner method of an object
- * that is not known to be a runtime are a fallback. Undefined when no runner receives the construction.
- */
 export function effectRunnerOf(
   construction: NodeRecord,
   bindings: Bindings,

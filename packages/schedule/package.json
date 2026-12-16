@@ -1,6 +1,6 @@
 {
   "name": "@better-effect/schedule",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.0",
   "description": "Retry, repeat and fallback policies for @better-effect/core ops.",
   "license": "MIT",
   "files": [
@@ -28,8 +28,12 @@
       "./package.json": "./package.json"
     }
   },
+  "dependencies": {
+    "@better-effect/kernel": "workspace:^"
+  },
   "devDependencies": {
     "@better-effect/core": "workspace:*",
+    "@better-effect/kernel": "workspace:*",
     "@better-effect/test": "workspace:*"
   },
   "peerDependencies": {

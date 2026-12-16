@@ -1,4 +1,3 @@
-// Public entry of @better-effect/schema. Named re-exports only (no wildcard re-exports).
 export { decode } from './decode.ts';
 export type { Decoder } from './decode.ts';
 export { codec, encode } from './encode.ts';
@@ -10,12 +9,12 @@ export type {
   InferInput,
   InferOutput,
   Issue,
-  JsonSchemaDocument,
-  JsonSchemaOptions,
-  JsonSchemaTarget,
+  JSONSchemaDocument,
+  JSONSchemaOptions,
+  JSONSchemaTarget,
   StandardIssue,
-  StandardJsonSchema,
-  StandardJsonSchemaOptions,
+  StandardJSONSchema,
+  StandardJSONSchemaOptions,
   StandardPathSegment,
   StandardResult,
   StandardSchema,

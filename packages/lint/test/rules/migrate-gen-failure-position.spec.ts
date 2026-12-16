@@ -1,35 +1,3 @@
-/*
-Feature: a failure `yield*` that ends a statement becomes `return fail(...)` for the whole statement (T-1378)
-  Source: ai-plans/bdd/lint/migrate-gen-failure-position.feature.md (T-1251 finding: `const e = yield* new X()` became
-  `const e = fail(new X())`). A failure operand is `new X(...)` or `Effect.fail(new X(...))`; the generator never
-  resumes after it. When it ends a statement (an expression statement with or without parentheses, a `return`, the
-  only declarator of a declaration directly in a block or a switch case whose names are never read, a plain `=` to a
-  name or a pattern), the whole statement becomes `return fail(...)` (sync-proven: `throw ...`) and keeps its own
-  semicolon. Any other declarator or assignment of a failure reports `fallbackYield`.
-
-  Scenario (valid): `if (!ok) { const e = yield* new Boom(); }` with `e` never read becomes
-    `if (!ok) { return fail(new Boom()); }`; the same for `yield* Effect.fail(new Boom())` and for a destructured
-    `const { a } = ...`.
-  Scenario (valid): `let e;` then `e = yield* new Boom();` becomes `return fail(new Boom());`; the same for
-    `Effect.fail`.
-  Scenario (valid): `yield* Effect.fail(new Boom());` and `if (a) yield* Effect.fail(new Boom());` become
-    `return fail(new Boom());` and `if (a) return fail(new Boom());`, like `yield* new Boom();`.
-  Scenario (valid): a declarator in a switch case becomes `case 1: return fail(new Boom());`.
-  Scenario (valid): `return yield* new Boom();`, `return yield* Effect.fail(new Boom());` and `yield* new Boom()`
-    without a semicolon keep their current `return fail(new Boom())` form.
-  Scenario (invalid): `const e = yield* new Boom(); return e;` (the binding is read) reports `fallbackYield` and changes
-    nothing; the same for `Effect.fail` and for a `var` read by a function declaration.
-  Scenario (invalid): `const e = yield* new Boom(), f = 2;`, `for (const e = yield* new Boom(); ;) {}`,
-    `obj.e = yield* new Boom();` and `e = f = yield* new Boom();` report `fallbackYield` and change nothing.
-  Scenario (exceptional): `(yield* new Boom());` and `((yield* Effect.fail(new Boom())));` become
-    `return fail(new Boom());` (no `(return ...)`).
-  Scenario (exceptional): `const e = yield* new Boom(yield* a);` becomes `return fail(new Boom(await use(a)));`;
-    `const { a = yield* b } = yield* new Boom();` reports `fallbackYield`.
-  Scenario (exceptional): in a sync-proven generator, `(yield* new Boom());`, `return (yield* new Boom());` and an
-    unread `const e = yield* new Boom();` become `throw new Boom();`.
-
-Unit tests are generated from this BDD description.
-*/
 import type { InvalidCase } from '../harness.ts';
 import { runRuleCases } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
@@ -49,7 +17,6 @@ const op = (spec: string, context: string, ...body: string[]): string =>
 const BOOM = '<{ errors: Boom }>';
 const FAIL = '{ fail }';
 
-/** A failure that ends a statement: the rule converts the generator and the statement reads `return fail(...)`. */
 const rewritten = (name: string, body: readonly string[], ...out: string[]): InvalidCase => ({
   name: `[migrate-gen][T-1378] ${name}`,
   code: gen(...body),
@@ -58,7 +25,6 @@ const rewritten = (name: string, body: readonly string[], ...out: string[]): Inv
   output: op(BOOM, FAIL, ...out),
 });
 
-/** A failure declarator or assignment with no automatic rewrite: `fallbackYield` at the yield, no fix. */
 const fallback = (
   name: string,
   body: readonly string[],

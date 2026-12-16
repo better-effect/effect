@@ -1,0 +1,220 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { err, ok } from '@better-effect/kernel';
+import { readProcessDocs } from '@better-effect/tools-process-docs';
+import type { SyncResult } from '@better-effect/kernel';
+import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
+import { defaultProcessRoot } from './airlocks/process-root.ts';
+import { withComparison } from './compare.ts';
+import { comparisonLines, comparisonSummary } from './compare-render.ts';
+import { OtelReportError } from './errors.ts';
+import { sessionEventOf } from './events.ts';
+import { parseFlags, textFlag } from './flags.ts';
+import type { FlagKinds } from './flags.ts';
+import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
+import { logRecordsOf } from './otlp.ts';
+import { detailOf, shownSessions, tableOf } from './render.ts';
+import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
+import { harnessSources } from './sources.ts';
+import type { EventSource } from './sources.ts';
+
+export const EXIT_PASS = 0;
+export const EXIT_FAILURE = 1;
+export const EXIT_USAGE = 2;
+export const LINE_PREFIX = 'otel-report:';
+export const DEFAULT_WINDOW = 120;
+export const MILLIS_IN_MINUTE = 60_000;
+export const OTEL_HOME_VARIABLE = 'BE_OTEL_HOME';
+export const USAGE =
+  'usage: otel-report [--window <minutes>] [--dir <folder>] [--slot <id>] [--session <id>] [--hung-tool <minutes>] [--hung-model <minutes>] [--compare] [--process <folder>] [--all] [--json]';
+
+export interface Options {
+  readonly directory: string;
+  readonly window: number;
+  readonly limits: Limits;
+  readonly slot: string | undefined;
+  readonly session: string | undefined;
+  readonly all: boolean;
+  readonly json: boolean;
+  readonly compare?: boolean;
+  readonly processRoot?: string;
+}
+
+export interface Report {
+  readonly now: number;
+  readonly window: number;
+  readonly files: readonly string[];
+  readonly sessions: readonly SessionTelemetry[];
+  readonly compareProblem?: string;
+}
+
+export function defaultDirectory(env: Readonly<Record<string, string | undefined>>): string {
+  return env[OTEL_HOME_VARIABLE] ?? join(homedir(), '.better-effect', 'otel');
+}
+
+function minutes(value: string | undefined, fallback: number): number | undefined {
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed * MILLIS_IN_MINUTE : undefined;
+}
+
+function compareOptions(
+  processRoot: string | undefined,
+  compare: boolean,
+): Pick<Options, 'compare' | 'processRoot'> {
+  if (!compare) return {};
+  return processRoot === undefined ? { compare } : { compare, processRoot };
+}
+
+const FLAGS: FlagKinds = Object.freeze({
+  window: 'string',
+  dir: 'string',
+  slot: 'string',
+  session: 'string',
+  'hung-tool': 'string',
+  'hung-model': 'string',
+  all: 'boolean',
+  json: 'boolean',
+  compare: 'boolean',
+  process: 'string',
+});
+
+export function parseOptions(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Options | undefined {
+  const parsed = parseFlags(args, FLAGS);
+  if (parsed === undefined) return undefined;
+  const window = minutes(textFlag(parsed, 'window'), DEFAULT_WINDOW * MILLIS_IN_MINUTE);
+  const hungTool = minutes(textFlag(parsed, 'hung-tool'), DEFAULT_LIMITS.hungTool);
+  const hungModel = minutes(textFlag(parsed, 'hung-model'), DEFAULT_LIMITS.hungModel);
+  if (window === undefined || hungTool === undefined || hungModel === undefined) return undefined;
+  return {
+    directory: textFlag(parsed, 'dir') ?? defaultDirectory(env),
+    window,
+    limits: { ...DEFAULT_LIMITS, hungTool, hungModel },
+    slot: textFlag(parsed, 'slot'),
+    session: textFlag(parsed, 'session'),
+    all: parsed['all'] === true,
+    json: parsed['json'] === true,
+    ...compareOptions(textFlag(parsed, 'process'), parsed['compare'] === true),
+  };
+}
+
+function eventsOf(
+  files: readonly string[],
+  since: number,
+): SyncResult<SessionEvent[], OtelReportError> {
+  const events: SessionEvent[] = [];
+  for (const file of files) {
+    const read = readLines(file, (line) => {
+      if (line === '') return;
+      for (const record of logRecordsOf(parseLine(line))) {
+        if (record.time < since) continue;
+        const event = sessionEventOf(record);
+        if (event !== undefined) events.push(event);
+      }
+    });
+    if (read.kind !== 'ok') return read;
+  }
+  return ok(events.toSorted((first, second) => first.time - second.time));
+}
+
+function compared(result: Report, options: Options): Report {
+  if (options.compare !== true) return result;
+  const root = options.processRoot ?? defaultProcessRoot();
+  const docs = readProcessDocs(root);
+  if (docs.kind !== 'ok') {
+    return { ...result, compareProblem: `the process files cannot be read under ${root}` };
+  }
+  return { ...result, sessions: withComparison(docs.value, result.sessions) };
+}
+
+function compareTail(result: Report, options: Options): readonly string[] {
+  if (options.compare !== true) return [];
+  if (result.compareProblem !== undefined) return [`compare: ${result.compareProblem}`];
+  return comparisonSummary(result.sessions);
+}
+
+function allEvents(
+  files: readonly string[],
+  since: number,
+  sources: readonly EventSource[],
+): SyncResult<SessionEvent[], OtelReportError> {
+  const logged = eventsOf(files, since);
+  if (logged.kind !== 'ok') return logged;
+  const more = sources.flatMap((source) => source(since));
+  return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
+}
+
+export function report(
+  options: Options,
+  now: number,
+  sources: readonly EventSource[] = [],
+): SyncResult<Report, OtelReportError> {
+  const since = now - options.window;
+  const files = logFilesSince(options.directory, since);
+  if (files.kind !== 'ok' && sources.length === 0) return files;
+  const logs = files.kind === 'ok' ? files.value : [];
+  const events = allEvents(logs, since, sources);
+  if (events.kind !== 'ok') return events;
+  if (logs.length === 0 && events.value.length === 0) {
+    return err(
+      new OtelReportError({
+        message: `no log file changed in the window under ${options.directory}`,
+      }),
+    );
+  }
+  const folder = sessionFolder();
+  for (const event of events.value) folder.add(event);
+  const sessions = folder
+    .sessions(now, options.limits)
+    .filter((session) => options.slot === undefined || session.slot === options.slot)
+    .filter(
+      (session) =>
+        options.session === undefined || session.key.sessionID.startsWith(options.session),
+    );
+  return ok(compared({ now, window: options.window, files: logs, sessions }, options));
+}
+
+export function textOf(result: Report, options: Options): string {
+  if (options.json) return JSON.stringify(result, undefined, 1);
+  if (options.slot !== undefined || options.session !== undefined) {
+    return [
+      ...result.sessions.map((session) =>
+        [detailOf(session, result.now), ...comparisonLines(session.compare)].join('\n'),
+      ),
+      ...(result.compareProblem === undefined ? [] : compareTail(result, options)),
+    ].join('\n\n');
+  }
+  const tail = compareTail(result, options);
+  if (options.all) return [tableOf(result.sessions, result.now), ...tail].join('\n');
+  const shown = shownSessions(result.sessions);
+  const hidden = result.sessions.length - shown.length;
+  const table = tableOf(shown, result.now);
+  return [
+    table,
+    ...(hidden === 0 ? [] : [`${String(hidden)} more idle sessions (--all)`]),
+    ...tail,
+  ].join('\n');
+}
+
+export function main(
+  args: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+  now: number,
+): number {
+  const options = parseOptions(args, env);
+  if (options === undefined) {
+    console.error(USAGE);
+    return EXIT_USAGE;
+  }
+  const result = report(options, now, harnessSources(env));
+  if (result.kind !== 'ok') {
+    const reason = result.kind === 'failure' ? result.error.message : String(result.defect);
+    console.error(`${LINE_PREFIX} ${reason}`);
+    return EXIT_FAILURE;
+  }
+  console.log(textOf(result.value, options));
+  return EXIT_PASS;
+}

@@ -1,26 +1,4 @@
-/*
-Feature: Text helpers
-  As a migration rule author
-  I want small text helpers shared by all fixers
-  So that generated code is formatted identically in every rule and host
-
-  Scenario: source text
-    Given a node in a file
-    Then textOf returns exactly its source slice
-
-  Scenario: context destructuring
-    Given a set of used context members
-    Then the pattern lists them in the fixed order use, fail, deps, signal, now, sleep, random
-    And an empty set gives an empty pattern
-
-  Scenario: class super type arguments
-    Given a class extending a generic base under typescript-eslint or oxc naming
-    Then superTypeArgs returns the type argument nodes, and none when absent
-
-Unit tests are generated from this BDD description.
-*/
 import { describe, expect, it } from '@rstest/core';
-import type { Node } from '@oxlint/plugins';
 import { contextDestructuring, superTypeArgs, textOf } from '../../src/kit/text.ts';
 import type { ContextMember } from '../../src/kit/text.ts';
 import { nodeOf, parse } from '../support/parse.ts';
@@ -60,11 +38,11 @@ describe('superTypeArgs', () => {
   });
 
   it('understands the older superTypeParameters naming', () => {
-    const argument = { type: 'TSStringKeyword' } as unknown as Node;
+    const argument = { type: 'TSStringKeyword' };
     const legacy = {
       type: 'ClassDeclaration',
       superTypeParameters: { params: [argument] },
-    } as unknown as Node;
-    expect(superTypeArgs(legacy)).toEqual([argument]);
+    };
+    expect(Reflect.apply(superTypeArgs, undefined, [legacy])).toEqual([argument]);
   });
 });

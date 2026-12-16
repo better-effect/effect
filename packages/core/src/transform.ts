@@ -1,11 +1,16 @@
-// transform: map, mapError, tap and orElse over ops.
-import { runReturned } from './internal/returned.ts';
-import { invoke } from './internal/invoke.ts';
-import { err, ok } from './result.ts';
-import type { OpResult } from './result.ts';
-import type { Op, ReturnedDeps, ReturnedError, ReturnedValue, RunContext } from './types.ts';
+import { invoke } from '@better-effect/kernel/internal';
+import { err, ok } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import type {
+  AnyOp,
+  Op,
+  ReturnedDeps,
+  ReturnedError,
+  ReturnedValue,
+  RunContext,
+  RunnableOp,
+} from '@better-effect/kernel';
 
-// Runs before every user callback so an aborted run never reaches one.
 function checkAbort(ctx: RunContext | undefined): void {
   ctx?.signal?.throwIfAborted();
 }
@@ -43,22 +48,17 @@ export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer
   };
 }
 
-export function orElse<A, E, R, X>(
+export function orElse<A, E, R, X extends AnyOp>(
   op: Op<A, E, R>,
   handler: (error: E) => X,
-): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>> {
-  return async (
-    deps: R & ReturnedDeps<X>,
-    ctx?: RunContext,
-  ): Promise<OpResult<A | ReturnedValue<X>, ReturnedError<X>>> => {
+): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
+export function orElse(op: RunnableOp, handler: (error: unknown) => RunnableOp): RunnableOp {
+  return async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind === 'ok') {
       return r;
     }
     checkAbort(ctx);
-    return (await runReturned(handler(r.error), deps, ctx)) as OpResult<
-      A | ReturnedValue<X>,
-      ReturnedError<X>
-    >;
+    return invoke(handler(r.error), deps, ctx);
   };
 }

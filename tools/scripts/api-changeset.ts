@@ -1,0 +1,140 @@
+import { argv, cwd, env } from 'node:process';
+import { causeOf, NamedError, panic, settleSync } from '@better-effect/kernel';
+import { gitSync } from './airlocks/git.ts';
+
+export const REPORT_FILE = /^packages\/[^/]+\/etc\/[^/]+\.api\.md$/;
+
+export const CHANGESET_FILE = /^\.changeset\/(?!README\.md$)[^/]+\.md$/;
+
+export const DEFAULT_CHANGESET_BASE = 'origin/main';
+
+export const BASE_VARIABLE = 'API_CHANGESET_BASE';
+
+export const NO_BASE_REPORTS_NOTICE = 'no API report on the base yet: nothing to compare';
+
+const ADDED_STATUS = 'A';
+const MOVED_STATUSES: readonly string[] = ['R', 'C'];
+const EXIT_OK = 0;
+const EXIT_FAILED = 1;
+const EXIT_USAGE = 2;
+
+export interface ChangesetInput {
+  readonly reportsOnBase: readonly string[];
+  readonly changed: readonly string[];
+  readonly added: readonly string[];
+}
+
+export interface ChangesetVerdict {
+  readonly ok: boolean;
+  readonly message: string;
+  readonly notice?: string;
+}
+
+export class ChangesetUsageError extends NamedError('ChangesetUsageError')<{
+  readonly message: string;
+}> {}
+
+export function changesetVerdict(input: ChangesetInput): ChangesetVerdict {
+  if (input.reportsOnBase.length === 0) {
+    return { ok: true, message: NO_BASE_REPORTS_NOTICE, notice: NO_BASE_REPORTS_NOTICE };
+  }
+  const reports = input.changed.filter((file) => REPORT_FILE.test(file));
+  if (reports.length === 0) {
+    return { ok: true, message: 'no API report changed' };
+  }
+  if (input.added.some((file) => CHANGESET_FILE.test(file))) {
+    return { ok: true, message: 'the API report changed and a new changeset describes it' };
+  }
+  return {
+    ok: false,
+    message: `the API report changed without a changeset: ${reports.join(', ')}. Add a new .changeset/<name>.md that describes the change (Q93.1, DL-173)`,
+  };
+}
+
+function git(root: string, args: readonly string[]): string {
+  const out = gitSync(root, args);
+  if (out.kind === 'ok') return out.value;
+  return panic(causeOf(out));
+}
+
+function nulSeparated(text: string): readonly string[] {
+  return text.split('\0').filter((entry) => entry !== '');
+}
+
+function mergeBaseOf(root: string, base: string): string {
+  const settled = settleSync(() => {
+    git(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`]);
+    return git(root, ['merge-base', '--end-of-options', base, 'HEAD']).trim();
+  });
+  return settled.kind === 'ok'
+    ? settled.value
+    : panic(
+        new ChangesetUsageError({
+          message: `base ${base} is not a commit here: fetch it, or set ${BASE_VARIABLE}`,
+        }),
+      );
+}
+
+interface Records {
+  readonly changed: readonly string[];
+  readonly added: readonly string[];
+}
+
+function parseNameStatus(text: string): Records {
+  const tokens = nulSeparated(text);
+  const changed: string[] = [];
+  const added: string[] = [];
+  for (let index = 0; index < tokens.length;) {
+    const status = tokens[index] ?? '';
+    const paths = MOVED_STATUSES.includes(status.slice(0, 1))
+      ? tokens.slice(index + 1, index + 3)
+      : tokens.slice(index + 1, index + 2);
+    changed.push(...paths);
+    if (status === ADDED_STATUS) {
+      added.push(...paths);
+    }
+    index += 1 + paths.length;
+  }
+  return { changed, added };
+}
+
+export function gitChangeset(root: string, base: string): ChangesetInput {
+  const mergeBase = mergeBaseOf(root, base);
+  const records = parseNameStatus(
+    git(root, ['diff', '--name-status', '-z', '--find-renames', mergeBase, '--']),
+  );
+  const untracked = nulSeparated(
+    git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', '.changeset', 'packages']),
+  );
+  const reportsOnBase = nulSeparated(
+    git(root, ['ls-tree', '-r', '--name-only', '-z', mergeBase, '--', 'packages']),
+  ).filter((file) => REPORT_FILE.test(file));
+  return {
+    reportsOnBase,
+    changed: [...records.changed, ...untracked],
+    added: [...records.added, ...untracked],
+  };
+}
+
+export function main(environment: Readonly<Record<string, string | undefined>>): number {
+  const base = environment[BASE_VARIABLE] ?? DEFAULT_CHANGESET_BASE;
+  const settled = settleSync(() => changesetVerdict(gitChangeset(cwd(), base)));
+  if (settled.kind !== 'ok') {
+    if (settled.defect instanceof ChangesetUsageError) {
+      console.error(settled.defect.message);
+      return EXIT_USAGE;
+    }
+    return panic(settled.defect);
+  }
+  const verdict = settled.value;
+  if (!verdict.ok) {
+    console.error(verdict.message);
+    return EXIT_FAILED;
+  }
+  console.log(verdict.notice ?? verdict.message);
+  return EXIT_OK;
+}
+
+if (argv[1] === import.meta.filename) {
+  process.exitCode = main(env);
+}

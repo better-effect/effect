@@ -1,8 +1,16 @@
 import type { SourceCode } from '@oxlint/plugins';
-import { childNodes, isRecord, parentOf, rangeOf } from '../../kit/ast.ts';
+import {
+  childNodes,
+  isMemberPropertyName,
+  isPlainPropertyKey,
+  isRecord,
+  parentOf,
+  rangeOf,
+} from '../../kit/ast.ts';
 import type { NodeRecord } from '../../kit/ast.ts';
 import { applyEdits } from '../../kit/edits.ts';
 import type { Edit } from '../../kit/edits.ts';
+import { listOf } from '../../kit/node-guards.ts';
 
 function nameOf(node: unknown): string | undefined {
   return isRecord(node) && node['type'] === 'Identifier' ? String(node['name']) : undefined;
@@ -15,18 +23,16 @@ function patternNames(pattern: unknown, into: Set<string>): void {
   else for (const child of childNodes(pattern)) patternNames(child, into);
 }
 
-/** Names bound anywhere inside `node`: parameters, variable declarators and catch parameters. */
 function boundNames(node: NodeRecord, into: Set<string>): void {
   const type = node['type'];
   if (type === 'VariableDeclarator') patternNames(node['id'], into);
   else if (type === 'CatchClause') patternNames(node['param'], into);
   else if (Array.isArray(node['params'])) {
-    for (const param of node['params'] as readonly unknown[]) patternNames(param, into);
+    for (const param of listOf(node['params'])) patternNames(param, into);
   }
   for (const child of childNodes(node)) boundNames(child, into);
 }
 
-/** Every identifier name used inside `node`. */
 export function identifierNames(node: NodeRecord): ReadonlySet<string> {
   const names = new Set<string>();
   const walk = (current: NodeRecord): void => {
@@ -38,7 +44,6 @@ export function identifierNames(node: NodeRecord): ReadonlySet<string> {
   return names;
 }
 
-/** Edit that reads the shorthand property `{ x }` as `{ x: <read> }` when `x` has a replacement read. */
 function shorthandReadEdit(node: NodeRecord, reads: ReadonlyMap<string, string>): Edit | undefined {
   const key = nameOf(node['key']);
   const read = key === undefined ? undefined : reads.get(key);
@@ -47,19 +52,11 @@ function shorthandReadEdit(node: NodeRecord, reads: ReadonlyMap<string, string>)
     : undefined;
 }
 
-/** True when `node` is a member name or a property key, which does not read a binding. */
 function isNonReadPosition(node: NodeRecord): boolean {
   const parent = parentOf(node);
-  const isMember =
-    parent?.['type'] === 'MemberExpression' &&
-    parent['property'] === node &&
-    parent['computed'] !== true;
-  const isKey =
-    parent?.['type'] === 'Property' && parent['key'] === node && parent['computed'] !== true;
-  return isMember || isKey;
+  return isMemberPropertyName(node, parent) || isPlainPropertyKey(node, parent);
 }
 
-/** Edit that reads the identifier `node` through its replacement read, when it has one and is a read. */
 function identifierReadEdit(
   node: NodeRecord,
   reads: ReadonlyMap<string, string>,
@@ -70,7 +67,6 @@ function identifierReadEdit(
   return { range: rangeOf(node), text: read };
 }
 
-/** Replacement read per name: a resource binding in `names` reads `<name>.value`, a renamed one its new name. */
 function readsOf(
   names: ReadonlySet<string>,
   renames: ReadonlyMap<string, string>,
@@ -81,11 +77,6 @@ function readsOf(
   return reads;
 }
 
-/**
- * Edits that read each resource binding in `names` as `<name>.value` inside `root` (a shorthand property `{ x }`
- * becomes `{ x: x.value }`), and each name in `renames` as its new name. Undefined when `root` declares a binding
- * of one of the names (shadowing).
- */
 export function valueReadEdits(
   root: NodeRecord,
   names: ReadonlySet<string>,
@@ -110,7 +101,6 @@ export function valueReadEdits(
   return edits;
 }
 
-/** Source text of `root` with the resource bindings in `names` read as `<name>.value` and `renames` applied; undefined on shadowing. */
 export function valueReadText(
   sourceCode: SourceCode,
   root: NodeRecord,
