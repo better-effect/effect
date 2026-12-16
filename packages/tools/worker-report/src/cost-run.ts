@@ -1,4 +1,4 @@
-import { causeOf, op, panic, settle } from '@better-effect/kernel';
+import { causeOf, notImplemented, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_LIMITS, report, usageEvents } from '@better-effect/tools-otel-report';
 import type { SessionTelemetry, UsageEvent } from '@better-effect/tools-otel-report';
@@ -14,6 +14,15 @@ export const LEASE_MARGIN = 7_200_000;
 export const DESK_BRIEF = Object.freeze(/question desk|questions are open/iu);
 export const DESK_SLOT = 'desk';
 export const LINE_PREFIX = 'worker-report:';
+export const PULL_CONCURRENCY = 8;
+
+export interface CostTelemetry {
+  readonly sessions: readonly SessionTelemetry[];
+  readonly usage: readonly UsageEvent[];
+}
+
+export const costTelemetry: (directory: string, window: number, now: number) => Op<CostTelemetry> =
+  notImplemented;
 
 export interface CostRequest {
   readonly directory: string;

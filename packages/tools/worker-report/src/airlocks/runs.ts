@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { airlockSync, err } from '@better-effect/kernel';
+import { airlockSync, err, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
@@ -142,6 +142,8 @@ function query(file: string, text: string): unknown {
 export function linksQuery(now: number): string {
   return `${LINKS_QUERY}'${new Date(now - LINK_WINDOW).toISOString()}'`;
 }
+
+export const linksQueryFor: (now: number, window: number) => string = notImplemented;
 
 function versioned(file: string, error: WorkerReportError): WorkerReportError {
   const version = airlockSync(() => storeVersionOf(query(file, MIGRATION_QUERY)), failureOf);

@@ -13,6 +13,8 @@ export const CLAIM_MARKER = Object.freeze(
   /^CLAIM stage=(?<stage>\S+) worker=(?<worker>\S+) .*?lease-until=(?<lease>\S+)/u,
 );
 export const CLAIM_CONCURRENCY = 6;
+export const MARKER_PAGE_SIZE = 100;
+export const MARKER_PAGES_AT_ONCE = 8;
 export const HEAD_BRANCH = Object.freeze(/^issue-(?<issue>\d+)$/u);
 
 export type GhRead = (args: readonly string[]) => Op<string, GhFailure>;

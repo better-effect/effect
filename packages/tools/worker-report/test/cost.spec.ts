@@ -45,7 +45,7 @@ function table(): PriceTable {
 
 function reading(markers: string | undefined): GhRead {
   return (args) => {
-    const requested = args[2] ?? '';
+    const requested = args.find((arg) => arg.startsWith('repos/')) ?? '';
     if (requested.startsWith(`repos/${REPOSITORY}/issues/comments?`) && markers !== undefined) {
       return op('read')(async () => Promise.resolve(markers));
     }
