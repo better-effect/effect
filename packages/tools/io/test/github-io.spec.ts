@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from 'node:http';
 import { describe, expect, it } from '@rstest/core';
-import { getJson } from '../airlocks/github-io.ts';
+import { getJson } from '../src/airlocks/github-io.ts';
 
 const TOKEN = 'secret-token-value';
 const PULL_PATH = '/repos/better-effect/effect/pulls/11';

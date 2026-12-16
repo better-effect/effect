@@ -3,7 +3,7 @@ import path from 'node:path';
 import { err as failed, ok } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { eslintConfigs } from '../airlocks/lint-rule-rows-io.ts';
-import { parseJson } from '../airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../check-lint-rule-rows.ts';
 import type { ConfigSources } from '../check-lint-rule-rows.ts';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';

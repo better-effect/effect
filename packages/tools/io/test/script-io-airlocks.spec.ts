@@ -23,11 +23,11 @@ import {
   readJsonFileSync,
   readTextSync,
   realPath,
-} from '../airlocks/script-io.ts';
-import { ScriptIoError } from '../script-io-error.ts';
-import { valueOf } from './support/api-map-results.ts';
+} from '../src/airlocks/script-io.ts';
+import { ScriptIoError } from '../src/script-io-error.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
-const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/script-io.ts');
+const IO_PATH = path.resolve(import.meta.dirname, '../src/airlocks/script-io.ts');
 const MANIFEST_LABEL = 'package.json';
 const NOT_UTF8: readonly number[] = [255, 254, 0, 65];
 const WORD = 'packed';

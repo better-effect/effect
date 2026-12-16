@@ -18,10 +18,16 @@
       "path": "../../core/tsconfig.lib.json"
     },
     {
+      "path": "../test-support/tsconfig.lib.json"
+    },
+    {
       "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../lint-config/tsconfig.lib.json"
+    },
+    {
+      "path": "../io/tsconfig.lib.json"
     },
     {
       "path": "../exception-lists/tsconfig.lib.json"

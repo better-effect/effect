@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/behaviour-coverage';

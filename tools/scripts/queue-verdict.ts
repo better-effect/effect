@@ -1,9 +1,9 @@
 import { causeOf, err, ok, op, panic, run } from '@better-effect/core';
 import type { Op, Result } from '@better-effect/core';
-import { git, SHORT_SHA_LENGTH } from './airlocks/git.ts';
-import type { GitError } from './airlocks/git.ts';
-import { getJson } from './airlocks/github-io.ts';
-import { ScriptIoError } from './script-io-error.ts';
+import { git, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
+import type { GitError } from '@better-effect/tools-io/git';
+import { getJson } from '@better-effect/tools-io/github-io';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 export const VERDICT_CONTEXT = 'review/verdict';
 export const GITHUB_API_ORIGIN = 'https://api.github.com';

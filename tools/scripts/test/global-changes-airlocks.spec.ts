@@ -13,7 +13,7 @@ import {
   readJsonFile,
 } from '../../../packages/tools/global-changes/src/airlocks/global-changes-io.ts';
 import { GlobalProbeError } from '../../../packages/tools/global-changes/src/errors.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const ERROR_NAME = 'GlobalProbeError';
 const MISSING_NAME = 'missing';

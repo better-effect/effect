@@ -4,10 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { GitError, git, gitBytesSync, gitRunSync, gitSync, mergeTree } from '../airlocks/git.ts';
-import type { MergeCommits } from '../airlocks/git.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { stubEnvironment, useIsolatedGit } from './support/git-environment.ts';
+import {
+  GitError,
+  git,
+  gitBytesSync,
+  gitRunSync,
+  gitSync,
+  mergeTree,
+} from '../src/airlocks/git.ts';
+import type { MergeCommits } from '../src/airlocks/git.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { stubEnvironment, useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 
 const INSIDE_WORK_TREE = ['rev-parse', '--is-inside-work-tree'];
 const HASH_STDIN = ['hash-object', '--stdin'];
@@ -149,7 +156,7 @@ describe('frozen airlocks git', () => {
     writeFileSync(script, FAKE_GIT, { mode: EXECUTABLE });
     stubEnvironment({ PATH: bin });
     const result = await git(bin, INSIDE_WORK_TREE);
-    expect(failureOf(result)?.message).toContain('broken');
+    expect(failureOf(result)?.message).toBe('git rev-parse --is-inside-work-tree: broken');
     const calls = readFileSync(path.join(bin, COUNTER_FILE), 'utf8').trim().split('\n');
     expect(calls).toHaveLength(1);
   });
@@ -216,7 +223,7 @@ describe('frozen airlocks git', () => {
   });
 
   it('[ACL-73] git.ts exports no gitBlob, no hashBytes and no realPath, but the sync doors', async () => {
-    const names = Object.keys(await import('../airlocks/git.ts'));
+    const names = Object.keys(await import('../src/airlocks/git.ts'));
     expect(names).not.toContain('gitBlob');
     expect(names).not.toContain('hashBytes');
     expect(names).not.toContain('realPath');
@@ -226,7 +233,9 @@ describe('frozen airlocks git', () => {
   it("[ACL-74] gitSync of an unknown subcommand is a GitError failure with git's stderr", () => {
     const result = gitSync(repository(), ['frobnicate']);
     expect(result.kind === 'failure' && result.error instanceof GitError).toBe(true);
-    expect(failureOf(result)?.message).toContain('frobnicate');
+    expect(failureOf(result)?.message).toMatch(
+      /^git frobnicate: [\s\S]*not a git command[\s\S]*$/u,
+    );
     expect(failureOf(result)?.name).toBe(GIT_ERROR_NAME);
   });
 

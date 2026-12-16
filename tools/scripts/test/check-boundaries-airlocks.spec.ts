@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path, { delimiter } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { exportGraph } from '../../../packages/tools/check-boundaries/src/airlocks/boundaries-io.ts';
-import { messageOf } from './support/api-map-results.ts';
+import { messageOf } from '@better-effect/tools-test-support/api-map-results';
 
 const GRAPH_PREFIX = 'be-graph-';
 

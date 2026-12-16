@@ -8,8 +8,8 @@ import {
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
-} from '../../../../tools/scripts/test/support/isolated-git.ts';
-import type { GitEnvironment } from '../../../../tools/scripts/test/support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 import { expandInputs } from './support/nx-input-coverage.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');

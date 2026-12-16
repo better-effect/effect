@@ -7,7 +7,7 @@ import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { CASING_ALLOW_FILE } from '../lint-api-casing-allow.ts';
 import type { CasingException } from '../lint-api-casing-allow.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const READER_PATH = path.resolve(import.meta.dirname, '../lint-api-casing-allow.ts');
 const ERROR_NAME = 'CasingAllowError';

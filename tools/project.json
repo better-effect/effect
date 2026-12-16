@@ -15,17 +15,7 @@
       { "env": "FORCE_COLOR" },
       { "env": "NO_COLOR" }
     ],
-    "toolsShared": [
-      "{projectRoot}/scripts/airlocks/**/*",
-      "{projectRoot}/scripts/script-io-error.ts",
-      "{projectRoot}/scripts/typescript-source.ts",
-      "{projectRoot}/scripts/unknown-list.ts",
-      "{projectRoot}/scripts/test/support/api-map-results.ts",
-      "{projectRoot}/scripts/test/support/console*.ts",
-      "{projectRoot}/scripts/test/support/git-environment.ts",
-      "{projectRoot}/scripts/test/support/isolated-git.ts",
-      "{projectRoot}/scripts/test/support/matchers.ts"
-    ],
+    "toolsShared": ["{projectRoot}/scripts/airlocks/**/*"],
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
@@ -218,7 +208,6 @@
         "{projectRoot}/scripts/test/queue-verdict*",
         "{projectRoot}/scripts/test/push-checks*",
         "{projectRoot}/scripts/test/staged-checks*",
-        "{projectRoot}/scripts/test/github-io*",
         "{projectRoot}/scripts/test/otel-report*",
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
@@ -233,7 +222,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model",
+        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model",
         "cwd": "tools"
       }
     },
@@ -307,8 +296,6 @@
         "{projectRoot}/scripts/test/runtime-smoke.spec.ts",
         "{projectRoot}/scripts/test/dist-scan-gate*",
         "{projectRoot}/scripts/test/tested-reuse*",
-        "{projectRoot}/scripts/test/tools-io*",
-        "{projectRoot}/scripts/test/script-io-airlocks*",
         "{projectRoot}/scripts/test/toolchain-pins*",
         "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
@@ -317,7 +304,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/tools-io scripts/test/script-io-airlocks scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
         "cwd": "tools"
       }
     },
@@ -326,7 +313,7 @@
       "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root",
         "cwd": "tools"
       }
     },

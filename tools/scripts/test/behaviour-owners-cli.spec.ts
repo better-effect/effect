@@ -2,11 +2,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../behaviour-owners.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { DEFAULT_LEDGER, writeFiles } from './support/behaviour-ratchet.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 import type { Files } from './support/behaviour-ratchet.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');

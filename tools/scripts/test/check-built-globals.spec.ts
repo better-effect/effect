@@ -6,7 +6,7 @@ import process from 'node:process';
 import { run as runOp } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { main } from '../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
 import type { FixturePackage } from './support/lint-api-root.ts';
 

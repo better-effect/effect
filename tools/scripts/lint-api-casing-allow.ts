@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { readJsonFileSync } from './airlocks/script-io.ts';
+import { readJsonFileSync } from '@better-effect/tools-io/script-io';
 import { CASING_ALLOW_FILE, CasingAllowError } from './lint-api-casing-allow-error.ts';
 import { isRecord } from '@better-effect/kernel/guards';
 

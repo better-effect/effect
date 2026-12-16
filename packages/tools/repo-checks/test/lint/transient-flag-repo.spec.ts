@@ -7,7 +7,7 @@ import { transientFlagRule } from '../../../../lint/src/rules/transient-flag.ts'
 const REPO_ROOT = new URL('../../../../../', import.meta.url);
 const REAL_LOCK_FILES: readonly (readonly [path: string, flags: number])[] = [
   ['packages/cli/src/airlocks/node.ts', 2],
-  ['tools/scripts/airlocks/git.ts', 1],
+  ['packages/tools/io/src/airlocks/git.ts', 1],
 ];
 const realFiles: ValidCase[] = REAL_LOCK_FILES.map(([path]) => ({
   name: `[TF-20] [regression] the real airlocks of ${path} declare their transient flags`,

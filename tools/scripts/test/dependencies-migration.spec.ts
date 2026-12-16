@@ -21,7 +21,7 @@ import type {
   Outcome,
   Tracker,
 } from '../../../packages/tools/dependencies-migration/src/index.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 interface Fake {
   readonly tracker: Tracker;

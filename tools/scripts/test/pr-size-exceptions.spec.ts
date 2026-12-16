@@ -3,7 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { evaluate, prIdentity } from '../pr-size.ts';
 import type { PrSizeEnvironment } from '../pr-size.ts';
-import { containsAll } from './support/matchers.ts';
+import { containsAll } from '@better-effect/tools-test-support/matchers';
 import { SIZE_EXCEPTIONS } from '../size-exceptions.ts';
 import type { SizeException } from '../size-exceptions.ts';
 import {

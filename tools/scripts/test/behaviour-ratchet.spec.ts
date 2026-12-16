@@ -22,8 +22,8 @@ import {
   titled,
   writeFiles,
 } from './support/behaviour-ratchet.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const ESCAPED_TITLE = `it('\\u005b${DEMO}] checks the feature', () => {});\n`;
 

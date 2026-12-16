@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { settleSync } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { parseJsonSync } from '../airlocks/script-io.ts';
+import { parseJsonSync } from '@better-effect/tools-io/script-io';
 import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
-import { useConsoleCapture } from './support/console.ts';
-import { useIsolatedGit } from './support/git-environment.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
+import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 
 const VOCABULARY = 'tools/scripts/vocabulary.json';
 const TODAY = '2026-12-05';

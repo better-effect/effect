@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { parseSource } from '../../typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 
-export const SCAN_ROOT = path.resolve(import.meta.dirname, '../../../..');
+export const SCAN_ROOT = path.resolve(import.meta.dirname, '../../../../..');
 
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
   'node_modules',

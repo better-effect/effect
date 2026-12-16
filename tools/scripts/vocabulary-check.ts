@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv } from 'node:process';
 import { panic } from '@better-effect/core';
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
 import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';

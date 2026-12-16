@@ -92,7 +92,7 @@ describe('[airlock-cleanup] source scans', () => {
       expect.arrayContaining([
         'packages/cli/src/airlocks/attempt.ts',
         'packages/tools/io/src/airlocks/io.ts',
-        'tools/scripts/airlocks/script-io.ts',
+        'packages/tools/io/src/airlocks/script-io.ts',
       ]),
     );
     expect(sourceFiles()).toContain('packages/kernel/src/result.ts');
