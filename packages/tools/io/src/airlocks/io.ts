@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -97,6 +98,18 @@ export function removePath(target: string, recursive = false): Answer<void> {
 export function makeDirectory(folder: string): Answer<void> {
   return attempt(() => {
     mkdirSync(folder, { recursive: true });
+  });
+}
+
+export function createDirectory(folder: string): Answer<void> {
+  return attempt(() => {
+    mkdirSync(folder);
+  });
+}
+
+export function movePath(from: string, to: string): Answer<void> {
+  return attempt(() => {
+    renameSync(from, to);
   });
 }
 

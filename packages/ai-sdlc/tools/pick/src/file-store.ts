@@ -2,14 +2,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { isRecord } from '@better-effect/kernel/guards';
 import {
+  createDirectory,
   git,
+  movePath,
   makeDirectory,
   parseJson,
   readText,
   removePath,
   writeFile,
 } from '@better-effect/tools-io';
-import { createFolder, moveFile } from './airlocks/store.ts';
 import type { Store, StoredValue } from './cache.ts';
 
 export const CACHE_FOLDER_NAME = 'pick-cache';
@@ -36,9 +37,9 @@ function storedOf(text: string): StoredValue | undefined {
 }
 
 function folderState(folder: string): 'created' | 'exists' | 'failed' {
-  const made = createFolder(folder);
+  const made = createDirectory(folder);
   if (made.kind === 'ok') return 'created';
-  return made.kind === 'failure' && made.error === EXISTS_CODE ? 'exists' : 'failed';
+  return made.kind === 'failure' && made.error.code === EXISTS_CODE ? 'exists' : 'failed';
 }
 
 export function fileStore(folder: string): Store {
@@ -52,7 +53,7 @@ export function fileStore(folder: string): Store {
       const target = cacheFile(folder, key);
       const temporary = `${target}.tmp-${String(process.pid)}`;
       if (writeFile(temporary, JSON.stringify({ value, writtenAt })).kind !== 'ok') return;
-      if (moveFile(temporary, target).kind !== 'ok') removePath(temporary);
+      if (movePath(temporary, target).kind !== 'ok') removePath(temporary);
     },
     lock: (key, at) => {
       if (makeDirectory(folder).kind !== 'ok') return true;

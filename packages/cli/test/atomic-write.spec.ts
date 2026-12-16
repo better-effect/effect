@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
-import { writeExclusive } from '../src/node-support.ts';
+import { writeExclusive } from '../src/airlocks/node.ts';
 import { nodeFs } from '../src/node-host.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
@@ -179,9 +179,9 @@ describe('writeAtomic', () => {
   it('[AW-06] a write that fails after the open leaves no file and keeps its error', async () => {
     const path = join(await scratch(), 'partial.ts');
 
-    await expect(
-      writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk }),
-    ).rejects.toBe(diskFull);
+    const result = await writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk });
+
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(diskFull);
 
     await expect(access(path)).rejects.toThrow('ENOENT');
   });
@@ -194,9 +194,14 @@ describe('writeAtomic', () => {
       return Promise.reject(busy);
     };
 
-    const error = await aggregateOf(async () =>
-      writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk, remove }),
-    );
+    const result = await writeExclusive(path, 'abcdef', {
+      writeContent: failAfterFirstChunk,
+      remove,
+    });
+    const error =
+      result.kind === 'failure' && result.error instanceof AggregateError
+        ? result.error
+        : undefined;
 
     expect(error?.errors).toStrictEqual([diskFull, busy]);
     expect(error?.errors[0]).toBe(diskFull);

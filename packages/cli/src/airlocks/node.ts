@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import {
   access,
   lstat,
+  open,
   mkdir,
   readdir,
   readFile,
@@ -12,10 +13,12 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
-import { airlock, causeOf, NamedError, panic } from '@better-effect/core';
-import type { Op } from '@better-effect/core';
+import type { FileHandle } from 'node:fs/promises';
+import { airlock, causeOf, err, NamedError, ok, panic } from '@better-effect/core';
+import type { Op, Result } from '@better-effect/core';
 import type { EntryKind } from '../dist-scan.ts';
-import { isMissingPath, kindOf, makeParent, writeExclusive } from '../node-support.ts';
+import { incompleteFileError } from '../atomic-write.ts';
+import { isMissingPath, kindOf, makeParent } from '../node-support.ts';
 import type { Exec, ExecResult } from '../ports.ts';
 import { attempt } from './attempt.ts';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
@@ -91,10 +94,44 @@ export const entryExistsOp = (path: string): Op<boolean, NodeFsError> =>
     return isMissingPath(causeOf(found)) ? false : panic(causeOf(found));
   });
 
+export interface ExclusiveWriteSteps {
+  readonly writeContent: (handle: FileHandle, content: string) => Promise<void>;
+  readonly remove: (path: string) => Promise<void>;
+}
+
+export const EXCLUSIVE_WRITE_STEPS: ExclusiveWriteSteps = Object.freeze<ExclusiveWriteSteps>({
+  writeContent: async (handle, content) => handle.writeFile(content, 'utf8'),
+  remove: async (path) => rm(path, { force: true }),
+});
+
+export async function writeExclusive(
+  path: string,
+  content: string,
+  steps: Partial<ExclusiveWriteSteps> = {},
+): Promise<Result<void, unknown>> {
+  const { writeContent, remove } = { ...EXCLUSIVE_WRITE_STEPS, ...steps };
+  const opened = await attempt(async () => open(path, 'wx'));
+  if (opened.kind !== 'ok') return opened;
+  const handle = opened.value;
+  const written = await attempt(async () => {
+    await writeContent(handle, content);
+    await handle.close();
+  });
+  if (written.kind === 'ok') return ok(undefined);
+  await attempt(async () => handle.close());
+  const removed = await attempt(async () => remove(path));
+  return err(
+    removed.kind === 'ok'
+      ? causeOf(written)
+      : incompleteFileError(path, causeOf(written), causeOf(removed)),
+  );
+}
+
 export const createTextOp = (path: string, content: string): Op<void, NodeFsError> =>
   fsOp('createText', path, async () => {
     await makeParent(path);
-    await writeExclusive(path, content);
+    const written = await writeExclusive(path, content);
+    if (written.kind === 'failure') panic(written.error);
   });
 
 export const linkOp = (target: string, path: string): Op<void, NodeFsError> =>
