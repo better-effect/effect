@@ -14,7 +14,8 @@ export {
 } from './airlocks/runs.ts';
 export type { RunFacts } from './airlocks/runs.ts';
 export { directoryIn } from './airlocks/session-files.ts';
-export { claimOf } from './airlocks/tracker.ts';
+export { DEFAULT_PRICES, readPrices } from './airlocks/prices.ts';
+export { claimMarkers, claimOf, markersOf, pullOfIssue } from './airlocks/tracker.ts';
 export type { GhRead } from './airlocks/tracker.ts';
 export {
   DEFAULT_DIAGNOSIS_LIMITS,
@@ -52,6 +53,7 @@ export {
   slotVerdicts,
 } from './run-verdicts.ts';
 export {
+  DEFAULT_COST_WINDOW,
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
@@ -65,3 +67,17 @@ export {
 } from './worker-report.ts';
 export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';
 export { workerServerRow } from './server-row.ts';
+export { claimWindowsOf, costText, costView, parsePrices, priceOf, usageCost } from './cost.ts';
+export type {
+  ClaimMarker,
+  ClaimWindow,
+  CostInput,
+  CostRow,
+  CostRowKind,
+  CostTotal,
+  CostView,
+  LongContextRates,
+  PriceRates,
+  PriceRow,
+  PriceTable,
+} from './cost-model.ts';

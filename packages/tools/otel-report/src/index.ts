@@ -38,6 +38,7 @@ export type { Options, Report } from './otel-report.ts';
 export { processFilesIn, readsOf } from './reads.ts';
 export {
   ageText,
+  columnsText,
   detailOf,
   isShown,
   limitNameOf,
@@ -79,5 +80,7 @@ export {
   toolSpansIn,
 } from './slow.ts';
 export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
+export { usageEvents, usageOfLine, usageOfRecord } from './usage.ts';
+export type { UsageEvent } from './usage.ts';
 export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
