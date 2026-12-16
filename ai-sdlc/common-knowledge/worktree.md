@@ -1,7 +1,7 @@
 # Worktree
 
 - Never work in the main checkout.
-- The name of the worktree of a claim is `<state of your claim>-<n>`, for example `red-review-<issue>`, also when a worktree of an earlier state of the issue exists. When the name is taken, add `-2`, then `-3`. Join the change into the new worktree to its creation with `&&`. When the creation fails, a folder of that name can still exist from an earlier run, and the change of folder then succeeds into it.
+- Name a worktree of a claim `<state of your claim>-<n>`, for example `red-review-<issue>`, also when a worktree of an earlier state of the issue exists. When any worktree name is taken, add `-2`, then `-3`. Join the change into the new worktree to its creation with `&&`. When the creation fails, a folder of that name can still exist from an earlier run, and the change of folder then succeeds into it.
 - Make your worktree inside the main clone, under its `.worktrees/` directory. If this session is already in a linked worktree, use the original clone's `.worktrees/` directory: <action>vcs:main-clone-root</action> prints its root. Run <action>vcs:add-worktree</action> from there.
 - A branch `issue-<n>` exists only on the remote: make the worktree on it with <action>vcs:add-worktree</action>. The action makes the local branch from the remote one.
 - Read the process files (`AGENTS.md`, `ai-sdlc/`) in the main checkout on main, not in your worktree. An old branch can lack them or hold an old copy.
