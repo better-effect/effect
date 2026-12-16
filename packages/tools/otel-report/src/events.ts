@@ -24,12 +24,12 @@ const CODEX_KINDS: Readonly<Record<string, EventKind>> = Object.freeze({
   'codex.turn_ttft': 'first-token',
 });
 
-function text(attributes: Attributes, key: string): string {
+export function text(attributes: Attributes, key: string): string {
   const value = attributes[key];
   return value === undefined ? '' : String(value);
 }
 
-function amount(attributes: Attributes, key: string): number {
+export function amount(attributes: Attributes, key: string): number {
   const value = Number(attributes[key] ?? 0);
   return Number.isFinite(value) ? value : 0;
 }

@@ -1,0 +1,27 @@
+{
+  "currency": "USD",
+  "unit": "per million tokens",
+  "kind": "API list price: base input, cache hit (cached input) and output; long-context rates apply to a whole request whose prompt is over the threshold",
+  "checked": "2026-12-16",
+  "sources": {
+    "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "openai": "https://developers.openai.com/docs/models/gpt-6-luna"
+  },
+  "models": {
+    "claude-fable-5-2": { "input": 8, "cachedInput": 0.2, "output": 40 },
+    "claude-opus-5-5": { "input": 4, "cachedInput": 0.2, "output": 20 },
+    "claude-sonnet-5-5": { "input": 2, "cachedInput": 0.1, "output": 10 },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "output": 0.5,
+      "longContext": { "above": 100000, "input": 0.5, "cachedInput": 0.05, "output": 2.5 }
+    },
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "output": 0.5,
+      "longContext": { "above": 272000, "input": 0.2, "cachedInput": 0.02, "output": 0.75 }
+    }
+  }
+}

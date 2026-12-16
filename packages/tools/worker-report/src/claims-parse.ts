@@ -1,4 +1,6 @@
 import { settleSync } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import type { ClaimMarker } from './cost-model.ts';
 import type { Claim } from './model.ts';
 
 export const CLAIM_REF = Object.freeze(/^refs\/heads\/claim\/(?<stage>[a-z-]+)-(?<issue>\d+)$/u);
@@ -34,4 +36,24 @@ export function bodiesOf(text: string): readonly string[] {
     const parsed = settleSync((): unknown => JSON.parse(line));
     return parsed.kind === 'ok' && typeof parsed.value === 'string' ? [parsed.value] : [];
   });
+}
+
+export const MARKER_QUERY =
+  '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | {issue: (.issue_url | split("/") | last | tonumber), created: .created_at, updated: .updated_at, body: (.body | split("\\n")[0])} | @json';
+
+function markerOf(line: string): readonly ClaimMarker[] {
+  const parsed = settleSync((): unknown => JSON.parse(line));
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
+  const { issue, created, updated, body } = parsed.value;
+  if (typeof issue !== 'number' || typeof body !== 'string') return [];
+  const createdAt = typeof created === 'string' ? Date.parse(created) : Number.NaN;
+  const updatedAt = typeof updated === 'string' ? Date.parse(updated) : Number.NaN;
+  if (Number.isNaN(createdAt)) return [];
+  return [
+    { issue, createdAt, updatedAt: Number.isNaN(updatedAt) ? createdAt : updatedAt, line: body },
+  ];
+}
+
+export function markersOf(text: string): readonly ClaimMarker[] {
+  return lines(text).flatMap((line) => markerOf(line));
 }

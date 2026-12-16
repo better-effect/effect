@@ -3,8 +3,17 @@ import type { Op } from '@better-effect/kernel';
 import { ghCall } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
 import { WorkerReportError } from '../errors.ts';
+import type { ClaimMarker } from '../cost-model.ts';
 import type { Claim } from '../model.ts';
-import { bodiesOf, CLAIM_REF, claimOf, HEAD_BRANCH, lines } from '../claims-parse.ts';
+import {
+  bodiesOf,
+  CLAIM_REF,
+  claimOf,
+  HEAD_BRANCH,
+  lines,
+  MARKER_QUERY,
+  markersOf,
+} from '../claims-parse.ts';
 
 export type GhRead = (args: readonly string[]) => Op<string, GhFailure>;
 
@@ -77,5 +86,34 @@ export function pullsByIssue(
       if (issue !== undefined) pulls.set(Number(issue), Number(number));
     }
     return pulls;
+  });
+}
+
+export function claimMarkers(
+  repository: string,
+  since: number,
+  read: GhRead = ghCall,
+): Op<readonly ClaimMarker[], WorkerReportError> {
+  return op<{ errors: WorkerReportError }>('claim-markers')(async (ctx) => {
+    const path = `repos/${repository}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`;
+    const text = await ctx.use(answerOf(read, ['api', '--paginate', path, '--jq', MARKER_QUERY]));
+    if (text === undefined) {
+      return ctx.fail(new WorkerReportError({ message: 'the claim markers cannot be read' }));
+    }
+    return markersOf(text);
+  });
+}
+
+export function pullOfIssue(
+  repository: string,
+  issue: number,
+  read: GhRead = ghCall,
+): Op<number | undefined> {
+  return op('pull-of-issue')(async (ctx) => {
+    const owner = repository.split('/')[0] ?? '';
+    const path = `repos/${repository}/pulls?state=all&head=${owner}:issue-${String(issue)}&per_page=100`;
+    const text = await ctx.use(answerOf(read, ['api', '--paginate', path, '--jq', '.[].number']));
+    const first = Number(lines(text ?? '')[0]);
+    return Number.isInteger(first) && first > 0 ? first : undefined;
   });
 }

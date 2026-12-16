@@ -20,10 +20,12 @@ import {
   topLevel,
 } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
+import { DEFAULT_PRICES } from './airlocks/prices.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
+import { costReport } from './cost-run.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
@@ -33,10 +35,11 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'worker-report:';
 export const DEFAULT_WINDOW = 120;
+export const DEFAULT_COST_WINDOW = 1440;
 export const MILLIS_IN_MINUTE = 60_000;
 export const T3_DATA_VARIABLE = 'T3_STATE_FILE';
 export const USAGE =
-  'usage: worker-report [--self] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json]';
+  'usage: worker-report [--self] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
 
 export interface Options {
   readonly self: boolean;
@@ -49,6 +52,8 @@ export interface Options {
   readonly tracker: boolean;
   readonly all: boolean;
   readonly json: boolean;
+  readonly cost: boolean;
+  readonly prices: string | undefined;
 }
 
 export interface Environment {
@@ -75,12 +80,17 @@ const FLAGS: FlagKinds = Object.freeze({
   'no-tracker': 'boolean',
   all: 'boolean',
   json: 'boolean',
+  cost: 'boolean',
+  prices: 'string',
 });
 
 export function parseOptions(args: readonly string[]): Options | undefined {
   const values = parseFlags(args, FLAGS);
   if (values === undefined) return undefined;
-  const window = Number(textFlag(values, 'window') ?? DEFAULT_WINDOW);
+  const cost = values['cost'] === true;
+  const window = Number(
+    textFlag(values, 'window') ?? (cost ? DEFAULT_COST_WINDOW : DEFAULT_WINDOW),
+  );
   const issueText = textFlag(values, 'issue');
   const issue = issueText === undefined ? undefined : Number(issueText);
   if (!Number.isFinite(window) || window <= 0) return undefined;
@@ -96,6 +106,8 @@ export function parseOptions(args: readonly string[]): Options | undefined {
     tracker: values['no-tracker'] !== true,
     all: values['all'] === true,
     json: values['json'] === true,
+    cost,
+    prices: textFlag(values, 'prices'),
   };
 }
 
@@ -205,8 +217,19 @@ interface RunSource {
   readonly source: string;
 }
 
+const COMMAND_MARK = ': Command failed:';
+
+function reasonLine(reason: string): string {
+  const lines = reason.split('\n').map((line) => line.trim());
+  const first = lines[0] ?? '';
+  const sqlite = lines.slice(1).find((line) => line.startsWith('Error:'));
+  if (sqlite === undefined) return first;
+  const cut = first.indexOf(COMMAND_MARK);
+  return cut < 0 ? sqlite : `${first.slice(0, cut)}: ${sqlite}`;
+}
+
 export function noData(reason: string): string {
-  const line = reason.split('\n')[0]?.trim() ?? '';
+  const line = reasonLine(reason);
   return line === '' ? 'no-data' : `no-data (${line})`;
 }
 
@@ -312,11 +335,31 @@ export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Op
   ].join('\n');
 }
 
+const costOf = (options: Options, environment: Environment): Op<Outcome> =>
+  op('costOf')(async (ctx) => {
+    const source = await ctx.use(runsOf(options, environment));
+    const cost = await ctx.use(
+      costReport({
+        directory: options.directory ?? defaultDirectory(environment.env),
+        window: options.window,
+        now: environment.now,
+        repository: options.repository,
+        prices: options.prices ?? DEFAULT_PRICES,
+        json: options.json,
+        runs: source.runs,
+        links: source.links,
+        read: environment.read,
+      }),
+    );
+    return { code: cost.ok ? EXIT_PASS : EXIT_FAILURE, text: cost.text };
+  });
+
 export const run = (args: readonly string[], environment: Environment): Op<Outcome> =>
   op('run')(async (ctx) => {
     const options = parseOptions(args);
     if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
     if (options.self) return ctx.use(selfCheck(environment));
+    if (options.cost) return ctx.use(costOf(options, environment));
     const facts = await ctx.use(gatherFacts(options, environment));
     const unread = [facts.sessions, facts.processes, facts.worktrees, facts.claims].every(
       (source) => source === undefined,
@@ -328,7 +371,7 @@ export const run = (args: readonly string[], environment: Environment): Op<Outco
 export function workerReport(args: readonly string[], environment: Environment): Op<Outcome> {
   return op('worker-report')(async (ctx) => {
     const options = parseOptions(args);
-    if (options === undefined || options.self || !options.tracker) {
+    if (options === undefined || options.self || options.cost || !options.tracker) {
       return ctx.use(run(args, environment));
     }
     const tracker = await ctx.use(readTracker(options, environment.read));
