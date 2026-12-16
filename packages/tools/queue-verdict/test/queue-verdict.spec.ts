@@ -10,8 +10,8 @@ import {
   main,
   prNumberOf,
   VERDICT_CONTEXT,
-} from '../queue-verdict.ts';
-import type { QueueSources } from '../queue-verdict.ts';
+} from '../src/queue-verdict.ts';
+import type { QueueSources } from '../src/queue-verdict.ts';
 
 const REPOSITORY = 'better-effect/effect';
 const TOKEN = 'secret-token-value';

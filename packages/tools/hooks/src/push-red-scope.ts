@@ -1,9 +1,10 @@
-import { runCaptured } from './airlocks/hook-io.ts';
+import { run } from '@better-effect/core';
+import { runCapturedOp } from './airlocks/hook-io.ts';
 import type { Environment, PushedRef } from './push-checks.ts';
 
-const RED_SUBJECT = /^test(?:\([^)]*\))?!?: .+ red$/u;
-const ISSUE_REF = /^refs\/heads\/issue-(\d+)$/u;
-const GITHUB_REMOTE = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?$/u;
+const RED_SUBJECT = Object.freeze(/^test(?:\([^)]*\))?!?: .+ red$/u);
+const ISSUE_REF = Object.freeze(/^refs\/heads\/issue-(\d+)$/u);
+const GITHUB_REMOTE = Object.freeze(/github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?$/u);
 const TAB = '\t';
 const TOKEN_VARIABLE = 'GITHUB_TOKEN';
 const FALLBACK_TOKEN_VARIABLE = 'GH_TOKEN';
@@ -32,7 +33,7 @@ export function repositoryOf(url: string): string | undefined {
 }
 
 export async function ghAuthToken(cwd: string): Promise<string | undefined> {
-  const ended = await runCaptured('gh', GH_TOKEN_ARGS, { cwd });
+  const ended = await run(runCapturedOp('gh', GH_TOKEN_ARGS, { cwd }));
   if (ended.kind !== 'ok' || ended.value.status !== SUCCESS) return undefined;
   const token = ended.value.output.trim();
   return token === '' ? undefined : token;
@@ -44,7 +45,7 @@ export async function redCommitOfPush(
   ref: PushedRef,
 ): Promise<string | undefined> {
   if (issueOfRef(ref.remoteRef) === undefined) return undefined;
-  const ended = await runCaptured('git', [...LOG_ARGS, ref.localSha], { cwd: root, env });
+  const ended = await run(runCapturedOp('git', [...LOG_ARGS, ref.localSha], { cwd: root, env }));
   if (ended.kind !== 'ok' || ended.value.status !== SUCCESS) return undefined;
   const line = ended.value.output.trim();
   const tab = line.indexOf(TAB);
@@ -62,7 +63,9 @@ export async function redScopeEnvironment(
   const hookToken = env[TOKEN_VARIABLE];
   const fallbackToken = env[FALLBACK_TOKEN_VARIABLE];
   const token = hookToken ?? fallbackToken ?? (ghToken === undefined ? undefined : await ghToken());
-  const remote = await runCaptured('git', ['remote', 'get-url', 'origin'], { cwd: root, env });
+  const remote = await run(
+    runCapturedOp('git', ['remote', 'get-url', 'origin'], { cwd: root, env }),
+  );
   const repository =
     remote.kind === 'ok' && remote.value.status === SUCCESS
       ? repositoryOf(remote.value.output)

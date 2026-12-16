@@ -25,6 +25,12 @@
       "import": "./src/airlocks/github-io.ts",
       "default": "./src/airlocks/github-io.ts"
     },
+    "./options": {
+      "@better-effect/source": "./src/options.ts",
+      "types": "./src/options.ts",
+      "import": "./src/options.ts",
+      "default": "./src/options.ts"
+    },
     "./script-io": {
       "@better-effect/source": "./src/airlocks/script-io.ts",
       "types": "./src/airlocks/script-io.ts",
