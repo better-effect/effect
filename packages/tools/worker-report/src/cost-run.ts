@@ -1,6 +1,13 @@
-import { causeOf, notImplemented, op, panic, settle } from '@better-effect/kernel';
+import { all } from '@better-effect/core';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_LIMITS, report, usageEvents } from '@better-effect/tools-otel-report';
+import {
+  DEFAULT_LIMITS,
+  mergedUsage,
+  report,
+  traceUsageEvents,
+  usageOfRecord,
+} from '@better-effect/tools-otel-report';
 import type { SessionTelemetry, UsageEvent } from '@better-effect/tools-otel-report';
 import { readPrices } from './airlocks/prices.ts';
 import { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
@@ -20,9 +27,6 @@ export interface CostTelemetry {
   readonly sessions: readonly SessionTelemetry[];
   readonly usage: readonly UsageEvent[];
 }
-
-export const costTelemetry: (directory: string, window: number, now: number) => Op<CostTelemetry> =
-  notImplemented;
 
 export interface CostRequest {
   readonly directory: string;
@@ -70,23 +74,33 @@ export function slotsOf(
   return slots;
 }
 
-const sessionsOf = (request: CostRequest): Op<readonly SessionTelemetry[]> =>
-  op('cost-sessions')(async (ctx) => {
+export const costTelemetry = (directory: string, window: number, now: number): Op<CostTelemetry> =>
+  op('cost-telemetry')(async (ctx) => {
+    const logUsage: UsageEvent[] = [];
     const telemetry = await ctx.use(
       report(
         {
-          directory: request.directory,
-          window: request.window,
+          directory,
+          window,
           limits: DEFAULT_LIMITS,
           slot: undefined,
           session: undefined,
           all: true,
           json: false,
         },
-        request.now,
+        now,
+        [],
+        (record) => {
+          const event = usageOfRecord(record);
+          if (event !== undefined) logUsage.push(event);
+        },
       ),
     );
-    return telemetry.kind === 'ok' ? telemetry.value.sessions : [];
+    const traces = await ctx.use(traceUsageEvents(directory, now - window));
+    return {
+      sessions: telemetry.kind === 'ok' ? telemetry.value.sessions : [],
+      usage: mergedUsage(logUsage, traces),
+    };
   });
 
 const windowsOf = (request: CostRequest): Op<readonly ClaimWindow[] | undefined> =>
@@ -102,12 +116,33 @@ const pullsOf = (
   issues: readonly number[],
 ): Op<ReadonlyMap<number, number>> =>
   op('cost-pulls')(async (ctx) => {
+    const answers = await ctx.use(
+      all(
+        issues.map((issue) => pullOfIssue(request.repository, issue, request.read)),
+        { concurrency: PULL_CONCURRENCY },
+      ),
+    );
     const pulls = new Map<number, number>();
-    for (const issue of issues) {
-      const pull = await ctx.use(pullOfIssue(request.repository, issue, request.read));
-      if (pull !== undefined) pulls.set(issue, pull);
+    for (const [index, pull] of answers.entries()) {
+      const issue = issues[index];
+      if (pull !== undefined && issue !== undefined) pulls.set(issue, pull);
     }
     return pulls;
+  });
+
+interface GithubFacts {
+  readonly windows: readonly ClaimWindow[] | undefined;
+  readonly pulls: ReadonlyMap<number, number>;
+}
+
+const githubOf = (request: CostRequest): Op<GithubFacts> =>
+  op('cost-github')(async (ctx) => {
+    const windows = await ctx.use(windowsOf(request));
+    const from = request.now - request.window;
+    const issues = [
+      ...new Set((windows ?? []).filter((found) => found.to >= from).map((found) => found.issue)),
+    ].toSorted((first, second) => first - second);
+    return { windows, pulls: await ctx.use(pullsOf(request, issues)) };
   });
 
 export const costReport = (request: CostRequest): Op<CostOutcome> =>
@@ -117,19 +152,16 @@ export const costReport = (request: CostRequest): Op<CostOutcome> =>
       const reason = prices.kind === 'failure' ? prices.error.message : 'the price table failed';
       return { ok: false, text: `${LINE_PREFIX} ${reason}` };
     }
-    const sessions = await ctx.use(sessionsOf(request));
-    const usage = await ctx.use(usageEvents(request.directory, request.now - request.window));
-    const windows = await ctx.use(windowsOf(request));
-    const input = {
+    const [{ sessions, usage }, { windows, pulls }] = await ctx.use(
+      all([costTelemetry(request.directory, request.window, request.now), githubOf(request)]),
+    );
+    const view = costView({
       usage,
       slots: slotsOf(sessions, usage, request),
       windows: windows ?? [],
-      pulls: new Map<number, number>(),
+      pulls,
       prices: prices.value,
-    };
-    const first = costView(input);
-    const issues = first.rows.flatMap((row) => (row.issue === undefined ? [] : [row.issue]));
-    const view = costView({ ...input, pulls: await ctx.use(pullsOf(request, issues)) });
+    });
     const sources = {
       prices: request.prices,
       claimWindows: windows === undefined ? 'not-read' : 'ok',
