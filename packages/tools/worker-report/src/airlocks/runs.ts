@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { airlockSync, err, notImplemented } from '@better-effect/kernel';
+import { airlockSync, err } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
@@ -17,9 +17,20 @@ export const LINKS_QUERY = `select json_extract(p.payload_json, '$.nativeThreadR
 export const MIGRATION_QUERY =
   'select name, migration_id from effect_sql_migrations order by migration_id desc limit 1';
 
-export const storeVersionOf: (rows: unknown) => string = notImplemented;
+export const UNKNOWN_STORE_VERSION = 'T3 store version unknown';
 
-export const withStoreVersion: (reason: string, version: string) => string = notImplemented;
+export function storeVersionOf(rows: unknown): string {
+  const row = isArray(rows) ? rows[0] : undefined;
+  if (!isRecord(row)) return UNKNOWN_STORE_VERSION;
+  const id = Number(row['migration_id']);
+  const name = row['name'];
+  if (!Number.isInteger(id) || typeof name !== 'string') return UNKNOWN_STORE_VERSION;
+  return `T3 store migration ${String(id)} (${name})`;
+}
+
+export function withStoreVersion(reason: string, version: string): string {
+  return `${version}: ${reason}`;
+}
 
 export interface RunFacts {
   readonly runs: readonly SlotRuns[];
@@ -132,9 +143,16 @@ export function linksQuery(now: number): string {
   return `${LINKS_QUERY}'${new Date(now - LINK_WINDOW).toISOString()}'`;
 }
 
+function versioned(file: string, error: WorkerReportError): WorkerReportError {
+  const version = airlockSync(() => storeVersionOf(query(file, MIGRATION_QUERY)), failureOf);
+  const named = version.kind === 'ok' ? version.value : UNKNOWN_STORE_VERSION;
+  return new WorkerReportError({ message: withStoreVersion(error.message, named), cause: error });
+}
+
 export function runsOfDatabase(file: string, now: number): SyncResult<RunFacts, WorkerReportError> {
   if (!existsSync(file)) return err(new WorkerReportError({ message: `no T3 data at ${file}` }));
   const runs = airlockSync(() => slotRunsOfRows(query(file, RUNS_QUERY)), failureOf);
+  if (runs.kind === 'failure') return err(versioned(file, runs.error));
   if (runs.kind !== 'ok') return runs;
   const links = airlockSync(() => linksOf(query(file, linksQuery(now))), failureOf);
   return {
