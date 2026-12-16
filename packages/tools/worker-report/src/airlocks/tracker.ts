@@ -11,6 +11,7 @@ export const CLAIM_REF = Object.freeze(/^refs\/heads\/claim\/(?<stage>[a-z-]+)-(
 export const CLAIM_MARKER = Object.freeze(
   /^CLAIM stage=(?<stage>\S+) worker=(?<worker>\S+) .*?lease-until=(?<lease>\S+)/u,
 );
+export const CLAIM_CONCURRENCY = 6;
 export const HEAD_BRANCH = Object.freeze(/^issue-(?<issue>\d+)$/u);
 
 export type GhRead = (args: readonly string[]) => Op<string, GhFailure>;
