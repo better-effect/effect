@@ -65,3 +65,6 @@ export type { ExpectedPath, PathNode, PathNodeKind } from './expected-path.ts';
 export type { BranchDeviation, OrderDeviation, ReadComparison } from './model.ts';
 export { grokSource, harnessSources, opencodeSource } from './sources.ts';
 export type { EventSource } from './sources.ts';
+export { serverLine, serverSpansOf, stallOf } from './server.ts';
+export type { ServerSpan, ServerTelemetry } from './server.ts';
+export { serverReport, serverRow } from './server-report.ts';
