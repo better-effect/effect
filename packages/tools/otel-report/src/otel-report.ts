@@ -13,6 +13,7 @@ import { sessionEventOf } from './events.ts';
 import { parseFlags, textFlag } from './flags.ts';
 import type { FlagKinds } from './flags.ts';
 import type { Limits, SessionEvent, SessionTelemetry } from './model.ts';
+import type { SlowExtras } from './slow.ts';
 import { logRecordsOf } from './otlp.ts';
 import { detailOf, shownSessions, tableOf } from './render.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
@@ -37,6 +38,7 @@ export interface Options {
   readonly session: string | undefined;
   readonly all: boolean;
   readonly json: boolean;
+  readonly vendors?: boolean;
   readonly compare?: boolean;
   readonly processRoot?: string;
   readonly layout?: ProcessLayout;
@@ -47,6 +49,7 @@ export interface Report {
   readonly window: number;
   readonly files: readonly string[];
   readonly sessions: readonly SessionTelemetry[];
+  readonly slow?: Readonly<Record<string, SlowExtras>>;
   readonly compareProblem?: string;
 }
 
