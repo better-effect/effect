@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { airlockSync, err } from '@better-effect/kernel';
+import { airlockSync, err, notImplemented } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
@@ -13,6 +13,13 @@ export const SQLITE_OUTPUT_LIMIT = 67_108_864;
 export const LINK_WINDOW = 172_800_000;
 export const RUNS_QUERY = `select t.prompt as prompt, t.thread_id as thread_id, json_extract(h.payload_json, '$.snoozedUntil') as snoozed_until, json_extract(h.payload_json, '$.limitRecovery.resetAt') as limit_reset_at, json_extract(h.payload_json, '$.limitRecovery.runId') as limit_run_id, (select count(*) from orchestration_v2_projection_runtime_requests q where q.thread_id = t.thread_id and q.status = 'pending') as pending_requests, r.run_id as run_id, r.status as status, r.requested_at as requested_at, r.completed_at as completed_at, json_extract(r.payload_json, '$.startedAt') as started_at from scheduled_tasks t join orchestration_v2_projection_runs r on r.thread_id = t.thread_id left join orchestration_v2_projection_threads h on h.thread_id = t.thread_id where t.enabled = 1 and r.ordinal > (select max(ordinal) from orchestration_v2_projection_runs where thread_id = t.thread_id) - ${String(RUNS_OF_SLOT)} order by t.thread_id, r.ordinal desc`;
 export const LINKS_QUERY = `select json_extract(p.payload_json, '$.nativeThreadRef.nativeId') as session, p.thread_id as thread_id, exists(select 1 from orchestration_v2_projection_runs r where r.thread_id = p.thread_id and r.status in ('queued', 'preparing', 'starting', 'running', 'waiting')) as live, (select r.status from orchestration_v2_projection_runs r where r.thread_id = p.thread_id order by r.ordinal desc limit 1) as last_status from orchestration_v2_projection_provider_threads p where p.thread_id is not null and p.updated_at > `;
+
+export const MIGRATION_QUERY =
+  'select name, migration_id from effect_sql_migrations order by migration_id desc limit 1';
+
+export const storeVersionOf: (rows: unknown) => string = notImplemented;
+
+export const withStoreVersion: (reason: string, version: string) => string = notImplemented;
 
 export interface RunFacts {
   readonly runs: readonly SlotRuns[];
