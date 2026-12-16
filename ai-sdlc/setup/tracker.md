@@ -65,6 +65,8 @@
 - `find-question`: `gh search issues --repo $R "Q<n>" --json number,title,state --limit 5` It finds the issue of question `Q<n>`. An answered question has the title `Owner decision Q<n> (DL-<m>): …`. Search with the `DL-<m>` id when the question id finds nothing.
 - `newest-question-id`: `{ gh issue view 730 -R $R --json body -q .body; gh issue list -R $R --state all --label kind:decision --limit 100 --json title -q '.[].title'; gh api --paginate "repos/$R/issues/comments?since=<UTC time 3 days ago>&per_page=100" --jq '.[] | select(.body | startswith("QUESTION") or startswith("## Q")) | .body'; } | grep -oE '\bQ[0-9]+' | tr -d Q | sort -n | grep -v '^$' | tail -1` It prints the highest question number in the question queue, in the titles of the question issues (`kind:decision`), and in the question comments of the last 3 days, also those that start with a `## Q<n>` heading. A question issue holds its id only in its title.
 - `list-waiting-on-a-person`: `gh issue list -R $R --state open --label wait:owner --limit 500`
+- `list-event-issues`: `gh issue list -R $R --state open --label kind:tracking --search "event: in:title" --limit 100 --json number,title,body,labels`
+- `close-event`: `gh issue close <n> -R $R --reason completed --comment "Happened: <output of the check>"`
 - `close-as-completed`: `gh issue close <n> -R $R --reason completed --comment "Verified: <verdict link>"`
 - `close-as-not-needed`: `gh issue close <n> -R $R --reason "not planned" --comment "Not needed: <verdict link>"`
 - `queue-pr`: `gh pr merge <pr> -R $R --auto --match-head-commit <head sha>` The queue refuses `--squash`.

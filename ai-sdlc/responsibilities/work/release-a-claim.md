@@ -24,6 +24,7 @@
 - Blocked by another issue: add that issue as a dependency of the item with <action>tracker:add-dependency</action>, so that the item leaves the pick.
 - Blocked by an open owner question (`Q<n>`) that another issue tracks, and that issue waits on a person: add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and its issue in the released marker. Do not add that issue as a dependency: its close does not answer the question.
 - Blocked by an open owner question (`Q<n>`) that was asked on the item itself, and that no other issue tracks: the reason is `blocked`. Add the <fact>tracker.labels:waiting-on-a-person</fact> label to the item, and name the question and the item in the released marker. Add no dependency and file no decision: the item tracks its own question.
+- Blocked by an event outside the repository, for example a release of an outside package: file the event issue, or reuse the open one for the same event, as `ai-sdlc/common-knowledge/tracker/outside-events.md` says. Add it as a dependency of the item with <action>tracker:add-dependency</action>. The reason is `blocked`. Ask no question and add no <fact>tracker.labels:waiting-on-a-person</fact> label to the item.
 - Blocked by a question that no open issue tracks, for example which base a branch needs: first file the decision as the route `routes/when-you-need-a-decision.md` under `ai-sdlc/` says. Then add the decision issue as a dependency of the item. A `blocked` release with no dependency leaves the item in the pick, and the next worker hits the same cause.
 - Blocked by a call that only a person makes and that no open issue tracks, for example the date of a release or a stable version of an outside tool: post the owner question (`ai-sdlc/common-knowledge/questions/question-format.md`) on the item, add the <fact>tracker.labels:waiting-on-a-person</fact> label, and name the question in the released marker. The pick then skips the item. Do not file a model decision: a model cannot settle it.
 - Remove your worktree as the outcome says, with the checks of the finish in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`: only your own marked worktree, no foreign process in it, and never a dirty one.
@@ -51,5 +52,6 @@
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
 - `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`
+- `ai-sdlc/common-knowledge/tracker/outside-events.md`
 
 </knowledge>
