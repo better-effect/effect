@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/global-changes/src/main.ts",
+        "command": "node packages/tools/global-changes/src/main.ts --packages packages",
         "cwd": "{workspaceRoot}"
       }
     },

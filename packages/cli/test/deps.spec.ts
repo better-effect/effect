@@ -276,11 +276,7 @@ describe('deps', () => {
 
   it('[deps] [regression] the source file has no rule exceptions', async () => {
     const root = join(import.meta.dirname, '..', '..', '..');
-    const configPaths = [
-      '.oxlintrc.json',
-      'packages/lint/src/catalogue/globs.ts',
-      'eslint.config.ts',
-    ];
+    const configPaths = ['.oxlintrc.json', 'eslint.config.ts'];
     for (const path of configPaths) {
       expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
     }

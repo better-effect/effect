@@ -2,11 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { DEFAULT_LEDGER } from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import { parseJson } from '../airlocks/script-io.ts';
 import { main } from '../behaviour-owners.ts';
 import { valueOf } from './support/api-map-results.ts';
-import { writeFiles } from './support/behaviour-ratchet.ts';
+import { DEFAULT_LEDGER, writeFiles } from './support/behaviour-ratchet.ts';
 import { useConsoleCapture } from './support/console-capture.ts';
 import type { Files } from './support/behaviour-ratchet.ts';
 

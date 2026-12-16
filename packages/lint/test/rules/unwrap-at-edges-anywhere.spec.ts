@@ -18,6 +18,9 @@ const DEFAULT_BORDERS = 'src/airlocks';
 const FILE = 'src/policy.ts';
 const OP_FILE = 'src/f.ts';
 const ANY: unknown[] = [{ anywhere: true }];
+const REPO_MODULES: unknown[] = [
+  { anywhere: true, unwrapModules: ['packages/core/src/result', 'packages/core/src/index'] },
+];
 const KERNEL: unknown[] = [{ anywhere: true, allowDirs: ['packages/kernel'] }];
 const GATEWAYS: unknown[] = [{ anywhere: true, airlockDirs: ['src/gateways'] }];
 
@@ -221,8 +224,20 @@ const places: readonly InvalidCase[] = [
     ),
     'a namespace object pattern',
   ),
-  reported('UE-06', 'packages/core/test/a.spec.ts', bareFrom('../src/index.ts'), [outside(2, 1)]),
-  reported('UE-06', 'packages/core/src/scope.ts', bareFrom('./result.ts'), [outside(2, 1)]),
+  reported(
+    'UE-06',
+    'packages/core/test/a.spec.ts',
+    bareFrom('../src/index.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
+  reported(
+    'UE-06',
+    'packages/core/src/scope.ts',
+    bareFrom('./result.ts'),
+    [outside(2, 1)],
+    REPO_MODULES,
+  ),
   reported('UE-08', OP_FILE, withUse, [OFFERED_AT]),
   pinned(
     'UE-08',

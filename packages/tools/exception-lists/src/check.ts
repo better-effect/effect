@@ -1,57 +1,77 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { listsInFileName, listsInSource } from './detect.ts';
-import { KNOWN_LISTS } from './known-lists.ts';
-import { KNOWN_SCRIPTS_FILE, SCRIPTS_FOLDER } from './model.ts';
-import type { DetectedList, KnownList } from './model.ts';
+import type { DetectedList, GateConfig, KnownList } from './model.ts';
 import { formatGoneScript, formatNewScript, goneScripts, newScripts } from './new-scripts.ts';
 import { formatStale, formatUnknown, staleLists, unknownLists } from './report.ts';
-import { SKIPPED_FOLDERS, walk } from './walk.ts';
+import { walk } from './walk.ts';
 
 const isSource = (name: string): boolean => name.endsWith('.ts') && !name.endsWith('.d.ts');
 
-export function detectLists(root: string): readonly DetectedList[] {
-  return walk(root, '.', SKIPPED_FOLDERS).flatMap((file) => [
+function knownListOf(value: unknown): KnownList | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const field = (key: string): unknown => Reflect.get(value, key);
+  const [file, name, removedBy, rule] = ['file', 'name', 'removedBy', 'rule'].map(field);
+  if (typeof file !== 'string' || typeof name !== 'string' || typeof removedBy !== 'string') {
+    return undefined;
+  }
+  return typeof rule === 'string' ? { file, name, removedBy, rule } : { file, name, removedBy };
+}
+
+function jsonArray(root: string, file: string): readonly unknown[] {
+  const parsed: unknown = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+export function knownLists(root: string, config: GateConfig): readonly KnownList[] {
+  return jsonArray(root, config.knownLists).flatMap((item) => knownListOf(item) ?? []);
+}
+
+export function knownScripts(root: string, config: GateConfig): readonly string[] {
+  return jsonArray(root, config.knownScripts).filter(
+    (item): item is string => typeof item === 'string',
+  );
+}
+
+export function detectLists(root: string, config: GateConfig): readonly DetectedList[] {
+  return walk(root, '.', config.skipped).flatMap((file) => [
     ...listsInFileName(file),
-    ...(isSource(file) ? listsInSource(file, readFileSync(path.join(root, file), 'utf8')) : []),
+    ...(isSource(file)
+      ? listsInSource(file, readFileSync(path.join(root, file), 'utf8'), config.settingFactory)
+      : []),
   ]);
 }
 
 export function checkLists(
   root: string,
-  known: readonly KnownList[] = KNOWN_LISTS,
+  config: GateConfig,
+  known: readonly KnownList[] = knownLists(root, config),
 ): readonly string[] {
-  const detected = detectLists(root);
+  const detected = detectLists(root, config);
   return [
     ...unknownLists(detected, known).map(formatUnknown),
-    ...staleLists(detected, known).map(formatStale),
+    ...staleLists(detected, known).map((list) => formatStale(list, config.knownLists)),
   ];
 }
 
-export function presentScripts(root: string): readonly string[] {
-  return existsSync(path.join(root, SCRIPTS_FOLDER))
-    ? walk(root, SCRIPTS_FOLDER, ['node_modules'])
-    : [];
-}
-
-export function knownScripts(root: string): readonly string[] {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(root, KNOWN_SCRIPTS_FILE), 'utf8'));
-  return Array.isArray(parsed)
-    ? parsed.filter((item): item is string => typeof item === 'string')
+export function presentScripts(root: string, config: GateConfig): readonly string[] {
+  return existsSync(path.join(root, config.scripts))
+    ? walk(root, config.scripts, ['node_modules'])
     : [];
 }
 
 export function checkScripts(
   root: string,
-  known: readonly string[] = knownScripts(root),
+  config: GateConfig,
+  known: readonly string[] = knownScripts(root, config),
 ): readonly string[] {
-  const present = presentScripts(root);
+  const present = presentScripts(root, config);
   return [
-    ...newScripts(present, known).map(formatNewScript),
-    ...goneScripts(present, known).map(formatGoneScript),
+    ...newScripts(present, known).map((file) => formatNewScript(file, config.scripts)),
+    ...goneScripts(present, known).map((file) => formatGoneScript(file, config.knownScripts)),
   ];
 }
 
-export function check(root: string): readonly string[] {
-  return [...checkLists(root), ...checkScripts(root)];
+export function check(root: string, config: GateConfig): readonly string[] {
+  return [...checkLists(root, config), ...checkScripts(root, config)];
 }

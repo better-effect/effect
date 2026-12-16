@@ -1,5 +1,18 @@
-export { repoConfigs } from '../repo/repo-configs.ts';
-export type { RepoConfigs } from '../repo/repo-configs.ts';
+export { changedHints, gateBlocks, repoConfigsFor, rootBlocks } from '../repo/repo-configs.ts';
+export type { RepoConfigs, RepoSettings } from '../repo/repo-configs.ts';
+export type {
+  HostBlock,
+  InternalGate,
+  InternalLevel,
+  InternalSetting,
+  LintHost,
+  RuleRow,
+} from '../repo/rule-blocks.ts';
+export { scopeRef } from '../repo/scopes.ts';
+export type { RepoLayout, Scope, ScopeRef, Scopes } from '../repo/scopes.ts';
+export { deepFreeze } from '../catalogue/freeze.ts';
+export { NAMING_OPTIONS } from '../catalogue/rows/naming.ts';
+export { STRICT_BOOLEAN_OPTIONS } from '../catalogue/strict-boolean.ts';
 export { findUndeclaredUses } from '../kit/undeclared-uses.ts';
 export type { UndeclaredUse } from '../kit/undeclared-uses.ts';
 export { defineRow } from './define-row.ts';

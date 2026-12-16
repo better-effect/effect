@@ -9,7 +9,7 @@ runMain(
   op<{ errors: OtelReportExit }>('otel-report-entry')(async (ctx) => {
     const args = argv.slice(2);
     const now = Date.now();
-    const code = main(args, env, now);
+    const code = await ctx.use(main(args, env, now));
     if (code !== EXIT_PASS) return ctx.fail(new OtelReportExit({ code }));
     const row = await ctx.use(serverRow(args, env, now));
     if (row !== undefined) console.log(row);

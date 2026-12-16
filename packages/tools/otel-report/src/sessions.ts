@@ -8,6 +8,7 @@ import type {
   SlowTool,
   Verdict,
 } from './model.ts';
+import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import { readsOf } from './reads.ts';
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -100,9 +101,10 @@ function newFold(event: SessionEvent): Fold {
   };
 }
 
-function addReads(fold: Fold, event: SessionEvent): void {
+function addReads(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
+  if (layout === undefined) return;
   if (event.id !== '' && fold.readIDs.has(event.id)) return;
-  const found = readsOf(event.time, event.name, event.text);
+  const found = readsOf(event.time, event.name, event.text, layout);
   if (found.length === 0) return;
   if (event.id !== '') fold.readIDs.add(event.id);
   fold.reads.push(...found);
@@ -138,7 +140,7 @@ function addModelEnd(fold: Fold, event: SessionEvent): void {
   fold.waitingSince = undefined;
 }
 
-function addToolEnd(fold: Fold, event: SessionEvent): void {
+function addToolEnd(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
   const started = fold.open.get(event.id);
   fold.open.delete(event.id);
   fold.toolCalls += 1;
@@ -150,11 +152,11 @@ function addToolEnd(fold: Fold, event: SessionEvent): void {
   ]
     .toSorted((first, second) => second.duration - first.duration)
     .slice(0, SLOWEST_TOOLS);
-  addReads(fold, event);
+  addReads(fold, event, layout);
   if (fold.open.size === 0) fold.waitingSince = event.time;
 }
 
-function addEvent(fold: Fold, event: SessionEvent): void {
+function addEvent(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
   fold.lastEventAt = Math.max(fold.lastEventAt, event.time);
   fold.firstEventAt = Math.min(fold.firstEventAt, event.time);
   if (event.model !== '') fold.model = event.model;
@@ -180,10 +182,10 @@ function addEvent(fold: Fold, event: SessionEvent): void {
         detail: cut(event.text, DETAIL_LENGTH),
       });
       fold.waitingSince = undefined;
-      addReads(fold, event);
+      addReads(fold, event, layout);
       break;
     case 'tool-end':
-      addToolEnd(fold, event);
+      addToolEnd(fold, event, layout);
       break;
     case 'response':
       fold.waitingSince = undefined;
@@ -271,14 +273,14 @@ export interface SessionFolder {
   readonly sessions: (now: number, limits?: Limits) => readonly SessionTelemetry[];
 }
 
-export function sessionFolder(): SessionFolder {
+export function sessionFolder(layout?: ProcessLayout): SessionFolder {
   const folds = new Map<string, Fold>();
   return {
     add: (event) => {
       const id = `${event.key.harness}:${event.key.sessionID}`;
       const fold = folds.get(id) ?? newFold(event);
       folds.set(id, fold);
-      addEvent(fold, event);
+      addEvent(fold, event, layout);
     },
     sessions: (now, limits = DEFAULT_LIMITS) =>
       [...folds.values()]

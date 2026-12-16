@@ -14,6 +14,24 @@ export const LINK_WINDOW = 172_800_000;
 export const RUNS_QUERY = `select t.prompt as prompt, t.thread_id as thread_id, json_extract(h.payload_json, '$.snoozedUntil') as snoozed_until, json_extract(h.payload_json, '$.limitRecovery.resetAt') as limit_reset_at, json_extract(h.payload_json, '$.limitRecovery.runId') as limit_run_id, (select count(*) from orchestration_v2_projection_runtime_requests q where q.thread_id = t.thread_id and q.status = 'pending') as pending_requests, r.run_id as run_id, r.status as status, r.requested_at as requested_at, r.completed_at as completed_at, json_extract(r.payload_json, '$.startedAt') as started_at from scheduled_tasks t join orchestration_v2_projection_runs r on r.thread_id = t.thread_id left join orchestration_v2_projection_threads h on h.thread_id = t.thread_id where t.enabled = 1 and r.ordinal > (select max(ordinal) from orchestration_v2_projection_runs where thread_id = t.thread_id) - ${String(RUNS_OF_SLOT)} order by t.thread_id, r.ordinal desc`;
 export const LINKS_QUERY = `select json_extract(p.payload_json, '$.nativeThreadRef.nativeId') as session, p.thread_id as thread_id, exists(select 1 from orchestration_v2_projection_runs r where r.thread_id = p.thread_id and r.status in ('queued', 'preparing', 'starting', 'running', 'waiting')) as live, (select r.status from orchestration_v2_projection_runs r where r.thread_id = p.thread_id order by r.ordinal desc limit 1) as last_status from orchestration_v2_projection_provider_threads p where p.thread_id is not null and p.updated_at > `;
 
+export const MIGRATION_QUERY =
+  'select name, migration_id from effect_sql_migrations order by migration_id desc limit 1';
+
+export const UNKNOWN_STORE_VERSION = 'T3 store version unknown';
+
+export function storeVersionOf(rows: unknown): string {
+  const row = isArray(rows) ? rows[0] : undefined;
+  if (!isRecord(row)) return UNKNOWN_STORE_VERSION;
+  const id = Number(row['migration_id']);
+  const name = row['name'];
+  if (!Number.isInteger(id) || typeof name !== 'string') return UNKNOWN_STORE_VERSION;
+  return `T3 store migration ${String(id)} (${name})`;
+}
+
+export function withStoreVersion(reason: string, version: string): string {
+  return `${version}: ${reason}`;
+}
+
 export interface RunFacts {
   readonly runs: readonly SlotRuns[];
   readonly links: readonly SessionLink[] | undefined;
@@ -125,9 +143,16 @@ export function linksQuery(now: number): string {
   return `${LINKS_QUERY}'${new Date(now - LINK_WINDOW).toISOString()}'`;
 }
 
+function versioned(file: string, error: WorkerReportError): WorkerReportError {
+  const version = airlockSync(() => storeVersionOf(query(file, MIGRATION_QUERY)), failureOf);
+  const named = version.kind === 'ok' ? version.value : UNKNOWN_STORE_VERSION;
+  return new WorkerReportError({ message: withStoreVersion(error.message, named), cause: error });
+}
+
 export function runsOfDatabase(file: string, now: number): SyncResult<RunFacts, WorkerReportError> {
   if (!existsSync(file)) return err(new WorkerReportError({ message: `no T3 data at ${file}` }));
   const runs = airlockSync(() => slotRunsOfRows(query(file, RUNS_QUERY)), failureOf);
+  if (runs.kind === 'failure') return err(versioned(file, runs.error));
   if (runs.kind !== 'ok') return runs;
   const links = airlockSync(() => linksOf(query(file, linksQuery(now))), failureOf);
   return {

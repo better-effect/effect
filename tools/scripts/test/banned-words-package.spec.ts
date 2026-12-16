@@ -52,8 +52,8 @@ describe('banned-words package', () => {
     expect(field(data, 'tags')).toStrictEqual(['scope:tooling']);
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
-    expect(field(field(target, 'options'), 'command')).toBe(
-      'node packages/tools/banned-words/src/main.ts',
+    expect(field(field(target, 'options'), 'command')).toMatch(
+      /^node packages\/tools\/banned-words\/src\/main\.ts --packages /u,
     );
   });
 

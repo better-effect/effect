@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
 const TOOLS_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -8,6 +9,16 @@ const SPEC_FOLDERS: readonly string[] = ['scripts/test', 'lint-fixtures/test'];
 const GROUP_PREFIX = 'test-';
 const RUN_PREFIX = 'rstest run ';
 const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
+const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../packages/ai-sdlc/tools');
+const AI_SDLC_SUITES: readonly string[] = [
+  'layout',
+  'm2',
+  'pick',
+  'pick-cache',
+  'pick-gh',
+  'process-doc',
+  'process-trace',
+];
 
 type Json = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;
@@ -179,5 +190,52 @@ describe('[tools-test-groups] every tools spec file runs in exactly one cached g
     expect(groupsOf({ targets: 'none' }).size).toBe(0);
     const odd = { targets: { test: {}, 'test-a': { options: { command: 1 } } } };
     expect(groupsOf(odd)).toStrictEqual(new Map([['test-a', []]]));
+  });
+});
+
+interface SuiteConfig {
+  readonly include?: readonly string[];
+  readonly exclude?: unknown;
+}
+
+async function readAiSdlcConfig(): Promise<SuiteConfig> {
+  const url = pathToFileURL(path.join(AI_SDLC_TOOLS, 'rstest.config.ts')).href;
+  const loaded: unknown = await import(url);
+  const config = isRecord(loaded) ? loaded['default'] : undefined;
+  if (!isRecord(config))
+    assert.fail('packages/ai-sdlc/tools/rstest.config.ts has no default config');
+  const include = config['include'];
+  return {
+    include: Array.isArray(include) ? include.filter((item) => typeof item === 'string') : [],
+    exclude: config['exclude'],
+  };
+}
+
+function readJson(file: string): unknown {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
+  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites', async () => {
+    const aiSdlcConfig = await readAiSdlcConfig();
+    expect(aiSdlcConfig.exclude).toBeUndefined();
+    const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
+      globSync(pattern, { cwd: AI_SDLC_TOOLS }),
+    );
+    const suites = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
+    expect(suites).toStrictEqual(AI_SDLC_SUITES);
+  });
+
+  it('[TG-12] the Nx names of pick and process-docs and the wrappers tools:process-docs and tools:process-trace stay', () => {
+    expect(readJson(path.join(AI_SDLC_TOOLS, 'pick/project.json'))).toMatchObject({
+      name: 'tools-pick',
+    });
+    expect(readJson(path.join(AI_SDLC_TOOLS, 'process-docs/project.json'))).toMatchObject({
+      name: 'tools-process-docs',
+    });
+    expect(optionOf(targets['process-docs'], 'command')).toBe('nx run tools-process-docs:run');
+    expect(optionOf(targets['process-trace'], 'command')).toBe(
+      'nx run tools-process-docs:trace --logs={args.logs}',
+    );
   });
 });

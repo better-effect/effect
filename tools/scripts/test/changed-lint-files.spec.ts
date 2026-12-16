@@ -107,6 +107,22 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
+  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests are in scope, their config is not', () => {
+    const inside = [
+      'packages/ai-sdlc/tools/pick/src/x.ts',
+      'packages/ai-sdlc/tools/pick/src/airlocks/b.ts',
+      'packages/ai-sdlc/tools/test/x.spec.ts',
+      'packages/ai-sdlc/tools/test/support/y.ts',
+    ];
+    const outside = [
+      'packages/ai-sdlc/tools/rstest.config.ts',
+      'packages/ai-sdlc/tools/pick/project.json',
+      'packages/ai-sdlc/tools/test/fixtures/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
   it('[CLF-11] sources and tests of an app are in scope', () => {
     const files = ['apps/website/src/x.ts', 'apps/website/test/x.spec.ts'];
     expect(files.filter(inScope)).toEqual(files);

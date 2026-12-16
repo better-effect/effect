@@ -1,10 +1,10 @@
 import { mkdirSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_PACKAGES_ROOT } from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import {
   CORE_ROWS,
   DEFAULT_LAYOUT,
+  DEFAULT_PACKAGES_ROOT,
   DEMO,
   DEMO_SPEC,
   coveredTree,

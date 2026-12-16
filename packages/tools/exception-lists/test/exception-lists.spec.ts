@@ -1,17 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { check, checkLists } from '../src/check.ts';
-import { KNOWN_LISTS } from '../src/known-lists.ts';
-import { KNOWN_SCRIPTS_FILE } from '../src/model.ts';
+import { checkLists } from '../src/check.ts';
+import { configOf } from '../src/config.ts';
 import type { KnownList } from '../src/model.ts';
 import { run } from '../src/run.ts';
-import { REPO_ROOT, cleanRoots, makeTree } from './support/tree.ts';
+import { CONFIG, CONFIG_ARGS, SCRIPT, cleanRoots, makeTree } from './support/tree.ts';
 
-const SCRIPT = path.join(REPO_ROOT, 'packages/tools/exception-lists/src/main.ts');
 const SETTINGS = 'packages/lint/src/catalogue/rows.ts';
 const NO_KNOWN: readonly KnownList[] = [];
-const REMOVED_BY = Object.freeze(/^#\d+$/u);
 
 afterEach(cleanRoots);
 
@@ -28,14 +24,41 @@ function runScript(cwd: string, args: readonly string[] = []): ReturnType<typeof
 }
 
 describe('check-exception-lists', () => {
-  it('[EL-01] main passes: every list in the repository is known and every known list exists', () => {
-    expect(check(REPO_ROOT)).toEqual([]);
-    expect(run([], REPO_ROOT)).toBe(0);
+  it('[EL-01] a tree whose lists are all known passes, and the run prints the count', () => {
+    const root = makeTree({
+      'packages/demo/src/list.ts': 'export const OLD_DEBT = 1;\n',
+      [CONFIG.knownLists]: JSON.stringify([
+        { file: 'packages/demo/src/list.ts', name: 'OLD_DEBT', removedBy: '#1' },
+      ]),
+      [CONFIG.knownScripts]: '[]\n',
+    });
+    expect(run(CONFIG_ARGS, root)).toBe(0);
+  });
+
+  it('[EL-12] the setting factory named by the argument is not read as a list', () => {
+    const root = makeTree({ [CONFIG.settingFactory]: "export const off = rootOffForRepo('x');\n" });
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([]);
+    expect(checkLists(root, { ...CONFIG, settingFactory: 'other.ts' }, NO_KNOWN)).toHaveLength(1);
+  });
+
+  it('[EL-13] a rule named by a string key of a settings record names the rule', () => {
+    const root = makeTree({
+      'config/settings.ts': "export const S = { 'demo-rule': [rootOffForRepo('later')] };\n",
+    });
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([
+      'config/settings.ts: rootOffForRepo (rule demo-rule) is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner',
+    ]);
+  });
+
+  it('[EL-14] every location is a required argument', () => {
+    expect(configOf(CONFIG_ARGS)).toStrictEqual(CONFIG);
+    expect(configOf(CONFIG_ARGS.slice(2))).toBeUndefined();
+    expect(configOf([...CONFIG_ARGS, '--all'])).toBeUndefined();
   });
 
   it('[EL-02] a new allow file fails and the message names the file', () => {
     const root = makeTree({ 'tools/scripts/demo-allow.json': '[]\n' });
-    expect(checkLists(root, NO_KNOWN)).toEqual([
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([
       'tools/scripts/demo-allow.json: demo-allow.json is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner',
     ]);
   });
@@ -46,7 +69,7 @@ describe('check-exception-lists', () => {
       const root = makeTree({
         'packages/demo/src/list.ts': `export const ${name}: readonly string[] = ['a'];\n`,
       });
-      expect(checkLists(root, NO_KNOWN)).toEqual([
+      expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([
         `packages/demo/src/list.ts: ${name} is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner`,
       ]);
     },
@@ -54,7 +77,7 @@ describe('check-exception-lists', () => {
 
   it('[EL-04] a lint row that turns a rule off for a list of files fails and names the rule', () => {
     const root = makeTree({ [SETTINGS]: row("rootOff(SKIPPED_FILES, 'later')") });
-    expect(checkLists(root, NO_KNOWN)).toEqual([
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([
       `${SETTINGS}: SKIPPED_FILES (rule demo-rule) is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner`,
     ]);
   });
@@ -65,7 +88,7 @@ describe('check-exception-lists', () => {
     ["{ gate: 'root', level: 'off', files: SKIPPED_FILES }", '[inline setting]'],
   ])('[EL-05] a root-off setting written as %s fails', (setting, name) => {
     const root = makeTree({ [SETTINGS]: row(setting) });
-    expect(checkLists(root, NO_KNOWN)).toEqual([
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([
       `${SETTINGS}: ${name} (rule demo-rule) is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner`,
     ]);
   });
@@ -75,7 +98,7 @@ describe('check-exception-lists', () => {
       [SETTINGS]: row("testOff('tests build floating ops'), rootOff(TS, 'scope'), ON"),
       'packages/demo/test/rows.spec.ts': row("rootOffForRepo('a fixture of a row')"),
     });
-    expect(checkLists(root, NO_KNOWN)).toEqual([]);
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([]);
   });
 
   it('[EL-07] a list under a fixture folder or in a build folder is not read', () => {
@@ -84,7 +107,7 @@ describe('check-exception-lists', () => {
       'packages/demo/dist/a.ts': 'export const OLD_DEBT = 1;\n',
       'node_modules/demo/a-allow.json': '[]\n',
     });
-    expect(checkLists(root, NO_KNOWN)).toEqual([]);
+    expect(checkLists(root, CONFIG, NO_KNOWN)).toEqual([]);
   });
 
   it('[EL-08] a known entry whose list is gone fails with the way to fix it', () => {
@@ -93,9 +116,9 @@ describe('check-exception-lists', () => {
       { file: 'packages/demo/src/list.ts', name: 'OLD_DEBT', removedBy: '#1' },
       { file: SETTINGS, name: 'rootOffForRepo', rule: 'demo-rule', removedBy: '#2' },
     ];
-    expect(checkLists(root, known)).toEqual([
-      'packages/demo/src/list.ts: OLD_DEBT is on KNOWN_LISTS but the list no longer exists (removed by #1): remove it from KNOWN_LISTS in packages/tools/exception-lists/src/known-lists.ts',
-      `${SETTINGS}: rootOffForRepo (rule demo-rule) is on KNOWN_LISTS but the list no longer exists (removed by #2): remove it from KNOWN_LISTS in packages/tools/exception-lists/src/known-lists.ts`,
+    expect(checkLists(root, CONFIG, known)).toEqual([
+      `packages/demo/src/list.ts: OLD_DEBT is on the known lists but the list no longer exists (removed by #1): remove it from ${CONFIG.knownLists}`,
+      `${SETTINGS}: rootOffForRepo (rule demo-rule) is on the known lists but the list no longer exists (removed by #2): remove it from ${CONFIG.knownLists}`,
     ]);
   });
 
@@ -106,31 +129,24 @@ describe('check-exception-lists', () => {
     const known: readonly KnownList[] = [
       { file: 'packages/demo/src/list.ts', name: 'OLD_DEBT', removedBy: '#1' },
     ];
-    expect(checkLists(root, known)).toEqual([
+    expect(checkLists(root, CONFIG, known)).toEqual([
       'packages/demo/src/list.ts: NEW_DEBT is a new exception list; a rule or a gate may not skip files (DL-527). Fix the code instead, or ask the owner',
     ]);
-  });
-
-  it('[EL-10] [regression] the table holds an issue number for every entry and no entry twice', () => {
-    expect(KNOWN_LISTS.every((list) => REMOVED_BY.test(list.removedBy))).toBe(true);
-    const keys = KNOWN_LISTS.map((list) => [list.file, list.name, list.rule ?? ''].join('|'));
-    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('[EL-11] the command exits 1 on a finding and 2 on an argument', () => {
     const dirty = makeTree({
       'packages/demo/src/list.ts': 'export const OLD_DEBT = 1;\n',
-      [KNOWN_SCRIPTS_FILE]: '[]\n',
+      [CONFIG.knownLists]: '[]\n',
+      [CONFIG.knownScripts]: '[]\n',
     });
-    const failed = runScript(dirty);
+    const failed = runScript(dirty, CONFIG_ARGS);
     expect(failed.status).toBe(1);
     expect(String(failed.stderr)).toContain(
       'packages/demo/src/list.ts: OLD_DEBT is a new exception list',
     );
-    const usage = runScript(dirty, ['--all']);
+    const usage = runScript(dirty, [...CONFIG_ARGS, '--all']);
     expect(usage.status).toBe(2);
-    expect(String(usage.stderr)).toContain(
-      'usage: node packages/tools/exception-lists/src/main.ts',
-    );
+    expect(String(usage.stderr)).toContain('usage: exception-lists --known-lists <file>');
   });
 });

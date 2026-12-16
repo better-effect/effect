@@ -361,17 +361,6 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
     } satisfies RuleOptions['no-duplicate-error-name']).toStrictEqual(REPO[0]);
   });
 
-  it('[no-duplicate-error-name] [DEN-22] the catalogue row sets the option on package sources only', () => {
-    expect(rowOf(RULE)?.internal.filter((setting) => setting.files !== undefined)).toStrictEqual([
-      {
-        gate: 'root',
-        level: 'error',
-        files: [SOURCE_GLOB],
-        options: [{ platformNames: 'all', namedErrorModules: REPO_MODULES }],
-      },
-    ]);
-  });
-
   it('[no-duplicate-error-name] [DEN-11] the catalogue goal names the platform name decision', () => {
     expect(rowOf(RULE)?.goal).toContain('DL-144');
   });

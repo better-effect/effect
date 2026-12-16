@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node packages/tools/behaviour-coverage/src/main.ts --base origin/main",
+        "command": "node packages/tools/behaviour-coverage/src/main.ts --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --allow docs/specs/out-of-scope.json --enforced tools/scripts/coverage-enforced.json --packages-root packages --base origin/main",
         "cwd": "{workspaceRoot}"
       }
     },

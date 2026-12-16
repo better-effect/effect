@@ -13,7 +13,14 @@ export interface Finding {
   readonly fix: string;
 }
 
-export interface ScanOptions {
+export interface Locations {
+  readonly packages: string;
+  readonly docs: readonly string[];
+  readonly generated: readonly string[];
+  readonly mapping: string;
+}
+
+export interface ScanOptions extends Locations {
   readonly root: string;
 }
 
@@ -54,17 +61,6 @@ export const SKIPPED_DIRECTORIES: readonly string[] = Object.freeze([
   'fixtures',
   '__fixtures__',
 ]);
-
-export const DOC_DIRECTORIES: readonly string[] = Object.freeze([
-  'docs/migration',
-  'docs/agent-guide',
-  'docs/rules',
-  'docs/specs/api-sources',
-]);
-
-export const GENERATED_FROM_BUNDLES: readonly string[] = Object.freeze(['docs/migration/exports']);
-
-export const MAPPING_DIRECTORY = 'packages/lint/src/mapping';
 
 export const SOURCE_EXTENSIONS: readonly string[] = Object.freeze(['.ts', '.tsx', '.mts', '.cts']);
 

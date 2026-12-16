@@ -58,7 +58,7 @@ function headingBefore(bundle: string, line: number): string {
   return '';
 }
 
-const ORIGIN_TOKEN = /^(?:pr55|core\.md §\S+|docs\/\S+)$/;
+const ORIGIN_TOKEN = /^(?:pr55|core\.md §\S+|[CG]\d+|migration-automatic(?:-supplement)?)$/;
 
 function onlyOriginTokens(source: string): boolean {
   const parts = source.split(/[,;]/).map((part) => part.trim());
