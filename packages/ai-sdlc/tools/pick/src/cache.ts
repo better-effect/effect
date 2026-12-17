@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GhFailure } from './airlocks/gh.ts';
+import type { GhFailure } from './gh-support.ts';
 
 export const BOARD_MAX_AGE = 120_000;
 export const LOCK_STALE = 60_000;

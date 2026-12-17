@@ -20,6 +20,7 @@ const CORE_AIRLOCK = "import { airlock } from '@better-effect/core';";
 const CORE_SYNC = "import { airlockSync } from '@better-effect/core';";
 const CORE_OP = "import { op } from '@better-effect/core';";
 const EDGE_ATTEMPT = "import { attempt } from './airlocks/net.ts';";
+const SYNC_DOOR = "import { hasEntry } from './airlocks/files.ts';";
 const NET_WRAPPER = "const net = airlock({ classify: () => 'defect' });";
 
 interface Found {
@@ -376,6 +377,47 @@ const invalid: InvalidCase[] = [
     [{ needle: 'ghCall(', fn: 'ghCallWithRetry', call: 'ghCall' }],
     'libs/process/tools/pick/src/tracker.ts',
   ),
+  reported(
+    'IOO-14',
+    'a sync door whose result is unwrapped is reported although the result is read with kind',
+    lines(
+      SYNC_DOOR,
+      'export function present(path: string) {',
+      '  const found = hasEntry(path);',
+      "  return found.kind === 'ok' ? unwrap(found) : false;",
+      '}',
+    ),
+    [{ needle: 'hasEntry(path)', fn: 'present', call: 'hasEntry' }],
+  ),
+  reported(
+    'IOO-14',
+    'a sync door whose result is unwrapped in the call is reported',
+    lines(
+      SYNC_DOOR,
+      'export function present(path: string) {',
+      '  return unwrap(hasEntry(path));',
+      '}',
+    ),
+    [{ needle: 'hasEntry(path)', fn: 'present', call: 'hasEntry' }],
+  ),
+  reported(
+    'IOO-14',
+    'a sync door whose result is ignored is reported',
+    lines(SYNC_DOOR, 'export function touch(path: string) {', '  hasEntry(path);', '}'),
+    [{ needle: 'hasEntry(path)', fn: 'touch', call: 'hasEntry' }],
+  ),
+  reported(
+    'IOO-14',
+    'an async door outside an op is reported although its result is read with kind',
+    lines(
+      SYNC_DOOR,
+      'export async function present(path: string) {',
+      '  const found = await hasEntry(path);',
+      "  return found.kind === 'ok';",
+      '}',
+    ),
+    [{ needle: 'hasEntry(path)', fn: 'present', call: 'hasEntry' }],
+  ),
 ];
 
 const valid: ValidCase[] = [
@@ -667,6 +709,27 @@ const valid: ValidCase[] = [
       '}',
     ),
     'packages/tools/pick/src/tracker.ts',
+  ),
+  silent(
+    'IOO-14',
+    'a sync door whose result is bound and branched on kind is accepted outside an op',
+    lines(
+      SYNC_DOOR,
+      'export function present(path: string) {',
+      '  const found = hasEntry(path);',
+      "  return found.kind === 'ok' && found.value;",
+      '}',
+    ),
+  ),
+  silent(
+    'IOO-14',
+    'a sync door whose result is read with kind in the call is accepted outside an op',
+    lines(
+      SYNC_DOOR,
+      'export function present(path: string) {',
+      "  return hasEntry(path).kind === 'ok';",
+      '}',
+    ),
   ),
 ];
 

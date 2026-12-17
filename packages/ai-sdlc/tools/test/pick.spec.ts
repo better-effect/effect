@@ -22,7 +22,7 @@ import {
 import { isConflicted } from '../pick/src/model.ts';
 import { trackerDetails } from '../pick/src/tracker.ts';
 import { BOARD_MAX_AGE } from '../pick/src/cache.ts';
-import { PickError } from '../pick/src/airlocks/gh.ts';
+import { PickError } from '../pick/src/gh-support.ts';
 import type {
   Blocker,
   Board,

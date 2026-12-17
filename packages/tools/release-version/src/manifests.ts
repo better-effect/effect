@@ -23,7 +23,8 @@ export interface Member {
 
 export function readText(root: string, file: string): Step<string> {
   const full = path.join(root, file);
-  return pathExists(full) ? readFileText(full) : fail(`${file} is missing`);
+  const there = pathExists(full);
+  return there.kind === 'ok' && there.value ? readFileText(full) : fail(`${file} is missing`);
 }
 
 export function readJson(root: string, file: string): Step<Json> {
@@ -61,7 +62,8 @@ export function members(tree: ReleaseTree): Step<readonly Member[]> {
   const found: Member[] = [];
   for (const folder of folders.value) {
     const file = `${folder}/${MANIFEST}`;
-    if (!pathExists(path.join(root, file))) continue;
+    const there = pathExists(path.join(root, file));
+    if (there.kind !== 'ok' || !there.value) continue;
     const manifest = readJson(root, file);
     if (manifest.kind !== 'ok') return manifest;
     const { name, version, private: isPrivate } = manifest.value;

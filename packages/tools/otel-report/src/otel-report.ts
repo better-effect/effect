@@ -4,7 +4,8 @@ import { err, ok, op } from '@better-effect/kernel';
 import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
+import { logFilesSince, readLines } from './airlocks/otel-files.ts';
+import { parseLine } from './parse-line.ts';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
 import { comparisonLines, comparisonSummary } from './compare-render.ts';
@@ -148,7 +149,8 @@ const compared = (result: Report, options: Options): Op<Report> =>
   op('compared')(async () => {
     const { layout } = options;
     if (options.compare !== true || layout === undefined) return Promise.resolve(result);
-    const root = options.processRoot ?? defaultProcessRoot();
+    const fallback = options.processRoot === undefined ? defaultProcessRoot() : undefined;
+    const root = options.processRoot ?? (fallback?.kind === 'ok' ? fallback.value : '');
     const docs = readProcessDocs(root, layout);
     if (docs.kind !== 'ok') {
       return Promise.resolve({
@@ -177,7 +179,8 @@ const allEvents = (
   op('allEvents')(async (ctx) => {
     const logged = await ctx.use(eventsOf(files, since, onRecord));
     if (logged.kind !== 'ok') return logged;
-    const more = sources.flatMap((source) => source(since));
+    const more: SessionEvent[] = [];
+    for (const source of sources) more.push(...(await ctx.use(source(since))));
     return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
   });
 

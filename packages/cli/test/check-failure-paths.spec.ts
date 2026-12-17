@@ -6,7 +6,7 @@ import { check, runCheckCommand } from '../src/check.ts';
 import { PROBE_SUFFIX } from '../src/check/airlocks.ts';
 import type { FileEdit, FixContext, FixGenerator } from '../src/check/fix.ts';
 import { checkDuplicates } from '../src/check/jscpd.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../src/ports.ts';
 import {
   cleanupProjects,
@@ -16,7 +16,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CLEAN_SOURCE = [
   "import { op } from '@better-effect/core';",
@@ -103,7 +103,7 @@ async function fixRun(
 ): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
   const quiet: Ports = { ...ports, exec: { run: async () => Promise.resolve(OK) } };
-  return promiseOfOp(
+  return valueOfOp(
     runCheckCommand(['--fix', '--yes'], await projectInfo(dir), quiet, { generators }),
   );
 }
@@ -130,7 +130,7 @@ describe('cli/check-failure-paths', () => {
         fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
       };
 
-      const result = await promiseOfOp(check(await projectInfo(dir), NO_DUPLICATES, ports));
+      const result = await valueOfOp(check(await projectInfo(dir), NO_DUPLICATES, ports));
 
       expect(result.findings.map((entry) => [entry.rule, entry.file])).toContainEqual([
         'CK-06',
@@ -148,7 +148,7 @@ describe('cli/check-failure-paths', () => {
       fs: { ...nodeFs, remove: async () => Promise.reject(new Error('busy')) },
     };
 
-    const outcome = await promiseOfOp(checkDuplicates(await projectInfo(dir), ports));
+    const outcome = await valueOfOp(checkDuplicates(await projectInfo(dir), ports));
 
     expect(outcome).toStrictEqual({ duplicates: [], unavailable: [] });
   });
@@ -156,7 +156,7 @@ describe('cli/check-failure-paths', () => {
   it('[regression] a report that is not JSON is one warning that says so', async () => {
     const dir = await makeProject({ 'src/a.ts': SOURCE, 'src/b.ts': SOURCE });
 
-    const outcome = await promiseOfOp(
+    const outcome = await valueOfOp(
       checkDuplicates(await projectInfo(dir), withExec(reportWriter('{ not json'))),
     );
 
@@ -175,7 +175,7 @@ describe('cli/check-failure-paths', () => {
     });
     const seen: string[] = [];
 
-    await promiseOfOp(checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen))));
+    await valueOfOp(checkDuplicates(await projectInfo(dir), withExec(reportWriter('{}', seen))));
 
     expect(seen.slice(0, 2)).toStrictEqual([
       process.execPath,

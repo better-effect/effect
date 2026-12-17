@@ -78,7 +78,8 @@ function parseAllowEntry(entry: unknown): AllowEntry | undefined {
 }
 
 export function loadAllowed(file: string): readonly AllowEntry[] | string {
-  if (!pathExists(file)) return [];
+  const there = pathExists(file);
+  if (there.kind !== 'ok' || !there.value) return [];
   const data = readJsonFile(file);
   if (data.kind !== 'ok') return `${file}: ${outcomeMessage(data)}`;
   const entries = isRecord(data.value) ? data.value['clones'] : undefined;

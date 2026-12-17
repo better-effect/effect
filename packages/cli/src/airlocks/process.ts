@@ -1,30 +1,21 @@
 import process from 'node:process';
+import { airlockSync } from '@better-effect/core';
+import type { SyncResult } from '@better-effect/core';
+import { processError } from '../process-info.ts';
+import type { ProcessError } from '../process-info.ts';
 
-export interface RuntimeVersions {
-  readonly node: string;
-  readonly v8: string;
+export function workingDirectory(): SyncResult<string, ProcessError> {
+  return airlockSync(
+    () => process.cwd(),
+    (thrown) => processError('cwd', thrown),
+  );
 }
 
-export function commandLineArgs(): readonly string[] {
-  return process.argv.slice(2);
-}
-
-export function entryPath(): string | undefined {
-  return process.argv[1];
-}
-
-export function workingDirectory(): string {
-  return process.cwd();
-}
-
-export function writeStderr(text: string): void {
-  process.stderr.write(text);
-}
-
-export function runtimeVersions(): RuntimeVersions {
-  return { node: process.version, v8: process.versions.v8 };
-}
-
-export function executablePath(): string {
-  return process.execPath;
+export function writeStderr(text: string): SyncResult<void, ProcessError> {
+  return airlockSync(
+    () => {
+      process.stderr.write(text);
+    },
+    (thrown) => processError('stderr write', thrown),
+  );
 }

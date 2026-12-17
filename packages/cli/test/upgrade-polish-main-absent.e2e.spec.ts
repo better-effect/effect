@@ -8,7 +8,7 @@ import {
   rig,
   unknownOption,
 } from './support/upgrade-polish-main-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -19,9 +19,7 @@ describe('upgrade --polish on the real pipeline', () => {
       const dir = await fixture();
       const run = rig(dir, [], { env: { PATH: PATH_FOLDER } });
       expect(
-        await promiseOfOp(
-          main(['upgrade', '--polish=gemini', '--no-install', '--no-bench'], run.io),
-        ),
+        await valueOfOp(main(['upgrade', '--polish=gemini', '--no-install', '--no-bench'], run.io)),
       ).toBe(ExitCode.USAGE);
       expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish=gemini') }]);
     },
@@ -34,7 +32,7 @@ describe('upgrade --polish on the real pipeline', () => {
       const dir = await fixture();
       const run = rig(dir, []);
       expect(
-        await promiseOfOp(main(['upgrade', '--polish', '--no-install', '--no-bench'], run.io)),
+        await valueOfOp(main(['upgrade', '--polish', '--no-install', '--no-bench'], run.io)),
       ).toBe(ExitCode.USAGE);
       expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish') }]);
     },
