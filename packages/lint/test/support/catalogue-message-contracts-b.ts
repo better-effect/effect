@@ -75,7 +75,7 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
   },
   'no-suspicious-duration': {
     suspiciousDuration: [
-      'A number under 50 is passed as milliseconds, which is almost always seconds',
+      'A number under {{minimum}} is passed as milliseconds, which is almost always seconds',
       'Write the value in ms, for example `30_000`',
     ],
     toMilliseconds: [

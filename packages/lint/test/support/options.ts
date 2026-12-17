@@ -62,8 +62,12 @@ export function eslintMessages(
   code: string,
   filename: string,
   languageOptions: Linter.LanguageOptions = {},
+  options: readonly unknown[] = [],
 ): readonly Linter.LintMessage[] {
-  const levels = Object.keys(rulesByName).map((name): [string, 'error'] => [`h/${name}`, 'error']);
+  const levels = Object.keys(rulesByName).map((name): [string, Linter.RuleEntry] => [
+    `h/${name}`,
+    ['error', ...options],
+  ]);
   return new Linter().verify(
     code,
     [

@@ -4,9 +4,9 @@
 import { NamedError, op, ok, err, run, airlock } from "./core.js";
 import type { Op, Result } from "./core.js";
 import { memo, batch } from "./cache.js";
-import type { Kv, StoredEntry } from "./cache.js";
+import type { KeyValueStore, StoredEntry } from "./cache.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 const User = z.object({ id: z.string(), name: z.string() });
@@ -28,11 +28,11 @@ export const getUser = memo(loadUser, {
 // #region ex2
 // 2. A token cache that drops a rejected token only if it is still the cached one (Q-B-ai04-10)
 class TokenExchangeFailed extends NamedError("TokenExchangeFailed")<{ status: number | undefined }> {}
-type Token = { accessToken: string; expiresInMs: number };
+type Token = { accessToken: string; expiresIn: number };
 declare const exchange: Op<Token, TokenExchangeFailed, {}>;
 
 export const accessToken = memo(() => exchange, {
-  ttl: (r) => (r.kind === "ok" ? r.value.expiresInMs - 60_000 : 0), // refresh one minute early; never keep a failure
+  ttl: (r) => (r.kind === "ok" ? r.value.expiresIn - 60_000 : 0), // refresh one minute early; never keep a failure
 });
 
 export const authFetch = (fetchImpl: typeof fetch) =>
@@ -61,7 +61,7 @@ export const makeUserLoader = (db: Db) => {
       if (parsed.kind !== "ok") throw new Error(`users row ${id} has an unexpected shape`, { cause: parsed }); // a bug: defect
       return ok(parsed.value);
     }));
-  }, { maxBatch: 100, windowMs: 2 });
+  }, { maxBatch: 100, window: 2 });
   return memo(load, { ttl: (r) => (r.kind === "ok" ? 60_000 : 0), capacity: 5_000 });
 };
 // const users = makeUserLoader(db); await use(all(ids.map(users))) → one query per window
@@ -72,12 +72,12 @@ export const makeUserLoader = (db: Db) => {
 //    the call that opened the window (its otelContext, clock, random), so the span nests under that caller's span.
 declare const loadManyOp: (ids: readonly string[]) => Op<Result<User, NotFound>[], DbError, { db: Db }>;
 export const makeTracedLoader = (deps: { db: Db }) =>
-  batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(traced("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
+  batch<string, User, NotFound | DbError>((ids, signal, ctx) => run(withSpan("users.batch", loadManyOp(ids)), deps, { ...ctx, signal }));
 // #endregion ex4
 
 // #region ex5
-// 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any Kv works: a Map in tests, Keyv in production.
-export const makeProfileCache = (kv: Kv<StoredEntry>) =>
+// 5. Beta: a shared second tier behind the in-process memo (⚑ D-23). Any KeyValueStore works: a Map in tests, Keyv in production.
+export const makeProfileCache = (kv: KeyValueStore<StoredEntry>) =>
   memo(loadUser, {
     ttl: (r) => (r.kind === "ok" ? 600_000 : 0),
     store: { kv, namespace: "profiles/v1", value: User },

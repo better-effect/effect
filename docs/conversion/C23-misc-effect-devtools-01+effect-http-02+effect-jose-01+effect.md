@@ -8,7 +8,7 @@
 
 Upstream purpose: Three layers that switch on upstream's devtools integration: they replace the current tracer with one that mirrors every span to a devtools server over a socket, either an existing socket, a WebSocket to a given URL, or a WebSocket built from the global constructor (default `ws://localhost:34437`).
 
-Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `traced('name', op)` from `@better-effect/opentelemetry` produces the spans
+Module disposition: tooling → an OTLP exporter registered in a dev-only `instrumentation.ts`, pointed at any OpenTelemetry viewer; `withSpan('name', op)` from `@better-effect/opentelemetry` produces the spans
 
 Package fate: see package summary (`devtools/index`)
 
@@ -35,14 +35,14 @@ A private protocol, a private socket and a private viewer, so that spans can be 
 `DevTools.layer`: a layer that installs a tracer that talks to a server that draws your spans. An OTLP exporter does that with one constructor.
 
 - Nothing to install: the debugger: an `Op` is an async function, so breakpoints, async stack traces and the Node inspector work unchanged (QG-02, QS-02)
-- [@opentelemetry/sdk-node](https://www.npmjs.com/package/@opentelemetry/sdk-node): one-call OpenTelemetry setup for Node. Fits because: reads the standard `OTEL_*` variables; ops need no change because `traced` only calls `@opentelemetry/api`.
+- [@opentelemetry/sdk-node](https://www.npmjs.com/package/@opentelemetry/sdk-node): one-call OpenTelemetry setup for Node. Fits because: reads the standard `OTEL_*` variables; ops need no change because `withSpan` only calls `@opentelemetry/api`.
 - [@opentelemetry/exporter-trace-otlp-http](https://www.npmjs.com/package/@opentelemetry/exporter-trace-otlp-http): sends spans to any OTLP endpoint over HTTP. Fits because: every viewer (Jaeger, Grafana Tempo, the OTel Collector, vendor backends) accepts it.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): tracer provider for browsers. Fits because: same exporter and API as on the server.
 
 ## Notes and gaps
 
 - Suggested docs section: "Looking at spans locally" inside the page "Observability with OpenTelemetry", naming upstream's DevTools and showing the three lines above next to a local viewer.
-- Nothing in `@better-effect/opentelemetry` changes: `traced('name', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
+- Nothing in `@better-effect/opentelemetry` changes: `withSpan('name', op)` emits through the globally registered provider (CC-06 Observability, DL-03). Without a registered provider the calls are no-ops, which is the production-safe default.
 - Upstream's editor extension is the consumer of this protocol. better-effect has no extension and none is proposed here; whether `@better-effect/lint` or another package should ever ship editor tooling is outside this batch (see `devtools/index`).
 
 ---
@@ -270,7 +270,7 @@ Upstream purpose: Barrel of the `effect/devtools` subpath: re-exports the four d
 
 Module disposition: tooling → OpenTelemetry SDK setup in a dev-only file plus any OTLP viewer; no `@better-effect/devtools` package
 
-Package fate: not needed (the `effect/devtools` subpath of the `effect` package). It exists because a fiber runtime hides execution from the debugger and from standard tooling, so upstream built its own tracer mirror, protocol and viewer. An `Op` is an async function (DL-01): the Node/Chrome debugger and async stack traces work as they are (QG-02), and spans from `traced` go through `@opentelemetry/api` (DL-03, CC-06) to any OTLP viewer. No `@better-effect/devtools` package and no editor extension are planned; dev-time telemetry setup is documented in "Observability with OpenTelemetry"
+Package fate: not needed (the `effect/devtools` subpath of the `effect` package). It exists because a fiber runtime hides execution from the debugger and from standard tooling, so upstream built its own tracer mirror, protocol and viewer. An `Op` is an async function (DL-01): the Node/Chrome debugger and async stack traces work as they are (QG-02), and spans from `withSpan` go through `@opentelemetry/api` (DL-03, CC-06) to any OTLP viewer. No `@better-effect/devtools` package and no editor extension are planned; dev-time telemetry setup is documented in "Observability with OpenTelemetry"
 
 ## Exports (4)
 
@@ -589,7 +589,7 @@ Package fate: see package summary (`http/index`, batch C22): no `@better-effect/
 
 ## Notes and gaps
 
-- Redaction in telemetry: `@better-effect/opentelemetry` `traced` does not record URLs by itself. If an op adds `url.full` as a span attribute, pass it through `safeUrl` first; HTTP auto-instrumentations have their own redaction settings, which are theirs to configure.
+- Redaction in telemetry: `@better-effect/opentelemetry` `withSpan` does not record URLs by itself. If an op adds `url.full` as a span attribute, pass it through `safeUrl` first; HTTP auto-instrumentations have their own redaction settings, which are theirs to configure.
 - Values held as `redacted(...)` must be revealed explicitly when building the query: `p.set('token', reveal(token))`. `URLSearchParams` stores strings only, which is why upstream needed its own collection to keep secrets wrapped. In better-effect the secret stays wrapped in `deps`/config until the line that builds the request.
 - Immutability: upstream returns a new collection from every helper. With `URLSearchParams` you copy once (`new URLSearchParams(p)`) and mutate the copy; inside a function that built the object nothing else can observe the mutation.
 - Target docs page: "Plain data: use the platform", section "URLs and query strings (upstream: Url, UrlParams)".

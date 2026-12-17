@@ -57,7 +57,7 @@ function inTracedAttributes(
   context: SinkContext,
 ): boolean {
   const callee = beCallee(call['callee'], context.names, context.namespaces);
-  if (callee?.pkg !== 'otel' || callee.name !== 'traced') return false;
+  if (callee?.pkg !== 'otel' || callee.name !== 'withSpan') return false;
   const object = trail.at(-1);
   const property = trail.at(-2);
   if (object?.['type'] !== 'ObjectExpression' || property === undefined) return false;

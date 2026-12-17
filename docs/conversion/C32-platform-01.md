@@ -168,26 +168,26 @@ A service in front of `localStorage.getItem`. The method was already named `getI
 - [keyv](https://www.npmjs.com/package/keyv): one KV interface over many stores, with TTL and namespaces. Fits because: promise-based; the same port then works on the server with another store
 - [idb](https://www.npmjs.com/package/idb): thin typed promise wrapper over the whole IndexedDB API. Fits because: for when a key-value store grows indexes; no runtime of its own
 
-A port over the stores the browser already has (same `Kv` shape as in C25 `KeyValueStore`):
+A port over the stores the browser already has (same `KeyValueStore` shape as in C25 `KeyValueStore`):
 
 ```ts
 import { createStore, del, get, set } from "idb-keyval";
 
-type Kv = {
+type KeyValueStore = {
   get(key: string): Promise<string | undefined>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
 };
 
 // localStorage / sessionStorage: synchronous, strings only, about 5 MB per origin
-const storageKv = (s: Storage): Kv => ({
+const storageKv = (s: Storage): KeyValueStore => ({
   get: async (k) => s.getItem(k) ?? undefined,
   set: async (k, v) => s.setItem(k, v), // throws QuotaExceededError when full
   delete: async (k) => s.removeItem(k),
 });
 
 // IndexedDB: asynchronous, structured-clone values, large quota
-const idbKv = (database = "app-kv"): Kv => {
+const idbKv = (database = "app-kv"): KeyValueStore => {
   const store = createStore(database, "entries");
   return { get: (k) => get(k, store), set: (k, v) => set(k, v, store), delete: (k) => del(k, store) };
 };
@@ -256,8 +256,8 @@ const idbStore = <T>(namespace: string, database = "app-cache") => {
       if (e.expires !== undefined && e.expires <= now) { await del(key, store); return undefined; }
       return e.value;
     },
-    set: (key: string, value: T, now: number, ttlMs?: number) =>
-      set(key, { value, expires: ttlMs === undefined ? undefined : now + ttlMs } satisfies Entry<T>, store),
+    set: (key: string, value: T, now: number, ttl?: number) =>
+      set(key, { value, expires: ttl === undefined ? undefined : now + ttl } satisfies Entry<T>, store),
     delete: (key: string) => del(key, store),
     clear: () => clear(store),
   };

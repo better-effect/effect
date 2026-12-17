@@ -172,6 +172,22 @@ describe('render-migration-guide', () => {
     expect(rules.some((row) => row.join(' ').includes('migrate-later'))).toBe(false);
   });
 
+  it('[RMG-29] a placeholder in a catalogue message is filled with its default value', () => {
+    const input: GuideInput = {
+      ...INPUT,
+      catalogue: [
+        rule({
+          id: 'minimal',
+          messages: { default: { what: 'under {{minimum}} ms', fix: 'use c' } },
+        }),
+      ],
+      placeholders: { minimum: '50' },
+    };
+    const [row] = rows(valueOf(renderGuide(input)).markdownBlocks['rules']);
+    expect(row).toContain('under 50 ms');
+    expect(row).not.toContain('{{');
+  });
+
   it('[RMG-04] cell text is escaped so a pipe never breaks the table', () => {
     const input: GuideInput = {
       ...INPUT,
@@ -380,6 +396,7 @@ describe('runCli', () => {
     const lintSources: Readonly<Record<string, string>> = {
       'packages/lint/src/mapping.ts': 'export const MAPPING = [];\n',
       'packages/lint/src/catalogue.ts': 'export const CATALOGUE = [];\n',
+      'packages/lint/src/rules/no-suspicious-duration.ts': 'export const DEFAULT_MINIMUM = 50;\n',
       'docs/architecture/arc42/effect-deviations.md': '',
     };
     for (const [file, text] of Object.entries(lintSources)) {

@@ -286,7 +286,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - This logger reads more than the message
   - Fix: Write a `MigratedLogger` by hand, one method per level; see `#logging`
 - Log spans and computed annotations have no counterpart
-  - Fix: Use `traced('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`
+  - Fix: Use `withSpan('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`
 - This log call has a shape with no automatic rewrite
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
 - An argument still holds an Effect call that another migration rule rewrites first
@@ -528,7 +528,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
 - A pinned clock layer is a fake clock passed to the run
   - Fix: Use `fakeClock({ now, sleep: 'real' })` and `run(op, deps, { clock })`; see `#time`
 - TestClock moves with async mover calls
-  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`
+  - Fix: Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`
 - This duration text is not a plain literal of the duration grammar
   - Fix: Wrap it in `parseDurationMs(text)` from the generated duration helper; see `#time`
 - This duration has no automatic rewrite
@@ -755,7 +755,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 - The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost
   - Fix: check `kind` of the result before you use the value
 - A test drops the result of `run` or `settle`
-  - Fix: wrap the awaited call in `expectOk(...)`
+  - Fix: wrap the awaited call in `assertOk(...)`
 
 ## no-implied-eval
 
@@ -1001,7 +1001,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
 
-- A number under 50 is passed as milliseconds, which is almost always seconds
+- A number under {{minimum}} is passed as milliseconds, which is almost always seconds
   - Fix: Write the value in ms, for example `30_000`
 - The number reads as seconds
   - Fix: Replace it with the value in milliseconds, for example `30_000`

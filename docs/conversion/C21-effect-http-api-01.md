@@ -226,7 +226,7 @@ A client generator with sixteen exports. Eight of them exist to describe the oth
 ## Notes and gaps
 
 - Upstream client methods take a `responseMode` to return the decoded value, the raw response, or both. Here a decoded value comes from the client call; when the raw `Response` is needed, call `fetch` and `decode(schema)` yourself (see `decodeResponse`).
-- Retry, timeout and tracing are not client features: `retry(getUser(id), { times: 3 })`, `timeout(op, ms)`, `traced('getUser', op)` apply to the lifted op like to any other.
+- Retry, timeout and tracing are not client features: `retry(getUser(id), { times: 3 })`, `timeout(op, ms)`, `withSpan('getUser', op)` apply to the lifted op like to any other.
 - Client-side middleware (see `http-api/HttpApiMiddleware`) is the `fetch` and `headers` options of the link.
 - The generic HTTP client (`effect/http` `HttpClient`) is converted in batch C22; this module only covers the client derived from an API description.
 
@@ -791,7 +791,7 @@ Package fate: see package summary (`http-api/index`): the `effect/http-api` subp
 | `StreamSchema` | type | `platform` | `ReadableStream<Uint8Array> \| AsyncIterable<T>` | No schema kind for streams; a stream is a value |
 | `StreamSse` | const | `out-of-scope` | server: `streamSSE(c, async (s) => { for await (const p of prices(c.req.raw.signal)) await s.writeSSE({ event: 'price', data: JSON.stringify(p) }); })` (`hono/streaming`); client: `res.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream())` | Hono writes the frames and stops when the client disconnects. `EventSourceParserStream` comes from `eventsource-parser/stream`; validate each `data` with `decode(Price)`; recipe: airlocks/hono.ts (Q-P3-18 open: disposition word) |
 | `StreamUint8Array` | const | `platform` | server: `new Response(file.stream(), { headers: { 'content-type': 'application/octet-stream' } })`; client: `for await (const chunk of res.body) …` | Byte streams are what `Response` bodies are |
-| `StreamNdjson` | const | `package` | server: `new Response(ReadableStream.from(map(rows, (r) => JSON.stringify(r) + '\n')).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `mapOp(splitLines(res.body.pipeThrough(new TextDecoderStream())), (line) => decode(Row)(JSON.parse(line)))` | `map`, `mapOp` (N-C08-05) and `splitLines` (N-C18-01) from `@better-effect/stream`. Each line is validated; streams carry no `E` (⚑ D-06, open; was Q-C08-10) |
+| `StreamNdjson` | const | `package` | server: `new Response(ReadableStream.from(map(rows, (r) => JSON.stringify(r) + '\n')).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (line) => decode(Row)(JSON.parse(line)))` | `map`, `map` (N-C08-05) and `splitLines` (N-C18-01) from `@better-effect/stream`. Each line is validated; streams carry no `E` (⚑ D-06, open; was Q-C08-10) |
 | `isStreamSchema` | const | `not-needed` | Nothing to write; there is no annotation to read back | You know a route streams because its handler returns a stream |
 | `isStreamSse` | const | `not-needed` | `res.headers.get('content-type')?.startsWith('text/event-stream')` if a client must check | The content type says it |
 | `isStreamUint8Array` | const | `not-needed` | `res.headers.get('content-type') === 'application/octet-stream'` if a client must check | The content type says it |
@@ -925,7 +925,7 @@ HTTP semantics stored as annotations on schemas, so that the status code of a re
 **Provided or proposed by better-effect, or still open** (2)
 
 - `HttpApiSchema.asProblem` → Q-C21-03. Today: `failures: { OutOfCredit: (e) => Response.json({ type: 'https://example.com/problems/out-of-credit', title: 'Out of credit', status: 403, balance: e.balance }, { status: 403, headers: { 'content-type': 'application/problem+json' } }) }` (`open`)
-- `HttpApiSchema.StreamNdjson` → server: `new Response(ReadableStream.from(map(rows, (r) => JSON.stringify(r) + '\n')).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `mapOp(splitLines(res.body.pipeThrough(new TextDecoderStream())), (line) => decode(Row)(JSON.parse(line)))` (`package`)
+- `HttpApiSchema.StreamNdjson` → server: `new Response(ReadableStream.from(map(rows, (r) => JSON.stringify(r) + '\n')).pipeThrough(new TextEncoderStream()), { headers: { 'content-type': 'application/x-ndjson' } })`; client: `map(splitLines(res.body.pipeThrough(new TextDecoderStream())), (line) => decode(Row)(JSON.parse(line)))` (`package`)
 
 ## Use these instead
 
@@ -1086,7 +1086,7 @@ A test module for calling your own functions without a network. Functions were a
 ## Notes and gaps
 
 - Most logic is tested at the op level with `fakeDeps` and `fakeClock` (`@better-effect/test`); the HTTP edge needs only a few tests for routing, validation and the `failures` mapping.
-- `expectFailure(tag)` from `@better-effect/test` asserts a typed failure of the op; the matching HTTP test asserts the status code.
+- `assertFailure(tag)` from `@better-effect/test` asserts a typed failure of the op; the matching HTTP test asserts the status code.
 
 ---
 <!-- file: api/packages/effect/http-api/OpenApi.md -->

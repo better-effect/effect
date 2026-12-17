@@ -9,7 +9,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
         {
           from: 'core',
           values: ['causeOf', 'panic', 'run'],
-          types: ['Op', 'Result', 'RunContext'],
+          types: ['Op', 'Result', 'RunOptions'],
         },
       ]),
       '',
@@ -52,7 +52,7 @@ export const lambdaTemplate: Template = Object.freeze<Template>({
       '  options: LambdaOptions<Ev, A, F, D, E>,',
       '): (event: Ev, context: LambdaContext) => Promise<LambdaResponse> {',
       '  return async (event, context) => {',
-      '    const program = async (_deps: object, ctx?: RunContext): Promise<Result<A, E | F>> => {',
+      '    const program = async (_deps: object, ctx?: RunOptions): Promise<Result<A, E | F>> => {',
       '      const built = await options.app({}, ctx);',
       "      if (built.kind !== 'ok') return built;",
       '      return options.handle(event)(built.value, ctx);',

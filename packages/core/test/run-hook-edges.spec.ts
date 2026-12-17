@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { all } from '../src/all.ts';
-import type { RunContext, RunHook } from '../src/index.ts';
+import type { RunOptions, RunHook } from '../src/index.ts';
 import { op } from '../../kernel/src/op.ts';
 import { ok } from '../../kernel/src/result.ts';
 import { run } from '../../kernel/src/run.ts';
@@ -29,7 +29,7 @@ const CALLER_KEYS: readonly PropertyKey[] = [
   'signal',
   'shutdown',
   'waitUntil',
-  'detachGraceMs',
+  'detachGrace',
   Symbol.for('@better-effect/core/join'),
   Symbol.for('@better-effect/core/ending'),
 ];
@@ -108,7 +108,7 @@ describe('core/run-hook', () => {
         // @ts-expect-error -- the detached sink stays the caller's
         next(deps, { waitUntil: () => undefined }),
         // @ts-expect-error -- the grace period stays the caller's
-        next(deps, { detachGraceMs: 1 }),
+        next(deps, { detachGrace: 1 }),
         // @ts-expect-error -- a forwarded literal still names a caller key
         next(deps, { ...ctx, waitUntil: () => undefined }),
       ]);
@@ -134,7 +134,7 @@ describe('core/run-hook', () => {
       signal: abortController().signal,
       shutdown: abortController().signal,
       waitUntil: (work) => dropped.push(work),
-      detachGraceMs: 1,
+      detachGrace: 1,
       attempt: 4,
       traceId: 'forwarded',
     };
@@ -145,10 +145,10 @@ describe('core/run-hook', () => {
       ctx.waitUntil(detached);
       return ctx.attempt;
     });
-    const caller: RunContext = {
+    const caller: RunOptions = {
       signal: controller.signal,
       shutdown: shutdown.signal,
-      detachGraceMs: GRACE_MS,
+      detachGrace: GRACE_MS,
     };
 
     const hook = recorder({ root: forwarded });
@@ -163,7 +163,7 @@ describe('core/run-hook', () => {
     expect(child?.signal).toBe(controller.signal);
     expect(child?.shutdown).toBe(shutdown.signal);
     expect(child?.waitUntil).toBe(hook.ctxOf('root')?.waitUntil);
-    expect(child?.detachGraceMs).toBe(GRACE_MS);
+    expect(child?.detachGrace).toBe(GRACE_MS);
     expect(child?.traceId).toBe('forwarded');
 
     const hosted: unknown[] = [];
@@ -205,7 +205,7 @@ describe('core/run-hook', () => {
     const middle = op('middle')(async (ctx) => ctx.use(drawing('leaf')));
     const top = op('top')(async (ctx) => ctx.use(middle));
     const once = (first: RunHook | undefined) => {
-      const ctx: RunContext = {};
+      const ctx: RunOptions = {};
       let reads = 0;
       Object.defineProperty(ctx, 'runHook', {
         enumerable: true,

@@ -3,7 +3,7 @@ import { NamedError } from '../src/named-error.ts';
 import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { Clock, RunContext } from '../src/types.ts';
+import type { Clock, RunOptions } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { flush, settledPlain, throwNow } from './support/ops.ts';
@@ -49,7 +49,7 @@ describe('core/op', () => {
   it('[B-Clock-coreconc01-02] the default clock has a monotonic reading that never decreases', async () => {
     const probe = async (
       _deps: object,
-      ctx?: RunContext,
+      ctx?: RunOptions,
     ): Promise<Result<Clock | undefined, never>> => Promise.resolve(ok(ctx?.clock));
     const main = op('main')(async (ctx) => ctx.use(probe));
     const result = await main(NONE);
@@ -133,7 +133,7 @@ describe('core/op', () => {
     };
     const sub = async (
       _deps: object,
-      ctx?: RunContext,
+      ctx?: RunOptions,
     ): Promise<Result<readonly [number, boolean], never>> =>
       Promise.resolve(ok([ctx?.random?.() ?? Number.NaN, ctx?.random === source] as const));
     const main = op('main')(async (ctx) => {
@@ -161,14 +161,14 @@ describe('core/op', () => {
   it('[S-core-02] unknown context fields reach sub-ops unchanged', async () => {
     const span = { id: 'span-1' };
     const extra: object = { tracer: span };
-    const ctx: RunContext = extra;
+    const given: RunOptions = extra;
     let seen: unknown;
-    const inner = async (_deps: object, received?: RunContext): Promise<Result<number, never>> => {
+    const inner = async (_deps: object, received?: RunOptions): Promise<Result<number, never>> => {
       seen = received === undefined ? undefined : Reflect.get(received, 'tracer');
       return Promise.resolve(ok(1));
     };
     const outer = op('outer')(async (ctx) => ctx.use(inner));
-    expect(await outer(NONE, ctx)).toEqual(ok(1));
+    expect(await outer(NONE, given)).toEqual(ok(1));
     expect(Object.is(seen, span)).toBe(true);
   });
 

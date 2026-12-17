@@ -12,17 +12,17 @@ import { retry } from "./schedule.js";
 import {
   embed,
   generate,
-  opTool,
+  toTool,
   stream,
   toAiFailure,
   type AiFailure,
   type ModelDeps,
   type ToolFailureOutput,
 } from "./recipe-ai.js";
-import { elicit, mcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
+import { elicit, toMcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 class InvoiceNotFound extends NamedError("InvoiceNotFound")<{ id: string }> {}
-class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
 type Db = { invoice(id: string, signal: AbortSignal): Promise<{ id: string; total: number } | undefined> };
 
 const getInvoice = (id: string) =>
@@ -64,44 +64,44 @@ const g3check: Op<unknown, Exclude<AiFailure, { name: "AiInvalidOutput" }>, Mode
 // @ts-expect-error a tag that is not in AiFailure (B-AiError-ai01-01)
 recover(generate({ prompt: "x" }), { AiTimeout: () => 1 });
 
-// ── T4 retry by tag, policy reads retryAfterMs (B-AiError-ai01-02, -05) ─────
+// ── T4 retry by tag, policy reads retryAfter (B-AiError-ai01-02, -05) ─────
 // Inline `retry(generate(…), { retryOnError })` infers since schedule's `retry` became op-generic
 // (consistency pass, 29 Nov; was Q-API-ai-12).
 const plain = generate({ prompt: "x" });
 const g4 = retry(generate({ prompt: "x" }), {
   times: 3,
   retryOnError: ["AiRateLimited", "AiUnavailable", "AiInvalidOutput"],
-  policy: ({ error }) => (error?.name === "AiRateLimited" ? error.retryAfterMs : undefined) ?? 1_000,
+  policy: ({ error }) => (error?.name === "AiRateLimited" ? error.retryAfter : undefined) ?? 1_000,
 });
 // @ts-expect-error retryOnError only accepts tags of the op (S-ai-04)
 retry(plain, { retryOnError: "AiTimeout" });
 
-// ── T5 opTool: failures map is exhaustive and exact (B-Tool-ai01-06) ────────
-const invoiceTool = opTool(
+// ── T5 toTool: failures map is exhaustive and exact (B-Tool-ai01-06) ────────
+const invoiceTool = toTool(
   { description: "Look up one invoice", inputSchema: Input, op: ({ id }) => getInvoice(id) },
   {
     deps: { db },
-    failures: { InvoiceNotFound: (e) => "No invoice " + e.id, RateLimited: (e) => "Busy, retry in " + e.retryAfterMs + " ms" },
+    failures: { InvoiceNotFound: (e) => "No invoice " + e.id, RateLimited: (e) => "Busy, retry in " + e.retryAfter + " ms" },
   },
 );
 // @ts-expect-error missing RateLimited renderer
-opTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { deps: { db }, failures: { InvoiceNotFound: (e) => e.id } });
+toTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { deps: { db }, failures: { InvoiceNotFound: (e) => e.id } });
 // @ts-expect-error extra key that is not a tag of the op
-opTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { deps: { db }, failures: { InvoiceNotFound: (e) => e.id, RateLimited: () => "busy", Typo: () => "x" } });
+toTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { deps: { db }, failures: { InvoiceNotFound: (e) => e.id, RateLimited: () => "busy", Typo: () => "x" } });
 // @ts-expect-error a failing op cannot omit the options
-opTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) });
+toTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) });
 // @ts-expect-error deps are required when the op needs them
-opTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { failures: { InvoiceNotFound: () => "", RateLimited: () => "" } });
+toTool({ inputSchema: Input, op: ({ id }) => getInvoice(id) }, { failures: { InvoiceNotFound: () => "", RateLimited: () => "" } });
 
 // An op that cannot fail and needs nothing: options may be omitted.
-const clockTool = opTool({ description: "Current time", op: () => op("op")(async ({ now }) => new Date(now()).toISOString()) });
+const clockTool = toTool({ description: "Current time", op: () => op("op")(async ({ now }) => new Date(now()).toISOString()) });
 const clockToolOutput: string | ToolFailureOutput = null as unknown as Parameters<NonNullable<typeof clockTool.toModelOutput>>[0]["output"];
 
 // The call id reaches the factory (⚑ Q-B-ai01-08).
-opTool({ inputSchema: Input, op: (input, call) => op("op")(async () => call.toolCallId + input.id) });
+toTool({ inputSchema: Input, op: (input, call) => op("op")(async () => call.toolCallId + input.id) });
 
 // Raw JSON Schema input is typed by the SDK's `jsonSchema<T>()` (⚑ Q-B-ai04-07).
-opTool({
+toTool({
   inputSchema: jsonSchema<unknown>({ type: "object", properties: { query: { type: "string" } } }),
   op: (input) => op("op")(async () => typeof input),
 });
@@ -146,7 +146,7 @@ const server = new McpServer({ name: "billing", version: "1.0.0" });
 server.registerTool(
   "get_invoice",
   { description: "Look up one invoice", inputSchema: Input },
-  mcpTool((input: { id: string }) => getInvoice(input.id), {
+  toMcpTool((input: { id: string }) => getInvoice(input.id), {
     deps: { db },
     failures: { InvoiceNotFound: (e) => "No invoice " + e.id, RateLimited: () => "Busy" },
   }),
@@ -154,8 +154,8 @@ server.registerTool(
 server.registerTool(
   "bad",
   { inputSchema: Input },
-  // @ts-expect-error mcpTool failures are exhaustive too
-  mcpTool((input: { id: string }) => getInvoice(input.id), { deps: { db }, failures: { InvoiceNotFound: () => "" } }),
+  // @ts-expect-error toMcpTool failures are exhaustive too
+  toMcpTool((input: { id: string }) => getInvoice(input.id), { deps: { db }, failures: { InvoiceNotFound: () => "" } }),
 );
 const callRemote = (ctxSignalUser: (signal: AbortSignal) => Promise<CallToolResult>) =>
   op<{ errors: McpFailure }>("callRemote")(async ({ use, signal }) => {

@@ -73,7 +73,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     type: false,
     core: true,
     replacement:
-      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span",
+      "`const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>()(async ({ deps }) => { … })`; add `withSpan('loadUser', …)` for a span",
     line: 2678,
   }),
   Object.freeze({
@@ -158,7 +158,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'withSupervisor',
     type: false,
     core: false,
-    replacement: 'nothing to write: no fibers to supervise; observe work with spans (`traced`)',
+    replacement: 'nothing to write: no fibers to supervise; observe work with spans (`withSpan`)',
     line: 2690,
   }),
   Object.freeze({
@@ -179,7 +179,7 @@ export const RUN_ROWS: readonly EffectRow[] = Object.freeze([
     member: 'withLogSpan',
     type: false,
     core: false,
-    replacement: "`traced('step', sub)` from `@better-effect/otel`",
+    replacement: "`withSpan('step', sub)` from `@better-effect/otel`",
     line: 2693,
   }),
   Object.freeze({

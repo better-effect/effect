@@ -556,7 +556,7 @@ Package fate: see package summary (`reactivity/index`)
 
 - The fate of upstream's RPC package itself is decided in its own batch. This module only assumes what C15 and C21 already use: oRPC as the RPC and contract library behind the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`). If the RPC batch decides otherwise, these four rows follow it.
 - oRPC's streamed and live query option helpers are marked experimental in the version checked (`experimental_streamedOptions`, `experimental_liveOptions`); the rows above use only the stable `queryOptions`, `infiniteOptions`, `mutationOptions` and `key`.
-- Upstream's `reactivityKeys` → `qc.invalidateQueries({ queryKey: orpc.users.key() })`; `serializationKey` → the query key; span options → `traced('name', op)` on the server side and the fetch instrumentation on the client (C24). Keyed invalidation without a query library is Q-C26-03.
+- Upstream's `reactivityKeys` → `qc.invalidateQueries({ queryKey: orpc.users.key() })`; `serializationKey` → the query key; span options → `withSpan('name', op)` on the server side and the fetch instrumentation on the client (C24). Keyed invalidation without a query library is Q-C26-03.
 
 ---
 <!-- file: api/packages/effect/reactivity/Hydration.md -->

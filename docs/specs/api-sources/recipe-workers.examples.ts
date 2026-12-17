@@ -81,14 +81,14 @@ export default workerHandler({
 });
 
 // ── 6.2 Queue consumer: ack on ok, retry on typed failure (per message) ───────
-class RateLimited extends NamedError("RateLimited")<{ retryAfterS: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
 declare const sendEmail: (to: string) => Op<void, RateLimited | NotFound, { db: D1Db }>;
 
 export const mailer = workerHandler({
   deps: (env: Env) => ({ db: drizzleD1(env.DB) }),
   queue: {
     message: (body: { to: string }) => sendEmail(body.to),
-    retryDelaySeconds: (e) => (e.name === "RateLimited" ? e.retryAfterS : undefined),
+    retryDelay: (e) => (e.name === "RateLimited" ? e.retryAfter : undefined),
     concurrency: 4,
   },
 });

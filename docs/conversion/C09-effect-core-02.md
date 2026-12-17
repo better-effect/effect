@@ -22,7 +22,7 @@ Package fate: see package summary
 | `make` | const | `not-needed` | `const report: Report = (error) => tracker.capture(error)` | Nothing to construct |
 | `CurrentErrorReporters` | const | `not-needed` | `deps.report` (declare `report: Report` in the op's deps) | No ambient service references (CC-03) |
 | `layer` | const | `not-needed` | `wire({ report: () => (error) => tracker.capture(error) })` | No layers (CC-08) |
-| `report` | const | `package` | `traced('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` | Manual reporting is a call to your tracker with `result.error` |
+| `report` | const | `package` | `withSpan('charge', charge)` from `@better-effect/opentelemetry` records the failure tag or defect on the span; by hand: `if (r.kind !== 'ok') deps.report(r.error)` | Manual reporting is a call to your tracker with `result.error` |
 | `Reportable` | interface | `open` | Today: `class CardDeclined extends NamedError('CardDeclined')<{ code: string }> {}` and pass extra fields to your tracker by hand. Q-C09-02 | Should `NamedError` errors carry telemetry metadata read by `@better-effect/opentelemetry`? |
 | `ignore` | type | `open` | Today: `if (r.error.name !== 'NotFound') deps.report(r.error)`. Q-C09-02 | Part of the same question ("do not record this error") |
 | `ignore` | const | `open` | Today: `if (r.error.name !== 'NotFound') deps.report(r.error)`. Q-C09-02 | Same |
@@ -57,8 +57,8 @@ A reporter abstraction, so that your error tracker can be wrapped before it is c
 ## Notes and gaps
 
 - Why the registry disappears: with no fiber runtime (DL-01) there are no failures that end unobserved inside a runtime. A scope returns its children's failure to the parent, `run` hands the caller a `Result`, and a defect is a `defect` result that keeps the original error object, so Sentry-style trackers, Lambda logs and `unhandledrejection` already see (DL-27).
-- Open question Q-C09-02 (5 rows + `Reportable`): should a `NamedError` error be able to declare telemetry metadata (severity, extra attributes, "do not record") that `@better-effect/opentelemetry` reads when `traced` records a failure on a span? Today G3 CC-07 only says the error tag is recorded. If yes, the smallest form is optional well-known fields on the error class, read by `@better-effect/opentelemetry` only.
-- Sketch of the decided part (example only): `const r = await run(traced('charge', charge), deps); if (r.kind !== 'ok') tracker.capture(r.error);`
+- Open question Q-C09-02 (5 rows + `Reportable`): should a `NamedError` error be able to declare telemetry metadata (severity, extra attributes, "do not record") that `@better-effect/opentelemetry` reads when `withSpan` records a failure on a span? Today G3 CC-07 only says the error tag is recorded. If yes, the smallest form is optional well-known fields on the error class, read by `@better-effect/opentelemetry` only.
+- Sketch of the decided part (example only): `const r = await run(withSpan('charge', charge), deps); if (r.kind !== 'ok') tracker.capture(r.error);`
 
 ---
 <!-- file: api/packages/effect/ExecutionPlan.md -->
@@ -1995,7 +1995,7 @@ An algebra for calling constructors in the right order. `wire` takes an object o
 - No layer algebra (G1 parity table, CC-08). A "layer" becomes one entry of the factory map passed to `wire`: the key is the dep's name (ST-09 addressing by name), the function receives the already-built deps it destructures, and it may be async and may return a disposable. `wire` orders the factories, builds each once, and returns the deps object with async dispose in reverse order (CC-05). Merging layers is object spread; "providing" one layer to another is just the parameter list.
 - Build-once sharing (upstream's memo map) is a property of one `wire` call; sharing across invocations in a warm container is `wire({…}, { onBuildFailure: 'keep' })` (B-05, RT-04). A "fresh" copy is a second entry or a second `wire` call.
 - Open question Q-C09-04: can a `wire` factory fail with typed errors? Upstream layers carry an error type and have `catch`, `catchTag`, `orDie`, `tapError`. G2 only says `lazy()` retries if building failed. Options: (a) factories throw and a build failure is a defect of the composition root; (b) a factory may be an `Op`, and `wire` returns `Op<Deps, E>` so the handler can `recover` (for example answer 503 when a secret store is down). Rows marked Q-C09-04 follow whichever is chosen; under (a) they are `try`/`catch` inside the factory.
-- Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered (cold-start cost per dependency is a common question), given that `traced(name, op)` takes an op and factories are plain functions?
+- Open question Q-C09-05: should `wire` emit a span per factory build when `@better-effect/opentelemetry` is registered (cold-start cost per dependency is a common question), given that `withSpan(name, op)` takes an op and factories are plain functions?
 - Sketch (example only): `const app = wire({ config: () => config(AppConfig, envSource(process.env)), db: async ({ config }: { config: Config }) => openDb(config.dbUrl), users: ({ db }: { db: Db }) => makeUserRepo(db) }, { onBuildFailure: 'keep' });`
 - Test overrides: `wire({ ...production, db: () => fakeDb })`, or skip `wire` and pass a plain object of fakes to `run` (`fakeDeps` from `@better-effect/test` fills the rest with throwing stubs).
 
@@ -2322,7 +2322,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `Take` | namespace-re-export | `not-needed` | `IteratorResult` | Provisional (other batch). Stream internals |
 | `Terminal` | namespace-re-export | `platform` | `node:readline/promises` | Provisional (other batch); CLI is a recipe area (DL-05) |
 | `TextDiff` | namespace-re-export | `out-of-scope` | `lib.diffLines(before, after)` from a text-diff library | Provisional (other batch) |
-| `Tracer` | namespace-re-export | `standard` | OpenTelemetry Trace API via `@better-effect/opentelemetry` `traced(name, op)` | G1 parity table (CC-07) |
+| `Tracer` | namespace-re-export | `standard` | OpenTelemetry Trace API via `@better-effect/opentelemetry` `withSpan(name, op)` | G1 parity table (CC-07) |
 | `Trie` | namespace-re-export | `out-of-scope` | `keys.toSorted().filter((k) => k.startsWith(prefix))` for small sets; a trie library for large ones | Provisional (other batch) |
 | `Tuple` | namespace-re-export | `platform` | Tuple types, destructuring, `as const` | Provisional (other batch) |
 | `TxChunk` | namespace-re-export | `not-needed` | `items.push(x)` (code between two `await`s is already atomic) | Provisional (other batch). No transactional memory: code between two `await`s is already atomic |
@@ -2340,7 +2340,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 | `UndefinedOr` | namespace-re-export | `platform` | `??`, `?.`, `if (x === undefined)` | Provisional (other batch) |
 | `Unify` | namespace-re-export | `not-needed` | `op<{ errors: NotFound \\| DbError }>()` (the union is declared, nothing to unify) | Provisional (other batch). Declared specs need no union-unification tricks (DL-02) |
 | `Utils` | namespace-re-export | `not-needed` | `await use(sub)` (no generator `adapter` argument; native `await`) | Provisional (other batch). Generator `adapter` argument and internal call helpers; no generators (native `await`) |
-| `Version` | namespace-re-export | `package` | `traced` spans carry the version as the instrumentation scope version (S-otel-03, ⚑ D-42), not as a span attribute; `api-manifest.json` per release | Provisional (other batch). No runtime version registry |
+| `Version` | namespace-re-export | `package` | `withSpan` spans carry the version as the instrumentation scope version (S-otel-03, ⚑ D-42), not as a span attribute; `api-manifest.json` per release | Provisional (other batch). No runtime version registry |
 
 ## You already have this
 
@@ -2468,7 +2468,7 @@ Package fate: merged into `@better-effect/core` plus the `@better-effect/*` pack
 - `Schema` → Standard Schema v1 validator of your choice, through `@better-effect/schema` `decode`
 - `SchemaIssue` → Standard Schema `issues` carried by `@better-effect/schema` `ParseError`
 - `StandardSchema` → Standard Schema v1, consumed directly by `@better-effect/schema`
-- `Tracer` → OpenTelemetry Trace API via `@better-effect/opentelemetry` `traced(name, op)`
+- `Tracer` → OpenTelemetry Trace API via `@better-effect/opentelemetry` `withSpan(name, op)`
 
 **Tooling** (`tooling`, 1)
 

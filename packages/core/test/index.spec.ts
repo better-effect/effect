@@ -257,7 +257,7 @@ describe('core/index', () => {
       'Scope',
       'Task',
       'Clock',
-      'RunContext',
+      'RunOptions',
       'OpContext',
       'Resource',
       'Airlock',

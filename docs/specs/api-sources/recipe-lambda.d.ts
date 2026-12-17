@@ -27,29 +27,44 @@
  */
 import type { Op } from "./core.js";
 
+export {};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 0. Named defaults (CC-15)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Every default of `lambdaHandler`, by name. Values marked "proposed" are not decided.
- * - `deadlineMarginMs`: the invocation's signal aborts this many ms before the function's
+ * - `deadlineMargin`: the invocation's signal aborts this many ms before the function's
  *   timeout, leaving time to wind down, wait for background tasks and flush telemetry
  *   (⚑ Q-API-recipe-lambda-02; 1 000 proposed).
  */
 export declare const LAMBDA_DEFAULTS: {
-  readonly deadlineMarginMs: 1000;
+  readonly deadlineMargin: 1000;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. Host shapes (structural subset of @types/aws-lambda)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** The `context` argument of a Lambda handler: only what this package reads. */
-export interface LambdaContext {
+/**
+ * The `context` argument that AWS passes to a Lambda handler: only what this package reads.
+ * Internal to the recipe. It is not part of the public types: the recipe reads
+ * `getRemainingTimeInMillis()` (AWS's own name, in milliseconds) and exposes it as
+ * `remainingTime()` of `LambdaRequestContext`.
+ */
+interface LambdaContext {
   readonly awsRequestId: string;
   readonly functionName: string;
   getRemainingTimeInMillis(): number;
+}
+
+/** The part of the AWS context that the `handle` callback sees. */
+export interface LambdaRequestContext {
+  readonly awsRequestId: string;
+  readonly functionName: string;
+  /** Milliseconds until the function's timeout (DL-567). */
+  remainingTime(): number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -59,9 +74,9 @@ export interface LambdaContext {
 /** What the `handle` callback receives besides the event. */
 export interface LambdaInvocation {
   /** The host context of this invocation. */
-  readonly context: LambdaContext;
+  readonly context: LambdaRequestContext;
   /**
-   * The signal the op runs with. Aborts `deadlineMarginMs` before the function's timeout, with a
+   * The signal the op runs with. Aborts `deadlineMargin` before the function's timeout, with a
    * `DOMException` named `TimeoutError` as reason. Lambda has no client-disconnect signal.
    */
   readonly signal: AbortSignal;
@@ -90,14 +105,17 @@ export interface LambdaOptions<Event, Out, E, D> {
    * for example `() => Promise.all([tracerProvider.forceFlush(), loggerProvider.forceFlush()]).then(() => {})`.
    */
   readonly flush?: () => PromiseLike<void>;
-  /** Ms before the function's timeout at which `inv.signal` aborts. Default `LAMBDA_DEFAULTS.deadlineMarginMs`. */
-  readonly deadlineMarginMs?: number;
+  /** Ms before the function's timeout at which `inv.signal` aborts. Default `LAMBDA_DEFAULTS.deadlineMargin`. */
+  readonly deadlineMargin?: number;
   /** Where errors that have no caller go (a rejected `flush`). Default `console.error`. */
   readonly onError?: (error: unknown) => void;
 }
 
-/** The exported handler: an async function of `(event, context)`, the only form `nodejs24.x` accepts. */
-export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) => Promise<Out>;
+/**
+ * The exported handler: an async function of `(event, context)`, the only form `nodejs24.x` accepts.
+ * AWS passes its own `Context` object, which the recipe reads internally; it is not part of these types.
+ */
+export type LambdaHandler<Event, Out> = (event: Event, context: object) => Promise<Out>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. lambdaHandler
@@ -114,7 +132,7 @@ export type LambdaHandler<Event, Out> = (event: Event, context: LambdaContext) =
  *     });
  *
  * Per invocation (S-lambda-01 … S-lambda-09):
- * 1. `inv.signal` is created from `context.getRemainingTimeInMillis() - deadlineMarginMs`.
+ * 1. `inv.signal` is created from `remainingTime() - deadlineMargin`, where `remainingTime()` maps AWS's `context.getRemainingTimeInMillis()`.
  * 2. Deps: the environment's deps (built on first use), seen through a per-invocation view whose
  *    `waitUntil` records each task (⚑ D-05 / Q-C08-04).
  * 3. The op runs once: `handle(event, inv)(depsView, { signal: inv.signal })`.

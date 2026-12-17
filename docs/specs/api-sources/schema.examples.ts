@@ -5,7 +5,7 @@
 
 import { NamedError, op, run, settle, recover, all } from "./core.js";
 import { decode, formatIssues, jsonSchema, ParseError } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 
 // #region ex1
@@ -28,7 +28,7 @@ const createUser = (body: unknown) =>
   });
 
 export async function handleCreateUser(req: Request, db: Db): Promise<Response> {
-  const o = await run(traced("users.create", createUser(await req.json())), { db }, { signal: req.signal });
+  const o = await run(withSpan("users.create", createUser(await req.json())), { db }, { signal: req.signal });
   switch (o.kind) {
     case "ok":
       return Response.json(o.value, { status: 201 });
@@ -97,7 +97,7 @@ const Timestamp = {
 };
 
 async function roundTripHolds(d: Date): Promise<boolean> {
-  const back = await run(decode(Timestamp.schema)(Timestamp.encode(d))); // in a test: expectOk(await run(…))
+  const back = await run(decode(Timestamp.schema)(Timestamp.encode(d))); // in a test: assertOk(await run(…))
   return back.kind === "ok" && back.value.getTime() === d.getTime();
 }
 void roundTripHolds;

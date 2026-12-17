@@ -26,7 +26,7 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
     defaultOptions: [],
     createOnce: (context) => {
       let names: CoreNames = new Map();
-      let expectOkName: string | undefined;
+      let assertOkName: string | undefined;
 
       const isUseCall = (call: NodeRecord): boolean => {
         const access = opContextAt(call, names);
@@ -52,7 +52,7 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
         const expression = asRecord(node)['expression'];
         if (!awaitedProducer(expression)) return;
         const [start, end] = rangeOf(expression);
-        const suggestible = expectOkName !== undefined && isTestFile(context.filename);
+        const suggestible = assertOkName !== undefined && isTestFile(context.filename);
         context.report({
           node: asNode(expression),
           messageId: 'ignoredOutcome',
@@ -60,11 +60,11 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
             ? {
                 suggest: [
                   {
-                    messageId: 'expectOk',
+                    messageId: 'assertOk',
                     fix: (fixer: Fixer) =>
                       fixer.replaceTextRange(
                         [start, end],
-                        `${String(expectOkName)}(${context.sourceCode.getText(asNode(expression))})`,
+                        `${String(assertOkName)}(${context.sourceCode.getText(asNode(expression))})`,
                       ),
                   },
                 ],
@@ -93,9 +93,9 @@ export const noIgnoredOutcomeRule: YagniRule = Object.freeze(
       return {
         Program(program: Node): void {
           names = coreNames(program);
-          expectOkName = undefined;
+          assertOkName = undefined;
           for (const [local, bound] of betterEffectNames(program)) {
-            if (bound.pkg === 'test' && bound.name === 'expectOk') expectOkName = local;
+            if (bound.pkg === 'test' && bound.name === 'assertOk') assertOkName = local;
           }
         },
         ExpressionStatement: checkStatement,

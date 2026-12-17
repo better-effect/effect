@@ -172,7 +172,7 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
       'Deps',
       'ReturnedDeps',
       'Result',
-      'RunContext',
+      'RunOptions',
       'Clock',
     ].map((name): KnownName => ({ name, from: '@better-effect/core', typeOnly: true })),
   ),
@@ -185,7 +185,7 @@ export const KNOWN_NAMES: readonly KnownName[] = Object.freeze([
   ),
   Object.freeze({ name: 'memo', from: '@better-effect/cache', typeOnly: false }),
   ...Object.freeze(
-    ['fakeClock', 'fakeDeps', 'expectOk', 'expectFailure'].map((name): KnownName => ({
+    ['fakeClock', 'fakeDeps', 'assertOk', 'assertFailure'].map((name): KnownName => ({
       name,
       from: '@better-effect/test',
       typeOnly: false,

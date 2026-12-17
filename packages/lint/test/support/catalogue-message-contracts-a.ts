@@ -209,9 +209,9 @@ export const MESSAGE_CONTRACTS_A: MessageTable = {
       'The result of `run` or `settle` is dropped or never checked on `kind`, so a failure, an abort or a defect is lost',
       'check `kind` of the result before you use the value',
     ],
-    expectOk: [
+    assertOk: [
       'A test drops the result of `run` or `settle`',
-      'wrap the awaited call in `expectOk(...)`',
+      'wrap the awaited call in `assertOk(...)`',
     ],
   },
   'no-instanceof-failure': {

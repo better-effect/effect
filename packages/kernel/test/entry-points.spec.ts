@@ -123,7 +123,7 @@ const ROOT_TYPES_KEPT: readonly string[] = [
   'ReturnedError',
   'ReturnedValue',
   'RunArgs',
-  'RunContext',
+  'RunOptions',
   'Scope',
   'ScopeOptions',
   'SleepOptions',

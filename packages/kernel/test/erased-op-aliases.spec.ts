@@ -37,7 +37,7 @@ function aliasesNamed(source: ts.SourceFile, name: string): readonly ts.TypeAlia
 function runContextMember(name: string): ts.PropertySignature | undefined {
   const declaration = typesFile().statements.find(
     (statement): statement is ts.InterfaceDeclaration =>
-      ts.isInterfaceDeclaration(statement) && statement.name.text === 'RunContext',
+      ts.isInterfaceDeclaration(statement) && statement.name.text === 'RunOptions',
   );
   return declaration?.members.find(
     (member): member is ts.PropertySignature =>
@@ -164,7 +164,7 @@ describe('erased op aliases', () => {
     expect(declarations[0]?.type.getText(types)).toBe('Promise<Result<unknown, unknown>>');
   });
 
-  it('[regression] RunContext.waitUntil takes a Work', () => {
+  it('[regression] RunOptions.waitUntil takes a Work', () => {
     const member = runContextMember('waitUntil');
     const written = member?.type;
     expect(written !== undefined && ts.isFunctionTypeNode(written)).toBe(true);

@@ -1097,9 +1097,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a WebSocket inside an op: resolves when the socket is open, fails typed on error or timeout.
-export const openWebSocket = (url: string, openTimeoutMs = 10_000) =>
+export const openWebSocket = (url: string, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openWebSocket')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
@@ -1360,7 +1360,7 @@ Nothing to install beyond your test runner. `node:test` has the same facility: `
 
 ## Notes and gaps
 
-- Preferred style: ops do not print. They return values and emit spans (`traced('name', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
+- Preferred style: ops do not print. They return values and emit spans (`withSpan('name', op)`, `@better-effect/opentelemetry`); output happens at the edge (CLI entry, HTTP handler). Then there is little console output to assert on, and what there is goes through a port you can fake (C11 `Console`, C12 `Stdio`).
 - Spying on the global console is process-wide; tests that run concurrently in one worker will see each other's output. The logger-in-deps route does not have that problem.
 
 ---
@@ -1405,7 +1405,7 @@ A fluent assertion DSL for one schema library. With Standard Schema the validato
 
 - Snippet dialect: valibot (`import * as z from "zod/mini"`); any Standard Schema validator works the same way through `decode(schema)(input)`.
 - Arbitraries from schemas: Standard Schema cannot enumerate a schema's structure, so generators are written by hand with `fc.record({ … })` or come from the validator's own ecosystem (C08 `Arbitrary` → out-of-scope, `fast-check`).
-- `@better-effect/test` `expectFailure(tag)` (G2) is the shorter spelling of the failure assertion once its exact signature is fixed; the row shows the long form so that it does not depend on it.
+- `@better-effect/test` `assertFailure(tag)` (G2) is the shorter spelling of the failure assertion once its exact signature is fixed; the row shows the long form so that it does not depend on it.
 
 ---
 <!-- file: api/packages/effect/testing/index.md -->

@@ -57,16 +57,16 @@ const invalid: InvalidCase[] = [
     output: "import type { Result } from '@better-effect/core';\nexport type T = Result<X>;",
   },
   {
-    name: '[migrate-imports] a core type name is imported with a top-level import type (RunContext)',
-    code: 'export type T = RunContext<X>;',
+    name: '[migrate-imports] a core type name is imported with a top-level import type (RunOptions)',
+    code: 'export type T = RunOptions<X>;',
     errors: [
       report('autoAddImport', {
-        name: 'RunContext',
+        name: 'RunOptions',
         source: '@better-effect/core',
       }),
     ],
     output:
-      "import type { RunContext } from '@better-effect/core';\nexport type T = RunContext<X>;",
+      "import type { RunOptions } from '@better-effect/core';\nexport type T = RunOptions<X>;",
   },
   {
     name: '[migrate-imports] a core type name is imported with a top-level import type (Clock)',

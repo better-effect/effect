@@ -117,11 +117,11 @@ describe('docs sample check: the placeholder op name', () => {
       quoted: fenced('ts', ["op('name')(body);"]),
       typed: fenced('ts', ['op<Spec>("name")(body);']),
       template: fenced('ts', ['op(`name`)(body);']),
-      traced: fenced('ts', ["traced('name', load);"]),
+      withSpan: fenced('ts', ["withSpan('name', load);"]),
     };
 
     expect(pageFindings(pages)).toEqual(
-      expectedFindings({ quoted: 2, typed: 2, template: 2, traced: 2 }, 'placeholder-op-name'),
+      expectedFindings({ quoted: 2, typed: 2, template: 2, withSpan: 2 }, 'placeholder-op-name'),
     );
     expect(RULE_MESSAGES['placeholder-op-name']).toContain('descriptive name');
   });
@@ -173,7 +173,7 @@ describe('docs sample check: what is read', () => {
   });
 
   it('[DS-08] an unclosed block with incomplete code is still reported (exceptional)', () => {
-    expect(findingsOf({ [PAGE]: ['```ts', "const b = traced('name', op("] })).toEqual([
+    expect(findingsOf({ [PAGE]: ['```ts', "const b = withSpan('name', op("] })).toEqual([
       finding(PAGE, 2, 'placeholder-op-name'),
     ]);
   });

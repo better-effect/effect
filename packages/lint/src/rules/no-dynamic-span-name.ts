@@ -77,7 +77,7 @@ export const noDynamicSpanNameRule: YagniRule = Object.freeze(
           const call = asRecord(node);
           const callee = call['callee'];
           let judged: NodeRecord | undefined;
-          if (isExport(callee, names, namespaces, ['otel', 'core'], 'traced')) {
+          if (isExport(callee, names, namespaces, ['otel', 'core'], 'withSpan')) {
             judged = call;
           } else if (isRecord(callee) && callee['type'] === 'CallExpression') {
             if (isExport(callee['callee'], names, namespaces, ['core'], 'op')) judged = callee;

@@ -123,7 +123,7 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 `OtelMetrics`: a producer for a registry that exists only so a producer can read it. `meter.createCounter` has no such ambitions.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `traced` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `withSpan` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
 - [`@opentelemetry/sdk-metrics`](https://www.npmjs.com/package/@opentelemetry/sdk-metrics) (Apache-2.0): `MeterProvider`, `PeriodicExportingMetricReader`. Fits because: readers go straight into `metricReaders`.
 - [`@opentelemetry/exporter-metrics-otlp-http`](https://www.npmjs.com/package/@opentelemetry/exporter-metrics-otlp-http) (Apache-2.0): OTLP/HTTP metrics exporter, with the temporality switch. Fits because: one option instead of a layer.
 
@@ -139,7 +139,7 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 Upstream purpose: Makes upstream's private span interface produce real OpenTelemetry spans, and back again: service tags for the OTel tracer, provider, trace flags and trace state; layers that install the bridge on the global or a given provider; a way to build an external parent span from a trace and span id; a way to fetch the current OTel span; and a span class that wraps an OTel span.
 
-Module disposition: standard → `trace.getTracer(name)`, `trace.getActiveSpan()`, `trace.setSpanContext(…)` from `@opentelemetry/api`; op code uses `traced(name, op)` from `@better-effect/opentelemetry`, which starts OTel spans itself
+Module disposition: standard → `trace.getTracer(name)`, `trace.getActiveSpan()`, `trace.setSpanContext(…)` from `@opentelemetry/api`; op code uses `withSpan(name, op)` from `@better-effect/opentelemetry`, which starts OTel spans itself
 
 Package fate: see package summary (`opentelemetry/index`): not needed
 
@@ -151,16 +151,16 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 | `OtelTracerProvider` | class | `standard` | `const provider = trace.getTracerProvider()`; your own: `new NodeSDK({ resource, spanProcessors })` | Same idea. Built by `NodeSDK` unless you need a second provider |
 | `OtelTraceFlags` | class | `standard` | `span.spanContext().traceFlags`, compared with `TraceFlags.SAMPLED` (from `@opentelemetry/api`) | Upstream stores the flags as a span annotation; OpenTelemetry keeps them on the span context |
 | `OtelTraceState` | class | `standard` | `createTraceState('vendor=abc')` from `@opentelemetry/api`; read back with `span.spanContext().traceState?.serialize()` | Same: a field of the span context, not a service |
-| `make` | const | `not-needed` | Nothing to build: `traced('charge', chargeOp)` from `@better-effect/opentelemetry` starts an OTel span, runs the op with it active and ends it with the right status | The bridge from upstream's span type to OTel. `traced` calls the tracer itself, so there is nothing to bridge. Instrumentation scope name reported by `traced`: Q-C24-03 |
+| `make` | const | `not-needed` | Nothing to build: `withSpan('charge', chargeOp)` from `@better-effect/opentelemetry` starts an OTel span, runs the op with it active and ends it with the right status | The bridge from upstream's span type to OTel. `withSpan` calls the tracer itself, so there is nothing to bridge. Instrumentation scope name reported by `withSpan`: Q-C24-03 |
 | `makeExternalSpan` | const | `standard` | `const parent = trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: TraceFlags.SAMPLED, isRemote: true })`; from incoming headers: `propagation.extract(context.active(), headers)` | Builds a parent from raw ids. OTel's remote span context is exactly this record. How an op gets that parent is Q-C40-01 (see `withSpanContext`) |
 | `layerGlobalProvider` | const | `standard` | `trace.getTracerProvider()` | Looks up the global provider; that is the whole layer |
 | `layerTracer` | const | `standard` | `provider.getTracer('billing', version)` | Asks a provider for a named tracer |
 | `layerGlobalTracer` | const | `standard` | `trace.getTracer('billing')` | The two lines above composed |
-| `layerGlobal` | const | `not-needed` | Nothing to install: `import { traced } from '@better-effect/opentelemetry'`; `traced` uses the global API unless told otherwise | Installs the bridge on the global tracer. No bridge, nothing to install |
+| `layerGlobal` | const | `not-needed` | Nothing to install: `import { withSpan } from '@better-effect/opentelemetry'`; `withSpan` uses the global API unless told otherwise | Installs the bridge on the global tracer. No bridge, nothing to install |
 | `layerWithoutOtelTracer` | const | `not-needed` | Nothing: no bridge to install, no separate tracer service to leave out | The bridge without the tracer service, for callers who supply their own |
-| `layer` | const | `not-needed` | Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `traced` | Bridge plus a tracer from a given provider. Provider setup is the SDK's job |
+| `layer` | const | `not-needed` | Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `withSpan` | Bridge plus a tracer from a given provider. Provider setup is the SDK's job |
 | `currentOtelSpan` | const | `standard` | `trace.getActiveSpan()?.setAttribute('order.id', id)` | Upstream fails with a no-such-element error when there is no span. The API returns `undefined`, so a missing span is an optional chain, not a failure type |
-| `withSpanContext` | const | `open` | Today: `await context.with(trace.setSpanContext(context.active(), spanContext), async () => unwrap(await run(op, deps)))`; from headers: `context.with(propagation.extract(context.active(), headers), () => run(op, deps))` | Q-C40-01: does `traced` take an explicit remote parent (for example `traced('handle', op, { parent: spanContext })`, tied to Q-C12-02 span options), or is `context.with` the only supported spelling? The `context.with` form needs a context manager that survives `await` (AsyncLocalStorage on Node; see Q-C40-02 for browsers) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
+| `withSpanContext` | const | `open` | Today: `await context.with(trace.setSpanContext(context.active(), spanContext), async () => unwrap(await run(op, deps)))`; from headers: `context.with(propagation.extract(context.active(), headers), () => run(op, deps))` | Q-C40-01: does `withSpan` take an explicit remote parent (for example `withSpan('handle', op, { parent: spanContext })`, tied to Q-C12-02 span options), or is `context.with` the only supported spelling? The `context.with` form needs a context manager that survives `await` (AsyncLocalStorage on Node; see Q-C40-02 for browsers) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
 | `OtelSpan` | class | `not-needed` | Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('name', (span) => …)` | A class that wraps an OTel span so it satisfies upstream's span interface and records its status. No second span interface exists here |
 | `populateContext` | const | `standard` | `const ctx = trace.setSpan(context.active(), span)`; for a remote parent `trace.setSpanContext(context.active(), spanContext)` | Builds the OTel context that makes a span the parent. Both calls are in the API |
 
@@ -181,10 +181,10 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 **The concept disappears; write this instead (`not-needed`)** (5)
 
-- `OtelTracer.make` → Nothing to build: `traced('charge', chargeOp)` from `@better-effect/opentelemetry` starts an OTel span, runs the op with it active and ends it with the right status
-- `OtelTracer.layerGlobal` → Nothing to install: `import { traced } from '@better-effect/opentelemetry'`; `traced` uses the global API unless told otherwise
+- `OtelTracer.make` → Nothing to build: `withSpan('charge', chargeOp)` from `@better-effect/opentelemetry` starts an OTel span, runs the op with it active and ends it with the right status
+- `OtelTracer.layerGlobal` → Nothing to install: `import { withSpan } from '@better-effect/opentelemetry'`; `withSpan` uses the global API unless told otherwise
 - `OtelTracer.layerWithoutOtelTracer` → Nothing: no bridge to install, no separate tracer service to leave out
-- `OtelTracer.layer` → Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `traced`
+- `OtelTracer.layer` → Nothing: register a provider once with `new NodeSDK({ spanProcessors }).start()` and call `withSpan`
 - `OtelTracer.OtelSpan` → Nothing: a span in better-effect already is an OTel span; read it with `trace.getActiveSpan()` or hold the one you started with `tracer.startActiveSpan('name', (span) => …)`
 
 **Open; today's spelling shown, decision recorded (`open`)** (1)
@@ -195,14 +195,14 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 `OtelTracer`: four service tags, five layers and a wrapper class, to carry an object `trace.getTracer()` returns in one call.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `traced` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `withSpan` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
 - [`@opentelemetry/sdk-trace`](https://www.npmjs.com/package/@opentelemetry/sdk-trace) (Apache-2.0): Node tracer provider (`NodeTracerProvider`). Fits because: use it when you want a provider without the whole `NodeSDK`.
 - [`@opentelemetry/context-async-hooks`](https://www.npmjs.com/package/@opentelemetry/context-async-hooks) (Apache-2.0): AsyncLocalStorage-based context manager. Fits because: what keeps the active span across `await` on Node; `NodeSDK` registers it for you.
 
 ## Notes and gaps
 
-- Q-C40-01 (new): explicit remote parent for `traced`; related to Q-C12-02 (traced span options) and Q-C24-03 (scope name).
-- No span annotations, no `Exit` mapping: `traced` sets span status ERROR for a typed failure and records the exception for a defect; an aborted op ends the span without error status (to confirm with `traced`'s design; not a new question).
+- Q-C40-01 (new): explicit remote parent for `withSpan`; related to Q-C12-02 (traced span options) and Q-C24-03 (scope name).
+- No span annotations, no `Exit` mapping: `withSpan` sets span status ERROR for a typed failure and records the exception for a defect; an aborted op ends the span without error status (to confirm with `withSpan`'s design; not a new question).
 - `setStatus` / `recordException` on the upstream span wrapper map to the same-named methods on a real OTel span.
 
 ---
@@ -285,7 +285,7 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 ## Notes and gaps
 
-- Q-C40-02 (new): without AsyncLocalStorage (browsers, and Workers unless `nodejs_compat` ALS is on), the active-context approach loses the parent of a nested `traced` span after the first `await`. Options: (a) rely on `@opentelemetry/context-zone` in browsers and document it; (b) have `traced` pass the current span through the op's `ctx` so nesting works with no context manager; (c) both. Which does `@better-effect/opentelemetry` support? Related: Q-C24-02 (recommended OTel setup on fetch-only runtimes).
+- Q-C40-02 (new): without AsyncLocalStorage (browsers, and Workers unless `nodejs_compat` ALS is on), the active-context approach loses the parent of a nested `withSpan` span after the first `await`. Options: (a) rely on `@opentelemetry/context-zone` in browsers and document it; (b) have `withSpan` pass the current span through the op's `ctx` so nesting works with no context manager; (c) both. Which does `@better-effect/opentelemetry` support? Related: Q-C24-02 (recommended OTel setup on fetch-only runtimes).
 - Browser OTLP needs CORS on the collector, or the relay recipe from C24.
 
 ---
@@ -295,9 +295,9 @@ Package fate: see package summary (`opentelemetry/index`): not needed
 
 Upstream purpose: Barrel of `@effect/opentelemetry`: a bridge that makes upstream's own tracer, logger and metric registry emit OpenTelemetry data, plus helpers to build the SDK resource, tracer provider, log provider and metric readers. The Node and web SDK setup modules are left out of the barrel because their trace SDK peers are optional.
 
-Module disposition: standard → `@opentelemetry/api` called directly from op code and `traced(name, op)` from `@better-effect/opentelemetry`; the stock OpenTelemetry SDK configured once at the composition root (CC-07, ST-16, ST-17; C24)
+Module disposition: standard → `@opentelemetry/api` called directly from op code and `withSpan(name, op)` from `@better-effect/opentelemetry`; the stock OpenTelemetry SDK configured once at the composition root (CC-07, ST-16, ST-17; C24)
 
-Package fate: not needed. There is no `@better-effect/opentelemetry` and no bridge package: `@better-effect/opentelemetry` stays what G2 says it is (`traced`, automatic span names, version attribute). Upstream needs a bridge because its spans, logs and metrics live in private formats; better-effect emits through `@opentelemetry/api` in the first place, so the stock SDK exports everything with no translation layer. SDK setup is `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors })` (C24), shown row by row in this batch.
+Package fate: not needed. There is no `@better-effect/opentelemetry` and no bridge package: `@better-effect/opentelemetry` stays what G2 says it is (`withSpan`, automatic span names, version attribute). Upstream needs a bridge because its spans, logs and metrics live in private formats; better-effect emits through `@opentelemetry/api` in the first place, so the stock SDK exports everything with no translation layer. SDK setup is `new NodeSDK({ resource, spanProcessors, metricReaders, logRecordProcessors })` (C24), shown row by row in this batch.
 
 ## Exports (4)
 
@@ -305,7 +305,7 @@ Package fate: not needed. There is no `@better-effect/opentelemetry` and no brid
 |---|---|---|---|---|
 | `OtelLogger` | namespace-re-export | `standard` | `logs.getLogger('billing').emit({ severityNumber: SeverityNumber.WARN, body: 'slow query' })` (`logs`, `SeverityNumber` from `@opentelemetry/api-logs`) | See `OtelLogger` (this batch). Whether better-effect has an ambient logger at all is Q-C09-06 |
 | `OtelMetrics` | namespace-re-export | `standard` | `metrics.getMeter('billing').createCounter('invoices.sent').add(1)` (`metrics` from `@opentelemetry/api`) | See `OtelMetrics` (this batch). Instruments are SDK-native, so no producer is needed (C10 `Metric`) |
-| `OtelTracer` | namespace-re-export | `standard` | `trace.getTracer('billing')` for hand-written spans; in op code `traced('charge', op)` from `@better-effect/opentelemetry` | See `OtelTracer` (this batch) |
+| `OtelTracer` | namespace-re-export | `standard` | `trace.getTracer('billing')` for hand-written spans; in op code `withSpan('charge', op)` from `@better-effect/opentelemetry` | See `OtelTracer` (this batch) |
 | `Resource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.0' })` (`@opentelemetry/resources`, `@opentelemetry/semantic-conventions`) | See `Resource` (this batch) |
 
 ## You already have this
@@ -316,7 +316,7 @@ The whole package is a recipe between two telemetry vocabularies. With one vocab
 
 - `opentelemetry.OtelLogger` → `logs.getLogger('billing').emit({ severityNumber: SeverityNumber.WARN, body: 'slow query' })` (`logs`, `SeverityNumber` from `@opentelemetry/api-logs`)
 - `opentelemetry.OtelMetrics` → `metrics.getMeter('billing').createCounter('invoices.sent').add(1)` (`metrics` from `@opentelemetry/api`)
-- `opentelemetry.OtelTracer` → `trace.getTracer('billing')` for hand-written spans; in op code `traced('charge', op)` from `@better-effect/opentelemetry`
+- `opentelemetry.OtelTracer` → `trace.getTracer('billing')` for hand-written spans; in op code `withSpan('charge', op)` from `@better-effect/opentelemetry`
 - `opentelemetry.Resource` → `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.0' })` (`@opentelemetry/resources`, `@opentelemetry/semantic-conventions`)
 
 ## Use these instead
@@ -327,7 +327,7 @@ The whole package is a recipe between two telemetry vocabularies. With one vocab
 
 `@effect/opentelemetry`: a wrapper so your tracing can wear the same costume as everything else. `@opentelemetry/api` was already right there.
 
-- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `traced` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
+- [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): the OpenTelemetry API: tracer, meter, context, propagation. Fits because: op code and `withSpan` call it directly; vendor-neutral, no wrapper (CC-07, ST-16).
 - [`@opentelemetry/sdk-node`](https://www.npmjs.com/package/@opentelemetry/sdk-node) (Apache-2.0): one-call SDK setup for Node (`new NodeSDK({ … }).start()`). Fits because: composition-root code only; `resource`, `spanProcessors`, `metricReaders`, `logRecordProcessors` (C24).
 - [`@opentelemetry/resources`](https://www.npmjs.com/package/@opentelemetry/resources) (Apache-2.0): `resourceFromAttributes`, `envDetector`, `emptyResource`. Fits because: builds the resource without a service tag.
 
@@ -722,7 +722,7 @@ Nothing to install: `node:util` `parseArgs`, `node:fs/promises` `glob`. Optional
 
 ## Notes and gaps
 
-- Concurrency: `Promise.all` over the files is the unbounded `forEach` upstream uses; use `mapOp` from `@better-effect/stream` with a limit when the file count is large.
+- Concurrency: `Promise.all` over the files is the unbounded `forEach` upstream uses; use `map` from `@better-effect/stream` with a limit when the file count is large.
 
 ---
 <!-- file: api/packages/vitest/index.md -->
@@ -745,7 +745,7 @@ Package fate: merged into `@better-effect/test` and Vitest. There is no `@better
 | `addEqualityTesters` | const | `not-needed` | Nothing to register: plain data compares with `expect(a).toEqual(b)`; failures with `expect(r).toEqual({ kind: 'failure', error: new NotFound({ id }) })` | Registers equality for upstream's structural-equality data types. better-effect data is plain objects, arrays, `Map`s and `Date`s, which Vitest already compares |
 | `beforeAll` | const | `tooling` | `beforeAll(async () => { server = await start() })`; teardown by returning a function: `beforeAll(async () => { const s = await start(); return async () => { await s.stop() } })` | Upstream's version lets the hook body be an effect with a scope. The stock hook takes an async function and an optional cleanup return |
 | `beforeEach` | const | `tooling` | `beforeEach(async () => { clock = fakeClock() })` | Same wrapping for the per-test hook |
-| `effect` | const | `package` | `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fakeClock` from `@better-effect/test`; surface to confirm: Q-P03-05) (shorthand: `expectOk(await p)`, ⚑ D-53) | Runs an effect inside a scope with the test clock and a recording console installed. The scope is `await using` in the test body, the clock is `fakeClock()`, the console is a logger port in deps (Q-C09-06). `it.effect.each` is `it.for(cases)`; `skip`, `only`, `skipIf`, `runIf`, `fails` are Vitest's own. Timeout vs fakeClock: Q-P03-04 |
+| `effect` | const | `package` | `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fakeClock` from `@better-effect/test`; surface to confirm: Q-P03-05) (shorthand: `assertOk(await p)`, ⚑ D-53) | Runs an effect inside a scope with the test clock and a recording console installed. The scope is `await using` in the test body, the clock is `fakeClock()`, the console is a logger port in deps (Q-C09-06). `it.effect.each` is `it.for(cases)`; `skip`, `only`, `skipIf`, `runIf`, `fails` are Vitest's own. Timeout vs fakeClock: Q-P03-04 |
 | `live` | const | `platform` | `it('hits the real clock', async () => { await run(op, deps) })` | The variant that keeps the real clock. That is what a plain `it` does: no fake clock unless you pass one |
 | `layer` | const | `package` | `let deps: Deps; beforeAll(async () => { deps = await buildDeps() }); afterAll(async () => { await deps.db[Symbol.asyncDispose]() })`; per test: `await using deps = await buildDeps()`; fakes: `fakeDeps<Deps>({ db })` | Builds a layer once for a describe block (or per test with `buildPerTest`), shares it across the tests inside and disposes it afterwards. The sharing is `beforeAll` / `afterAll`, or a lazy handle (N-C09-05 `lazy`). Q-C40-05: should `@better-effect/test` offer one helper for build-once, dispose-after, per-suite or per-test, instead of spelling it by hand? ⚑ D-53 / Q-C40-05 (recommended, not decided): suite-shared deps are written by hand and `@better-effect/test` ships no suite helper (S-test-20); this row is then `tooling` (vitest hooks plus `wire`). |
 | `flakyTest` | const | `tooling` | `it('eventually passes', { retry: 10, timeout: 30_000 }, async () => { … })` | Retries a test body up to ten times while under a time budget. Vitest's `retry` test option does this; for retrying one step inside a test use `retry(op, { times: 10 })` from `@better-effect/schedule` |
@@ -758,7 +758,7 @@ Package fate: merged into `@better-effect/test` and Vitest. There is no `@better
 
 **Provided by another `@better-effect/*` package (`package`)** (2)
 
-- `vitest.effect` → `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fakeClock` from `@better-effect/test`; surface to confirm: Q-P03-05) (shorthand: `expectOk(await p)`, ⚑ D-53)
+- `vitest.effect` → `it('retries', async () => { const clock = fakeClock(); const p = run(charge, deps, { clock }); await clock.advance(2_000); expect(await p).toEqual({ kind: 'ok', value: receipt }) })` (`fakeClock` from `@better-effect/test`; surface to confirm: Q-P03-05) (shorthand: `assertOk(await p)`, ⚑ D-53)
 - `vitest.layer` → `let deps: Deps; beforeAll(async () => { deps = await buildDeps() }); afterAll(async () => { await deps.db[Symbol.asyncDispose]() })`; per test: `await using deps = await buildDeps()`; fakes: `fakeDeps<Deps>({ db })`
 
 **The runtime already does this (`platform`)** (2)
@@ -830,8 +830,8 @@ Package fate: see package summary (`vitest/index`): merged into `@better-effect/
 | `assertDefined` | function | `platform` | `assert.ok(value !== undefined)` (narrows) or `expect(value).toBeDefined()` | Narrowing assertion that a value exists |
 | `assertUndefined` | function | `platform` | `assert.strictEqual(value, undefined)` or `expect(value).toBeUndefined()` | Asserts absence |
 | `assertSome` | function | `not-needed` | `assert.deepStrictEqual(found, expected)` or `expect(found).toEqual(expected)` | No `Option`, so no `Some` to unwrap: the value is the value |
-| `assertSuccess` | function | `package` | `expectOk(await run(op, deps))` from `@better-effect/test` (returns the value); or `assert.deepStrictEqual(await run(op, deps), { kind: 'ok', value: expected })` | Asserts a success `Result`. Optional narrowing sugar (`assertOk(result)` returning the value) is Q-C40-03 |
-| `assertFailure` | function | `package` | `expectFailure(await run(op, deps), 'NotFound')` from `@better-effect/test`; or `assert.deepStrictEqual(await run(op, deps), { kind: 'failure', error: new NotFound({ id }) })`; shape only: `expect(r).toMatchObject({ kind: 'failure', error: { name: 'NotFound' } })` | Asserts a typed failure. NamedError failures are plain classes, so deep equality compares tag and fields |
+| `assertSuccess` | function | `package` | `assertOk(await run(op, deps))` from `@better-effect/test` (returns the value); or `assert.deepStrictEqual(await run(op, deps), { kind: 'ok', value: expected })` | Asserts a success `Result`. Optional narrowing sugar (`assertOk(result)` returning the value) is Q-C40-03 |
+| `assertFailure` | function | `package` | `assertFailure(await run(op, deps), 'NotFound')` from `@better-effect/test`; or `assert.deepStrictEqual(await run(op, deps), { kind: 'failure', error: new NotFound({ id }) })`; shape only: `expect(r).toMatchObject({ kind: 'failure', error: { name: 'NotFound' } })` | Asserts a typed failure. NamedError failures are plain classes, so deep equality compares tag and fields |
 | `assertExitFailure` | function | `not-needed` | `const o = await run(settle(op), deps); expect(o).toMatchObject({ kind: 'failure', error: expected })`; defect: `kind: 'defect'`; cancelled: `kind: 'aborted'` | No `Exit` and no `Cause` tree; `settle` gives the four-way outcome (`ok`, `failure`, `defect`, `aborted`). The call shape of `settle` outside an op body is Q-C40-03 |
 | `assertExitSuccess` | function | `not-needed` | `expect(await run(op, deps)).toEqual({ kind: 'ok', value: expected })` | No `Exit`: a success is `{ kind: 'ok', value }` |
 
@@ -864,8 +864,8 @@ Package fate: see package summary (`vitest/index`): merged into `@better-effect/
 
 **Provided by another `@better-effect/*` package** (`package`, 2)
 
-- `utils.assertSuccess` → `expectOk(await run(op, deps))` from `@better-effect/test` (returns the value); or `assert.deepStrictEqual(await run(op, deps), { kind: 'ok', value: expected })`
-- `utils.assertFailure` → `expectFailure(await run(op, deps), 'NotFound')` from `@better-effect/test`; or `assert.deepStrictEqual(await run(op, deps), { kind: 'failure', error: new NotFound({ id }) })`; shape only: `expect(r).toMatchObject({ kind: 'failure', error: { name: 'NotFound' } })`
+- `utils.assertSuccess` → `assertOk(await run(op, deps))` from `@better-effect/test` (returns the value); or `assert.deepStrictEqual(await run(op, deps), { kind: 'ok', value: expected })`
+- `utils.assertFailure` → `assertFailure(await run(op, deps), 'NotFound')` from `@better-effect/test`; or `assert.deepStrictEqual(await run(op, deps), { kind: 'failure', error: new NotFound({ id }) })`; shape only: `expect(r).toMatchObject({ kind: 'failure', error: { name: 'NotFound' } })`
 
 ## Use these instead
 

@@ -35,21 +35,21 @@ import type { Clock, Op, Resource, Task, NamedError } from "./core.js";
 /**
  * Every default of this package, by name. Values marked "proposed" are not decided.
  * - `backgroundCapacity`: running background tasks at most (⚑ D-05; 1 000 proposed).
- * - `backgroundDeadlineMs`: how long disposal waits for background tasks before aborting them (⚑ D-05; 30 000 proposed).
- * - `leaseDrainDeadlineMs`: how long handle disposal waits for outstanding leases (⚑ D-40 / Q-B-coreconc02-09; 30 000 proposed).
+ * - `backgroundDeadline`: how long disposal waits for background tasks before aborting them (⚑ D-05; 30 000 proposed).
+ * - `leaseDrainDeadline`: how long handle disposal waits for outstanding leases (⚑ D-40 / Q-B-coreconc02-09; 30 000 proposed).
  * - `keyedCapacity`: entries of a `keyed` handle (⚑ Q-API-wire-04; 1 000 proposed).
- * - `keyedIdleTtlMs`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
- * - `lazyIdleTtlMs`: `Infinity`, a `lazy` value lives as long as the handle (B-05).
+ * - `keyedIdleTtl`: 0, an entry is disposed when its last lease ends (⚑ D-40 / Q-B-coreconc03-05).
+ * - `lazyIdleTtl`: `Infinity`, a `lazy` value lives as long as the handle (B-05).
  * - `eager`: `false`, a wiring builds on first use (DL-32; `true` for servers, DL-61).
  * - `onBuildFailure`: `'retry'`, a failed build is not kept (DL-61).
  */
 export declare const WIRE_DEFAULTS: {
   readonly backgroundCapacity: 1000;
-  readonly backgroundDeadlineMs: 30000;
-  readonly leaseDrainDeadlineMs: 30000;
+  readonly backgroundDeadline: 30000;
+  readonly leaseDrainDeadline: 30000;
   readonly keyedCapacity: 1000;
-  readonly keyedIdleTtlMs: 0;
-  readonly lazyIdleTtlMs: number;
+  readonly keyedIdleTtl: 0;
+  readonly lazyIdleTtl: number;
   readonly eager: false;
   readonly onBuildFailure: 'retry';
 };
@@ -145,7 +145,7 @@ export interface WireOptions {
    */
   readonly onBuildFailure?: 'retry' | 'keep';
   /**
-   * One span per factory build: the build runs as `traced('wire.build <key>', …)` from
+   * One span per factory build: the build runs as `withSpan('wire.build <key>', …)` from
    * `@better-effect/opentelemetry` (optional peer, loaded only when this is true) (⚑ D-40 / Q-C09-05: opt-in;
    * ⚑ D-42). Default `false`.
    */
@@ -160,7 +160,7 @@ export interface WireOptions {
 export interface BackgroundOptions {
   /** Running tasks at most. Default `WIRE_DEFAULTS.backgroundCapacity`. */
   readonly capacity?: number;
-  /** Ms that disposal waits before aborting the tasks still running. Default `WIRE_DEFAULTS.backgroundDeadlineMs`. */
+  /** Ms that disposal waits before aborting the tasks still running. Default `WIRE_DEFAULTS.backgroundDeadline`. */
   readonly deadline?: number;
 }
 
@@ -273,7 +273,7 @@ export interface HandleOptions {
   readonly clock?: Clock;
   /** Reporter for errors of background disposal (⚑ D-40 / Q-B-coreconc03-06). */
   readonly onError?: ErrorReporter;
-  /** Ms that disposing the handle waits for outstanding leases. Default `WIRE_DEFAULTS.leaseDrainDeadlineMs`. */
+  /** Ms that disposing the handle waits for outstanding leases. Default `WIRE_DEFAULTS.leaseDrainDeadline`. */
   readonly leaseDrainDeadline?: number;
 }
 
@@ -285,7 +285,7 @@ export interface HandleOptions {
 export interface LazyOptions extends HandleOptions {
   /**
    * Ms a value with no lease is kept before it is disposed. Default `Infinity`
-   * (`WIRE_DEFAULTS.lazyIdleTtlMs`): kept until the handle is disposed (RT-04) (N-C10-04).
+   * (`WIRE_DEFAULTS.lazyIdleTtl`): kept until the handle is disposed (RT-04) (N-C10-04).
    */
   readonly idleTtl?: number;
 }
