@@ -76,8 +76,6 @@ export const DEFAULT_WHERE: readonly Scope[] = [
   { kind: 'param' },
 ];
 
-export const EXCLUDED_DOCS: readonly string[] = ['docs/naming-audit/**'];
-
 export const DECISION_ID = /^(DL-\d+|Q\d+[a-z]?)$/u;
 
 export const SCOPE_KINDS: readonly ScopeKind[] = [

@@ -247,27 +247,17 @@ describe('render-rules-page text', () => {
     ]);
   });
 
-  it('[RP-14] [regression] the warn-at-root table is absent when no built row warns at the root for the whole repo', () => {
+  it('[RP-14] [regression] the warn-at-root table is absent when no built row warns at the root', () => {
     const text = textOf(
       renderRulesPage([
         row('changed-only', { internal: [{ gate: 'changed', level: 'error' }] }),
-        row('filed-off', {
-          internal: [
-            {
-              gate: 'root',
-              level: 'warn',
-              files: ['packages/kernel/**'],
-              reason: 'turns on in #3126',
-            },
-          ],
-        }),
         row('plain-rule'),
       ]),
     );
     expect(sectionOf(text, OFF_AT_ROOT)).toEqual([]);
   });
 
-  it('[RP-15] [regression] a row that warns at the root for a file list keeps its own section and stays out of the table', () => {
+  it('[RP-15] [regression] a row that warns at the root for a file list is in the table with its scopes', () => {
     const text = textOf(
       renderRulesPage([
         row('filed-off', {
@@ -288,7 +278,9 @@ describe('render-rules-page text', () => {
       ]),
     );
     expect(sectionOf(text, 'filed-off').length).toBeGreaterThan(0);
-    expect(tableLinesOf(text).some((line) => line.includes('filed-off'))).toBe(false);
+    expect(tableLinesOf(text)).toContain(
+      '| `filed-off` | turns on in #3126; in `packages/kernel/**` |',
+    );
   });
 
   it('[RP-16] a pipe in a reason is escaped so the table keeps its columns', () => {

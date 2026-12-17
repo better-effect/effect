@@ -121,13 +121,22 @@ function byID(left: RulesPageRow, right: RulesPageRow): number {
   return left.id < right.id ? -1 : 1;
 }
 
-function warnAtRootOf(row: RulesPageRow): OffAtRoot | undefined {
-  const setting = (row.internal ?? []).find(
-    (candidate) =>
-      candidate.gate === 'root' && candidate.level === 'warn' && candidate.files === undefined,
-  );
-  if (setting?.reason === undefined || setting.reason === '') return undefined;
-  return { id: row.id, reason: setting.reason };
+function reasonOf(setting: RulesPageInternal): string {
+  const files = setting.files ?? [];
+  const where = files.length === 0 ? '' : `; in ${files.map((file) => `\`${file}\``).join(', ')}`;
+  return `${setting.reason ?? ''}${where}`;
+}
+
+function warnAtRootOf(row: RulesPageRow): readonly OffAtRoot[] {
+  return (row.internal ?? [])
+    .filter(
+      (candidate) =>
+        candidate.gate === 'root' &&
+        candidate.level === 'warn' &&
+        candidate.reason !== undefined &&
+        candidate.reason !== '',
+    )
+    .map((setting) => ({ id: row.id, reason: reasonOf(setting) }));
 }
 
 function warnAtRootTable(entries: readonly OffAtRoot[]): string {
@@ -184,12 +193,7 @@ export function renderRulesPage(rows: readonly RulesPageRow[]): RulesPage {
   const built = rows.filter((row) => row.status === BUILT).toSorted(byID);
   const incomplete = built.filter(isIncomplete).map((row) => row.id);
   if (incomplete.length > 0) return { kind: 'incomplete', ids: incomplete };
-  const offAtRoot = built
-    .filter((row) => row.kind !== BORROWED)
-    .flatMap((row) => {
-      const entry = warnAtRootOf(row);
-      return entry === undefined ? [] : [entry];
-    });
+  const offAtRoot = built.flatMap(warnAtRootOf);
   const offBlocks = offAtRoot.length === 0 ? [] : [warnAtRootTable(offAtRoot)];
   const blocks = [introOf(built.length), ...offBlocks, ...built.map(sectionOf)];
   return { kind: 'page', text: `${blocks.join('\n\n')}\n` };

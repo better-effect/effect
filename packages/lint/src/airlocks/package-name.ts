@@ -17,7 +17,7 @@ function hasManifest(folder: string): boolean {
   return read.kind === 'ok' && read.value !== undefined;
 }
 
-export function packageNameOf(file: string): string | undefined {
+export function packageNameOp(file: string): string | undefined {
   let folder = posix.dirname(file.replaceAll('\\', '/'));
   while (!hasManifest(folder)) {
     const parent = posix.dirname(folder);

@@ -47,14 +47,14 @@ No wildcard module syntax anywhere: no `import * as`, `export * from`, `export t
 
 ## No comments in code, tests or tools
 
-No comments in code, tests or tools, except a `// workaround: <link>` to the issue or upstream bug, and tool directives (lint disables, `@ts-expect-error`) with a reason. A code exception to a lint rule is an inline disable at that place with a reason, never a config-level list of files. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example`. Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
+No comments in code, tests or tools, except a `// workaround: <link>` to the issue or upstream bug and `@ts-expect-error` with a reason. No lint disable comment: a finding is fixed, and a code exception to a lint rule is neither an inline disable nor a config-level list of files. Public exports may carry one `/** */` block: a summary sentence, `@deprecated` / `@internal` tags, and `@see` linking the API's doc page; no `@example`. Examples live only in doc pages and recipes, and every code sample there is type-checked and executed in CI.
 
 ## No exception or debt lists
 
 - The repository holds no exception list, debt list, allow list, expiry date or per-file allowance, in code, in config or in JSON. A rule or a check is on or off for the whole repository.
 - No rule and no check is off. A rule that the repository does not yet pass is a warning for the whole repository and an error on every file that a change touches (`ROOT_WARN` and `CHANGED_ON` in `tools/config/lint/rule-settings.ts`). The vocabulary check, the `lint:api` rules, the docs sample check and the API doc gate work the same way: a finding is a warning, and it fails when its file is touched. The rules page `docs/rules/lint-rules.md` lists the rules that only warn at the root.
 - A touched file passes every rule. Fix the findings in it in the same change.
-- Do not add a list that spares some files, names or pull requests from a rule or a check. Fix the finding, or use an inline disable with a reason.
+- Do not add a list that spares some files, names or pull requests from a rule or a check. Fix the finding. There is no disable comment and no list.
 
 ## No repository paths in packages
 

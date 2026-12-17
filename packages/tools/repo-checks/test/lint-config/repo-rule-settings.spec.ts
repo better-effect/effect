@@ -177,9 +177,9 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
     ]);
   });
 
-  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and the synchronous reads of a lint rule, and make it a warning at the root', () => {
+  it('[IOO-20] the no-io-outside-op settings scope the changed gate to the sources without the kernel and make it a warning at the root', () => {
     const settings = settingsOfID('no-io-outside-op');
-    expect(settings).toHaveLength(7);
+    expect(settings).toHaveLength(5);
     expect(settings).toContainEqual({ gate: 'changed', level: 'off' });
     expect(settings).toContainEqual({
       gate: 'changed',
@@ -187,15 +187,11 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
       files: ['src', 'tool-package-src'],
     });
     expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['kernel'] });
-    expect(settings).toContainEqual({ gate: 'changed', level: 'off', files: ['sync-rule-reads'] });
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'warn', files: ['src', 'tool-package-src'] }),
     );
     expect(settings).toContainEqual(
       expect.objectContaining({ gate: 'root', level: 'off', files: ['kernel'] }),
-    );
-    expect(settings).toContainEqual(
-      expect.objectContaining({ gate: 'root', level: 'off', files: ['sync-rule-reads'] }),
     );
   });
 

@@ -27,6 +27,10 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 - <action>build:repository-gates</action> (a gate of this repository can need more than its exit code: `ai-sdlc/repository/knowledge/checks.md`).
 - <action>build:no-stubs-check</action> (GREEN and later)
 - <action>build:red-scope-check</action> (RED and RED review)
+- <action>build:lint-api-gate</action> (all stages. It is a step of CI, not a part of the repository gates. The `lint:api` rules on the public names: a finding in a file that the PR changes fails it, any other finding is a warning.)
+- <action>build:docs-samples-check</action> (all stages. It is a step of CI. A finding in a docs or README file that the PR changes fails it, any other finding is a warning.)
+- <action>build:api-doc-gate</action> (a part of the `api-report` target that <action>build:affected</action> runs. An undocumented export is a warning, and fails when its package has a changed file.)
+- <action>build:behaviour-coverage-check</action> (a part of the repository gates. A behaviour row with no test is a warning, and fails when the package of the row has a changed `src` or `test` file or a changed rows file.)
 - <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A finding in a file that the PR changes fails it. A finding in any other file is a warning.)
 
 <setup>

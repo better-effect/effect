@@ -28,7 +28,6 @@ export const SCOPE_NAMES = Object.freeze([
   'unwrap-modules',
   'top-level-folders',
   'root-files',
-  'sync-rule-reads',
 ] as const);
 
 export type ScopeName = (typeof SCOPE_NAMES)[number];
@@ -58,7 +57,6 @@ export const CONFIG_FILES: Scope = Object.freeze(['config-files'] as const);
 export const TOOL_SCRIPTS: Scope = Object.freeze(['tool-scripts'] as const);
 export const STRICT_BOOLEAN_SCOPE: Scope = Object.freeze(['strict-boolean-scope'] as const);
 export const PACKAGE_SRC: Scope = Object.freeze(['package-src'] as const);
-export const SYNC_RULE_READS: Scope = Object.freeze(['sync-rule-reads'] as const);
 
 export const SCOPE_ORDER: readonly Scope[] = Object.freeze([
   TS,

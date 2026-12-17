@@ -5,7 +5,6 @@ import {
   KERNEL,
   PACKAGE_SRC,
   SRC,
-  SYNC_RULE_READS,
   THROW_FIXTURES,
   TS,
   ref,
@@ -141,10 +140,8 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { gate: 'changed', level: 'off', files: SYNC_RULE_READS },
     { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
     rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
-    rootOff(SYNC_RULE_READS, 'these files read synchronously by design'),
   ],
   'no-repo-paths': [
     { gate: 'root', level: 'error', files: PACKAGE_SRC, options: REPO_PATHS_OPTIONS },

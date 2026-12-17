@@ -16,11 +16,13 @@ rslint --max-warnings 0 .
 
 ## Rules that warn at the repository root
 
-| Rule              | Reason                                             |
-| ----------------- | -------------------------------------------------- |
-| `kernel-boundary` | warn for the repository; enforced on touched files |
-| `no-comments`     | warn for the repository; enforced on touched files |
-| `suggest-extract` | warn for the repository; enforced on touched files |
+| Rule                | Reason                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `kernel-boundary`   | warn for the repository; enforced on touched files                               |
+| `naming-convention` | warn for the repository; enforced on touched files; in `ts`                      |
+| `no-comments`       | warn for the repository; enforced on touched files                               |
+| `no-io-outside-op`  | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
+| `suggest-extract`   | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
 

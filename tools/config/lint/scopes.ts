@@ -69,5 +69,4 @@ export const STATIC_SCOPES: Readonly<
     'packages/core/src/index',
   ],
   'unwrap-modules': ['packages/core/src/result', 'packages/core/src/index'],
-  'sync-rule-reads': ['packages/lint/src/rules/no-wire-deps.ts'],
 });

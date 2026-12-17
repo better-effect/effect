@@ -7,9 +7,8 @@ import { EXIT_SETUP } from './changed-lint-files.ts';
 import { BASE_FLAG, baseOf, touchedGate } from './touched-gate.ts';
 import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
-import { findBanned, formatFinding, matchesGlob } from './vocabulary-match.ts';
+import { findBanned, formatFinding } from './vocabulary-match.ts';
 import {
-  EXCLUDED_DOCS,
   G4_FILE,
   G4_HEADING,
   G4_ISSUE,
@@ -26,7 +25,6 @@ export {
   CODE_FENCES,
   DECISION_ID,
   DEFAULT_WHERE,
-  EXCLUDED_DOCS,
   G4_FILE,
   G4_HEADING,
   G4_ISSUE,
@@ -65,10 +63,7 @@ function trackedDocuments(root: string): readonly string[] {
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     );
   }
-  return listed.value
-    .split('\0')
-    .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
-    .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));
+  return listed.value.split('\0').filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file));
 }
 
 function documentOccurrences(root: string): readonly Occurrence[] {

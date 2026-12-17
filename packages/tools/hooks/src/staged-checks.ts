@@ -192,11 +192,11 @@ async function lintStep({ tools, settings }: Checkout, picked: Selection): Promi
   );
   if (targets.length === 0) return EXIT_CLEAN;
   let status = EXIT_CLEAN;
-  for (const [name, lint] of [
+  for (const [name, runLint] of [
     ['oxlint', tools.oxlint],
     ['eslint', tools.eslint],
   ] as const) {
-    const ended = await lint(targets);
+    const ended = await runLint(targets);
     if (ended.kind === 'missing') status = cannotStart(name, ended.detail);
     else if (ended.status !== EXIT_CLEAN) status = Math.max(status, EXIT_FINDINGS);
   }

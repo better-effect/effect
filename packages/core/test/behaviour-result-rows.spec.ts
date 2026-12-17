@@ -6,7 +6,16 @@ import { op } from '../../kernel/src/op.ts';
 import { run } from '../../kernel/src/run.ts';
 import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { abortListenerCount } from '../../kernel/test/support/listeners.ts';
-import { delayed, returning, settledPlain, spy } from '../../kernel/test/support/ops.ts';
+import { manualClock } from '../../kernel/test/support/manual-clock.ts';
+import {
+  flushAll,
+  returning,
+  settledPlain,
+  spy,
+  throwNow,
+  untilAborted,
+} from '../../kernel/test/support/ops.ts';
+import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
 import { failsWith, returns } from './support/transform.ts';
 
 const MANY = 10_000;
@@ -51,15 +60,37 @@ describe('core/result behaviour rows', () => {
 
   it('[B-Result-coreother04-08] all of nothing is an empty ok, all keeps the input order and one failure fails the whole', async () => {
     expect(await run(all([]))).toStrictEqual({ kind: 'ok', value: [] });
-    expect(
-      await run(all([delayed(5, 'a'), returning('b')], { concurrency: 'unbounded' }), {}, {}),
-    ).toMatchObject({
-      kind: 'ok',
-      value: ['a', 'b'],
+    const clock = manualClock();
+    const slow = op('slow')(async (ctx) => {
+      await ctx.sleep(5);
+      return 'a';
     });
-    expect(await run(all([returns(1), failsWith('boom')]))).toStrictEqual({
+    const ordered = run(all([slow, returning('b')], { concurrency: 'unbounded' }), {}, { clock });
+    await flushAll();
+    await clock.advance(5);
+    expect(await ordered).toStrictEqual({ kind: 'ok', value: ['a', 'b'] });
+    const log: string[] = [];
+    const sleeping = op('sleeping')(async (ctx) => {
+      const thrown = await rejectionOf(untilAborted(ctx.signal));
+      log.push('sibling aborted');
+      return throwNow(thrown);
+    });
+    const late = op<{ errors: string }>('late')(async (ctx) => {
+      await ctx.sleep(5);
+      return ctx.fail('late');
+    });
+    expect(
+      await run(
+        all([sleeping, failsWith('boom'), late], { concurrency: 'unbounded' }),
+        {},
+        { clock },
+      ),
+    ).toStrictEqual({ kind: 'failure', error: 'boom' });
+    expect(log).toStrictEqual(['sibling aborted']);
+    expect(await run(all([failsWith('first'), failsWith('second')]))).toStrictEqual({
       kind: 'failure',
-      error: 'boom',
+      error: 'first',
+      errors: ['second'],
     });
   });
 

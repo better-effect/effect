@@ -199,12 +199,6 @@
       }
     },
     {
-      "files": ["packages/lint/src/rules/no-wire-deps.ts"],
-      "rules": {
-        "@better-effect/no-io-outside-op": "off"
-      }
-    },
-    {
       "files": [
         "packages/ai-sdlc/tools/pick/src/**/*.ts",
         "packages/ai-sdlc/tools/process-docs/src/**/*.ts",

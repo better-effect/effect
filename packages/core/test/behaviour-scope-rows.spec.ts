@@ -7,7 +7,6 @@ import { abortController } from '../../kernel/test/support/abort-controller.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import {
-  abortAware,
   flush,
   flushAll,
   returning,
@@ -95,15 +94,29 @@ describe('core/scope behaviour rows', () => {
   });
 
   it('[B-Effect-coreconc01-66] a scope waits only for the children of its own handle', async () => {
+    const log: string[] = [];
+    const outerChild = deferred<undefined>();
     const target = op('both')(async (ctx) =>
       ctx.use(
-        scope(async (outer) => {
-          outer.spawn(abortAware());
-          return ctx.use(scope(async () => Promise.resolve(1), { onExit: 'join' }));
-        }),
+        scope(
+          async (outer) => {
+            outer.spawn(
+              op('outer child')(async () => {
+                await outerChild.promise;
+                log.push('outer child ended');
+              }),
+            );
+            const inner = await ctx.use(scope(async () => Promise.resolve(1), { onExit: 'join' }));
+            log.push('inner settled');
+            outerChild.resolve(undefined);
+            return inner;
+          },
+          { onExit: 'join' },
+        ),
       ),
     );
     expect(await settledPlain(target)).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(log).toStrictEqual(['inner settled', 'outer child ended']);
   });
 
   it('[B-Effect-coreconc01-67] spawn runs the child up to its first await before it returns', async () => {
@@ -341,6 +354,7 @@ describe('core/scope behaviour rows', () => {
       }),
     );
     expect(callbackCounter.count).toBe(3);
+    const joinController = abortController();
     const joinCounter = { count: 0 };
     const joining = await started(
       scope(
@@ -350,26 +364,37 @@ describe('core/scope behaviour rows', () => {
         },
         { onExit: 'join' },
       ),
+      { signal: joinController.signal },
     );
     await flushAll();
     expect(joining.watcher.isDone()).toBe(false);
-    const controller = abortController();
+    expect(joinCounter.count).toBe(0);
+    joinController.abort('release');
+    expect(await joining.pending).toStrictEqual({ kind: 'aborted', reason: 'release' });
+    expect(joinCounter.count).toBe(10);
+    const callerController = abortController();
+    const callerCounter = { count: 0 };
     const callerAbort = await started(
       scope(
         async (s) => {
-          s.spawn(countingChild(joinCounter));
+          s.spawn(countingChild(callerCounter));
           return Promise.resolve(1);
         },
         { onExit: 'join' },
       ),
-      { signal: controller.signal },
+      { signal: callerController.signal },
     );
-    controller.abort('halt');
-    expect((await callerAbort.pending).kind).toBe('aborted');
+    await flushAll();
+    expect(callerAbort.watcher.isDone()).toBe(false);
+    expect(callerCounter.count).toBe(0);
+    callerController.abort('halt');
+    expect(await callerAbort.pending).toStrictEqual({ kind: 'aborted', reason: 'halt' });
+    expect(callerCounter.count).toBe(1);
+    const abortCounter = { count: 0 };
     const viaAbort = await settledPlain(
       scope(
         async (s) => {
-          s.spawn(countingChild(joinCounter));
+          s.spawn(countingChild(abortCounter));
           await s.abort();
           return 1;
         },
@@ -377,21 +402,39 @@ describe('core/scope behaviour rows', () => {
       ),
     );
     expect(viaAbort).toStrictEqual({ kind: 'ok', value: 1 });
+    expect(abortCounter.count).toBe(1);
   });
 
   it('[B-FiberSet-coreconc02-03] the first child failure aborts the siblings and the scope settles with it', async () => {
+    const log: string[] = [];
+    const bodyGate = deferred<undefined>();
+    const siblingAborted = deferred<undefined>();
     const target = scope<number, string>(async (s) => {
       s.spawn(
         op<{ errors: string }>('sibling')<never>(async (ctx) => {
           await rejectionOf(untilAborted(ctx.signal));
+          log.push('sibling aborted');
+          siblingAborted.resolve(undefined);
           return ctx.fail('second');
         }),
       );
-      s.spawn(failingAs('fail', 'fail'));
       await flush();
+      log.push('spawning failure');
+      s.spawn(failingAs('fail', 'fail'));
+      await bodyGate.promise;
+      log.push('body resumed');
       return 1;
     });
-    expect(await settledPlain(target)).toMatchObject({ kind: 'failure', error: 'fail' });
+    const running = await started(target);
+    await siblingAborted.promise;
+    expect(log).toStrictEqual(['spawning failure', 'sibling aborted']);
+    expect(running.watcher.isDone()).toBe(false);
+    bodyGate.resolve(undefined);
+    expect(await running.pending).toStrictEqual({
+      kind: 'failure',
+      error: 'fail',
+      errors: ['second'],
+    });
   });
 
   it('[B-FiberSet-coreconc02-04] s.size counts the running children and is 0 after the scope exits', async () => {
