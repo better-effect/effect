@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { resolveScope } from '../src/check/fix-agent-scope.ts';
 import { cleanupProjects, makeProject, projectInfo, realPorts } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -17,7 +17,7 @@ describe('check --fix scope with a path the file system cannot read', () => {
     const dir = await makeProject({ 'src/a.ts': 'export const a = 1;\n' });
     await loopIn(dir);
 
-    const scope = await promiseOfOp(resolveScope(await projectInfo(dir), realPorts, ['first']));
+    const scope = await valueOfOp(resolveScope(await projectInfo(dir), realPorts, ['first']));
 
     expect(scope).toStrictEqual({
       ok: false,
@@ -29,7 +29,7 @@ describe('check --fix scope with a path the file system cannot read', () => {
     const dir = await makeProject({});
     const name = 'x'.repeat(5000);
 
-    const scope = await promiseOfOp(resolveScope(await projectInfo(dir), realPorts, [name]));
+    const scope = await valueOfOp(resolveScope(await projectInfo(dir), realPorts, [name]));
 
     expect(scope).toStrictEqual({
       ok: false,
@@ -41,11 +41,11 @@ describe('check --fix scope with a path the file system cannot read', () => {
     const dir = await makeProject({ 'src/a.ts': 'export const a = 1;\n' });
     const project = await projectInfo(dir);
 
-    expect(await promiseOfOp(resolveScope(project, realPorts, ['src/a.ts']))).toStrictEqual({
+    expect(await valueOfOp(resolveScope(project, realPorts, ['src/a.ts']))).toStrictEqual({
       ok: true,
       scope: ['src/a.ts'],
     });
-    expect(await promiseOfOp(resolveScope(project, realPorts, ['src/missing.ts']))).toStrictEqual({
+    expect(await valueOfOp(resolveScope(project, realPorts, ['src/missing.ts']))).toStrictEqual({
       ok: false,
       line: 'check --fix: src/missing.ts does not exist; nothing was written',
     });

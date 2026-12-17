@@ -4,13 +4,13 @@ import type { ExecResult } from '../src/ports.ts';
 import { formatFiles } from '../src/tidy.ts';
 import type { FormatOutcome } from '../src/tidy.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PROJECT = '/project';
 
 const outcomeWhen = async (exec: () => ExecResult): Promise<FormatOutcome> => {
   const world = fakeWorld({ files: { [at(PROJECT, 'node_modules/.bin/oxfmt')]: '' }, exec });
-  return promiseOfOp(formatFiles(PROJECT, ['src/a.ts'], world.ports));
+  return valueOfOp(formatFiles(PROJECT, ['src/a.ts'], world.ports));
 };
 
 const exit = (code: number, stderr: string): ExecResult => ({ code, stdout: '', stderr });

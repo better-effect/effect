@@ -1,10 +1,7 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
-import {
-  AIRLOCK_DIRS_DESCRIPTION,
-  borderReport,
-  findBorder,
-  isInBorder,
-} from '../kit/airlock-border.ts';
+import { AIRLOCK_DIRS_DESCRIPTION, borderReport, isInBorder } from '../kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../airlocks/border-search.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { defineYagniRule, readOptions } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
@@ -80,7 +77,10 @@ function airlockAtEdges(): YagniRule {
         },
         CallExpression(node): void {
           if (exempt || !doors.some((isDoor) => isDoor(node.callee))) return;
-          border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
+          if (border === undefined) {
+            const found = findBorder(context.filename, context.cwd, options.airlockDirs);
+            border = found.kind === 'ok' ? found.value : panic(causeOf(found));
+          }
           if (isInBorder(context.filename, context.cwd, border)) return;
           context.report({ node, ...borderReport(border, 'airlockOutsideEdge') });
         },

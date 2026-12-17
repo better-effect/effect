@@ -1,0 +1,9 @@
+{"issue":100,"created":"2026-12-16T09:05:00Z","updated":"2026-12-16T09:30:00Z","body":"CLAIM stage=red worker=worker-1 model=claude-opus-5-5 lease-until=2026-12-16T09:35:00Z step=write-the-red head=none run=worker-1@20261216T090500Z"}
+{"issue":100,"created":"2026-12-16T09:40:00Z","updated":"2026-12-16T09:40:00Z","body":"RELEASED stage=red worker=worker-1 lease-until=none reason=done run=worker-1@20261216T090500Z"}
+{"issue":100,"created":"2026-12-16T09:20:00Z","updated":"2026-12-16T09:30:00Z","body":"CLAIM stage=code-review worker=worker-2 model=gpt-6-luna lease-until=2026-12-16T09:55:00Z step=review head=none run=worker-2@20261216T092000Z"}
+{"issue":100,"created":"2026-12-16T09:35:00Z","updated":"2026-12-16T09:35:00Z","body":"RELEASED stage=code-review worker=worker-2 lease-until=none reason=handoff run=worker-2@20261216T092000Z"}
+{"issue":101,"created":"2026-12-16T09:45:00Z","updated":"2026-12-16T09:55:00Z","body":"CLAIM stage=red worker=worker-1 model=claude-opus-5-5 lease-until=2026-12-16T10:15:00Z step=write-the-red head=none run=worker-1@20261216T094500Z"}
+{"issue":102,"created":"2026-12-16T09:45:00Z","updated":"2026-12-16T09:55:00Z","body":"CLAIM stage=green worker=worker-2 model=gpt-6-luna lease-until=2026-12-16T10:25:00Z step=write-the-green head=none run=worker-2@20261216T094500Z"}
+{"issue":102,"created":"2026-12-16T09:58:00Z","updated":"2026-12-16T09:58:00Z","body":"RELEASED stage=green worker=worker-2 lease-until=none reason=done run=worker-2@20261216T094500Z"}
+{"issue":102,"created":"2026-12-16T09:30:00Z","updated":"2026-12-16T09:38:00Z","body":"CLAIM stage=green worker=worker-3 model=claude-sonnet-5-5 lease-until=2026-12-16T10:00:00Z step=write-the-green head=none run=worker-3@20261216T093000Z"}
+{"issue":102,"created":"2026-12-16T09:40:00Z","updated":"2026-12-16T09:40:00Z","body":"RELEASED stage=green worker=worker-3 lease-until=none reason=done run=worker-3@20261216T093000Z"}

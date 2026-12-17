@@ -1,17 +1,17 @@
-import { mkdirSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { airlockSync } from '@better-effect/kernel';
-import { errorCode, isRecord } from '@better-effect/kernel/guards';
+import { isRecord } from '@better-effect/kernel/guards';
 import {
+  createDirectory,
   git,
+  movePath,
   makeDirectory,
   parseJson,
   readText,
   removePath,
   writeFile,
 } from '@better-effect/tools-io';
-import type { Store, StoredValue } from '../cache.ts';
+import type { Store, StoredValue } from './cache.ts';
 
 export const CACHE_FOLDER_NAME = 'pick-cache';
 export const EXISTS_CODE = 'EEXIST';
@@ -36,26 +36,10 @@ function storedOf(text: string): StoredValue | undefined {
     : undefined;
 }
 
-function moveFile(from: string, to: string): boolean {
-  return (
-    airlockSync(
-      () => {
-        renameSync(from, to);
-      },
-      () => undefined,
-    ).kind === 'ok'
-  );
-}
-
-function createFolder(folder: string): 'created' | 'exists' | 'failed' {
-  const made = airlockSync(
-    () => {
-      mkdirSync(folder);
-    },
-    (thrown) => errorCode(thrown) ?? '',
-  );
+function folderState(folder: string): 'created' | 'exists' | 'failed' {
+  const made = createDirectory(folder);
   if (made.kind === 'ok') return 'created';
-  return made.kind === 'failure' && made.error === EXISTS_CODE ? 'exists' : 'failed';
+  return made.kind === 'failure' && made.error.code === EXISTS_CODE ? 'exists' : 'failed';
 }
 
 export function fileStore(folder: string): Store {
@@ -69,12 +53,12 @@ export function fileStore(folder: string): Store {
       const target = cacheFile(folder, key);
       const temporary = `${target}.tmp-${String(process.pid)}`;
       if (writeFile(temporary, JSON.stringify({ value, writtenAt })).kind !== 'ok') return;
-      if (!moveFile(temporary, target)) removePath(temporary);
+      if (movePath(temporary, target).kind !== 'ok') removePath(temporary);
     },
     lock: (key, at) => {
       if (makeDirectory(folder).kind !== 'ok') return true;
       const lock = lockFolder(folder, key);
-      const made = createFolder(lock);
+      const made = folderState(lock);
       if (made === 'exists') return false;
       if (made === 'created') writeFile(path.join(lock, LOCK_TIME_FILE), String(at));
       return true;

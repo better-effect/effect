@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { parseLine } from './airlocks/otel-files.ts';
+import { parseLine } from './parse-line.ts';
 import { parseOptions } from './otel-report.ts';
 import { logRecordsOf } from './otlp.ts';
 import { scanWindow } from './scan.ts';

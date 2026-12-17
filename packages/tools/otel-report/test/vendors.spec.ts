@@ -1,4 +1,4 @@
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
@@ -157,7 +157,12 @@ describe('[otel-report-vendors] one line per vendor', () => {
       all: true,
       json: false,
     };
-    const result = await run(report(options, NOW, [() => grok, () => opencode]));
+    const result = await run(
+      report(options, NOW, [
+        () => op('grok')(async () => Promise.resolve(grok)),
+        () => op('opencode')(async () => Promise.resolve(opencode)),
+      ]),
+    );
     expect(result.kind).toBe('ok');
     const inner =
       result.kind === 'ok' && result.value.kind === 'ok' ? result.value.value : undefined;

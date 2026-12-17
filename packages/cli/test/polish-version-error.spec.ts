@@ -6,7 +6,7 @@ import type { PolishDeps, PolishGit, PolishHarness } from '../src/polish.ts';
 import { launcherFor } from '../src/polish/launchers.ts';
 import type { ExecResult } from '../src/ports.ts';
 import { fakeWorld } from './support/fake-ports.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const CWD = '/work/app';
 const REQUEST = { batch: 'one finding', repo: CWD, round: 1 };
@@ -70,7 +70,7 @@ describe('polish failures have their own names', () => {
   it('[PL-02] a rejected version probe makes runPolish reject with PolishHarnessVersionError and no batch or fix', async () => {
     const { deps, calls } = probe(async () => Promise.reject(new Error('claude: not logged in')));
     const outcome = await attempt(async () =>
-      promiseOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
+      valueOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
     );
     expect(outcome.kind === 'ok').toBe(false);
     const failure = outcome.kind === 'ok' ? undefined : causeOf(outcome);
@@ -83,7 +83,7 @@ describe('polish failures have their own names', () => {
   it('[PL-02] the version error shows no cause when it is written as JSON', async () => {
     const { deps } = probe(async () => Promise.reject(new Error('claude: not logged in')));
     const outcome = await attempt(async () =>
-      promiseOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
+      valueOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
     );
     const failure = outcome.kind === 'ok' ? undefined : causeOf(outcome);
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
@@ -93,7 +93,7 @@ describe('polish failures have their own names', () => {
   it('[PL-02] a launcher whose version command exits 2 gives the same named error with the stderr text', async () => {
     const deps = launcherDeps(() => exitWith(2, 'no login'));
     const outcome = await attempt(async () =>
-      promiseOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
+      valueOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
     );
     const failure = outcome.kind === 'ok' ? undefined : causeOf(outcome);
     expect(fieldOf(failure, 'name')).toBe('PolishHarnessVersionError');
@@ -104,7 +104,7 @@ describe('polish failures have their own names', () => {
     const world = fakeWorld({ exec: () => exitWith(128, 'not a repo') });
     const { deps, calls } = probe(async () => Promise.resolve('2.1.0'), execPolishGit(world.ports));
     const outcome = await attempt(async () =>
-      promiseOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
+      valueOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps)),
     );
     const failure = outcome.kind === 'ok' ? undefined : causeOf(outcome);
     expect(fieldOf(failure, 'name')).toBe('PolishGitError');
@@ -114,7 +114,7 @@ describe('polish failures have their own names', () => {
 
   it('[PL-03] [regression] with the loop off runPolish resolves with nothing and probes nothing', async () => {
     const { deps, calls } = probe(async () => Promise.resolve('2.1.0'));
-    expect(await promiseOfOp(runPolish({ cwd: CWD, harness: 'off' }, deps))).toBeUndefined();
+    expect(await valueOfOp(runPolish({ cwd: CWD, harness: 'off' }, deps))).toBeUndefined();
     expect(calls).toStrictEqual({ versions: 0, batches: 0, fixes: 0 });
   });
 
@@ -133,7 +133,7 @@ describe('polish failures have their own names', () => {
     const deps = launcherDeps((args) =>
       args.includes('--version') ? exitWith(0, '', '2.1.0\n') : exitWith(2, 'quota reached'),
     );
-    const outcome = await promiseOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
+    const outcome = await valueOfOp(runPolish({ cwd: CWD, harness: 'claude-code' }, deps));
     expect(outcome?.result.stoppedBecause).toBe('harness-failed');
     expect(outcome?.result.harnessVersion).toBe('2.1.0');
   });

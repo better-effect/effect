@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { causeOf, panic } from '@better-effect/core';
+import { causeOf, ok, panic } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import type { Sweeper } from './airlocks/eslint-fix.ts';
+import type { ESLint, Linter } from 'eslint';
+import { isRecordOrArray, isString, propertyOf } from '@better-effect/kernel/guards';
+import { calculatedConfig, eslintFor, formatText, lintedOutput } from './airlocks/eslint-fix.ts';
+import { fixedText, printedConfig } from './airlocks/oxlint-fix.ts';
+import type { SweepError } from './sweep-error.ts';
 import { SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
-import { isOxlintEntry } from './airlocks/oxlint-fix.ts';
 import { git } from './changed-lint-files.ts';
 import type { Environment, SweepRange } from './changed-lint-files.ts';
 
@@ -204,6 +207,175 @@ export async function verifySweeps(
       notices: [...skips, ...differing],
       failures: unfixableOf(commits, fixable.value),
       remaining: files.filter((file) => !done.has(file)),
+    },
+  };
+}
+
+export const OXLINT_SUFFIX = ' (oxlint --fix-suggestions)';
+export const CORE_PLUGIN_KEY = '@';
+export const FIXABLE_VALUES: readonly string[] = Object.freeze(['code', 'whitespace']);
+
+const OFF_LEVELS: readonly unknown[] = Object.freeze(['allow', 'off', 0]);
+const NO_DEFAULT_RULES = Object.freeze({ correctness: 'off' });
+
+export type Format = (file: string, text: string) => Result<string, SweepError>;
+
+export interface OxlintReplay {
+  readonly hasReplay: (rule: string) => Promise<Result<boolean, SweepError>>;
+  readonly replayedText: (
+    file: string,
+    rule: string,
+    text: string,
+  ) => Promise<Result<string, SweepError>>;
+}
+
+export interface Sweeper {
+  readonly hasAutofix: (file: string, rule: string) => Promise<Result<boolean, SweepError>>;
+  readonly sweptText: (
+    file: string,
+    rule: string,
+    text: string,
+  ) => Promise<Result<string, SweepError>>;
+}
+
+type Rules = Readonly<Record<string, unknown>>;
+
+interface RuleOverride {
+  readonly files: unknown;
+  readonly excludeFiles: unknown;
+  readonly plugins: unknown;
+  readonly rules: Rules;
+}
+
+interface RuleConfig {
+  readonly plugins: unknown;
+  readonly categories: Rules;
+  readonly ignorePatterns: unknown;
+  readonly rules: Rules;
+  readonly overrides: readonly RuleOverride[];
+}
+
+export const isOxlintEntry = (entry: string): boolean => entry.endsWith(OXLINT_SUFFIX);
+
+export const ruleOfEntry = (entry: string): string =>
+  isOxlintEntry(entry) ? entry.slice(0, -OXLINT_SUFFIX.length) : entry;
+
+function ownField(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, key)
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+function onlyRule(section: unknown, rule: string): Rules {
+  const setting = ownField(ownField(section, 'rules'), rule);
+  return setting === undefined ? {} : { [rule]: setting };
+}
+
+function derivedConfig(printed: unknown, rule: string): RuleConfig {
+  const listed = ownField(printed, 'overrides');
+  const overrides: readonly unknown[] = Array.isArray(listed) ? listed : [];
+  return {
+    plugins: ownField(printed, 'plugins'),
+    categories: NO_DEFAULT_RULES,
+    ignorePatterns: ownField(printed, 'ignorePatterns'),
+    rules: onlyRule(printed, rule),
+    overrides: overrides
+      .map((override) => ({
+        files: ownField(override, 'files'),
+        excludeFiles: ownField(override, 'excludeFiles'),
+        plugins: ownField(override, 'plugins') ?? undefined,
+        rules: onlyRule(override, rule),
+      }))
+      .filter(({ rules }) => Object.keys(rules).length > 0),
+  };
+}
+
+function isOn(setting: unknown): boolean {
+  const entries: readonly unknown[] = Array.isArray(setting) ? setting : [setting];
+  const [level] = entries;
+  return level !== undefined && !OFF_LEVELS.includes(level);
+}
+
+function carriesRule({ rules, overrides }: RuleConfig, rule: string): boolean {
+  return [rules, ...overrides.map((override) => override.rules)].some((section) =>
+    isOn(ownField(section, rule)),
+  );
+}
+
+export function createOxlintReplay(root: string, format: Format): OxlintReplay {
+  const configs = new Map<string, RuleConfig>();
+  const configOf = (rule: string): Result<RuleConfig, SweepError> => {
+    const known = configs.get(rule);
+    if (known !== undefined) return ok(known);
+    const printed = printedConfig(root);
+    if (printed.kind !== 'ok') return printed;
+    const derived = derivedConfig(printed.value, rule);
+    configs.set(rule, derived);
+    return ok(derived);
+  };
+  return {
+    hasReplay: async (rule) => {
+      const config = configOf(rule);
+      return await Promise.resolve(
+        config.kind === 'ok' ? ok(carriesRule(config.value, rule)) : config,
+      );
+    },
+    replayedText: async (file, rule, text) => {
+      const config = configOf(rule);
+      if (config.kind !== 'ok') return await Promise.resolve(config);
+      const fixed = fixedText(file, config.value, text);
+      return await Promise.resolve(
+        fixed.kind === 'ok' && fixed.value !== text ? format(file, fixed.value) : fixed,
+      );
+    },
+  };
+}
+
+export function pluginKeyOf(rule: string): string {
+  const slash = rule.lastIndexOf('/');
+  return slash < 0 ? CORE_PLUGIN_KEY : rule.slice(0, slash);
+}
+
+export function ruleNameOf(rule: string): string {
+  return rule.slice(rule.lastIndexOf('/') + 1);
+}
+
+function isFixable(calculated: unknown, rule: string): boolean {
+  const plugins = propertyOf(calculated, 'plugins', isRecordOrArray);
+  const plugin = propertyOf(plugins, pluginKeyOf(rule), isRecordOrArray);
+  const rules = propertyOf(plugin, 'rules', isRecordOrArray);
+  const entry = propertyOf(rules, ruleNameOf(rule), isRecordOrArray);
+  const meta = propertyOf(entry, 'meta', isRecordOrArray);
+  const fixable = propertyOf(meta, 'fixable', isString);
+  return fixable !== undefined && FIXABLE_VALUES.includes(fixable);
+}
+
+export function createSweeper(config: readonly Linter.Config[], root: string): Sweeper {
+  const eslints = new Map<string, ESLint>();
+  const eslintOf = (rule: string | undefined): Result<ESLint, SweepError> => {
+    const key = rule ?? '';
+    const known = eslints.get(key);
+    if (known !== undefined) return ok(known);
+    const created = eslintFor(root, config, rule);
+    if (created.kind === 'ok') eslints.set(key, created.value);
+    return created;
+  };
+  const oxlint = createOxlintReplay(root, (file, text) => formatText(root, file, text));
+  return {
+    hasAutofix: async (file, rule) => {
+      if (isOxlintEntry(rule)) return await oxlint.hasReplay(ruleOfEntry(rule));
+      const reader = eslintOf(undefined);
+      if (reader.kind !== 'ok') return reader;
+      const calculated = await calculatedConfig(reader.value, path.join(root, file));
+      return calculated.kind === 'ok' ? ok(isFixable(calculated.value, rule)) : calculated;
+    },
+    sweptText: async (file, rule, text) => {
+      if (isOxlintEntry(rule)) return await oxlint.replayedText(file, ruleOfEntry(rule), text);
+      const fixer = eslintOf(rule);
+      if (fixer.kind !== 'ok') return fixer;
+      const linted = await lintedOutput(fixer.value, text, path.join(root, file));
+      if (linted.kind !== 'ok') return linted;
+      return formatText(root, file, linted.value ?? text);
     },
   };
 }

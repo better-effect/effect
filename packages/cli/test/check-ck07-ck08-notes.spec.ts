@@ -2,7 +2,7 @@ import type { ValueOf } from '@better-effect/core';
 import { MAPPING } from '@better-effect/lint';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { check, runCheckCommand } from '../src/check.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Ports } from '../src/ports.ts';
 import { REPORT_DIR } from '../src/report.ts';
 import type { FileRecord, SiteRecord } from '../src/report.ts';
@@ -14,7 +14,7 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const OPTIONS = { strict: false, json: false, duplicates: false } as const;
 
@@ -120,7 +120,7 @@ async function checked(
   ports: Ports = realPorts,
 ): Promise<CheckResult> {
   const dir = await makeProject({ 'package.json': PACKAGE, 'src/a.ts': SOURCE, ...files });
-  return promiseOfOp(check(await projectInfo(dir), OPTIONS, ports));
+  return valueOfOp(check(await projectInfo(dir), OPTIONS, ports));
 }
 
 async function printed(
@@ -128,7 +128,7 @@ async function printed(
   args: readonly string[],
 ): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
   const dir = await makeProject(files);
-  return promiseOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), realPorts));
 }
 
 function notesOf(result: CheckResult, rule: string): readonly CheckFinding[] {
@@ -338,13 +338,13 @@ describe('check notes', () => {
     async () => {
       const dir = await makeProject({ ...NOTED_PROJECT, ...NOTE_SOURCES });
       const project = await projectInfo(dir);
-      const result = await promiseOfOp(check(project, OPTIONS, realPorts));
+      const result = await valueOfOp(check(project, OPTIONS, realPorts));
       expect(result.notes).toHaveLength(2);
-      const json = await promiseOfOp(runCheckCommand(['--format=json'], project, realPorts));
+      const json = await valueOfOp(runCheckCommand(['--format=json'], project, realPorts));
       expect(json.lines).toStrictEqual([
         JSON.stringify({ presets: result.presets, findings: result.findings }),
       ]);
-      const agent = await promiseOfOp(runCheckCommand(['--format=agent'], project, realPorts));
+      const agent = await valueOfOp(runCheckCommand(['--format=agent'], project, realPorts));
       const plain = await printed(NOTED_PROJECT, ['--format=agent']);
       expect(agent.lines).toStrictEqual(plain.lines);
     },

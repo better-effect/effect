@@ -2,7 +2,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { packageNameOf } from '../../src/airlocks/package-name.ts';
+import { ok } from '@better-effect/kernel';
+import { packageNameOf } from '../src/airlocks/package-name.ts';
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'be-lint-package-name-')));
 
@@ -36,16 +37,16 @@ afterAll(() => {
 
 describe('[package-name] packageNameOf reads the name of the nearest package.json', () => {
   it('[PN-01] a file in a workspace folder and a file in node_modules both name their package, whatever the folder is called', () => {
-    expect(packageNameOf(WIRE_FILE)).toBe('@better-effect/wire');
-    expect(packageNameOf(INSTALLED_FILE)).toBe('@better-effect/wire');
+    expect(packageNameOf(WIRE_FILE)).toStrictEqual(ok('@better-effect/wire'));
+    expect(packageNameOf(INSTALLED_FILE)).toStrictEqual(ok('@better-effect/wire'));
   });
 
   it('[PN-02] another package gives its own name', () => {
-    expect(packageNameOf(OTHER_FILE)).toBe('other');
+    expect(packageNameOf(OTHER_FILE)).toStrictEqual(ok('other'));
   });
 
   it('[PN-03] exceptional: a manifest with no name or with broken JSON gives no name', () => {
-    expect(packageNameOf(NAMELESS_FILE)).toBeUndefined();
-    expect(packageNameOf(BROKEN_FILE)).toBeUndefined();
+    expect(packageNameOf(NAMELESS_FILE)).toStrictEqual(ok(undefined));
+    expect(packageNameOf(BROKEN_FILE)).toStrictEqual(ok(undefined));
   });
 });

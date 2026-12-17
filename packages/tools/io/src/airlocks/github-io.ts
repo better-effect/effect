@@ -41,53 +41,50 @@ function guarded(origin: string, path: string): Result<URL, ScriptIoError> {
     : refused(origin, path);
 }
 
-async function exchange(
-  url: URL,
-  token: string,
-  timeoutMs: number,
-  signal: AbortSignal,
-): Promise<Reply> {
-  const options = {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: GITHUB_ACCEPT,
-      'X-GitHub-Api-Version': GITHUB_API_VERSION,
-      'User-Agent': GITHUB_USER_AGENT,
-    },
-    timeout: timeoutMs,
-    signal,
-  };
-  const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
-  return await new Promise<Reply>((resolve, reject) => {
-    const request = send(url, options, (response) => {
-      const chunks: Buffer[] = [];
-      response.on('data', (chunk: Buffer) => {
-        chunks.push(chunk);
-      });
-      response.on('error', reject);
-      response.on('end', () => {
-        resolve({
-          status: response.statusCode ?? 0,
-          text: Buffer.concat(chunks).toString('utf8'),
-        });
-      });
-    });
-    request.on('timeout', () => {
-      request.destroy(new ScriptIoError({ message: `no answer within ${String(timeoutMs)} ms` }));
-    });
-    request.on('error', reject);
-    request.end();
-  });
-}
-
 async function receive(
   url: URL,
   token: string,
   timeoutMs: number,
 ): Promise<Result<Reply, ScriptIoError>> {
   const call = failing((thrown) => `GET ${url.href} failed: ${errorMessage(thrown)}`);
-  return await run(call(async (signal) => await exchange(url, token, timeoutMs, signal)));
+  return await run(
+    call(async (signal) => {
+      const options = {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: GITHUB_ACCEPT,
+          'X-GitHub-Api-Version': GITHUB_API_VERSION,
+          'User-Agent': GITHUB_USER_AGENT,
+        },
+        timeout: timeoutMs,
+        signal,
+      };
+      const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+      return await new Promise<Reply>((resolve, reject) => {
+        const request = send(url, options, (response) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => {
+            chunks.push(chunk);
+          });
+          response.on('error', reject);
+          response.on('end', () => {
+            resolve({
+              status: response.statusCode ?? 0,
+              text: Buffer.concat(chunks).toString('utf8'),
+            });
+          });
+        });
+        request.on('timeout', () => {
+          request.destroy(
+            new ScriptIoError({ message: `no answer within ${String(timeoutMs)} ms` }),
+          );
+        });
+        request.on('error', reject);
+        request.end();
+      });
+    }),
+  );
 }
 
 async function parse(url: URL, text: string): Promise<Result<unknown, ScriptIoError>> {

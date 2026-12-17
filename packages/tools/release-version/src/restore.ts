@@ -27,7 +27,8 @@ interface Tree {
 }
 
 function listTree(root: string, folder: string): Step<Tree> {
-  if (!pathExists(path.join(root, folder))) return ok({ directories: [], files: [] });
+  const there = pathExists(path.join(root, folder));
+  if (there.kind !== 'ok' || !there.value) return ok({ directories: [], files: [] });
   const entries = listEntries(path.join(root, folder));
   if (entries.kind !== 'ok') return entries;
   const directories = [folder];
@@ -71,12 +72,14 @@ export function takeSnapshot(tree: ReleaseTree): Step<Snapshot> {
 }
 
 function readBytesIfPresent(full: string): Step<Buffer | undefined> {
-  return pathExists(full) ? readBytes(full) : ok(undefined);
+  const there = pathExists(full);
+  return there.kind === 'ok' && there.value ? readBytes(full) : ok(undefined);
 }
 
 function restoreFile(full: string, bytes: Buffer | undefined): Step<void> {
   if (bytes === undefined) return removePath(full);
-  if (pathExists(full)) {
+  const there = pathExists(full);
+  if (there.kind === 'ok' && there.value) {
     const current = readBytes(full);
     if (current.kind !== 'ok') return current;
     if (current.value.equals(bytes)) return ok(undefined);

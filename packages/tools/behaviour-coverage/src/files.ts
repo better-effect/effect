@@ -70,7 +70,8 @@ export function readList(
   key: string,
   pick: (entry: unknown) => string | undefined,
 ): Step<readonly string[]> {
-  if (!pathExists(file)) return ok([]);
+  const there = pathExists(file);
+  if (there.kind !== 'ok' || !there.value) return ok([]);
   const data = fromIo(readJsonFile(file));
   return data.kind === 'ok' ? listFrom(data.value, file, key, pick) : data;
 }
@@ -142,7 +143,8 @@ export function loadRowsByPackage(
 ): Step<ReadonlyMap<string, readonly LedgerRow[]>> {
   const rowsByPackage = new Map<string, readonly LedgerRow[]>();
   const rowsDir = paths.resolve(options.rows);
-  if (!pathExists(rowsDir)) {
+  const rowsThere = pathExists(rowsDir);
+  if (rowsThere.kind !== 'ok' || !rowsThere.value) {
     console.warn(`warning: rows not found at ${options.rows}; coverage skipped`);
     return ok(rowsByPackage);
   }

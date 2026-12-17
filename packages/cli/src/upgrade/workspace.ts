@@ -1,10 +1,9 @@
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
 import type { Op, RunOptions } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { isMissingPath, isNotDirectory } from '../airlocks/node.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
+import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
 import { SKIPPED_DIRECTORIES } from '../project.ts';
 import { containmentOf, guardedPorts, isInside, unconfirmed } from './guarded-ports.ts';
@@ -72,13 +71,12 @@ async function claimIn(parent: string, first: number, make: MakeFolder): Promise
   );
 }
 
-interface Claimed {
-  readonly root: string;
-  readonly notes: readonly string[];
-}
-
-function claimFolderOp(project: string, first: number, make: MakeFolder): Op<Claimed> {
-  return op('claimFolder')(async (): Promise<Claimed> => {
+function claimFolder(
+  project: string,
+  first: number,
+  make: MakeFolder,
+): Op<{ readonly root: string; readonly notes: readonly string[] }> {
+  return op('claim-folder')(async () => {
     const beside = await attempt(async () => claimIn(dirname(project), first, make));
     if (beside.kind === 'ok') return { root: beside.value, notes: [] };
     return { root: await claimIn(tmpdir(), first, make), notes: [PLAN_OUTSIDE_NOTE] };
@@ -89,26 +87,28 @@ function isLeftOut(name: string): boolean {
   return name === '.git' || name.startsWith(PLAN_FOLDER_PREFIX) || SKIPPED_DIRECTORIES.has(name);
 }
 
-async function copyNames(names: readonly string[], folder: Folder, copy: Copy): Promise<void> {
-  const real = await copy.containment.realpath(folder.source);
-  const leadsBack =
-    real === copy.realRoot || folder.walked.some((ancestor) => isInside(ancestor, real));
-  if (leadsBack) return;
-  const walked = [...folder.walked, real];
-  for (const name of names.filter((entry) => !isLeftOut(entry))) {
-    await promiseOfOp(
-      copyEntryOp(
-        { source: join(folder.source, name), target: join(folder.target, name), walked },
-        copy,
-      ),
-    );
-  }
+function copyNames(names: readonly string[], folder: Folder, copy: Copy): Op<void> {
+  return op('copy-names')(async (ctx) => {
+    const real = await copy.containment.realpath(folder.source);
+    const leadsBack =
+      real === copy.realRoot || folder.walked.some((ancestor) => isInside(ancestor, real));
+    if (leadsBack) return;
+    const walked = [...folder.walked, real];
+    for (const name of names.filter((entry) => !isLeftOut(entry))) {
+      await ctx.use(
+        copyEntry(
+          { source: join(folder.source, name), target: join(folder.target, name), walked },
+          copy,
+        ),
+      );
+    }
+  });
 }
 
-function copyEntryOp(entry: Folder, copy: Copy): Op<void> {
-  return op('copyEntry')(async (): Promise<void> => {
+function copyEntry(entry: Folder, copy: Copy): Op<void> {
+  return op('copy-entry')(async (ctx) => {
     const listed = await attempt(async () => copy.fs.list(entry.source));
-    if (listed.kind === 'ok') return copyNames(listed.value, entry, copy);
+    if (listed.kind === 'ok') return ctx.use(copyNames(listed.value, entry, copy));
     if (isNotDirectory(causeOf(listed))) {
       return copy.fs.writeText(entry.target, await copy.fs.readText(entry.source));
     }
@@ -116,8 +116,8 @@ function copyEntryOp(entry: Folder, copy: Copy): Op<void> {
   });
 }
 
-function linkDependenciesOp(project: string, root: string, fs: Fs): Op<readonly string[]> {
-  return op('linkDependencies')(async (): Promise<readonly string[]> => {
+function linkDependencies(project: string, root: string, fs: Fs): Op<readonly string[]> {
+  return op('link-dependencies')(async () => {
     const dependencies = join(project, 'node_modules');
     if (!(await fs.exists(dependencies))) return [];
     const { link } = fs;
@@ -129,37 +129,32 @@ function linkDependenciesOp(project: string, root: string, fs: Fs): Op<readonly 
   });
 }
 
-interface Filled {
-  readonly realRoot: string;
-  readonly notes: readonly string[];
-}
-
-function fillCopyOp(project: string, root: string, fs: Fs, containment: Containment): Op<Filled> {
-  return op('fillCopy')(async (): Promise<Filled> => {
+function fillCopy(
+  project: string,
+  root: string,
+  fs: Fs,
+  containment: Containment,
+): Op<{ readonly realRoot: string; readonly notes: readonly string[] }> {
+  return op('fill-copy')(async (ctx) => {
     const real = await attempt(async () => containment.realpath(root));
     if (real.kind !== 'ok') return unconfirmed(root);
     const copy: Copy = { fs, containment, realRoot: real.value };
-    await copyNames(await fs.list(project), { source: project, target: root, walked: [] }, copy);
-    const notes = await promiseOfOp(linkDependenciesOp(project, root, fs));
-    return { realRoot: real.value, notes };
+    await ctx.use(
+      copyNames(await fs.list(project), { source: project, target: root, walked: [] }, copy),
+    );
+    return { realRoot: real.value, notes: await ctx.use(linkDependencies(project, root, fs)) };
   });
 }
 
-function acquirePlanWorkspaceOp(
-  cwd: string,
-  ports: Ports,
-  context?: RunOptions,
-): Op<PlanWorkspace> {
-  return op('acquirePlanWorkspace')(async (): Promise<PlanWorkspace> => {
+function acquirePlan(cwd: string, ports: Ports, context?: RunOptions): Op<PlanWorkspace> {
+  return op('acquire-plan-workspace')(async (ctx) => {
     const { fs } = ports;
     const containment = containmentOf(fs);
     const make = folderMaker(fs);
     const project = resolve(cwd);
-    const claimed = await promiseOfOp(claimFolderOp(project, wallNow(context), make));
+    const claimed = await ctx.use(claimFolder(project, wallNow(context), make));
     const { root } = claimed;
-    const filled = await attempt(async () =>
-      promiseOfOp(fillCopyOp(project, root, fs, containment)),
-    );
+    const filled = await ctx.use(settle(fillCopy(project, root, fs, containment)));
     if (filled.kind !== 'ok') {
       await attempt(async () => fs.remove(root));
       return panic(causeOf(filled));
@@ -178,5 +173,6 @@ export async function acquirePlanWorkspace(
   ports: Ports,
   context?: RunOptions,
 ): Promise<PlanWorkspace> {
-  return promiseOfOp(acquirePlanWorkspaceOp(cwd, ports, context));
+  const acquired = await run(acquirePlan(cwd, ports, context), {}, context);
+  return acquired.kind === 'ok' ? acquired.value : panic(causeOf(acquired));
 }

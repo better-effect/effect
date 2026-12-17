@@ -11,32 +11,40 @@ import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tool
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
-import {
-  inspectMainClone,
-  inspectWorktree,
-  listWorktrees,
-  mainClone,
-  remoteBranches,
-  topLevel,
-} from './airlocks/git.ts';
+import { gitRun } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
+import { DEFAULT_PRICES } from './airlocks/prices.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
+import { costReport } from './cost-run.ts';
+import { inspectOne, topLevelOf } from './git-facts.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
-import type { Claim, Facts, SessionLink, SlotRuns, Worktree } from './model.ts';
+import type {
+  Facts,
+  HarnessProcess,
+  RepositoryFacts,
+  RunSource,
+  TrackerFacts,
+  Worktree,
+} from './model.ts';
+import { inspectWorktrees, repositoryFacts } from './repository.ts';
+import { readSources } from './sources.ts';
 import { detailOfRow, isShownRow, selfText, tableOfRows } from './render.ts';
+
+export type { TrackerFacts } from './model.ts';
 
 export const EXIT_PASS = 0;
 export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'worker-report:';
 export const DEFAULT_WINDOW = 120;
+export const DEFAULT_COST_WINDOW = 1440;
 export const MILLIS_IN_MINUTE = 60_000;
 export const T3_DATA_VARIABLE = 'T3_STATE_FILE';
 export const USAGE =
-  'usage: worker-report [--self] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json]';
+  'usage: worker-report [--self] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
 
 export interface Options {
   readonly self: boolean;
@@ -49,6 +57,8 @@ export interface Options {
   readonly tracker: boolean;
   readonly all: boolean;
   readonly json: boolean;
+  readonly cost: boolean;
+  readonly prices: string | undefined;
 }
 
 export interface Environment {
@@ -56,6 +66,7 @@ export interface Environment {
   readonly cwd: string;
   readonly now: number;
   readonly tracker?: TrackerFacts;
+  readonly tracking?: Op<TrackerFacts>;
   readonly read?: GhRead;
 }
 
@@ -75,12 +86,17 @@ const FLAGS: FlagKinds = Object.freeze({
   'no-tracker': 'boolean',
   all: 'boolean',
   json: 'boolean',
+  cost: 'boolean',
+  prices: 'string',
 });
 
 export function parseOptions(args: readonly string[]): Options | undefined {
   const values = parseFlags(args, FLAGS);
   if (values === undefined) return undefined;
-  const window = Number(textFlag(values, 'window') ?? DEFAULT_WINDOW);
+  const cost = values['cost'] === true;
+  const window = Number(
+    textFlag(values, 'window') ?? (cost ? DEFAULT_COST_WINDOW : DEFAULT_WINDOW),
+  );
   const issueText = textFlag(values, 'issue');
   const issue = issueText === undefined ? undefined : Number(issueText);
   if (!Number.isFinite(window) || window <= 0) return undefined;
@@ -96,75 +112,25 @@ export function parseOptions(args: readonly string[]): Options | undefined {
     tracker: values['no-tracker'] !== true,
     all: values['all'] === true,
     json: values['json'] === true,
+    cost,
+    prices: textFlag(values, 'prices'),
   };
 }
 
 const selfCheck = (environment: Environment): Op<Outcome> =>
-  op('selfCheck')(async () => {
-    const root = topLevel(environment.cwd);
-    if (root.kind !== 'ok') {
-      return Promise.resolve({ code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` });
+  op('selfCheck')(async (ctx) => {
+    const root = await topLevelOf(environment.cwd, gitRun);
+    if (root === undefined) {
+      return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
     }
-    const read = inspectWorktree({ path: root.value, branch: undefined });
-    if (read.kind !== 'ok') {
-      return Promise.resolve({
-        code: EXIT_FAILURE,
-        text: `${LINE_PREFIX} the worktree cannot be read`,
-      });
+    const worktree = await ctx.use(inspectOne({ path: root, branch: undefined }, gitRun));
+    if (worktree === undefined) {
+      return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
     }
-    const worktree = read.value;
     const clean =
       worktree.changed.length === 0 && worktree.unpushed === 0 && worktree.broken === undefined;
-    return Promise.resolve({ code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) });
+    return { code: clean ? EXIT_PASS : EXIT_FAILURE, text: selfText(worktree) };
   });
-
-interface GitFacts {
-  readonly worktrees: readonly Worktree[] | undefined;
-  readonly remoteBranches: ReadonlySet<string> | undefined;
-  readonly mainClone: Worktree | undefined;
-}
-
-const inspected = (
-  clone: string,
-  branches: ReadonlySet<string> | undefined,
-  wanted: ReadonlySet<number>,
-): Op<readonly Worktree[] | undefined> =>
-  op('inspected')(async () => {
-    const listed = listWorktrees(clone);
-    if (listed.kind !== 'ok') return Promise.resolve(undefined);
-    const chosen = listed.value.filter((worktree) => {
-      const issue = nameOfWorktree(worktree.path)?.issue;
-      if (issue === undefined) return false;
-      return branches === undefined || wanted.has(issue) || branches.has(`issue-${String(issue)}`);
-    });
-    const found: Worktree[] = [];
-    for (const worktree of chosen) {
-      const read = inspectWorktree(worktree);
-      if (read.kind === 'ok') found.push(read.value);
-    }
-    return Promise.resolve(found);
-  });
-
-const gitFacts = (cwd: string, wanted: ReadonlySet<number>): Op<GitFacts> =>
-  op('gitFacts')(async (ctx) => {
-    const clone = mainClone(cwd);
-    if (clone.kind !== 'ok') {
-      return { worktrees: undefined, remoteBranches: undefined, mainClone: undefined };
-    }
-    const own = inspectMainClone(clone.value);
-    const branches = remoteBranches(clone.value);
-    const known = branches.kind === 'ok' ? branches.value : undefined;
-    return {
-      worktrees: await ctx.use(inspected(clone.value, known, wanted)),
-      remoteBranches: known,
-      mainClone: own.kind === 'ok' ? own.value : undefined,
-    };
-  });
-
-export interface TrackerFacts {
-  readonly claims: readonly Claim[] | undefined;
-  readonly pulls: ReadonlyMap<number, number>;
-}
 
 function emptyTracker(): TrackerFacts {
   return { claims: undefined, pulls: new Map() };
@@ -192,20 +158,26 @@ const directoriesOf = (
       if (seen.has(slot)) continue;
       seen.add(slot);
       const { harness, sessionID } = session.key;
-      const directory = sessionDirectory(homedir(), harness, sessionID, now);
+      const found = sessionDirectory(homedir(), harness, sessionID, now);
+      const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);
     }
     return Promise.resolve(directories);
   });
 
-interface RunSource {
-  readonly runs: readonly SlotRuns[] | undefined;
-  readonly links: readonly SessionLink[] | undefined;
-  readonly source: string;
+const COMMAND_MARK = ': Command failed:';
+
+function reasonLine(reason: string): string {
+  const lines = reason.split('\n').map((line) => line.trim());
+  const first = lines[0] ?? '';
+  const sqlite = lines.slice(1).find((line) => line.startsWith('Error:'));
+  if (sqlite === undefined) return first;
+  const cut = first.indexOf(COMMAND_MARK);
+  return cut < 0 ? sqlite : `${first.slice(0, cut)}: ${sqlite}`;
 }
 
 export function noData(reason: string): string {
-  const line = reason.split('\n')[0]?.trim() ?? '';
+  const line = reasonLine(reason);
   return line === '' ? 'no-data' : `no-data (${line})`;
 }
 
@@ -214,7 +186,9 @@ const runsOf = (options: Options, environment: Environment): Op<RunSource> =>
     const file =
       environment.env[T3_DATA_VARIABLE] ?? join(homedir(), '.t3', 'userdata', 'statev2.sqlite');
     const read =
-      options.runs === undefined ? runsOfDatabase(file, environment.now) : runsOfFile(options.runs);
+      options.runs === undefined
+        ? runsOfDatabase(file, environment.now, options.window)
+        : runsOfFile(options.runs);
     if (read.kind === 'ok') {
       return Promise.resolve({
         ...read.value,
@@ -247,22 +221,53 @@ const sessionsOf = (
     return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
   });
 
-export const gatherFacts = (options: Options, environment: Environment): Op<Facts> =>
-  op('gatherFacts')(async (ctx) => {
-    const sessions = await ctx.use(sessionsOf(options, environment));
-    const processes = harnessProcesses();
-    const tracker = environment.tracker ?? emptyTracker();
+const processesOf = (): Op<readonly HarnessProcess[] | undefined> => harnessProcesses;
+
+const trackerOf = (environment: Environment): Op<TrackerFacts> =>
+  op('trackerOf')(async (ctx) => {
+    if (environment.tracker !== undefined) return environment.tracker;
+    return environment.tracking === undefined ? emptyTracker() : ctx.use(environment.tracking);
+  });
+
+const worktreesOf = (
+  repository: RepositoryFacts,
+  tracker: TrackerFacts,
+): Op<readonly Worktree[] | undefined> =>
+  op('worktreesOf')(async (ctx) => {
+    if (repository.listed === undefined) return undefined;
     const wanted = new Set([
       ...(tracker.claims ?? []).map((claim) => claim.issue),
       ...tracker.pulls.keys(),
     ]);
-    const runs = await ctx.use(runsOf(options, environment));
+    const branches = repository.remoteBranches;
+    const chosen = repository.listed.filter((worktree) => {
+      const issue = nameOfWorktree(worktree.path)?.issue;
+      if (issue === undefined) return false;
+      return branches === undefined || wanted.has(issue) || branches.has(`issue-${String(issue)}`);
+    });
+    return ctx.use(inspectWorktrees(chosen));
+  });
+
+export const gatherFacts = (options: Options, environment: Environment): Op<Facts> =>
+  op('gatherFacts')(async (ctx) => {
+    const found = await ctx.use(
+      readSources({
+        tracker: trackerOf(environment),
+        repository: repositoryFacts(environment.cwd),
+        processes: processesOf(),
+        runs: runsOf(options, environment),
+        sessions: sessionsOf(options, environment),
+      }),
+    );
+    const { tracker, repository, runs } = found;
     return {
       now: environment.now,
-      sessions,
-      directories: await ctx.use(directoriesOf(sessions ?? [], environment.now)),
-      processes: processes.kind === 'ok' ? processes.value : undefined,
-      ...(await ctx.use(gitFacts(environment.cwd, wanted))),
+      sessions: found.sessions,
+      directories: await ctx.use(directoriesOf(found.sessions ?? [], environment.now)),
+      processes: found.processes,
+      worktrees: await ctx.use(worktreesOf(repository, tracker)),
+      remoteBranches: repository.remoteBranches,
+      mainClone: repository.mainClone,
       ...tracker,
       runs: runs.runs,
       runsSource: runs.source,
@@ -311,11 +316,31 @@ export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Op
   ].join('\n');
 }
 
+const costOf = (options: Options, environment: Environment): Op<Outcome> =>
+  op('costOf')(async (ctx) => {
+    const source = await ctx.use(runsOf(options, environment));
+    const cost = await ctx.use(
+      costReport({
+        directory: options.directory ?? defaultDirectory(environment.env),
+        window: options.window,
+        now: environment.now,
+        repository: options.repository,
+        prices: options.prices ?? DEFAULT_PRICES,
+        json: options.json,
+        runs: source.runs,
+        links: source.links,
+        read: environment.read,
+      }),
+    );
+    return { code: cost.ok ? EXIT_PASS : EXIT_FAILURE, text: cost.text };
+  });
+
 export const run = (args: readonly string[], environment: Environment): Op<Outcome> =>
   op('run')(async (ctx) => {
     const options = parseOptions(args);
     if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
     if (options.self) return ctx.use(selfCheck(environment));
+    if (options.cost) return ctx.use(costOf(options, environment));
     const facts = await ctx.use(gatherFacts(options, environment));
     const unread = [facts.sessions, facts.processes, facts.worktrees, facts.claims].every(
       (source) => source === undefined,
@@ -327,10 +352,9 @@ export const run = (args: readonly string[], environment: Environment): Op<Outco
 export function workerReport(args: readonly string[], environment: Environment): Op<Outcome> {
   return op('worker-report')(async (ctx) => {
     const options = parseOptions(args);
-    if (options === undefined || options.self || !options.tracker) {
+    if (options === undefined || options.self || options.cost || !options.tracker) {
       return ctx.use(run(args, environment));
     }
-    const tracker = await ctx.use(readTracker(options, environment.read));
-    return ctx.use(run(args, { ...environment, tracker }));
+    return ctx.use(run(args, { ...environment, tracking: readTracker(options, environment.read) }));
   });
 }

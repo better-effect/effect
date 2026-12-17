@@ -4,7 +4,8 @@ import { err, ok, op } from '@better-effect/kernel';
 import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import { logFilesSince, parseLine, readLines } from './airlocks/otel-files.ts';
+import { logFilesSince, readLines } from './airlocks/otel-files.ts';
+import { parseLine } from './parse-line.ts';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
 import { comparisonLines, comparisonSummary } from './compare-render.ts';
@@ -17,6 +18,7 @@ import { slowExtrasOf } from './slow-report.ts';
 import type { SlowExtras } from './slow.ts';
 import { vendorRows, vendorTable } from './vendors.ts';
 import { logRecordsOf } from './otlp.ts';
+import type { LogRecord } from './otlp.ts';
 import { detailOf, shownSessions, tableOf } from './render.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
 import { harnessSources } from './sources.ts';
@@ -119,7 +121,13 @@ export function parseOptions(
 
 type Read<A> = SyncResult<A, OtelReportError>;
 
-const eventsOf = (files: readonly string[], since: number): Op<Read<SessionEvent[]>> =>
+export type RecordTap = (record: LogRecord) => void;
+
+const eventsOf = (
+  files: readonly string[],
+  since: number,
+  onRecord: RecordTap | undefined,
+): Op<Read<SessionEvent[]>> =>
   op('eventsOf')(async () => {
     const events: SessionEvent[] = [];
     for (const file of files) {
@@ -127,6 +135,7 @@ const eventsOf = (files: readonly string[], since: number): Op<Read<SessionEvent
         if (line === '') return;
         for (const record of logRecordsOf(parseLine(line))) {
           if (record.time < since) continue;
+          onRecord?.(record);
           const event = sessionEventOf(record);
           if (event !== undefined) events.push(event);
         }
@@ -140,7 +149,8 @@ const compared = (result: Report, options: Options): Op<Report> =>
   op('compared')(async () => {
     const { layout } = options;
     if (options.compare !== true || layout === undefined) return Promise.resolve(result);
-    const root = options.processRoot ?? defaultProcessRoot();
+    const fallback = options.processRoot === undefined ? defaultProcessRoot() : undefined;
+    const root = options.processRoot ?? (fallback?.kind === 'ok' ? fallback.value : '');
     const docs = readProcessDocs(root, layout);
     if (docs.kind !== 'ok') {
       return Promise.resolve({
@@ -164,11 +174,13 @@ const allEvents = (
   files: readonly string[],
   since: number,
   sources: readonly EventSource[],
+  onRecord: RecordTap | undefined,
 ): Op<Read<SessionEvent[]>> =>
   op('allEvents')(async (ctx) => {
-    const logged = await ctx.use(eventsOf(files, since));
+    const logged = await ctx.use(eventsOf(files, since, onRecord));
     if (logged.kind !== 'ok') return logged;
-    const more = sources.flatMap((source) => source(since));
+    const more: SessionEvent[] = [];
+    for (const source of sources) more.push(...(await ctx.use(source(since))));
     return ok([...logged.value, ...more].toSorted((first, second) => first.time - second.time));
   });
 
@@ -192,13 +204,14 @@ export const report = (
   options: Options,
   now: number,
   sources: readonly EventSource[] = [],
+  onRecord?: RecordTap,
 ): Op<Read<Report>> =>
   op('report')(async (ctx) => {
     const since = now - options.window;
     const files = logFilesSince(options.directory, since);
     if (files.kind !== 'ok' && sources.length === 0) return files;
     const logs = files.kind === 'ok' ? files.value : [];
-    const events = await ctx.use(allEvents(logs, since, sources));
+    const events = await ctx.use(allEvents(logs, since, sources, onRecord));
     if (events.kind !== 'ok') return events;
     if (logs.length === 0 && events.value.length === 0) {
       return err(

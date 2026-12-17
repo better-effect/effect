@@ -12,7 +12,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -106,7 +106,7 @@ async function run(
 ): Promise<{ result: CheckResult; world: Detector; dir: string }> {
   const dir = await makeProject(files);
   const world = detector(dir, behaviour);
-  const result = await promiseOfOp(
+  const result = await valueOfOp(
     check(await projectInfo(dir), { strict, json: false }, world.ports),
   );
   return { result, world, dir };
@@ -300,7 +300,7 @@ describe('check jscpd step', () => {
     async () => {
       const dir = await makeProject(SRC_ONLY);
       const world = detector(dir, one);
-      const outcome = await promiseOfOp(runCheckCommand([], await projectInfo(dir), world.ports));
+      const outcome = await valueOfOp(runCheckCommand([], await projectInfo(dir), world.ports));
       expect(outcome.exitCode).toBe(0);
       expect(
         outcome.lines.some((line) => line.startsWith('warning: src/a.ts:3: jscpd/duplicate')),
