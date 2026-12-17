@@ -1,13 +1,7 @@
 import { all } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  DEFAULT_LIMITS,
-  mergedUsage,
-  report,
-  traceUsageEvents,
-  usageOfRecord,
-} from '@better-effect/tools-otel-report';
+import { leanScan } from '@better-effect/tools-otel-report';
 import type { SessionTelemetry, UsageEvent } from '@better-effect/tools-otel-report';
 import { readPrices } from './airlocks/prices.ts';
 import { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
@@ -76,31 +70,8 @@ export function slotsOf(
 
 export const costTelemetry = (directory: string, window: number, now: number): Op<CostTelemetry> =>
   op('cost-telemetry')(async (ctx) => {
-    const logUsage: UsageEvent[] = [];
-    const telemetry = await ctx.use(
-      report(
-        {
-          directory,
-          window,
-          limits: DEFAULT_LIMITS,
-          slot: undefined,
-          session: undefined,
-          all: true,
-          json: false,
-        },
-        now,
-        [],
-        (record) => {
-          const event = usageOfRecord(record);
-          if (event !== undefined) logUsage.push(event);
-        },
-      ),
-    );
-    const traces = await ctx.use(traceUsageEvents(directory, now - window));
-    return {
-      sessions: telemetry.kind === 'ok' ? telemetry.value.sessions : [],
-      usage: mergedUsage(logUsage, traces),
-    };
+    const scan = await ctx.use(leanScan(directory, now - window, now));
+    return { sessions: scan.sessions, usage: scan.usage };
   });
 
 const windowsOf = (request: CostRequest): Op<readonly ClaimWindow[] | undefined> =>
