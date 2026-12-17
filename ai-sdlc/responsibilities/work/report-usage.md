@@ -8,7 +8,7 @@
 
 <do>
 
-- Check that your trace note holds the tokens and the cost of the item.
+- Check the trace note's token and cost fields against `ai-sdlc/common-knowledge/usage.md` and `ai-sdlc/common-knowledge/context.md`.
 - Report once. A second finish of the same run reports nothing more.
 - Take no second item: one run works one item, whatever its outcome.
 
