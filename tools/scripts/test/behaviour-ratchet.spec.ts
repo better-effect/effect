@@ -23,7 +23,7 @@ import {
   writeFiles,
 } from './support/behaviour-ratchet.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const ESCAPED_TITLE = `it('\\u005b${DEMO}] checks the feature', () => {});\n`;
 

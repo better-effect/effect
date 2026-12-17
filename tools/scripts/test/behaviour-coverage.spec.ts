@@ -8,7 +8,7 @@ import {
   scanSpecIds,
 } from '../../../packages/tools/behaviour-coverage/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 import { DEFAULT_LEDGER } from './support/behaviour-ratchet.ts';
 

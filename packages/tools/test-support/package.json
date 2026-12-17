@@ -7,11 +7,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    "./api-map-results": {
-      "@better-effect/source": "./src/api-map-results.ts",
-      "types": "./src/api-map-results.ts",
-      "import": "./src/api-map-results.ts",
-      "default": "./src/api-map-results.ts"
+    "./results": {
+      "@better-effect/source": "./src/results.ts",
+      "types": "./src/results.ts",
+      "import": "./src/results.ts",
+      "default": "./src/results.ts"
     },
     "./console": {
       "@better-effect/source": "./src/console.ts",

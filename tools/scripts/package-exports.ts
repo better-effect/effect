@@ -1,11 +1,30 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { err, ok } from '@better-effect/core';
+import { err, NamedError, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { isRecord } from '@better-effect/kernel/guards';
 import ts from 'typescript';
-import { ApiMapError } from './api-map-error.ts';
-import { isRecord } from './api-map-model.ts';
-import type { ExportInfo, ExportKind } from './api-map-model.ts';
+
+export class PackageExportsError extends NamedError('PackageExportsError')<{
+  readonly message: string;
+}> {}
+
+export type ExportKind =
+  | 'class'
+  | 'function'
+  | 'const'
+  | 'namespace'
+  | 'enum'
+  | 'interface'
+  | 'type'
+  | 'other';
+
+export interface ExportInfo {
+  readonly name: string;
+  readonly kinds: readonly ExportKind[];
+  readonly file: string;
+  readonly line: number;
+}
 
 const COMPILER_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ES2023,
@@ -50,14 +69,14 @@ function infoOf(checker: ts.TypeChecker, root: string, symbol: ts.Symbol): Expor
 export function listExports(
   files: readonly string[],
   root: string,
-): Result<ReadonlyMap<string, readonly ExportInfo[]>, ApiMapError> {
+): Result<ReadonlyMap<string, readonly ExportInfo[]>, PackageExportsError> {
   const program = ts.createProgram([...files], COMPILER_OPTIONS);
   const checker = program.getTypeChecker();
   const result = new Map<string, readonly ExportInfo[]>();
   for (const file of files) {
     const source = program.getSourceFile(file);
     if (source === undefined) {
-      return err(new ApiMapError({ message: `cannot read ${path.relative(root, file)}` }));
+      return err(new PackageExportsError({ message: `cannot read ${path.relative(root, file)}` }));
     }
     const moduleSymbol = checker.getSymbolAtLocation(source);
     const exported = moduleSymbol === undefined ? [] : checker.getExportsOfModule(moduleSymbol);

@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
+import { listExports, resolveMainEntry } from '../package-exports.ts';
 import { readExceptions } from '../lint-api-casing-allow.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCHEMA_FOLDER = path.join(REPO_ROOT, 'packages/schema');

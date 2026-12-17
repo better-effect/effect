@@ -29,7 +29,7 @@ import {
 } from './support/behaviour-ratchet.ts';
 import type { Output } from './support/behaviour-ratchet.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, '../../..');

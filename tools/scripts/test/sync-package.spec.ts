@@ -15,7 +15,6 @@ const PUBLISHED_ENTRY = {
   default: './dist/index.js',
 };
 const SOURCE_ENTRY = { '@better-effect/source': './src/index.ts', ...PUBLISHED_ENTRY };
-const API_MAP_ROW = '| [sync](sync.md) | `@better-effect/sync` `.` | compared |';
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -92,13 +91,10 @@ describe('sync/package', () => {
     expect(result).toMatchObject({ status: 0, stdout: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
   });
 
-  it('[sync-package:4] the size gate and the API map know the package', () => {
+  it('[sync-package:4] the size gate knows the package', () => {
     const budgets = record(readJson(path.join(ROOT, 'tools/scripts/size-budgets.json')));
     expect(budgets['sync'], 'tools/scripts/size-budgets.json has no "sync" entry').toStrictEqual({
       entry: 'packages/sync/dist/index.js',
     });
-    const rows = readText(path.join(ROOT, 'docs/api-map/README.md')).split('\n');
-    const row = rows.find((line) => line.startsWith('| [sync](sync.md) |'));
-    expect(row?.slice(0, API_MAP_ROW.length)).toBe(API_MAP_ROW);
   });
 });

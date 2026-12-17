@@ -25,7 +25,7 @@ import {
   realPath,
 } from '../src/airlocks/script-io.ts';
 import { ScriptIoError } from '../src/script-io-error.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../src/airlocks/script-io.ts');
 const MANIFEST_LABEL = 'package.json';

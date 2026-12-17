@@ -5,7 +5,7 @@ import { run as runOp } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { main } from '../../../packages/tools/clean-room/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {

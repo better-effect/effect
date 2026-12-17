@@ -28,8 +28,8 @@ import type { Files, Repo } from './support/pr-size.ts';
 
 const GENERATED_FILES: Files = {
   '.gitattributes': [
-    'docs/api-map/** linguist-generated=true',
-    'docs/api-map/manual.md linguist-generated=false',
+    'docs/migration/exports/** linguist-generated=true',
+    'docs/migration/exports/manual.md linguist-generated=false',
     '/pnpm-lock.yaml linguist-generated=true',
     '',
   ].join('\n'),
@@ -157,7 +157,7 @@ describe('[pr-size] generated paths', () => {
   it('[PS-07] lines under a generated path are not counted', () => {
     const repo = repository(GENERATED_FILES);
     commit(repo, {
-      'docs/api-map/a b → ü.md': lines(5000, 'page'),
+      'docs/migration/exports/a b → ü.md': lines(5000, 'page'),
       'pnpm-lock.yaml': lines(700, 'lock'),
       'src/new.ts': lines(900, 'hand'),
     });
@@ -168,7 +168,7 @@ describe('[pr-size] generated paths', () => {
   it('[PS-07] handwritten lines above the limit fail whatever the generated lines are', () => {
     const repo = repository(GENERATED_FILES);
     commit(repo, {
-      'docs/api-map/a.md': lines(3000, 'page'),
+      'docs/migration/exports/a.md': lines(3000, 'page'),
       'src/new.ts': lines(2001, 'hand'),
     });
 
@@ -178,11 +178,11 @@ describe('[pr-size] generated paths', () => {
   it('[PS-07] a look-alike path and a path marked false are counted', () => {
     const repo = repository(GENERATED_FILES);
     commit(repo, {
-      'src/docs/api-map/x.ts': lines(10, 'nested'),
-      'docs/api-map-notes.md': lines(11, 'notes'),
+      'src/docs/migration/exports/x.ts': lines(10, 'nested'),
+      'docs/migration/exports-notes.md': lines(11, 'notes'),
       'packages/x/pnpm-lock.yaml': lines(12, 'lock'),
-      'docs/api-map/manual.md': lines(13, 'manual'),
-      'docs/api-map/real.md': lines(14, 'real'),
+      'docs/migration/exports/manual.md': lines(13, 'manual'),
+      'docs/migration/exports/real.md': lines(14, 'real'),
     });
 
     expectPass(run(repo), 46);
@@ -192,12 +192,12 @@ describe('[pr-size] generated paths', () => {
     const repo = repository({
       ...GENERATED_FILES,
       'src/in.md': lines(30, 'inward'),
-      'docs/api-map/out.md': lines(30, 'outward'),
+      'docs/migration/exports/out.md': lines(30, 'outward'),
     });
     rmSync(path.join(repo.cwd, 'src/in.md'));
-    rmSync(path.join(repo.cwd, 'docs/api-map/out.md'));
+    rmSync(path.join(repo.cwd, 'docs/migration/exports/out.md'));
     commit(repo, {
-      'docs/api-map/in.md': `${lines(30, 'inward')}${lines(5, 'more')}`,
+      'docs/migration/exports/in.md': `${lines(30, 'inward')}${lines(5, 'more')}`,
       'src/out.md': `${lines(30, 'outward')}${lines(7, 'extra')}`,
     });
 
@@ -239,7 +239,7 @@ describe('[pr-size] generated paths', () => {
         'check-attr',
         'linguist-generated',
         '--',
-        'docs/api-map/README.md',
+        'docs/migration/exports/core.md',
         'pnpm-lock.yaml',
         'tools/scripts/pr-size.ts',
       ],
@@ -252,7 +252,7 @@ describe('[pr-size] generated paths', () => {
       [],
     );
     expect(answers.trim().split('\n')).toEqual([
-      'docs/api-map/README.md: linguist-generated: true',
+      'docs/migration/exports/core.md: linguist-generated: true',
       'pnpm-lock.yaml: linguist-generated: true',
       'tools/scripts/pr-size.ts: linguist-generated: unspecified',
     ]);

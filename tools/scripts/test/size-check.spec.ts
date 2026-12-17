@@ -16,7 +16,7 @@ import type { Result } from '@better-effect/core';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { SizeBudget, SizeMeasure } from '../size-check.ts';
 import type { MeasureError, SizeCheckError } from '../size-check-error.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/results';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const SCRIPT_PATH = path.resolve(import.meta.dirname, '../size-check.ts');

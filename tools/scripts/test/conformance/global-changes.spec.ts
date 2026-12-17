@@ -11,7 +11,7 @@ import {
   packageEntries,
   snapshotObjects,
 } from '../../../../packages/tools/global-changes/src/index.ts';
-import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { valueOf } from '@better-effect/tools-test-support/results';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const fixtures = path.join(root, 'tools/fixtures/global-changes');
