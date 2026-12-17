@@ -1,18 +1,18 @@
 import { DEFAULT_CLOCK } from '../clock.ts';
 import { DEFAULT_ATTEMPT, DEFAULT_RANDOM, DEFAULT_SIGNAL } from '../defaults.ts';
 import { panic } from '../panic.ts';
-import type { Clock, RunContext } from '../types.ts';
+import type { Clock, RunOptions } from '../types.ts';
 
 export { HOST_TIMER_LIMIT, restOfWait } from '../clock.ts';
 
-export interface ResolvedContext extends RunContext {
+export interface ResolvedContext extends RunOptions {
   readonly signal: AbortSignal;
   readonly clock: Clock;
   readonly random: () => number;
   readonly attempt: number;
 }
 
-function wholeAttempt(ctx: RunContext | undefined): number {
+function wholeAttempt(ctx: RunOptions | undefined): number {
   const attempt = ctx?.attempt ?? DEFAULT_ATTEMPT;
   if (!Number.isInteger(attempt) || attempt < 1) {
     return panic(new RangeError('attempt must be a whole number of 1 or more'));
@@ -20,7 +20,7 @@ function wholeAttempt(ctx: RunContext | undefined): number {
   return attempt;
 }
 
-export function resolveContext(ctx?: RunContext): ResolvedContext {
+export function resolveContext(ctx?: RunOptions): ResolvedContext {
   return {
     ...ctx,
     signal: ctx?.signal ?? DEFAULT_SIGNAL,

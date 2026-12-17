@@ -1,7 +1,7 @@
 import { panic } from '../panic.ts';
 import { err } from '../result.ts';
 import type { OpResult } from '../result.ts';
-import type { RunContext } from '../types.ts';
+import type { RunOptions } from '../types.ts';
 import { reportEnding } from './ending.ts';
 import { unreachable } from '../unreachable.ts';
 
@@ -41,7 +41,7 @@ export function combineEndings<E>(observed: readonly ObservedEnding<E>[]): Combi
 }
 
 export function endWith<E>(
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   observed: readonly ObservedEnding<E>[],
 ): OpResult<never, E> {
   const combined = combineEndings(observed);

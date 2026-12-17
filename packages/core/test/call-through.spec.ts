@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { NamedError, err, map, mapError, ok, op, orElse, recover, run, tap } from '../src/index.ts';
-import type { Op, Result, RunContext } from '../src/index.ts';
+import type { Op, Result, RunOptions } from '../src/index.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 
@@ -29,7 +29,7 @@ interface Row {
   readonly fails: boolean;
   readonly wrap: (
     inner: Op<number, NotFound, { readonly tag: string }>,
-  ) => (deps: Wiring, ctx?: RunContext) => Promise<unknown>;
+  ) => (deps: Wiring, ctx?: RunOptions) => Promise<unknown>;
 }
 
 const ROWS: readonly Row[] = [
@@ -44,20 +44,20 @@ describe('core/call-through', () => {
   it.each(ROWS)(
     "[regression] $name hands its caller's deps and context to the inner op unchanged",
     async (row) => {
-      const seen: { deps: Wiring; ctx: RunContext | undefined }[] = [];
-      const inner = async (deps: Wiring, ctx?: RunContext): Promise<Result<number, NotFound>> => {
+      const seen: { deps: Wiring; ctx: RunOptions | undefined }[] = [];
+      const inner = async (deps: Wiring, ctx?: RunOptions): Promise<Result<number, NotFound>> => {
         seen.push({ deps, ctx });
         return Promise.resolve(row.fails ? err(new NotFound()) : ok(1));
       };
       const deps: Wiring = { tag: 'deps' };
-      const ctx: RunContext = {
+      const ctx: RunOptions = {
         signal: await kernelSignal(),
         clock: manualClock(),
         random: () => 0.5,
         attempt: 3,
         waitUntil: () => undefined,
         shutdown: await kernelSignal(),
-        detachGraceMs: 5,
+        detachGrace: 5,
       };
       await row.wrap(inner)(deps, ctx);
       expect(seen).toHaveLength(1);

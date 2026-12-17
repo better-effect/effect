@@ -1,8 +1,8 @@
 import { all, idempotent, op, race, timeout } from '../../src/index.ts';
-import type { Op, Result, RunContext, TimeoutLimitError } from '../../src/index.ts';
+import type { Op, Result, RunOptions, TimeoutLimitError } from '../../src/index.ts';
 import { expectType, typeOnly } from '../../../kernel/test/support/expect-type.ts';
 
-declare const byHand: (deps: object, ctx?: RunContext) => Promise<Result<number, never>>;
+declare const byHand: (deps: object, ctx?: RunOptions) => Promise<Result<number, never>>;
 
 typeOnly(() => {
   const asOp: Op<number> = byHand;

@@ -170,7 +170,7 @@ describe('core/attempt-waituntil', () => {
     expect(await seen[0]).toEqual({ kind: 'aborted', reason: 'bye' });
   });
 
-  async function cancelledRun(options: { readonly detachGraceMs?: number }) {
+  async function cancelledRun(options: { readonly detachGrace?: number }) {
     const clock = manualClock();
     const controller = abortController();
     const started = deferred<undefined>();
@@ -208,7 +208,7 @@ describe('core/attempt-waituntil', () => {
   });
 
   it('[DL-102] the grace period is configurable and Infinity waits', async () => {
-    const short = await cancelledRun({ detachGraceMs: 100 });
+    const short = await cancelledRun({ detachGrace: 100 });
     short.controller.abort('stop');
     await short.clock.advance(99);
     expect(short.aborted()).toBe(false);
@@ -216,7 +216,7 @@ describe('core/attempt-waituntil', () => {
     expect(short.aborted()).toBe(true);
     await short.running;
 
-    const forever = await cancelledRun({ detachGraceMs: Infinity });
+    const forever = await cancelledRun({ detachGrace: Infinity });
     forever.controller.abort('stop');
     await forever.clock.advance(1_000_000_000);
     expect(forever.aborted()).toBe(false);
@@ -299,7 +299,7 @@ describe('core/attempt-waituntil', () => {
   it('[DL-102] two runs on one context object do not end each other’s grace', async () => {
     const clock = manualClock();
     const controller = abortController();
-    const shared: Ctx = { clock, signal: controller.signal, detachGraceMs: 50 };
+    const shared: Ctx = { clock, signal: controller.signal, detachGrace: 50 };
     const quick = op('quick')(async () => Promise.resolve(1));
     const gate = deferred<undefined>();
     const started = deferred<undefined>();
@@ -331,8 +331,8 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(detached);
       return Promise.resolve(1);
     });
-    for (const detachGraceMs of [Number.NaN, -1]) {
-      const result = await run(parent, {}, { detachGraceMs });
+    for (const detachGrace of [Number.NaN, -1]) {
+      const result = await run(parent, {}, { detachGrace });
       expect(result.kind).toBe('defect');
     }
   });

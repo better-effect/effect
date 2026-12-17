@@ -5,7 +5,7 @@ import { run } from '../../kernel/src/run.ts';
 import { settle } from '../../kernel/src/outcome.ts';
 import { unreachable } from '../../kernel/src/unreachable.ts';
 import { timeout } from '../src/timeout.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../kernel/src/types.ts';
 import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { delayed, early, flushAll, throwNow } from '../../kernel/test/support/ops.ts';
 import { rejectionOf } from '../../kernel/test/support/thrown-by.ts';
@@ -22,7 +22,7 @@ async function loadClass(): Promise<TimeoutClass> {
   return isTimeoutClass(found) ? found : unreachable('core does not export TimeoutLimitError');
 }
 
-async function started<A, E>(target: Op<A, E>, ctx?: RunContext) {
+async function started<A, E>(target: Op<A, E>, ctx?: RunOptions) {
   const pending = early(run(target, {}, ctx));
   await flushAll();
   return { pending };

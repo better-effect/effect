@@ -385,7 +385,7 @@ Dependency injection for the choice between two import paths.
 
 Upstream purpose: Creates a tracer for upstream's tracing system whose spans, when they end and are sampled, are converted to OTLP spans (ids, parent, kind, timestamps, attributes, events, links, status from the exit value) and pushed to the batch exporter. Supports a ratio sampler (optionally parent-based, decided from the trace id), a hook to run code with the span installed in a foreign context, and configuration from `OTEL_*` variables including `OTEL_TRACES_SAMPLER`.
 
-Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `traced('name', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
+Module disposition: standard → the OpenTelemetry trace SDK: `BatchSpanProcessor` + `OTLPTraceExporter` + a `Sampler`; spans are created by `withSpan('name', op)` from `@better-effect/opentelemetry` or directly with `@opentelemetry/api` (CC-07, ST-16, ST-17; C12 `Tracer`)
 
 Package fate: see package summary (`observability/index`)
 
@@ -393,18 +393,18 @@ Package fate: see package summary (`observability/index`)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `make` | const | `standard` | `const processor = new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }), { maxExportBatchSize: 1000, scheduledDelayMillis: 5000 })`; spans: `traced('charge', charge(order))` | A backend is a span processor / exporter, not a tracer (C12 `Tracer.make`) |
+| `make` | const | `standard` | `const processor = new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }), { maxExportBatchSize: 1000, scheduledDelayMillis: 5000 })`; spans: `withSpan('charge', charge(order))` | A backend is a span processor / exporter, not a tracer (C12 `Tracer.make`) |
 | `layer` | const | `standard` | `new NodeSDK({ spanProcessors: [processor], sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) }).start()` | `sampler: { ratio, parentBased }` upstream; leave `sampler` out to keep every trace |
 | `layerFromConfig` | const | `standard` | `new NodeSDK().start()` with `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`; batch tuning via `OTEL_BSP_*` | Standard variables, read by the SDK |
 | `TraceData` | interface | `standard` | `ReadableSpan[]` from `@opentelemetry/sdk-trace`, as handed to `SpanExporter.export(spans, done)`; in tests `new InMemorySpanExporter().getFinishedSpans()` | The OTLP envelope is built by the exporter |
 | `ResourceSpan` | interface | `standard` | `span.resource` on each `ReadableSpan` | Grouping by resource happens at serialization |
-| `ScopeSpan` | interface | `open` | Q-C24-03. Today, with the API directly: `span.instrumentationScope` is whatever you passed to `trace.getTracer('billing', '1.4.2')` | Upstream reports one fixed scope (the library's name and version) for every span. Which scope do spans from `traced(name, op)` report: (a) a fixed `@better-effect/opentelemetry` scope with the better-effect version (this would also be where ST-42 lands); (b) a caller-supplied tracer, e.g. `traced(name, op, { tracer })` or `tracedWith(trace.getTracer('billing'))`, so backends can filter by application module; (c) fixed by default, overridable? Related: Q-C12-02 (span options on `traced`) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
+| `ScopeSpan` | interface | `open` | Q-C24-03. Today, with the API directly: `span.instrumentationScope` is whatever you passed to `trace.getTracer('billing', '1.4.2')` | Upstream reports one fixed scope (the library's name and version) for every span. Which scope do spans from `withSpan(name, op)` report: (a) a fixed `@better-effect/opentelemetry` scope with the better-effect version (this would also be where ST-42 lands); (b) a caller-supplied tracer, e.g. `withSpan(name, op, { tracer })` or `tracedWith(trace.getTracer('billing'))`, so backends can filter by application module; (c) fixed by default, overridable? Related: Q-C12-02 (span options on `withSpan`) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
 
 ## You already have this
 
 **A standard already covers it** (`standard`, 5)
 
-- `OtlpTracer.make` → `const processor = new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }), { maxExportBatchSize: 1000, scheduledDelayMillis: 5000 })`; spans: `traced('charge', charge(order))`
+- `OtlpTracer.make` → `const processor = new BatchSpanProcessor(new OTLPTraceExporter({ url, headers }), { maxExportBatchSize: 1000, scheduledDelayMillis: 5000 })`; spans: `withSpan('charge', charge(order))`
 - `OtlpTracer.layer` → `new NodeSDK({ spanProcessors: [processor], sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) }).start()`
 - `OtlpTracer.layerFromConfig` → `new NodeSDK().start()` with `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_TRACES_SAMPLER=parentbased_traceidratio`, `OTEL_TRACES_SAMPLER_ARG=0.1`; batch tuning via `OTEL_BSP_*`
 - `OtlpTracer.TraceData` → `ReadableSpan[]` from `@opentelemetry/sdk-trace`, as handed to `SpanExporter.export(spans, done)`; in tests `new InMemorySpanExporter().getFinishedSpans()`
@@ -424,11 +424,11 @@ A tracer that exports to OpenTelemetry without being an OpenTelemetry tracer. Th
 
 ## Notes and gaps
 
-- Span content mapping, for dashboards that survive the migration: span kind, attributes, events and links map one-to-one (C12 `Tracer`). Status: upstream derives it from the exit value (success → OK, interruption → OK with an interruption attribute, failure → ERROR with an exception event). For `traced` the natural equivalents are `settle`-style outcomes: `ok` → unset/OK, `failure` → ERROR with `error.type` = the `name`, `defect` → ERROR with `recordException`, `aborted` → a cancellation attribute. G2 (runtime view) already states that attempt number and error tag are recorded as attributes; the exact attribute names are not written down anywhere yet and belong with Q-C12-02.
+- Span content mapping, for dashboards that survive the migration: span kind, attributes, events and links map one-to-one (C12 `Tracer`). Status: upstream derives it from the exit value (success → OK, interruption → OK with an interruption attribute, failure → ERROR with an exception event). For `withSpan` the natural equivalents are `settle`-style outcomes: `ok` → unset/OK, `failure` → ERROR with `error.type` = the `name`, `defect` → ERROR with `recordException`, `aborted` → a cancellation attribute. G2 (runtime view) already states that attempt number and error tag are recorded as attributes; the exact attribute names are not written down anywhere yet and belong with Q-C12-02.
 - Sampling: upstream's ratio sampler keeps a trace when the low bits of its id clear a threshold, so all spans of a trace share the decision; `TraceIdRatioBasedSampler` gives the same guarantee, and `ParentBasedSampler` is the `parentBased: true` default.
 - The `context` hook (make the current span visible to foreign code) is the SDK's context manager; `NodeSDK` installs an `AsyncLocalStorage`-based one. G3 BP-01 tracks TC39 AsyncContext for runtimes without it.
 - Outgoing and incoming trace headers are handled by the OTel propagation API (C22), not by the tracer backend.
-- Open (`ScopeSpan`): Upstream reports one fixed scope (the library's name and version) for every span. Which scope do spans from `traced(name, op)` report: (a) a fixed `@better-effect/opentelemetry` scope with the better-effect version (this would also be where ST-42 lands); (b) a caller-supplied tracer, e.g. `traced(name, op, { tracer })` or `tracedWith(trace.getTracer('billing'))`, so backends can filter by application module; (c) fixed by default, overridable? Related: Q-C12-02 (span options on `traced`) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed.
+- Open (`ScopeSpan`): Upstream reports one fixed scope (the library's name and version) for every span. Which scope do spans from `withSpan(name, op)` report: (a) a fixed `@better-effect/opentelemetry` scope with the better-effect version (this would also be where ST-42 lands); (b) a caller-supplied tracer, e.g. `withSpan(name, op, { tracer })` or `tracedWith(trace.getTracer('billing'))`, so backends can filter by application module; (c) fixed by default, overridable? Related: Q-C12-02 (span options on `withSpan`) R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed.
 
 ---
 <!-- file: api/packages/effect/observability/PrometheusMetrics.md -->
@@ -485,9 +485,9 @@ A Prometheus formatter for metrics that were not in Prometheus format because th
 
 Upstream purpose: Barrel of upstream's built-in telemetry export (`effect/unstable/observability`): a home-grown OTLP/HTTP exporter for the library's own logs, metrics and spans (JSON or protobuf, batching, retry, env-var configuration), an OTLP relay route for browser telemetry, and a Prometheus text formatter with a `/metrics` route. None of it uses the OpenTelemetry SDK; it re-implements the export half of it for upstream's private tracer, logger and metric registry.
 
-Module disposition: standard → the OpenTelemetry SDK and its OTLP / Prometheus exporters, registered once at the composition root; op code keeps calling `@opentelemetry/api` and `traced(name, op)` from `@better-effect/opentelemetry` (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry SDK and its OTLP / Prometheus exporters, registered once at the composition root; op code keeps calling `@opentelemetry/api` and `withSpan(name, op)` from `@better-effect/opentelemetry` (CC-07, ST-16, ST-17)
 
-Package fate: not needed as a package: there is no `@better-effect/otlp` and `@better-effect/opentelemetry` stays what G2 says it is (`traced`, automatic span names, ST-42 Version attribute). Upstream needs its own exporter because its tracer, logger and metric registry are private formats; better-effect emits through `@opentelemetry/api` (C10 `Metric`, C12 `Tracer`, `Logger`), so the stock SDK exports it. The OTLP relay is an out-of-scope recipe (framework route or the OpenTelemetry Collector). Three things are open: who flushes telemetry at exit (Q-C24-01), the recommended setup on fetch-only runtimes (Q-C24-02), and the instrumentation scope `traced` reports (Q-C24-03)
+Package fate: not needed as a package: there is no `@better-effect/otlp` and `@better-effect/opentelemetry` stays what G2 says it is (`withSpan`, automatic span names, ST-42 Version attribute). Upstream needs its own exporter because its tracer, logger and metric registry are private formats; better-effect emits through `@opentelemetry/api` (C10 `Metric`, C12 `Tracer`, `Logger`), so the stock SDK exports it. The OTLP relay is an out-of-scope recipe (framework route or the OpenTelemetry Collector). Three things are open: who flushes telemetry at exit (Q-C24-01), the recommended setup on fetch-only runtimes (Q-C24-02), and the instrumentation scope `withSpan` reports (Q-C24-03)
 
 ## Exports (9)
 
@@ -500,7 +500,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 | `OtlpProxy` | namespace-re-export | `out-of-scope` | `app.post('/otlp/v1/:signal', (c) => proxy(collector + '/v1/' + c.req.param('signal'), { raw: c.req.raw, headers }))` with `hono/proxy` | For Fastify use `@fastify/http-proxy`; to write no route, run the Collector's OTLP/HTTP receiver with CORS; see [OtlpProxy](OtlpProxy.md) |
 | `OtlpResource` | namespace-re-export | `standard` | `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })` | See `observability/OtlpResource` |
 | `OtlpSerialization` | namespace-re-export | `standard` | `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP) | For protobuf use `@opentelemetry/exporter-trace-otlp-proto`; see [OtlpSerialization](OtlpSerialization.md) |
-| `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)` | See `observability/OtlpTracer` |
+| `OtlpTracer` | namespace-re-export | `standard` | `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `withSpan('charge', op)` | See `observability/OtlpTracer` |
 | `PrometheusMetrics` | namespace-re-export | `standard` | `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders` | For a Prometheus-native service with no OTel SDK use `@prometheus-io/client` and `await register.metrics()`; see [PrometheusMetrics](PrometheusMetrics.md) |
 
 ## You already have this
@@ -513,7 +513,7 @@ Package fate: not needed as a package: there is no `@better-effect/otlp` and `@b
 - `observability.OtlpMetrics` → `new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter({ url }), exportIntervalMillis: 10_000 })`
 - `observability.OtlpResource` → `resourceFromAttributes({ [ATTR_SERVICE_NAME]: 'billing', [ATTR_SERVICE_VERSION]: '1.4.2' })`
 - `observability.OtlpSerialization` → `@opentelemetry/exporter-trace-otlp-http` (JSON OTLP over HTTP)
-- `observability.OtlpTracer` → `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `traced('charge', op)`
+- `observability.OtlpTracer` → `new NodeSDK({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url }))], sampler })`; spans come from `withSpan('charge', op)`
 - `observability.PrometheusMetrics` → `new PrometheusExporter({ port: 9464 })` from `@opentelemetry/exporter-prometheus`, in `metricReaders`
 
 **Not our product area; write this instead** (`out-of-scope`, 1)
@@ -531,7 +531,7 @@ An OpenTelemetry exporter that avoids depending on OpenTelemetry. Nine modules o
 
 ## Notes and gaps
 
-- This barrel is the answer to "how does telemetry leave the process". In better-effect the question has no library-specific answer: ops emit through `@opentelemetry/api` (C10 `Metric` → standard, C12 `Tracer` → standard, `LogLevel` → `SeverityNumber`, `Logger` → the app logger in deps or OTel Logs), and whichever OpenTelemetry SDK the application registers exports it. `@better-effect/opentelemetry` only adds `traced(name, op)`.
+- This barrel is the answer to "how does telemetry leave the process". In better-effect the question has no library-specific answer: ops emit through `@opentelemetry/api` (C10 `Metric` → standard, C12 `Tracer` → standard, `LogLevel` → `SeverityNumber`, `Logger` → the app logger in deps or OTel Logs), and whichever OpenTelemetry SDK the application registers exports it. `@better-effect/opentelemetry` only adds `withSpan(name, op)`.
 - Composition-root sketch (the whole of upstream's `Otlp.layer`, in SDK terms):
 
   ```ts
@@ -556,5 +556,5 @@ An OpenTelemetry exporter that avoids depending on OpenTelemetry. Nine modules o
   await sdk.shutdown();
   ```
 - Target docs page: "Observability with OpenTelemetry" gets a section "Exporting: OTLP and Prometheus (upstream `effect/unstable/observability`)" that shows the upstream layer next to this setup, as a platform-note. Nothing is dropped from the docs.
-- Related open questions already recorded: Q-C09-06 (no ambient logger, being confirmed), Q-C10-01 (automatic per-op metrics), Q-C12-02 (span options on `traced`), and trace-header handling in C22 (OTel propagation API).
+- Related open questions already recorded: Q-C09-06 (no ambient logger, being confirmed), Q-C10-01 (automatic per-op metrics), Q-C12-02 (span options on `withSpan`), and trace-header handling in C22 (OTel propagation API).
 - New open questions from this batch: Q-C24-01 (`OtlpExporter.Flusher`), Q-C24-02 (`Otlp.layerJson`), Q-C24-03 (`OtlpTracer.ScopeSpan`).

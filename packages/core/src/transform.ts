@@ -7,16 +7,16 @@ import type {
   ReturnedDeps,
   ReturnedError,
   ReturnedValue,
-  RunContext,
+  RunOptions,
   RunnableOp,
 } from '@better-effect/kernel';
 
-function checkAbort(ctx: RunContext | undefined): void {
+function checkAbort(ctx: RunOptions | undefined): void {
   ctx?.signal?.throwIfAborted();
 }
 
 export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op<B, E, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<B, E>> => {
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<B, E>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind !== 'ok') {
       return r;
@@ -27,7 +27,7 @@ export function map<A, E, R, B>(op: Op<A, E, R>, f: (value: A) => B): NoInfer<Op
 }
 
 export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoInfer<Op<A, E2, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E2>> => {
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<A, E2>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind === 'ok') {
       return r;
@@ -38,7 +38,7 @@ export function mapError<A, E, R, E2>(op: Op<A, E, R>, f: (error: E) => E2): NoI
 }
 
 export function tap<A, E, R>(op: Op<A, E, R>, f: (value: A) => unknown): NoInfer<Op<A, E, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<A, E>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind === 'ok') {
       checkAbort(ctx);
@@ -53,7 +53,7 @@ export function orElse<A, E, R, X extends AnyOp>(
   handler: (error: E) => X,
 ): NoInfer<Op<A | ReturnedValue<X>, ReturnedError<X>, R & ReturnedDeps<X>>>;
 export function orElse(op: RunnableOp, handler: (error: unknown) => RunnableOp): RunnableOp {
-  return async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> => {
+  return async (deps: unknown, ctx?: RunOptions): Promise<OpResult<unknown, unknown>> => {
     const r = await invoke(op, deps, ctx);
     if (r.kind === 'ok') {
       return r;

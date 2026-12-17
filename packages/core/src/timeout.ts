@@ -18,7 +18,7 @@ import type {
   ReturnedDeps,
   ReturnedError,
   ReturnedValue,
-  RunContext,
+  RunOptions,
   RunnableOp,
   Scope,
   Task,
@@ -43,14 +43,14 @@ function surfaced(outcome: Ending, expiry: TimeoutLimitError): boolean {
   return outcome.kind !== 'failure' && !Object.is(causeOf(outcome), expiry);
 }
 
-function passThrough(ctx: RunContext | undefined, outcome: Ending): OpResult<never, unknown> {
+function passThrough(ctx: RunOptions | undefined, outcome: Ending): OpResult<never, unknown> {
   const value = causeOf(outcome);
   reportEnding(ctx, { kind: outcome.kind, value, errors: outcome.errors ?? [] });
   return endWith(ctx, [{ kind: outcome.kind, value }]);
 }
 
 function endsWithDefect(
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   outcome: Ending,
   expiry: TimeoutLimitError,
 ): OpResult<never, unknown> {
@@ -64,7 +64,7 @@ interface Expired {
   readonly caller: AbortSignal;
   readonly fallback: TimeoutOptions<RunnableOp> | undefined;
   readonly deps: unknown;
-  readonly ctx: RunContext | undefined;
+  readonly ctx: RunOptions | undefined;
 }
 
 async function afterDeadline(
@@ -91,7 +91,7 @@ async function runTimeout(
   ms: number,
   fallback: TimeoutOptions<RunnableOp> | undefined,
   deps: unknown,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   checkMs(ms, INVALID_TIMEOUT_MESSAGE);
   const caller = resolveContext(ctx);
@@ -102,7 +102,7 @@ async function runTimeout(
   Reflect.deleteProperty(unlinked, 'signal');
   const deadline = async (
     _deps: unknown,
-    own?: RunContext,
+    own?: RunOptions,
   ): Promise<OpResult<undefined, never>> => {
     await resolveContext(own).clock.sleep(ms, { signal: own?.signal });
     racing.expired = true;
@@ -143,7 +143,7 @@ export function timeout(
   options?: TimeoutOptions<RunnableOp>,
 ): RunnableOp {
   const fallback = options === undefined ? undefined : { orElse: options.orElse };
-  const timed = async (deps: unknown, ctx?: RunContext): Promise<OpResult<unknown, unknown>> =>
+  const timed = async (deps: unknown, ctx?: RunOptions): Promise<OpResult<unknown, unknown>> =>
     runTimeout(op, ms, fallback, deps, ctx);
   return options === undefined && 'idempotent' in op ? idempotent(timed) : timed;
 }

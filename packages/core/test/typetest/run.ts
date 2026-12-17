@@ -1,5 +1,5 @@
 import { op, run } from '../../src/index.ts';
-import type { Clock, Result, RunContext } from '../../src/index.ts';
+import type { Clock, Result, RunOptions } from '../../src/index.ts';
 import { expectType, typeOnly } from '../../../kernel/test/support/expect-type.ts';
 import { adminPage, cache, db, signal } from './fixtures.ts';
 import type { DbError, Forbidden, NotFound, User } from './fixtures.ts';
@@ -52,6 +52,6 @@ typeOnly(async () => {
     sleep: async () => Promise.resolve(),
     monotonic: () => 0,
   };
-  const context: RunContext = { clock, random: () => 0.25 };
+  const context: RunOptions = { clock, random: () => 0.25 };
   await run(adminPage('42'), { db }, context);
 });

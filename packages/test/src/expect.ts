@@ -52,7 +52,7 @@ function describeOutcome(outcome: Result<unknown, unknown>): string {
   }
 }
 
-export function expectOk<A, E>(outcome: Result<A, E>): A {
+export function assertOk<A, E>(outcome: Result<A, E>): A {
   if (outcome.kind === 'ok') return outcome.value;
   return panic(new AssertionError({ message: describeOutcome(outcome), cause: causeOf(outcome) }));
 }
@@ -64,7 +64,7 @@ function isTagged<E, T extends NameOf<E>>(
   return read(error, 'name') === tag;
 }
 
-export function expectFailure<A, E, T extends NameOf<E>>(
+export function assertFailure<A, E, T extends NameOf<E>>(
   outcome: Result<A, E>,
   tag: T,
 ): Extract<E, { readonly name: T }> {

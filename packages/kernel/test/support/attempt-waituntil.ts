@@ -1,6 +1,6 @@
 import { NamedError } from '../../src/named-error.ts';
 import type { Result } from '../../src/result.ts';
-import type { RunContext } from '../../src/types.ts';
+import type { RunOptions } from '../../src/types.ts';
 
 export class NotFound extends NamedError('NotFound')<{ id: string }> {}
 
@@ -19,9 +19,9 @@ export function recordingSink(): {
   };
 }
 
-export type Ctx = RunContext & {
+export type Ctx = RunOptions & {
   readonly attempt?: number;
   readonly waitUntil?: Sink;
   readonly shutdown?: AbortSignal;
-  readonly detachGraceMs?: number;
+  readonly detachGrace?: number;
 };

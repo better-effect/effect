@@ -2,7 +2,7 @@ import { op } from '../../../kernel/src/op.ts';
 import { AbandonedWork } from '../../../kernel/src/scope.ts';
 import { NamedError } from '../../../kernel/src/named-error.ts';
 import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../../kernel/src/types.ts';
 import { unreachable } from '../../../kernel/src/unreachable.ts';
 import type { Deferred } from '../../../kernel/test/support/deferred.ts';
 import {
@@ -65,7 +65,7 @@ export function sleeper(name: string, ms: number, log: string[], entry: string):
 
 export async function started<A, E>(
   target: Op<A, E>,
-  ctx?: RunContext,
+  ctx?: RunOptions,
 ): Promise<{
   readonly pending: Promise<Result<A, E>>;
   readonly watcher: { readonly isDone: () => boolean };

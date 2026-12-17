@@ -7,7 +7,7 @@ import { settle } from '../../kernel/src/outcome.ts';
 import { TimeoutLimitError } from '../../kernel/src/named-error.ts';
 import { timeout } from '../src/timeout.ts';
 import { map, mapError, tap } from '../src/transform.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../kernel/src/types.ts';
 import {
   expectAssignable,
   expectNotAssignable,
@@ -44,14 +44,14 @@ describe('core/idempotent', () => {
   });
 
   it('[DL-48] deps and run context reach the original unchanged', async () => {
-    const seen: { deps?: unknown; ctx?: RunContext | undefined } = {};
+    const seen: { deps?: unknown; ctx?: RunOptions | undefined } = {};
     const probe: Op<number, never, { id: number }> = async (deps, ctx) => {
       seen.deps = deps;
       seen.ctx = ctx;
       return Promise.resolve({ kind: 'ok', value: 1 });
     };
     const deps = { id: 7 };
-    const ctx: RunContext = { signal: abortController().signal };
+    const ctx: RunOptions = { signal: abortController().signal };
     await idempotent(probe)(deps, ctx);
     expect(seen.deps).toBe(deps);
     expect(seen.ctx?.signal).toBe(ctx.signal);

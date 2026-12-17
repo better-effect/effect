@@ -5,7 +5,7 @@ import { err, ok } from '../../kernel/src/result.ts';
 import type { Result } from '../../kernel/src/result.ts';
 import { run } from '../../kernel/src/run.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
-import type { Op, RunContext } from '../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../kernel/src/types.ts';
 import { deferred } from '../../kernel/test/support/deferred.ts';
 import { throwNow } from '../../kernel/test/support/ops.ts';
 
@@ -60,7 +60,7 @@ describe('core/run', () => {
       seen.push(ctx);
       return doubled(deps, ctx);
     };
-    const ctx: RunContext = {};
+    const ctx: RunOptions = {};
     const viaRun = await run(spy, { n: 4 }, ctx);
     const direct = await spy({ n: 4 }, ctx);
     expect(viaRun).toStrictEqual({ kind: 'ok', value: 8 });

@@ -1,7 +1,7 @@
 import { NamedError } from '../../src/named-error.ts';
 import type { Result } from '../../src/result.ts';
 import { run } from '../../src/run.ts';
-import type { Op, RunContext } from '../../src/types.ts';
+import type { Op, RunOptions } from '../../src/types.ts';
 import type { ManualClock } from './manual-clock.ts';
 
 export class ConnectionLost extends NamedError('ConnectionLost')<{ cause: unknown }> {
@@ -61,7 +61,7 @@ export async function start<A, E>(
   random: () => number = half,
   signal?: AbortSignal,
 ): Promise<Result<A, E>> {
-  const ctx: RunContext = signal === undefined ? { clock, random } : { clock, random, signal };
+  const ctx: RunOptions = signal === undefined ? { clock, random } : { clock, random, signal };
   return run(target, {}, ctx);
 }
 

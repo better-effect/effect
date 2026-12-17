@@ -1,5 +1,5 @@
 import { op, run } from '@better-effect/core';
-import type { Clock, RunContext } from '@better-effect/core';
+import type { Clock, RunOptions } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { abortController } from '../../../kernel/test/support/abort-controller.ts';
 import { nextTask, trackTimers } from '../../../kernel/test/support/host-timers.ts';
@@ -8,7 +8,7 @@ import { early, watch } from './async.ts';
 
 export interface ClockDriver {
   readonly name: string;
-  readonly context: () => RunContext;
+  readonly context: () => RunOptions;
   readonly pass: (ms: number) => Promise<void>;
   readonly idle: () => Promise<void>;
 }
@@ -30,7 +30,7 @@ const view = op('clock-view')(async (ctx) =>
   }),
 );
 
-async function clockSeenBy(context: RunContext): Promise<SeenClock> {
+async function clockSeenBy(context: RunOptions): Promise<SeenClock> {
   const seen = await view({}, context);
   return seen.kind === 'ok' ? seen.value : throwNow(new Error(`clock-view settled ${seen.kind}`));
 }

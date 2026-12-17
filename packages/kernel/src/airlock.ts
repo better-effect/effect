@@ -13,7 +13,7 @@ import { retryAfterOf } from './internal/retry-after.ts';
 import { err, ok } from './result.ts';
 import type { OpResult } from './result.ts';
 import type { Policy, PolicyInfo, RetryDelay, RetryOnError } from './retry.ts';
-import type { Clock, Op, RunContext } from './types.ts';
+import type { Clock, Op, RunOptions } from './types.ts';
 
 export interface AirlockBaseOptions<E> {
   readonly classify: (thrown: unknown) => E;
@@ -106,7 +106,7 @@ interface AirlockRun {
   readonly infoOf: <E>(attempt: number, error: E) => PolicyInfo<E>;
 }
 
-function startRun(ctx: RunContext | undefined): AirlockRun {
+function startRun(ctx: RunOptions | undefined): AirlockRun {
   const { signal, clock, random } = resolveContext(ctx);
   const startedAt = clock.now();
   const begun = monotonicNow(clock);
@@ -149,7 +149,7 @@ export function airlock<E>(options: AirlockOptions<E>): Airlock<E> {
   checkTimes(rules.times);
   checkSpacing(rules.delay, rules.policy);
   return <A>(call: (signal: AbortSignal) => PromiseLike<A> | A): Op<A, E> =>
-    async (_deps: object, ctx?: RunContext): Promise<OpResult<A, E>> => {
+    async (_deps: object, ctx?: RunOptions): Promise<OpResult<A, E>> => {
       const current = startRun(ctx);
       const { signal } = current;
       for (let attempt = 1; ; attempt += 1) {

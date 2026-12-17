@@ -1,5 +1,5 @@
 import { NamedError, causeOf, err, ok, panic, unreachable } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunOptions } from '@better-effect/core';
 import { cancellation } from './cancellation.ts';
 import { CAPTURE_TURNS, captured, thrownOf, turns } from './captured.ts';
 import type { Captured } from './captured.ts';
@@ -133,7 +133,7 @@ type Factory = (deps: object, context: FactoryContext<unknown>) => unknown;
 function startBuild(
   factories: Readonly<Record<string, Factory>>,
   outer: AbortSignal | undefined,
-  starter: RunContext | undefined,
+  starter: RunOptions | undefined,
 ): Started {
   const { signal, cancel } = cancellation();
   const stack = new AsyncDisposableStack();
@@ -316,7 +316,7 @@ function isEndingSink(candidate: unknown): candidate is (record: unknown) => voi
   return typeof candidate === 'function';
 }
 
-function conclude(ctx: RunContext | undefined, final: Final): Result<DepsRecord, unknown> {
+function conclude(ctx: RunOptions | undefined, final: Final): Result<DepsRecord, unknown> {
   if (final.kind === 'ok') return ok(final.value);
   const sink: unknown = ctx === undefined ? undefined : Reflect.get(ctx, ENDING_SINK);
   if (isEndingSink(sink)) sink(final);
@@ -378,7 +378,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     if (build.eager && !keepFailedBuild && final.kind !== 'ok') forget(build);
   };
 
-  const begin = (starter: RunContext | undefined, held: boolean): Build => {
+  const begin = (starter: RunOptions | undefined, held: boolean): Build => {
     const started = startBuild(factories, buildSignal, starter);
     const fresh: Build = { ...started, eager: held, waiters: held ? 1 : 0 };
     current = fresh;
@@ -391,7 +391,7 @@ export function wire(factories: Readonly<Record<string, Factory>>, options?: Wir
     return fresh;
   };
 
-  const deps = async (_deps: object, ctx?: RunContext): Promise<Result<DepsRecord, unknown>> => {
+  const deps = async (_deps: object, ctx?: RunOptions): Promise<Result<DepsRecord, unknown>> => {
     const signal = ctx?.signal;
     if (signal?.aborted === true) return panic(signal.reason);
     if (disposed) {

@@ -17,7 +17,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
 import { guideUrl } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
-import { DEFAULT_MIN_MS } from './no-suspicious-duration.ts';
+import { DEFAULT_MINIMUM } from './no-suspicious-duration.ts';
 import { messagesOf } from '../catalogue.ts';
 import { listOf, isProgramNode } from '../kit/node-guards.ts';
 
@@ -122,7 +122,7 @@ function isMillisUnit(node: NodeRecord, bindings: Bindings): boolean {
 
 function marked(node: NodeRecord, converted: string, bindings: Bindings): string {
   const value = Number(converted);
-  return isMillisUnit(node, bindings) && value > 0 && value < DEFAULT_MIN_MS
+  return isMillisUnit(node, bindings) && value > 0 && value < DEFAULT_MINIMUM
     ? `${converted}${MS_UNIT_COMMENT}`
     : converted;
 }

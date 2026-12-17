@@ -17,7 +17,7 @@ import { opRoute as fastifyRoute } from "./recipe-fastify.js";
 import { clientOps, opHandler, RpcUnavailable } from "./recipe-orpc.js";
 
 class UserNotFound extends NamedError("UserNotFound")<{ id: string }> {}
-class RateLimited extends NamedError("RateLimited")<{ retryAfterMs: number }> {}
+class RateLimited extends NamedError("RateLimited")<{ retryAfter: number }> {}
 type Db = { find(id: string, signal: AbortSignal): Promise<{ id: string; name: string } | undefined> };
 
 const getUser = (id: string) =>
@@ -38,7 +38,7 @@ app.get(
     deps: { db },
     failures: {
       UserNotFound: 404,
-      RateLimited: (e) => ({ status: 429, headers: { "retry-after": String(e.retryAfterMs / 1000) }, body: "slow down" }),
+      RateLimited: (e) => ({ status: 429, headers: { "retry-after": String(e.retryAfter / 1000) }, body: "slow down" }),
     },
   }),
 );
@@ -183,7 +183,7 @@ declare const client: ContractRouterClient<typeof contract>;
 const api = clientOps(client, {
   failures: {
     NOT_FOUND: (d) => new UserNotFound(d),
-    TOO_MANY_REQUESTS: () => new RateLimited({ retryAfterMs: 1000 }),
+    TOO_MANY_REQUESTS: () => new RateLimited({ retryAfter: 1000 }),
   },
 });
 const call: Op<{ id: string; name: string }, UserNotFound | RateLimited | RpcUnavailable, {}> = api.users.get({ id: "1" });

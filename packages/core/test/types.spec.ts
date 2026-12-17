@@ -22,7 +22,7 @@ import type {
   ReturnedError,
   ReturnedValue,
   RunArgs,
-  RunContext,
+  RunOptions,
   SpecDeps,
   SpecErrors,
   UnknownTags,
@@ -93,7 +93,7 @@ describe('core/types', () => {
     const noDeps: Op<number> = async () => ok(1);
     typeOnly(() => [run(noDeps), run(noDeps, {})]);
     typeOnly(() => {
-      expectEqual<RunArgs<{}>, [deps?: {}, ctx?: RunContext]>();
+      expectEqual<RunArgs<{}>, [deps?: {}, ctx?: RunOptions]>();
     });
     expect(await run(noDeps)).toStrictEqual({ kind: 'ok', value: 1 });
   });
@@ -102,7 +102,7 @@ describe('core/types', () => {
     const needsDb: Op<string, never, { db: Db }> = async (deps) => ok(deps.db.query('select 1'));
     const db: Db = { query: (sql) => sql };
     typeOnly(() => {
-      expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunContext]>();
+      expectEqual<RunArgs<{ db: Db }>, [deps: { db: Db }, ctx?: RunOptions]>();
     });
     typeOnly(() => [
       // @ts-expect-error -- deps argument is required
@@ -147,7 +147,7 @@ describe('core/types', () => {
   });
 
   it('[types:Op] a hand-written function is an op', async () => {
-    const hand = async (deps: { n: number }, _ctx?: RunContext) => ok(deps.n + 1);
+    const hand = async (deps: { n: number }, _ctx?: RunOptions) => ok(deps.n + 1);
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
@@ -156,8 +156,8 @@ describe('core/types', () => {
 
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
-    type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
-    type Other = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
+    type Plain = (deps: { n: number }, ctx?: RunOptions) => Promise<Result<number, never>>;
+    type Other = (deps: { n: number }, ctx?: RunOptions) => Promise<Result<number, never>>;
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
       expectEqual<Plain, Op<number, never, { n: number }>>();

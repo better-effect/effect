@@ -110,7 +110,7 @@ export interface RuleOptions {
   };
   "no-suspicious-duration": {
     /** Smallest literal (ms) that is accepted without a separator-style hint. Default 50; 0 is always accepted. */
-    readonly minMs?: number;
+    readonly minimum?: number;
   };
   "no-ambient-clock": {
     /** Which ambient sources to flag inside an op body. Default all four. */

@@ -15,7 +15,7 @@ import type {
   Op,
   OpContext,
   Result,
-  RunContext,
+  RunOptions,
   ValueOf,
 } from '@better-effect/core';
 
@@ -153,7 +153,7 @@ export function retry<A, E, R>(target: Op<A, E, R>, options: RetryOptions<A, E>)
   if (delay !== undefined && !isNonNegativeInteger(delay)) {
     return panic(new RangeError(INVALID_DELAY_MESSAGE));
   }
-  return async (deps: R, ctx?: RunContext) => {
+  return async (deps: R, ctx?: RunOptions) => {
     const seen = await readEnvironment({}, ctx);
     if (seen.kind !== 'ok') return seen;
     const rc = seen.value;
