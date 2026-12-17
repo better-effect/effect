@@ -1,7 +1,6 @@
-import { isAbsolute, posix } from 'node:path';
-import { hasEntry, parseJsonText, readProjectFile } from '../airlocks/project-files.ts';
+import { posix } from 'node:path';
 import { isRecord } from './ast.ts';
-import { absolutePath, isInFolder, resolvedPath } from './edges.ts';
+import { absolutePath, isInFolder } from './edges.ts';
 
 export const BORDER_FOLDER = 'airlocks';
 
@@ -21,22 +20,12 @@ export interface Border {
   readonly unreadable?: { readonly config: string; readonly reason: string };
 }
 
-function exists(path: string): boolean {
-  if (!isAbsolute(path)) return false;
-  const found = hasEntry(path);
-  return found.kind === 'ok' && found.value;
-}
-
-function foldersAbove(path: string): readonly string[] {
+export function foldersAbove(path: string): readonly string[] {
   const parent = posix.dirname(path);
   return parent === path || parent === '.' ? [] : [parent, ...foldersAbove(parent)];
 }
 
-function folderWith(folders: readonly string[], name: string): string | undefined {
-  return folders.find((folder) => exists(posix.join(folder, name)));
-}
-
-function withoutJsoncExtras(text: string): string {
+export function withoutJsoncExtras(text: string): string {
   const tokens =
     /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*(?:[^*]|\*(?!\/))*\*\/|,(?=(?:\s|\/\/[^\n]*(?![^\n])|\/\*(?:[^*]|\*(?!\/))*\*\/)*[\]}])/g;
   return text.trimStart().replaceAll(tokens, (_token, kept: string | undefined) => kept ?? ' ');
@@ -66,45 +55,6 @@ function includeRoot(project: string, settings: unknown): string | undefined {
   return roots.length === 0 ? undefined : commonFolder(roots);
 }
 
-function sourceRoot(project: string, settings: unknown): string {
-  const compiler = isRecord(settings) ? settings['compilerOptions'] : undefined;
-  const rootDir = isRecord(compiler) ? compiler['rootDir'] : undefined;
-  if (typeof rootDir === 'string') return absolutePath(rootDir, project);
-  const included = includeRoot(project, settings);
-  if (included !== undefined) return included;
-  const source = posix.join(project, SOURCE_FOLDER);
-  return exists(source) ? source : project;
-}
-
-type Unreadable = NonNullable<Border['unreadable']>;
-
-type Settings = { readonly value: unknown } | { readonly unreadable: Unreadable };
-
-function readSettings(config: string, root: string): Settings {
-  const read = readProjectFile(config);
-  const parsed =
-    read.kind === 'ok' ? parseJsonText(withoutJsoncExtras(read.value ?? ''), config) : read;
-  if (parsed.kind === 'ok') return { value: parsed.value };
-  const reason = parsed.kind === 'failure' ? parsed.error.message : String(parsed.defect);
-  return { unreadable: { config: posix.relative(root, config), reason } };
-}
-
-export function findBorder(filename: string, cwd: string, airlockDirs: readonly string[]): Border {
-  const root = resolvedPath(cwd);
-  const folders = foldersAbove(absolutePath(filename, cwd));
-  const configured = folderWith(folders, PROJECT_CONFIG);
-  const project = configured ?? folderWith(folders, PACKAGE_MANIFEST) ?? root;
-  const settings =
-    configured === undefined
-      ? { value: undefined }
-      : readSettings(posix.join(configured, PROJECT_CONFIG), root);
-  if ('unreadable' in settings) {
-    return { borders: [...airlockDirs], unreadable: settings.unreadable };
-  }
-  const detected = posix.join(sourceRoot(project, settings.value), BORDER_FOLDER);
-  return { borders: [posix.relative(root, detected), ...airlockDirs] };
-}
-
 export function borderReport(
   border: Border,
   outsideId: string,
@@ -118,3 +68,12 @@ export function isInBorder(filename: string, cwd: string, border: Border): boole
   const file = absolutePath(filename, cwd);
   return border.borders.some((folder) => isInFolder(file, absolutePath(folder, cwd)));
 }
+
+export function configuredRoot(project: string, settings: unknown): string | undefined {
+  const compiler = isRecord(settings) ? settings['compilerOptions'] : undefined;
+  const rootDir = isRecord(compiler) ? compiler['rootDir'] : undefined;
+  if (typeof rootDir === 'string') return absolutePath(rootDir, project);
+  return includeRoot(project, settings);
+}
+
+export type Unreadable = NonNullable<Border['unreadable']>;

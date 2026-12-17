@@ -1,6 +1,14 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { findBorder, isInBorder } from '../../src/kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../../src/airlocks/border-search.ts';
+import { isInBorder } from '../../src/kit/airlock-border.ts';
+import type { Border } from '../../src/kit/airlock-border.ts';
 import { makeProjects, removeProjects } from '../support/airlock-projects.ts';
+
+function borderFor(file: string, cwd: string, airlockDirs: readonly string[]): Border {
+  const found = findBorder(file, cwd, airlockDirs);
+  return found.kind === 'ok' ? found.value : panic(causeOf(found));
+}
 
 const projects = makeProjects();
 const { root, at } = projects;
@@ -12,7 +20,7 @@ afterAll(() => {
 });
 
 function bordersOf(file: string, airlockDirs: readonly string[] = NO_DIRS): readonly string[] {
-  return findBorder(file, root, airlockDirs).borders;
+  return borderFor(file, root, airlockDirs).borders;
 }
 
 function isInside(
@@ -20,12 +28,12 @@ function isInside(
   reference: string,
   airlockDirs: readonly string[] = NO_DIRS,
 ): boolean {
-  return isInBorder(file, root, findBorder(reference, root, airlockDirs));
+  return isInBorder(file, root, borderFor(reference, root, airlockDirs));
 }
 
 describe('findBorder and isInBorder', () => {
   it('[AB-01] an Nx-style package has src/airlocks as its border (valid)', () => {
-    const found = findBorder(at('nx', 'src/memo.ts'), root, NO_DIRS);
+    const found = borderFor(at('nx', 'src/memo.ts'), root, NO_DIRS);
     expect(found).toStrictEqual({ borders: ['nx/src/airlocks'] });
     expect(isInBorder(at('nx', 'src/airlocks/store.ts'), root, found)).toBe(true);
     expect(isInBorder(at('nx', 'src/memo.ts'), root, found)).toBe(false);
@@ -73,13 +81,13 @@ describe('findBorder and isInBorder', () => {
   });
 
   it('[AB-08] a tsconfig.json with comments and trailing commas is read, and a double slash inside a string stays (valid)', () => {
-    expect(findBorder(at('jsonc', 'lib/sub/memo.ts'), root, NO_DIRS)).toStrictEqual({
+    expect(borderFor(at('jsonc', 'lib/sub/memo.ts'), root, NO_DIRS)).toStrictEqual({
       borders: ['jsonc/lib/sub/airlocks'],
     });
   });
 
   it('[AB-09] a tsconfig.json that is not JSON gives its path and a reason, and no border (invalid)', () => {
-    const found = findBorder(at('broken', 'src/memo.ts'), root, NO_DIRS);
+    const found = borderFor(at('broken', 'src/memo.ts'), root, NO_DIRS);
     expect(found.borders).toStrictEqual([]);
     expect(found.unreadable?.config).toBe('broken/tsconfig.json');
     expect(found.unreadable?.reason.length).toBeGreaterThan(0);
@@ -87,7 +95,7 @@ describe('findBorder and isInBorder', () => {
   });
 
   it('[AB-10] a folder named tsconfig.json gives its path and a reason, and no border (exceptional)', () => {
-    const found = findBorder(at('unreadable', 'src/memo.ts'), root, NO_DIRS);
+    const found = borderFor(at('unreadable', 'src/memo.ts'), root, NO_DIRS);
     expect(found.borders).toStrictEqual([]);
     expect(found.unreadable?.config).toBe('unreadable/tsconfig.json');
     expect(found.unreadable?.reason.length).toBeGreaterThan(0);
@@ -96,7 +104,7 @@ describe('findBorder and isInBorder', () => {
   it('[AB-11] with no tsconfig.json or package.json above the file the working folder is the project (valid)', () => {
     const cwd = at('empty');
     const file = at('empty', 'src/memo.ts');
-    const found = findBorder(file, cwd, NO_DIRS);
+    const found = borderFor(file, cwd, NO_DIRS);
     expect(found).toStrictEqual({ borders: ['src/airlocks'] });
     expect(isInBorder(at('empty', 'src/airlocks/x.ts'), cwd, found)).toBe(true);
   });
@@ -130,7 +138,7 @@ describe('findBorder and isInBorder', () => {
   });
 
   it('[AB-14] a Windows drive path with a Windows working folder is judged by text and reads no file (exceptional)', () => {
-    const found = findBorder('C:\\repo\\src\\memo.ts', WINDOWS_ROOT, NO_DIRS);
+    const found = borderFor('C:\\repo\\src\\memo.ts', WINDOWS_ROOT, NO_DIRS);
     expect(found).toStrictEqual({ borders: ['airlocks'] });
     expect(isInBorder('C:\\repo\\airlocks\\x.ts', WINDOWS_ROOT, found)).toBe(true);
     expect(isInBorder('C:\\repo\\src\\x.ts', WINDOWS_ROOT, found)).toBe(false);
