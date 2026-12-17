@@ -77,9 +77,9 @@ import { NamedError, op } from '@better-effect/core';
 class SocketOpenFailed extends NamedError('SocketOpenFailed')<{ kind: 'timeout' | 'unknown'; cause: unknown }> {}
 
 // Open a TCP connection inside an op: typed failure, open timeout, cancellation through the op's signal.
-export const openConn = (options: Deno.ConnectOptions, openTimeoutMs = 10_000) =>
+export const openConn = (options: Deno.ConnectOptions, openTimeout = 10_000) =>
   op<{ errors: SocketOpenFailed; deps: {} }>('openConn')(async ({ fail, signal }) => {
-    const timer = AbortSignal.timeout(openTimeoutMs);
+    const timer = AbortSignal.timeout(openTimeout);
     const until = AbortSignal.any([signal, timer]);
     const pending = Deno.connect(options);
     const gaveUp = new Promise<never>((_, reject) =>

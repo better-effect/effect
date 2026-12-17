@@ -68,9 +68,9 @@ import { ReturnedError } from '@better-effect/kernel';
 import { ReturnedValue } from '@better-effect/kernel';
 import { run } from '@better-effect/kernel';
 import { RunArgs } from '@better-effect/kernel';
-import { RunContext } from '@better-effect/kernel';
 import { RunHook } from '@better-effect/kernel';
 import { runMain } from '@better-effect/kernel';
+import { RunOptions } from '@better-effect/kernel';
 import { Scope } from '@better-effect/kernel';
 import { scope } from '@better-effect/kernel';
 import { ScopeOptions } from '@better-effect/kernel';
@@ -277,11 +277,11 @@ export { run }
 
 export { RunArgs }
 
-export { RunContext }
-
 export { RunHook }
 
 export { runMain }
+
+export { RunOptions }
 
 export { Scope }
 

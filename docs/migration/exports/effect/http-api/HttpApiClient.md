@@ -102,6 +102,6 @@ A client generator with sixteen exports. Eight of them exist to describe the oth
 ## Notes and gaps
 
 - Upstream client methods take a `responseMode` to return the decoded value, the raw response, or both. Here a decoded value comes from the client call; when the raw `Response` is needed, call `fetch` and `decode(schema)` yourself (see `decodeResponse`).
-- Retry, timeout and tracing are not client features: `retry(getUser(id), { times: 3 })`, `timeout(op, ms)`, `traced('getUser', op)` apply to the lifted op like to any other.
+- Retry, timeout and tracing are not client features: `retry(getUser(id), { times: 3 })`, `timeout(op, ms)`, `withSpan('getUser', op)` apply to the lifted op like to any other.
 - Client-side middleware (see `http-api/HttpApiMiddleware`) is the `fetch` and `headers` options of the link.
 - The generic HTTP client (`effect/http` `HttpClient`) is converted in batch C22; this module only covers the client derived from an API description.

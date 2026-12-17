@@ -9,7 +9,7 @@ import type { FixMessagePlugin } from '@better-effect/lint';
 import { NamedErrorConstructor } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import type { Program } from 'typescript';
-import type { RunContext } from '@better-effect/core';
+import type { RunOptions } from '@better-effect/core';
 import type { ValueOf } from '@better-effect/core';
 
 // @public (undocumented)
@@ -1178,7 +1178,7 @@ export const runCodemod: (options: CodemodOptions, ports: Ports) => Op<CodemodRe
 export const runHarness: (before: Worktree, after: Worktree, options: HarnessOptions, ports: Ports) => Op<HarnessResult>;
 
 // @public (undocumented)
-export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunContext): Promise<DriveResult>;
+export function runInvocations(invoke: Invoke, value: unknown, plan: DrivePlan, context?: RunOptions): Promise<DriveResult>;
 
 // @public (undocumented)
 export type RunnerName = 'rstest' | 'vitest' | 'jest' | 'node-test' | 'mocha';
@@ -1495,7 +1495,7 @@ export const UNKNOWN_GROUP = "unknown";
 export const UNMAPPED_GROUP = "unmapped";
 
 // @public (undocumented)
-export const upgrade: (options: UpgradeOptions, ports: Ports, context?: RunContext) => Op<ExitCode>;
+export const upgrade: (options: UpgradeOptions, ports: Ports, context?: RunOptions) => Op<ExitCode>;
 
 // @public (undocumented)
 export interface UpgradeOptions {

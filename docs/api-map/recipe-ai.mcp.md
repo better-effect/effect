@@ -19,8 +19,8 @@ Built 0, missing 14, extra 0.
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | elicit | function | [recipe-ai.mcp.d.ts:194](../specs/api-sources/recipe-ai.mcp.d.ts#L194) | no |  |  |  |  |
-| mcpTool | function | [recipe-ai.mcp.d.ts:162](../specs/api-sources/recipe-ai.mcp.d.ts#L162) | no |  |  |  |  |
 | toMcpFailure | function | [recipe-ai.mcp.d.ts:114](../specs/api-sources/recipe-ai.mcp.d.ts#L114) | no |  |  |  |  |
+| toMcpTool | function | [recipe-ai.mcp.d.ts:162](../specs/api-sources/recipe-ai.mcp.d.ts#L162) | no |  |  |  |  |
 
 ## Classes
 

@@ -46,9 +46,9 @@ A mutable service that tracks object identities of prompt parts to work out what
 
 - [@ai-sdk/openai](https://www.npmjs.com/package/@ai-sdk/openai): the provider whose Responses API has `previousResponseId`. Fits because: set through `providerOptions.openai`, read back from `result.providerMetadata`
 - [openai](https://www.npmjs.com/package/openai): the vendor SDK, when you want the Responses or Conversations API without a neutral layer. Fits because: Promise API with `signal`
-- [keyv](https://www.npmjs.com/package/keyv): somewhere to keep `{ conversationId → lastResponseId }` between requests. Fits because: a get / set store; or the app's own `Kv` port (Q-C25-01)
+- [keyv](https://www.npmjs.com/package/keyv): somewhere to keep `{ conversationId → lastResponseId }` between requests. Fits because: a get / set store; or the app's own `KeyValueStore` port (Q-C25-01)
 
 ## Notes and gaps
 
 - Field names under `providerOptions.openai` and `providerMetadata.openai` belong to the provider package and are documented there; treat the snippet as the shape, not a contract of better-effect.
-- Related: where the conversation itself lives is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `Kv` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09
+- Related: where the conversation itself lives is Q-C07-06: conversation state. Upstream ships a stateful `Chat` with history, export / import and a persistence service. The AI SDK keeps history as a plain `ModelMessage[]` that the caller owns. Candidates: (a) nothing ships: an array in a variable, `JSON.stringify` to the app's own `KeyValueStore` port (this file set assumes this); (b) a small `conversation(store, id)` helper in the AI recipe (`airlocks/ai.ts`) that loads, appends `result.responseMessages` and saves, which needs the general KV port of Q-C25-01 and the stored-failure answer of Q-C11-09

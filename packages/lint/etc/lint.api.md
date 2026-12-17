@@ -416,7 +416,7 @@ export interface RuleOptions {
     };
     // (undocumented)
     'no-suspicious-duration': {
-        readonly minMs?: number;
+        readonly minimum?: number;
     };
     // (undocumented)
     'no-unbounded-capacity': {
