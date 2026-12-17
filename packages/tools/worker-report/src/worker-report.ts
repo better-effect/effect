@@ -11,7 +11,7 @@ import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tool
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
-import { gitRun, inspectOne, topLevelOf } from './airlocks/git.ts';
+import { gitRun } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
 import { DEFAULT_PRICES } from './airlocks/prices.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
@@ -19,6 +19,7 @@ import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { costReport } from './cost-run.ts';
+import { inspectOne, topLevelOf } from './git-facts.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type {
   Facts,
@@ -117,12 +118,12 @@ export function parseOptions(args: readonly string[]): Options | undefined {
 }
 
 const selfCheck = (environment: Environment): Op<Outcome> =>
-  op('selfCheck')(async () => {
+  op('selfCheck')(async (ctx) => {
     const root = await topLevelOf(environment.cwd, gitRun);
     if (root === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
     }
-    const worktree = await inspectOne({ path: root, branch: undefined }, gitRun);
+    const worktree = await ctx.use(inspectOne({ path: root, branch: undefined }, gitRun));
     if (worktree === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
     }
@@ -157,7 +158,8 @@ const directoriesOf = (
       if (seen.has(slot)) continue;
       seen.add(slot);
       const { harness, sessionID } = session.key;
-      const directory = sessionDirectory(homedir(), harness, sessionID, now);
+      const found = sessionDirectory(homedir(), harness, sessionID, now);
+      const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);
     }
     return Promise.resolve(directories);
@@ -219,8 +221,7 @@ const sessionsOf = (
     return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
   });
 
-const processesOf = (): Op<readonly HarnessProcess[] | undefined> =>
-  op('processesOf')(async () => harnessProcesses());
+const processesOf = (): Op<readonly HarnessProcess[] | undefined> => harnessProcesses;
 
 const trackerOf = (environment: Environment): Op<TrackerFacts> =>
   op('trackerOf')(async (ctx) => {

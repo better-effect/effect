@@ -4,6 +4,7 @@ import type { PresetRules } from '../../src/presets.ts';
 export const RECOMMENDED_IDS: readonly string[] = [
   'no-unsafe-transient',
   'explicit-scope-exit',
+  'fallible-returns-result',
   'forward-signal',
   'check-signal-in-loops',
   'max-wrapper-depth',
@@ -65,6 +66,7 @@ export const RECOMMENDED_IDS: readonly string[] = [
 
 export const RECOMMENDED_WARN: readonly string[] = [
   'check-signal-in-loops',
+  'fallible-returns-result',
   'no-ambient-clock',
   'no-ambient-deps',
   'no-escaping-lease-value',

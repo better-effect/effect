@@ -10,7 +10,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { lineOf, remainingSites, siteAt } from './support/use-diagnostics.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -74,7 +74,7 @@ interface Repaired {
 async function repair(source: string): Promise<Repaired> {
   const dir = await makeProject({ [FILE]: source, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core']);
-  const result = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
+  const result = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
   return { dir, result, text: await readFileText(dir, FILE) };
 }
 
@@ -131,7 +131,7 @@ describe('repair of a use call against the real compiler', () => {
     '[RC-04] [regression] a second repair changes nothing',
     async () => {
       const { dir, text } = await missingBoth();
-      const again = await promiseOfOp(repairLoop(await projectInfo(dir), realPorts));
+      const again = await valueOfOp(repairLoop(await projectInfo(dir), realPorts));
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toStrictEqual([]);
       expect(again.exitCode).toBe(0);

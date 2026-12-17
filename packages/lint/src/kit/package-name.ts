@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
-import { parseJsonText, readProjectFile } from './project-files.ts';
-import { isRecord } from '../kit/ast.ts';
+import { parseJsonText, readProjectFile } from '../airlocks/project-files.ts';
+import { isRecord } from './ast.ts';
 
 const MANIFEST = 'package.json';
 
@@ -17,7 +17,7 @@ function hasManifest(folder: string): boolean {
   return read.kind === 'ok' && read.value !== undefined;
 }
 
-export function packageNameOp(file: string): string | undefined {
+export function packageNameOf(file: string): string | undefined {
   let folder = posix.dirname(file.replaceAll('\\', '/'));
   while (!hasManifest(folder)) {
     const parent = posix.dirname(folder);

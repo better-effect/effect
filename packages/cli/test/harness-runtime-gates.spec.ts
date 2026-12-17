@@ -6,7 +6,7 @@ import { series } from '../src/bench/stats.ts';
 import type { TestRun } from '../src/bench/tests.ts';
 import type { TypecheckSeries } from '../src/bench/typecheck.ts';
 import type { Worktree } from '../src/bench/types.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 import { runHarness } from '../src/harness.ts';
 import type { HarnessMeasures } from '../src/harness.ts';
 import { fakeWorld } from './support/fake-ports.ts';
@@ -79,7 +79,7 @@ async function harness(
         ),
       ),
   };
-  return promiseOfOp(runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports));
+  return valueOfOp(runHarness(BEFORE, AFTER, { runs: 1, measures }, fakeWorld().ports));
 }
 
 describe('harness runtime gates', () => {

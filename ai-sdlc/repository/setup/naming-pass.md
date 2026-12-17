@@ -18,7 +18,7 @@ The naming pass looks for public names that compete: two names for one meaning, 
 
 Start with "run the team".
 
-1. Update the worktree: `git fetch origin && git checkout --detach origin/main`.
+1. Update the worktree: `git fetch --prune origin && git checkout --detach origin/main`.
 
 2. **Handle answers first, on every pass** ("follow up a naming answer"). List the closed naming decisions with the REST issues API, not with search:
 

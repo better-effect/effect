@@ -8,7 +8,7 @@ import {
   loadProject,
   readPackageJson,
 } from '../src/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 import type { Ports } from '../src/ports.ts';
 import { at, fakeWorld } from './support/fake-ports.ts';
 import { cleanupProjects, makeProject, realPorts } from './support/project.ts';
@@ -27,19 +27,19 @@ const unreadable = async (): Promise<never> => Promise.reject(new TypeError('EAC
 
 describe('readPackageJson', () => {
   it('[PJ-01] [regression] a missing file, invalid JSON and a JSON array each give an empty object', async () => {
-    await expect(promiseOfOp(readPackageJson(ROOT, withFiles({})))).resolves.toStrictEqual({});
+    await expect(valueOfOp(readPackageJson(ROOT, withFiles({})))).resolves.toStrictEqual({});
     await expect(
-      promiseOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))),
+      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '{' }))),
     ).resolves.toStrictEqual({});
     await expect(
-      promiseOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '[1]' }))),
+      valueOfOp(readPackageJson(ROOT, withFiles({ 'package.json': '[1]' }))),
     ).resolves.toStrictEqual({});
   });
 
   it('[PJ-02] [regression] a valid file gives its object', async () => {
     const ports = withFiles({ 'package.json': '{"name":"x","private":true}' });
 
-    await expect(promiseOfOp(readPackageJson(ROOT, ports))).resolves.toStrictEqual({
+    await expect(valueOfOp(readPackageJson(ROOT, ports))).resolves.toStrictEqual({
       name: 'x',
       private: true,
     });
@@ -51,10 +51,10 @@ describe('bundlerEntriesOf', () => {
     const readable = withFiles({ 'package.json': '{"main":"dist/server.js"}' });
     const broken: Ports = { ...readable, fs: { ...readable.fs, exists: unreadable } };
 
-    await expect(promiseOfOp(bundlerEntriesOf(ROOT, readable))).resolves.toStrictEqual([
+    await expect(valueOfOp(bundlerEntriesOf(ROOT, readable))).resolves.toStrictEqual([
       'src/server.ts',
     ]);
-    await expect(promiseOfOp(bundlerEntriesOf(ROOT, broken))).resolves.toStrictEqual([]);
+    await expect(valueOfOp(bundlerEntriesOf(ROOT, broken))).resolves.toStrictEqual([]);
   });
 });
 
@@ -71,7 +71,7 @@ describe('file lists of a project', () => {
       'main.mts': '',
     });
 
-    await expect(promiseOfOp(listSourceFiles(dir, realPorts))).resolves.toStrictEqual([
+    await expect(valueOfOp(listSourceFiles(dir, realPorts))).resolves.toStrictEqual([
       'main.mts',
       'src/a/inner.tsx',
       'src/b.ts',
@@ -88,13 +88,13 @@ describe('file lists of a project', () => {
       },
     };
 
-    await expect(promiseOfOp(listSourceFiles(ROOT, partly))).resolves.toStrictEqual(['open/a.ts']);
+    await expect(valueOfOp(listSourceFiles(ROOT, partly))).resolves.toStrictEqual(['open/a.ts']);
   });
 
   it('[PJ-05] [regression] markdown files are found in nested folders', async () => {
     const ports = withFiles({ 'README.md': '', 'docs/guide/start.md': '', 'docs/code.ts': '' });
 
-    await expect(promiseOfOp(listMarkdownFiles(ROOT, ports))).resolves.toStrictEqual([
+    await expect(valueOfOp(listMarkdownFiles(ROOT, ports))).resolves.toStrictEqual([
       'README.md',
       'docs/guide/start.md',
     ]);
@@ -111,10 +111,10 @@ describe('effectStillImported', () => {
     const files = ['a.ts', 'b.ts', 'gone.ts'];
     const expected = ['@effect/platform', 'effect'];
 
-    await expect(promiseOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
+    await expect(valueOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
       expected,
     );
-    await expect(promiseOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
+    await expect(valueOfOp(effectStillImported(ROOT, files, ports))).resolves.toStrictEqual(
       expected,
     );
   });
@@ -124,9 +124,7 @@ describe('effectStillImported', () => {
       'a.ts': `const example = "import { Schedule } from 'effect/Schedule';";`,
     });
 
-    await expect(promiseOfOp(filesImportingEffect(ROOT, ['a.ts'], ports))).resolves.toStrictEqual(
-      [],
-    );
+    await expect(valueOfOp(filesImportingEffect(ROOT, ['a.ts'], ports))).resolves.toStrictEqual([]);
   });
 });
 
@@ -135,7 +133,7 @@ describe('loadProject', () => {
     const ports = withFiles({ 'package.json': '{"name":"x"}' });
 
     await expect(
-      promiseOfOp(loadProject(ROOT, 'packages', ports, ['src/index.ts'])),
+      valueOfOp(loadProject(ROOT, 'packages', ports, ['src/index.ts'])),
     ).resolves.toStrictEqual({
       cwd: ROOT,
       tsconfig: 'tsconfig.json',

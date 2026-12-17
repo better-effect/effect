@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 import { op } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import type { Op, SyncResult } from '@better-effect/kernel';
 import { pathExists, readJsonFile, realPath, removePath, writeFile } from '@better-effect/tools-io';
 import { runJscpd, withTempDirectory } from './airlocks/clean-room-io.ts';
 import { loadSize, parseArgs } from './options.ts';
@@ -113,6 +113,10 @@ function skippedGlobs(directory: string): readonly string[] {
   return SKIPPED_DIRECTORIES.map((name) => `${anchor}/**/${name}/**`);
 }
 
+function isAbsent(found: SyncResult<boolean, unknown>): boolean {
+  return found.kind !== 'ok' || !found.value;
+}
+
 const scanClones = (scan: Scan): Op<readonly CrossClone[] | undefined> =>
   op('scanClones')(async () => {
     const shared = readJsonFile(jscpdConfigFile());
@@ -148,7 +152,7 @@ const scanClones = (scan: Scan): Op<readonly CrossClone[] | undefined> =>
       return undefined;
     }
     const { status, stderr } = ran.value;
-    if ((status !== 0 && status !== 1) || !pathExists(reportFile)) {
+    if ((status !== 0 && status !== 1) || isAbsent(pathExists(reportFile))) {
       console.error(`jscpd failed: ${stderr}`);
       return undefined;
     }
@@ -177,7 +181,10 @@ function report(clones: readonly CrossClone[]): number {
 }
 
 function resolveRoots(options: Options, cwd: string): readonly string[] | string {
-  const missing = options.paths.find((root) => !pathExists(path.resolve(cwd, root)));
+  const missing = options.paths.find((root) => {
+    const there = pathExists(path.resolve(cwd, root));
+    return there.kind !== 'ok' || !there.value;
+  });
   if (missing !== undefined) return `path not found: ${missing}`;
   const resolved = options.paths.map((root) => realPath(path.resolve(cwd, root)));
   const failed = resolved.find((entry) => entry.kind !== 'ok');
@@ -231,7 +238,8 @@ export const main: (args: readonly string[], cwd: string) => Op<number> = (args,
       return 2;
     }
     const upstreamDir = path.resolve(cwd, options.upstream);
-    if (!pathExists(upstreamDir)) {
+    const upstreamThere = pathExists(upstreamDir);
+    if (upstreamThere.kind !== 'ok' || !upstreamThere.value) {
       console.warn(`warning: upstream not found at ${options.upstream}; clean-room check skipped`);
       return 0;
     }

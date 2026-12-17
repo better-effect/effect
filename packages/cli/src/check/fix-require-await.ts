@@ -1,6 +1,6 @@
+import { causeOf, panic, run } from '@better-effect/core';
 import type { AST, ESLint, Rule, Scope, SourceCode } from 'eslint';
 import { plugin as typescriptPlugin } from 'typescript-eslint';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import type { FileEdit, FixContext, FixGenerator, FixSite } from './fix.ts';
 import {
   LEFT_NOT_ALLOW_LISTED,
@@ -170,7 +170,9 @@ async function editOf(
 export const requireAwaitFixes: FixGenerator = Object.freeze<FixGenerator>({
   id: 'require-await',
   generate: async (context) => {
-    const files = await promiseOfOp(testFilesOf(context));
+    const listed = await run(testFilesOf(context));
+    if (listed.kind !== 'ok') return panic(causeOf(listed));
+    const files = listed.value;
     if (files.length === 0) return [];
     const records: ArrowRecord[] = [];
     const eslint = siteLinter(context.cwd, {

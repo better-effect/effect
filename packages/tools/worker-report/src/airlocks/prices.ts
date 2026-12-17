@@ -11,16 +11,15 @@ export const DEFAULT_PRICES: string = Object.freeze(
   fileURLToPath(new URL('../../prices.json', import.meta.url)),
 );
 
-function failureOf(file: string): (thrown: unknown) => WorkerReportError {
-  return (thrown) =>
-    new WorkerReportError({
-      message: `the price table ${file} cannot be read: ${errorMessage(thrown)}`,
-      cause: thrown,
-    });
-}
-
 export function readPrices(file: string): SyncResult<PriceTable, WorkerReportError> {
-  const read = airlockSync((): unknown => JSON.parse(readFileSync(file, 'utf8')), failureOf(file));
+  const read = airlockSync(
+    (): unknown => JSON.parse(readFileSync(file, 'utf8')),
+    (thrown) =>
+      new WorkerReportError({
+        message: `the price table ${file} cannot be read: ${errorMessage(thrown)}`,
+        cause: thrown,
+      }),
+  );
   if (read.kind !== 'ok') return read;
   const table = parsePrices(read.value);
   return table === undefined

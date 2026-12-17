@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 122 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 123 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -100,6 +100,17 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: State `scope(fn, { onExit: 'abort' })`
 - This scope waits for the children still running when its body returns
   - Fix: State `scope(fn, { onExit: 'join' })`
+
+## fallible-returns-result
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect
+- The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`
+- The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour
+  - Fix: call `{{callee}}` directly and delete `{{fn}}`
 
 ## forward-signal
 

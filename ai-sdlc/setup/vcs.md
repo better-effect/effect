@@ -6,9 +6,9 @@
 
 <actions>
 
-- `fetch`: `git fetch origin` Merge a fetched branch by its remote name, `origin/<branch>`, never by `FETCH_HEAD`: each worktree has its own `FETCH_HEAD`, and the next fetch overwrites it.
+- `fetch`: `git fetch --prune origin` It also drops the remote-tracking ref of each branch that the remote deleted. Merge a fetched branch by its remote name, `origin/<branch>`, never by `FETCH_HEAD`: each worktree has its own `FETCH_HEAD`, and the next fetch overwrites it.
 - `fetch-pr-head`: `git fetch origin pull/<pr>/head` It fetches each commit of the head of PR <pr>, also a commit that a push to the branch removed later.
-- `stand-on-main`: `git fetch origin && git checkout --detach origin/main`
+- `stand-on-main`: `git fetch --prune origin && git checkout --detach origin/main`
 - `read-main-sha`: `git rev-parse origin/main` Run `fetch` first.
 - `holds-newest-main`: `git fetch -q origin main && git merge-base --is-ancestor origin/main HEAD` Exit code 0: `HEAD` holds the newest main. Exit code 1: it does not.
 - `main-sha-at`: `git rev-list -1 --before=<ISO time> origin/main` It prints the sha that main had at that time.

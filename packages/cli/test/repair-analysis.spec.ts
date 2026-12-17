@@ -12,7 +12,7 @@ import {
   realPorts,
 } from './support/project.ts';
 import { diagnostic, locate, scriptedTsc } from './support/repair-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const FILE = 'src/a.ts';
 const MESSAGE = 'scripted type error';
@@ -63,7 +63,7 @@ const scripted = (file: string, text: string, needle: string, message: string = 
 
 async function repaired(text: string, ports: Ports) {
   const dir = await linkedProject({ [FILE]: text });
-  const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports));
+  const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
   return { result, text: await readFileText(dir, FILE) };
 }
 
@@ -111,7 +111,7 @@ describe('repair reads undeclared uses from the analysis', () => {
       const dir = await linkedProject({ [FILE]: CHAIN_SOURCE });
       const at = locate(CHAIN_SOURCE, "load('x')));");
       const { ports, calls } = scriptedTsc([diagnostic(FILE, at, 2345, MESSAGE)]);
-      const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports, { maxRounds: 1 }));
+      const result = await valueOfOp(repairLoop(await projectInfo(dir), ports, { maxRounds: 1 }));
       const text = await readFileText(dir, FILE);
       expect(text).toContain("op<{ errors: ErrorOf<ReturnType<typeof load>> }>('middle')");
       expect(text).toContain("op<{ errors: never }>('main')");
@@ -129,7 +129,7 @@ describe('repair reads undeclared uses from the analysis', () => {
       const outside = 'other/b.ts';
       const dir = await linkedProject({ [outside]: ERROR_SOURCE });
       const ports = scripted(outside, ERROR_SOURCE, "load('x')));");
-      const result = await promiseOfOp(repairLoop(await projectInfo(dir), ports));
+      const result = await valueOfOp(repairLoop(await projectInfo(dir), ports));
       expect(await readFileText(dir, outside)).toBe(ERROR_SOURCE);
       expect(result.changedFiles).toStrictEqual([]);
       expect(result.exitCode).toBe(3);

@@ -5,8 +5,6 @@ import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import local from '../lint-local/plugin.ts';
-import { createSweeper } from './airlocks/eslint-fix.ts';
-import { OXLINT_SUFFIX } from './airlocks/oxlint-fix.ts';
 import {
   DEFAULT_BASE,
   EXIT_FINDINGS,
@@ -18,7 +16,14 @@ import type { SweepRange } from './changed-lint-files.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from './changed-lint-rules.ts';
-import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
+import {
+  OXLINT_SUFFIX,
+  SWEEP_TRAILER,
+  createSweeper,
+  missingFixOf,
+  settled,
+  verifySweeps,
+} from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 

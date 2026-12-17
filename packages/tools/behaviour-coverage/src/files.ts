@@ -102,7 +102,8 @@ export function loadRowsByPackage(
 ): Step<ReadonlyMap<string, readonly LedgerRow[]>> {
   const rowsByPackage = new Map<string, readonly LedgerRow[]>();
   const rowsDir = paths.resolve(options.rows);
-  if (!pathExists(rowsDir)) {
+  const rowsThere = pathExists(rowsDir);
+  if (rowsThere.kind !== 'ok' || !rowsThere.value) {
     console.warn(`warning: rows not found at ${options.rows}; coverage skipped`);
     return ok(rowsByPackage);
   }

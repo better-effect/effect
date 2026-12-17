@@ -102,6 +102,9 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
       airlockModules: ref('airlock-modules'),
     }),
   ]),
+  'fallible-returns-result': bothGates([
+    changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
+  ]),
   'no-wire-deps': [ROOT_ERROR],
   'race-semantics': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [
