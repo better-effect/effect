@@ -1,4 +1,11 @@
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { op, run, yieldNow } from '@better-effect/kernel';
@@ -278,7 +285,12 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-09] parses only the lines that carry a prompt or a usage event', () => {
-    const file = path.join(directory, 'logs.jsonl');
+    const file = path.join(directory, 'mixed.jsonl');
+    writeFileSync(
+      file,
+      readFileSync(path.join(FIXTURES, 'logs.jsonl'), 'utf8') +
+        readFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), 'utf8'),
+    );
     const lines = readFileSync(file, 'utf8')
       .split('\n')
       .filter((line) => line !== '');
