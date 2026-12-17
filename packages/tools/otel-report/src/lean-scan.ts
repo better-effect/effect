@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import { logFilesSince, traceFilesSince } from './airlocks/otel-files.ts';
-import { scanInThreads } from './airlocks/scan-pool.ts';
-import type { ScanRun } from './airlocks/scan-pool.ts';
+import { scanInThreads } from './scan-pool.ts';
+import type { ScanRun } from './scan-pool.ts';
 import type { OtelReportError } from './errors.ts';
 import { baseEvent } from './events.ts';
 import type { LeanScan, PromptLine, ScanJob, ScanKind } from './lean-model.ts';

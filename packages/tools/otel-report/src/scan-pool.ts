@@ -1,17 +1,12 @@
 import { availableParallelism } from 'node:os';
-import { join } from 'node:path';
-import { Worker } from 'node:worker_threads';
-import { airlockSync } from '@better-effect/kernel';
+import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
-import { OtelReportError } from '../errors.ts';
-import type { ScanFile, ScanJob } from '../lean-model.ts';
-import { answerOfMessage, jobMessage } from '../lean-wire.ts';
-import { scanFile } from './scan-file.ts';
-
-export function scanWorkerFile(): string {
-  return join(import.meta.dirname, 'scan-worker.ts');
-}
+import type { OtelReportError } from './errors.ts';
+import type { ScanFile, ScanJob } from './lean-model.ts';
+import { startScanWorker } from './airlocks/scan-worker-door.ts';
+import type { Worker } from 'node:worker_threads';
+import { answerOfMessage, jobMessage } from './lean-wire.ts';
+import { scanFile } from './airlocks/scan-file.ts';
 
 export type ScanAnswer = SyncResult<ScanFile, OtelReportError>;
 
@@ -20,8 +15,9 @@ export interface ScanRun {
   readonly threads: number;
 }
 
-function failureOf(thrown: unknown): OtelReportError {
-  return new OtelReportError({ message: errorMessage(thrown), cause: thrown });
+function inThisThread(job: ScanJob): ScanAnswer {
+  const again = scanFile(job);
+  return again.kind === 'ok' ? ok(again.value) : again;
 }
 
 export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> {
@@ -34,7 +30,7 @@ export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> 
     const finish = (): void => {
       if (live > 0) return;
       resolve({
-        answers: jobs.map((job, index) => answers[index] ?? scanFile(job)),
+        answers: jobs.map((job, index) => answers[index] ?? inThisThread(job)),
         threads,
       });
     };
@@ -50,7 +46,7 @@ export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> 
     };
 
     const start = (): void => {
-      const created = airlockSync(() => new Worker(scanWorkerFile()), failureOf);
+      const created = startScanWorker();
       if (created.kind !== 'ok') return;
       const worker = created.value;
       threads += 1;
