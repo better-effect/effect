@@ -32,7 +32,7 @@ const FIXTURE_ROOT = path.join(REPO_ROOT, 'tools/fixtures/lint-parity');
 const PLACES: ParityPlaces = {
   nodeModules: REPO_NODE_MODULES,
   manifest: path.join(REPO_ROOT, 'package.json'),
-  lintEntry: path.join(REPO_ROOT, 'packages/lint/src/index.ts'),
+  lintEntry: path.join(REPO_ROOT, 'packages/lint/src/lint.plugin.ts'),
   oxlintPresets: path.join(REPO_ROOT, 'packages/lint/presets/oxlint'),
 };
 const SLOW_MS = 240_000;

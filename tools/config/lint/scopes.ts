@@ -47,7 +47,7 @@ export const STATIC_SCOPES: Readonly<
   test: ['**/test/**', '**/*.spec.ts'],
   'spec-files': ['packages/*/test/**', 'tools/**/test/**', '**/*.spec.ts'],
   'strict-equal-specs': ['packages/core/test/**'],
-  'config-files': ['**/*.config.ts', 'packages/lint/src/index.ts', 'tools/lint-local/plugin.ts'],
+  'config-files': ['**/*.config.ts', '**/*.plugin.ts'],
   'tool-scripts': ['tools/scripts/**/*.ts'],
   'strict-boolean-scope': [
     'packages/**/*.ts',

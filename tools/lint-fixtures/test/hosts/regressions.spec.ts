@@ -28,8 +28,8 @@ describe('lint hosts', () => {
 
   it('[LH-1798-06] [regression] the exempt files keep their default export without a finding', async () => {
     const targets = [
-      'packages/lint/src/index.ts',
-      'tools/lint-local/plugin.ts',
+      'packages/lint/src/lint.plugin.ts',
+      'tools/lint-local/local.plugin.ts',
       'packages/lint/rslib.config.ts',
       'tools/rstest.config.ts',
     ];

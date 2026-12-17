@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
   "jsPlugins": [
-    "./tools/lint-local/plugin.ts",
+    "./tools/lint-local/local.plugin.ts",
     {
       "name": "@better-effect",
       "specifier": "@better-effect/lint"

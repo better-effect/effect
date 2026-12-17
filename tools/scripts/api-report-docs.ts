@@ -56,16 +56,30 @@ export function declarationKindAt(text: string, line: number, column: number): D
   return isMemberNode(hit) ? 'member' : 'export';
 }
 
-function describeFinding(message: UndocumentedMessage, root: string): string {
+export interface DocFinding {
+  readonly file: string;
+  readonly text: string;
+}
+
+export interface SourceLayout {
+  readonly distDir: string;
+  readonly sourceDir: string;
+}
+
+const DECLARATION_SUFFIX = '.d.ts';
+const SOURCE_SUFFIXES: readonly string[] = ['.ts', '.tsx', '.mts'];
+
+function describeFinding(message: UndocumentedMessage, root: string): DocFinding {
   const file = path.relative(root, message.file).split(path.sep).join('/');
-  return `${file}:${String(message.line)}: ${UNDOCUMENTED_MESSAGE_ID} ${message.text} ${DOC_HINT}`;
+  const text = `${file}:${String(message.line)}: ${UNDOCUMENTED_MESSAGE_ID} ${message.text} ${DOC_HINT}`;
+  return { file, text };
 }
 
 export function undocumentedExports(
   messages: readonly UndocumentedMessage[],
   texts: ReadonlyMap<string, string>,
   root: string,
-): readonly string[] {
+): readonly DocFinding[] {
   return messages
     .filter((message) => {
       const text = texts.get(message.file);
@@ -76,17 +90,47 @@ export function undocumentedExports(
     .map((message) => describeFinding(message, root));
 }
 
+export function sourceFileOf(
+  distFile: string,
+  layout: SourceLayout,
+  exists: (file: string) => boolean,
+): string | undefined {
+  const prefix = `${layout.distDir}/`;
+  if (!distFile.startsWith(prefix) || !distFile.endsWith(DECLARATION_SUFFIX)) return undefined;
+  const stem = distFile.slice(prefix.length, -DECLARATION_SUFFIX.length);
+  return SOURCE_SUFFIXES.map((suffix) => `${layout.sourceDir}/${stem}${suffix}`).find(exists);
+}
+
 export interface DocVerdict {
   readonly failures: readonly string[];
   readonly warnings: readonly string[];
+  readonly notes: readonly string[];
 }
 
-export function docVerdict(findings: readonly string[], touched: boolean): DocVerdict {
-  return touched ? { failures: findings, warnings: [] } : { failures: [], warnings: findings };
+export interface DocScope {
+  readonly project: string;
+  readonly changed: readonly string[] | undefined;
+  readonly sourceOf: (distFile: string) => string | undefined;
 }
 
-export function packageTouched(project: string, changed: readonly string[] | undefined): boolean {
-  if (changed === undefined) return true;
-  const folder = `packages/${project}/`;
-  return changed.some((file) => file.startsWith(folder));
+export function docVerdict(findings: readonly DocFinding[], scope: DocScope): DocVerdict {
+  const { project, changed, sourceOf } = scope;
+  if (changed === undefined) {
+    return { failures: findings.map(({ text }) => text), warnings: [], notes: [] };
+  }
+  const folder = `packages/${project}/src/`;
+  const packageSourceTouched = changed.some((file) => file.startsWith(folder));
+  const failures: string[] = [];
+  const warnings: string[] = [];
+  const unmapped = new Set<string>();
+  for (const { file, text } of findings) {
+    const source = sourceOf(file);
+    if (source === undefined) unmapped.add(file);
+    const touched = source === undefined ? packageSourceTouched : changed.includes(source);
+    (touched ? failures : warnings).push(text);
+  }
+  const notes = [...unmapped].map(
+    (file) => `${file} has no source file: judged by the src folder of package ${project}`,
+  );
+  return { failures, warnings, notes };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { DOC_HINT, declarationKindAt, docVerdict, packageTouched } from '../api-report-docs.ts';
+import { DOC_HINT, declarationKindAt, docVerdict, sourceFileOf } from '../api-report-docs.ts';
+import type { DocFinding } from '../api-report-docs.ts';
 import { command, reported } from './support/api-report-fixtures.ts';
 
 const DOCUMENTED_FUNCTION =
@@ -160,16 +161,79 @@ describe('api-report checks docs on public exports (DL-217)', () => {
     ).toEqual(declarationPositions.map(([, , kind]) => kind));
   });
 
-  it('[DC-08] findings fail in a touched package and only warn in an untouched one', () => {
-    expect(docVerdict(['one', 'two'], true)).toEqual({ failures: ['one', 'two'], warnings: [] });
-    expect(docVerdict(['one', 'two'], false)).toEqual({ failures: [], warnings: ['one', 'two'] });
-    expect(docVerdict([], true)).toEqual({ failures: [], warnings: [] });
+  const LAYOUT = { distDir: 'packages/demo/dist', sourceDir: 'packages/demo/src' };
+  const finding = (file: string): DocFinding => ({ file, text: `${file}:1: ae-undocumented` });
+  const mapped = (file: string): string | undefined =>
+    sourceFileOf(file, LAYOUT, (candidate) => candidate.endsWith('.ts'));
+
+  it('[DC-08] a finding fails when its source file is a changed path and only warns otherwise (valid and invalid)', () => {
+    const found = [finding('packages/demo/dist/a.d.ts'), finding('packages/demo/dist/b.d.ts')];
+    const verdict = docVerdict(found, {
+      project: 'demo',
+      changed: ['packages/demo/src/a.ts'],
+      sourceOf: mapped,
+    });
+
+    expect(verdict.failures).toEqual([found[0]?.text]);
+    expect(verdict.warnings).toEqual([found[1]?.text]);
+    expect(verdict.notes).toEqual([]);
+    expect(docVerdict([], { project: 'demo', changed: [], sourceOf: mapped })).toEqual({
+      failures: [],
+      warnings: [],
+      notes: [],
+    });
   });
 
-  it('[DC-09] a package is touched when a changed path is in its folder, or when the changes are unknown', () => {
-    expect(packageTouched('demo', ['packages/demo/src/index.ts'])).toBe(true);
-    expect(packageTouched('demo', ['packages/other/src/index.ts', 'docs/page.md'])).toBe(false);
-    expect(packageTouched('demo', ['packages/demo-two/src/index.ts'])).toBe(false);
-    expect(packageTouched('demo', undefined)).toBe(true);
+  it('[DC-09] a change to project.json, package.json, tests or docs does not make a finding fail (valid)', () => {
+    const found = [finding('packages/demo/dist/a.d.ts')];
+    const changed = [
+      'packages/demo/project.json',
+      'packages/demo/package.json',
+      'packages/demo/test/a.spec.ts',
+      'packages/demo/docs/a.md',
+    ];
+
+    expect(docVerdict(found, { project: 'demo', changed, sourceOf: mapped })).toEqual({
+      failures: [],
+      warnings: [found[0]?.text],
+      notes: [],
+    });
+    expect(docVerdict(found, { project: 'demo', changed, sourceOf: () => undefined })).toEqual({
+      failures: [],
+      warnings: [found[0]?.text],
+      notes: [
+        'packages/demo/dist/a.d.ts has no source file: judged by the src folder of package demo',
+      ],
+    });
+  });
+
+  it('[DC-10] a dist file with no source file is judged by the src files of its package and named in a note (invalid)', () => {
+    const found = [finding('packages/demo/dist/gen.d.ts')];
+    const verdict = docVerdict(found, {
+      project: 'demo',
+      changed: ['packages/demo/src/other.ts'],
+      sourceOf: () => undefined,
+    });
+
+    expect(verdict.failures).toEqual([found[0]?.text]);
+    expect(verdict.notes).toHaveLength(1);
+  });
+
+  it('[DC-11] unknown changed paths fail every finding (invalid)', () => {
+    const found = [finding('packages/demo/dist/a.d.ts')];
+
+    expect(docVerdict(found, { project: 'demo', changed: undefined, sourceOf: mapped })).toEqual({
+      failures: [found[0]?.text],
+      warnings: [],
+      notes: [],
+    });
+  });
+
+  it('[DC-12] a declaration file maps to the source file of the build layout, and to nothing else (valid and exceptional)', () => {
+    expect(mapped('packages/demo/dist/a.d.ts')).toBe('packages/demo/src/a.ts');
+    expect(mapped('packages/demo/dist/rules/b.d.ts')).toBe('packages/demo/src/rules/b.ts');
+    expect(mapped('packages/demo/dist/a.js')).toBeUndefined();
+    expect(mapped('packages/other/dist/a.d.ts')).toBeUndefined();
+    expect(sourceFileOf('packages/demo/dist/a.d.ts', LAYOUT, () => false)).toBeUndefined();
   });
 });

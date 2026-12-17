@@ -7,14 +7,14 @@ import { describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import local from '../../lint-local/plugin.ts';
+import local from '../../lint-local/local.plugin.ts';
 import { REPO_NAMING_OPTIONS } from '../../config/lint/rule-settings.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/changed-lint-baseline.json');
-const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
+const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/lint.plugin.ts');
 const CASE_TIMEOUT_MS = 120_000;
 const UNNAMED_FILE = 'docs/readme.md';
 const SAMPLES: readonly string[] = [

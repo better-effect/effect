@@ -156,7 +156,7 @@ function oxlintConfig(): string {
 }
 
 function rslintFiles(source: string): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
   return {
     'a.ts': source,
     'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,

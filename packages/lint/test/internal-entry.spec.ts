@@ -29,7 +29,7 @@ const SAMPLE_FILES: readonly string[] = [
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const readJson = (file: string): Readonly<Record<string, unknown>> => {
+const readJSON = (file: string): Readonly<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, file), 'utf8'));
   return isRecord(parsed) ? parsed : {};
 };
@@ -73,7 +73,7 @@ const frozenProblems = (value: unknown, label: string): readonly string[] => {
 
 describe('[internal-entry][DL-304] repository-only configs live under @better-effect/lint/internal', () => {
   it('[IE-01] the manifest maps ./internal to src/internal/index.ts with the conditions and order of exports["."], and publishConfig.exports mirrors it without the source condition', () => {
-    const manifest = readJson('package.json');
+    const manifest = readJSON('package.json');
     const root = subpathOf(exportsOf(manifest), '.');
     const internal = subpathOf(exportsOf(manifest), './internal');
     expect(Object.keys(internal)).toStrictEqual(Object.keys(root));
@@ -84,7 +84,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
   });
 
   it('[IE-02] the root entry exports no repoConfigs', async () => {
-    const loaded = await loadEntry('../src/index.ts');
+    const loaded = await loadEntry('../src/lint.plugin.ts');
     expect(Object.keys(loaded)).not.toContain('repoConfigs');
   });
 
@@ -106,7 +106,7 @@ describe('[internal-entry][DL-304] repository-only configs live under @better-ef
   });
 
   it('[IE-08][regression] the root entry exports no findUndeclaredUses', async () => {
-    const loaded = await loadEntry('../src/index.ts');
+    const loaded = await loadEntry('../src/lint.plugin.ts');
     expect(Object.keys(loaded)).not.toContain('findUndeclaredUses');
   });
 

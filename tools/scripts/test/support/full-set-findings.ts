@@ -4,16 +4,16 @@ import process, { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import local from '../../../lint-local/plugin.ts';
+import local from '../../../lint-local/local.plugin.ts';
 import { publicExportsOf } from '../../changed-lint-public.ts';
 import { changedBlocks, changedSet } from '../../changed-lint-rules.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const CONFIG_FILE = path.join(ROOT, 'eslint.config.ts');
-const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/index.ts');
+const LINT_ENTRY = path.join(ROOT, 'packages/lint/src/lint.plugin.ts');
 const MISSING_CONFIG = 'eslint.config.ts did not load';
-const MISSING_LINT = 'packages/lint/src/index.ts did not load';
+const MISSING_LINT = 'packages/lint/src/lint.plugin.ts did not load';
 const INLINE_DISABLE = 'inline disable';
 const DIRECTIVE_NAMES: readonly string[] = [
   ['eslint', 'disable'].join('-'),
