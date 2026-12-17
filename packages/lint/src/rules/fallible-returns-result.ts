@@ -1,7 +1,9 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Context, Node } from '@oxlint/plugins';
 import { messagesOf } from '../catalogue.ts';
-import { AIRLOCK_DIRS_DESCRIPTION, findBorder, isInBorder } from '../kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../airlocks/border-search.ts';
+import { AIRLOCK_DIRS_DESCRIPTION, isInBorder } from '../kit/airlock-border.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { asNode, asRecord, identifierName, isRecord } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -190,7 +192,8 @@ function fallibleReturnsResult(): YagniRule {
             aliases,
             resultFunctions: resultFunctionsOf(body, aliases),
           };
-          const border: Border = findBorder(context.filename, context.cwd, options.airlockDirs);
+          const found = findBorder(context.filename, context.cwd, options.airlockDirs);
+          const border: Border = found.kind === 'ok' ? found.value : panic(causeOf(found));
           if (isInBorder(context.filename, context.cwd, border)) checkAirlockFile(reading, body);
           else checkExported(reading, body);
         },

@@ -10,7 +10,7 @@ import { defineYagniRule } from '../kit/create-rule.ts';
 import type { YagniRule } from '../kit/create-rule.ts';
 import { scopeAt, visibleVariable } from '../kit/node-guards.ts';
 import { ERASED_WRAPPERS } from '../kit/platform-globals.ts';
-import { packageNameOf } from '../kit/package-name.ts';
+import { packageNameOf } from '../airlocks/package-name.ts';
 import { getTypedServices } from '../kit/typed.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -119,7 +119,8 @@ function insideWireModule(node: TsNode): boolean {
 }
 
 function isWireFile(fileName: string): boolean {
-  return packageNameOf(fileName) === WIRE_MODULE;
+  const found = packageNameOf(fileName);
+  return found.kind === 'ok' && found.value === WIRE_MODULE;
 }
 
 function symbolIsWire(symbol: TsSymbol | undefined): boolean {
