@@ -84,3 +84,7 @@ export { mergedUsage, traceUsageEvents, usageEvents, usageOfLine, usageOfRecord 
 export type { UsageEvent } from './usage.ts';
 export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
+export { scanInThreads } from './airlocks/scan-pool.ts';
+export type { ScanRun } from './airlocks/scan-pool.ts';
+export { leanScan, scanFile } from './lean-scan.ts';
+export type { LeanScan, PromptLine, ScanFile, ScanJob, ScanKind } from './lean-model.ts';
