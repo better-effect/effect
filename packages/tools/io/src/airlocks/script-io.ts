@@ -17,32 +17,27 @@ const ABSENT_SLOT_CODES: readonly (string | undefined)[] = Object.freeze([
   NOT_DIRECTORY_CODE,
 ]);
 
-function reasonOf(thrown: unknown): string {
-  return errorCode(thrown) ?? errorMessage(thrown);
-}
-
-function failed(message: string, thrown: unknown): ScriptIoError {
-  return new ScriptIoError({ message, code: errorCode(thrown) });
-}
-
 function attempt<A>(
   call: () => A,
   message: (thrown: unknown) => string,
 ): SyncResult<A, ScriptIoError> {
-  return airlockSync(call, (thrown) => failed(message(thrown), thrown));
+  return airlockSync(
+    call,
+    (thrown) => new ScriptIoError({ message: message(thrown), code: errorCode(thrown) }),
+  );
 }
 
 export function readBytesSync(file: string, label: string): SyncResult<Buffer, ScriptIoError> {
   return attempt(
     () => readFileSync(file),
-    (thrown) => `${label} cannot be read: ${reasonOf(thrown)}`,
+    (thrown) => `${label} cannot be read: ${errorCode(thrown) ?? errorMessage(thrown)}`,
   );
 }
 
 export function readTextSync(file: string, label: string): SyncResult<string, ScriptIoError> {
   return attempt(
     () => readFileSync(file, 'utf8'),
-    (thrown) => `${label} cannot be read: ${reasonOf(thrown)}`,
+    (thrown) => `${label} cannot be read: ${errorCode(thrown) ?? errorMessage(thrown)}`,
   );
 }
 

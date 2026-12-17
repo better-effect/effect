@@ -21,17 +21,6 @@ const door: Airlock<BoundaryCheckError> = Object.freeze(
   }),
 );
 
-function graphFolder(): string {
-  return mkdtempSync(path.join(tmpdir(), GRAPH_DIRECTORY_PREFIX));
-}
-
-function spawnGraph(cwd: string, file: string): void {
-  execFileSync('pnpm', ['nx', 'graph', `--file=${file}`], {
-    cwd,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-}
-
 async function exportInto(
   folder: string,
   cwd: string,
@@ -39,7 +28,10 @@ async function exportInto(
   const file = path.join(folder, GRAPH_FILE);
   const spawned = await run(
     door(() => {
-      spawnGraph(cwd, file);
+      execFileSync('pnpm', ['nx', 'graph', `--file=${file}`], {
+        cwd,
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
     }),
   );
   if (spawned.kind !== 'ok') return spawned;
@@ -50,7 +42,7 @@ async function exportInto(
 }
 
 export async function exportGraph(cwd: string): Promise<Result<unknown, BoundaryCheckError>> {
-  const made = await run(door(graphFolder));
+  const made = await run(door(() => mkdtempSync(path.join(tmpdir(), GRAPH_DIRECTORY_PREFIX))));
   if (made.kind !== 'ok') return made;
   const exported = await exportInto(made.value, cwd);
   removePath(made.value, true);

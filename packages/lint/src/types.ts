@@ -7,6 +7,7 @@ export type RuleName =
   | 'core-mcwa-only'
   | 'explicit-return-type'
   | 'explicit-scope-exit'
+  | 'fallible-returns-result'
   | 'forward-signal'
   | 'check-signal-in-loops'
   | 'max-wrapper-depth'
@@ -122,6 +123,10 @@ export interface RuleOptions {
   'airlock-at-edges': {
     readonly airlockDirs?: readonly string[];
     readonly allowDirs?: readonly string[];
+    readonly airlockModules?: readonly string[];
+  };
+  'fallible-returns-result': {
+    readonly airlockDirs?: readonly string[];
     readonly airlockModules?: readonly string[];
   };
   'no-suspicious-duration': {

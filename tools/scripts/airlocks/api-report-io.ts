@@ -8,13 +8,9 @@ import { errorMessage } from '@better-effect/kernel/guards';
 
 const NEWLINE = /\r?\n/;
 
-function firstLine(thrown: unknown): string {
-  const text = errorMessage(thrown);
-  return text.split(NEWLINE)[0] ?? '';
-}
-
 const extraction: Airlock<ApiReportUsageError> = airlock({
-  classify: (thrown) => new ApiReportUsageError({ message: firstLine(thrown) }),
+  classify: (thrown) =>
+    new ApiReportUsageError({ message: errorMessage(thrown).split(NEWLINE)[0] ?? '' }),
   retryOnError: false,
 });
 

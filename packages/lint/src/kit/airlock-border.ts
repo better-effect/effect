@@ -22,7 +22,9 @@ export interface Border {
 }
 
 function exists(path: string): boolean {
-  return isAbsolute(path) && hasEntry(path);
+  if (!isAbsolute(path)) return false;
+  const found = hasEntry(path);
+  return found.kind === 'ok' && found.value;
 }
 
 function foldersAbove(path: string): readonly string[] {

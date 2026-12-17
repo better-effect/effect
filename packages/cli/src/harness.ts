@@ -10,7 +10,7 @@ import { compareTests, runTests } from './bench/tests.ts';
 import type { TestComparison, TestRun } from './bench/tests.ts';
 import { measureTypecheck } from './bench/typecheck.ts';
 import type { TypecheckSeries } from './bench/typecheck.ts';
-import { runtimeVersions } from './airlocks/process.ts';
+import { runtimeVersions } from './process-info.ts';
 import type { Worktree } from './bench/types.ts';
 import type { Ports } from './ports.ts';
 

@@ -1,14 +1,14 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { gitRun } from './airlocks/git.ts';
 import {
-  gitRun,
   inspectMain,
   inspectOne,
   listedWorktrees,
   mainCloneOf,
   remoteBranchesOf,
-} from './airlocks/git.ts';
+} from './git-facts.ts';
 import type { GitRun, ListedWorktree, RepositoryFacts, Worktree } from './model.ts';
 
 export const INSPECT_CONCURRENCY = 8;
@@ -20,7 +20,7 @@ export function inspectWorktrees(
   return op('inspect-worktrees')(async (ctx) => {
     const found = await ctx.use(
       all(
-        listed.map((worktree) => op('inspect-worktree')(async () => inspectOne(worktree, run))),
+        listed.map((worktree) => inspectOne(worktree, run)),
         { concurrency: INSPECT_CONCURRENCY },
       ),
     );

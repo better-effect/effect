@@ -4,7 +4,7 @@ import {
   createOxlintReplay,
   isOxlintEntry,
   ruleOfEntry,
-} from '../airlocks/oxlint-fix.ts';
+} from '../changed-lint-sweep.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { CLEAN, MEMO, PROCESS_TIMEOUT_MS } from './support/changed-lint.ts';
 import {

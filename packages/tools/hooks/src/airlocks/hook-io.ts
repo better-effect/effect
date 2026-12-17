@@ -2,10 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isatty } from 'node:tty';
 import type { SpawnSyncReturns } from 'node:child_process';
-import { airlock, causeOf, err, ok, op, panic, run } from '@better-effect/core';
+import { airlock, err, ok, op, run } from '@better-effect/core';
 import type { Airlock, Op, Result } from '@better-effect/core';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { settledOp } from '../settled-op.ts';
 
 export const CAPTURE_LIMIT = 67_108_864;
 export const STANDARD_INPUT = 0;
@@ -82,15 +83,6 @@ async function readStandardInput(): Promise<Result<string, ScriptIoError>> {
   const read = await run(call(() => readFileSync(STANDARD_INPUT, 'utf8')));
   if (read.kind !== 'failure') return read;
   return CLOSED_INPUT_CODES.some((code) => read.error.message.includes(code)) ? ok('') : read;
-}
-
-async function settledOp<A>(
-  ended: Promise<Result<A, ScriptIoError>>,
-  fail: (error: ScriptIoError) => never,
-): Promise<A> {
-  const result = await ended;
-  if (result.kind === 'ok') return result.value;
-  return result.kind === 'failure' ? fail(result.error) : panic(causeOf(result));
 }
 
 export const runInheritedOp = (

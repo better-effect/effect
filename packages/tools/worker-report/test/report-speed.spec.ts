@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { op, run, yieldNow } from '@better-effect/kernel';
+import { ok, op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   EXIT_FAILURE,
@@ -105,15 +105,15 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     const linked = path.join(root, 'linked');
     mkdirSync(linked);
     writeFileSync(path.join(linked, '.git'), `gitdir: ${path.join(root, 'main.git', 'wt')}\n`);
-    expect(gitDirectoryOf(linked)).toBe(path.join(root, 'main.git', 'wt'));
+    expect(gitDirectoryOf(linked)).toStrictEqual(ok(path.join(root, 'main.git', 'wt')));
     const relative = path.join(root, 'relative');
     mkdirSync(relative);
     writeFileSync(path.join(relative, '.git'), 'gitdir: ../elsewhere\n');
-    expect(gitDirectoryOf(relative)).toBe(path.join(root, 'elsewhere'));
+    expect(gitDirectoryOf(relative)).toStrictEqual(ok(path.join(root, 'elsewhere')));
     const plain = path.join(root, 'plain');
     mkdirSync(path.join(plain, '.git'), { recursive: true });
-    expect(gitDirectoryOf(plain)).toBe(path.join(plain, '.git'));
-    expect(gitDirectoryOf(path.join(root, 'missing'))).toBeUndefined();
+    expect(gitDirectoryOf(plain)).toStrictEqual(ok(path.join(plain, '.git')));
+    expect(gitDirectoryOf(path.join(root, 'missing'))).toStrictEqual(ok(undefined));
   });
 
   it('[WRS-03] inspects each worktree with two git calls, several worktrees at once, in the order listed', async () => {

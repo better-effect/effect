@@ -4,10 +4,9 @@ import path from 'node:path';
 import { err, ok, settleSync } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { createOxlintReplay } from '../airlocks/oxlint-fix.ts';
 import { SweepError } from '../sweep-error.ts';
 import { LISTED_FILE, readListed } from '../changed-lint-listed.ts';
-import { settled } from '../changed-lint-sweep.ts';
+import { createOxlintReplay, settled } from '../changed-lint-sweep.ts';
 import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const STOPPED = 'stopped by the caller';

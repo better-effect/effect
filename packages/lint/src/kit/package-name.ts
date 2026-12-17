@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
-import { parseJsonText, readProjectFile } from './project-files.ts';
-import { isRecord } from '../kit/ast.ts';
+import { parseJsonText, readProjectFile } from '../airlocks/project-files.ts';
+import { isRecord } from './ast.ts';
 
 const MANIFEST = 'package.json';
 

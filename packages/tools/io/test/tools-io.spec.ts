@@ -241,20 +241,20 @@ describe('tools-io', () => {
 
   it('[ACL-99] pathExists is true for a file and a folder (valid)', () => {
     treeWith({ 'a.txt': '' });
-    expect(pathExists(path.join(root, 'a.txt'))).toBe(true);
-    expect(pathExists(root)).toBe(true);
+    expect(pathExists(path.join(root, 'a.txt'))).toEqual(ok(true));
+    expect(pathExists(root)).toEqual(ok(true));
   });
 
   it('[ACL-99] pathExists is false for a missing path (invalid)', () => {
-    expect(pathExists(path.join(root, MISSING_NAME))).toBe(false);
+    expect(pathExists(path.join(root, MISSING_NAME))).toEqual(ok(false));
   });
 
   it('[ACL-99] pathExists is false for a dangling link and for a path below a file and never throws (exceptional)', () => {
     treeWith({ 'a.txt': '' });
     symlinkSync(path.join(root, 'nowhere'), path.join(root, 'dangling'));
-    expect(pathExists(path.join(root, 'dangling'))).toBe(false);
-    expect(pathExists(path.join(root, 'a.txt/x'))).toBe(false);
-    expect(pathExists(path.join(root, 'x'.repeat(NAME_LIMIT)))).toBe(false);
+    expect(pathExists(path.join(root, 'dangling'))).toEqual(ok(false));
+    expect(pathExists(path.join(root, 'a.txt/x'))).toEqual(ok(false));
+    expect(pathExists(path.join(root, 'x'.repeat(NAME_LIMIT)))).toEqual(ok(false));
   });
 
   it('[ACL-100] listEntries gives the names with their kinds (valid)', () => {

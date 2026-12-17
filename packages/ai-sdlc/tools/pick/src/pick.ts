@@ -1,7 +1,7 @@
 import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GhFailure } from './airlocks/gh.ts';
+import type { GhFailure } from './gh-support.ts';
 import { choose } from './choose.ts';
 import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';

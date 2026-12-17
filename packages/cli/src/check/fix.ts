@@ -1,8 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { causeOf, NamedError, op, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { promiseOfOp } from '../airlocks/op-promise.ts';
 import { writeAtomic } from '../atomic-write.ts';
 import type { Ports } from '../ports.ts';
 import { airlockFixes } from './fix-airlock.ts';
@@ -150,7 +149,12 @@ function snapshotReader(
       read.add(key);
       return pending;
     }
-    const base = collected.snapshot.get(key) ?? promiseOfOp(firstRead(key, file));
+    const base =
+      collected.snapshot.get(key) ??
+      (async () => {
+        const first = await run(firstRead(key, file));
+        return first.kind === 'ok' ? first.value : panic(causeOf(first));
+      })();
     collected.snapshot.set(key, base);
     const text = await base;
     read.add(key);

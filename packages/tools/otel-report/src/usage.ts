@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { parseLine } from './airlocks/otel-files.ts';
+import { parseLine } from './parse-line.ts';
 import { amount, harnessOf, text } from './events.ts';
 import type { Harness } from './model.ts';
 import { attributesOf, logRecordsOf, millisOfNanos } from './otlp.ts';
