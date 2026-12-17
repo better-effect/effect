@@ -1,12 +1,11 @@
-import { execFileSync } from 'node:child_process';
 import { readlinkSync } from 'node:fs';
 import { basename } from 'node:path';
 import { platform } from 'node:process';
 import { airlockSync } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { WorkerReportError } from '../errors.ts';
 import type { HarnessProcess } from '../model.ts';
+import { execAnswer } from './exec.ts';
 
 export const HARNESS_COMMANDS: readonly string[] = Object.freeze([
   'claude',
@@ -32,26 +31,35 @@ export function parseProcessList(text: string): readonly ListedProcess[] {
   });
 }
 
-function directoryOf(pid: number): string {
-  if (platform === 'linux') return readlinkSync(`/proc/${String(pid)}/cwd`);
-  const lines = execFileSync('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  }).split('\n');
-  return lines.find((line) => line.startsWith('n'))?.slice(1) ?? '';
+export function parseCwdList(text: string): ReadonlyMap<number, string> {
+  const found = new Map<number, string>();
+  let pid = Number.NaN;
+  for (const line of text.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    if (line.startsWith('n') && !Number.isNaN(pid)) found.set(pid, line.slice(1));
+  }
+  return found;
 }
 
-function directoryOrBlank(pid: number): string {
-  const read = airlockSync(() => directoryOf(pid), failureOf);
+function linuxDirectory(pid: number): string {
+  const read = airlockSync(() => readlinkSync(`/proc/${String(pid)}/cwd`), failureOf);
   return read.kind === 'ok' ? read.value : '';
 }
 
-export function harnessProcesses(): SyncResult<readonly HarnessProcess[], WorkerReportError> {
-  return airlockSync(
-    () =>
-      parseProcessList(
-        execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', stdio: 'pipe' }),
-      ).map((listed) => ({ ...listed, directory: directoryOrBlank(listed.pid) })),
-    failureOf,
-  );
+async function directoriesOf(pids: readonly number[]): Promise<ReadonlyMap<number, string>> {
+  if (pids.length === 0) return new Map();
+  if (platform === 'linux') return new Map(pids.map((pid) => [pid, linuxDirectory(pid)]));
+  const answer = await execAnswer('lsof', ['-a', '-d', 'cwd', '-Fpn', '-p', pids.join(',')]);
+  return parseCwdList(answer.stdout);
+}
+
+export async function harnessProcesses(): Promise<readonly HarnessProcess[] | undefined> {
+  const listed = await execAnswer('ps', ['-axo', 'pid=,command=']);
+  if (listed.failed) return undefined;
+  const processes = parseProcessList(listed.stdout);
+  const directories = await directoriesOf(processes.map((process) => process.pid));
+  return processes.map((process) => ({
+    ...process,
+    directory: directories.get(process.pid) ?? '',
+  }));
 }
