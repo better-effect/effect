@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { findBorder, isInBorder } from '../../../../lint/src/kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../../../../lint/src/airlocks/border-search.ts';
+import { isInBorder } from '../../../../lint/src/kit/airlock-border.ts';
 import type { InternalSetting } from '@better-effect/lint/internal';
 import { expandOptions, expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { SCOPE_ORDER } from '../../../../../tools/config/lint/scope-names.ts';
@@ -38,8 +40,10 @@ function dirsOf(setting: InternalSetting, option: string): readonly string[] {
   return Array.isArray(dirs) ? dirs.filter((dir): dir is string => typeof dir === 'string') : [];
 }
 
-const isAccepted = (file: string, airlockDirs: readonly string[]): boolean =>
-  isInBorder(file, ROOT, findBorder(file, ROOT, airlockDirs));
+const isAccepted = (file: string, airlockDirs: readonly string[]): boolean => {
+  const found = findBorder(file, ROOT, airlockDirs);
+  return isInBorder(file, ROOT, found.kind === 'ok' ? found.value : panic(causeOf(found)));
+};
 
 const missingFrom = (expected: readonly string[], actual: readonly string[]): readonly string[] =>
   expected.filter((item) => !actual.includes(item));
