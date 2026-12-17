@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { applyDependencies, planDependencies, RELEASE_VERSIONS } from '../src/deps.ts';
@@ -122,7 +121,6 @@ async function applyToArrayManifest(): Promise<{
   const project = await projectInfo(dir);
   await writeTree(dir, { 'package.json': '[]' });
   const { exec, calls } = recordingExec(0, '');
-  // eslint-disable-next-line @typescript-eslint/naming-convention -- a field of the public type
   const plan = { packageJsonPath: 'package.json', changes: [], install: true };
   const failure = await rejectionOf(promiseOfOp(applyDependencies(project, plan, portsWith(exec))));
   return { failure, calls, text: await readFileText(dir, 'package.json') };
@@ -260,14 +258,6 @@ describe('deps', () => {
     );
     expect(RELEASE_VERSIONS).toEqual(expected);
     expect(Object.isFrozen(RELEASE_VERSIONS)).toBe(true);
-  });
-
-  it('[deps] [regression] the source file has no rule exceptions', async () => {
-    const root = join(import.meta.dirname, '..', '..', '..');
-    const configPaths = ['.oxlintrc.json', 'eslint.config.ts'];
-    for (const path of configPaths) {
-      expect(await readFile(join(root, path), 'utf8')).not.toContain('packages/cli/src/deps.ts');
-    }
   });
 
   it('[deps] kit style adds only the kit package', async () => {

@@ -203,7 +203,6 @@ function extractorConfig(subject: Subject, tempReport: string): ExtractorConfig 
       },
     },
     configObjectFullPath: path.join(projectRoot, 'api-extractor.config.json'),
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- an api-extractor option
     packageJsonFullPath: path.join(projectRoot, MANIFEST_FILE),
   });
 }

@@ -5,7 +5,7 @@ import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import localPlugin from '../lint-local/plugin.ts';
 import { lintFiles, readFlags, writeFixes } from './airlocks/module-state-io.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { outcomeMessage } from '@better-effect/kernel/guards';
 
 export const MODULE_STATE_GLOB = 'packages/*/src/**/*.ts';

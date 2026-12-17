@@ -19,7 +19,7 @@ import {
   summaryLine,
   tscProblems,
 } from './doc-sample-report.ts';
-import type { ScriptIoError } from './script-io-error.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 
 const PAGES_OPTION = '--pages';
 const USAGE_EXIT = 2;

@@ -12,9 +12,13 @@ import {
   parseGraph,
   parseRules,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
-import { parseJson, readText } from '../airlocks/script-io.ts';
-import { NO_FAILURE_TEXT, messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import {
+  NO_FAILURE_TEXT,
+  messageOf,
+  valueOf,
+} from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 interface Output {
   readonly code: number;

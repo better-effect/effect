@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../../scripts/airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 

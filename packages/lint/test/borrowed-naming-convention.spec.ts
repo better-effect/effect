@@ -1,35 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { beforeAll, describe, expect, it } from '@rstest/core';
-import { ESLint } from 'eslint';
+import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
-import { borrowed, configs, renderOxlintPreset } from '../src/presets.ts';
+import { borrowed, configs } from '../src/presets.ts';
 import type { FlatConfigEntry, RuleEntry } from '../src/presets.ts';
 
-const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const ROW_ID = 'naming-convention';
 const RULE_ID = '@typescript-eslint/naming-convention';
 const TYPE_CHECKED_TIERS = ['recommended-type-checked', 'strict-type-checked'] as const;
-const OTHER_TIERS = ['recommended', 'strict', 'migrate-from-effect', 'adopt'] as const;
-const OXLINT_PRESET_DIR = path.join(PACKAGE_ROOT, 'presets/oxlint');
-const OXLINT_RC = path.join(REPO_ROOT, '.oxlintrc.json');
-const FIXTURE_FILE = 'packages/lint/test/fixtures/typed/file.ts';
-const FIXTURE_TEXT = [
-  'export interface Shape { isOpen: boolean; closed: boolean; userId: string; userID: string; messageId: string; ruleId: string; "Content-Id": string; }',
-  'export function toJson(): void {}',
-  'export function toJSON(): void {}',
-  'export function isRedacted(x: unknown): boolean { return x === 1; }',
-  'export type JsonValue = string;',
-  'export type urlPattern = string;',
-  'export type HTTPStatus = number;',
-  'export class AIFailure extends Error {}',
-  'export const DEFAULT_ID = 1;',
-  'export const jsonSchema = 2;',
-  '',
-].join('\n');
-const NAME_IN_MESSAGE = /name `([^`]+)`/;
-
 const NAMING_OPTIONS: readonly unknown[] = [
   {
     selector: 'default',
@@ -79,21 +55,6 @@ const NAMING_OPTIONS: readonly unknown[] = [
   },
 ];
 
-const EXPECTED_NAMES = ['isOpen', 'userId', 'toJson', 'JsonValue', 'urlPattern'];
-const NEVER_REPORTED = [
-  'closed',
-  'userID',
-  'toJSON',
-  'jsonSchema',
-  'isRedacted',
-  'messageId',
-  'ruleId',
-  'Content-Id',
-  'HTTPStatus',
-  'AIFailure',
-  'DEFAULT_ID',
-];
-
 function entriesOf(tier: string): readonly FlatConfigEntry[] {
   for (const [name, entries] of Object.entries(configs)) {
     if (name === tier) return entries;
@@ -107,21 +68,6 @@ function typescriptRules(tier: string): Readonly<Record<string, RuleEntry>> {
 }
 
 describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogue row and a typed user-preset rule', () => {
-  let reported: readonly string[] = [];
-
-  beforeAll(async () => {
-    const eslint = new ESLint({
-      cwd: REPO_ROOT,
-      overrideConfig: [{ files: ['**/*.ts'], rules: { [RULE_ID]: ['error', ...NAMING_OPTIONS] } }],
-    });
-    const results = await eslint.lintText(FIXTURE_TEXT, { filePath: FIXTURE_FILE });
-    reported = results
-      .flatMap((result) => result.messages)
-      .filter((message) => message.ruleId === RULE_ID)
-      .map((message) => NAME_IN_MESSAGE.exec(message.message)?.[1])
-      .filter((name): name is string => name !== undefined);
-  });
-
   it('[NCB-1] the catalogue has one built borrowed row naming-convention: kind borrowed, severity error, needs types, fix none, presets of the two type-checked tiers', () => {
     expect(CATALOGUE.filter((row) => row.id === ROW_ID)).toHaveLength(1);
     expect(rowOf(ROW_ID)).toMatchObject({
@@ -154,38 +100,6 @@ describe('[borrowed-naming-convention] the PC-062 and PC-063 block is a catalogu
       const tierEntry = entriesOf(tier).at(-1);
       expect(tierEntry?.name, tier).toBe(`@better-effect/${tier}/typescript`);
       expect(typescriptRules(tier)[RULE_ID], tier).toEqual(['error', ...NAMING_OPTIONS]);
-    }
-  });
-
-  it('[NCB-5][regression] the untyped tiers, both oxlint renders, the oxlint JSON presets and the repo .oxlintrc.json name no naming-convention entry', () => {
-    for (const tier of OTHER_TIERS) {
-      const keys = entriesOf(tier).flatMap((entry) => Object.keys(entry.rules));
-      expect(
-        keys.filter((key) => key.endsWith('naming-convention')),
-        tier,
-      ).toStrictEqual([]);
-    }
-    const oxlintTexts = [
-      renderOxlintPreset('recommended'),
-      renderOxlintPreset('migrate-from-effect'),
-      ...readdirSync(OXLINT_PRESET_DIR)
-        .filter((name) => name.endsWith('.json'))
-        .map((name) => readFileSync(path.join(OXLINT_PRESET_DIR, name), 'utf8')),
-      readFileSync(OXLINT_RC, 'utf8'),
-    ];
-    for (const text of oxlintTexts) {
-      expect(text).not.toMatch(/naming-convention"\s*:/);
-    }
-  });
-
-  it('[NCB-7] ESLint with the repo config reports exactly the boolean property without is, the property userId, the function toJson, the type JsonValue and the type urlPattern', () => {
-    expect(reported).toStrictEqual(EXPECTED_NAMES);
-  });
-
-  it('[NCB-8] the same run reports none of closed, userID, toJSON, jsonSchema, isRedacted, messageId, ruleId, Content-Id, HTTPStatus, AIFailure and DEFAULT_ID (invalid: a boolean with a prefix is caught, the rest are valid)', () => {
-    expect(reported.length).toBeGreaterThan(0);
-    for (const name of NEVER_REPORTED) {
-      expect(reported, name).not.toContain(name);
     }
   });
 });

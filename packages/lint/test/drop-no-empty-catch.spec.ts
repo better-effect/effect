@@ -7,8 +7,6 @@ import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import { borrowed, configs, plugin, presets, renderOxlintPreset } from '../src/presets.ts';
 import { isRecord } from '../src/kit/ast.ts';
 import type { FlatConfigEntry } from '../src/presets.ts';
-import { HOST_NAMES, effectiveRules } from './support/effective-rules.ts';
-import type { HostName } from './support/effective-rules.ts';
 
 const isEslintPlugin = (value: unknown): value is ESLint.Plugin => isRecord(value);
 
@@ -94,17 +92,6 @@ describe('DL-85 presets', () => {
     }
     for (const name of ['recommended-type-checked', 'strict-type-checked']) {
       expect((configMap[name] ?? [])[0]?.rules['no-empty'], name).toEqual(expected);
-    }
-  });
-
-  it('[DL-85] the ESLint root config only switches the core rule on for source files', async () => {
-    const expected: Readonly<Record<HostName, unknown>> = {
-      eslint: ['error', { allowEmptyCatch: false }],
-      oxlint: undefined,
-    };
-    for (const host of HOST_NAMES) {
-      const found = await effectiveRules(host, 'packages/core/src/index.ts');
-      expect({ host, entry: found['no-empty'] }).toStrictEqual({ host, entry: expected[host] });
     }
   });
 

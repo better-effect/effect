@@ -9,19 +9,19 @@ import { runRuleCases } from '../harness.ts';
 import type { InvalidCase, ValidCase } from '../harness.ts';
 import { reportAt } from '../support/cases.ts';
 import { acceptsOptions } from '../support/options.ts';
+import {
+  REPO_MODULES,
+  REPO_ROOT,
+  RULE_ID,
+  jsonFile,
+  levelIn,
+} from '../support/platform-names-config.ts';
 
 const RULE = 'no-duplicate-error-name';
-const RULE_ID = `@better-effect/${RULE}`;
-const REPO_ROOT = new URL('../../../../', import.meta.url);
-const SOURCE_GLOB = 'packages/*/src/**/*.ts';
 const FILENAME = 'src/sample.ts';
 
 const ALL: unknown[] = [{ platformNames: 'all' }];
 const ERRORS: unknown[] = [{ platformNames: 'errors' }];
-const REPO_MODULES: readonly string[] = [
-  '@better-effect/kernel',
-  'packages/kernel/src/named-error',
-];
 const REPO: unknown[] = [{ platformNames: 'all', namedErrorModules: REPO_MODULES }];
 const CORE_FILE = 'packages/core/src/resource.ts';
 
@@ -286,55 +286,6 @@ describe('[no-duplicate-error-name] platform names', () => {
   );
 });
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function entriesOf(value: unknown): readonly Readonly<Record<string, unknown>>[] {
-  return Array.isArray(value) ? value.filter(isRecord) : [];
-}
-
-function levelIn(entry: Readonly<Record<string, unknown>>): unknown {
-  const rules = entry['rules'];
-  return isRecord(rules) ? rules[RULE_ID] : undefined;
-}
-
-function setsFullList(entry: Readonly<Record<string, unknown>>): boolean {
-  const level = levelIn(entry);
-  return (
-    Array.isArray(level) &&
-    level.some((option) => isRecord(option) && option['platformNames'] === 'all')
-  );
-}
-
-function expectOneSourceOnlyFullList(
-  entries: readonly Readonly<Record<string, unknown>>[],
-  expectedKeys: readonly string[] = ['files', 'rules'],
-): void {
-  const naming = entries.filter((entry) => levelIn(entry) !== undefined);
-  const full = naming.filter(setsFullList);
-  const shapes = full.map((entry) => ({
-    keys: Object.keys(entry).toSorted(),
-    files: entry['files'],
-    level: levelIn(entry),
-  }));
-  expect(shapes).toStrictEqual([
-    {
-      keys: expectedKeys,
-      files: [SOURCE_GLOB],
-      level: FULL_LIST_LEVEL,
-    },
-  ]);
-  expect(naming.at(-1)).toBe(full[0]);
-}
-
-function jsonFile(path: string): Readonly<Record<string, unknown>> {
-  const parsed: unknown = JSON.parse(readFileSync(new URL(path, REPO_ROOT), 'utf8'));
-  return isRecord(parsed) ? parsed : {};
-}
-
-const FULL_LIST_LEVEL = ['error', { platformNames: 'all', namedErrorModules: REPO_MODULES }];
-
 describe('[no-duplicate-error-name] options, catalogue and configs', () => {
   it('[no-duplicate-error-name] [DEN-09] the schema accepts both platform name lists', () => {
     const accepts = [ERRORS, ALL, [{ scope: 'workspace', platformNames: 'errors' }]].map(
@@ -385,20 +336,4 @@ describe('[no-duplicate-error-name] options, catalogue and configs', () => {
       expect(readFileSync(new URL(path, REPO_ROOT), 'utf8')).not.toContain('platformNames');
     });
   }
-
-  it('[no-duplicate-error-name] [DEN-13] the repository oxlint config uses the full list on package sources only', () => {
-    const config = jsonFile('.oxlintrc.json');
-    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
-  });
-
-  it('[no-duplicate-error-name] [DEN-14] the repository oxlint config uses the full list on package sources only', () => {
-    const config = jsonFile('.oxlintrc.json');
-    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
-  });
-
-  it('[no-duplicate-error-name] [DEN-15] the repository oxlint config uses the full list on package sources only', () => {
-    const config = jsonFile('.oxlintrc.json');
-    expect(setsFullList(config)).toBe(false);
-    expectOneSourceOnlyFullList(entriesOf(config['overrides']));
-  });
 });

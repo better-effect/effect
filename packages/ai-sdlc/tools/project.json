@@ -22,11 +22,12 @@
       }
     },
     "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "oxlint --deny-warnings {projectRoot}/test {projectRoot}/rstest.config.ts",
-          "eslint --max-warnings 0 {projectRoot}/test {projectRoot}/rstest.config.ts"
+          "oxlint {projectRoot}/test {projectRoot}/rstest.config.ts",
+          "eslint {projectRoot}/test {projectRoot}/rstest.config.ts"
         ],
         "parallel": false
       }

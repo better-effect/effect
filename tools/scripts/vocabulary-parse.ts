@@ -1,4 +1,4 @@
-import { parseJsonSync } from './airlocks/script-io.ts';
+import { parseJsonSync } from '@better-effect/tools-io/script-io';
 import { compileRegExp } from './airlocks/vocabulary-io.ts';
 import {
   DECISION_ID,

@@ -20,8 +20,12 @@
   },
   "devDependencies": {
     "@better-effect/lint": "workspace:*",
+    "@better-effect/tools-hooks": "workspace:*",
+    "@better-effect/tools-io": "workspace:*",
     "@better-effect/tools-lint-config": "workspace:*",
-    "@better-effect/tools-process-docs": "workspace:*"
+    "@better-effect/tools-preflight": "workspace:*",
+    "@better-effect/tools-process-docs": "workspace:*",
+    "@better-effect/tools-test-support": "workspace:*"
   },
   "engines": {
     "node": ">=24"

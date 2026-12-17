@@ -130,11 +130,9 @@ describe('[typescript-pins] the gate compiler and the compiler API', () => {
     '[TP-04] an option removed in TypeScript 7 fails the gate compiler and not the API compiler',
     () => {
       const source = 'export const answer = 42;\n';
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- a tsconfig compiler option
       const gate = build(gateCompiler(), source, { baseUrl: '.' });
       expect(gate.output).toContain(TS7_ONLY_CODE);
       expect(gate.status).not.toBe(0);
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- a tsconfig compiler option
       const api = build(apiCompiler(), source, { baseUrl: '.' });
       expect(api.status, api.output).toBe(0);
     },

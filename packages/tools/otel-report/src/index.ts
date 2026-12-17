@@ -40,6 +40,7 @@ export {
   ageText,
   detailOf,
   isShown,
+  limitNameOf,
   shownSessions,
   slowText,
   stateText,

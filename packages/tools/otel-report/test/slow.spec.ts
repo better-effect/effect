@@ -14,6 +14,7 @@ import {
   toolSpansIn,
 } from '../src/index.ts';
 import type { Options, Report, SlowSpan } from '../src/index.ts';
+import { RECORDED, recordedLines } from './recorded.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
@@ -250,5 +251,25 @@ describe('[otel-report-slow] the full slow line of one session', () => {
     expect(detail).toContain('    4.0 s  t3code-server  mcp.tool.read_issue');
     const table = await reportOf({});
     expect(table?.slow).toBeUndefined();
+  });
+
+  it('[SLW-07] reads the slow spans of one OpenCode session and of the T3 server from the recorded traces', async () => {
+    const lines = recordedLines('traces.jsonl');
+    const opencode = lines.flatMap((line) => sessionSpansOf(line, 's-23'));
+    expect(opencode.map((item) => [item.name, item.duration])).toStrictEqual([
+      ['SessionRunnerModel.select', 1],
+      ['SessionContext.load', 1],
+      ['SessionRunner.advanceToStep', 11],
+      ['SessionRunner.drain', 11],
+    ]);
+    const from = Date.parse('2026-12-16T09:48:00Z');
+    const server = lines.flatMap((line) => toolSpansIn(line, from, NOW));
+    expect(server.map((item) => [item.service, item.name, item.duration])).toStrictEqual([
+      ['t3code-server', 'mcp.tool.t3_thread_wait', 45_013],
+    ]);
+    expect(slowestSpans([...opencode, ...server])[0]?.name).toBe('mcp.tool.t3_thread_wait');
+    const result = await reportOf({ directory: RECORDED, slot: 'worker-7' });
+    expect(result?.sessions.map((item) => item.key.sessionID)).toStrictEqual(['s-9']);
+    expect(result?.slow).toStrictEqual({ 's-9': { stalls: [], spans: [] } });
   });
 });

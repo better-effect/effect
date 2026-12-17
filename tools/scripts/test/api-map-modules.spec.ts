@@ -15,7 +15,7 @@ import { unreachable } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { generate, loadMigration, SPEC_MAP } from '../api-map.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 
 const SCRIPTS_DIR = path.resolve(import.meta.dirname, '..');

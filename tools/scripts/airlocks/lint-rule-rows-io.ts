@@ -5,7 +5,7 @@ import { airlock, causeOf, err, panic, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
 import { ESLint } from 'eslint';
 import { configAt, repoLint } from '@better-effect/tools-lint-config';
-import { gitSync } from './git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { rowIdsOf } from '../lint-rule-rows.ts';

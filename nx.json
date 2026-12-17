@@ -81,8 +81,7 @@
         "{workspaceRoot}/tools/scripts/size-check.ts",
         "{workspaceRoot}/tools/scripts/size-check-error.ts",
         "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
@@ -102,9 +101,7 @@
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
@@ -134,9 +131,6 @@
       "cache": false
     },
     "behaviour-owners": {
-      "cache": false
-    },
-    "frozen-tests": {
       "cache": false
     },
     "pack": {

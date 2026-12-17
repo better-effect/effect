@@ -7,8 +7,8 @@ import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import type { ScriptIoError } from '../script-io-error.ts';
-import { valueOf } from './support/api-map-results.ts';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/module-state-io.ts');
 const GLOB = 'packages/*/src/**/*.ts';

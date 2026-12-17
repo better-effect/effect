@@ -12,7 +12,7 @@ import {
   surfaceOccurrences,
 } from '../../vocabulary-check.ts';
 import type { Finding, Occurrence } from '../../vocabulary-check.ts';
-import { useIsolatedGit } from './git-environment.ts';
+import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { createFixtureRoot, removeFixtureRoots } from './lint-api-root.ts';
 import type { FixturePackage } from './lint-api-root.ts';
 
@@ -61,8 +61,7 @@ export function entry(banned: string, where?: readonly Entry[], more: Entry = {}
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/naming-convention -- the vocabulary fixture builder keeps its one-letter name
-export function V(entries: readonly Entry[], top: Entry = {}): string {
+export function vocabularyOf(entries: readonly Entry[], top: Entry = {}): string {
   const ids = entries.flatMap(({ decision }) =>
     typeof decision === 'string' ? decision.split(',') : [],
   );
@@ -157,7 +156,7 @@ export function find(
   entries: readonly Entry[],
   occurrences: readonly Occurrence[],
 ): readonly Finding[] {
-  return findBanned(parseVocabulary(V(entries)), occurrences);
+  return findBanned(parseVocabulary(vocabularyOf(entries)), occurrences);
 }
 
 export function inSurface(root: string, entries: readonly Entry[]): readonly Finding[] {

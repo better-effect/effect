@@ -11,8 +11,8 @@ import {
   isolatedGitEnvironment,
   repositoryState,
   writeTree,
-} from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const BASE = 'origin/main';
 const GIT_TIMEOUT_MS = 240_000;

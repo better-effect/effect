@@ -15,8 +15,8 @@ import { staleMessages } from '../api-map-check.ts';
 import { ApiMapError } from '../api-map-error.ts';
 import { OUT_DIR, SPECS_DIR } from '../api-map-model.ts';
 import { generate, loadMigration, main, SPEC_MAP } from '../api-map.ts';
-import { valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const REPOSITORY_TIMEOUT_MS = 120_000;

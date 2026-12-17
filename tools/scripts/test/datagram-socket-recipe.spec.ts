@@ -228,13 +228,11 @@ describe('the DatagramSocket recipe example', () => {
     expect(read).toMatchObject({
       className: 'DatagramSocketReadError',
       name: 'DatagramSocketReadError',
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
     expect(write).toMatchObject({
       className: 'DatagramSocketWriteError',
       name: 'DatagramSocketWriteError',
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
   });
@@ -244,13 +242,11 @@ describe('the DatagramSocket recipe example', () => {
     expect(open).toMatchObject({
       className: 'DatagramSocketOpenError',
       name: 'DatagramSocketOpenError',
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
     expect(report().closed).toMatchObject({
       className: 'DatagramSocketClosedError',
       name: 'DatagramSocketClosedError',
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the field of the recipe under test
       isError: true,
     });
   });

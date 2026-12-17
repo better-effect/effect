@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git, mergeTree, SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { git, mergeTree, SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
 import { frozenChanges, readDiffEndpoints } from './frozen-diff.ts';
 import { entryOf, mergeBase, refuse, sameEntry } from './frozen-history.ts';
 import type { GateFailure, TreeEntry } from './frozen-history.ts';

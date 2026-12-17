@@ -17,7 +17,7 @@ import { panic, settleSync } from '@better-effect/kernel';
 import { SOURCE_CONDITION } from '../lint-api.ts';
 import type { ApiEntry } from '../lint-api.ts';
 import { ManifestError, buildManifest, main, renderLlms } from '../llms.ts';
-import { baseCompilerOptions, programOf } from '../typescript-source.ts';
+import { baseCompilerOptions, programOf } from '@better-effect/tools-io/typescript-source';
 import type { ApiManifest, ManifestExport } from '../llms.ts';
 import { entriesOk } from './support/lint-api-entries.ts';
 import { createFixtureRoot, removeFixtureRoots } from './support/lint-api-root.ts';
@@ -317,8 +317,7 @@ describe('llms manifest', () => {
     const root = createFixtureRoot({
       gamma: {
         files: { 'src/index.ts': ONE },
-        // eslint-disable-next-line @typescript-eslint/naming-convention -- a field of the public type
-        packageJson: {
+        manifest: {
           name: '@better-effect/gamma',
           private: true,
           exports: { '.': './src/index.ts' },

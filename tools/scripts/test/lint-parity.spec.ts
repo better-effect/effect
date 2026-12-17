@@ -21,8 +21,8 @@ import type {
   ParityFinding,
   ParityPlaces,
 } from '../../../packages/tools/lint-parity/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];

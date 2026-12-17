@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, env } from 'node:process';
 import { panic } from '@better-effect/core';
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
 import { EXIT_SETUP } from './changed-lint-files.ts';
 import { BASE_FLAG, baseOf, touchedGate } from './touched-gate.ts';
 import { checkVocabulary } from './airlocks/vocabulary-io.ts';

@@ -15,7 +15,7 @@ import {
   readTracker,
   workerReport,
 } from '../../../packages/tools/worker-report/src/worker-report.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   claimOf,
   detailOfRow,

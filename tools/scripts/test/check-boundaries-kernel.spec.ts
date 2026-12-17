@@ -7,8 +7,8 @@ import type {
   ProjectNode,
   WorkspaceGraph,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
-import { parseJson, readText } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];

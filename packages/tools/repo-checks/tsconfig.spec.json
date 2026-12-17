@@ -13,7 +13,27 @@
     "rstest.config.ts",
     "../../../tools/config/**/*.ts",
     "../../lint/test/support/effective-rules.ts",
-    "../../lint/test/support/catalogue-constants.ts"
+    "../../lint/test/support/catalogue-constants.ts",
+    "../../cli/test/support/lockfile-samples.ts",
+    "../../cli/test/support/project.ts",
+    "../../cli/test/support/dist-scan-demo.ts",
+    "../../cli/test/support/templates-fs-shared.ts",
+    "../../lint/test/support/catalogue-fix-format.ts",
+    "../../lint/test/support/platform-names-config.ts",
+    "../../lint/test/harness.ts",
+    "../../lint/test/support/mapping-fixtures.ts",
+    "../../lint/test/support/programs.ts",
+    "../../../tools/scripts/test/support/pr-frozen.ts"
   ],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "../io/tsconfig.lib.json"
+    },
+    {
+      "path": "../test-support/tsconfig.lib.json"
+    }
+  ]
 }

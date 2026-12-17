@@ -20,6 +20,7 @@ export type Verdict =
   | { readonly kind: 'hung-tool'; readonly tool: string; readonly age: number }
   | { readonly kind: 'hung-model'; readonly age: number }
   | { readonly kind: 'provider-errors'; readonly status: string; readonly count: number }
+  | { readonly kind: 'provider-stopped'; readonly status: string; readonly age: number }
   | { readonly kind: 'died' }
   | { readonly kind: 'ended-early' }
   | { readonly kind: 'failed-at-start' }

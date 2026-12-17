@@ -11,7 +11,7 @@ import {
   slugify,
 } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
 import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 

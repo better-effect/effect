@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
-import { git } from './airlocks/git.ts';
+import { git } from '@better-effect/tools-io/git';
 import { isFrozenPath } from './frozen-diff.ts';
 import type { GateFailure } from './frozen-history.ts';
 import type { Commit } from './red-scope-history.ts';

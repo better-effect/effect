@@ -3,7 +3,7 @@ import path from 'node:path';
 import { causeOf, panic } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import type { Sweeper } from './airlocks/eslint-fix.ts';
-import { SHORT_SHA_LENGTH } from './airlocks/git.ts';
+import { SHORT_SHA_LENGTH } from '@better-effect/tools-io/git';
 import { isOxlintEntry } from './airlocks/oxlint-fix.ts';
 import { git } from './changed-lint-files.ts';
 import type { Environment, SweepRange } from './changed-lint-files.ts';

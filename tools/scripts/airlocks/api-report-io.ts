@@ -3,7 +3,7 @@ import type { Airlock, Result } from '@better-effect/core';
 import { Extractor } from '@microsoft/api-extractor';
 import type { ExtractorConfig, ExtractorMessage, ExtractorResult } from '@microsoft/api-extractor';
 import { ApiReportUsageError } from '../api-report-error.ts';
-import { readText } from './script-io.ts';
+import { readText } from '@better-effect/tools-io/script-io';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 const NEWLINE = /\r?\n/;

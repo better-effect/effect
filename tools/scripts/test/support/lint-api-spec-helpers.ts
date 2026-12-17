@@ -178,8 +178,7 @@ export function rawPackage(
 ): FixturePackage {
   return {
     files: { 'src/index.ts': source },
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- a field of the public type
-    packageJson: { name: `@better-effect/${name}`, type: 'module', ...manifest },
+    manifest: { name: `@better-effect/${name}`, type: 'module', ...manifest },
   };
 }
 

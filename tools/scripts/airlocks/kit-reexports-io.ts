@@ -3,7 +3,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { airlock, err, ok, run } from '@better-effect/core';
 import type { Airlock, Result } from '@better-effect/core';
-import { ScriptIoError } from '../script-io-error.ts';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { errorMessage } from '@better-effect/kernel/guards';
 
 export interface ExportedNames {

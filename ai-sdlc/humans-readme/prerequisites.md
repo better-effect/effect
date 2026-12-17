@@ -75,13 +75,13 @@ What an outside driver can and cannot do:
 Order matters. A required check that never reports blocks every merge, so the workflow comes before the rule that requires it. Do not require a new check in the ruleset before its workflow has run green once.
 
 - **S-2**
-  - Item: CI workflow on `pull_request`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit, plus a `frozen-tests` job that reads `RED-SHA` from the PR body
+  - Item: CI workflow on `pull_request`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit
   - Fallback until then: the code reviewer runs the preflight itself before its verdict
 - **S-4**
-  - Item: Branch protection or a ruleset on `main`: PR required, required checks (CI, `frozen-tests`, `review/verdict`), no force push
+  - Item: Branch protection or a ruleset on `main`: PR required, required checks (CI, `review/verdict`), no force push
   - Fallback until then: the runbooks alone
 - **S-5**
-  - Item: A Claude Code `PreToolUse` hook that refuses edits to frozen paths in a GREEN session (reuse `isFrozenPath` from `tools/scripts/check-tests-frozen.ts`)
+  - Item: A Claude Code `PreToolUse` hook that refuses edits to frozen paths in a GREEN session (reuse `isFrozenPath` from `tools/scripts/frozen-diff.ts`)
   - Fallback until then: the CI and preflight checks catch the edit afterwards
 - **S-6**
   - Item: Hot-spot files (lint catalogue, migration guide, `llms-migration.txt`) become one fragment file per entry, assembled by a build script and never committed

@@ -8,6 +8,7 @@ import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import local from '../../lint-local/plugin.ts';
+import { REPO_NAMING_OPTIONS } from '../../config/lint/rule-settings.ts';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { RepoRow } from '../changed-lint-rules.ts';
 
@@ -148,6 +149,41 @@ describe('[changed-lint-baseline][DL-224] the generated set keeps the effective 
           .map(([name]) => name)
           .toSorted(),
       ).toStrictEqual([...new Set(everywhere)].toSorted());
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    '[CLB-4] the repository naming setting checks our declarations for initialisms and leaves the keys of object literals and types alone',
+    async () => {
+      const eslint = new ESLint({
+        cwd: ROOT,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            ...HOST,
+            languageOptions: {
+              parser: tseslint.parser,
+              parserOptions: { projectService: true, tsconfigRootDir: ROOT },
+            },
+            rules: { '@typescript-eslint/naming-convention': ['error', ...REPO_NAMING_OPTIONS] },
+          },
+        ],
+      });
+      const text = [
+        'export const keys = { baseUrl: ".", isError: true };',
+        'export interface Options { readonly baseUrl: string; readonly isError: boolean }',
+        'export const baseUrl = ".";',
+        'export function readJson(): void {}',
+        '',
+      ].join('\n');
+      const [result] = await eslint.lintText(text, {
+        filePath: path.join(ROOT, 'tools/scripts/test/changed-lint-baseline.spec.ts'),
+      });
+      const named = (result?.messages ?? []).map((message) => message.message);
+      expect(named).toHaveLength(2);
+      expect(named[0]).toMatch(/^Variable name `baseUrl` must not match/u);
+      expect(named[1]).toMatch(/^Function name `readJson` must not match/u);
     },
     CASE_TIMEOUT_MS,
   );

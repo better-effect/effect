@@ -5,8 +5,12 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { OXFMT_CONFIG, checkGeneratedPaths, main, writeOxfmtBlock } from '../generated-paths.ts';
 import { parseGeneratedPatterns, renderIgnoreBlock } from '../generated-paths-attributes.ts';
-import { stepsOf, targetsOfStep, workflow } from './support/ci-workflow-test-support.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import {
+  stepsOf,
+  targetsOfStep,
+  workflow,
+} from '../../../packages/tools/repo-checks/test/support/ci-workflow-test-support.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 type Files = Readonly<Record<string, string | null>>;
 
@@ -27,7 +31,6 @@ const BLOCK: readonly string[] = [API_MAP, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
   API_MAP,
   'docs/migration/exports/**',
-  'tools/gates/**',
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
@@ -42,7 +45,6 @@ const REAL_PATTERNS: readonly string[] = [
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
   'docs/migration/exports/core.md',
-  'tools/gates/check-pr-frozen.mjs',
   'pnpm-lock.yaml',
   'packages/core/test/__snapshots__/a.snap',
   'packages/kit/src/core.ts',

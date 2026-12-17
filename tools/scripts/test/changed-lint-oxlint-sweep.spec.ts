@@ -5,7 +5,7 @@ import {
   isOxlintEntry,
   ruleOfEntry,
 } from '../airlocks/oxlint-fix.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { CLEAN, MEMO, PROCESS_TIMEOUT_MS } from './support/changed-lint.ts';
 import {
   DOT,

@@ -28,6 +28,28 @@ import {
 } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
+
+const EXTERNAL_KEY_SELECTORS: readonly string[] = Object.freeze([
+  'objectLiteralProperty',
+  'typeProperty',
+]);
+
+function withoutExternalKeys(option: unknown): readonly unknown[] {
+  const selector: unknown = Reflect.get(Object(option), 'selector');
+  if (!Array.isArray(selector)) return [option];
+  const kept = selector.filter((name) => !EXTERNAL_KEY_SELECTORS.includes(String(name)));
+  return kept.length === 0 ? [] : [{ ...Object(option), selector: kept }];
+}
+
+const KEYS_WITHOUT_ACRONYM_CHECK = Object.freeze({
+  selector: [...EXTERNAL_KEY_SELECTORS],
+  format: null,
+});
+
+export const REPO_NAMING_OPTIONS: readonly unknown[] = Object.freeze([
+  KEYS_WITHOUT_ACRONYM_CHECK,
+  ...NAMING_OPTIONS.flatMap(withoutExternalKeys),
+]);
 const TOOLS_BORDER = ref('tools-border');
 const GENERIC_ERROR_OPTIONS = Object.freeze([Object.freeze({ kernelDirs: BORDER })]);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
@@ -108,8 +130,8 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'preserve-caught-error': BAN_EVERYWHERE,
   'consistent-type-assertions': [on(TS, [{ assertionStyle: 'never' }])],
   'naming-convention': [
-    { gate: 'root', level: 'warn', files: TS, options: NAMING_OPTIONS, reason: WARN_REASON },
-    { gate: 'changed', level: 'error', files: TS, options: NAMING_OPTIONS },
+    { gate: 'root', level: 'warn', files: TS, options: REPO_NAMING_OPTIONS, reason: WARN_REASON },
+    { gate: 'changed', level: 'error', files: TS, options: REPO_NAMING_OPTIONS },
   ],
 });
 

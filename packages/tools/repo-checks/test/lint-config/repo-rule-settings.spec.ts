@@ -3,13 +3,16 @@ import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../../../../lint/src/catalogue.ts';
 import type { CatalogueRow } from '@better-effect/lint';
 import { borrowed } from '@better-effect/lint';
-import { NAMING_OPTIONS } from '@better-effect/lint/internal';
 import { REPO_ONLY_IDS } from '../../../../lint/test/support/catalogue-constants.ts';
 import type { HostBlock, InternalSetting } from '@better-effect/lint/internal';
 import { scopeRef } from '../../../../lint/src/repo/scopes.ts';
 import { defaultSettings } from '@better-effect/tools-lint-config';
 import { settingsOf, unknownSettingIDs } from '../support/repo-lint.ts';
-import { RULE_OVERRIDES, RULE_SETTINGS } from '../../../../../tools/config/lint/rule-settings.ts';
+import {
+  REPO_NAMING_OPTIONS,
+  RULE_OVERRIDES,
+  RULE_SETTINGS,
+} from '../../../../../tools/config/lint/rule-settings.ts';
 import { PACKAGE_SRC, SRC } from '../../../../../tools/config/lint/scope-names.ts';
 import { repoGateBlocks as gateBlocks } from './repo-scopes.ts';
 
@@ -106,21 +109,21 @@ describe('[repo-rule-settings] the repository config says where each catalogue r
         gate: 'root',
         level: 'warn',
         files: ['ts'],
-        options: NAMING_OPTIONS,
+        options: REPO_NAMING_OPTIONS,
         reason: 'warn for the repository; enforced on touched files',
       },
-      { gate: 'changed', level: 'error', files: ['ts'], options: NAMING_OPTIONS },
+      { gate: 'changed', level: 'error', files: ['ts'], options: REPO_NAMING_OPTIONS },
     ]);
   });
 
   it('[NCB-4] the root ESLint blocks carry naming-convention at warn and the changed ESLint blocks at error, both with the options; the oxlint root blocks carry no entry for it', () => {
     expect(entryOf(gateBlocks('eslint', 'root', []), NAMING_RULE)).toEqual([
       'warn',
-      ...NAMING_OPTIONS,
+      ...REPO_NAMING_OPTIONS,
     ]);
     expect(entryOf(gateBlocks('eslint', 'changed', []), NAMING_RULE)).toEqual([
       'error',
-      ...NAMING_OPTIONS,
+      ...REPO_NAMING_OPTIONS,
     ]);
     expect(
       ruleNamesOf(gateBlocks('oxlint', 'root', [])).filter((name) => name.endsWith(NAMING_ROW)),

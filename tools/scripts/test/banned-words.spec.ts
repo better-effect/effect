@@ -4,15 +4,15 @@ import path from 'node:path';
 import { settleSync } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main, scan } from '../../../packages/tools/banned-words/src/index.ts';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   BANNED_ARGS,
   BANNED_LOCATIONS,
   field,
   useBannedWorkspaces,
 } from './support/banned-words-workspace.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
   readonly code: number;
