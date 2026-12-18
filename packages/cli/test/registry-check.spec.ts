@@ -1,0 +1,357 @@
+import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
+import {
+  REGISTRY_CHECK_DEFAULTS,
+  PERMISSIVE_LICENCES,
+  checkAddList,
+} from '../src/registry-check.ts';
+import type {
+  RegistryCheckOptions,
+  RegistryClient,
+  RegistryFinding,
+} from '../src/registry-check.ts';
+import { THIRD_PARTY_ADDITIONS, ZOD_RANGE, planDependencies } from '../src/deps.ts';
+import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { cleanupProjects, makeProject, projectInfo } from './support/project.ts';
+
+const NOW = Date.parse('2026-12-01T00:00:00Z');
+const RELEASED_NOW = new Date(NOW).toISOString();
+const ALLOWED = PERMISSIVE_LICENCES.join(', ');
+const originalFetch = globalThis.fetch;
+
+interface VersionFacts {
+  readonly version: string;
+  readonly releasedAt?: string;
+  readonly [field: string]: unknown;
+}
+
+function packumentOf(versionsFacts: readonly VersionFacts[]): unknown {
+  const versions: Record<string, unknown> = {};
+  const time: Record<string, string> = {};
+  for (const { version, releasedAt, ...facts } of versionsFacts) {
+    versions[version] = facts;
+    time[version] = releasedAt ?? RELEASED_NOW;
+  }
+  return { versions, time };
+}
+
+function fakeClient(answers: Readonly<Record<string, unknown>>): {
+  readonly client: RegistryClient;
+  readonly asked: string[];
+} {
+  const asked: string[] = [];
+  return {
+    asked,
+    client: {
+      packument: async (name) => {
+        asked.push(name);
+        const answer = answers[name];
+        return answer instanceof Error ? await Promise.reject(answer) : answer;
+      },
+    },
+  };
+}
+
+function finding(
+  name: string,
+  version: string | undefined,
+  rule: RegistryFinding['rule'],
+  message: string,
+): RegistryFinding {
+  return { name, version, rule, message };
+}
+
+async function check(
+  answers: Readonly<Record<string, unknown>>,
+  options: RegistryCheckOptions,
+): Promise<{ readonly findings: readonly RegistryFinding[]; readonly asked: readonly string[] }> {
+  const { client, asked } = fakeClient(answers);
+  const findings = await promiseOfOp(checkAddList(client, options));
+  return { findings, asked };
+}
+
+beforeAll(() => {
+  globalThis.fetch = async () => await Promise.reject(new Error('network in a unit test'));
+});
+
+afterAll(async () => {
+  globalThis.fetch = originalFetch;
+  await cleanupProjects();
+});
+
+describe('registry check', () => {
+  it('[RCK-01] [regression] uses the permissive licences and maintenance window', () => {
+    expect(PERMISSIVE_LICENCES).toEqual([
+      'MIT',
+      'Apache-2.0',
+      'BSD-2-Clause',
+      'BSD-3-Clause',
+      'ISC',
+    ]);
+    expect(REGISTRY_CHECK_DEFAULTS.maintainedWithin).toBe(31_536_000_000);
+  });
+
+  it('[RCK-02] checks the real third party list by default', async () => {
+    const { findings, asked } = await check(
+      { zod: packumentOf([{ version: '4.6.7', license: 'MIT' }]) },
+      { now: NOW },
+    );
+    expect(asked).toEqual(['zod']);
+    expect(THIRD_PARTY_ADDITIONS).toEqual({ zod: ZOD_RANGE });
+    expect(findings).toEqual([]);
+  });
+
+  it('[RCK-03] checks the third party package that dependency planning adds', async () => {
+    const dir = await makeProject({
+      'package.json': JSON.stringify({
+        name: 'registry-check-fixture',
+        version: '1.0.0',
+        dependencies: {},
+      }),
+    });
+    const plan = planDependencies(
+      await projectInfo(dir),
+      [{ specifier: 'zod', production: true }],
+      { kind: 'registry' },
+      { install: false },
+    );
+    const added = plan.changes.filter((change) => change.action === 'added');
+    const thirdParty = added.filter((change) => !change.name.startsWith('@better-effect/'));
+    expect(thirdParty).not.toHaveLength(0);
+    for (const change of thirdParty) {
+      expect(Object.hasOwn(THIRD_PARTY_ADDITIONS, change.name)).toBe(true);
+      expect(THIRD_PARTY_ADDITIONS[change.name]).toBe(change.spec);
+    }
+  });
+
+  it.each([
+    ['MIT', 'MIT', []],
+    ['a compound allowed licence', 'Apache-2.0 AND BSD-3-Clause', []],
+    [
+      'a disallowed licence',
+      'BlueOak-1.0.0',
+      [
+        finding(
+          'sample',
+          '1.0.0',
+          'licence',
+          `sample@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+        ),
+      ],
+    ],
+    [
+      'an alternative with a disallowed branch',
+      'MIT OR GPL-3.0-only',
+      [
+        finding(
+          'sample',
+          '1.0.0',
+          'licence',
+          `sample@1.0.0 declares the licence MIT OR GPL-3.0-only; allowed: ${ALLOWED}`,
+        ),
+      ],
+    ],
+    [
+      'no declared licence',
+      undefined,
+      [
+        finding(
+          'sample',
+          '1.0.0',
+          'licence',
+          `sample@1.0.0 declares no licence; allowed: ${ALLOWED}`,
+        ),
+      ],
+    ],
+  ])('[RCK-04] %s is checked against the allowed list', async (_title, license, expected) => {
+    const facts = license === undefined ? {} : { license };
+    const { findings } = await check(
+      { sample: packumentOf([{ version: '1.0.0', ...facts }]) },
+      { now: NOW, additions: { sample: '1.0.0' } },
+    );
+    expect(findings).toEqual(expected);
+  });
+
+  it.each([
+    ['at the maintenance boundary', REGISTRY_CHECK_DEFAULTS.maintainedWithin, []],
+    [
+      'one millisecond beyond the maintenance boundary',
+      REGISTRY_CHECK_DEFAULTS.maintainedWithin + 1,
+      [
+        finding(
+          'sample',
+          undefined,
+          'maintained',
+          'sample was last released on 2025-11-30, more than 365 days before the check',
+        ),
+      ],
+    ],
+  ])('[RCK-05] %s passes or fails maintenance', async (_title, age, expected) => {
+    const releasedAt = new Date(NOW - age).toISOString();
+    const { findings } = await check(
+      { sample: packumentOf([{ version: '1.0.0', license: 'MIT', releasedAt }]) },
+      { now: NOW, additions: { sample: '1.0.0' } },
+    );
+    expect(findings).toEqual(expected);
+  });
+
+  it('[RCK-06] reports the resolved version deprecation text', async () => {
+    const { findings } = await check(
+      {
+        sample: packumentOf([
+          { version: '1.0.0', license: 'MIT', deprecated: 'use other-pkg instead' },
+        ]),
+      },
+      { now: NOW, additions: { sample: '1.0.0' } },
+    );
+    expect(findings).toEqual([
+      finding('sample', '1.0.0', 'deprecated', 'sample@1.0.0 is deprecated: use other-pkg instead'),
+    ]);
+  });
+
+  it.each([
+    [
+      'a direct Effect dependency',
+      'dependencies',
+      { effect: '3.0.0' },
+      [
+        finding(
+          'sample',
+          '1.0.0',
+          'effect-dependency',
+          'sample@1.0.0 lists effect in dependencies',
+        ),
+      ],
+    ],
+    [
+      'an optional Effect peer',
+      'peerDependencies',
+      { '@effect/platform': '1.0.0' },
+      [
+        finding(
+          'sample',
+          '1.0.0',
+          'effect-dependency',
+          'sample@1.0.0 lists @effect/platform in peerDependencies',
+        ),
+      ],
+    ],
+    ['a look alike dependency', 'dependencies', { effectful: '1.0.0' }, []],
+  ])('[RCK-07] reports %s', async (_title, field, dependencies, expected) => {
+    const { findings } = await check(
+      {
+        sample: packumentOf([
+          {
+            version: '1.0.0',
+            license: 'MIT',
+            [field]: dependencies,
+            peerDependenciesMeta: { '@effect/platform': { optional: true } },
+          },
+        ]),
+      },
+      { now: NOW, additions: { sample: '1.0.0' } },
+    );
+    expect(findings).toEqual(expected);
+  });
+
+  it('[RCK-08] checks the highest stable version in a range and only the exact pin', async () => {
+    const { findings } = await check(
+      {
+        'a-range': packumentOf([
+          { version: '4.6.7', license: 'MIT' },
+          { version: '4.8.0', license: 'BlueOak-1.0.0' },
+          { version: '4.9.0-beta.1', license: 'MIT' },
+          { version: '5.0.0', license: 'MIT' },
+        ]),
+        'b-pin': packumentOf([
+          { version: '1.2.3', license: 'MIT' },
+          { version: '1.3.0', license: 'BlueOak-1.0.0' },
+        ]),
+      },
+      { now: NOW, additions: { 'a-range': '^4.6.7', 'b-pin': '1.2.3' } },
+    );
+    expect(findings).toEqual([
+      finding(
+        'a-range',
+        '4.8.0',
+        'licence',
+        `a-range@4.8.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+      ),
+    ]);
+  });
+
+  it.each([
+    [
+      'a rejected registry request',
+      new Error('ECONNRESET'),
+      'could not read a-broken from the registry: ECONNRESET',
+    ],
+    [
+      'a missing versions map',
+      { time: {} },
+      'the registry answer for a-broken has no versions or no time map',
+    ],
+    [
+      'no matching published version',
+      packumentOf([{ version: '2.0.0', license: 'MIT' }]),
+      'no published version of a-broken satisfies 1.0.0',
+    ],
+  ])('[RCK-09] continues after %s', async (_title, brokenAnswer, message) => {
+    const { findings } = await check(
+      {
+        'a-broken': brokenAnswer,
+        'b-restricted': packumentOf([{ version: '1.0.0', license: 'BlueOak-1.0.0' }]),
+      },
+      { now: NOW, additions: { 'a-broken': '1.0.0', 'b-restricted': '1.0.0' } },
+    );
+    expect(findings).toEqual([
+      finding('a-broken', undefined, 'registry', message),
+      finding(
+        'b-restricted',
+        '1.0.0',
+        'licence',
+        `b-restricted@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+      ),
+    ]);
+  });
+
+  it('[RCK-10] returns packages and findings in a stable order', async () => {
+    const { findings, asked } = await check(
+      {
+        'z-pkg': packumentOf([
+          {
+            version: '1.0.0',
+            license: 'BlueOak-1.0.0',
+            deprecated: 'use new-pkg',
+            dependencies: { effect: '3.0.0' },
+            releasedAt: new Date(NOW - REGISTRY_CHECK_DEFAULTS.maintainedWithin - 1).toISOString(),
+          },
+        ]),
+        'a-pkg': packumentOf([{ version: '1.0.0', license: 'BlueOak-1.0.0' }]),
+      },
+      { now: NOW, additions: { 'z-pkg': '1.0.0', 'a-pkg': '1.0.0' } },
+    );
+    expect(asked).toEqual(['a-pkg', 'z-pkg']);
+    expect(findings).toEqual([
+      finding(
+        'a-pkg',
+        '1.0.0',
+        'licence',
+        `a-pkg@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+      ),
+      finding(
+        'z-pkg',
+        '1.0.0',
+        'licence',
+        `z-pkg@1.0.0 declares the licence BlueOak-1.0.0; allowed: ${ALLOWED}`,
+      ),
+      finding('z-pkg', '1.0.0', 'deprecated', 'z-pkg@1.0.0 is deprecated: use new-pkg'),
+      finding('z-pkg', '1.0.0', 'effect-dependency', 'z-pkg@1.0.0 lists effect in dependencies'),
+      finding(
+        'z-pkg',
+        undefined,
+        'maintained',
+        'z-pkg was last released on 2025-11-30, more than 365 days before the check',
+      ),
+    ]);
+  });
+});
