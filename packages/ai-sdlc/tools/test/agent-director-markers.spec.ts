@@ -1,0 +1,296 @@
+import { describe, expect, it } from '@rstest/core';
+import {
+  claimLine,
+  endLine,
+  holderOf,
+  jobLeaseLine,
+  markerTextsOf,
+  newestOf,
+  parseEndLine,
+  parseJobLease,
+  parseMarker,
+  parseStartLine,
+  releasedLine,
+  sortRef,
+  startLine,
+  stopOrderIn,
+  traceText,
+} from '../agent-director/src/markers.ts';
+import type { ParsedMarker } from '../agent-director/src/markers.ts';
+
+const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
+const AGENT = 'octo/mbp/mbp-worker-1';
+const RUN_A = `${AGENT}@20261218T094000Z`;
+const RUN_B = `${AGENT}@20261218T095000Z`;
+const LIVE = '2026-12-18T10:30:00Z';
+const PAST = '2026-12-18T09:30:00Z';
+
+const claim = (stage: string, run: string, leaseUntil: string): string =>
+  claimLine({
+    stage,
+    worker: AGENT,
+    model: 'claude-sonnet-5-5',
+    leaseUntil,
+    step: 'work',
+    head: undefined,
+    run,
+  });
+
+const released = (
+  stage: string,
+  run: string | undefined,
+  reason: 'done' | 'lease-expired' = 'done',
+): string => releasedLine({ stage, worker: AGENT, leaseUntil: 'none', reason, run });
+
+function parsed(rows: readonly (readonly [number, string, string])[]): readonly ParsedMarker[] {
+  return rows.flatMap(([id, createdAt, body]) => {
+    const marker = parseMarker({ id, createdAt, body });
+    return marker === undefined ? [] : [marker];
+  });
+}
+
+const AT = '2026-12-18T09:40:00Z';
+const LATER = '2026-12-18T09:50:00Z';
+
+describe('markers: unit tests generated from this BDD description: Given marker comments, When the holder, the newest marker or the ref sort is read, Then the rules of the claim holder file hold; Given fields, When a line is printed and parsed, Then the round trip is equal', () => {
+  it('[ADMK-01] a claim line has the word CLAIM and seven named fields', () => {
+    const line = claim('red', RUN_A, LIVE);
+    expect(line.split(' ')).toHaveLength(8);
+    expect(line).toBe(
+      `CLAIM stage=red worker=${AGENT} model=claude-sonnet-5-5 lease-until=${LIVE} step=work head=none run=${RUN_A}`,
+    );
+  });
+
+  it('[ADMK-02] the fields are read by name, in any order', () => {
+    const marker = parseMarker({
+      id: 7,
+      createdAt: AT,
+      body: `CLAIM run=${RUN_A} lease-until=${LIVE} worker=${AGENT} stage=red head=abc123 step=x model=m`,
+    });
+    expect(marker).toStrictEqual({
+      kind: 'claim',
+      stage: 'red',
+      worker: AGENT,
+      leaseUntil: LIVE,
+      model: 'm',
+      step: 'x',
+      head: 'abc123',
+      run: RUN_A,
+      id: 7,
+      createdAt: AT,
+    });
+  });
+
+  it('[ADMK-03] the holder is the newest claim that no released marker ends and whose lease is live', () => {
+    const markers = parsed([
+      [1, AT, claim('red', RUN_A, LIVE)],
+      [2, LATER, released('red', RUN_A)],
+      [3, LATER, claim('green', RUN_B, LIVE)],
+    ]);
+    expect(holderOf(markers, NOW)?.run).toBe(RUN_B);
+  });
+
+  it('[ADMK-04] a released marker of another run is stray and ends no claim', () => {
+    const markers = parsed([
+      [1, AT, claim('red', RUN_A, LIVE)],
+      [2, LATER, released('red', RUN_B)],
+    ]);
+    expect(holderOf(markers, NOW)?.run).toBe(RUN_A);
+    expect(newestOf(markers)?.kind).toBe('claim');
+  });
+
+  it('[ADMK-05] of two markers of one second the one with the lower id is older', () => {
+    const closing = parsed([
+      [6, AT, claim('red', RUN_A, LIVE)],
+      [7, AT, released('red', RUN_A)],
+    ]);
+    expect(holderOf(closing, NOW)).toBeUndefined();
+    const reversed = parsed([
+      [7, AT, claim('red', RUN_A, LIVE)],
+      [6, AT, released('red', RUN_A)],
+    ]);
+    expect(holderOf(reversed, NOW)?.id).toBe(7);
+  });
+
+  it('[ADMK-06] a ref sorts as owned, expired, released or ambiguous', () => {
+    const owned = parsed([[1, AT, claim('red', RUN_A, LIVE)]]);
+    expect(sortRef('red', owned, NOW)).toBe('owned');
+    const expired = parsed([[1, AT, claim('red', RUN_A, PAST)]]);
+    expect(sortRef('red', expired, NOW)).toBe('expired');
+    const done = parsed([
+      [1, AT, claim('red', RUN_A, LIVE)],
+      [2, LATER, released('red', RUN_A)],
+    ]);
+    expect(sortRef('red', done, NOW)).toBe('released');
+    expect(sortRef('green', owned, NOW)).toBe('ambiguous');
+    const other = parsed([
+      [1, AT, claim('red', RUN_A, LIVE)],
+      [2, LATER, claim('plan', RUN_B, LIVE)],
+    ]);
+    expect(sortRef('red', other, NOW)).toBe('ambiguous');
+  });
+
+  it('[ADMK-07] the start line, the end line and the job lease print and parse to the same fields', () => {
+    const start = {
+      at: AT,
+      startId: 'octo/mbp@20261218T094000Z',
+      login: 'octo',
+      machine: 'mbp',
+      prefix: 'mbp',
+      slots: [
+        { slot: 'mbp-worker-1', harness: 'claude', model: 'claude-sonnet-5-5', suffix: '' },
+        {
+          slot: 'mbp-worker-2',
+          harness: 'opencode',
+          model: 'openrouter/z-ai:glm',
+          suffix: 'not-started',
+        },
+        { slot: 'mbp-sweep', harness: 'codex', model: 'gpt-6-luna', suffix: 'job' },
+      ],
+    } as const;
+    expect(parseStartLine(startLine(start))).toStrictEqual(start);
+    const end = {
+      at: LATER,
+      startId: start.startId,
+      login: 'octo',
+      machine: 'mbp',
+      reason: 'drain',
+      runs: 3,
+      outcomes: new Map([
+        ['completed', 2],
+        ['failed', 1],
+      ]),
+      liveClaims: [12, 40],
+    } as const;
+    expect(endLine(end)).toContain(
+      'reason=drain runs=3 outcomes=completed:2,failed:1 live-claims=12,40',
+    );
+    expect(parseEndLine(endLine(end))).toStrictEqual(end);
+    const lease = {
+      job: 'sweep',
+      holder: AGENT,
+      model: 'claude-sonnet-5-5',
+      vendor: 'claude',
+      leaseUntil: LIVE,
+      run: RUN_A,
+    } as const;
+    expect(parseJobLease(jobLeaseLine(lease))).toStrictEqual(lease);
+    expect(parseJobLease(jobLeaseLine({ ...lease, run: undefined }))?.run).toBeUndefined();
+  });
+
+  it('[ADMK-08] an end line with unknown live claims and none outcomes round trips', () => {
+    const end = {
+      at: LATER,
+      startId: 'octo/mbp@20261218T094000Z',
+      login: 'octo',
+      machine: 'mbp',
+      reason: 'crash',
+      runs: 0,
+      outcomes: new Map<string, number>(),
+      liveClaims: 'unknown',
+    } as const;
+    expect(endLine(end)).toContain('outcomes=none live-claims=unknown');
+    expect(parseEndLine(endLine(end))).toStrictEqual(end);
+    expect(parseEndLine(endLine({ ...end, liveClaims: [] }))?.liveClaims).toStrictEqual([]);
+  });
+
+  it('[ADMK-09] STOP CONTRIBUTE mbp matches the prefix mbp and not the prefix mb', () => {
+    expect(stopOrderIn('note\nSTOP CONTRIBUTE mbp\n', 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(stopOrderIn('STOP CONTRIBUTE mbp', 'mb')).toBeUndefined();
+    expect(stopOrderIn('STOP CONTRIBUTE', 'mb')).toBe('STOP CONTRIBUTE');
+    expect(stopOrderIn('please STOP CONTRIBUTE', 'mb')).toBeUndefined();
+  });
+
+  it('[ADMK-10] only the first line counts, so a field on a second line is ignored', () => {
+    const marker = parseMarker({
+      id: 1,
+      createdAt: AT,
+      body: `CLAIM stage=red worker=${AGENT} lease-until=${LIVE}\nworker=evil run=x`,
+    });
+    expect(marker?.kind === 'claim' ? marker.worker : undefined).toBe(AGENT);
+    expect(
+      parseMarker({ id: 2, createdAt: AT, body: `hello\n${claim('red', RUN_A, LIVE)}` }),
+    ).toBeUndefined();
+  });
+
+  it('[ADMK-11] a comment that starts with CLAIMED is no marker', () => {
+    expect(
+      parseMarker({
+        id: 1,
+        createdAt: AT,
+        body: `CLAIMED stage=red worker=${AGENT} lease-until=${LIVE}`,
+      }),
+    ).toBeUndefined();
+    expect(parseMarker({ id: 2, createdAt: AT, body: 'CLAIM stage=red' })).toBeUndefined();
+  });
+
+  it('[ADMK-12] a claim with a past lease gives no holder', () => {
+    expect(holderOf(parsed([[1, AT, claim('red', RUN_A, PAST)]]), NOW)).toBeUndefined();
+    expect(holderOf([], NOW)).toBeUndefined();
+  });
+
+  it('[ADMK-13] markerTextsOf reads each key and its text from the markers file', () => {
+    const texts = markerTextsOf(
+      [
+        '# Markers',
+        '- A marker is a comment that starts with a fixed word.',
+        '- `claim`: `CLAIM stage=<state> worker=<agent id>`. The run id is elsewhere.',
+        '- `plan-ready`: `PLAN READY round=<r> planner=<id> model=<model>`.',
+      ].join('\n'),
+    );
+    expect([...texts.keys()]).toStrictEqual(['claim', 'plan-ready']);
+    expect(texts.get('plan-ready')).toBe('`PLAN READY round=<r> planner=<id> model=<model>`.');
+  });
+
+  it('[ADMK-14] a trace text and a released line print and parse by name', () => {
+    const text = traceText({
+      worker: AGENT,
+      model: 'claude-sonnet-5-5',
+      run: RUN_A,
+      outcome: 'completed',
+      offPath: 0,
+      tokens: 'unknown',
+      cost: 1.5,
+      read: ['AGENTS.md', 'ai-sdlc/tasks/a.md'],
+      extra: ['guess in a.md: the step'],
+    });
+    expect(text.split('\n')).toHaveLength(3);
+    expect(parseMarker({ id: 3, createdAt: AT, body: text })).toStrictEqual({
+      kind: 'trace',
+      worker: AGENT,
+      model: 'claude-sonnet-5-5',
+      run: RUN_A,
+      outcome: 'completed',
+      offPath: 0,
+      tokens: 'unknown',
+      cost: 1.5,
+      id: 3,
+      createdAt: AT,
+    });
+    expect(
+      parseMarker({ id: 4, createdAt: AT, body: released('red', undefined, 'lease-expired') }),
+    ).toStrictEqual({
+      kind: 'released',
+      stage: 'red',
+      worker: AGENT,
+      leaseUntil: 'none',
+      reason: 'lease-expired',
+      id: 4,
+      createdAt: AT,
+    });
+    expect(parseMarker({ id: 5, createdAt: AT, body: 'TRACE worker=a model=b' })).toBeUndefined();
+  });
+
+  it('[ADMK-15] a start or an end line that lacks a field or holds a bad value is not parsed', () => {
+    expect(parseStartLine('CONTRIBUTE START 2026-12-18T09:40:00Z start=a login=b')).toBeUndefined();
+    expect(parseStartLine('hello')).toBeUndefined();
+    expect(
+      parseEndLine(
+        'CONTRIBUTE END x start=a login=b machine=c reason=fire runs=1 outcomes=none live-claims=none',
+      ),
+    ).toBeUndefined();
+    expect(
+      parseJobLease('JOB LEASE job=nap holder=a model=b vendor=c lease-until=d run=none'),
+    ).toBeUndefined();
+  });
+});
