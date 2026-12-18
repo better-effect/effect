@@ -1,5 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
+import { blankRun } from './claim-start.ts';
 import { LEASE_MS } from './constants.ts';
 import type { TrackerComment } from './documents.ts';
 import type { StateError, TrackerError } from './errors.ts';
@@ -211,7 +212,7 @@ export function leaseRecord(input: {
   readonly commentId: number | null;
   readonly now: number;
 }): RunRecord {
-  return {
+  return blankRun({
     runId: NO_RUN,
     issue: input.issue,
     state: 'job',
@@ -221,28 +222,9 @@ export function leaseRecord(input: {
     leaseUntil: input.leaseUntil,
     step: LEASE_STEP,
     head: '',
-    worktree: null,
     runDir: '',
-    entry: null,
-    promptSentAt: null,
-    promptAttempts: 0,
-    rounds: 0,
-    nudges: 0,
-    gateRounds: 0,
-    pausedRounds: 0,
-    dialogAnswers: 0,
-    lastActivityAt: null,
-    outcome: null,
-    effectsDone: 0,
-    finish: { released: false, worktreeRemoved: false, tracePosted: false, cleared: false },
-    cause: null,
-    releaseReason: null,
-    phaseAt: isoOf(input.now),
-    blockedSince: null,
-    screenHash: null,
-    lastWorkingAt: null,
-    unknownSince: null,
-  };
+    now: input.now,
+  });
 }
 
 export function lineFor(

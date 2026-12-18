@@ -157,8 +157,8 @@ function teamOf(w: World): TeamState {
   return parsed.value;
 }
 
-function isTeamState(value: unknown): value is TeamState {
-  return isRecord(value) && value['version'] === 1 && isRecord(value['reports']);
+function isTeamState(candidate: unknown): candidate is TeamState {
+  return isRecord(candidate) && candidate['version'] === 1 && isRecord(candidate['reports']);
 }
 
 describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, and every failed read leaves a partial input and no failure', () => {

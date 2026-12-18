@@ -195,7 +195,7 @@ export function releaseLease(
     const read = await ctx.use(tried(readLeases(ports, memory, [rec.issue], now)));
     if (!read.ok) return 'failed';
     const newest = newestLease(read.value, self.job);
-    if (newest === undefined || newest.id !== rec.claimCommentId) {
+    if (newest?.id !== rec.claimCommentId) {
       await ctx.use(dropRun(ports, self.slot));
       return 'not-own';
     }

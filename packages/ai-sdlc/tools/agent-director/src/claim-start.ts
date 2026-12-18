@@ -23,20 +23,33 @@ export interface Fresh {
 }
 export type Verdict = 'go' | 'stay' | 'give-back';
 
-export function intentRun(ports: ClaimPorts, input: ClaimInput, started: Started): RunRecord {
-  const now = ports.clock.now();
+export interface BlankRun {
+  readonly runId: string;
+  readonly issue: number;
+  readonly state: RunRecord['state'];
+  readonly pull: number | null;
+  readonly claimRef: string;
+  readonly claimCommentId: number | null;
+  readonly leaseUntil: string;
+  readonly step: string;
+  readonly head: string;
+  readonly runDir: string;
+  readonly now: number;
+}
+
+export function blankRun(input: BlankRun): RunRecord {
   return {
-    runId: started.runId,
+    runId: input.runId,
     issue: input.issue,
     state: input.state,
-    pull: input.pull ?? null,
-    claimRef: started.ref,
-    claimCommentId: null,
-    leaseUntil: leaseUntilOf(now, ports.leaseMs),
-    step: CLAIM_STEP,
-    head: 'none',
+    pull: input.pull,
+    claimRef: input.claimRef,
+    claimCommentId: input.claimCommentId,
+    leaseUntil: input.leaseUntil,
+    step: input.step,
+    head: input.head,
     worktree: null,
-    runDir: started.runDir,
+    runDir: input.runDir,
     entry: null,
     promptSentAt: null,
     promptAttempts: 0,
@@ -51,12 +64,29 @@ export function intentRun(ports: ClaimPorts, input: ClaimInput, started: Started
     finish: { released: false, worktreeRemoved: false, tracePosted: false, cleared: false },
     cause: null,
     releaseReason: null,
-    phaseAt: isoOf(now),
+    phaseAt: isoOf(input.now),
     blockedSince: null,
     screenHash: null,
     lastWorkingAt: null,
     unknownSince: null,
   };
+}
+
+export function intentRun(ports: ClaimPorts, input: ClaimInput, started: Started): RunRecord {
+  const now = ports.clock.now();
+  return blankRun({
+    runId: started.runId,
+    issue: input.issue,
+    state: input.state,
+    pull: input.pull ?? null,
+    claimRef: started.ref,
+    claimCommentId: null,
+    leaseUntil: leaseUntilOf(now, ports.leaseMs),
+    step: CLAIM_STEP,
+    head: 'none',
+    runDir: started.runDir,
+    now,
+  });
 }
 
 export function begin(ports: ClaimPorts, input: ClaimInput): Op<Started, StateError> {

@@ -77,7 +77,7 @@ export function jobChoiceOf(
 export function vendorClash(choices: readonly JobChoice[]): boolean {
   const sweep = choices.find((choice) => choice.job === 'sweep');
   const watch = choices.find((choice) => choice.job === 'watch');
-  return sweep !== undefined && watch !== undefined && sweep.vendor === watch.vendor;
+  return sweep !== undefined && sweep.vendor === watch?.vendor;
 }
 
 export function mergeJobLines(
