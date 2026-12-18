@@ -1,0 +1,234 @@
+import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { run } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import type { UsableHarness } from '../agent-director/src/checks.ts';
+import {
+  answerProblem,
+  decodeAnswer,
+  defaultMachine,
+  PREFIX_QUESTION,
+  readOrAsk,
+} from '../agent-director/src/choose.ts';
+import { CheckFailed } from '../agent-director/src/errors.ts';
+import type { StateError } from '../agent-director/src/errors.ts';
+import type { Answer } from '../agent-director/src/model.ts';
+import { fakeFiles } from './support/agent-director/fake-files.ts';
+import type { FakeFiles } from './support/agent-director/fake-files.ts';
+import { fakeHarness } from './support/agent-director/fake-harness.ts';
+import { fakePrompter } from './support/agent-director/fake-prompter.ts';
+import type { FakePrompter } from './support/agent-director/fake-prompter.ts';
+import { sampleAnswer, SAMPLE_TIME } from './support/agent-director/fixtures.ts';
+
+const CLAUDE: UsableHarness = {
+  harness: fakeHarness('claude'),
+  version: '2.1.352',
+  offer: {
+    kept: [
+      { model: 'claude-sonnet-5-5', vendor: 'Anthropic' },
+      { model: 'claude-opus-5-5', vendor: 'Anthropic' },
+    ],
+    dropped: [],
+  },
+};
+const CODEX: UsableHarness = {
+  harness: fakeHarness('codex'),
+  version: '0.178.0',
+  offer: { kept: [{ model: 'gpt-6-luna', vendor: 'OpenAI' }], dropped: [] },
+};
+const USABLE: readonly UsableHarness[] = [CLAUDE, CODEX];
+const SETUP_FIX = 'run pnpm contribute --setup';
+
+interface Asked {
+  readonly result: Result<Answer, CheckFailed | StateError>;
+  readonly prompter: FakePrompter;
+  readonly files: FakeFiles;
+}
+
+async function asked(
+  replies: readonly string[],
+  over: { readonly saved?: string; readonly setup?: boolean; readonly host?: string } = {},
+): Promise<Asked> {
+  const prompter = fakePrompter(replies);
+  const files = fakeFiles(over.saved === undefined ? {} : { answer: over.saved });
+  const result = await run(
+    readOrAsk(
+      { setup: over.setup ?? false, login: 'octo', usable: USABLE, host: over.host ?? 'mbp.local' },
+      { prompter, answers: files.answers, now: () => SAMPLE_TIME },
+    ),
+  );
+  return { result, prompter, files };
+}
+
+function answerOf(found: Asked): Answer {
+  return found.result.kind === 'ok'
+    ? found.result.value
+    : unreachable(`expected an answer, got ${found.result.kind}`);
+}
+
+function failureOf(found: Asked): CheckFailed {
+  if (found.result.kind !== 'failure')
+    return unreachable(`expected a failure, got ${found.result.kind}`);
+  return found.result.error instanceof CheckFailed
+    ? found.result.error
+    : unreachable('expected a CheckFailed');
+}
+
+const TWO_LINES = ['', 'mbp', '2', '1', 'n', '1', '1'];
+
+function saved(over: Partial<Answer> = {}): string {
+  return JSON.stringify(sampleAnswer({ machine: 'mbp', prefix: 'mbp', ...over }));
+}
+
+describe('choose: unit tests generated from this BDD description: Given a saved answer or the typed answers, When the contributor answer is read or asked, Then a valid saved answer is used without a question, and a wrong or missing one is asked again within the limits', () => {
+  it('[AD-CHO-01] a valid saved answer is returned and no question is asked (valid)', async () => {
+    const found = await asked([], { saved: saved() });
+    expect(answerOf(found)).toStrictEqual(sampleAnswer({ machine: 'mbp', prefix: 'mbp' }));
+    expect(found.prompter.asked).toStrictEqual([]);
+  });
+
+  it('[AD-CHO-02] the questions give two lines on two harnesses, and the answer is written once (valid)', async () => {
+    const found = await asked(TWO_LINES);
+    const answer = answerOf(found);
+    expect(answer).toStrictEqual({
+      version: 1,
+      login: 'octo',
+      machine: 'mbp-local',
+      prefix: 'mbp',
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+      ],
+      jobs: [],
+      savedAt: '2026-12-18T10:00:00.000Z',
+    });
+    expect(found.prompter.asked).toStrictEqual([
+      'Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:',
+      PREFIX_QUESTION,
+      'How many workers on claude? (0 to 5):',
+      'Which model? (number):',
+      'One more line for claude? (y/n):',
+      'How many workers on codex? (0 to 3):',
+      'Which model? (number):',
+    ]);
+    expect(found.prompter.said).toStrictEqual([
+      '  1. claude-sonnet-5-5 (Anthropic)',
+      '  2. claude-opus-5-5 (Anthropic)',
+      '  1. gpt-6-luna (OpenAI)',
+    ]);
+    expect(decodeAnswer(JSON.stringify(answer))).toStrictEqual({ kind: 'ok', value: answer });
+    const stored = await run(found.files.answers.read());
+    expect(stored).toStrictEqual({ kind: 'ok', value: JSON.stringify(answer) });
+  });
+
+  it('[AD-CHO-03] an empty machine name takes the default from the host name (valid)', async () => {
+    const found = await asked(TWO_LINES, { host: 'Valorkins-MacBook-Pro.local' });
+    expect(answerOf(found).machine).toBe('valorkins-macboo');
+    expect(found.prompter.asked[0]).toBe('Machine name ([a-z][a-z0-9-]{0,15}) [valorkins-macboo]:');
+    const typed = await asked(['dev1', ...TWO_LINES.slice(1)]);
+    expect(answerOf(typed).machine).toBe('dev1');
+  });
+
+  it('[AD-CHO-04] the saved answer names a model that the harness no longer offers: the questions come again (invalid)', async () => {
+    const old = saved({ lines: [{ harness: 'claude', model: 'claude-opus-4', workers: 1 }] });
+    const found = await asked(TWO_LINES, { saved: old });
+    expect(found.prompter.asked).toHaveLength(7);
+    expect(answerOf(found).lines[0]?.model).toBe('claude-sonnet-5-5');
+    const other = await asked(TWO_LINES, { saved: saved({ login: 'someone' }) });
+    expect(other.prompter.asked).toHaveLength(7);
+    const gone = saved({ lines: [{ harness: 'grok', model: 'grok-4.7', workers: 1 }] });
+    expect((await asked(TWO_LINES, { saved: gone })).prompter.asked).toHaveLength(7);
+  });
+
+  it('[AD-CHO-05] the prefix Team_1 prints the pattern and the question comes again (invalid)', async () => {
+    const found = await asked(['', 'Team_1', 'team', ...TWO_LINES.slice(2)]);
+    expect(found.prompter.said[0]).toBe(
+      'contribute: "Team_1" is not valid. Expected [a-z][a-z0-9]{0,15}.',
+    );
+    expect(answerOf(found).prefix).toBe('team');
+    expect(found.prompter.asked.filter((question) => question === PREFIX_QUESTION)).toHaveLength(2);
+  });
+
+  it('[AD-CHO-06] an empty prefix is refused, also when the login is the owner of R (invalid)', async () => {
+    const found = await asked(['', '', 'mbp', ...TWO_LINES.slice(2)]);
+    expect(found.prompter.said[0]).toBe(
+      'contribute: "" is not valid. Expected [a-z][a-z0-9]{0,15}.',
+    );
+    expect(answerOf(found).prefix).toBe('mbp');
+    expect(answerProblem(sampleAnswer({ prefix: '' }), 'octo', USABLE)).toBe(
+      'the prefix is not valid',
+    );
+  });
+
+  it('[AD-CHO-07] a saved answer with a total of 6 workers is refused, and 6 is out of range in the questions (invalid)', async () => {
+    const six = saved({
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 3 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 3 },
+      ],
+    });
+    const decoded = decodeAnswer(six);
+    if (decoded.kind !== 'ok') return unreachable('expected a decoded answer');
+    expect(answerProblem(decoded.value, 'octo', USABLE)).toBe('6 workers is out of range');
+    const found = await asked(['', 'mbp', '6', '2', '1', 'no', '0'], { saved: six });
+    expect(found.prompter.said).toContain(
+      'contribute: "6" is not valid. Expected a whole number from 0 to 5.',
+    );
+    expect(answerOf(found).lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 },
+    ]);
+    return undefined;
+  });
+
+  it('[AD-CHO-08] three wrong answers to one question: CheckFailed "no valid answer" (invalid)', async () => {
+    const found = await asked(['', 'A', 'B', 'C']);
+    const failure = failureOf(found);
+    expect(failure.message).toBe('no valid answer');
+    expect(failure.fix).toBe(SETUP_FIX);
+    expect(failure.check).toBe('answer');
+    expect(found.prompter.said).toHaveLength(3);
+    const written = await run(found.files.answers.read());
+    expect(written).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[AD-CHO-09] no line chosen: CheckFailed "nothing chosen" (invalid)', async () => {
+    const found = await asked(['', 'mbp', '0', '0']);
+    expect(failureOf(found).message).toBe('nothing chosen');
+    expect(failureOf(found).fix).toBe('choose at least one worker');
+  });
+
+  it('[AD-CHO-10] answer.json is no JSON: it counts as missing and the questions come (exceptional)', async () => {
+    const found = await asked(TWO_LINES, { saved: '{not json' });
+    expect(found.prompter.asked).toHaveLength(7);
+    expect(answerOf(found).prefix).toBe('mbp');
+    const bad = decodeAnswer('{"version":2}');
+    if (bad.kind !== 'failure') return unreachable(`expected a failure, got ${bad.kind}`);
+    expect(bad.error.message.startsWith('answer.json is not valid: ')).toBe(true);
+    const notJSON = decodeAnswer('nope');
+    if (notJSON.kind !== 'failure') return unreachable(`expected a failure, got ${notJSON.kind}`);
+    expect(notJSON.error.message).toBe('answer.json is not JSON');
+    return undefined;
+  });
+
+  it('[AD-CHO-11] the input ends: CheckFailed "run pnpm contribute --setup in a terminal" (exceptional)', async () => {
+    const found = await asked(['', 'mbp']);
+    expect(failureOf(found).message).toBe('the input ended');
+    expect(failureOf(found).fix).toBe('run pnpm contribute --setup in a terminal');
+  });
+
+  it('[AD-CHO-12] --setup asks again although the saved answer is valid, and keeps its jobs (valid)', async () => {
+    const jobs = [
+      { job: 'sweep', harness: 'claude', model: 'claude-sonnet-5-5', everyMinutes: 30 },
+    ] as const;
+    const found = await asked(TWO_LINES, { saved: saved({ jobs }), setup: true });
+    expect(found.prompter.asked).toHaveLength(7);
+    expect(answerOf(found).jobs).toStrictEqual(jobs);
+  });
+
+  it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") is "valorkins-macboo"; "1.2.3" gives "machine" (valid)', () => {
+    expect(defaultMachine('Valorkins-MacBook-Pro.local')).toBe('valorkins-macboo');
+    expect(defaultMachine('1.2.3')).toBe('machine');
+    expect(defaultMachine('')).toBe('machine');
+    expect(defaultMachine('9lives')).toBe('lives');
+  });
+});

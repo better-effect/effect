@@ -1,0 +1,140 @@
+import { fakeClock, ok } from '@better-effect/kernel';
+import type { FakeClock } from '@better-effect/kernel';
+import type { CheckDeps, CheckInput } from '../../../agent-director/src/checks.ts';
+import { HERDR_FIELD_NAMES, HERDR_METHODS } from '../../../agent-director/src/herdr-decode.ts';
+import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
+import type { HarnessKind } from '../../../agent-director/src/model.ts';
+import type { HarnessPort } from '../../../agent-director/src/ports.ts';
+import { fakeGit, FAKE_SHA } from './fake-git.ts';
+import type { FakeGit } from './fake-git.ts';
+import { fakeHarnesses } from './fake-harness.ts';
+import type { HarnessSeed } from './fake-harness.ts';
+import { fakeHerdr } from './fake-herdr.ts';
+import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeExec } from './fake-runtime.ts';
+import type { ExecRule, FakeExec } from './fake-runtime.ts';
+import { fakeTracker } from './fake-tracker.ts';
+import type { FakeTracker } from './fake-tracker.ts';
+import { sampleConfig, SAMPLE_MAIN_CLONE, SAMPLE_REPOSITORY } from './fixtures.ts';
+
+export const POLICY_TEXT = [
+  '# Repository config: the models',
+  '',
+  '- The plan model: `claude-opus-5-5`.',
+  '- The author model of RED and GREEN: `claude-sonnet-5-5`.',
+  '- The review model: `gpt-6-luna`, with reasoning effort `high`. Every GPT session runs it. Never start or wake another GPT model.',
+  '- Every model may take every state. No model has a tier.',
+  '- The fallback reviewers are Grok and DeepSeek.',
+  '- A plan that an OpenAI model wrote goes to a Claude plan reviewer.',
+  '- The team uses no Gemini.',
+  '- Find the vendor by the start of the model id: `gpt-` is OpenAI, `claude-` is Anthropic, `grok-` is xAI, `deepseek-` is DeepSeek, `glm-` is Z.ai. A model id with another start has no vendor here: ask a person before you review.',
+  '- Same-vendor reviewer: Anthropic. An Anthropic model may review work by an Anthropic model. Never review your own work still holds.',
+].join('\n');
+
+export const FULL_SCHEMA: unknown = Object.freeze({
+  methods: HERDR_METHODS,
+  fields: Object.fromEntries(HERDR_FIELD_NAMES.map((name) => [name, true])),
+});
+
+export const BASE = 'origin/main';
+export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
+  'bash',
+  'telemetry.sh',
+  '--check',
+]);
+
+export interface WorldOverrides {
+  readonly dryRun?: boolean;
+  readonly herdrDouble?: boolean;
+  readonly baseRef?: string;
+  readonly status?: readonly string[];
+  readonly head?: string;
+  readonly baseSha?: string | null;
+  readonly files?: Readonly<Record<string, string>>;
+  readonly harnesses?: Partial<Record<HarnessKind, HarnessSeed>>;
+  readonly telemetry?: ExecRule['output'];
+  readonly schema?: unknown;
+  readonly installed?: boolean;
+  readonly canWrite?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+}
+
+export interface World {
+  readonly clock: FakeClock;
+  readonly herdr: FakeHerdr;
+  readonly git: FakeGit;
+  readonly tracker: FakeTracker;
+  readonly exec: FakeExec;
+  readonly input: CheckInput;
+  readonly deps: CheckDeps;
+  readonly harnesses: readonly HarnessPort[];
+}
+
+function herdrOf(over: WorldOverrides): FakeHerdr {
+  const base = fakeHerdr({ installed: over.installed ?? true });
+  return { ...base, schema: () => async () => Promise.resolve(ok(over.schema ?? FULL_SCHEMA)) };
+}
+
+function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
+  const config = sampleConfig();
+  return fakeGit({
+    ...(over.head === undefined ? {} : { head: over.head }),
+    status: over.status ?? [],
+    remote: over.baseSha === null ? {} : { [baseRef]: over.baseSha ?? FAKE_SHA },
+    files: over.files ?? {
+      [`${baseRef}:${config.modelsFile}`]: POLICY_TEXT,
+      [`${baseRef}:${config.workOrderTask}`]: 'work order task',
+    },
+  });
+}
+
+function harnessesOf(over: WorldOverrides): readonly HarnessPort[] {
+  const seeds: Record<HarnessKind, HarnessSeed> = {
+    claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'] },
+    codex: { models: ['gpt-6-luna', 'gpt-6-sol'] },
+    opencode: { version: null },
+    grok: { version: null },
+  };
+  return fakeHarnesses(
+    Object.fromEntries(
+      HARNESS_KINDS.map((kind) => [kind, { ...seeds[kind], ...over.harnesses?.[kind] }]),
+    ),
+  );
+}
+
+function inputOf(over: WorldOverrides, baseRef: string): CheckInput {
+  return {
+    mainClone: SAMPLE_MAIN_CLONE,
+    baseRef,
+    repository: SAMPLE_REPOSITORY,
+    dryRun: over.dryRun ?? false,
+    herdrDouble: over.herdrDouble ?? false,
+    config: sampleConfig(),
+    env: over.env ?? {},
+  };
+}
+
+export function world(over: WorldOverrides = {}): World {
+  const clock = fakeClock({ now: Date.UTC(2026, 11, 18, 10, 0, 0), sleep: 'virtual' });
+  const baseRef = over.baseRef ?? BASE;
+  const herdr = herdrOf(over);
+  const git = gitOf(over, baseRef);
+  const tracker = fakeTracker(
+    { repository: SAMPLE_REPOSITORY, login: 'octo', canWrite: over.canWrite ?? true },
+    clock,
+  );
+  const exec = fakeExec([
+    { match: [...TELEMETRY_COMMAND], output: over.telemetry ?? { stdout: 'OK   logs\n' } },
+  ]);
+  const harnesses = harnessesOf(over);
+  return {
+    clock,
+    herdr,
+    git,
+    tracker,
+    exec,
+    harnesses,
+    input: inputOf(over, baseRef),
+    deps: { herdr, tracker, git, exec, harnesses: () => harnesses },
+  };
+}
