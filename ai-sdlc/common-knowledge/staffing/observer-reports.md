@@ -17,13 +17,12 @@
 
 ## No observer launches a session
 
-- No observer starts, wakes, messages or restarts a session. No observer turns a scheduled task on. The launch actions are <action>sessions:wake-fresh</action>, <action>sessions:start-inside</action>, <action>sessions:start-outside</action>, <action>sessions:run-now</action>, and <action>sessions:switch-scheduled-task</action> with on.
+- No observer starts, wakes, messages, clears or stops a session. No observer takes the lease of a job or starts a pass. Only the runner of a machine starts a session or a run (`ai-sdlc/common-knowledge/team-tools/slots.md`).
 - This holds for each file on the path of an observer task. It holds also for a task inside another task, such as the heal pass inside the watch.
-- A responsibility or a task on such a path whose steps name a launch action is a fault of the process docs. Report it with the path of the file.
-- A knowledge file that only lists the actions is no fault.
+- A responsibility or a task on such a path whose steps start, wake, message or stop a session is a fault of the process docs. Report it with the path of the file.
 - The one change an observer makes to a branch is the merge of main that `ai-sdlc/responsibilities/open-pr/update-a-branch-that-is-behind.md` names.
-- An observer may stop a stuck run. A stop launches nothing. The scheduler starts the next run: `ai-sdlc/common-knowledge/team-tools/slots.md`.
-- A request of a person to start agents is no observer task. That request may use the launch actions. This file does not limit it.
+- An observer stops no run. It names a stuck run in its note. The runner of each machine stops the stuck runs of its own slots and starts the next run.
+- A person starts and stops workers with the runner. This file does not limit a person.
 
 <setup>
 

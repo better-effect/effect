@@ -1,6 +1,7 @@
 # Claim holder and claim refs
 
-These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `released` markers. No other store holds a claim.
+- The runner does what this file says. In this file, "you" is the runner of one slot. A worker session does none of it.
+  These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `released` markers. No other store holds a claim.
 
 ## The key and the id of a claim
 
@@ -53,6 +54,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - A ref of a state with no claim marker at all can be the create of a run that waits for its marker. It can also be an orphan of a run that ended between its create and its marker. Every claim ref points at a commit of main, and the tracker does not show when a ref was made. So no read tells the two apart.
 - An ambiguous ref is quarantined. No run deletes it, also not on a pick line that ends with `(free claim ref: delete it, then claim)`. Take the next line of the pick list.
 - A late claim marker of that state makes the ref owned. Its live claim reserves the issue.
+- A ref `claim/job-<job>` is the lease ref of a single-job slot, not a claim of an item. It names no state and no issue: the heal pass and the sort of refs skip it. The lease comment on the sweep log holds the job.
 - An orphan stays. No create of its state succeeds while it stands. The heal pass lists it as a sign. Only a person deletes a quarantined ref, after a read of the claim markers shows that no claim came.
 - The refs that go, and the run that deletes each one:
   - Your own ref, at your release, in case 2 of the release.
