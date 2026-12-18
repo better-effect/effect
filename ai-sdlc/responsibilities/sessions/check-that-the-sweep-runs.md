@@ -8,16 +8,16 @@
 
 <do>
 
-- Check that the sweep log has a note younger than the limit.
-- When the note is too old, or the sweep task is disabled: name it in the watch note as a gap of the scheduler.
+- Check that the sweep log has a sweep note younger than the limit.
+- Check that the sweep log holds a live lease of the sweep job, of the heal job and of the polish job.
+- When the note is too old, or no lease of a job is live: name the gap in the watch note. A runner that waits for a job takes the lease over by itself.
 - Log what you found.
 
 </do>
 
 <do-not>
 
-- Do not turn the sweep task on, and do not start a run of it. The scheduler starts its runs.
-- Do not change the prompt of the sweep task.
+- Do not start a sweep, and do not take its lease. Only a runner starts a pass of a job.
 
 </do-not>
 
@@ -31,8 +31,8 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/tracking-issues.md`
+- `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/common-knowledge/team-tools/sessions.md`
 - `ai-sdlc/common-knowledge/team-tools/slots.md`
 - `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 - `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md`

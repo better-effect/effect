@@ -1,8 +1,8 @@
 # Setup: the build tool
 
 - The build tool is Nx, run through pnpm. Repository checks are Node scripts.
-- The host has no `timeout` command (`ai-sdlc/repository/setup/toolchain.md`). Do not wrap an action in it: the wrapped run exits 127. Start a long action in the background and use the time limit of your session tool.
-- In the main clone, each Nx target can fail on duplicate project names: the session tool keeps its own worktrees under `.claude/worktrees/`, and Nx reads their projects too. Do not edit `.nxignore` or `.gitignore`: they are tracked files. Run the action in your worktree under `.worktrees/`, or in a detached one on `origin/main` (<action>vcs:add-worktree-at-commit</action>, then <action>build:install</action>).
+- The host has no `timeout` command (`ai-sdlc/repository/setup/toolchain.md`). Do not wrap an action in it: the wrapped run exits 127. Start a long action in the background and use the time limit of the harness.
+- In the main clone, each Nx target can fail on duplicate project names: a harness can leave worktrees under `.claude/worktrees/`, and Nx reads their projects too. Do not edit `.nxignore` or `.gitignore`: they are tracked files. Run the action in your worktree under `.worktrees/`, or in a detached one on `origin/main` (<action>vcs:add-worktree-at-commit</action>, then <action>build:install</action>).
 - The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `red-scope-check` runs a script, not a target.
 
 <actions>
@@ -63,7 +63,7 @@
 - `test-ids-check`: `node --conditions=@better-effect/source tools/scripts/check-test-ids.ts` It reads the specs of `packages/lint/test/rules`; `--specs <folder>` names another folder. It prints "check-test-ids: <n> rule ids named in <n> spec files". No gate runs it: not the hooks, not CI. At RED it can report a rule id that GREEN adds to the catalogue, or a rule with no running test yet. List each such line in the hand-off as expected at RED. Any other line is a defect of RED: fix it.
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.
 - `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
-- When a pre-push hook, or a run of a target such as `clean-room`, fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Put that folder in your scratchpad directory, outside the worktree: a folder inside the worktree makes the format check fail on it. Do not skip the hook.
+- When a pre-push hook, or a run of a target such as `clean-room`, fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Put that folder in the run folder, outside the worktree: a folder inside the worktree makes the format check fail on it. Do not skip the hook.
 - When a target fails because the plugin workers of the build tool read a worktree that no longer exists, for example a removed proof worktree, the daemon of the build tool holds a stale project graph. Run the same action again with `NX_DAEMON=false` in front of it.
 - Node can print the warning "The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set". The warning is no failure and no cause of one. Do not change the variables for it.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
