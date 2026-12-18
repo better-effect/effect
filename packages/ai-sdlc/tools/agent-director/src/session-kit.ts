@@ -1,0 +1,94 @@
+import { op } from '@better-effect/kernel';
+import type { Clock, Op } from '@better-effect/kernel';
+import { HERDR_CODES } from './errors.ts';
+import type { StateError } from './errors.ts';
+import { HARNESS_KINDS, isoOf } from './model.ts';
+import type { DirectorState, HarnessKind, SessionRecord, SlotRecord } from './model.ts';
+import type { HarnessPort, HerdrPort, Log, TrackerPort } from './ports.ts';
+import type { ShellKind } from './session-env.ts';
+import type { StateCell } from './state-cell.ts';
+import { patchSlot } from './state-cell.ts';
+import { tried } from './try-op.ts';
+
+export interface SessionPaths {
+  readonly mainClone: string;
+  readonly home: string;
+  readonly nxCache: string;
+}
+export interface SessionDeps {
+  readonly herdr: HerdrPort;
+  readonly tracker: TrackerPort;
+  readonly harnessOf: (kind: HarnessKind) => HarnessPort;
+  readonly vendorOf: (model: string) => string | undefined;
+  readonly book: StateCell;
+  readonly clock: Clock;
+  readonly log: Log;
+  readonly paths: SessionPaths;
+  readonly shell: ShellKind;
+  readonly notices: Set<string>;
+}
+
+export const START_MS = 120_000;
+export const ENV_WAIT_MS = 10_000;
+export const PROOF_MS = 10_000;
+export const EXIT_WAIT_MS = 20_000;
+export const POLL_MS = 1_000;
+export const DIALOG_SETTLE_MS = 3_000;
+export const MAX_START_DIALOGS = 3;
+export const RETRY_START_MS = 300_000;
+export const WHY_MAX = 200;
+export const SUMMARY_TOKEN = 'summary';
+
+export function recordOf(deps: SessionDeps, slot: string): SlotRecord | undefined {
+  return deps.book.get().slots.find((record) => record.slot === slot);
+}
+
+export function nowIso(deps: SessionDeps): string {
+  return isoOf(deps.clock.now()).replace(/\.\d{3}Z$/u, 'Z');
+}
+
+export function harnessKindOf(kind: string): HarnessKind | undefined {
+  return HARNESS_KINDS.find((known) => known === kind);
+}
+
+export function patchSession(
+  deps: SessionDeps,
+  slot: string,
+  change: Partial<SessionRecord>,
+): Op<DirectorState, StateError> {
+  return patchSlot(deps.book, slot, (record) => ({
+    ...record,
+    session: { ...record.session, ...change },
+  }));
+}
+
+export function setToken(deps: SessionDeps, paneID: string, value: string): Op<void> {
+  return op('session-token')(async (ctx) => {
+    const set = await ctx.use(tried(deps.herdr.setToken(paneID, SUMMARY_TOKEN, value)));
+    if (!set.ok) {
+      deps.log.event({ event: 'token-failed', detail: { code: set.error.code, value } });
+    }
+  });
+}
+
+export function endHarness(
+  deps: SessionDeps,
+  input: { readonly target: string; readonly harness: HarnessKind },
+): Op<boolean> {
+  return op('end-harness')(async (ctx) => {
+    const groups = deps.harnessOf(input.harness).exitKeys;
+    for (const [at, group] of groups.entries()) {
+      const sent = await ctx.use(tried(deps.herdr.sendKeys(input.target, group)));
+      if (!sent.ok) return sent.error.code === HERDR_CODES.notFound;
+      if (at < groups.length - 1) await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
+    }
+    const until = deps.clock.now() + EXIT_WAIT_MS;
+    while (deps.clock.now() < until) {
+      const found = await ctx.use(tried(deps.herdr.agent(input.target)));
+      if (!found.ok) return false;
+      if (found.value === undefined) return true;
+      await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
+    }
+    return false;
+  });
+}
