@@ -97,7 +97,7 @@ afterAll(() => {
   for (const root of TEMP_ROOTS) rmSync(root, { recursive: true, force: true });
 });
 
-describe('[process-doc] the process documents', () => {
+describe('process-doc: unit tests generated from this BDD description: Given a tree of process documents, When the process-docs check reads it, Then a tree in the right form passes, a setup file may name Herdr and the agent-director, any other file that names them is reported with the other broken rules, and a bad command line gives the usage exit code', () => {
   it('[PD-01] the documents read from a tree in the right form have no problem', () => {
     const docs = readProcessDocs(sampleTree(), LAYOUT);
 
@@ -218,6 +218,26 @@ describe('[process-doc] the process documents', () => {
       'setup-words': [`${FACT} names a product or a model`],
       commands: [`${FACT} holds a command`],
     });
+  });
+
+  it('[PD-12b] the session tool Herdr outside a setup file is reported', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The session tool is Herdr.\n` }),
+    ).toStrictEqual({ 'setup-words': [`${FACT} names a product or a model`] });
+  });
+
+  it('[PD-12c] the runner package agent-director outside a setup file is reported', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The runner is agent-director.\n` }),
+    ).toStrictEqual({ 'setup-words': [`${FACT} names a product or a model`] });
+  });
+
+  it('[PD-12d] a setup file may name the session tool Herdr and the runner package', () => {
+    expect(
+      failuresWith({
+        [TRACKER]: `${SAMPLE[TRACKER] ?? ''}\n- The session tool is Herdr. The runner is agent-director.\n`,
+      }),
+    ).toStrictEqual({});
   });
 
   it('[PD-14] a decision id outside the inbox is reported', () => {
