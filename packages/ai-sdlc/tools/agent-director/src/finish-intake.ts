@@ -1,0 +1,175 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { parseJson } from '@better-effect/tools-io';
+import { RUN_FILES } from './constants.ts';
+import type { ResultEffect, ResultFile, WorkOrder } from './documents.ts';
+import type { StateError } from './errors.ts';
+import { endingOf, roundOrFail } from './finish-common.ts';
+import type { Held, Step } from './finish-common.ts';
+import { RELEASE_REASON_OF } from './finish-state.ts';
+import type { FinishDeps, FinishRequest } from './finish-types.ts';
+import { isWorkOrder } from './order-schema.ts';
+import { decodeResult, problemsText, readResult } from './result.ts';
+import { checkSequence } from './transitions.ts';
+
+export const ACCEPTED_FILE = 'result-accepted.json';
+
+export type Intake =
+  | { readonly kind: 'result'; readonly result: ResultFile }
+  | Exclude<Step, { readonly kind: 'go' }>;
+
+export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined, StateError> {
+  return op<{ errors: StateError }>('read-order')(async (ctx) => {
+    const text = await ctx.use(d.files.read(runDir, RUN_FILES.order));
+    if (text === undefined) return undefined;
+    const parsed = parseJson(text);
+    return parsed.kind === 'ok' && isWorkOrder(parsed.value) ? parsed.value : undefined;
+  });
+}
+
+function acceptedPrefix(d: FinishDeps, run: Held['run']): Op<readonly ResultEffect[], StateError> {
+  return op<{ errors: StateError }>('accepted-prefix')(async (ctx) => {
+    const text = await ctx.use(d.files.read(run.runDir, ACCEPTED_FILE));
+    if (text === undefined) return [];
+    const parsed = parseJson(text);
+    const result = parsed.kind === 'ok' ? decodeResult(parsed.value) : undefined;
+    return result === undefined ? [] : result.effects.slice(0, run.effectsDone);
+  });
+}
+
+function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined {
+  const made = r.made;
+  return made === undefined
+    ? undefined
+    : {
+        version: 1,
+        runId: run.runId,
+        outcome: made.outcome,
+        releaseReason: made.releaseReason,
+        step: run.step,
+        summary: made.routeLine,
+        effects: made.effects,
+        trace: { read: made.read, offPath: [] },
+      };
+}
+
+function storedEnding(held: Held): Intake {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: held.run.outcome ?? 'failed',
+      releaseReason: held.run.releaseReason ?? undefined,
+      cause: held.run.cause ?? undefined,
+      keepWorktree: held.run.outcome === 'failed',
+    }),
+  };
+}
+
+function directEnding(r: FinishRequest): Intake {
+  const outcome = r.outcome ?? 'failed';
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome,
+      releaseReason: RELEASE_REASON_OF[outcome],
+      cause: r.cause,
+      keepWorktree: r.keepWorktree ?? outcome === 'failed',
+      extra: r.traceExtra ?? [],
+    }),
+  };
+}
+
+function checked(d: FinishDeps, held: Held, result: ResultFile): Op<Intake, StateError> {
+  return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
+    const problems = checkSequence(result.effects, d.table, result);
+    if (problems.length > 0) {
+      const step = await ctx.use(
+        roundOrFail(d, held.slot.slot, held.run, {
+          cause: 'result-invalid',
+          lines: [problemsText(problems, held.run.gateRounds + 1)],
+          files: [],
+        }),
+      );
+      return step.kind === 'go' ? { kind: 'result', result } : step;
+    }
+    await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
+    return { kind: 'result', result };
+  });
+}
+
+function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, StateError> {
+  return op<{ errors: StateError }>('intake-read')(async (ctx) => {
+    const done = await ctx.use(acceptedPrefix(d, held.run));
+    const read = await ctx.use(
+      readResult(d.files, {
+        runId: held.run.runId,
+        state: order.state,
+        issue: held.run.issue,
+        vendor: order.vendor,
+        runDir: held.run.runDir,
+        allowed: order.allowedEffects,
+        done,
+        pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
+      }),
+    );
+    if (read.kind === 'missing') {
+      return {
+        kind: 'ending',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: 'result-missing',
+          keepWorktree: true,
+        }),
+      };
+    }
+    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result));
+    const step = await ctx.use(
+      roundOrFail(d, held.slot.slot, held.run, {
+        cause: 'result-invalid',
+        lines: [problemsText(read.problems, held.run.gateRounds + 1)],
+        files: [],
+      }),
+    );
+    return step.kind === 'go' ? { kind: 'ending', ending: endingOf({ outcome: 'failed' }) } : step;
+  });
+}
+
+export function intakeOf(
+  d: FinishDeps,
+  r: FinishRequest,
+  held: Held,
+  order: WorkOrder | undefined,
+): Op<Intake, StateError> {
+  return op<{ errors: StateError }>('finish-intake')(async (ctx) => {
+    if (held.run.outcome !== null) return storedEnding(held);
+    if (r.from === 'release') return directEnding(r);
+    if (order === undefined) {
+      return {
+        kind: 'ending',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: 'work-order-missing',
+          keepWorktree: true,
+        }),
+      };
+    }
+    const made = r.from === 'made' ? madeResult(r, held.run) : undefined;
+    if (made !== undefined) return { kind: 'result', result: made };
+    const intake = await ctx.use(readStep(d, held, order));
+    if (intake.kind !== 'result') return intake;
+    const stoppedPause = intake.result.outcome === 'paused' && r.stopping !== 'none';
+    return stoppedPause
+      ? {
+          kind: 'ending',
+          ending: endingOf({
+            outcome: 'failed',
+            releaseReason: 'stopped',
+            cause: 'stopped-by-a-person',
+            keepWorktree: true,
+          }),
+        }
+      : intake;
+  });
+}

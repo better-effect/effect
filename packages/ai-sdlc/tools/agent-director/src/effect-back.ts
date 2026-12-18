@@ -1,0 +1,161 @@
+import { op } from '@better-effect/kernel';
+import type { TrackerError } from './errors.ts';
+import type { WriteJob } from './effect-types.ts';
+import {
+  backWithPull,
+  isIssueA,
+  isIssueB,
+  isPullA,
+  isPullB,
+  nothing,
+  STAGE,
+  targetOf,
+} from './effect-kinds.ts';
+import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
+import { pushBack } from './effect-push.ts';
+
+function foundComment(job: WriteJob, n: number): Back {
+  return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
+    const list = await ctx.use(job.d.tracker.comments(n));
+    const found = list.findLast(
+      (comment) => comment.author === job.d.login && comment.body === job.body,
+    );
+    return found === undefined ? undefined : { comment: found.id, url: found.url };
+  });
+}
+
+function backIssue(
+  job: WriteJob,
+  test: (labels: readonly string[], body: string, state: string) => boolean,
+): Back {
+  return op<{ errors: TrackerError }>('back-issue')(async (ctx) => {
+    const issue = await ctx.use(job.d.tracker.issue(job.i.order.issue.number));
+    return test(issue.labels, issue.body, issue.state) ? {} : undefined;
+  });
+}
+
+function backPull(
+  job: WriteJob,
+  pr: number,
+  test: (p: {
+    readonly draft: boolean;
+    readonly body: string;
+    readonly mergeState: string;
+    readonly headSha: string;
+    readonly reviews: readonly {
+      readonly commitId: string;
+      readonly body: string;
+      readonly state: string;
+      readonly id: number;
+    }[];
+  }) => boolean,
+): Back {
+  return op<{ errors: TrackerError }>('back-pull')(async (ctx) => {
+    const pull = await ctx.use(job.d.tracker.pull(pr));
+    return test(pull) ? { pull: pr } : undefined;
+  });
+}
+
+function backIssueA(job: WriteJob, e: IssueA): Back {
+  switch (e.kind) {
+    case 'comment':
+      return foundComment(job, e.on === 'pr' ? (job.pull ?? 0) : targetOf(e.issue, job));
+    case 'swap-state-label':
+      return backIssue(
+        job,
+        (labels) => labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`),
+      );
+    case 'add-label':
+      return backIssue(job, (labels) => labels.includes(e.label));
+    case 'remove-label':
+      return backIssue(job, (labels) => !labels.includes(e.label));
+    case 'edit-issue-body':
+      return backIssue(job, (_labels, body) => body === job.body);
+    default:
+      return e satisfies never;
+  }
+}
+
+function backIssueB(job: WriteJob, e: IssueB): Back {
+  const { tracker } = job.d;
+  const n = job.i.order.issue.number;
+  switch (e.kind) {
+    case 'close-issue':
+      return backIssue(job, (_labels, _body, state) => state === 'closed');
+    case 'file-issue':
+      return op<{ errors: TrackerError }>('back-file-issue')(async (ctx) => {
+        const open = await ctx.use(tracker.search(`"${e.title}" in:title is:open`));
+        const found = open.find((issue) => issue.title === e.title);
+        return found === undefined ? undefined : { issue: found.number, key: e.id };
+      });
+    case 'add-dependency':
+    case 'remove-dependency':
+      return op<{ errors: TrackerError }>('back-dependency')(async (ctx) => {
+        const blockers = await ctx.use(tracker.dependencies(n));
+        const has = blockers.some((blocker) => blocker.number === targetOf(e.blocker, job));
+        return has === (e.kind === 'add-dependency') ? {} : undefined;
+      });
+    default:
+      return e satisfies never;
+  }
+}
+
+function backPullA(job: WriteJob, e: PullA): Back {
+  switch (e.kind) {
+    case 'open-pr':
+      return op<{ errors: TrackerError }>('back-open-pr')(async (ctx) => {
+        const found = await ctx.use(
+          job.d.tracker.openPullOf(`issue-${String(job.i.order.issue.number)}`),
+        );
+        return found === undefined ? undefined : { pull: found };
+      });
+    case 'mark-pr-ready':
+      return backWithPull(job, (pr) => backPull(job, pr, (pull) => !pull.draft));
+    case 'edit-pr-body':
+      return backWithPull(job, (pr) => backPull(job, pr, (pull) => pull.body === job.body));
+    case 'review':
+      return backWithPull(job, (pr) =>
+        backPull(job, pr, (pull) => pull.reviews.some((review) => review.body === job.body)),
+      );
+    case 'verdict-status':
+      return nothing();
+    default:
+      return e satisfies never;
+  }
+}
+
+function backPullB(job: WriteJob, e: PullB): Back {
+  const { tracker } = job.d;
+  switch (e.kind) {
+    case 'dismiss-review':
+      return backWithPull(job, (pr) =>
+        backPull(job, pr, (pull) =>
+          pull.reviews.some((review) => review.id === e.review && review.state === 'DISMISSED'),
+        ),
+      );
+    case 'update-branch':
+      return backWithPull(job, (pr) => backPull(job, pr, (pull) => pull.mergeState !== 'BEHIND'));
+    case 'queue-pr':
+    case 'enqueue-pr':
+      return backWithPull(job, (pr) =>
+        op<{ errors: TrackerError }>('back-queue')(async (ctx) => {
+          const queue = await ctx.use(tracker.queueState(pr));
+          return queue.entry === null ? undefined : { pull: pr };
+        }),
+      );
+    case 'rerun-verdict':
+    case 'rerun-failed-jobs':
+      return nothing();
+    default:
+      return e satisfies never;
+  }
+}
+
+export function readBack(job: WriteJob): Back {
+  const { effect } = job;
+  if (effect.kind === 'push') return pushBack(job);
+  if (isIssueA(effect)) return backIssueA(job, effect);
+  if (isIssueB(effect)) return backIssueB(job, effect);
+  if (isPullA(effect)) return backPullA(job, effect);
+  return isPullB(effect) ? backPullB(job, effect) : nothing();
+}
