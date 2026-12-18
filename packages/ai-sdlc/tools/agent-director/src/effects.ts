@@ -1,3 +1,99 @@
-import { notImplemented } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { readLedger } from './effect-ledger.ts';
+import { ownershipGate } from './effect-own.ts';
+import { currentRun, oneEffect } from './effect-step.ts';
+import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
+import type { StateError } from './errors.ts';
+import type { RunRecord } from './model.ts';
 
-export const doEffects: () => never = notImplemented;
+export { readBack } from './effect-back.ts';
+export { readLedger } from './effect-ledger.ts';
+export { ownershipGate } from './effect-own.ts';
+export { retryLine } from './effect-retry.ts';
+export { isGuarded } from './effect-step.ts';
+export type { AttemptLedger, LedgerEntry, Receipt } from './effect-ledger.ts';
+export type { Gate } from './effect-own.ts';
+export type {
+  EffectDeps,
+  EffectEnd,
+  EffectInput,
+  Eligibility,
+  ReleaseOutcome,
+} from './effect-types.ts';
+
+interface Before {
+  readonly end: EffectEnd | undefined;
+  readonly released: boolean;
+}
+
+function releasesAt(i: EffectInput, index: number): boolean {
+  return index === i.plan.at && i.plan.row?.release === 'before-swap';
+}
+
+function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before, StateError> {
+  return op<{ errors: StateError }>('release-before-swap')(async (ctx) => {
+    const reason = i.plan.reason;
+    if (reason === undefined) return { end: undefined, released: false };
+    const outcome = await ctx.use(d.release(reason));
+    if (outcome === 'lost') {
+      return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
+    }
+    return outcome === 'not-clean'
+      ? {
+          end: {
+            kind: 'refused',
+            index,
+            why: 'the worktree is not clean: commit and push first',
+          },
+          released: false,
+        }
+      : { end: undefined, released: true };
+  });
+}
+
+function gateBefore(d: EffectDeps, run: RunRecord, index: number): Op<EffectEnd | undefined> {
+  return op('gate-before-effect')(async (ctx) => {
+    const gate = await ctx.use(ownershipGate(d, run));
+    if (gate.kind === 'lost') {
+      return { kind: 'ownership-lost', index, holderState: gate.holderState };
+    }
+    return gate.kind === 'unknown-used-up'
+      ? { kind: 'failed-no-write', index, cause: gate.cls, retry: undefined, stop: undefined }
+      : undefined;
+  });
+}
+
+function beforeEffect(
+  d: EffectDeps,
+  i: EffectInput,
+  run: RunRecord,
+  index: number,
+  released: boolean,
+): Op<Before, StateError> {
+  return op<{ errors: StateError }>('before-effect')(async (ctx) => {
+    if (releasesAt(i, index)) return ctx.use(releaseBefore(d, i, index));
+    if (released) return { end: undefined, released };
+    return { end: await ctx.use(gateBefore(d, run, index)), released };
+  });
+}
+
+export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateError> {
+  return op<{ errors: StateError }>('run-effects')(async (ctx) => {
+    const first = { guarded: false };
+    let released = i.run.finish.released;
+    const effects = i.result.effects;
+    for (let index = currentRun(d, i).effectsDone; index < effects.length; index += 1) {
+      const effect = effects[index];
+      if (effect === undefined) break;
+      const run = currentRun(d, i);
+      const before = await ctx.use(beforeEffect(d, i, run, index, released));
+      if (before.end !== undefined) return before.end;
+      released = before.released;
+      const ledger = await ctx.use(readLedger(d.files, run.runDir));
+      const stop = await ctx.use(oneEffect({ d, i, index, effect, ledger, run }, first));
+      if (stop !== undefined) return stop.end;
+    }
+    return { kind: 'done', effectsDone: effects.length, released };
+  });
+}
