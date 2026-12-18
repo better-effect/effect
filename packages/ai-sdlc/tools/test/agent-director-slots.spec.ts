@@ -1,0 +1,156 @@
+import { describe, expect, it } from '@rstest/core';
+import {
+  diffSlots,
+  isLabelOf,
+  slotName,
+  slotsOf,
+  summaryLines,
+  usable,
+  waiting,
+  workspaceLabel,
+} from '../agent-director/src/slots.ts';
+import type { AnswerLine } from '../agent-director/src/model.ts';
+import type { SlotPlan } from '../agent-director/src/slots.ts';
+import type { SlotReport } from '../agent-director/src/steps.ts';
+import { sampleAnswer, sampleSlot } from './support/agent-director/fixtures.ts';
+
+const vendorOf = (line: AnswerLine): string | undefined => line.model.split('-')[0];
+
+function failureOf(result: ReturnType<typeof slotsOf>): { check: string; message: string } {
+  if (result.kind === 'ok') return { check: 'none', message: 'no failure' };
+  return { check: result.error.check, message: result.error.message };
+}
+
+function planOf(slot: string, model = 'claude-sonnet-5-5'): SlotPlan {
+  return {
+    slot,
+    agentId: `octo/mbp/${slot}`,
+    role: 'worker',
+    harness: 'claude',
+    model,
+    vendor: 'claude',
+  };
+}
+
+function reportOf(slot: string, start: SlotReport['start'], why?: string): SlotReport {
+  return { slot, harness: 'codex', model: 'gpt-6-luna', start, why };
+}
+
+describe('slots: unit tests generated from this BDD description: Given an answer, the slots of the state file and the reports of a start, When the slots are planned, compared and summarised, Then each line gives numbered slots with agent ids, a bad prefix, name or vendor is refused, the difference lists new, same, changed and gone slots in order, and the summary names each report', () => {
+  it('[ADSL-01] two lines give slots numbered over all lines', () => {
+    const answer = sampleAnswer({
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+      ],
+    });
+    const result = slotsOf(answer, vendorOf);
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') return;
+    expect(result.value.map((plan) => plan.slot)).toStrictEqual([
+      'mbp-worker-1',
+      'mbp-worker-2',
+      'mbp-worker-3',
+    ]);
+    expect(result.value.map((plan) => plan.harness)).toStrictEqual(['claude', 'claude', 'codex']);
+    expect(result.value.map((plan) => plan.agentId)).toStrictEqual([
+      'octo/mbp/mbp-worker-1',
+      'octo/mbp/mbp-worker-2',
+      'octo/mbp/mbp-worker-3',
+    ]);
+    expect(result.value.map((plan) => plan.role)).toStrictEqual(['worker', 'worker', 'worker']);
+    expect(result.value.map((plan) => plan.vendor)).toStrictEqual(['claude', 'claude', 'gpt']);
+  });
+
+  it('[ADSL-02] the label of a workspace holds the slot and the model, and an extra text', () => {
+    expect(workspaceLabel('mbp-worker-1', 'claude-sonnet-5-5')).toBe(
+      'mbp-worker-1 claude-sonnet-5-5',
+    );
+    expect(workspaceLabel('mbp-worker-1', 'claude-sonnet-5-5', '#12 red')).toBe(
+      'mbp-worker-1 claude-sonnet-5-5 #12 red',
+    );
+    expect(isLabelOf('mbp-worker-1 claude-sonnet-5-5', 'mbp-worker-1')).toBe(true);
+    expect(isLabelOf('mbp-worker-1', 'mbp-worker-1')).toBe(true);
+    expect(isLabelOf('mbp-worker-10 x', 'mbp-worker-1')).toBe(false);
+    expect(slotName('mbp', 3)).toBe('mbp-worker-3');
+  });
+
+  it('[ADSL-03] the difference with the state file is same, changed, new and gone, in that order', () => {
+    const plans = [
+      planOf('mbp-worker-1'),
+      planOf('mbp-worker-2', 'claude-opus-5-5'),
+      planOf('mbp-worker-3'),
+    ];
+    const records = [
+      sampleSlot({ slot: 'mbp-worker-1' }),
+      sampleSlot({ slot: 'mbp-worker-2' }),
+      sampleSlot({ slot: 'mbp-worker-4' }),
+    ];
+    expect(diffSlots(plans, records).map((change) => change.kind)).toStrictEqual([
+      'same',
+      'changed',
+      'new',
+      'gone',
+    ]);
+  });
+
+  it('[ADSL-04] an empty prefix is refused', () => {
+    const failure = failureOf(slotsOf(sampleAnswer({ prefix: '' }), vendorOf));
+    expect(failure.check).toBe('prefix');
+    expect(failure.message).toBe('the prefix is necessary (epic §A1, decision 18)');
+  });
+
+  it('[ADSL-05] a prefix that breaks the Herdr name pattern is refused', () => {
+    const failure = failureOf(slotsOf(sampleAnswer({ prefix: 'Team_1' }), vendorOf));
+    expect(failure.check).toBe('slot-name');
+    expect(failure.message).toBe('Team_1-worker-1 does not match [a-z][a-z0-9_-]{0,31}');
+  });
+
+  it('[ADSL-06] a model with no vendor is refused and gives no plan', () => {
+    const answer = sampleAnswer({
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 },
+        { harness: 'codex', model: 'mystery', workers: 1 },
+      ],
+    });
+    const failure = failureOf(
+      slotsOf(answer, (line) => (line.model === 'mystery' ? undefined : 'x')),
+    );
+    expect(failure.check).toBe('vendor');
+    expect(failure.message).toBe('mystery has no vendor: mbp-worker-2 cannot start');
+  });
+
+  it('[ADSL-07] a name of 33 characters is refused', () => {
+    const failure = failureOf(slotsOf(sampleAnswer({ prefix: 'a'.repeat(24) }), vendorOf));
+    expect(failure.check).toBe('slot-name');
+  });
+
+  it('[ADSL-08] the summary names each report and the reasons, and counts usable and waiting', () => {
+    const reports = [
+      reportOf('mbp-worker-1', 'ready'),
+      reportOf('mbp-worker-2', 'reused'),
+      reportOf('mbp-worker-3', 'needs-person', 'unknown start dialog: Choose'),
+      reportOf('mbp-worker-4', 'not-started', 'model not confirmed'),
+    ];
+    expect(summaryLines(reports)).toStrictEqual([
+      'mbp-worker-1  codex  gpt-6-luna  ready',
+      'mbp-worker-2  codex  gpt-6-luna  reused',
+      'mbp-worker-3  codex  gpt-6-luna  needs-person: unknown start dialog: Choose',
+      'mbp-worker-4  codex  gpt-6-luna  not-started: model not confirmed',
+    ]);
+    expect(usable(reports)).toBe(2);
+    expect(waiting(reports)).toBe(1);
+  });
+
+  it('[ADSL-09] an answer with no line gives no slot', () => {
+    const answer = sampleAnswer({ lines: [] });
+    const result = slotsOf(answer, vendorOf);
+    expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual([]);
+    expect(diffSlots([], [])).toStrictEqual([]);
+  });
+
+  it('[ADSL-10] a record of a job slot is never a gone worker slot', () => {
+    const records = [sampleSlot({ slot: 'sweep', role: 'sweep' })];
+    expect(diffSlots([], records)).toStrictEqual([]);
+  });
+});

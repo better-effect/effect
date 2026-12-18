@@ -1,5 +1,154 @@
-import { notImplemented } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { HERDR_CODES } from './errors.ts';
+import type { StateError } from './errors.ts';
+import { answerDialog } from './launch-dialog.ts';
+import { gate } from './launch-gate.ts';
+import type { Ready } from './launch-gate.ts';
+import {
+  failed,
+  mark,
+  MAX_FOLLOW_SENDS,
+  MAX_ORDER_SENDS,
+  patchRecord,
+  waiting,
+} from './launch-kit.ts';
+import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
+import { proveTurn } from './launch-proof.ts';
+import { nowIso, patchSession, recordOf } from './session-kit.ts';
+import type { FollowUp, SendInput, SendOutcome } from './steps.ts';
+import { tried } from './try-op.ts';
 
-export const sendOrder: () => never = notImplemented;
-export const sendFollowUp: () => never = notImplemented;
-export const answerDialog: () => never = notImplemented;
+export { answerDialog } from './launch-dialog.ts';
+export { followUpLine, orderLine, unsafeOf } from './launch-lines.ts';
+export type { Line, OrderLineInput } from './launch-lines.ts';
+export { launchMemory } from './launch-kit.ts';
+export type { LaunchDeps, LaunchMemory } from './launch-kit.ts';
+
+type Go = Extract<Ready, { go: true }>;
+
+function exhausted(deps: LaunchDeps, target: Target): Op<boolean> {
+  return op('launch-exhausted')(async () => {
+    if (target.mode.kind === 'order') {
+      const run = recordOf(deps, target.slot)?.run;
+      return Promise.resolve((run?.promptAttempts ?? 0) >= MAX_ORDER_SENDS);
+    }
+    return Promise.resolve((deps.memory.followSends.get(target.key) ?? 0) >= MAX_FOLLOW_SENDS);
+  });
+}
+
+function intent(deps: LaunchDeps, target: Target): Op<void, StateError> {
+  return op<{ errors: StateError }>('launch-intent')(async (ctx) => {
+    if (target.mode.kind === 'follow') {
+      deps.memory.followSends.set(target.key, (deps.memory.followSends.get(target.key) ?? 0) + 1);
+      return;
+    }
+    await ctx.use(
+      patchRecord(deps, target.slot, (record) => ({
+        ...record,
+        phase: 'launched',
+        run:
+          record.run === null
+            ? null
+            : { ...record.run, promptAttempts: record.run.promptAttempts + 1 },
+      })),
+    );
+  });
+}
+
+function delivered(deps: LaunchDeps, target: Target): Op<void, StateError> {
+  return op<{ errors: StateError }>('launch-delivered')(async (ctx) => {
+    const record = recordOf(deps, target.slot);
+    const at = nowIso(deps);
+    if (target.mode.kind === 'order') {
+      await ctx.use(
+        patchRecord(deps, target.slot, (held) => ({
+          ...held,
+          run: held.run === null ? null : { ...held.run, promptSentAt: at },
+        })),
+      );
+    }
+    await ctx.use(patchSession(deps, target.slot, { state: 'used' }));
+    if (record !== undefined) await ctx.use(mark(deps, record, 'sent'));
+  });
+}
+
+function refused(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-refused')(async (ctx): Promise<SendOutcome> => {
+    if (target.mode.kind === 'order') {
+      await ctx.use(patchRecord(deps, target.slot, (record) => ({ ...record, phase: 'ordered' })));
+    }
+    return { kind: 'blocked', dialog: await ctx.use(answerDialog(deps, { slot: target.slot })) };
+  });
+}
+
+function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('launch-dispatch')(
+    async (ctx): Promise<SendOutcome | undefined> => {
+      const { target, line } = ready;
+      if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
+      await ctx.use(intent(deps, target));
+      const sent = await ctx.use(tried(deps.herdr.prompt(target.slot, line)));
+      if (sent.ok) {
+        await ctx.use(delivered(deps, target));
+        return undefined;
+      }
+      if (sent.error.code === HERDR_CODES.blocked) return ctx.use(refused(deps, target));
+      await ctx.use(patchSession(deps, target.slot, { state: 'used' }));
+      return undefined;
+    },
+  );
+}
+
+function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-resume')(async (ctx): Promise<SendOutcome> => {
+    const run = recordOf(deps, input.slot)?.run;
+    if (run === null || run === undefined) return waiting('no run');
+    const target: Target = {
+      slot: input.slot,
+      serverId: input.serverId,
+      mode,
+      key: run.runId,
+      proof: run.runId,
+    };
+    return ctx.use(proven(deps, input, mode, target));
+  });
+}
+
+function proven(
+  deps: LaunchDeps,
+  input: SendInput,
+  mode: Mode,
+  target: Target,
+): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-proven')(async (ctx): Promise<SendOutcome> => {
+    const proved = await ctx.use(proveTurn(deps, target));
+    return proved.kind === 'resend' ? ctx.use(deliver(deps, input, mode)) : proved;
+  });
+}
+
+function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-deliver')(async (ctx): Promise<SendOutcome> => {
+    const record = recordOf(deps, input.slot);
+    if (mode.kind === 'order' && record?.phase === 'launched') {
+      return ctx.use(resumed(deps, input, mode));
+    }
+    const ready = await ctx.use(gate(deps, { ...input, mode }));
+    if (!ready.go) return ready.outcome;
+    const stop = await ctx.use(dispatch(deps, ready));
+    if (stop !== undefined) return stop;
+    return ctx.use(proven(deps, input, mode, ready.target));
+  });
+}
+
+export function sendOrder(deps: LaunchDeps, input: SendInput): Op<SendOutcome, StateError> {
+  return deliver(deps, input, { kind: 'order' });
+}
+
+export function sendFollowUp(
+  deps: LaunchDeps,
+  input: SendInput & { readonly followUp: FollowUp },
+): Op<SendOutcome, StateError> {
+  const { followUp, ...rest } = input;
+  return deliver(deps, rest, { kind: 'follow', followUp });
+}
