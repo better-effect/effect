@@ -8,9 +8,8 @@
 
 <do>
 
-- Add the effect `comment` with the marker <fact>tracker.markers:spec-changed</fact>: the doc, the heading, and why it contradicts.
-- Add the effect `swap-state-label` back to plan, with the row `spec-contradicts`.
-- The outcome is `handed-off` with the release reason `handoff`.
+- Post the <fact>tracker.markers:spec-changed</fact> marker: the doc, the heading, and why it contradicts.
+- Move the issue back to plan.
 
 </do>
 

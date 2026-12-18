@@ -15,7 +15,7 @@
 - Add the effect `file-issue` for one decision issue, with an `id`, the title, the body file and the labels. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
 - Put the decision issue in the state "decide": its labels in the effect hold the stage label of that state.
 - Add the effect `add-dependency` with the decision issue as the blocker (the `id` of the `file-issue` effect) for each item that waits for it.
-- Add the effect `push` for your work in progress.
+- Commit your work in progress and add the effect `push`, when the list of allowed effects of your work order holds `push`.
 
 </do>
 

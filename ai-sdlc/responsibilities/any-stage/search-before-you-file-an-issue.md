@@ -8,7 +8,7 @@
 
 <do>
 
-- Search the open issues and the open PRs for the same thing: use the request `search` with the outcome `needs-input`.
+- Search the open issues and the open PRs for the same thing.
 - When the work exists already: link to it. File nothing.
 
 </do>

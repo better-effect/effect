@@ -18,7 +18,7 @@
   - comment: an answer, a note or a list of expected failures.
   - label: the stage label, to red review.
 - outputs: marker <fact>tracker.markers:tests-ready</fact>, with the round and the `sha=` of the remote head. Red review reads that sha as the commit of the tests.
-- on-failure: a failed push, or a remote head that is not your last commit: post no <fact>tracker.markers:tests-ready</fact> marker.
+- on-failure: a failed push, or a remote head that is not your last commit: add no effect `comment` with the <fact>tracker.markers:tests-ready</fact> marker.
 - retry: read-back: the branch log before a merge or a commit, the remote head before a push, the comments and the labels of the issue before a post or a swap.
 - done-when: <action>vcs:read-remote-head</action> prints your last local commit, and the newest <fact>tracker.markers:tests-ready</fact> marker on the issue holds that sha. A local commit alone does not finish the hand-off.
 - judgment: none. The round is a count: `ai-sdlc/common-knowledge/review/round-number.md`.
@@ -27,13 +27,13 @@
 
 <do>
 
-- Check with <action>vcs:read-remote-head</action> that the remote branch holds your last commit. When it does not, push again. When the push fails on conflicts in files that only GREEN changes, post no marker; release the claim with the reason `blocked`. GREEN carries the commits ("carry a test repair").
+- Add the effect `push`, when an earlier step of this run did not add it: a result holds one effect `push` only. The runner pushes, and the remote branch then holds your last commit. When the push fails on conflicts in files that only GREEN changes, add no marker: the outcome is `blocked` with the release reason `blocked` and a `cause`. GREEN carries the commits ("carry a test repair").
 - Do not merge main for the hand-off. A branch behind main is no blocker. A merge of main that the plan asks for, or that a draft PR in conflict with main needs before the tests, belongs to `write-failing-tests`, before the first test. It is not a merge for the hand-off. Merge main only after a "conflict" marker, when the red route sends you to fix the conflict. When a merge that you started conflicts in files that only GREEN changes, abort it and push only your test commits.
 - Two more cases need a merge of main. A red review finding that asks for a merge of main: merge in `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`, and then hand off. A commit on main after your base that changes a value your tests pin, for example a rule count or a frozen pin file: merge main before the hand-off, measure the pinned values again, and fix the tests in a new test commit.
 - The <fact>tracker.markers:tests-ready</fact> marker starts its comment: its first line is the marker. Post an answer, a note or a list of expected failures after the marker lines or in a comment of its own, never above the marker. A route by the newest marker does not see an answer above the marker.
-- Post the <fact>tracker.markers:tests-ready</fact> marker, also when the branch holds GREEN commits, for example after an accepted dispute or a red review round. The "tests carried" marker (`RED CARRIED`) is for GREEN only, when GREEN pushes the test commits. The `sha` of the tests ready marker is the remote head that <action>vcs:read-remote-head</action> printed, also when that head is a merge commit of main. On a system-change issue, add `no-verify=<gate>`. Its round is the count of the earlier tests ready markers on the item, plus one. A red review round or a new plan round between them does not change this count. Count the markers on all pages of the issue.
+- Add the effect `comment` with the marker <fact>tracker.markers:tests-ready</fact>, after the effect `push`, also when the branch holds GREEN commits, for example after an accepted dispute or a red review round. The "tests carried" marker (`RED CARRIED`) is for GREEN only, when GREEN pushes the test commits. The `sha` of the tests ready marker is the remote head that the effect `push` pushed, also when that head is a merge commit of main. On a system-change issue, add `no-verify=<gate>`. Its round is the count of the earlier tests ready markers on the item, plus one. A red review round or a new plan round between them does not change this count. Count the markers on all pages of the issue.
 - The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`). The runner releases the claim before the label swap and keeps the work branch: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
-- Move the issue to red review (<fact>tracker.labels:swap</fact>).
+- Add the effect `swap-state-label` from `red` to `red-review`, with the row `red-handoff`. It is the last effect of the list. Set `expectedRedFailures` to true in the result, and name the failing cases in the body of the ready marker.
 
 </do>
 
@@ -57,7 +57,7 @@
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 - `ai-sdlc/common-knowledge/commands/branches.md`
 
 </knowledge>

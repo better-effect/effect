@@ -10,8 +10,8 @@
 
 <do>
 
-- Add the effect `comment` with the marker <fact>tracker.markers:needs-a-person</fact>. Name the escalation that was missed.
-- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>.
+- Post the <fact>tracker.markers:needs-a-person</fact> marker. Name the escalation that was missed.
+- Mark the issue as waiting on a person.
 
 </do>
 

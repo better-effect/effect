@@ -10,9 +10,8 @@
 
 <do>
 
-- Add the effect `comment` with the "failed check" marker or the <fact>tracker.markers:conflict</fact> marker.
-- From plan review, add the effect `swap-state-label` back to plan. From red review, add it back to red. The row is `broken-pr-return`.
-- The outcome is `handed-off` with the release reason `handoff`.
+- Post the "failed check" or the <fact>tracker.markers:conflict</fact> marker.
+- From plan review, move the issue back to plan. From red review, move it back to red.
 
 </do>
 

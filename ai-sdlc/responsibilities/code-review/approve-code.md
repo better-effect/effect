@@ -10,13 +10,14 @@
 <do>
 
 - Add the effect `swap-state-label` from `code-review` to `merge`, with the row `code-approve`.
-- The runner keeps the claim through the swap. An approval is no hand-off: the rule "release before the swap" does not apply. Go on to the merge in the same run: its effects come after the swap in the same result. `ai-sdlc/responsibilities/merge/queue-a-merge.md` ends the run with the outcome `handed-off` and the release reason `waiting`. The runner releases after the swap.
+- The row `code-approve` has the release reason `waiting`. The outcome is `handed-off` with the release reason `waiting` (`ai-sdlc/common-knowledge/team-tools/work-order.md`). The runner keeps the claim through the swap and releases it after the swap. An approval is no hand-off: the rule "release before the swap" does not apply. The list of allowed effects of code review holds no `queue-pr`, so the queue is the work of the next run, in the state merge.
 
 </do>
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/merge/queue-a-merge.md`.
+- Next state: merge. `ai-sdlc/responsibilities/merge/queue-a-merge.md` is the step of the run in that state.
+- Go back to your task.
 
 </then>
 

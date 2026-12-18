@@ -8,8 +8,8 @@
 
 <do>
 
-- Add the effect `file-issue` for the work, with an `id`, the title, the body file and the labels.
-- Give it a scope. Make it a sub-issue of its epic: set the `parent` of the effect.
+- File one issue for the work.
+- Give it a scope. Make it a sub-issue of its epic.
 - Link back to the place that promised it.
 
 </do>

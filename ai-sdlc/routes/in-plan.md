@@ -6,7 +6,7 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 
 - When the issue is closed: go back to your task.
 - When it is an approved plan verdict: the review missed its label swap. Write no plan. Read `ai-sdlc/responsibilities/plan-review/write-the-plan-verdict.md`.
-- When it is "plan ready": the hand-off missed its label swap. Write no plan. Do the steps "Move the issue to plan review" and "Release the claim" of `ai-sdlc/responsibilities/plan/hand-off-a-plan.md`.
+- When it is "plan ready": the hand-off missed its label swap. Write no plan. Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-handoff-swap-repair`. The outcome is `handed-off` with the release reason `handoff`: `ai-sdlc/responsibilities/plan/hand-off-a-plan.md`.
 - When it is "lint plan gap": read `ai-sdlc/responsibilities/plan/add-files-for-a-plan-gap.md`.
 - When it is "conflict" or "failed check", and a verdict that requests changes came before it with no "plan ready" marker between: answer the findings and fix the break in one round. Take the conflict or the failed check as one more finding. Read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - When it is "conflict" or "failed check": the PR broke before code review. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.

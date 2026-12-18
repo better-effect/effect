@@ -71,8 +71,8 @@ These rules say who may pick an option of a decision issue, what a picker may re
 ## An unreachable quorum
 
 - The sweep checks each decision issue in the state decide once in each pass. It skips an issue with the label <fact>tracker.labels:waiting-on-a-person</fact>.
-- Diversity is short: add one effect `comment` with the marker <fact>tracker.markers:quorum</fact> and `short`.
-- Diversity is not short, and the newest quorum marker of the issue is `short`: add one effect `comment` with the quorum marker and `reachable`. When no quorum marker is there, or the newest one is `reachable`, add no effect.
+- Diversity is short: post one <fact>tracker.markers:quorum</fact> marker with `short`.
+- Diversity is not short, and the newest quorum marker of the issue is `short`: post one quorum marker with `reachable`. When no quorum marker is there, or the newest one is `reachable`, post nothing.
 - The roster is unknown: post nothing. The pass neither counts nor resets the run of short passes.
 - The run of short passes is the count of `short` quorum markers after the newest of these: a `reachable` quorum marker, a counted pick, and an <fact>tracker.markers:answer</fact> marker. When the run reaches <fact>limits:quorum-passes</fact>, the quorum is unreachable.
 - An unknown asker vendor makes the quorum unreachable at once. It needs no pass.

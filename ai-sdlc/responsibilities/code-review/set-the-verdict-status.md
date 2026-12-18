@@ -12,7 +12,7 @@
 - Approved, and one of those stands open: add the effect `verdict-status` with the state `pending`.
 - Changes requested: add the effect `verdict-status` with the state `failure`.
 - Each effect comes after the `comment` of the verdict, and it has the description. A new status replaces any earlier status on that commit.
-- After a success: add the effect `rerun-verdict` to re-run the CI jobs of that commit. A status starts no CI run, so the `Verdict` job stays red, and the PR cannot enter the merge queue, until it runs again.
+- After a success: add the effect `rerun-verdict` at once, as the next effect, to re-run the CI jobs of that commit. The runner refuses a success status with no `rerun-verdict` after it. A status starts no CI run, so the `Verdict` job stays red, and the PR cannot enter the merge queue, until it runs again.
 
 </do>
 

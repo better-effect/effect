@@ -31,6 +31,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 
 </knowledge>

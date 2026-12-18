@@ -30,7 +30,7 @@
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/review/round-number.md`
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 - `ai-sdlc/common-knowledge/limits.md`
 
 </knowledge>
